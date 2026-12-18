@@ -22275,6 +22275,11 @@ export interface components {
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
             /**
+             * Jurisdiction Type
+             * @description Government type when known (e.g. 'county', 'school_district'); used for school-board privacy redaction.
+             */
+            jurisdiction_type?: string | null;
+            /**
              * Kind
              * @description 'meeting' for a recorded meeting transcript; 'document' for a linked agenda or minutes PDF (#4636).
              * @default meeting
@@ -22336,7 +22341,7 @@ export interface components {
             topic: string;
             /**
              * Total
-             * @description Distinct meetings in those governments; items is the newest `limit`.
+             * @description Distinct meetings in those governments (plus linked documents when include_documents=true); items is the newest `limit`.
              * @default 0
              */
             total: number;
@@ -34946,7 +34951,7 @@ export interface operations {
                 jurisdiction_ids: string;
                 /** @description Newest meetings to return (1..50). */
                 limit?: number;
-                /** @description When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636). */
+                /** @description When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636; curated topics only, ignored for data-centers). */
                 include_documents?: boolean;
             };
             header?: never;

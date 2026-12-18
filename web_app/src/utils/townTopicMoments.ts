@@ -1,4 +1,5 @@
 // Helpers for a topic's moments on a town page (#4632).
+import { safeUrl } from '../api/homelessResources'
 import type { TopicPlaceMeeting, TopicPlaceMeetings } from '../api/topics'
 import { meetingPageHref } from '../lib/meetingHref'
 import { clockLabel } from './trendingTerms'
@@ -27,10 +28,10 @@ export function documentLabel(documentType: string | null | undefined): string {
   return 'Open the document'
 }
 
-/** The link for one moment: our meeting page at the quoted second for a recording, or the document's own link (#4636). */
+/** The link for one moment: our meeting page at the quoted second for a recording, or the document's own http(s) link (#4636). */
 export function momentLink(m: TopicPlaceMeeting): { href: string | undefined; label: string; external?: boolean } {
   if (m.kind === 'document') {
-    return { href: m.url ?? undefined, label: documentLabel(m.document_type), external: true }
+    return { href: safeUrl(m.url) ?? undefined, label: documentLabel(m.document_type), external: true }
   }
   const seconds = m.start_seconds != null && m.start_seconds > 0 ? m.start_seconds : null
   const href = meetingPageHref({ url: m.url, youtubeId: m.youtube_id, videoId: m.meeting_id, startSeconds: seconds })
@@ -42,17 +43,21 @@ export function ownRows(data: TopicPlaceMeetings | undefined, jurisdictionId: st
   return (data?.items ?? []).filter((m) => !m.jurisdiction_id || m.jurisdiction_id === jurisdictionId)
 }
 
-/** Drop an agenda when the same government and date already has a minutes document, keeping order (#4636). */
+function bodyDayKey(r: TopicPlaceMeeting): string {
+  return `${r.jurisdiction_id ?? ''}|${r.meeting_date ?? ''}|${(r.meeting_title ?? '').trim().toLowerCase()}`
+}
+
+/** Drop an agenda when the same government, date, and body already has a minutes document, keeping order (#4636). */
 export function dedupeTopicMoments(rows: TopicPlaceMeeting[]): TopicPlaceMeeting[] {
-  const minutesDates = new Set<string>()
+  const minutesKeys = new Set<string>()
   for (const r of rows) {
     if (r.kind === 'document' && r.document_type === 'minutes' && r.meeting_date) {
-      minutesDates.add(`${r.jurisdiction_id ?? ''}|${r.meeting_date}`)
+      minutesKeys.add(bodyDayKey(r))
     }
   }
   return rows.filter((r) => {
     if (r.kind === 'document' && r.document_type === 'agenda' && r.meeting_date) {
-      return !minutesDates.has(`${r.jurisdiction_id ?? ''}|${r.meeting_date}`)
+      return !minutesKeys.has(bodyDayKey(r))
     }
     return true
   })

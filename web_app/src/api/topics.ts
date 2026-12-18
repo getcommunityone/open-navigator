@@ -784,6 +784,7 @@ export interface TopicPlaceMeeting {
   document_type?: string | null
   jurisdiction_id?: string | null
   jurisdiction_name?: string | null
+  jurisdiction_type?: string | null
   /** ISO yyyy-mm-dd or null. */
   meeting_date?: string | null
   meeting_title?: string | null

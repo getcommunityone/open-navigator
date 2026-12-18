@@ -340,3 +340,42 @@ def test_include_documents_survives_missing_table(get):
     body = r.json()
     assert body["available"] is True and body["total"] == 1
     assert [i["meeting_id"] for i in body["items"]] == ["v1"]
+
+
+def test_include_documents_same_date_order_and_undated_last(get):
+    meeting = _row("v_same", meeting_date=date(2026, 6, 3), total_meetings=1)
+    d_agenda = _doc_row("d_ag", meeting_date=date(2026, 6, 3), document_type="agenda", total_documents=3)
+    d_minutes = _doc_row("d_mn", meeting_date=date(2026, 6, 3), document_type="minutes", total_documents=3)
+    d_undated = _doc_row("d_none", meeting_date=None, document_type="minutes", total_documents=3)
+    conn = _Conn([meeting], docs=[d_agenda, d_minutes, d_undated])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true", "limit": 10})
+    assert r.status_code == 200, r.text
+    assert [i["meeting_id"] for i in r.json()["items"]] == ["v_same", "doc:d_mn", "doc:d_ag", "doc:d_none"]
+
+
+def test_include_documents_school_district_redacts_given_names(get):
+    doc = _doc_row(
+        "d_school",
+        jurisdiction_id="unified_0100001",
+        jurisdiction_name="Unified District 1",
+        jurisdiction_type="school_district",
+        meeting_title="Regular Board Meeting",
+        meeting_date=date(2026, 5, 1),
+        evidence="Student Jordan Miller testified about the <mark>animal shelter</mark>.",
+    )
+    conn = _Conn([], docs=[doc])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "unified_0100001", "include_documents": "true"})
+    assert r.status_code == 200, r.text
+    item = r.json()["items"][0]
+    assert item["jurisdiction_type"] == "school_district"
+    assert "Jordan Miller" not in item["snippet"]
+    assert "Jordan M." not in item["snippet"]
+    assert "[name]" in item["snippet"]
+
+
+def test_include_documents_ignored_for_data_centers(get):
+    conn = _Conn([_row("v1", total_meetings=1)], docs=[_doc_row("d1")])
+    r = get(conn, "data-centers", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true"})
+    assert r.status_code == 200
+    assert conn.doc_calls == []
+    assert [i["meeting_id"] for i in r.json()["items"]] == ["v1"]

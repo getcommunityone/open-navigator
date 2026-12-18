@@ -24,6 +24,7 @@ import json
 import os
 import re
 import time
+from datetime import date
 from typing import Any, Dict, List, Literal, Mapping, Optional
 from urllib.parse import parse_qs, urlsplit
 
@@ -2587,6 +2588,9 @@ class TopicPlaceMeeting(BaseModel):
     )
     jurisdiction_id: Optional[str] = None
     jurisdiction_name: Optional[str] = None
+    jurisdiction_type: Optional[str] = Field(
+        None, description="Government type when known (e.g. 'county', 'school_district'); used for school-board privacy redaction."
+    )
     meeting_date: Optional[str] = Field(None, description="ISO date; null when the record has none.")
     meeting_title: Optional[str] = None
     url: Optional[str] = Field(
@@ -2613,7 +2617,9 @@ class TopicPlaceMeetings(BaseModel):
     state_code: str
     # False when the source mart isn't in this database: the page says the list could not be loaded, never "none".
     available: bool
-    total: int = Field(0, description="Distinct meetings in those governments; items is the newest `limit`.")
+    total: int = Field(
+        0, description="Distinct meetings in those governments (plus linked documents when include_documents=true); items is the newest `limit`."
+    )
     items: List[TopicPlaceMeeting] = Field(default_factory=list)
 
 
@@ -2776,6 +2782,7 @@ def shape_place_meeting(
 _TOPIC_PLACE_DOCUMENTS_SQL = """
     WITH hits AS (
         SELECT td.event_meeting_document_id, td.jurisdiction_id, j.name AS jurisdiction_name,
+               coalesce(j.jurisdiction_type, d.jurisdiction_type) AS jurisdiction_type,
                td.document_date AS meeting_date, td.document_type, td.document_url,
                d.meeting_title, td.evidence_passage AS evidence
         FROM topic_document_link td
@@ -2801,6 +2808,7 @@ def shape_place_document(r: Any) -> TopicPlaceMeeting:
         document_type=r.get("document_type"),
         jurisdiction_id=r.get("jurisdiction_id"),
         jurisdiction_name=r.get("jurisdiction_name"),
+        jurisdiction_type=r.get("jurisdiction_type"),
         meeting_date=date_.isoformat() if hasattr(date_, "isoformat") else (str(date_) if date_ else None),
         meeting_title=r.get("meeting_title"),
         url=r.get("document_url"),
@@ -2812,12 +2820,16 @@ def shape_place_document(r: Any) -> TopicPlaceMeeting:
     )
 
 
-def _place_item_sort_key(item: TopicPlaceMeeting) -> tuple[int, str, int, str]:
+def _place_item_sort_key(item: TopicPlaceMeeting) -> tuple[int, int, int, int, int, str]:
     kind_rank = 0 if item.kind == "meeting" else (1 if item.document_type == "minutes" else (2 if item.document_type == "agenda" else 3))
     # Sort dated items newest first, undated last; within a date prefer recordings, then minutes, then agendas.
-    has_date = 0 if item.meeting_date else 1
-    inv_date = "".join(chr(255 - ord(c)) for c in (item.meeting_date or ""))
-    return (has_date, inv_date, kind_rank, item.meeting_id)
+    if item.meeting_date:
+        try:
+            d = date.fromisoformat(item.meeting_date[:10])
+            return (0, -d.year, -d.month, -d.day, kind_rank, item.meeting_id)
+        except ValueError:
+            pass
+    return (1, 0, 0, 0, kind_rank, item.meeting_id)
 
 
 @router.get("/{topic}/meetings-by-place", response_model=TopicPlaceMeetings)
@@ -2827,7 +2839,8 @@ async def topic_meetings_by_place(
     jurisdiction_ids: str = Query(..., description=f"Comma-separated jurisdiction_ids (the map's by_place rows); at most {MAX_PLACE_IDS} are read."),
     limit: int = Query(20, ge=1, le=50, description="Newest meetings to return (1..50)."),
     include_documents: bool = Query(
-        False, description="When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636)."
+        False,
+        description="When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636; curated topics only, ignored for data-centers).",
     ),
 ) -> TopicPlaceMeetings:
     """A topic's meetings in the given governments, newest first, one row per meeting with its verbatim matched passage

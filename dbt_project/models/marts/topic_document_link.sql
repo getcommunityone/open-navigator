@@ -34,7 +34,9 @@ with <mark>…</mark> around the matched words (the highlightSnippet convention)
 Located first in a 3,000-char window around the first regex hit; falls back to
 ts_headline over the full document text when the window returns no <mark>.
 Only documents whose BODY content yields a <mark> highlight are kept (so a
-title/body_name-only hit never creates a false match). Sensitive topics (#1135)
+title/body_name-only hit never produces a row; for topics with min_phrase_hits >= 2,
+title/body_name in event_meeting_document.content_tsv can contribute toward the
+distinct-phrase count as long as at least one matched phrase sits in content). Sensitive topics (#1135)
 pass screen_first_person_status; a screened quote becomes NULL while the link stays.
 
 SOURCE : int_topic_phrase, curated_topic_link_rule, civicsearch_topic,

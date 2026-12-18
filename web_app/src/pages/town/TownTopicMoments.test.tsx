@@ -90,5 +90,67 @@ describe('TownTopicMoments (#4632)', () => {
     expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2797703"')
     expect(out).toContain('target="_blank"')
     expect(out).toContain('meeting minutes and agendas')
+    expect(out).toContain('More on this topic →')
+    expect(out).not.toContain('All 4 meetings')
+  })
+
+  it('blocks non-http document URLs and keeps agendas from different bodies on the same day (#4636)', () => {
+    expect(
+      momentLink({
+        meeting_id: 'doc:bad',
+        kind: 'document',
+        document_type: 'minutes',
+        url: 'javascript:alert(1)',
+      }),
+    ).toEqual({ href: undefined, label: 'Open the minutes', external: true })
+
+    expect(
+      momentLink({
+        meeting_id: 'doc:ag',
+        kind: 'document',
+        document_type: 'agenda',
+        url: 'https://example.gov/agenda.pdf',
+      }),
+    ).toEqual({ href: 'https://example.gov/agenda.pdf', label: 'Open the agenda', external: true })
+
+    expect(
+      momentLink({
+        meeting_id: 'doc:other',
+        kind: 'document',
+        document_type: 'attachment',
+        url: 'https://example.gov/file.pdf',
+      }),
+    ).toEqual({ href: 'https://example.gov/file.pdf', label: 'Open the document', external: true })
+
+    const out = html(
+      data(
+        [
+          {
+            meeting_id: 'doc:m1',
+            kind: 'document',
+            document_type: 'minutes',
+            jurisdiction_id: place.jurisdiction_id,
+            meeting_date: '2026-06-03',
+            meeting_title: 'County Commission',
+            url: 'https://example.gov/cc-minutes.pdf',
+            snippet: '<mark>animal shelter</mark> budget',
+          },
+          {
+            meeting_id: 'doc:a1',
+            kind: 'document',
+            document_type: 'agenda',
+            jurisdiction_id: place.jurisdiction_id,
+            meeting_date: '2026-06-03',
+            meeting_title: 'Finance Committee',
+            url: 'https://example.gov/fin-agenda.pdf',
+            snippet: '<mark>animal shelter</mark> hearing',
+          },
+        ],
+        2,
+      ),
+    )
+    expect(out).toContain('cc-minutes.pdf')
+    expect(out).toContain('fin-agenda.pdf')
+    expect(out).toContain('Open the agenda')
   })
 })

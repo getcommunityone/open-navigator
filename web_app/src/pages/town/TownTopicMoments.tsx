@@ -29,7 +29,7 @@ function basisCaption(placeName: string, topic: TopicRef, rows: ReturnType<typeo
       : hasDocs
         ? 'as printed in the document'
         : 'as captioned; captions can mishear words'
-  return `Meetings of ${placeName}'s own government ${where} use the topic's words (for example ${topic.words}), newest first. The quote is the passage that matched, ${quoteNote}. Residents who spoke are shown as "First L." and home addresses are removed. ${total.toLocaleString()} items in all.`
+  return `Meetings of ${placeName}'s own government ${where} use the topic's words (for example ${topic.words}), newest first. The quote is the passage that matched, ${quoteNote}. Residents named in the record are shown as "First L." and home addresses are removed. ${total.toLocaleString()} items in all.`
 }
 
 export function TopicMomentsBody({
@@ -47,6 +47,7 @@ export function TopicMomentsBody({
   const city = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town' ? place.name : null
   const query = new URLSearchParams()
   if (city) query.set('city', city)
+  const hasMeetings = rows.some((r) => r.kind !== 'document')
   return (
     <section className="mt-10 border-t-2 border-gray-900 pt-5" aria-labelledby={headingId} data-testid="town-topic-moments">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -56,7 +57,7 @@ export function TopicMomentsBody({
         </h2>
         {place.state_code && (
           <Link to={storyHref(topic.slug, place.state_code, query)} className="font-semibold text-teal-800 hover:underline">
-            {data.total > rows.length ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
+            {hasMeetings && data.total > rows.length ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
           </Link>
         )}
       </div>
