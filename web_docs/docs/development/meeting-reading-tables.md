@@ -209,7 +209,13 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     ("Henry of Walker") passes, and so does a lower-case name after "I am" or "this is". None of these is a full name
     in one run or chain. Held-back cost:
     place names outside the state's governments and the civic list ("First Baptist Church", "Central Park") hold a
-    quote back. Tracked in #3116.
+    quote back. Measured on 1,321 sides (275 meetings, 18 December 2026, #3116): 679 kept, 486 official, 1 cut and
+    155 held back (11.7% of all sides, 18.6% of non-official ones). Most held quotes hold a real name or a place outside
+    the allowlist; the words that held the most harmless ones were topic acronyms (STR, ALPR, LPR, LNG, TIF, DOJ, ALDOT,
+    AWS, QTS, SSP), a few civic nouns (moratorium, property, community) and openers before a comma ("Respectfully, ...").
+    Those are now on `mr_civic_words()`, which brings held back to 121 (9.2%). The rest (place names such as
+    Springbrook or Brierfield, and given names and surnames) stay held: a place word that is also a surname is never
+    added.
   Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the reviews of #3115 found,
   the run-proof and separator probes of #3162, official-quote cases, plus plain civic quotes that must stay kept; since
   #3191 also the 52 probe strings of the #3164 review and the redaction cases, each with the exact text the transcript
