@@ -52,7 +52,8 @@ one_venue_per_host as (
     select host, min(venue_id) as venue_id from venue_host group by 1 having count(*) = 1
 )
 
-with events as (
+,
+events as (
 select
     md5(f.city_calendar_id || '|' || f.event_date::text || '|' || lower(regexp_replace(f.title, '\W+', ' ', 'g')))::text as city_event_id,
     f.city_calendar_id::text                 as city_calendar_id,

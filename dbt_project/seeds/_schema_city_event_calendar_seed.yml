@@ -36,4 +36,4 @@ seeds:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['cards']
+                values: ['cards', 'cards+widget']
