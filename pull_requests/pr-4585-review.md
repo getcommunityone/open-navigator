@@ -5,7 +5,7 @@ title: "fix(stories): neutral, complete wording on the data center story, rankin
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: claude-opus-5-5 (/pr-review)
-head_sha: 6dc25ab40ec8787317f37c3bda734ef984df584d
+head_sha: 3f8c2172627723ceaf9ca10d9e8c1cb8efad603f
 verdict: approve-with-nits
 ---
 
@@ -68,3 +68,6 @@ for data centers, matching the `officials mostly supportive` flag and the (b) ca
   speakers under `who='council'` the title and line describe different groups (predates this PR).
 - The regenerated `api.types.ts` drops an unrelated `thumbnail_url` description (disclosed in the PR body); harmless churn.
 - The CI-written `pull_requests/pr-4585-review.md` (e739f25) is a heuristic stub; this review supersedes it.
+
+## Merge with main (2026-12-18)
+main renamed the guns topic to "firearms" (#4581). Merged with this branch's sided sentence, it read "officials were mostly for firearms", which reverses the record. The guns copy now names the "Favor gun limits" side: "officials were mostly for local limits on firearms while most public speakers were against them". vitest on every storyCaption importer: 253 passed, 0 failed.
