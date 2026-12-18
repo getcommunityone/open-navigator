@@ -1,0 +1,155 @@
+---
+title: Continuous US YouTube meeting crawler
+description: Design, measured baseline numbers, database contract, and operator guide for running scrapers.youtube.continuous across US YouTube meeting channels.
+---
+
+# Continuous US YouTube meeting crawler
+
+`python -m scrapers.youtube.continuous` keeps every known US government meeting
+channel current and works through older history in the time left between passes
+(issue [#4444](https://github.com/getcommunityone/open-navigator/issues/4444)).
+
+## Measured baseline (2026-12-17)
+
+From the warehouse and the running caption job on 2026-12-17:
+
+- **3,355 channels** hold **299,749** of our listed videos.
+- YouTube counts **4,732,061** videos on those channels. About **4.47 million**
+  are not listed yet, and most are not meetings.
+- **130,297** listed videos have no captions: **34,915** from 2026, and
+  **39,317** since 2024.
+- Captions arrive at about **100 an hour** (the running job fetched 4,702 in
+  about 52 hours, including blocks and VPN waits). New uploads run at about
+  **400 to 700 a day**.
+- A full new-video check costs **68 Data API units** for the channel list, plus
+  **1 unit per channel**. We hold **4 keys at 10,000 units a day each** (40,000
+  units/day total).
+
+### Backlog arithmetic
+
+At ~100 captions/hour (~2,400/day), before subtracting new daily uploads:
+
+- **34,915** uncaptioned 2026 videos: about **14.5 days**.
+- **39,317** uncaptioned videos since 2024: about **16.4 days**.
+- **130,297** total uncaptioned listed videos: about **54 days**.
+
+Because fetching every video indiscriminately would miss recent meetings for
+weeks, each pass checks new uploads first, fetches their captions next, and
+only then spends the remaining window on history sorted best-first (meeting
+titles first, then newest year first).
+
+## Order of work per pass
+
+1. **New-video pass** over every known US channel via the YouTube Data API
+   uploads playlist (`UU...`), stopping at videos already stored in bronze.
+   Updates `last_new_check_at` and `newest_listed_at` in
+   `bronze.bronze_youtube_channel_crawl`.
+2. **Captions for newly listed videos**, one request at a time through
+   `vpn_guard`.
+3. **History** until the next pass is due (`started_at + --pass-hours`):
+   - First, captions for listed videos missing them, **best first** (meeting
+     titles ahead of non-meeting titles, then newest year first: 2026, 2025,
+     2024 and older).
+   - Next, listing older uploads pages with spare API quota
+     (`--history-api-budget`), updating `history_page_token`,
+     `oldest_listed_at`, and `history_done`.
+
+## Safety and stop rules
+
+- **Shared lock:** Acquires an advisory `fcntl.flock` lock on
+  `~/.cache/open-navigator/youtube.lock` (override with `--lock-path`). If
+  another YouTube crawler holds the lock, this process exits with code `75`
+  without touching YouTube. The lock file is never unlinked on exit.
+- **One request at a time through `vpn_guard`:** Every YouTube call runs
+  sequentially after `scrapers.youtube.vpn_guard.require_vpn`. If the VPN drops
+  during a continuous run, the loop waits via `wait_until_vpn_up` (or exits
+  with code `5` with `--no-wait-vpn`).
+- **403 / 429 / block stop rule:** On HTTP 403, HTTP 429, quota exhaustion with
+  no spare key, `IpBlocked`, or `RequestBlocked`, the crawler backs off once
+  (`--backoff-seconds`, default 300 s), logs the block, and pauses until the
+  next pass. It never retries harder.
+- **Sign-in cookies:** Optional `--cookies` (or `YOUTUBE_COOKIES_FILE`) is used
+  only as `AGENTS.md` allows for government meeting videos. Cookie contents are
+  never logged or printed.
+
+## Data contract
+
+Table `bronze.bronze_youtube_channel_crawl` (one row per channel):
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `channel_id` | `TEXT PRIMARY KEY` | YouTube channel ID (`UC...`) |
+| `last_new_check_at` | `TIMESTAMPTZ` | Last completed new-video check |
+| `newest_listed_at` | `TIMESTAMPTZ` | Newest upload seen (`GREATEST` on conflict) |
+| `oldest_listed_at` | `TIMESTAMPTZ` | Oldest upload seen (`LEAST` on conflict) |
+| `history_page_token` | `TEXT` | Next `playlistItems.list` page token (`NULL` when done) |
+| `history_done` | `BOOLEAN NOT NULL DEFAULT FALSE` | True once the uploads playlist reaches the end |
+| `updated_at` | `TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Last state update time |
+
+## CLI
+
+```bash
+python -m scrapers.youtube.continuous [--once] [--pass-hours 6] [--states ..] [--dry-run] [--lock-path ...]
+```
+
+Common flags:
+
+- `--once`: run a single pass and exit.
+- `--pass-hours`: hours between new-video passes (default `6`).
+- `--states`: comma-separated state codes (default: all US states).
+- `--dry-run`: plan the pass and log counts without calling YouTube or writing state.
+- `--lock-path`: shared lock path (default `~/.cache/open-navigator/youtube.lock`).
+- `--wait-lock-seconds`: seconds to wait if another job holds the lock (default `0`).
+- `--caption-delay`: seconds between caption fetches (default `25`).
+- `--backoff-seconds`: backoff before pausing on a block (default `300`).
+- `--history-api-budget`: spare Data API units per pass for older uploads (default `5000`).
+- `--max-history-captions`: optional cap on history captions per pass.
+- `--no-wait-vpn`: exit with code `5` immediately if the VPN is down.
+
+Each pass emits a readable summary line and a structured JSON line prefixed
+with `pass_summary=` containing `channels_checked`, `new_videos`,
+`captions_fetched`, `new_captions_fetched`, `history_captions_fetched`,
+`blocks`, `history_left`, `history_channels_left`, `projected_days_left`,
+`api_units_used`, `paused_for_block`, `paused_reason`, and `paused_until`.
+
+## Install, start, stop, and read logs
+
+The unit template lives at
+`packages/scrapers/deploy/youtube-continuous.service` (`Type=simple`,
+`Restart=on-failure`, `Nice=10`). It is not enabled automatically.
+
+Install and start as a user service:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp packages/scrapers/deploy/youtube-continuous.service ~/.config/systemd/user/youtube-continuous.service
+systemctl --user daemon-reload
+systemctl --user enable --now youtube-continuous.service
+```
+
+Check status and read logs:
+
+```bash
+systemctl --user status youtube-continuous.service
+journalctl --user -u youtube-continuous.service -f
+journalctl --user -u youtube-continuous.service | grep pass_summary= | tail -n 10
+```
+
+Stop or disable:
+
+```bash
+systemctl --user stop youtube-continuous.service
+systemctl --user disable youtube-continuous.service
+```
+
+Run a safe one-off dry run before enabling:
+
+```bash
+.venv/bin/python -m scrapers.youtube.continuous --once --dry-run
+```
+
+## Remaining work under #4444
+
+- Wire the other YouTube launchers (`youtube_run_priority_states_last_n.sh`,
+  `api/routes/batch_jobs.py`) to take `~/.cache/open-navigator/youtube.lock`.
+- Include the latest `pass_summary=` totals in the daily status email.
