@@ -205,8 +205,8 @@ row per county in a metropolitan or micropolitan statistical area (CBSA), from t
   city has no meeting page, read from `coverage_metro`. On 2026-12-18: 238 of 393 (60.6%) principal cities have a
   meeting page, covering 197.0 of 288.3 million people in metro areas (68.3%); outside them, 648 of 1,946 counties,
   19.2 of 45.6 million people (42.2%). The report builds `coverage_metro` with `coverage_daily`.
-- **Still to come under #4468:** township population (`jurisdictions.population` is empty for towns, so town shares
-  stay "not available").
+- **Town population** comes from the Census population estimates (see "People, not only governments"): town shares
+  appear after the owner's next build of `jurisdictions`.
 
 ## Two benchmarks for every figure
 
