@@ -190,8 +190,23 @@ row per county in a metropolitan or micropolitan statistical area (CBSA), from t
   principal city is the area's first one in the Census list, the first name in its title. On 2026-12-18 every county
   (1,915) and every area's first principal city (935) matched a jurisdiction: 393 metropolitan and 542 micropolitan
   areas. Counties outside every CBSA have no row.
-- **Still to come under #4468:** township population, and the report's metro view (each area's county and principal
-  city coverage, the share of its people covered, and one "outside metro areas" row).
+- **Per area:** `gold.coverage_metro` (primary key `cbsa_code`, gold only) gives each of the 935 areas its counties,
+  population (the sum of its counties' population, `NULL` when none is known), whether its first principal city and its
+  central counties have a meeting page (`jurisdiction_meeting_source`) and a meeting video
+  (`meeting_video_jurisdiction`), and `population_covered`: the people of its counties whose county has a meeting page.
+- **In the daily table:** `coverage_daily` holds national rows (`state_code` 'US') under two kinds:
+  - `metro` (metropolitan areas only): `metros`, `metros_principal_city_meeting_page`, `metros_principal_city_video`,
+    `metros_central_county_meeting_page`, `metro_population`, and `metro_population_covered`, the people living in a
+    metro area whose principal city has a meeting page.
+  - `outside_metro` (county governments in no metropolitan area: micropolitan and rural counties): `counties`,
+    `counties_meeting_page`, `population` and `population_covered`.
+- **In the email:** a "Metro areas" section after the four kinds: the counts with their share of the 393 metro areas
+  and their change, the people covered in metro areas and outside them, and the ten largest metro areas whose principal
+  city has no meeting page, read from `coverage_metro`. On 2026-12-18: 238 of 393 (60.6%) principal cities have a
+  meeting page, covering 197.0 of 288.3 million people in metro areas (68.3%); outside them, 648 of 1,946 counties,
+  19.2 of 45.6 million people (42.2%). The report builds `coverage_metro` with `coverage_daily`.
+- **Still to come under #4468:** township population (`jurisdictions.population` is empty for towns, so town shares
+  stay "not available").
 
 ## Two benchmarks for every figure
 

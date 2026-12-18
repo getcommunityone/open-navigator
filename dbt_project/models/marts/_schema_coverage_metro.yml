@@ -1,0 +1,61 @@
+version: 2
+
+# #4468: the coverage report's metro view. Internal report table: gold only, not served.
+# Docs: web_docs/docs/development/coverage-daily-report.md
+
+models:
+  - name: coverage_metro
+    description: >
+      One row per metropolitan or micropolitan area (CBSA): its population, whether its first principal city and its
+      central counties have a meeting page and a video on record, and the people of its counties whose county has a
+      meeting page. Built from cbsa_county, jurisdictions, jurisdiction_meeting_source and meeting_video_jurisdiction.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'ops_report', 'coverage']
+    constraints:
+      - type: primary_key
+        columns: [cbsa_code]
+      - type: foreign_key
+        columns: [principal_city_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: cbsa_code
+        description: "5-digit CBSA code. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: cbsa_title
+        description: "The area's title, for example 'Tuscaloosa, AL'."
+        data_type: text
+      - name: cbsa_type
+        description: "metropolitan or micropolitan."
+        data_type: text
+      - name: principal_city_jurisdiction_id
+        description: "The area's first principal city (cbsa_county); null when we hold no such city."
+        data_type: text
+      - name: counties
+        description: "Counties in the area."
+        data_type: integer
+      - name: population
+        description: "Sum of the counties' jurisdictions.population; null when none is known (never 0 for unknown)."
+        data_type: bigint
+      - name: principal_city_meeting_page
+        description: "The principal city has a meeting page (jurisdiction_meeting_source)."
+        data_type: boolean
+      - name: principal_city_video
+        description: "The principal city has a meeting video (meeting_video_jurisdiction)."
+        data_type: boolean
+      - name: central_county_meeting_page
+        description: "At least one central county has a meeting page."
+        data_type: boolean
+      - name: central_county_video
+        description: "At least one central county has a meeting video."
+        data_type: boolean
+      - name: population_covered
+        description: "People of the area's counties whose county has a meeting page; null when population is null."
+        data_type: bigint
