@@ -39,7 +39,7 @@ at 20 s (`REQUEST_TIMEOUT_MS`), and API workers died mid-request (`Child process
   via `asyncio.to_thread`, and `topic_outcomes` deep-copies its `cached_call` model before redacting
   so concurrent cache hits never mutate the same object across threads.
 - **Still open on #3479:** run a 40-parallel cold home-page load test against live Postgres to confirm
-  no `Child process … died` and <20 s load under CPU pressure, and check whether `SharedDiskCache`
+  no `Child process … died` and under 20 s load under CPU pressure, and check whether `SharedDiskCache`
   file I/O in `core_lib/http/response_cache.py` adds latency on contended disks.
 
 ## Read first
