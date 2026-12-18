@@ -60,7 +60,7 @@ disappeared. A table that was empty or missing before can't shrink, and a new ta
 
 ## The tag and the selector (#1825, held for the owner's merge)
 
-- **Tag.** The 315 protected models carry the dbt tag `protected_after_drop`, set in `dbt_project/dbt_project.yml`
+- **Tag.** The 316 protected models carry the dbt tag `protected_after_drop`, set in `dbt_project/dbt_project.yml`
   under each model's folder, one line per model. The list is the one in the
   [Bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md). A test
   (`packages/hosting/tests/test_protected_after_drop_tags_1825.py`) fails if the tags and the plan's list differ. To
