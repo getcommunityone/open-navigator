@@ -304,11 +304,11 @@ def test_gov_robots_403_does_not_stop_host_but_non_gov_403_does():
             fetcher = PoliteHostFetcher(client, min_interval=2.0, clock=clock, sleep=clock.sleep)
             s_gov, _ = await fetcher.fetch("https://city.gov/")
             assert s_gov == "ok"
-            assert "city.gov" not in fetcher.blocked
+            assert fetcher.blocked.get("city.gov") is None
 
             s_com, _ = await fetcher.fetch("https://example.com/")
             assert s_com == "http_403"
-            assert "example.com" in fetcher.blocked
+            assert fetcher.blocked.get("example.com") is not None
 
     asyncio.run(run())
 

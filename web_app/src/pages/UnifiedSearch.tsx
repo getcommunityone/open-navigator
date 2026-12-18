@@ -12,7 +12,7 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
-import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, tabNoun, totalLabel } from '../lib/searchTabState'
+import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
@@ -141,6 +141,8 @@ interface SearchResponse {
   org_type_totals?: Record<string, number>
   /** Types asked for whose list timed out (#4162): their rows are missing, not zero. */
   timed_out_types?: string[]
+  /** Requested types not served on this site yet (#4330): missing table or disabled; never zero. */
+  unserved_types?: string[]
   results: {
     leaders?: SearchResult[]
     persons?: SearchResult[]
@@ -3368,6 +3370,14 @@ function UnifiedSearchInner() {
                         <ResultCard key={idx} result={result} />
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* #4330: this type isn't available on this site yet. Say so; never show 0 results. */}
+                {resultListState(searchResults, effectiveTab) === 'unserved' && (
+                  <div className="text-center py-12 bg-white rounded-lg border border-gray-200" role="status">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Not available on this site yet</h3>
+                    <p className="text-gray-600">{unservedTabMessage(effectiveTab)}</p>
                   </div>
                 )}
 

@@ -33,6 +33,7 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 | `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
 | `scrapers.platforms.own_site` | a government's own agendas page (#4572): the dated agenda and minutes files linked on it |
 | `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
+| `scrapers.platforms.google_drive` | a government's public Google Drive folder (#4573): dated agenda and minutes files via Drive API v3 with an API key (no sign-in); awaiting the 20-folder live quota measurement |
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
@@ -349,6 +350,48 @@ python -m scrapers.meeting_pages.find --limit 100 --apply
 - **Report.** Emits structured JSON to stdout with `sites_read`, `sites_with_meeting_page`, `counts_by_kind`,
   `counts_by_platform`, `hosts_skipped` (by reason), `elapsed_seconds`, `sites_per_hour`, `remaining_sites`, and
   `projected_days_left` for the remaining total. dbt staging/mart wiring waits for the timed 100-site sample.
+
+## Public Google Drive folders (#4573)
+
+The #4379 re-read (2026-12-18) found 474 governments across 40 states that link agendas or minutes to a Google Drive
+folder or file (`bronze.bronze_jurisdiction_page_link`, kind `meeting_documents`, host `drive.google.com`). A Drive
+folder page is rendered in the browser, so the HTML survey cannot list its files.
+
+```bash
+# dry run: read 20 linked public folders, write nothing to bronze
+python -m scrapers.platforms.google_drive --limit 20
+# write meetings to bronze.bronze_platform_meeting
+python -m scrapers.platforms.google_drive --limit 20 --apply
+# keep only files dated on or after a given day
+python -m scrapers.platforms.google_drive --limit 20 --since 2026-01-01 --apply
+```
+
+- **Auth and read-only scope.** Uses `GOOGLE_DRIVE_API_KEY` from the environment or `.env` (never hardcoded, never
+  committed, never logged, sent via the `X-Goog-Api-Key` header and redacted from any error detail). No sign-in is used.
+  This reader is strictly read-only against governments' public folders and never writes to Google Drive.
+- **Source folders.** Reads only folders from `bronze.bronze_jurisdiction_page_link` where `kind = 'meeting_documents'`
+  and the host is `drive.google.com` (`/drive/folders/<id>`, `/drive/u/0/folders/<id>`, `/drive/mobile/folders/<id>`,
+  `/open?id=<id>`, `/folderview?id=<id>`, `/embeddedfolderview?id=<id>`). Single-file links (`/file/d/<id>`) are skipped
+  and counted. Folder IDs are never guessed.
+- **What is kept.** Calls Drive API v3 `files.list` (paginated, one request at a time, default 1.0 s spacing, `open-navigator`
+  user agent). Subfolders are skipped and counted rather than recursed into. A file is kept only when its name mentions
+  `agenda` or `minutes` (case-insensitive; time expressions like "10 minutes" are ignored) and carries a single parseable
+  meeting date (`YYYY-MM-DD`, `MM-DD-YYYY`, `MM.DD.YYYY`, `Month D, YYYY`, and compact 8-digit stamps). Date ranges,
+  undated files, and dates more than 400 days ahead are dropped.
+- **Bronze rows.** Compatible with `scrapers.platforms.store` (`bronze.bronze_platform_meeting` and
+  `bronze.bronze_platform_portal`): `platform = 'google_drive'`, `portal = 'drive.google.com/drive/folders/<folder_id>'`,
+  `meeting_uid = '<folder_id>:<YYYY-MM-DD>:<body-slug>'` (adding `:<file_id>` only when a second file of the same kind
+  shares the same body and date), `detail_url` = the folder URL, and `agenda_url` / `minutes_url` = the file's
+  `webViewLink` (or canonical `/file/d/<id>/view` link).
+- **Access denials and rate limits.** A folder returning HTTP 401, 403 (folder access denied), or 404, or an HTML sign-in
+  wall, is skipped and counted (`access_denied` or `not_found`). HTTP 429 or a quota/API-key error (`rateLimitExceeded`,
+  `userRateLimitExceeded`, `dailyLimitExceeded`, `quotaExceeded`, `keyInvalid`, `accessNotConfigured`, `ipRefererBlocked`)
+  stops the run cleanly without retrying harder (`AGENTS.md`, Scraping).
+
+**Status / pending live measurement.** The reader and offline unit tests are implemented, but the 20-folder live quota
+and cost measurement (and checking whether nested year subfolders are common across real folders) still awaits
+`GOOGLE_DRIVE_API_KEY`. Wiring `google_drive` into `scrapers.platforms.doctext.PLATFORMS` and downstream dbt staging/mart
+models follows once that live sample confirms quota, access rates, and direct download/export behavior.
 
 ## Governments that post meetings only on Facebook (#538)
 

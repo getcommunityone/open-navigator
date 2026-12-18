@@ -459,10 +459,12 @@ async def topic_outcomes(
     """The chain from the meetings where a topic came up to what followed, with linked examples (#1314)."""
     # #3406: about fifteen queries in one go; reuse the answer for a minute (concurrent callers share one run).
     # The cache holds the unredacted model; every response still goes through redact_response (privacy rule).
-    return await redact_response(
-        await cached_call(("outcomes", topic, state, city), OUTCOMES_CACHE_TTL_S, lambda: _topic_outcomes_uncached(topic, state, city)),
-        TEXT_FIELDS,
+    cached = await cached_call(
+        ("outcomes", topic, state, city),
+        OUTCOMES_CACHE_TTL_S,
+        lambda: _topic_outcomes_uncached(topic, state, city),
     )
+    return await redact_response(cached.model_copy(deep=True), TEXT_FIELDS)
 
 
 def _counts_from_mart(rows: list[Any], state_code: str | None, dc: bool) -> dict[str, Any]:
