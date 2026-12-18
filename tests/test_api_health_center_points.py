@@ -354,9 +354,8 @@ def test_a_hospital_with_a_cms_figure_shows_it_and_one_without_stays_null(monkey
     assert (
         two["ed_median_minutes"] is None and two["ed_period_end"] is None
     )  # never zero
-    assert "CMS" in d["ed_attribution"] and d["ed_source_url"].startswith(
-        "https://data.cms.gov"
-    )
+    assert "CMS" in d["ed_attribution"]
+    assert d["ed_source_url"] == "https://data.cms.gov/provider-data/dataset/yv7e-xc69"
     _ed_sql, ed_params = conn.calls[1]
     assert ed_params == (["hifld:1", "hifld:2"], "OP_18b")
 
