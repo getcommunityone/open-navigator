@@ -1,5 +1,5 @@
 """
-Donations through Every.org, tied to the action that prompted them (#2348).
+Donations through Every.org, Zeffy and PayPal (#2348, #4234).
 
 ``GET /api/donations/config``
     ``{enabled, communityone_slug, webhook_token}``: what the page needs to build an Every.org donate link. Both values are
@@ -13,7 +13,11 @@ Donations through Every.org, tied to the action that prompted them (#2348).
     action, topic, state, recipient, amount, currency, frequency and date. When ``GA_MEASUREMENT_API_SECRET`` is set, the
     donation is reported to GA4 as the key event ``donation_completed`` on the session whose action prompted it.
 
-We never touch card data or hold funds: Every.org processes the donation.
+``POST /api/donations/zeffy-webhook?secret=`` / ``POST /api/donations/paypal-webhook?secret=``
+    Completed $1-a-year gifts to CommunityOne (#4234). Same secret check and ``ON CONFLICT`` dedupe as Every.org.
+    ``donation_completed.method`` is ``zeffy`` or ``paypal``. No donor name, email or address is read or stored.
+
+We never touch card data or hold funds: Every.org, Zeffy or PayPal processes the donation.
 """
 
 from __future__ import annotations
@@ -174,11 +178,15 @@ def donation_row(payload: dict[str, Any], communityone_slug: str | None) -> Dona
     )
 
 
-def ga_event(row: DonationRow) -> dict[str, Any] | None:
+def ga_event(row: DonationRow, method: str | None = None) -> dict[str, Any] | None:
     """The Measurement Protocol body for `donation_completed`, or None without a client id to tie it to."""
     if not row.ga_client_id:
         return None
-    params: dict[str, Any] = {"value": float(row.amount), "currency": row.currency, "method": row.recipient_kind}
+    params: dict[str, Any] = {
+        "value": float(row.amount),
+        "currency": row.currency,
+        "method": method or row.recipient_kind,
+    }
     if row.action:
         params["content_type"] = row.action
     if row.topic:
@@ -198,9 +206,9 @@ def ga_event(row: DonationRow) -> dict[str, Any] | None:
     }
 
 
-async def report_to_ga(row: DonationRow) -> bool:
+async def report_to_ga(row: DonationRow, method: str | None = None) -> bool:
     secret = _env("GA_MEASUREMENT_API_SECRET")
-    body = ga_event(row)
+    body = ga_event(row, method=method)
     if not secret or not body:
         return False
     measurement_id = _env("GA_MEASUREMENT_ID") or "G-5EQV815915"
@@ -213,26 +221,12 @@ async def report_to_ga(row: DonationRow) -> bool:
         return False
 
 
-@router.post("/everyorg-webhook")
-async def everyorg_webhook(request: Request, secret: str | None = Query(None)) -> dict[str, Any]:
-    expected = _env("EVERYORG_WEBHOOK_SECRET")
-    if not expected:
-        raise HTTPException(status_code=503, detail="Donations webhook is not configured")
-    if not secret or not hmac.compare_digest(secret, expected):
-        raise HTTPException(status_code=401, detail="Bad webhook secret")
-    try:
-        payload = await request.json()
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail="Body is not JSON") from e
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Body is not an object")
-    try:
-        row = donation_row(payload, _env("EVERYORG_COMMUNITYONE_SLUG"))
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+async def _persist_and_report(row: DonationRow, method: str | None = None) -> dict[str, Any]:
     with tracer.start_as_current_span("donations.webhook") as span:
         span.set_attribute("donations.recipient_kind", row.recipient_kind)
         span.set_attribute("donations.action", row.action or "")
+        if method:
+            span.set_attribute("donations.method", method)
         pool = await get_db_pool()
         async with pool.acquire() as conn:
             await conn.execute(CREATE_SQL)
@@ -241,6 +235,103 @@ async def everyorg_webhook(request: Request, secret: str | None = Query(None)) -
                 row.recipient_kind, row.recipient_ein, row.amount, row.currency, row.frequency, row.donated_at,
             )
         stored = status.endswith(" 1")
-        reported = await report_to_ga(row) if stored else False
-        logger.info("Donation stored={} reported={} action={} recipient={}", stored, reported, row.action, row.recipient_kind)
+        reported = await report_to_ga(row, method=method) if stored else False
+        logger.info(
+            "Donation stored={} reported={} action={} recipient={} method={}",
+            stored, reported, row.action, row.recipient_kind, method or row.recipient_kind,
+        )
         return {"stored": stored, "reported": reported}
+
+
+def _verify_webhook_secret(secret: str | None, env_var: str) -> None:
+    expected = _env(env_var)
+    if not expected:
+        raise HTTPException(status_code=503, detail="Donations webhook is not configured")
+    if not secret or not hmac.compare_digest(secret, expected):
+        raise HTTPException(status_code=401, detail="Bad webhook secret")
+
+
+async def _parse_json_object(request: Request) -> dict[str, Any]:
+    try:
+        payload = await request.json()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="Body is not JSON") from e
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Body is not an object")
+    return payload
+
+
+def _communityone_gift_row(donation_action_id: str, amount: Decimal, currency: str, ga_client: str | None) -> DonationRow:
+    """A CommunityOne gift from Zeffy or PayPal: coded id and amount only; no donor fields."""
+    return DonationRow(
+        donation_action_id=donation_action_id[:128],
+        partner_donation_id=None,
+        action=None,
+        topic=None,
+        state_code=None,
+        recipient_kind="communityone",
+        recipient_ein=None,
+        amount=amount,
+        currency=currency,
+        frequency=None,
+        donated_at=None,
+        ga_client_id=ga_client if ga_client and _GA_CLIENT.match(ga_client) else None,
+    )
+
+
+@router.post("/everyorg-webhook")
+async def everyorg_webhook(request: Request, secret: str | None = Query(None)) -> dict[str, Any]:
+    _verify_webhook_secret(secret, "EVERYORG_WEBHOOK_SECRET")
+    payload = await _parse_json_object(request)
+    try:
+        row = donation_row(payload, _env("EVERYORG_COMMUNITYONE_SLUG"))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return await _persist_and_report(row)
+
+
+@router.post("/zeffy-webhook")
+async def zeffy_webhook(request: Request, secret: str | None = Query(None)) -> dict[str, Any]:
+    _verify_webhook_secret(secret, "ZEFFY_WEBHOOK_SECRET")
+    payload = await _parse_json_object(request)
+    tx_id = str(payload.get("id") or payload.get("paymentId") or "").strip()
+    if not tx_id:
+        raise HTTPException(status_code=422, detail="Missing Zeffy payment id")
+    try:
+        amount = Decimal(str(payload.get("amount") or "0"))
+    except InvalidOperation as e:
+        raise HTTPException(status_code=422, detail="Invalid amount") from e
+    if amount <= 0:
+        raise HTTPException(status_code=422, detail="Amount must be positive")
+    currency = str(payload.get("currency") or "USD").upper()[:8]
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        raise HTTPException(status_code=422, detail="currency is not an ISO code")
+    ga_client = str(payload.get("ga_client_id") or "").strip() or None
+    row = _communityone_gift_row(f"zeffy:{tx_id}", amount, currency, ga_client)
+    return await _persist_and_report(row, method="zeffy")
+
+
+@router.post("/paypal-webhook")
+async def paypal_webhook(request: Request, secret: str | None = Query(None)) -> dict[str, Any]:
+    _verify_webhook_secret(secret, "PAYPAL_WEBHOOK_SECRET")
+    payload = await _parse_json_object(request)
+    resource = payload.get("resource") if isinstance(payload.get("resource"), dict) else payload
+    tx_id = str(resource.get("id") or payload.get("id") or "").strip()
+    if not tx_id:
+        raise HTTPException(status_code=422, detail="Missing PayPal capture id")
+    amt_obj = resource.get("amount") if isinstance(resource.get("amount"), dict) else {}
+    raw_amt = amt_obj.get("value") if amt_obj else resource.get("amount")
+    try:
+        amount = Decimal(str(raw_amt or "0"))
+    except InvalidOperation as e:
+        raise HTTPException(status_code=422, detail="Invalid amount") from e
+    if amount <= 0:
+        raise HTTPException(status_code=422, detail="Amount must be positive")
+    currency = str(
+        (amt_obj.get("currency_code") if amt_obj else None) or resource.get("currency") or "USD"
+    ).upper()[:8]
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        raise HTTPException(status_code=422, detail="currency is not an ISO code")
+    ga_client = str(resource.get("custom_id") or payload.get("ga_client_id") or "").strip() or None
+    row = _communityone_gift_row(f"paypal:{tx_id}", amount, currency, ga_client)
+    return await _persist_and_report(row, method="paypal")

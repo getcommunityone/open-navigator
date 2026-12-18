@@ -35,14 +35,16 @@ a reader looks for shelter, food or care (#4288).
 
 It shows at most once per visit (one browser tab, `sessionStorage` key `give_ask_seen`) and never before the action.
 "Not now" closes it and keeps it away for 90 days on that device; a press on either give button, for a year (`localStorage`
-key `give_ask_quiet_until`). We can't see whether a Zeffy or PayPal gift was completed, so the press is what we go by. The card gives no figure for our costs or for what others gave. Code: `DollarAsk.tsx`; the form's
-address is `ZEFFY_FORM_URL` there, and the PayPal button's is `PAYPAL_DONATE_URL`.
+key `give_ask_quiet_until`). The card still quiets on the press (we may not have the webhook yet for that session); a
+completed gift is also counted server-side as `donation_completed`. The card gives no figure for our costs or for what
+others gave. Code: `DollarAsk.tsx`; the form's address is `ZEFFY_FORM_URL` there, and the PayPal button's is
+`PAYPAL_DONATE_URL`.
 
 **PayPal is the second choice, not the first.** It is our hosted donate button, and the owner confirmed it takes $1. PayPal's
 published charity rate was 1.99% plus 49 cents a gift, so about half of a $1 gift would be lost.
 
-**Not counted yet:** opening the form is `donate_start`, but a completed Zeffy or PayPal gift is not reported as
-`donation_completed`. That needs their webhooks (#4234). The sections below describe Every.org gifts only.
+A completed Zeffy or PayPal gift is reported as `donation_completed` with `method` `zeffy` or `paypal` (#4234), once per
+gift, through the same Measurement Protocol path as Every.org. Opening the form is still `donate_start`.
 
 "Give to &lt;organization&gt;" (#2364) joins the card when the action's organization has an Every.org slug or a verified
 9-digit EIN: "You can also **give to River Trust ↗** through Every.org, which handles the payment."
@@ -74,11 +76,17 @@ Every.org's documented donate link: `https://www.every.org/<slug-or-EIN>?…#don
 `ga_client_id` is the anonymous id from the `_ga` cookie, so the completed donation lands on the GA session whose action
 prompted it.
 
-## The webhook
+## The webhooks
 
 `POST /api/donations/everyorg-webhook?secret=<EVERYORG_WEBHOOK_SECRET>`. The request Every.org sends carries no token of
 its own, and the `webhook_token` is public because it sits in every link. So the URL registered with Every.org holds a
 secret only we and Every.org know. A request without it gets 401, and every request gets 503 while the secret is unset.
+
+`POST /api/donations/zeffy-webhook?secret=<ZEFFY_WEBHOOK_SECRET>` and
+`POST /api/donations/paypal-webhook?secret=<PAYPAL_WEBHOOK_SECRET>` use the same secret check and the same
+`ON CONFLICT (donation_action_id) DO NOTHING` dedupe. Zeffy rows use `zeffy:<payment id>` as the primary key; PayPal
+rows use `paypal:<capture id>`. Neither route reads or stores donor name, email or address. GA `method` is `zeffy` or
+`paypal`.
 
 Each completed donation becomes one row in `public.donation_action`:
 
@@ -122,4 +130,7 @@ See [Analytics events and conversions](./analytics-events.md) and
    from the webhook too.
 3. In GA, go to **Admin → Data streams → Web → Measurement Protocol API secrets**, create a secret, and set it as
    `GA_MEASUREMENT_API_SECRET`. `donation_completed` is already marked as a key event (#4101).
-4. Test with `staging.every.org` links and Every.org's test card before going live.
+4. Point Zeffy's and PayPal's completed-payment webhooks at
+   `https://www.communityone.com/api/donations/zeffy-webhook?secret=…` and
+   `…/paypal-webhook?secret=…`, and set `ZEFFY_WEBHOOK_SECRET` / `PAYPAL_WEBHOOK_SECRET` to those values (#4234).
+5. Test with `staging.every.org` links and Every.org's test card before going live.
