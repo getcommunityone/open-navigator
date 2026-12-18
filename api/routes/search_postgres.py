@@ -629,7 +629,9 @@ def _jurisdiction_branches(
     return branches, params
 
 
-_NICKNAMES_SERVED: Dict[str, Any] = {"ok": False, "at": 0.0}
+# ``at`` is None until the first live check (#4471). A numeric 0.0 looked "fresh" when
+# ``time.monotonic()`` was still under 300s on a new CI VM, so the check never ran.
+_NICKNAMES_SERVED: Dict[str, Any] = {"ok": False, "at": None}
 
 
 async def place_nicknames_served(pool: Any) -> bool:
@@ -640,7 +642,8 @@ async def place_nicknames_served(pool: Any) -> bool:
     import time
 
     now = time.monotonic()
-    if _NICKNAMES_SERVED["ok"] or now - _NICKNAMES_SERVED["at"] < 300:
+    at = _NICKNAMES_SERVED["at"]
+    if _NICKNAMES_SERVED["ok"] or (at is not None and now - at < 300):
         return bool(_NICKNAMES_SERVED["ok"])
     _NICKNAMES_SERVED["at"] = now
     try:

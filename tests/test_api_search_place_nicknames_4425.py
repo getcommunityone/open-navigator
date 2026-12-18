@@ -67,7 +67,8 @@ class _Conn:
 
 @pytest.fixture
 def fresh(monkeypatch):
-    monkeypatch.setattr(sp, "_NICKNAMES_SERVED", {"ok": False, "at": 0.0})
+    # ``at: None`` means never checked (#4471); ``0.0`` looked fresh on a young monotonic clock.
+    monkeypatch.setattr(sp, "_NICKNAMES_SERVED", {"ok": False, "at": None})
 
 
 ROW: dict[str, Any] = {
@@ -95,4 +96,18 @@ def test_an_unserved_table_is_checked_again_only_after_five_minutes(monkeypatch,
     conn = _Conn(served=False)
     assert asyncio.run(sp.place_nicknames_served(conn)) is False
     assert asyncio.run(sp.place_nicknames_served(conn)) is False
+    assert len(conn.sql) == 1
+
+
+def test_a_young_monotonic_clock_still_runs_the_first_check(monkeypatch, fresh) -> None:
+    """#4471: on a fresh CI VM, monotonic() can be under 300s; that must not skip the first check."""
+    import time
+
+    monkeypatch.setattr(time, "monotonic", lambda: 42.0)
+    conn = _Conn(served=True)
+    assert asyncio.run(sp.place_nicknames_served(conn)) is True
+    assert len(conn.sql) == 1
+    assert "to_regclass" in conn.sql[0]
+    # Within the TTL, no second query.
+    assert asyncio.run(sp.place_nicknames_served(conn)) is True
     assert len(conn.sql) == 1
