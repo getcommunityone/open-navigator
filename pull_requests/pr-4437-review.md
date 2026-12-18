@@ -4,83 +4,50 @@ branch: feat/4220-public-safety-stations
 title: "feat(map): fire and EMS and police stations on the map (#4220)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: c4bd9b727bbbb482d4eb979422d7230bb4484e66
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(map): fire and EMS and police stations on the map (#4220)
+# PR Review: fire and EMS and police stations on the map (#4220)
 
 ## Summary
 
-Automated review (#648) for PR #4437 on `feat/4220-public-safety-stations`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds the USGS National Structures Dataset's fire/EMS and police stations: a package loader
+(`ingestion.usgs.structures`), `stg_usgs__structure` and the `public_safety_station` mart (placed in town and county by
+point-in-polygon), two clustered API routes under `/api/public-safety/`, and a **Stations** layer on the Fire and EMS
+and Police staffing topics.
 
-## Scope of Change
+## Checks
 
-- `api/app.py`
-- `api/main.py`
-- `api/routes/public_safety_station_points.py`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/contracts/public_safety_station.odcs.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_public_safety_station.yml`
-- `dbt_project/models/marts/public_safety_station.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/usgs/_schema_stg_usgs.yml`
-- `dbt_project/models/staging/usgs/stg_usgs__structure.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/ingestion/src/ingestion/usgs/__init__.py`
-- `packages/ingestion/src/ingestion/usgs/structures.py`
-- `packages/ingestion/tests/test_usgs_structures_4220.py`
-- `tests/test_api_public_safety_stations_4220.py`
-- `web_app/src/api/publicSafetyStations.ts`
-- `web_app/src/components/home/HomeShapeMap.tsx`
-- `web_app/src/components/home/StoryStatesMap.tsx`
-- `web_app/src/components/home/topicMapProps.tsx`
-- `web_app/src/components/stance/LayerSwitch.tsx`
-- `web_app/src/components/stance/PointLayer.tsx`
-- `web_app/src/components/stance/StationClusterMap.tsx`
-- `web_app/src/components/stance/StoryCountyMap.tsx`
-- `web_app/src/components/stance/StoryScreenView.tsx`
-- `web_app/src/components/stance/TopicCountyMap.tsx`
-- `web_app/src/components/stance/mapLayer.ts`
-- `web_app/src/components/stance/pointLayers.test.tsx`
-- `web_app/src/components/stance/pointLayers.ts`
-- `web_app/src/components/stance/stationColor.ts`
-- `web_app/src/components/stance/stationsLayer.test.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/stationPopup.ts`
-- `web_app/src/pages/TopicStory.tsx`
-- `web_docs/docs/development/public-safety-stations-layer.md`
+- dbt build of both models with their tests: PASS=28, ERROR=0. 51,993 fire/EMS and 18,187 police rows; 50 unplaced.
+  Tuscaloosa: 10 fire and 5 police in the city, 4 fire in the county.
+- pytest 42 passed (API, loader, cache allowlist); ruff clean. tsc clean; vitest map layers 47 passed; eslint 0 errors.
+- ODCS contract regenerated for the new served mart.
 
-## CI Status
+## Rules
 
-See the PR checks on `c4bd9b727bbb`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **No fabricated data:** every count and card field comes from the source; empty fields are left out; no phone is
+  shown because USGS has none.
+- **Keys:** PK `public_safety_station_id`; FKs to `jurisdictions` for town and county, enforced contract.
+- **Scraping:** federal government service; identifies as `open-navigator`, 2 s between pages, one retry on a dropped
+  connection, stops on 403/429.
+- **Privacy / neutrality:** public facilities only; no people, no positions.
+- **UX:** one locations layer, shown only on the two topics it belongs to; legend and USGS credit from the shared
+  point-layer spec; server-side clustering.
+- **Docs:** `web_docs/docs/development/public-safety-stations-layer.md`.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The layer switch says "Stations" on both topics; "Fire and EMS stations" / "Police stations" would read better.
+- `StationClusterMap.tsx` exports helpers alongside components (react-refresh warning), as the other cluster maps do.
