@@ -18,6 +18,7 @@ import MeetingPlayer from '../components/MeetingPlayer'
 import ReportMistake from '../components/ReportMistake'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 
 /**
@@ -55,11 +56,7 @@ export default function OpenPublicaMeeting() {
 
   if (redirectTo) return <Navigate to={redirectTo} replace />
   if (isLoading || pageLoading) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-8">
-        <div className="h-64 animate-pulse rounded-lg bg-gray-100" />
-      </div>
-    )
+    return <PageSkeleton what="the meeting" />
   }
   if (isError || !data) {
     return (
