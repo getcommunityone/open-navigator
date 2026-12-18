@@ -4,61 +4,33 @@ branch: feat/3128-care-locations-ui
 title: "feat(health): Care locations map draws hospitals beside health centers (#3128)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 57f917a66bbd1eca892a1c81eb13a29a3a833049
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(health): Care locations map draws hospitals beside health centers (#3128)
+# PR Review: Care locations map (#3128, UI; #3136 card line)
 
 ## Summary
 
-Automated review (#648) for PR #4548 on `feat/3128-care-locations-ui`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The Access to health care locations layer becomes Care locations and draws hospitals beside health centers, each kind
+in its own colour and shape, with both credits; the state route counts hospitals; a hospital's popup shows its CMS ER
+figure after the 911 line.
 
-## Scope of Change
+## Checks
 
-- `api/routes/health_center_points.py`
-- `tests/test_api_health_center_points.py`
-- `web_app/src/api/healthCenters.ts`
-- `web_app/src/components/stance/HealthClusterMap.tsx`
-- `web_app/src/components/stance/PointLayer.tsx`
-- `web_app/src/components/stance/healthColor.ts`
-- `web_app/src/components/stance/healthLayer.test.tsx`
-- `web_app/src/components/stance/mapLayer.ts`
-- `web_app/src/components/stance/pointLayers.test.tsx`
-- `web_app/src/components/stance/pointLayers.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/healthCenterPopup.ts`
-- `web_docs/docs/development/health-care-layer.md`
+- API route tests 14 pass; vitest 1,144 pass across stance, home and TopicStory; `tsc` clean; types regenerated.
+- Visual check on the local warehouse (Alabama): both marks, both key rows, the two-kind line.
 
-## CI Status
+## Rules
 
-See the PR checks on `57f917a66bbd`.
+- ChartFrame rule: the key names every kind drawn and only those; colours come from one constant per kind.
+- "One thing at a time": still one locations layer, picked by the reader; `?layer=health` keeps working.
+- No fabricated data: counts and ER figures come from the API; no figure, no ER words, never 0. The ER figure is
+  never called live; the period is always shown and the 911 line comes first.
+- New colour avoids the side colours (teal, red) and other layers' colours; 6.3:1 contrast.
+- Docs updated in the same PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- Code comments in `HomeShapeMap.tsx` and `StoryCountyMap.tsx` still say "Health center locations" (comments only).
