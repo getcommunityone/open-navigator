@@ -60,8 +60,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const [kpiSlot, setKpiSlot] = useState<HTMLDivElement | null>(null)
+  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
+  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode
   // #2960: the counts that colour the map come alone (no passages, about 0.1 s) and the map draws from them; the hover
   // quotes follow in their own request (1 to 10 s) and never hold the map back.
+  // #3479: like HomeDataStories (#3408), per-state quotes feed only the national map's hover cards (a drilled map quotes
+  // its counties, #2606), so skip downloading them while drilled into a state.
   const stateCounts = useQuery({
     queryKey: ['topic-story', def.topicId, 'states', 0],
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 0 }),
@@ -71,6 +77,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const states = useQuery({
     queryKey: ['topic-story', def.topicId, 'states', 3],
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 3 }),
+    enabled: !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -121,10 +128,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const href = storyStartHref(def.slug, query)
   const qc = useQueryClient()
   const positions = topicPositions(def.slug)
-  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
-  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
-  const mapDrill = useMapDrill()
-  const mapState = mapDrill.state ?? scope.stateCode
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
@@ -177,7 +180,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         </>}
         map={
       <div className="home-story-map">
-        {stateCounts.isError && states.isError ? (
+        {stateCounts.isError && (Boolean(mapState) || states.isError) ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
         ) : (
           // The country is the square map; a state is the shape map, flown into from the squares (#2431).
