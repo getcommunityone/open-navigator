@@ -86,6 +86,45 @@ A **government** is as above. Each measure is the number of governments of that 
 | `with_officials` | a current official | `person_government` (`is_current`) |
 | `with_local_events` | a local-events calendar | `city_event` (`on_calendar`) |
 
+### Documents, bodies and leaders
+
+Each has a count and a `_pop` measure per kind, like the rest.
+
+| Measure | Counts governments with | Source |
+|---|---|---|
+| `with_agenda` | an agenda on record | `event_meeting_document` (document_type agenda), `platform_meeting` (`agenda_url` or `has_agenda_text`) |
+| `with_minutes` | minutes on record | `event_meeting_document` (minutes), `platform_meeting` (`minutes_url` or `has_minutes_text`) |
+| `with_agenda_last_90_days` | an agenda dated in the last 90 days | the same, by `doc_date` and `meeting_date`, from 90 days ago to today (a future date is not counted) |
+| `with_governing_body` | a governing body | `governing_body` |
+| `with_current_members` | a current member of a body | `body_membership` (`is_current`) |
+| `with_members_by_district` | a current member with a district | `body_membership` (`is_current`, `district` not empty) |
+| `with_council_district_map` | a district map with a geometry | `council_district` (today only Tuscaloosa) |
+
+Not used: `civic_eventdocument` (no government id) and `meeting_document` (24 rows, not a dbt model). `jurisdiction_document`
+holds one comprehensive plan and no agendas or minutes.
+
+For these seven measures a kind is counted only when its source holds at least one government of that kind, for every kind.
+Otherwise the figure is "not available": that is why school-district members and every special-district figure are not
+available, and county district maps too, rather than 0. The agenda store's documents were mostly read in 2026, so
+"agenda in the last 90 days" is close to "agenda on record" for now.
+
+**Leaders** (state `US`, kind `all`) count people, not governments, from `person_government`:
+
+| Measure | Counts |
+|---|---|
+| `officials_local` | current local officials |
+| `officials_linked_to_government` | of those, with a `jurisdiction_id` |
+| `officials_not_linked_to_government` | of those, without one: the biggest gap |
+| `officials_on_a_body` | with a current `body_membership` row for their `person_id` |
+| `officials_with_district` | with a district |
+| `officials_with_email` | with an email address (a count only; no address is shown) |
+| `officials_with_photo` | with a photo |
+
+What is left out: rows with office `committee` (the state legislature's committee memberships, about 33,700), office
+`executive` (governors, secretaries of state and other state executives, 111) and anyone linked to a state. What is kept:
+offices `government` (councils, mayors, boards), `school_board` and `county`. Former officials (`is_current` false) are
+left out too.
+
 **A source that can't carry a kind says so.** For school districts and special districts a measure is counted only when its
 source holds at least one government of that kind. Otherwise we never looked, and the figure is `NULL` ("not available"),
 never 0. Today that makes school-district officials and local events, and every special-district measure but

@@ -105,6 +105,45 @@ local_events as (
     select distinct jurisdiction_id from {{ ref('city_event') }} where on_calendar
 ),
 
+-- agendas and minutes on record: documents we hold, and the agenda or minutes a meeting portal links or read
+agenda as (
+    select distinct jurisdiction_id from (
+        select jurisdiction_id from {{ ref('event_meeting_document') }} where document_type = 'agenda'
+        union all
+        select jurisdiction_id from {{ ref('platform_meeting') }} where agenda_url is not null or has_agenda_text
+    ) as a where jurisdiction_id is not null
+),
+minutes as (
+    select distinct jurisdiction_id from (
+        select jurisdiction_id from {{ ref('event_meeting_document') }} where document_type = 'minutes'
+        union all
+        select jurisdiction_id from {{ ref('platform_meeting') }} where minutes_url is not null or has_minutes_text
+    ) as a where jurisdiction_id is not null
+),
+agenda_90 as (
+    select distinct jurisdiction_id from (
+        select jurisdiction_id from {{ ref('event_meeting_document') }}
+        where document_type = 'agenda' and doc_date between current_date - 90 and current_date
+        union all
+        select jurisdiction_id from {{ ref('platform_meeting') }}
+        where (agenda_url is not null or has_agenda_text) and meeting_date between current_date - 90 and current_date
+    ) as a where jurisdiction_id is not null
+),
+-- bodies, members and district maps
+governing_body_set as (
+    select distinct jurisdiction_id from {{ ref('governing_body') }}
+),
+current_members as (
+    select distinct jurisdiction_id from {{ ref('body_membership') }} where is_current
+),
+members_district as (
+    select distinct jurisdiction_id from {{ ref('body_membership') }}
+    where is_current and nullif(trim(district), '') is not null
+),
+council_map as (
+    select distinct jurisdiction_id from {{ ref('council_district') }} where geometry is not null
+),
+
 -- ids a source holds at all, whatever their kind: they say whether a source can carry school and special districts
 platform_ids as (
     select distinct jurisdiction_id from {{ ref('platform_meeting') }}
@@ -147,6 +186,13 @@ flags as (
         o.jurisdiction_id is not null as has_officials,
         le.jurisdiction_id is not null as has_local_events,
         -- is the government in the source at all (whatever the source says about it)
+        z_agenda.jurisdiction_id is not null as has_agenda,
+        z_minutes.jurisdiction_id is not null as has_minutes,
+        z_agenda_90.jurisdiction_id is not null as has_agenda_last_90_days,
+        z_governing_body_set.jurisdiction_id is not null as has_governing_body,
+        z_current_members.jurisdiction_id is not null as has_current_members,
+        z_members_district.jurisdiction_id is not null as has_members_by_district,
+        z_council_map.jurisdiction_id is not null as has_council_district_map,
         pi.jurisdiction_id is not null as in_platform,
         oi.jurisdiction_id is not null as in_officials,
         ei.jurisdiction_id is not null as in_events
@@ -161,6 +207,13 @@ flags as (
     left join upcoming as up using (jurisdiction_id)
     left join officials as o using (jurisdiction_id)
     left join local_events as le using (jurisdiction_id)
+    left join agenda as z_agenda using (jurisdiction_id)
+    left join minutes as z_minutes using (jurisdiction_id)
+    left join agenda_90 as z_agenda_90 using (jurisdiction_id)
+    left join governing_body_set as z_governing_body_set using (jurisdiction_id)
+    left join current_members as z_current_members using (jurisdiction_id)
+    left join members_district as z_members_district using (jurisdiction_id)
+    left join council_map as z_council_map using (jurisdiction_id)
     left join platform_ids as pi using (jurisdiction_id)
     left join officials_ids as oi using (jurisdiction_id)
     left join events_ids as ei using (jurisdiction_id)
@@ -178,7 +231,14 @@ presence as (
         bool_or(has_any_meeting) as meeting,
         bool_or(in_platform) as platform,
         bool_or(in_officials) as officials,
-        bool_or(in_events) as local_events
+        bool_or(in_events) as local_events,
+        bool_or(has_agenda) as agenda,
+        bool_or(has_minutes) as minutes,
+        bool_or(has_agenda_last_90_days) as agenda_last_90_days,
+        bool_or(has_governing_body) as governing_body,
+        bool_or(has_current_members) as current_members,
+        bool_or(has_members_by_district) as members_by_district,
+        bool_or(has_council_district_map) as council_district_map
     from flags
     group by jurisdiction_kind
 ),
@@ -199,6 +259,13 @@ grouped as (
         count(*) filter (where has_upcoming_meeting) as upcoming_meeting,
         count(*) filter (where has_officials) as with_officials,
         count(*) filter (where has_local_events) as with_local_events,
+        count(*) filter (where has_agenda) as with_agenda,
+        count(*) filter (where has_minutes) as with_minutes,
+        count(*) filter (where has_agenda_last_90_days) as with_agenda_last_90_days,
+        count(*) filter (where has_governing_body) as with_governing_body,
+        count(*) filter (where has_current_members) as with_current_members,
+        count(*) filter (where has_members_by_district) as with_members_by_district,
+        count(*) filter (where has_council_district_map) as with_council_district_map,
         -- people living in a government of the kind that has the thing; NULL when no population is known
         sum(population) as governments_pop,
         case when sum(population) is null then null
@@ -220,7 +287,21 @@ grouped as (
         case when sum(population) is null then null
             else coalesce(sum(population) filter (where has_officials), 0) end as with_officials_pop,
         case when sum(population) is null then null
-            else coalesce(sum(population) filter (where has_local_events), 0) end as with_local_events_pop
+            else coalesce(sum(population) filter (where has_local_events), 0) end as with_local_events_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_agenda), 0) end as with_agenda_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_minutes), 0) end as with_minutes_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_agenda_last_90_days), 0) end as with_agenda_last_90_days_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_governing_body), 0) end as with_governing_body_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_current_members), 0) end as with_current_members_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_members_by_district), 0) end as with_members_by_district_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_council_district_map), 0) end as with_council_district_map_pop
     from flags
     group by grouping sets ((state_code, jurisdiction_kind), (jurisdiction_kind))
 ),
@@ -266,6 +347,13 @@ government_rows as (
             ('with_local_events', g.with_local_events,
                 a.local_events and (g.jurisdiction_kind in ('county', 'city', 'town') or p.local_events),
                 'city_event (on_calendar)'),
+            ('with_agenda', g.with_agenda, p.agenda, 'event_meeting_document (agenda), platform_meeting (agenda_url or agenda text)'),
+            ('with_minutes', g.with_minutes, p.minutes, 'event_meeting_document (minutes), platform_meeting (minutes_url or minutes text)'),
+            ('with_agenda_last_90_days', g.with_agenda_last_90_days, p.agenda_last_90_days, 'event_meeting_document (agenda, doc_date), platform_meeting (agenda, meeting_date), last 90 days'),
+            ('with_governing_body', g.with_governing_body, p.governing_body, 'governing_body'),
+            ('with_current_members', g.with_current_members, p.current_members, 'body_membership (is_current)'),
+            ('with_members_by_district', g.with_members_by_district, p.members_by_district, 'body_membership (is_current, district not empty)'),
+            ('with_council_district_map', g.with_council_district_map, p.council_district_map, 'council_district (with a geometry)'),
             ('governments_pop', g.governments_pop, a.governments, 'jurisdictions.population (is_government)'),
             ('with_website_pop', g.with_website_pop, a.website, 'jurisdictions.website_url, special_districts.website_url'),
             ('with_meeting_page_pop', g.with_meeting_page_pop,
@@ -294,7 +382,14 @@ government_rows as (
                 'person_government (is_current)'),
             ('with_local_events_pop', g.with_local_events_pop,
                 a.local_events and (g.jurisdiction_kind in ('county', 'city', 'town') or p.local_events),
-                'city_event (on_calendar)')
+                'city_event (on_calendar)'),
+            ('with_agenda_pop', g.with_agenda_pop, p.agenda, 'event_meeting_document (agenda), platform_meeting (agenda_url or agenda text)'),
+            ('with_minutes_pop', g.with_minutes_pop, p.minutes, 'event_meeting_document (minutes), platform_meeting (minutes_url or minutes text)'),
+            ('with_agenda_last_90_days_pop', g.with_agenda_last_90_days_pop, p.agenda_last_90_days, 'event_meeting_document (agenda, doc_date), platform_meeting (agenda, meeting_date), last 90 days'),
+            ('with_governing_body_pop', g.with_governing_body_pop, p.governing_body, 'governing_body'),
+            ('with_current_members_pop', g.with_current_members_pop, p.current_members, 'body_membership (is_current)'),
+            ('with_members_by_district_pop', g.with_members_by_district_pop, p.members_by_district, 'body_membership (is_current, district not empty)'),
+            ('with_council_district_map_pop', g.with_council_district_map_pop, p.council_district_map, 'council_district (with a geometry)')
     ) as m(measure, value, is_available, source)
 ),
 
@@ -420,6 +515,38 @@ account_rows as (
     from {{ ref('jurisdictions') }} where jurisdiction_category = 'state' and is_government and state_code is not null
 ),
 
+-- Leaders: people, not governments. Local officials only: the state legislature's committee rows (office 'committee'),
+-- state executives (office 'executive': governors and the like) and anyone linked to a state are left out.
+local_official as (
+    select p.person_id, p.jurisdiction_id, p.district, p.email, p.photo_url
+    from {{ ref('person_government') }} as p
+    left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = p.jurisdiction_id
+    where p.is_current
+      and p.office in ('government', 'school_board', 'county')
+      and coalesce(j.jurisdiction_category, '') <> 'state'
+),
+leader_rows as (
+    select 'US'::text as state_code, 'all'::text as jurisdiction_kind, measure, value::bigint as value, source
+    from (
+        values
+            ('officials_local', (select count(*) from local_official),
+                'person_government (current; offices government, school_board, county)'),
+            ('officials_linked_to_government', (select count(*) from local_official where jurisdiction_id is not null),
+                'person_government.jurisdiction_id'),
+            ('officials_not_linked_to_government', (select count(*) from local_official where jurisdiction_id is null),
+                'person_government.jurisdiction_id (empty)'),
+            ('officials_on_a_body', (select count(*) from local_official lo
+                where exists (select 1 from {{ ref('body_membership') }} b where b.person_id = lo.person_id and b.is_current)),
+                'person_government, body_membership (is_current)'),
+            ('officials_with_district', (select count(*) from local_official where nullif(trim(district), '') is not null),
+                'person_government.district'),
+            ('officials_with_email', (select count(*) from local_official where nullif(trim(email), '') is not null),
+                'person_government.email'),
+            ('officials_with_photo', (select count(*) from local_official where nullif(trim(photo_url), '') is not null),
+                'person_government.photo_url')
+    ) as c(measure, value, source)
+),
+
 -- rows each crawl added in the last 24 hours, for the whole country
 crawl_rows as (
     select 'US'::text as state_code, 'all'::text as jurisdiction_kind, measure, value::bigint as value, source
@@ -457,4 +584,6 @@ from (
     select state_code, jurisdiction_kind, measure, value, source from account_rows
     union all
     select * from crawl_rows
+    union all
+    select * from leader_rows
 ) as rows

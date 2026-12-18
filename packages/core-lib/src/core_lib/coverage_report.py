@@ -79,6 +79,26 @@ GOVERNMENT_MEASURES: tuple[tuple[str, str], ...] = (
 )
 # special districts are in their own section: only what their sources can carry
 SPECIAL_MEASURES = GOVERNMENT_MEASURES[:5]
+DOCUMENT_MEASURES: tuple[tuple[str, str], ...] = (
+    ("with_agenda", "With an agenda on record"),
+    ("with_minutes", "With minutes on record"),
+    ("with_agenda_last_90_days", "With an agenda in the last 90 days"),
+)
+BODY_MEASURES: tuple[tuple[str, str], ...] = (
+    ("with_governing_body", "With a governing body"),
+    ("with_current_members", "With current members"),
+    ("with_members_by_district", "With members mapped to a district"),
+    ("with_council_district_map", "With a district map"),
+)
+LEADER_MEASURES: tuple[tuple[str, str], ...] = (
+    ("officials_local", "Local officials"),
+    ("officials_linked_to_government", "Linked to a government"),
+    ("officials_not_linked_to_government", "Not linked to a government"),
+    ("officials_on_a_body", "On a governing body"),
+    ("officials_with_district", "With a district"),
+    ("officials_with_email", "With an email address"),
+    ("officials_with_photo", "With a photo"),
+)
 CRAWL_MEASURES: tuple[tuple[str, str], ...] = (
     ("youtube_videos_added_24h", "YouTube meeting videos added"),
     ("platform_meetings_added_24h", "Meeting-portal meetings added"),
@@ -321,6 +341,10 @@ OVERLAP_NOTE = (
     "A person lives in one county, often one city or town, and one school district, so these rows overlap and are "
     "not added up."
 )
+LEADERS_NOTE = (
+    "Local officials (people, not governments): school boards, councils, county offices and the like. Left out: "
+    "the state legislature's committee rows, state executives and anyone linked to a state."
+)
 POP_NOTE = (
     "People: the share of the kind's population that lives in a government with it. Townships have no population "
     "loaded and special districts have none, so those shares are not available. A school district with no known "
@@ -453,6 +477,17 @@ def render(
         else f"Change is {since}. The comparison with the average is against {avg_note}."
     )
 
+    def leaders_table() -> list[tuple[str, str, str, str]]:
+        total = today.get((NATION, "all", "officials_local"))
+        rows = []
+        for m, label in LEADER_MEASURES:
+            value, change, avg = benchmarked(today, history, (NATION, "all", m))
+            n = today.get((NATION, "all", m))
+            if m != "officials_local" and n is not None and total:
+                value = f"{value} ({n / total * 100:.1f}%)"
+            rows.append((label, value, change, avg))
+        return rows
+
     def kind_table(kind: str, measures) -> list[tuple[str, str, str, str]]:
         return [
             (label, *benchmarked(today, history, (NATION, kind, m)))
@@ -507,6 +542,28 @@ def render(
             L.append(f"  {label:36}{ppl:>16}{value:>20}{change:>14}{avg:>24}")
         L.append("")
     L += [OVERLAP_NOTE, POP_NOTE, ""]
+    for title_, measures in (
+        ("Documents", DOCUMENT_MEASURES),
+        ("Leaders and bodies", BODY_MEASURES),
+    ):
+        L += [title_, ""]
+        for kind in COVERAGE_KINDS:
+            L += [
+                f"{KIND_LABELS[kind]}",
+                f"  {'':36}{'People':>16}{'Governments':>20}{'vs yesterday':>14}{'vs average':>24}",
+            ]
+            for label, ppl, value, change, avg in people_table(kind, measures):
+                L.append(f"  {label:36}{ppl:>16}{value:>20}{change:>14}{avg:>24}")
+            L.append("")
+        L += [OVERLAP_NOTE, ""]
+    L += [
+        LEADERS_NOTE,
+        "",
+        f"  {'':36}{'Today':>22}{'vs yesterday':>14}{'vs average':>24}",
+    ]
+    for label, value, change, avg in leaders_table():
+        L.append(f"  {label:36}{value:>22}{change:>14}{avg:>24}")
+    L.append("")
     L += [
         f"{KIND_LABELS[SPECIAL]} (lower priority: most sources do not carry them yet)",
         "",
@@ -601,6 +658,27 @@ def render(
             )
         )
     H.append(f"<p>{esc(OVERLAP_NOTE)}</p><p>{esc(POP_NOTE)}</p>")
+    for title_, measures in (
+        ("Documents", DOCUMENT_MEASURES),
+        ("Leaders and bodies", BODY_MEASURES),
+    ):
+        H.append(f"<h3>{esc(title_)}</h3>")
+        for kind in COVERAGE_KINDS:
+            H.append(f"<h4>{esc(KIND_LABELS[kind])}</h4>")
+            H.append(
+                table(
+                    ("", "People", "Governments", "vs yesterday", "vs average"),
+                    people_table(kind, measures),
+                    arrows=(3, 4),
+                )
+            )
+        H.append(f"<p>{esc(OVERLAP_NOTE)}</p>")
+    H.append(f"<h3>Leaders</h3><p>{esc(LEADERS_NOTE)}</p>")
+    H.append(
+        table(
+            ("", "Today", "vs yesterday", "vs average"), leaders_table(), arrows=(2, 3)
+        )
+    )
     H.append(
         f"<h3>{esc(KIND_LABELS[SPECIAL])}</h3><p>Lower priority: most sources do not carry them yet.</p>"
     )

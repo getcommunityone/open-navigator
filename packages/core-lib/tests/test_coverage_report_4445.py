@@ -288,3 +288,37 @@ def test_the_email_says_the_rows_overlap_and_leads_with_people():
     text = render(pop_snap(with_video=300)).text
     assert "so these rows overlap and are not added up." in text
     assert text.index("People") < text.index("Governments", text.index("People"))
+
+
+def test_documents_and_bodies_tables_lead_with_people_and_leave_gaps_unavailable():
+    today = pop_snap(with_agenda=250, with_governing_body=None)
+    today[("US", "county", "with_current_members")] = None
+    text = render(today).text
+    assert (
+        text.index("Documents")
+        < text.index("Leaders and bodies")
+        < text.index("Local officials (people")
+    )
+    docs = text[text.index("Documents") : text.index("Leaders and bodies")]
+    assert "With an agenda on record" in docs and "25.0%" in docs
+    bodies = text[
+        text.index("Leaders and bodies") : text.index("Local officials (people")
+    ]
+    assert "not available" in bodies
+
+
+def test_leaders_block_shows_the_unlinked_count_plainly():
+    today = {
+        ("US", "all", "officials_local"): 1000,
+        ("US", "all", "officials_linked_to_government"): 10,
+        ("US", "all", "officials_not_linked_to_government"): 990,
+    }
+    text = render(today).text
+    assert "Not linked to a government" in text and "990 (99.0%)" in text
+    assert "state legislature's committee rows" in text
+    assert c.LEADER_MEASURES[0][0] == "officials_local"
+
+
+def test_a_missing_leaders_figure_says_not_available():
+    text = render({("US", "all", "officials_local"): 5}).text
+    assert "With a photo" in text and "not available" in text
