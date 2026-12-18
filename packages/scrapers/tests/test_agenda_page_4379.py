@@ -27,6 +27,13 @@ def test_files_and_dated_pages_count(html):
     assert _page(html) is not None
 
 
+def test_any_other_page_needs_two_agenda_files():
+    one = '<a href="/files/planning-agenda.pdf">Planning Agenda</a>'
+    two = one + '<a href="/files/planning-minutes.pdf">Planning Minutes</a>'
+    assert _page(one, SITE) is None
+    assert _page(two, "https://www.examplecounty.com/planning").url == "https://www.examplecounty.com/planning"
+
+
 @pytest.mark.parametrize("html,page", [
     ('<a href="/government/agendas">Agendas and Minutes</a>', SITE),  # a menu link
     ('<a href="/files/budget.pdf">2027 Budget</a>', SITE),
@@ -34,7 +41,11 @@ def test_files_and_dated_pages_count(html):
     ('<a href="https://drive.google.com/x">Agenda December 2, 2026</a>', PAGE),  # somebody else's site
     ('<a href="/trails">10 minutes away</a>', PAGE),
     ('<a href="/calendar/2026-12-02">December 2, 2026</a>', PAGE),
-    ('<a href="/files/agenda-request.pdf">Agenda Request Form</a>', SITE),
+    ('<a href="/files/agenda-request.pdf">Agenda Request Form</a>', PAGE),
+    ('<a href="/calendar/event/12">Council Meeting Dec 2, 2026 agenda</a>', PAGE),
+    ('<a href="/files/agenda-template.pdf">Agenda template</a>', PAGE),
+    ('<a href="/files/jobs.pdf">Agenda for Success: Jobs</a>', PAGE),
+    ('<a href="/files/minutes-away.pdf">Five minutes away</a>', SITE),
 ])
 def test_other_pages_do_not(html, page):
     assert _page(html, page) is None

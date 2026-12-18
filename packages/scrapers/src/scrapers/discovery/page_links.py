@@ -102,6 +102,9 @@ _NOT_A_DOCUMENT_HOST = (
 _NOT_A_DOCUMENT_PATH = re.compile(r"/(?:security|login|signin|sign-in|share|sharer|sharing|intent|submit)(?:[/.?]|$)", re.IGNORECASE)
 _IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".svg", ".mp3", ".mp4", ".ics")
 _NEWS_PATH = re.compile(r"/(?:19|20)\d\d/\d\d/(?:\d\d/)?[^/.]+(?:\.html?)?/?$|/news/|/article[s_]?/", re.IGNORECASE)
+_CALENDAR_PATH = re.compile(r"/(?:calendar|events?)(?:/|\.|$)", re.IGNORECASE)
+# An agenda link that is a template, a plan or a slogan rather than a meeting's record.
+_NOT_A_RECORD = re.compile(r"\b(?:templates?|samples?|for success|strategic|action plan)\b", re.IGNORECASE)
 _NEWS_PATH_OWN = re.compile(r"/news/|/article[s_]?/", re.IGNORECASE)
 _DOCUMENT_EXTENSIONS = (".pdf", ".doc", ".docx", ".rtf", ".odt")
 _NEWS_HOSTS = ("patch.com", "al.com", "substack.com", "newsbreak.com", "msn.com")
@@ -243,25 +246,31 @@ def agenda_page(nodes: Iterable[tuple[str, str]], page_url: str, site_url: str) 
     """The page itself, when its ``(url, text)`` links include agenda or minutes files on the government's own site (#4379).
 
     A link counts when it is a file, or has a date, and its words, its address or the page's own address say agenda or
-    minutes. A menu link to "Agendas" is neither. The saved text is the newest dated file's, so a stale page shows.
+    minutes. A menu link to "Agendas" is neither. One such link is enough only on a page whose address says agendas or
+    minutes; any other page needs two, so a home page that links one agenda isn't taken for the agendas page. The saved
+    text is the newest dated file's, so a stale page shows.
     """
     page_says = _MEETING_DOCUMENT.search(_slug(page_url)) is not None
     best: tuple[date, str] | None = None
+    hits: set[str] = set()
     for url, text in nodes:
         if not same_site(url, site_url) and not same_site(url, page_url):
             continue
         path = urlsplit(url).path.lower()
-        if path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or classify_url(url) or _FORM_TEXT.search(text):
+        if (path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or _CALENDAR_PATH.search(path)
+                or classify_url(url) or _FORM_TEXT.search(text) or _NOT_A_RECORD.search(text)):
             continue
         is_file = path.endswith(_DOCUMENT_EXTENSIONS) or "/documentcenter/view/" in path
         when = find_date(text) or url_date(url)
-        named = _MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", text)) or _MEETING_DOCUMENT.search(_slug(url))
+        named = (_MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", text))
+                 or _MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", _slug(url))))
         if not ((is_file and named) or (when and (named or page_says) and (is_file or named))):
             continue
+        hits.add(url)
         found = (when or date.min, text)
         if best is None or found[0] > best[0]:
             best = found
-    if best is None:
+    if best is None or len(hits) < (1 if page_says else 2):
         return None
     return PageLink("agenda_page", page_url.split("#", 1)[0], best[1][:MAX_TEXT], page_url, True)
 

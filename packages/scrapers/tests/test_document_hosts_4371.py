@@ -136,3 +136,38 @@ def test_reread_needs_types_and_a_real_date(argv):
 
     with pytest.raises(SystemExit):
         sms.main(argv)
+
+
+def test_load_links_asks_for_the_kind_first(monkeypatch):
+    import psycopg2
+
+    seen = {}
+
+    class Cur:
+        description = (("jurisdiction_id",), ("jurisdiction_type",), ("state_code",), ("url",))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params):
+            seen["sql"], seen["params"] = sql, params
+
+        def fetchall(self):
+            return [("a_01001", "county", "AL", "https://www.a.gov/agendas"), ("a_01001", "county", "AL", "https://www.a.gov/m")]
+
+    class Conn:
+        def set_session(self, **kw):
+            pass
+
+        def cursor(self):
+            return Cur()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(psycopg2, "connect", lambda dsn: Conn())
+    assert dh.count_own_pages(["county"], ["al"], dsn="x") == 1
+    assert "kind = %s" in seen["sql"] and seen["params"] == ["agenda_page", ["county"], ["AL"]]

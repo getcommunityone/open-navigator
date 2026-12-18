@@ -231,8 +231,8 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 | `meeting_documents` | agendas, minutes or packets on an outside site we have no reader for (#4371) | PowerDMS, Google Drive, GMD Solutions |
 | `agenda_page` | the page on the government's own site that holds its agenda or minutes files (#4379) | `/government/agendas-minutes` |
 
-- **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes on the government's own site or
-  a known meeting platform (already meeting sources), meeting videos, social media, and PDF or image files (an agenda PDF on an
+- **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, and agendas and minutes on a known meeting platform
+  (already meeting sources). The government's own agendas page is kept once, as `agenda_page`, meeting videos, social media, and PDF or image files (an agenda PDF on an
   outside site is kept, as `meeting_documents`).
 - **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
   links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
@@ -281,7 +281,7 @@ its reader waits for the owner (#538).
 ## Agendas on the government's own website (#4379)
 
 This is the larger gap. We read again a random sample of 290 governments recorded as `none` whose site had answered,
-with the rules below (2026-12-18, dry run):
+with the rules described after the table (dry run):
 
 | | Sample | Site answered | Own agendas page | Agendas on an outside site |
 |---|---|---|---|---|
@@ -295,5 +295,6 @@ an outside site. The sample is small, so these are rough. The outside sites were
 website builders' file stores and TownCloud. None used PowerDMS.
 
 The survey now saves the page itself as kind `agenda_page`, from pages it already reads. A page counts when it links agenda or
-minutes files, or dated agenda pages, on the government's own site. `link_text` is the newest dated file's, so a page that
+minutes files, or dated agenda pages, on the government's own site: one is enough on a page whose address says agendas or
+minutes, any other page needs two. Calendar items, request forms, templates and news are left out. `link_text` is the newest dated file's, so a page that
 stopped years ago shows. Reading the files is separate work.
