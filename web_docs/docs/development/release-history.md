@@ -27,7 +27,7 @@ Start guide for the `make backup` / `make restore` workflow.
 
 - `make backup` / `make restore` write version-stamped `pg_dump` snapshots
   (`<db>_<version>_<date>_<sha>.dump`) to a Google Drive for Desktop folder via a WSL symlink
-  (`open-navigator-backups` → `I:\My Drive\CommunityOne\open-navigator-backups`), which Drive syncs
+  (`open-navigator-backups` → `I:\My Drive\open-navigator-backups`), which Drive syncs
   off-machine automatically. The folder is private to the owner; see
   [how to share one file](../quickstart.md#share-a-snapshot-with-a-collaborator).
 - Versioned warehouse snapshots land under `releases/` and `snapshots/` once `make backup` runs with the

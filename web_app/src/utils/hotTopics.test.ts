@@ -11,7 +11,7 @@ const yoy = (topics: YoyTopic[]): YoyResponse => ({
   scope: { level: 'national', state_code: null, state: null, city: null }, year_a: '2025', year_b: '2026', year_b_through: null,
   year_b_partial: true, recorded_a: 100, recorded_b: 100, thin_year: null, min_meetings: 5, min_recorded_meetings: 20, min_heat_rated: 20, topics,
 })
-const live = [{ id: 'data-centers', title: 'Data centers' }, { id: 'guns', title: 'Gun control' }]
+const live = [{ id: 'data-centers', title: 'Data centers' }, { id: 'guns', title: 'Firearms' }]
 
 describe('topicRise / topicHeated', () => {
   it('needs comparable and a 25% share rise', () => {
@@ -147,7 +147,7 @@ describe('storyRow', () => {
 })
 
 describe('headerRowPills (#1709: chip bar and headline menu share one list)', () => {
-  const l = [{ id: 'data-centers', title: 'Data centers' }, { id: 'guns', title: 'Gun control' }, { id: 'rent', title: 'Rent' }]
+  const l = [{ id: 'data-centers', title: 'Data centers' }, { id: 'guns', title: 'Firearms' }, { id: 'rent', title: 'Rent' }]
   const y = yoy([topic({ slug: 'guns', meetings_b: 40 }), topic({ slug: 'rent', meetings_b: 90 }), topic({ slug: 'data-centers', meetings_b: 5 }), topic({ slug: 'no-story', meetings_b: 500 })])
   it('lists stories only, lead first, then by meetings', () => {
     expect(headerRowPills(allTopicPills(l, y), 'data-centers').map((p) => p.id)).toEqual(['data-centers', 'rent', 'guns'])

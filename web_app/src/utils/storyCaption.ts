@@ -4,7 +4,7 @@
 // Rules, in order; each needs its own real counts and otherwise falls through to the next (CLAUDE.md, No Fabricated Data).
 // Thresholds and the reasons for them: web_docs/docs/development/story-captions.md.
 //   p. position (#1200): the place's conclusion from the AI reading (Jev) of its meetings, in the topic's own words
-//      (utils/topicPositions): "In most meetings we've read in [Ohio], residents who spoke favored gun control.", else
+//      (utils/topicPositions): "In most meetings we've read in [Ohio], residents who spoke on firearms favored gun limits.", else
 //      "In meetings we've read in [Place], residents who spoke were divided on [topic]." (#4419, owner 2026-12-17: no "hates",
 //      no "mostly wants", and a lean title only past the read-share and lean-share gates below). Since #1234 (owner, 26 Nov 2026) the title is the conclusion only: no
 //      count, no "(AI reading)", nothing appended; the count opens the basis line ("The public was against data centers
@@ -122,8 +122,8 @@ export interface CaptionCopy {
   /** The pronoun for the topic in a clause after the title ("brought [them] up"). */
   pronoun: 'them' | 'it'
   /**
-   * What "the public mostly opposed" takes in the legacy (a) basis lines, usually the topic ([T]); for gun control, where
-   * opposing could mean opposing guns or opposing gun limits (#1126, #1237), "local gun-control measures". Absent: the topic.
+   * What "the public mostly opposed" takes in the legacy (a) basis lines, usually the topic ([T]); for firearms, where
+   * opposing could mean opposing guns or opposing gun limits (#1126, #1237), "local limits on firearms". Absent: the topic.
    */
   opposed?: StoryTitlePart[]
   /** (b) basis wording after "officials", when officials sided against the public, around the topic. */
@@ -175,12 +175,12 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     officials: sidedAgainst,
     question: askMeetings,
   },
-  // Shown as "gun control" (#1237): the gun-control question is what the AI reading asks; the slug stays `guns`.
+  // Shown as "firearms" (#1237, renamed for neutrality in #4567: "gun control" is one side's term); the slug stays `guns`.
   guns: {
-    topic: 'gun control',
-    story: 'gun control',
-    pronoun: 'it',
-    opposed: ['local gun-control measures'],
+    topic: 'firearms',
+    story: 'firearms',
+    pronoun: 'them',
+    opposed: ['local limits on firearms'],
     facts: 'guns',
     verb: 'took up',
     officials: sidedAgainst,
@@ -1155,7 +1155,7 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
 /**
  * The title with the topic as its control (#1224, owner 2026-11-27: "should be able to change data centers"). A title whose
  * topic is written into its words ("Alabama mostly opposes data centers.") gets the blank on that phrase; one whose words
- * don't name it leads with it ("On [gun control]: …"); never in brackets (#1290).
+ * don't name it leads with it ("On [firearms]: …"); never in brackets (#1290).
  */
 export function withTopicBlank(template: StoryTitlePart[], topic: string): StoryTitlePart[] {
   if (template.some((p) => typeof p !== 'string' && p.blank === 'topic')) return template

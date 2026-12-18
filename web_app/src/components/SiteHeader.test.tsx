@@ -13,6 +13,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
 /* ------------------------------------------------------------------ mocks */
@@ -55,9 +56,11 @@ vi.mock('./HeaderPlaceScope', () => ({
 
 const render = (path = '/') =>
   renderToStaticMarkup(
-    <MemoryRouter initialEntries={[path]}>
-      <SiteHeaderLazy />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <SiteHeaderLazy />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 // Lazy import AFTER mocks are hoisted.

@@ -82,6 +82,11 @@ const TownPublicSafety = lazy(() => import('./pages/town/TownPublicSafety')) // 
 const TownNews = lazy(() => import('./pages/town/TownNews')) // #4219
 const TownEvents = lazy(() => import('./pages/town/TownEvents')) // #4223
 const YourTown = lazy(() => import('./pages/town/YourTown'))
+/** What `/money-and-talk` says while it waits for a town: what the town's Government tab shows (#4565). */
+const MONEY_AND_TALK_ASK = {
+  title: 'Money and talk',
+  line: "Pick your town to see each subject's share of its spending next to its share of the decisions made in its meetings.",
+}
 // How it works (#4239): the guides, each at its own address.
 const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
 const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
@@ -230,7 +235,7 @@ function StoryRoute() {
   const [params] = useStorySearchParams()
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
-  // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
+  // The same title the server sends in the page's HTML (#1430): "Firearms in Alabama — Data story".
   useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
@@ -328,7 +333,7 @@ function App() {
           }
         />
         {/* #4226: Money and Talk is on each town's Government tab now; old links open it there. */}
-        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" /></LazyRouteBoundary>} />
+        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" ask={MONEY_AND_TALK_ASK} /></LazyRouteBoundary>} />
         <Route path="census-map/county/:vintage/:metric" element={<CensusCountyAliasRedirect />} />
         <Route path="census-map/*" element={<LegacyCensusMapRedirect />} />
         <Route path="data-explorer" element={<DataExplorerLayout />}>

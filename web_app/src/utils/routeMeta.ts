@@ -33,7 +33,7 @@ export interface RouteMeta {
 
 /** What the app knows about the live stories when it asks: a topic story's title, and the state's name. */
 export interface RouteMetaContext {
-  /** The story's display title ("Gun control"), when the topic catalog has loaded. */
+  /** The story's display title ("Firearms"), when the topic catalog has loaded. */
   storyTitle?: string | null
   /** The story's lede, when known. */
   storyLede?: string | null
@@ -69,7 +69,7 @@ const DATA_EXPLORER_MAP = '/data-explorer/map/us/2024/median_household_income'
 
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
-/** "Gun control in Alabama — Data story" (api/seo.py `story_page_title`). */
+/** "Firearms in Alabama — Data story" (api/seo.py `story_page_title`). */
 export function storyPageTitle(topicTitle: string, stateName?: string | null): string {
   return `${cap(topicTitle)}${stateName ? ` in ${stateName}` : ''} — Data story`
 }

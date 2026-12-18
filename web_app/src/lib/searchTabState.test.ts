@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel } from './searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel, defaultTab, tabNoun } from './searchTabState'
 
 const TABS = [
   { key: 'decisions', label: 'Decisions' },
@@ -59,6 +59,7 @@ describe('resultListState (#4162)', () => {
 })
 
 describe('totalLabel', () => {
+  const passages = ['transcript passage', 'transcript passages'] as const
   it('never calls an unfinished count 0 results', () => {
     expect([totalLabel(0, true), totalLabel(1200, true), totalLabel(1200, false), totalLabel(1, false)]).toEqual([
       'Results',
@@ -66,5 +67,33 @@ describe('totalLabel', () => {
       '1,200 results',
       '1 result',
     ])
+  })
+
+  it('names the active tab, never a total across types (#4567)', () => {
+    expect([
+      totalLabel(1, false, passages),
+      totalLabel(1200, false, passages),
+      totalLabel(1200, true, passages),
+      totalLabel(0, true, passages),
+    ]).toEqual(['1 transcript passage', '1,200 transcript passages', 'At least 1,200 transcript passages', 'Results'])
+    expect(tabNoun('decisions')).toEqual(['decision', 'decisions'])
+    expect(tabNoun('documents')).toEqual(['transcript passage', 'transcript passages'])
+    expect(tabNoun('something_new')).toEqual(['result', 'results'])
+  })
+})
+
+describe('defaultTab (#4567)', () => {
+  const keys = ['decisions', 'organizations', 'meetings', 'documents']
+  it('opens on the first tab in display order with results, not the largest', () => {
+    expect(defaultTab(keys, { decisions: 43, documents: 124105, meetings: 122026 })).toBe('decisions')
+  })
+
+  it('skips a tab with no results or no count', () => {
+    expect(defaultTab(keys, { decisions: 0, organizations: null, meetings: 5, documents: 9 })).toBe('meetings')
+  })
+
+  it('falls back to the first tab when nothing is counted', () => {
+    expect(defaultTab(keys, {})).toBe('decisions')
+    expect(defaultTab([], {})).toBe('')
   })
 })

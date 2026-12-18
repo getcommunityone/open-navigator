@@ -199,7 +199,7 @@ export default function NearHomePage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">What’s near my home?</h1>
-        <p className="mt-1 text-gray-700">See the local decisions, food, shelter and health care within a mile of you, or what is in your ZIP code.</p>
+        <p className="mt-1 text-gray-700">Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code.</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-3">
         <button
@@ -238,6 +238,12 @@ export default function NearHomePage() {
           No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it.
         </p>
       </form>
+      <p className="text-sm text-gray-700">
+        Want to know whether your city or your county makes the decisions?{' '}
+        <Link to="/who-governs" className="font-semibold text-teal-800 underline">
+          Who governs where I live
+        </Link>
+      </p>
       {state.kind === 'idle' && <SavedNeighborhood />}
       {state.kind === 'done' && <NearHomeResult data={state.data} />}
       {state.kind === 'done' && state.data.matched && state.data.block_group_geoid && (

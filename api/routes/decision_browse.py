@@ -102,11 +102,21 @@ _DECISION_TEXT_EXPR = (
 _HL_OPTS = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
 
 
+# "Disputed" is a rule, not only an order (#4567): a decision from the past two years with a split vote (yes and no
+# both recorded), or, with no vote on record, at least two differing views raised. A 5-0 vote is never listed as
+# disputed. Applied to both the count and the list query so the total and the cards agree.
+_CONTESTED_WHERE = (
+    "ii.occurred_at >= current_date - 730 AND ("
+    "(COALESCE(ii.total_votes, 0) > 0 AND COALESCE(ii.votes_yes, 0) > 0 AND COALESCE(ii.votes_no, 0) > 0) "
+    "OR (COALESCE(ii.total_votes, 0) = 0 AND ii.competing_views_count >= 2))"
+)
+
 _ORDER_BY = {
+    # Closest split vote first, then the most views raised, then the newest.
     "contested": (
-        "ii.competing_views_count DESC NULLS LAST, "
         "CASE WHEN COALESCE(ii.total_votes, 0) > 0 "
         "THEN abs(COALESCE(ii.votes_yes, 0) - COALESCE(ii.votes_no, 0)) END ASC NULLS LAST, "
+        "ii.competing_views_count DESC NULLS LAST, "
         "ii.occurred_at DESC NULLS LAST"
     ),
     "recent": "ii.occurred_at DESC NULLS LAST",
@@ -245,7 +255,8 @@ async def list_decisions(
     ),
     sort: str = Query(
         "contested",
-        description="contested | recent | interesting (default contested).",
+        description="contested | recent | interesting (default contested). contested lists only disputed "
+                    "decisions: past two years, a split vote, or with no vote at least two views raised.",
     ),
     limit: int = Query(24, ge=1, le=100, description="Page size (1..100)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
@@ -322,6 +333,8 @@ async def list_decisions(
         from_sql, where_sql, params, snippet_sql = _build_filters(
             topic_tsquery, question_id, state_code, city, q, meeting_id, outcome
         )
+        if sort_key == "contested":
+            where_sql = f"({where_sql}) AND {_CONTESTED_WHERE}"
 
         try:
             pool = await get_db_pool()

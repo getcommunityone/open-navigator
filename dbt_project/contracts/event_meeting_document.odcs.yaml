@@ -163,6 +163,7 @@ schema:
         - cablecast
         - vimeo
         - powerdms
+        - own_website
       mustBe: 0
       dimension: conformity
       severity: error

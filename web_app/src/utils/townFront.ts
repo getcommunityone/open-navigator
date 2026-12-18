@@ -1,5 +1,6 @@
 // What a town's front page leads with (#4204): the records of its newest week with meetings, in the edition's own order.
 import type { EditionDetail, EditionLine } from '../api/editions'
+import type { UpcomingMeeting } from '../api/townUpcomingMeetings'
 import { lineHref } from '../pages/ThisWeek'
 
 function byRank(lines: EditionLine[] | undefined): EditionLine[] {
@@ -33,6 +34,51 @@ export function comingUp(newest: EditionDetail | null | undefined, today: string
   return byRank(newest?.sections.next_week)
     .filter((l) => l.occurred_on != null && l.occurred_on >= today)
     .sort((a, b) => (a.occurred_on! < b.occurred_on! ? -1 : a.occurred_on! > b.occurred_on! ? 1 : 0))
+}
+
+/** Said in place of a start time when a meeting notice gives none (release review 2026-12-18): nothing is guessed. */
+export const TIME_NOT_POSTED = 'Time not posted'
+
+/** One line of the front page's Coming up: its title, link, day, and the words that follow the day. */
+export interface ComingUpItem {
+  key: string
+  title: string
+  href: string | null
+  date: string
+  /** Shown after the day, in order ("Time not posted", "Council Chamber"); empty pieces are left out. */
+  details: string[]
+  canceled: boolean
+}
+
+/**
+ * A town's next meetings, from GET /api/places/{id}/upcoming-meetings (the Meetings tab's list, #4400), dated today or
+ * later. Each gives its start time, or "Time not posted", and its room when the notice names one.
+ */
+export function meetingsComingUp(meetings: UpcomingMeeting[] | undefined, today: string): ComingUpItem[] {
+  return (meetings ?? [])
+    .filter((m) => m.title && m.date && m.date.slice(0, 10) >= today)
+    .map((m) => ({
+      key: m.topic_upcoming_id,
+      title: m.title,
+      href: m.source_url ?? null,
+      date: m.date.slice(0, 10),
+      details: [m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null, m.location ?? null].filter(
+        (d): d is string => Boolean(d),
+      ),
+      canceled: m.canceled ?? false,
+    }))
+}
+
+/** A county edition's agenda items (comingUp), each naming the place it comes from. */
+export function linesComingUp(lines: EditionLine[]): ComingUpItem[] {
+  return lines.map((l) => ({
+    key: l.weekly_edition_item_id,
+    title: l.title ?? '',
+    href: l.source_url,
+    date: l.occurred_on ?? '',
+    details: l.from_name ? [l.from_name] : [],
+    canceled: false,
+  }))
 }
 
 /** The week whose meetings lead the page, and the newest week (its agenda items are what comes next). */
