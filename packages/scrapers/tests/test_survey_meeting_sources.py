@@ -1166,3 +1166,17 @@ def test_page_links_review_fixes():
     assert classify_link("https://bethel.delaware.gov/information/bethel-ordinance-committee-members/",
                          "Bethel Ordinance Committee Members") == "bodies"
     assert classify_link("https://blades.delaware.gov/ordinances/", "Ordinances") == "legislation"
+
+
+def test_write_rows_keeps_every_sweeps_portals(monkeypatch):
+    """#4448: a re-survey replaces a place's rows but keeps what any vendor sweep found (found_on '<vendor>_sweep'),
+    not only Municode Meetings' (#4433): the survey can't confirm those portals from their pages."""
+    import psycopg2.extras
+
+    monkeypatch.setattr(psycopg2.extras, "execute_values", lambda *a, **k: None)
+    wh = object.__new__(sms.PgWarehouse)
+    wh._conn = _FakeConn()
+    wh.write_rows([_meeting_row("a_1")])
+    replacing = [s for s, _ in wh._conn.log if s.startswith("DE") and sms.TABLE in s and "found_on" in s]
+    assert len(replacing) == 1
+    assert replacing[0].endswith("AND (found_on IS NULL OR right(found_on, 6) <> '_sweep')")
