@@ -5,7 +5,7 @@ title: "feat(events): read the city's whole LivePlay calendar, keeping only even
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: fb030895ac3217ea2203915a033f0a2f29088fe3
+head_sha: 5a3600d9aff93f55e3c8284ee5eabcb69f5dfc72
 verdict: approve
 ---
 
@@ -29,11 +29,12 @@ Automated review (#648) for PR #4435 on `feat/4426-city-calendar-filter`. Heuris
 - `packages/scrapers/src/scrapers/venues/city_calendar.py`
 - `packages/scrapers/tests/fixtures/venues/liveplay_calendar_widget.html`
 - `packages/scrapers/tests/test_city_calendar_4397.py`
+- `pull_requests/pr-4435-review.md`
 - `web_docs/docs/development/city-event-calendars.md`
 
 ## CI Status
 
-See the PR checks on `fb030895ac32`.
+See the PR checks on `5a3600d9aff9`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
