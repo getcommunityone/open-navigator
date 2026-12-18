@@ -1,10 +1,14 @@
 /** The one address the site's contact links use (#860). */
 export const CONTACT_EMAIL = 'johnbowyer@communityone.com'
 
-/** A mailto link to the contact address, with an optional subject. */
-export function contactMailto(subject?: string): string {
+/** A mailto link to the contact address, with an optional subject and body (each left off when empty). */
+export function contactMailto(subject?: string, body?: string): string {
+  const parts: string[] = []
   const s = (subject ?? '').trim()
-  return s ? `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(s)}` : `mailto:${CONTACT_EMAIL}`
+  const b = (body ?? '').trim()
+  if (s) parts.push(`subject=${encodeURIComponent(s)}`)
+  if (b) parts.push(`body=${encodeURIComponent(b)}`)
+  return parts.length ? `mailto:${CONTACT_EMAIL}?${parts.join('&')}` : `mailto:${CONTACT_EMAIL}`
 }
 
 /**

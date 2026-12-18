@@ -64,7 +64,9 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
 | A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
 | A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)" (older stored text that says `[address]` is shown the same way) |
-| An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
+| An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall, council chambers, municipal building, annex), with nothing about a home | Kept (#4420) |
+| A meeting place in a notice ("The meeting will be held at 2201 University Blvd.", "City Hall Council Chambers, 2201 University Blvd."), with nothing about a home | Kept (release review v1.0.0-rc.1) |
+| An address after a speaker's name ("Mike Smith of 45 Elm Street", "Jane Doe from 12 Oak Avenue"), even when a public place is named in the same sentence | "(address removed)" (release review v1.0.0-rc.1) |
 | Any private name in a school board's meeting (a resident there may be a student) | `[name]`, a lone first name included |
 | A roster official of that government (`person_government`, `body_membership`), or a state-level official of that state | Kept as said |
 | A name right after an office title ("Councilman Joe Roe", "Superintendent Dana Whitley") | Kept: a public role |
@@ -100,6 +102,14 @@ A property address in a land-use decision is masked unless its sentence is about
 home: "special use permit for a convenience store at 1200 Maxham Road" keeps it; "rezoning of 12 Main Street from
 residential to commercial", "the fence at 1 Pinehurst Drive" and any address after "I live at" or a speaker's name lose
 it. When a sentence could be either, the address goes. The full recording stays linked: it is the government's record.
+
+**Meeting notices and speakers (release review v1.0.0-rc.1, 2026-12-18).** After "of" or "from", an address is kept only
+when the capitalised words just before it name a business or public place ("Acme Paving LLC of 300 Industrial Parkway"),
+because "Name of/from address" is how a speaker is introduced. Before a comma, the same run of capitalised words decides
+("City Hall Council Chambers, 2201 University Blvd." is kept; "At City Hall, Mike Smith, 96 Maple Street" is not). "Is/are/
+will be held at" marks a public meeting place, and the home words still veto it ("held at my house at 45 Elm Street").
+A sentence that ends on the address stops there, so the next sentence's words don't decide it. Only meeting-place nouns
+were added to the business words, never event phrases such as "public hearing". The dbt twin is unchanged.
 
 **Business addresses (owner, 2026-12-17, #4420):** "we dont want personal adresses. In general business addresses i think
 are ok." The rule is in `core_lib.privacy.names` (`_business_address`): a business or public-place word in the same

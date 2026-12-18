@@ -185,7 +185,12 @@ _BUSINESS_WORDS = re.compile(
     r"bar|tavern|hotel|motel|bank|pharmacy|clinic|offices?|plaza|shopping|retail|commercial|industrial|warehouse|"
     r"data\s+center|gas\s+station|dealership|brewery|distillery|factory|plant|headquarters|car\s+wash|"
     r"liquor|tenant\s+space|city\s+hall|town\s+hall|courthouse|fire\s+station|police\s+station|library|"
-    r"school|hospital|church|post\s+office)\b",
+    r"school|hospital|church|post\s+office|"
+    # Meeting places named in a notice ("City Hall Council Chambers, 2201 University Blvd."). Place nouns only: an event
+    # phrase ("public hearing") would also keep "At the public hearing, Mike Smith of 45 Elm Street".
+    r"council\s+chambers?|municipal\s+(?:building|complex|center)|civic\s+center|community\s+center|"
+    r"government\s+(?:center|building|plaza)|administration\s+building|annex|auditorium|recreation\s+center|"
+    r"board\s+room|county\s+(?:building|commission\s+chambers?))\b",
     re.I,
 )
 _HOME_WORDS = re.compile(
@@ -198,14 +203,41 @@ _HOME_WORDS = re.compile(
 _SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s+[A-Z])")
 
 
-def _business_address(plain: str, start: int, end: int) -> bool:
-    """True when the sentence around ``plain[start:end]`` names a business or public place and no home (#4420)."""
+def _business_address(plain: str, start: int, end: int, public_place: bool = False) -> bool:
+    """True when the sentence around ``plain[start:end]`` names a business or public place and no home (#4420).
+
+    ``public_place``: the caller already knows the address is a public place (a meeting notice), so only the home-word
+    veto applies.
+    """
     before = [m.end() for m in _SENTENCE_END.finditer(plain, 0, start)]
     s = before[-1] if before else 0
-    after = _SENTENCE_END.search(plain, end)
-    e = after.start() if after else len(plain)
+    # An address that ends a sentence ("... 100 Main Street. Residents are invited") swallows its period; the next
+    # sentence's words must not decide it.
+    rest = plain[end:].lstrip()
+    if plain[end - 1:end] == "." and (not rest or rest[0].isupper()):
+        e = end
+    else:
+        after = _SENTENCE_END.search(plain, end)
+        e = after.start() if after else len(plain)
     window = plain[s:start] + " " + plain[end:e]
-    return bool(_BUSINESS_WORDS.search(window)) and not _HOME_WORDS.search(window)
+    return (public_place or bool(_BUSINESS_WORDS.search(window))) and not _HOME_WORDS.search(window)
+
+
+# The capitalised words directly before a comma or preposition: "City Hall Council Chambers" in "City Hall Council
+# Chambers, 2201 University Blvd.", "Acme Paving LLC" in "Acme Paving LLC of 300 Industrial Parkway". No comma or
+# period inside, at most five words, so "At City Hall, Mike Smith, 96 Maple Street" gives "Mike Smith".
+_CAP_RUN_END = re.compile(r"(?:\b[A-Z][A-Za-z'’\-]*\s+){0,4}\b[A-Z][A-Za-z'’\-]*$")
+# A meeting notice: "The meeting will be held at 2201 University Blvd."
+_HELD_AT = re.compile(r"\b(?:is|are|will\s+be)\s+held\s+at\s+$", re.IGNORECASE)
+
+
+def _named_place_before(plain: str, pos: int) -> bool:
+    """True when the run of capitalised words ending just before ``pos`` names a business or public place."""
+    tail = plain[max(0, pos - 160):pos].rstrip()
+    if tail.endswith(","):
+        tail = tail[:-1].rstrip()
+    m = _CAP_RUN_END.search(tail)
+    return bool(m and _BUSINESS_WORDS.search(m.group(0)))
 
 
 # The chair's sign-up sheet: "Mike Smith, 96 Maple Street".
@@ -349,10 +381,19 @@ class NameRedactor:
             for m in rx.finditer(plain):
                 # A business's or public place's address stays (#4420); one after "I live at" or a name never does.
                 # "Mike Smith, 96 Maple Street" is a person's; "Main Street Grill, 45 Broad Street" is the business's.
-                maybe_business = rx in (_ADDR_PREP, _ADDR_BARE) or (
-                    rx is _ADDR_AFTER_NAME and bool(_BUSINESS_WORDS.search(m.group(1)))
-                )
-                if maybe_business and _business_address(plain, m.start(2), m.end(2)):
+                # "Name of/from <address>" is how a speaker is introduced, so after "of" or "from" the address is kept
+                # only when the words just before name a business or public place ("Acme Paving LLC of 300 ...").
+                prep = m.group(1).strip().lower() if rx is _ADDR_PREP else ""
+                if rx is _ADDR_BARE or prep in ("at", "on"):
+                    maybe_business = True
+                elif rx is _ADDR_AFTER_NAME:
+                    maybe_business = _named_place_before(plain, m.start(2))
+                elif prep in ("of", "from"):
+                    maybe_business = _named_place_before(plain, m.start(1))
+                else:
+                    maybe_business = False
+                notice = maybe_business and bool(_HELD_AT.search(plain[max(0, m.start(2) - 40):m.start(2)]))
+                if maybe_business and _business_address(plain, m.start(2), m.end(2), public_place=notice):
                     continue
                 if not _overlaps(edits, m.start(2), m.end(2)):
                     edits.append((m.start(2), m.end(2), ADDRESS_MASK))

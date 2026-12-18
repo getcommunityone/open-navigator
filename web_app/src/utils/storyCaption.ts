@@ -158,8 +158,8 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     question: ['Who gets to rent out a home in ', P, '? What meetings said about ', T, '.'],
   },
   flock: {
-    topic: 'Flock and license plate readers',
-    story: 'Flock and license plate readers',
+    topic: 'license plate cameras',
+    story: 'license plate cameras',
     pronoun: 'them',
     facts: 'flock',
     verb: 'weighed',
@@ -167,8 +167,8 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     question: ['Who is watching the roads in ', P, '? What meetings said about ', T, '.'],
   },
   'license-plate-readers': {
-    topic: 'Flock and license plate readers',
-    story: 'Flock and license plate readers',
+    topic: 'license plate cameras',
+    story: 'license plate cameras',
     pronoun: 'them',
     facts: 'license-plate-readers',
     verb: 'weighed',

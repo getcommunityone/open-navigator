@@ -478,7 +478,8 @@ talked about data centers in 2 meetings." beside an almost all red national map 
   higher than the meeting list. How many rows carry the flag, and how many of those had a position, is a read-only
   warehouse count still to be recorded on #1717.
 - **Start button.** `storyStartLabel(topic, label)` names the topic and the place: "Start the data center story for
-  Tuscaloosa, Alabama", "Start the Flock and license plate readers story" nationally.
+  Tuscaloosa, Alabama", "Start the license plate cameras story" nationally (the topic's caption name is "license
+  plate cameras" since the release review of v1.0.0-rc.1, 2026-12-18).
 
 Titles on 26 Nov 2026 (local warehouse): national data centers "America hates data centers." (283); Flock and license
 plate readers "America hates Flock and license plate readers." (186 confident public-against meetings, over the floor of

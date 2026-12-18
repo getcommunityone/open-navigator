@@ -20,7 +20,9 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 
 - Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)). Why:
   [Top navigation decision](../development/top-navigation-decision.md).
-- **How it works** and **Impact** are in the footer. Impact opens `/about#impact`.
+- **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
+  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics**
+  (`/browse-topics`) and **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
 - Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
   (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
 - **Explore community data** (the Data explorer) lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
@@ -48,6 +50,14 @@ there. Addresses, API fields, lens ids and analytics event names keep the old wo
 | Issues being decided | Policy questions |
 | Find local help | Get help here |
 | Explore community data | Data Explorer |
+| License plate cameras (tile and story titles) | Flock and license plate readers |
+| Find your town (button) | Find my town |
+| All places | Places |
+| All topics (footer) | Topics |
+
+On `/explore`, the plan paths read **Get help for me**, **Change something in my community** and **Tools for my work**
+(were Personal, Macro and Professional Path), and its next two steps **Find people working on it** and **Set a goal and
+follow it** (were Identify Allies and Define Success). Release review v1.0.0-rc.1 (2026-12-18).
 
 A name never suggests wrongdoing. "Meetings worth a closer look" lists unusual records, such as sole-source contracts, and
 says a person should check them.
@@ -113,7 +123,7 @@ back to page 1.
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 
-## Home's "Find my town" box
+## Home's "Find your town" box
 
 A first visit to home opens with one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
 rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by city or county" turns it into a name box.
@@ -219,7 +229,7 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | `/stories` | `Data stories \| CommunityOne Navigator` (or `Data stories · Tuscaloosa, AL \| …` with a place) |
 | `/stories/:id` | `<Topic> — Data story \| CommunityOne Navigator`, e.g. `Guns — Data story \| CommunityOne Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| CommunityOne Navigator` |
-| `/jurisdictions` | `Places \| CommunityOne Navigator` |
+| `/jurisdictions` | `All places \| CommunityOne Navigator` |
 | `/jurisdiction/:id` | `Our Town: <Place, State> \| CommunityOne` |
 | `/jurisdiction/:id/meetings` (and `government`, `money`, `community`) | `Meetings: <Place, State> \| CommunityOne` |
 

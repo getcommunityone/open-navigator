@@ -16,6 +16,7 @@ import PlaceClusterMap from '../components/PlaceClusterMap'
 import StateSelect from '../components/StateSelect'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { PLAIN_NAMES } from '../utils/plainNames'
 import {
   MIN_POPULATIONS,
   NO_PLACES_FILTERS,
@@ -110,7 +111,7 @@ const NO_POPULATION_NOTE = 'Towns and special districts have no population on re
 
 export default function JurisdictionsSearch() {
   const [searchParams, setSearchParams] = useSearchParams()
-  useDocumentTitle('Places')
+  useDocumentTitle(PLAIN_NAMES.allPlaces)
   const navigate = useNavigate()
 
   // "Find a state" filter for the browse chip list (client-side only).
@@ -351,7 +352,7 @@ export default function JurisdictionsSearch() {
 
         {/* Header card — title + search, matching Browse Topics/Causes style. */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Places</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{PLAIN_NAMES.allPlaces}</h1>
 
           {/* Search Bar + single Filters button on one row (matches the main
               Search page). All filter controls — levels, state, and the advanced

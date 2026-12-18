@@ -8,6 +8,7 @@ import { savedPlaceId } from '../../contexts/savedPlace'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { asTownSection, townPath, type TownSection } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 function withId(target: { state: string; city: string }, saved: Partial<LocationData> | null) {
   const id = savedPlaceId(saved, target.state, target.city)
@@ -41,7 +42,7 @@ function Ask({ line }: { line: string }) {
           className="mt-5 rounded-full bg-[#0f766e] px-6 py-3 font-bold text-white hover:bg-[#115e59]"
           onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
         >
-          Find my town
+          {PLAIN_NAMES.findTown}
         </button>
         <p className="mt-4 text-sm">
           <Link to="/jurisdictions" className="font-semibold text-teal-800 underline">

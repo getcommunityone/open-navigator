@@ -68,7 +68,7 @@ describe('home tiles', () => {
     const by = Object.fromEntries(tiles.map((t) => [t.key, t]))
     expect(by.dc).toMatchObject({ status: 'live', story: 'data-centers' })
     expect(by.str).toMatchObject({ status: 'live', story: 'short-term-rentals' })
-    expect(by.lpr).toMatchObject({ status: 'live', story: 'license-plate-readers', title: 'Flock and license plate readers' })
+    expect(by.lpr).toMatchObject({ status: 'live', story: 'license-plate-readers', title: 'License plate cameras' })
     expect(tiles.filter((t) => t.story === 'license-plate-readers')).toHaveLength(1)
     expect(by.guns!.status).toBe('live')
     expect(by.pickleball!.status).toBe('live')

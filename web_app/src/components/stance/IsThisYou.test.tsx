@@ -21,12 +21,25 @@ describe('Is this you? (#1064)', () => {
     expect(html).not.toContain('<form')
   })
 
-  it('asks a reader who is not signed in to sign in first, and promises no lookup or contact', () => {
+  it('lets a reader who is not signed in hide or remove by email, asks sign-in only to show or correct a name', () => {
     const html = renderToStaticMarkup(<IsThisYou commentId="pc-1" initialPhase="open" />)
     expect(html).toContain('data-testid="is-this-you-signin"')
-    expect(html).toContain('Sign in first')
+    expect(html).toContain('hide your name or remove the quote without signing in')
+    expect(html).toContain('To show your full name or correct it, sign in')
     expect(html).toContain('We don&#x27;t look you up or contact you.')
     expect(html).not.toContain('<form')
+  })
+
+  // Release review v1.0.0-rc.1: the email route to hide or remove needs no sign-in, and comes before any sign-in button.
+  it('offers a hide-or-remove email naming the quote, before the sign-in buttons', () => {
+    const html = renderToStaticMarkup(<IsThisYou commentId="pc-1" initialPhase="open" />)
+    const mail = html.match(/href="(mailto:[^"]+)"[^>]*data-testid="is-this-you-email"|data-testid="is-this-you-email"[^>]*href="(mailto:[^"]+)"/)
+    expect(mail).not.toBeNull()
+    const href = (mail![1] ?? mail![2])!.replace(/&amp;/g, '&')
+    expect(href).toContain(`subject=${encodeURIComponent('Hide my name or remove a quote')}`)
+    expect(decodeURIComponent(href.split('body=')[1]!)).toContain('Quote: pc-1')
+    const signIn = html.indexOf('Sign in with')
+    if (signIn >= 0) expect(html.indexOf('is-this-you-email')).toBeLessThan(signIn)
   })
 
   it('the signed-in form offers every request and asks claim for the meeting, the gist and a name', () => {
