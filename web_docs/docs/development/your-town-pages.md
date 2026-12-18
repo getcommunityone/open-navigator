@@ -64,7 +64,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 |---|---|---|---|
 | Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
-| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place | None are left |
+| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place. A failed load says the meetings coming up could not be loaded, with Try again; it is not shown as none left (#4620) | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |

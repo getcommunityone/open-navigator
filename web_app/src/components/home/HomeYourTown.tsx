@@ -51,7 +51,8 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
   const loading =
     !failed && (place.isPending || (Boolean(id) && list.isPending) || (Boolean(lead) && leadEdition.isPending))
   // The same Coming up as the town's front page: posted meetings with their time and room (release review 2026-12-18).
-  const upcoming = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const upcoming = comingUp.items
   const query = new URLSearchParams({ state: town.stateCode, city: town.name })
 
   return (
@@ -87,18 +88,20 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           }}
         />
       )}
-      {!loading && !failed && stories.length === 0 && weeks.length < 2 && upcoming.length === 0 && (
+      {!loading && !failed && !comingUp.isPending && !comingUp.isError && stories.length === 0 && weeks.length < 2 && upcoming.length === 0 && (
         <p className="text-base text-gray-700" data-testid="home-town-empty">
           {place.data === null
             ? `We don’t have a page for ${town.name}, ${town.stateCode} yet.`
             : `We have no recent meeting records for ${town.name}. That doesn’t mean nothing happened: we may not have them yet.`}
         </p>
       )}
-      {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0) && (
-        <div className={(stories.length > 0 || weeks.length > 1) && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+      {comingUp.isError && <LoadError what="the meetings coming up" onRetry={comingUp.refetch} />}
+      {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
             <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} today={today} weeks={weeks} onPick={setPicked} />
           )}
+          {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
           <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
         </div>
       )}
