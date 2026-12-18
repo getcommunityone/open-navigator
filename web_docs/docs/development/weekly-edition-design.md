@@ -110,8 +110,8 @@ code inside each town's geoid. `place_county` is built in dbt from those:
 | Town or township | first 5 digits of its 10-digit geoid | `cousub_code` | 36,421 of 36,421 |
 | City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
 | City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
-| School district | every county the NCES school district to county file gives it (#3513) | `nces_relationship_file` | not measured yet: waits for the file to be loaded and `place_county` rebuilt |
-| School district the NCES file lacks | the county holding the district's point | `district_point` | 10,856 of 10,893 before #3513 |
+| School district | every county the NCES school district to county file gives it (#3513) | `nces_relationship_file` | 13,192 of 13,628 districts, 4,019 of them in more than one county (GRF23 file, 19,311 district-county rows, local warehouse 2026-12-18) |
+| School district the NCES file lacks | the county holding the district's point | `district_point` | 17 (10,856 of 10,893 before #3513). 419 districts have no county; none of them has recorded meetings |
 
 `land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
 school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
