@@ -22,7 +22,7 @@ Run it::
 
 Google Drive (owner, 2026-12-16)::
 
-    RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/open-navigator-private" \
+    RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/CommunityOne/open-navigator-private" \
         python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --upload-drive
 
 - ``--upload-drive`` copies the finished dump into ``RUNTIME_BACKUP_DRIVE_DIR``, a folder that Google Drive for Desktop
