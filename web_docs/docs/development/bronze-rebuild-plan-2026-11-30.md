@@ -475,7 +475,7 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
 - `mdm_bridge_event_source`
 - `mdm_bridge_org_address`
 - `mdm_bridge_org_jurisdiction`
-- `mdm_bridge_person_address`
+- `mdm_bridge_person_address` (retired #4190 — never rebuild; private owners must not link to home addresses)
 - `mdm_bridge_person_jurisdiction`
 - `mdm_bridge_person_organization`
 - `mdm_organization`

@@ -45,6 +45,11 @@ their summaries is kept in the private map `bronze.bronze_openpublica_comment_sp
 bronze for gold/public serving models, the API and the site. Enriching a private person from other sources, tying
 sensitive traits to them, and naming minors stay off limits in every layer.
 
+**No person-to-address MDM bridge** (2026-12-18,
+[#4190](https://github.com/getcommunityone/open-navigator/issues/4190)): gold must not link a private parcel owner's
+name to a home address. The `mdm_bridge_person_address` mart was removed for that reason. Details:
+[No person-to-address MDM bridge](mdm-person-address-bridge-decision.md).
+
 ## Names and addresses in quoted meeting text
 
 Issue: [#1468](https://github.com/getcommunityone/open-navigator/issues/1468). The site quotes meetings word for word:
