@@ -103,14 +103,51 @@ since" filter and posts a meeting days after it happened, so each night looks ba
 
 | To | Run |
 |---|---|
-| Install | `cp packages/ingestion/systemd/openpublica-nightly.* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
+| Install | `cp packages/ingestion/systemd/openpublica-nightly.* packages/ingestion/systemd/openpublica-nightly-dbt.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
 | See when it runs next | `systemctl --user list-timers openpublica-nightly.timer` |
 | See how last night went | `journalctl --user -u openpublica-nightly.service -n 20` |
-| See whether it failed | `systemctl --user --failed` |
+| See whether the pull or rebuild failed | `systemctl --user --failed` |
 | Stop it | `systemctl --user disable --now openpublica-nightly.timer` |
 
-The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back. The pull fills
-bronze only; the served tables pick the meetings up at their next dbt build.
+The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back.
+
+### Serving the night's meetings (#4231)
+
+When the pull unit succeeds, systemd starts `openpublica-nightly-dbt.service` (`OnSuccess=`). That runs
+`python -m hosting.openpublica_nightly_build`: seed `openpublica_government_override`, then
+`dbt run --select` of these **named** models only (no `+` walk), through `hosting.dbt_guard` with
+`--wait-minutes 0`:
+
+- `stg_openpublica__governments`
+- `stg_openpublica__meetings`
+- `openpublica_jurisdiction_crosswalk`
+- `int_openpublica_meeting__spoken_date` (upstream of `meeting_openpublica`)
+- `meeting_openpublica`
+- `int_openpublica_summary__bullet`
+- `openpublica_meeting_vote`
+- `int_openpublica_comment__speaker`
+- `int_openpublica_comment__vote_candidate`
+- `openpublica_meeting_comment`
+- `openpublica_youtube_mirror`
+- `int_meeting_copy__overlap` (upstream of `meeting_source_map`)
+- `meeting_source_map`
+
+If another dbt build holds the lock, the rebuild **skips** (exit 0) instead of queuing for hours; the pull still
+counts as done. A real dbt failure exits non-zero so `systemctl --user --failed` lists
+`openpublica-nightly-dbt.service` without failing the pull unit.
+
+| To | Run |
+|---|---|
+| Run the rebuild by hand | `.venv/bin/python -m hosting.openpublica_nightly_build` |
+| See whether the rebuild failed | `journalctl --user -u openpublica-nightly-dbt.service -n 40` |
+
+**Measured time (2026-12-18, owner's warehouse).** Building every Open Publica model through the lock (22 models:
+the `*openpublica*` models, their staging and intermediates, plus `meeting_source_map`,
+`int_meeting_copy__overlap` and `topic_summary_link`; none protected) took **15 min 41 s** (PASS=39). Under 30
+minutes, so no incremental step is needed. Slowest: `int_data_center_openpublica__passage` 5.4 min,
+`int_openpublica_summary__topic` 4.2, `int_openpublica_meeting__spoken_date` 3.5, `int_meeting_copy__overlap` 3.1,
+`meeting_source_map` 2.3. The nightly named list above is a subset of that lock set (it leaves out data-center
+passage/topic and `topic_summary_link`); expect a night at or under that wall time.
 
 ## On the site (#2191)
 
