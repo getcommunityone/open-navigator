@@ -430,6 +430,11 @@ outputPorts:
   contractId: open-navigator-public-hospital_ed_time
   type: table
   description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
+- name: hospital
+  version: 1.0.0
+  contractId: open-navigator-public-hospital
+  type: table
+  description: 'One row per Medicare-certified hospital (PK ccn, its CMS certification number), from CMS Care Compare''s Hospital General Information file (ingestion.cms.hospitals): name, address, county, phone, hospital type, ownership and whether it has emergency services, as CMS publishes them.'
 - name: place_law_area
   version: 1.0.0
   contractId: open-navigator-public-place_law_area

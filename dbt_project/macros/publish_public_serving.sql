@@ -364,6 +364,7 @@
     'public_safety_station',
     'facility_care_link',
     'hospital_ed_time',
+    'hospital',
     'place_law_area',
     'council_district',
     'legislative_district', 'legislative_district_member',

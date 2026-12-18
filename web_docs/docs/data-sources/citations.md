@@ -767,6 +767,10 @@ These are U.S. government sources, free to use. Each result the tools return wil
   health. Public domain.
 - **988 Suicide & Crisis Lifeline**: https://988lifeline.org/ . Call or text 988. Any answer about mental health or
   addiction shows it.
+- **CMS Care Compare, Hospital General Information** (loaded, #2623): https://data.cms.gov/provider-data/dataset/xubh-q36u .
+  Every Medicare-certified hospital with its CMS certification number, address, county, phone, type, ownership and
+  whether it has emergency services. Public domain, refreshed quarterly. Feeds the `hospital` mart; see
+  [Hospitals from CMS](../development/hospitals-cms.md).
 - **CMS Medicare Coverage Database**: https://www.cms.gov/medicare-coverage-database/ . National and Local Coverage
   Determinations. For the planned "appeal a denial" letter (#2297), if the owner approves it. Public domain.
 
