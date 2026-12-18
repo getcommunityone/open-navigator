@@ -183,7 +183,7 @@ Local news, government and community.
   - ✅ Local laws `/ordinances/…` *(added)*: the Government tab lists the newest, each with its own page
   - ✅ Money and talk *(added)*: what the town spends on each subject beside how often its meetings decide on it, where both are on record (#4226)
   - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
-- 🟡 **Schools**: school districts have place pages and weekly editions, but no section
+- ✅ **Schools** `/jurisdiction/…/schools` *(added)*: the districts with their recorded board meetings, and the public schools; shown only when we hold schools (#4221)
 - ⬜ **Public safety**
 - 🟡 **Community**
   - ✅ Find local help *(added)*: shelter, food, health care, women, pets allowed

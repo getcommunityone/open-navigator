@@ -7,15 +7,17 @@ import type { EditionDetail, EditionLine } from '../../api/editions'
 import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import { placeTabs } from '../../components/FollowTheMoney'
+import { RecordingList } from '../../components/place/PastRecordings'
 import { MoneyAndTalkChart, moneyTalkTitle } from '../../components/place/PlaceMoneyAndTalk'
 import type { PlaceMoneyTalk } from '../../api/moneyTalk'
 import TownFollow from '../../components/place/TownFollow'
 import { cardTitle, comingUp, frontWeeks, storyLink, topStories, storyWeeks, weekAgo } from '../../utils/townFront'
-import { townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
+import { shortDate, townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, LatestNews, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
+import { DistrictCard, SchoolsBody } from './TownSchools'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -83,6 +85,9 @@ describe('addresses and tabs', () => {
     // #4219: Local News comes right after the Front Page, and only when we hold a story about the town.
     expect(tabs.map((t) => t.label)).not.toContain('Local News')
     expect(townTabs('testville_0100001', { news: true }).map((t) => t.label).slice(0, 3)).toEqual(['Front Page', 'Local News', 'Government'])
+    // #4221: and the Schools tab only when it has public schools on file.
+    expect(tabs.map((t) => t.label)).not.toContain('Schools')
+    expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -405,5 +410,44 @@ describe('sections', () => {
     ])
     expect(placeTabs({ government: off, spending: on, grants: off, economy: off }).map((t) => t.key)).toEqual(['spending'])
     expect(placeTabs({ government: off, spending: off, grants: off, economy: off })).toEqual([])
+  })
+})
+
+describe('schools and older recordings (#4221)', () => {
+  const district = { jurisdiction_id: 'test_school_district_0100009', name: 'Test School District', website_url: null, schools: 2, meetings: 16, last_meeting_date: '2026-01-13' }
+  const school = (n: number) => ({ ncessch: String(n), name: `Test School ${n}`, school_type: null, is_charter: false, district_name: 'Testville City', school_district_jurisdiction_id: district.jurisdiction_id, address: null, city: 'Testville', zip: null, phone: null, website_url: null })
+
+  it('lists the districts with their recorded meetings, then the schools and the source', () => {
+    const html = draw(<SchoolsBody data={{ total: 2, districts: [district], schools: [school(1), school(2)], school_year: '2024-2025' }} place={town} />)
+    expect(html).toContain('/jurisdiction/test_school_district_0100009/meetings')
+    expect(html).toContain('16 recorded board meetings')
+    // The district's own name, not the federal list's "Testville City", which reads as the city's government.
+    expect(html).toContain('Run by Test School District')
+    expect(html).toContain('January 13, 2026')
+    expect(html).toContain('Test School 2')
+    expect(html).toContain('2024-2025 school year')
+    expect(html).not.toContain('Show all')
+  })
+
+  it('shows 30 schools first and offers the rest', () => {
+    const schools = Array.from({ length: 31 }, (_, i) => school(i + 100))
+    const html = draw(<SchoolsBody data={{ total: 31, districts: [], schools, school_year: null }} place={town} />)
+    expect(html).toContain('Show all 31')
+    expect(html).not.toContain('Test School 130')
+  })
+
+  it('says so when a place has no schools, or a district has no recording', () => {
+    expect(draw(<SchoolsBody data={{ total: 0, districts: [], schools: [], school_year: null }} place={town} />)).toContain('no public schools on file')
+    expect(draw(<DistrictCard d={{ ...district, meetings: 0, last_meeting_date: null }} own={false} />)).toContain('no recorded board meetings')
+  })
+
+  it('lists older recordings by date, and how many there are', () => {
+    const data = { total: 16, recordings: [{ video_id: 'abcdefghijk', title: 'School board meeting', meeting_date: '2026-01-13' }] }
+    const at = (today: string) => draw(<RecordingList placeName="Test School District" data={data} today={new Date(today)} />)
+    const html = at('2026-12-17T12:00:00')
+    expect(html).toContain('We have 16 recordings for Test School District, and none from the last few months.')
+    expect(at('2026-01-20T12:00:00')).toContain('We have 16 recordings for Test School District.')
+    expect(html).toContain('/meetings/video/abcdefghijk')
+    expect(shortDate('2026-01-13')).toBe('January 13, 2026')
   })
 })

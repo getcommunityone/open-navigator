@@ -473,6 +473,7 @@ LAKEBASE_SERVING = frozenset(
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
+        "public_school",  # a town's Schools tab (#4221)
         "topic_place_meeting",
         "topic_place_ranking",
         "topic_upcoming",
