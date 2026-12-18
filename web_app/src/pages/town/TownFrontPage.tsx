@@ -26,6 +26,7 @@ import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
+import TownTopicMoments from './TownTopicMoments'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 /**
@@ -336,6 +337,7 @@ export default function TownFrontPage() {
         </div>
       )}
       <NextEvents data={events.data} place={place} />
+      <TownTopicMoments place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />
