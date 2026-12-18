@@ -8,7 +8,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { fetchDecisions, type DecisionSort } from '../api/decisions'
 import { DISPUTED_DEFINITION, NO_DISPUTED_DECISIONS, defaultDecisionSort } from '../utils/decisionSort'
-import { StoryCard, toRenderCards, CONTESTED_LENS } from './StoryLenses'
+import { StoryCard, toRenderCards, CONTESTED_LENS, DECISION_LENS } from './StoryLenses'
 import StateSelect from './StateSelect'
 
 /**
@@ -62,6 +62,12 @@ interface DecisionCardListProps {
   /** Replaces the plain "No decisions here yet." when the list is empty (and no
    *  search text is active) — e.g. a one-click broaden to nationwide. */
   emptyState?: ReactNode
+}
+
+/** The badge on each card: "Disputed decisions" only while the list is sorted by disputed; a plain "Decision" otherwise,
+ *  so a unanimous vote on a Recent list is never tagged disputed (#4567). */
+export function decisionCardLens(sort: DecisionSort) {
+  return sort === 'contested' ? CONTESTED_LENS : DECISION_LENS
 }
 
 export default function DecisionCardList({
@@ -379,7 +385,7 @@ export default function DecisionCardList({
                 <StoryCard
                   key={key}
                   card={card}
-                  lens={CONTESTED_LENS}
+                  lens={decisionCardLens(sort)}
                   saved={savedKeys.has(key)}
                   onToggleSave={() => toggleSave(key)}
                   onOpen={() => card.url && navigate(card.url)}

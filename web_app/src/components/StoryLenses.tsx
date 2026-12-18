@@ -54,6 +54,10 @@ export const LENSES: Lens[] = [
 // the same flame badge + accent as the homepage Contested carousel.
 export const CONTESTED_LENS: Lens = LENSES[0]
 
+// A decision card in a list not sorted by disputed (topic, cause, question and meeting lists open on Recent, #4567):
+// a plain badge, so a unanimous vote is never tagged "Disputed decisions".
+export const DECISION_LENS: Lens = { id: 'decision', em: '\u{1F3DB}\u{FE0F}', label: 'Decision', desc: 'A decision from a public meeting', clr: '#57534e' }
+
 // The Transcript lens descriptor — used by Search to render meeting-transcript
 // passages as the same rich preview tile (YouTube still + place/date) the
 // homepage and Browse Topics use, with a cyan "Transcript" badge that matches

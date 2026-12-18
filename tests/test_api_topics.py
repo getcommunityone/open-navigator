@@ -178,6 +178,26 @@ def test_topic_list_query_failure_is_503_not_an_empty_list(get):
     assert resp.json()["detail"] == "Topics are unavailable right now."
 
 
+def test_topic_list_falls_back_to_browse_counts_without_topic_meeting_year(get):
+    """Review of #4581: a database without topic_meeting_year still lists topics, on the browse-mart counts."""
+
+    class _NoTmy(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM topic_meeting_year" in sql:
+                raise asyncpg.exceptions.UndefinedTableError('relation "topic_meeting_year" does not exist')
+            return await super().fetch(sql, *params)
+
+    conn = _NoTmy(rows=[dict(topic_id=51, name="Education, schools, students", query_id="education",
+                             keyword_stats="[]", transcript_occurrences=10, source="civicsearch", meeting_count=7)])
+    r = get(conn, "/api/topics", {"state": "ga", "include_inactive": "true"})
+    assert r.status_code == 200
+    assert r.json()[0]["meeting_count"] == 7
+    sql, params = conn.calls[-1]
+    assert "topic_meeting_year" not in sql
+    assert "browse_entity_state_transcript_count" in sql
+    assert params == (None, "GA", None, None)
+
+
 def test_topic_list_source_defaults_when_column_missing(get):
     conn = _Conn(rows=[dict(topic_id=1, name="X", query_id=None, keyword_stats=None,
                             transcript_occurrences=3, source=None, meeting_count=None)])
