@@ -66,3 +66,19 @@ describe('searchForScope: one tap there and back, no retyping', () => {
     expect(searchForScope('/how-it-works', sp('a=1'), 'national', tus).toString()).toBe('a=1')
   })
 })
+
+describe('phonePlaceState with the page town (#4576)', () => {
+  it('a town page names its own town, with no National side, over a saved town or none', () => {
+    const salem = { stateCode: 'MA', city: 'Salem' }
+    expect(phonePlaceState('/jurisdiction/123', sp(''), tus, salem)).toEqual({
+      mode: 'toggle', place: 'Salem, MA', active: 'place', canToggle: false,
+    })
+    expect(phonePlaceState('/this-week/123', sp(''), null, salem)).toEqual({
+      mode: 'toggle', place: 'Salem, MA', active: 'place', canToggle: false,
+    })
+  })
+
+  it('no page town: unchanged', () => {
+    expect(phonePlaceState('/jurisdiction/123', sp(''), null, null)).toEqual({ mode: 'zip' })
+  })
+})

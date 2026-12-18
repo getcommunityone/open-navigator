@@ -43,9 +43,17 @@ describe('who sees the form', () => {
     expect(html).toContain('aria-label="Follow Testville"')
     expect(draw(<NewsletterSignup jurisdictionId="t_1" placeName="Testville" formOnly />, false)).toBe('')
   })
-  it('a signed-in reader gets the one-press follow, not the form', () => {
+  it('a signed-in reader gets the one-press follow, not the form, named for the email it brings (release review 2026-12-18)', () => {
     auth.isAuthenticated = true
-    expect(draw(signup, true)).not.toContain('type="email"')
+    const html = draw(signup, true)
+    expect(html).not.toContain('type="email"')
+    expect(html).toContain('<span>Get Our Town Weekly</span>')
+    expect(html).toContain('aria-label="Get Our Town Weekly · Testville"')
+  })
+  it('signed out while the server cannot send email, the button stays "Follow": no email is promised', () => {
+    const html = draw(signup, false)
+    expect(html).toContain('<span>Follow</span>')
+    expect(html).not.toContain('<span>Get Our Town Weekly</span>')
   })
 })
 

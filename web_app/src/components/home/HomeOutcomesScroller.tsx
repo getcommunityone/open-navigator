@@ -9,7 +9,7 @@ import { ballotCardLine, newsCardLine, newsNotTracked, locationKind, locationCar
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, BALLOT_NEEDS_STATE, ballotNeedsState, type OutcomeCard } from '../../utils/homeOutcomes'
 import { CalendarClock, Cctv, Building2, Gavel, Newspaper, ScrollText, Vote, type LucideIcon } from 'lucide-react'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -203,18 +203,20 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballotAhead,
       pending: Boolean(stateCode) && ballot.isPending,
       line: !stateCode
-        ? 'Statewide measures are by state. Pick a state to see them.'
+        ? BALLOT_NEEDS_STATE
         : ballot.isPending
           ? ''
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : !ballot.data.available || ballot.data.total <= 0
-              ? ballotCardLine(ballot.data, subject, label)
-              : ballotAhead == null
-                ? 'Election dates are not available here yet.'
-                : ballotAhead === 0
-                  ? 'None still ahead; the ones already decided are listed above.'
-                  : `${fmt(ballotAhead)} on the ballot next.`,
+            : !ballot.data.available
+              ? NOT_TRACKED
+              : ballot.data.total <= 0
+                ? ballotCardLine(ballot.data, subject, label)
+                : ballotAhead == null
+                  ? 'Election dates are not available here yet.'
+                  : ballotAhead === 0
+                    ? 'None still ahead; the ones already decided are listed above.'
+                    : `${fmt(ballotAhead)} on the ballot next.`,
       screen: 'ballot',
       group: 'next',
     },
@@ -228,14 +230,16 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       failed: ballotDone.failed,
       pending: Boolean(stateCode) && ballot.isPending,
       line: !stateCode
-        ? 'Statewide measures are by state. Pick a state to see them.'
+        ? BALLOT_NEEDS_STATE
         : ballot.isPending
           ? ''
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : ballotDone.value == null
-              ? 'Results are not available here yet.'
-              : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
+            : !ballot.data.available
+              ? NOT_TRACKED
+              : ballotDone.value == null
+                ? 'Results are not available here yet.'
+                : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
       screen: 'ballot',
       group: 'past',
     },
@@ -308,7 +312,7 @@ export default function HomeOutcomesScroller(props: Props) {
         <span className="home-outcome-eyebrow">{c.eyebrow}</span>
         {/* #3687: still loading is a bar (the span stays empty); "—" means there is no number. */}
         <span className="home-outcome-num" {...pendingNum(c)}>
-          {c.pending ? '' : c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
+          {c.pending || ballotNeedsState(c) ? '' : c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
         </span>
         <span className="home-outcome-line">{c.line}</span>
       </>
