@@ -26,6 +26,7 @@ import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { formatDateOnly } from '../lib/dates'
+import { viewKicker, viewPrevailed, viewsEyebrow } from '../utils/decisionViews'
 
 // Agenda / minutes (and any future) document attached to the meeting. `url` is an
 // absolute external PDF link that opens in a new tab. `body_name` is a terse
@@ -252,6 +253,8 @@ function ViewColumn({
   unanimous = false,
   deferred = false,
   aligned = false,
+  first = false,
+  prevailed = false,
 }: {
   side: 'prevailing' | 'other'
   view: Record<string, unknown>
@@ -268,19 +271,14 @@ function ViewColumn({
   // much text each contains. Always emits all three subfield slots so the row
   // count matches across both cards.
   aligned?: boolean
+  // `first` = the left card; `prevailed` = that card's view carried a recorded vote (#4421, utils/decisionViews).
+  first?: boolean
+  prevailed?: boolean
 }) {
   const isPrev = side === 'prevailing'
   const accent = isPrev ? '#1d6b5f' : '#b8431f'
   const tint = isPrev ? '#e7f2ef' : '#fdeee7'
-  const kicker = deferred && (isPrev || solo)
-    ? 'Why it was deferred'
-    : solo
-    ? unanimous
-      ? 'Unanimous'
-      : 'The prevailing view'
-    : isPrev
-      ? 'The prevailing view'
-      : 'The other side'
+  const kicker = viewKicker({ first: first || solo, solo, prevailed, unanimous, deferred })
   const label = typeof view?.view_label === 'string' ? view.view_label : null
   // Who argued this side (populated by the extraction's `held_by` person_ids).
   const heldBy = Array.isArray(view?.held_by)
@@ -546,10 +544,17 @@ function CompetingViews({
   data,
   unanimous = false,
   deferred = false,
+  outcome = null,
+  yes = 0,
+  no = 0,
 }: {
   data: unknown
   unanimous?: boolean
   deferred?: boolean
+  // The decision's outcome and recorded vote: "The prevailing view" needs both (#4421).
+  outcome?: string | null
+  yes?: number
+  no?: number
 }) {
   const fallback = (value: unknown) => (
     <Section title="Where they disagreed" icon={<UsersIcon className="h-5 w-5" />}>
@@ -577,7 +582,7 @@ function CompetingViews({
   if (!dominant && counters.length === 0) return fallback(data)
 
   // Left column = the prevailing view (or the first stated view if there's no
-  // explicit dominant); remaining views stack on the right as "the other side".
+  // explicit dominant); remaining views stack on the right as other views (#4421 names them).
   const leftView = dominant ?? counters[0]
   const rightViews = dominant ? counters : counters.slice(1)
   // No opposing view was captured -> nothing to contrast, so render the one view
@@ -588,11 +593,8 @@ function CompetingViews({
   // Exactly one opposing view -> render the pair as an aligned subgrid so the
   // matching subfields line up across the two cards.
   const aligned = rightViews.length === 1
-  const eyebrow = single
-    ? unanimous
-      ? 'Unanimous'
-      : 'The prevailing view'
-    : 'Where they disagreed'
+  const prevailed = Boolean(dominant) && viewPrevailed(outcome, yes, no, dominant?.proposed_remedy)
+  const eyebrow = viewsEyebrow({ single, prevailed, unanimous })
 
   // When the body voted unanimously yet the discussion still recorded an opposing
   // view, make that tension explicit instead of leaving the reader to connect the
@@ -671,14 +673,16 @@ function CompetingViews({
           unanimous={unanimous}
           deferred={deferred}
           aligned={aligned}
+          first
+          prevailed={prevailed}
         />
         {aligned ? (
-          <ViewColumn side="other" view={rightViews[0]} aligned />
+          <ViewColumn side="other" view={rightViews[0]} aligned prevailed={prevailed} />
         ) : (
           rightViews.length > 0 && (
             <div className="space-y-4">
               {rightViews.map((c, i) => (
-                <ViewColumn key={i} side="other" view={c} />
+                <ViewColumn key={i} side="other" view={c} prevailed={prevailed} />
               ))}
             </div>
           )
@@ -1551,6 +1555,9 @@ export default function DecisionDetail() {
             data={decision.competing_views}
             unanimous={unanimousVote}
             deferred={isDeferralOutcome(decision.outcome)}
+            outcome={decision.outcome}
+            yes={yesVotes}
+            no={noVotes}
           />
         )}
 
