@@ -441,10 +441,14 @@ one spoke against the question, and the whole national map drew empty.
 
 From the release review of v1.0.0-rc.1:
 
-- **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a page two or more
-  levels down (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`). A top-level page reached from the
-  site menu (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`), home and Settings have none, and a
-  story keeps its own Close (`showsPageClose` in `lib/pageClose.ts`).
+- **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a sub-page
+  (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`, `/where-towns-stand`, `/decision-stance`).
+  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, and the pages reached from the site menu or the
+  footer (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`, `/your-town`, `/alerts`,
+  `/policy-questions`, `/decisions-map`, `/how-it-works`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
+  `/explore`, `/developers`, `/data-explorer`). Those hubs have no Close. The header menu links only `/search`,
+  `/chat` and the stories; `/browse-topics`, `/jurisdictions` and `/nonprofits` are footer links. A story keeps its
+  own Close (`showsPageClose`).
 - **Close never covers the footer.** On a page with Close, the footer ends with 72 px of room (a rule in `index.css`), so
   at the end of the page Close sits over blank space, never over the footer's words (the EIN line). Close is not hidden
   there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
