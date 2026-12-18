@@ -200,3 +200,41 @@ def test_house_address_with_no_cue_is_masked():
 def test_measurements_and_routes_are_not_addresses():
     for text in ("The site is 300 acres on Ridge Road.", "They want 20 homes along Mill Creek Road.", "Traffic on Route 9 is bad."):
         assert ADDRESS_MASK not in (redact_person_names(text) or "")
+
+
+# #4420 (owner, 2026-12-17): "we dont want personal adresses. In general business addresses i think are ok".
+def test_mask_reads_as_plain_words():
+    assert ADDRESS_MASK == "(address removed)"
+    out = redact_person_names("I live at 412 Elm Street and the bills doubled.")
+    assert out == "I live at (address removed) and the bills doubled."
+
+
+def test_stored_old_mask_is_shown_in_plain_words():
+    assert redact_person_names("Rezoning of [address] was approved.") == "Rezoning of (address removed) was approved."
+
+
+def test_business_address_is_kept():
+    for text in (
+        "Special use permit for a convenience store at 1200 Maxham Road was denied.",
+        "The liquor license for Main Street Grill, 45 Broad Street, was approved.",
+        "Contract with Acme Paving LLC of 300 Industrial Parkway.",
+        "The data center would be built at 5100 Commerce Drive.",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK not in out, out
+
+
+def test_home_address_is_removed_even_near_a_business_word():
+    for text in (
+        "I live at 18 Pine Lane, right behind the store.",
+        "Rezoning of 12 Main Street from residential to commercial.",
+        "The fence at 1 Pinehurst Drive is too tall for the historic district.",
+        "Mike Smith, 96 Maple Street, spoke about the restaurant.",
+        "The short-term rental at 160 Brierfield Avenue next to the shop is loud.",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK in out, out
+
+
+def test_address_with_no_context_stays_removed():
+    assert ADDRESS_MASK in redact_person_names("The item is 412 N. Oak Street.")

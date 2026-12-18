@@ -51,7 +51,8 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 |---|---|
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
 | A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
-| A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | `[address]` |
+| A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)" (older stored text that says `[address]` is shown the same way) |
+| An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
 | Any private name in a school board's meeting (a resident there may be a student) | `[name]`, a lone first name included |
 | A roster official of that government (`person_government`, `body_membership`), or a state-level official of that state | Kept as said |
 | A name right after an office title ("Councilman Joe Roe", "Superintendent Dana Whitley") | Kept: a public role |
@@ -83,9 +84,16 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
   and rely on the API step.
 
 **Limits.** A name with no cue and no known given name ("Tatum Okafor said") can pass, and so can a single surname.
-Property addresses in land-use decisions ("rezoning of 1234 Main Street") are masked as well, which loses a public
-detail; we accept that for now rather than risk a home address. The full recording stays linked: it is the
-government's record.
+A property address in a land-use decision is masked unless its sentence is about a business and says nothing about a
+home: "special use permit for a convenience store at 1200 Maxham Road" keeps it; "rezoning of 12 Main Street from
+residential to commercial", "the fence at 1 Pinehurst Drive" and any address after "I live at" or a speaker's name lose
+it. When a sentence could be either, the address goes. The full recording stays linked: it is the government's record.
+
+**Business addresses (owner, 2026-12-17, #4420):** "we dont want personal adresses. In general business addresses i think
+are ok." The rule is in `core_lib.privacy.names` (`_business_address`): a business or public-place word in the same
+sentence, and no word about a home, a household or the speaker (I, my, we, live, residence, house, fence, yard,
+short-term rental and the like). The dbt macro only masks; it doesn't keep business addresses, so a stored excerpt
+(`trending_term_evidence`) may still lose one.
 
 ## Sensitive data
 
