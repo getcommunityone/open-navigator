@@ -1,0 +1,59 @@
+{
+ "@odata.context": "https://tuscaloosaal.api.civicclerk.com/v1/$metadata#Events",
+ "value": [
+  {
+   "id": 7,
+   "eventName": "City Council Meeting",
+   "eventDescription": "All meetings of the City Council are open to the public (with the exception of Executive Sessions) as defined by the Alabama Open  Meetings Act.",
+   "eventNotice": "All meetings of the City Council are open to the public (with the exception of Executive Sessions) as defined by the Alabama Open  Meetings Act.",
+   "categoryName": "City Council",
+   "agendaName": "City Council Agenda ",
+   "startDateTime": "2026-10-06T17:00:00Z",
+   "eventLocation": {
+    "id": 7,
+    "eventId": 0,
+    "address1": "Council Chamber",
+    "address2": null,
+    "city": null,
+    "state": null,
+    "zipCode": null
+   }
+  },
+  {
+   "id": 10,
+   "eventName": "City Council Meeting",
+   "eventDescription": "All meetings of the City Council are open to the public (with the exception of Executive Sessions) as defined by the Alabama Open  Meetings Act.",
+   "eventNotice": "All meetings of the City Council are open to the public (with the exception of Executive Sessions) as defined by the Alabama Open  Meetings Act.",
+   "categoryName": "City Council",
+   "agendaName": "Agenda ",
+   "startDateTime": "2026-10-27T17:00:00Z",
+   "eventLocation": {
+    "id": 10,
+    "eventId": 0,
+    "address1": "Council Chamber",
+    "address2": null,
+    "city": null,
+    "state": null,
+    "zipCode": null
+   }
+  },
+  {
+   "id": 61,
+   "eventName": "Pre Council Briefing Meeting",
+   "eventDescription": "All meetings of the City Council are open to the public with the exception of Executive Sessions as defined by the Alabama Open  Meetings Act.",
+   "eventNotice": "All meetings of the City Council are open to the public with the exception of Executive Sessions as defined by the Alabama Open  Meetings Act.",
+   "categoryName": "Pre Council Briefing",
+   "agendaName": null,
+   "startDateTime": "2026-10-13T13:30:00Z",
+   "eventLocation": {
+    "id": 61,
+    "eventId": 0,
+    "address1": "Daugherty Conference Room",
+    "address2": null,
+    "city": null,
+    "state": null,
+    "zipCode": null
+   }
+  }
+ ]
+}
