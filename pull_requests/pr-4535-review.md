@@ -4,55 +4,33 @@ branch: feat/4468-coverage-metro-view
 title: "feat(coverage): a metro view in the daily coverage report (#4468)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: e708bddbdacb220f34d341e4167a8a13e7b41bd4
 verdict: approve
 ---
 
-# PR Review: feat(coverage): a metro view in the daily coverage report (#4468)
+# PR Review: coverage report metro view (#4468, second part)
 
 ## Summary
 
-Automated review (#648) for PR #4535 on `feat/4468-coverage-metro-view`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds `gold.coverage_metro`, national `metro` and `outside_metro` rows in `coverage_daily`, and a "Metro areas" section
+in the daily email. Built and printed from the local warehouse on 2026-12-18.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/models/marts/_schema_coverage_daily.yml`
-- `dbt_project/models/marts/_schema_coverage_metro.yml`
-- `dbt_project/models/marts/coverage_daily.sql`
-- `dbt_project/models/marts/coverage_metro.sql`
-- `packages/core-lib/src/core_lib/coverage_report.py`
-- `packages/core-lib/tests/test_coverage_report_metro_4468.py`
-- `web_docs/docs/development/coverage-daily-report.md`
+- `dbt build --select coverage_metro coverage_daily`: PASS=22. The new rows are national only, so the existing
+  per-state tables are unchanged.
+- Report tests: 4 new, 30 in all, pass; ruff clean on the changed files.
+- `python -m core_lib.coverage_report --no-build` shows the section with real figures.
 
-## CI Status
+## Rules
 
-See the PR checks on `e708bddbdacb`.
+- No fabricated data: every figure is read from the warehouse; an unknown population is "not available", never 0.
+- `coverage_daily` stays incremental with delete+insert on today's key; nothing rebuilds history. It is not served.
+- Neutral, plain words; the gap list names places, not people.
+- Docs updated in the same PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The metro population sums every CBSA county, while "outside metro areas" counts county governments only (a county
+  with no government, as in Connecticut, is left out there). The docs say which is which.
