@@ -5350,6 +5350,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public-safety/station-clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Station Clusters */
+        get: operations["station_clusters_api_public_safety_station_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public-safety/station-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Station States */
+        get: operations["station_states_api_public_safety_station_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public-services": {
         parameters: {
             query?: never;
@@ -19869,6 +19903,131 @@ export interface components {
              */
             states: string[];
         };
+        /** StationCluster */
+        StationCluster: {
+            /** Count */
+            count: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** StationClusters */
+        StationClusters: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map: National Structures Dataset
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Clusters
+             * @default []
+             */
+            clusters: components["schemas"]["StationCluster"][];
+            /**
+             * Kind
+             * @default fire_ems
+             * @enum {string}
+             */
+            kind: "fire_ems" | "police";
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["StationPoint"][];
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Zoom
+             * @default 0
+             */
+            zoom: number;
+        };
+        /** StationPoint */
+        StationPoint: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Public Safety Station Id */
+            public_safety_station_id: string;
+            /** Source Updated On */
+            source_updated_on?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** StationStateCount */
+        StationStateCount: {
+            /** East */
+            east: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** State Code */
+            state_code: string;
+            /** Stations */
+            stations: number;
+            /** West */
+            west: number;
+        };
+        /** StationStateCounts */
+        StationStateCounts: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map: National Structures Dataset
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Kind
+             * @default fire_ems
+             * @enum {string}
+             */
+            kind: "fire_ems" | "police";
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["StationStateCount"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** Step */
         Step: {
             /**
@@ -32215,6 +32374,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionMeetingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_clusters_api_public_safety_station_clusters_get: {
+        parameters: {
+            query: {
+                /** @description fire_ems or police. */
+                kind: "fire_ems" | "police";
+                /** @description west,south,east,north in degrees. */
+                bbox: string;
+                /** @description The map's zoom level. */
+                zoom: number;
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationClusters"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_states_api_public_safety_station_states_get: {
+        parameters: {
+            query: {
+                /** @description fire_ems or police. */
+                kind: "fire_ems" | "police";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationStateCounts"];
                 };
             };
             /** @description Validation Error */

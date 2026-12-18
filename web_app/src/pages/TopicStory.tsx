@@ -52,7 +52,7 @@ import SurveyMap from '../components/stance/SurveyMap'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
-import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from '../components/stance/mapLayer'
+import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, stationKindOf } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
 import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
@@ -549,6 +549,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       healthLayer={def.slug === HEALTH_SLUG}
       crashLayer={def.slug === TRAFFIC_SLUG}
       venueLayer={def.slug === ENTERTAINMENT_SLUG}
+      stationKind={stationKindOf(def.slug)}
       byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={stateCode}

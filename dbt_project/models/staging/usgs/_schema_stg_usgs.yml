@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: stg_usgs__structure
+    description: >
+      Fire, EMS and police stations from the USGS National Structures Dataset (#4220), one row per (layer_id,
+      feature_id) in each layer's latest read. feature_id is USGS's permanent identifier; fcode is USGS's feature code
+      (74026 fire or EMS station, 74034 police station). Public domain.
+    columns:
+      - name: public_safety_station_id
+        description: "'usgs:' and the permanent identifier; the mart's key."
+        tests:
+          - unique
+          - not_null
+      - name: layer_id
+        description: "fire_ems (USGS layer 16) or police (layer 18)."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['fire_ems', 'police']
+      - name: source_updated_on
+        description: "When USGS last updated the record (loaddate)."

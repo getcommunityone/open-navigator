@@ -1,4 +1,4 @@
-import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, ENTERTAINMENT_SLUG } from '../stance/mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, ENTERTAINMENT_SLUG, stationKindOf } from '../stance/mapLayer'
 import type { ReactNode } from 'react'
 import { HomeKpiRows } from './HomeOutcomesScroller'
 import type { ShapeProps, SquaresProps } from './HomeStoryMap'
@@ -62,6 +62,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
   const healthLayer = i.slug === HEALTH_SLUG
   const crashLayer = i.slug === TRAFFIC_SLUG
   const venueLayer = i.slug === ENTERTAINMENT_SLUG
+  const stationKind = stationKindOf(i.slug)
   const shelterLayer = i.slug === SHELTERS_SLUG
   const jobLayer = i.slug === JOBS_SLUG
   const kpis: ReactNode = i.mapState ? (
@@ -81,6 +82,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     healthLayer,
     crashLayer,
     venueLayer,
+    stationKind,
     shelterLayer,
     jobLayer,
     revealFullGrid: true,
@@ -122,6 +124,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     healthLayer,
     crashLayer,
     venueLayer,
+    stationKind,
     shelterLayer,
     jobLayer,
     byState: i.byState,
