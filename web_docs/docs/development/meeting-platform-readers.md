@@ -172,25 +172,38 @@ Municode portal page never does (it shows a logo). Kingsport was missed that way
 `python -m scrapers.discovery.municode_sweep` guesses each government's portal from its name and state:
 
 1. The guesses come from the patterns of the portals we already knew: `kingsport-tn`, `wallercounty-tx` and
-   `wallerco-tx` for a county, `bladensburgtown-md` for a town, `calumet-il` for Calumet City. A first word is tried
-   for a longer name.
+   `wallerco-tx` for a county, `bladensburgtown-md` and `<name>city-<st>` for every city and town (our city/town
+   label doesn't follow each state's legal class: Bladensburg, Maryland is a town we label a city), and `calumet-il`
+   for Calumet City. A first word is tried for a longer name.
 2. **TLS handshake only.** Municode's server presents a certificate only for a portal that exists. A made-up name
    fails the handshake in about 0.15 s and no web request is sent. One handshake at a time, 0.4 s apart, since every
    portal is on one server.
 3. **The home page, through robots.txt**, as `open-navigator`, only for a name that passed. A 403, 429 or bot check
    stops the sweep.
-4. **It's this government's.** The page is a Municode meetings list. The portal's client code in its file links
-   (`KINGSPRTTN`) ends with the state, and its letters appear in order in the place's name (`KINGSPRT` in
-   `kingsport`, not in `kingston`). No other government in the state has the same name. A first-word guess also
-   needs the client code. A portal two governments could own goes to the report for a person, never to a place.
+4. **It's this government's.** The page is a Municode meetings list (a retired portal redirects to the city's own
+   site and is turned down). The address was built from the place's own name and state, so that is the evidence.
+   When another government in the state has the same name, the one with a population on record (the city, where a
+   Wisconsin town of the same name surrounds it) gets the bare-name portal. A typed address (`watertowntown-wi`)
+   competes only with places of that name and type. Otherwise the portal goes to the report for a person, never to
+   a place. A first-word guess also needs the portal's client code to fit the whole name: its letters appear in
+   order in the name (`KINGSPRT` in `kingsport`, not in `kingston`). The code alone proves nothing either way.
+   Codes are cut to 10 letters (`CRESTHILL`, `WALTONCO`), some are nicknames (`HBOROUGHNJ` for Highlands) and one
+   names the wrong state (`FRSTBRGMA` for Frostburg, Maryland).
 
 A found portal is written to `bronze.bronze_jurisdiction_meeting_source` as `municode_meetings`, with `found_on =
 'municode_sweep'`. The survey keeps those rows when it surveys the place again. Every place checked goes to
 `data/cache/municode_sweep/checked.jsonl`, and a re-run skips those places.
 
 **The sums (2026-12-17).** 38,823 governments are cities, towns or counties in `public.jurisdictions`. Leaving out
-those already on another meeting vendor, 35,445 remain to check, with 76,414 guesses between them: about 12 hours at
-0.4 s apart, plus 15 seconds for each portal found. The order is best first: counties and cities by population, then towns,
+those already on another meeting vendor, 35,445 remain to check, with 108,500 guesses between them: about 17 hours at
+0.4 s apart, plus 15 seconds for each portal found. Counties and cities of 1,000 people or more go first: 10,907
+places, 31,687 guesses, about 5 hours.
+
+**Checked against the portals we knew (2026-12-17).** Of the 77 Municode rows already in the warehouse, the sweep
+guesses the address of 74 and would accept 73 of them. The one turned down, Urbana, Illinois, now redirects to the
+city's own site. The 3 not guessed are a second Upper Marlboro portal (`uppermarlboro-committees`), Madison,
+Alabama's portal, which the survey had recorded against Madison, Missouri, and Bladensburg, before the `town` ending
+was tried for cities. The order is best first: counties and cities by population, then towns,
 which have no population on record.
 
 ```bash

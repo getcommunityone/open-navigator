@@ -14,10 +14,10 @@ So this sweep guesses each government's portal address from its name and state a
 2. **The home page, through robots.txt.** For a name that passes, the portal's robots.txt and home page are read
    with :class:`~scrapers.platforms.http.PoliteClient`, as ``open-navigator``, at the portal's Crawl-delay. A 403,
    429 or bot check stops the sweep.
-3. **It's this government's.** The page is a Municode meetings list; the portal's client code in its file links
-   (``KINGSPRTTN``), when there is one, starts like the place's name and ends with its state; and no other
-   government in the state has the same name. A first-word guess (``calumet-il`` for Calumet City) also needs the
-   client code. A portal two governments could own is written to the report for a person, never to a place.
+3. **It's this government's.** The page is a Municode meetings list, and the address was built from the place's own
+   name and state. When another government in the state shares the name, the one with a population on record owns
+   the bare-name portal; otherwise it goes to the report for a person, never to a place. A first-word guess
+   (``calumet-il`` for Calumet City) also needs the portal's client code (``KINGSPRTTN``) to fit the whole name.
 
 A found portal is written to ``bronze.bronze_jurisdiction_meeting_source`` as ``municode_meetings`` with
 ``found_on = 'municode_sweep'``, so ``python -m scrapers.platforms.run --known-sources --platform municode_meetings``
@@ -25,6 +25,7 @@ reads its meetings. Every place checked goes to ``data/cache/municode_sweep/chec
 (``--recheck`` to try them again).
 
 Order is best first (AGENTS.md, Big jobs): counties and cities by population, largest first, then towns.
+On 2026-12-17 that was 35,445 places and 108,500 guesses, about 17 hours.
 
 Usage::
 
@@ -42,7 +43,7 @@ import os
 import re
 import ssl
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -141,7 +142,10 @@ def guesses(place: Place) -> list[Guess]:
         plain = _alnum(_SUFFIX.sub("", core_name(place)))
         if plain and plain != base:
             names.append((plain, "exact"))  # "Calumet City" -> calumet is still the place's own name
-        names.append((f"{base}town" if place.jurisdiction_type == "town" else f"{base}city", "exact"))
+        # Both endings for every city and town: our city/town label doesn't follow each state's legal class
+        # (Bladensburg, Maryland is a town, labelled a city, at bladensburgtown-md).
+        typed = ["town", "city"] if place.jurisdiction_type == "town" else ["city", "town"]
+        names += [(base + t, "exact") for t in typed if not base.endswith(t)]
         words = core_name(place).lower().split()
         first = _alnum(words[0]) if words else ""
         if len(words) > 1 and len(first) >= 4 and first not in {n for n, _ in names}:
@@ -156,50 +160,75 @@ def guesses(place: Place) -> list[Guess]:
     return out
 
 
-def name_counts(places: Sequence[Place]) -> Counter:
-    """How many governments in each state share each name, counties apart from cities and towns."""
-    counts: Counter = Counter()
+def name_index(places: Sequence[Place]) -> dict[tuple[str, bool, str], list[Place]]:
+    """The governments in each state that share each name, counties apart from cities and towns. First words are
+    indexed too, under ``first:<word>``."""
+    index: dict[tuple[str, bool, str], list[Place]] = defaultdict(list)
     for p in places:
-        counts[(p.state_code, p.is_county, base_name(p))] += 1
+        index[(p.state_code, p.is_county, base_name(p))].append(p)
         if not p.is_county:
             words = core_name(p).lower().split()
             if words:
-                counts[(p.state_code, False, "first:" + _alnum(words[0]))] += 1
-    return counts
+                index[(p.state_code, False, "first:" + _alnum(words[0]))].append(p)
+    return index
 
 
 def code_fits(code: str | None, place: Place) -> bool:
-    """A portal's client code (``KINGSPRTTN``) ends with the place's state, and the rest is the place's name with
-    letters left out: every letter of ``KINGSPRT`` appears in order in ``kingsport`` (not in ``kingston``), and the
-    first three are the name's first three."""
+    """A portal's client code is the place's name with letters left out, often cut to 10 letters, often with the
+    state on the end: every letter of ``KINGSPRT`` appears in order in ``kingsport`` (not in ``kingston``), and the
+    first letters agree. Seen on known portals: ``KINGSPRTTN``, ``BRTNVLLETX``, ``CRESTHILL``, ``WALTONCO``. Some
+    codes are nicknames (``HVLNC`` for Hendersonville, ``HBOROUGHNJ`` for Highlands) or carry the wrong state
+    (``FRSTBRGMA`` for Frostburg, Maryland), so a code that doesn't fit is no proof the portal isn't the place's."""
     if not code:
         return False
-    st = place.state_code.upper()
     base = base_name(place).upper()
-    county = base + "COUNTY" if place.is_county else base
-    if not code.endswith(st) or len(base) < 3 or not code.startswith(base[:3]):
+    if len(base) < 3 or code[0] != base[0]:
         return False
-    letters = iter(county)
-    return all(ch in letters for ch in code[: -len(st)])
+    st = place.state_code.upper()
+    body = code[: -len(st)] if code.endswith(st) and len(code) > len(st) + 2 else code
+    name = base + "COUNTY" if place.is_county else base
+    name = re.sub(r"^MOUNT", "MT", re.sub(r"^SAINT", "ST", re.sub(r"^FORT", "FT", name)))
+    letters = iter(name)
+    return all(ch in letters for ch in body)
 
 
-def judge(place: Place, guess: Guess, html: str, counts: Counter) -> tuple[str, str | None, str]:
-    """(result, client code, why) for a guess whose portal answered."""
+def _owner(place: Place, rivals: list[Place]) -> bool:
+    """Of governments sharing a name in a state, the one with a population on record (the city, in states where a
+    town of the same name surrounds it, such as Wisconsin) owns the bare-name portal."""
+    others = [r for r in rivals if r.jurisdiction_id != place.jurisdiction_id]
+    return bool(place.population) and not any(r.population for r in others)
+
+
+def judge(
+    place: Place, guess: Guess, html: str, index: dict[tuple[str, bool, str], list[Place]],
+) -> tuple[str, str | None, str]:
+    """(result, client code, why) for a guess whose portal answered.
+
+    An exact guess is built from the place's own name and state, so a portal answering there is the place's unless
+    another government in the state has the same name. A first-word guess (``calumet-il``) also needs a client code
+    that fits the place's whole name.
+    """
     if not municode.is_meeting_list(html):
         return "rejected", None, "not a Municode meetings list"
     code = municode.client_code(html)
-    if code and not code_fits(code, place):
-        return "rejected", code, f"client code {code} is not {place.name}, {place.state_code}"
-    shared = counts[(place.state_code, place.is_county, base_name(place))] > 1
+    fits = code_fits(code, place)
+    note = f"client code {code} fits" if fits else (f"client code {code} doesn't fit" if code else "no client code")
+    host_name = guess.host.split(".")[0].rsplit("-", 1)[0]
     if guess.kind == "first_word":
-        words = core_name(place).lower().split()
-        shared = shared or counts[(place.state_code, False, "first:" + _alnum(words[0]))] > 1 or \
-            counts[(place.state_code, False, _alnum(words[0]))] > 0
-        if not code:
-            return "rejected", None, "first-word guess with no client code to check"
-    if shared:
-        return "ambiguous", code, f"another government in {place.state_code} has this name"
-    return "found", code, "address, page and client code agree"
+        if not fits:
+            return "rejected", code, f"first-word guess; {note}"
+        rivals = index.get((place.state_code, False, "first:" + host_name), []) + \
+            index.get((place.state_code, False, host_name), [])
+    elif host_name.endswith(("county", "co", "town", "city")) and host_name != base_name(place):
+        # A typed name (wallercounty, bladensburgtown) only competes with the same name and type.
+        rivals = [r for r in index.get((place.state_code, place.is_county, base_name(place)), [])
+                  if r.jurisdiction_type == place.jurisdiction_type]
+    else:
+        rivals = index.get((place.state_code, place.is_county, base_name(place)), [])
+    others = {r.jurisdiction_id for r in rivals} - {place.jurisdiction_id}
+    if others and not _owner(place, rivals):
+        return "ambiguous", code, f"{len(others)} other government(s) in {place.state_code} share this name; {note}"
+    return "found", code, f"address and page agree; {note}"
 
 
 async def handshake(host: str, timeout: float = HANDSHAKE_TIMEOUT_S) -> bool:
@@ -231,7 +260,9 @@ class Pacer:
         self._last = time.monotonic()
 
 
-async def check_place(place: Place, http: PoliteClient, pacer: Pacer, counts: Counter) -> Outcome:
+async def check_place(
+    place: Place, http: PoliteClient, pacer: Pacer, index: dict[tuple[str, bool, str], list[Place]],
+) -> Outcome:
     out = Outcome(place.jurisdiction_id, "none")
     for g in guesses(place):
         await pacer.wait()
@@ -245,7 +276,7 @@ async def check_place(place: Place, http: PoliteClient, pacer: Pacer, counts: Co
         except PlatformFetchError as exc:
             out.result, out.host, out.detail = "error", g.host, str(exc)[:300]
             continue
-        result, code, why = judge(place, g, html, counts)
+        result, code, why = judge(place, g, html, index)
         logger.info("{} ({}): {} {} ({})", place.name, place.state_code, g.host, result, why)
         if result in ("found", "ambiguous"):
             return Outcome(place.jurisdiction_id, result, g.host, code, out.tried, why)
@@ -304,7 +335,7 @@ def checked_ids(path: Path) -> set[str]:
 async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
     with conn.cursor() as cur:
         every, todo = load_places(cur, args.state or ())
-    counts = name_counts(every)
+    index = name_index(every)
     log_path = Path(args.out_dir) / "checked.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     done = set() if args.recheck else checked_ids(log_path)
@@ -321,7 +352,7 @@ async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
     async with PoliteClient(min_interval_s=1.0) as http:
         with log_path.open("a") as log:
             for i, place in enumerate(todo, 1):
-                outcome = await check_place(place, http, pacer, counts)
+                outcome = await check_place(place, http, pacer, index)
                 tally[outcome.result] += 1
                 if outcome.result != "blocked":
                     log.write(json.dumps(outcome.as_json()) + "\n")

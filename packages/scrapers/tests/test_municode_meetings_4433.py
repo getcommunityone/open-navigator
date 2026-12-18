@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -102,34 +101,69 @@ def test_guesses_follow_known_portal_names():
     county = Place("huerfano", "Huerfano County", "CO", "county")
     assert [g.host for g in sweep.guesses(county)] == [
         "huerfanocounty-co.municodemeetings.com", "huerfanoco-co.municodemeetings.com"]
-    town = Place("bladensburg", "Bladensburg", "MD", "town")
-    assert "bladensburgtown-md.municodemeetings.com" in [g.host for g in sweep.guesses(town)]
+    # Bladensburg, MD is a town by law and a city in our data: both endings are tried.
+    labelled_city = Place("bladensburg", "Bladensburg", "MD", "city")
+    assert "bladensburgtown-md.municodemeetings.com" in [g.host for g in sweep.guesses(labelled_city)]
     calumet = Place("calumet", "Calumet City", "IL", "city")
     hosts = {g.host: g.kind for g in sweep.guesses(calumet)}
     assert hosts["calumetcity-il.municodemeetings.com"] == "exact"
     assert hosts["calumet-il.municodemeetings.com"] == "exact"  # "City" is not part of the name
 
 
+def _page(code: str | None) -> str:
+    link = f'<a href="https://mccmeetings.blob.core.usgovcloudapi.net/{code.lower()}-pubu/MEET-Agenda-1.pdf">' if code else ""
+    return f"<html><title>Agendas/Minutes | Municode Portal</title>{link}</html>"
+
+
 def test_judge_accepts_kingsport_by_address_and_client_code():
-    counts = sweep.name_counts([KINGSPORT])
-    result, code, _ = sweep.judge(KINGSPORT, Guess("kingsport-tn.municodemeetings.com", "exact"), _html(), counts)
+    index = sweep.name_index([KINGSPORT])
+    result, code, _ = sweep.judge(KINGSPORT, Guess("kingsport-tn.municodemeetings.com", "exact"), _html(), index)
     assert (result, code) == ("found", "KINGSPRTTN")
 
 
-def test_judge_rejects_another_places_portal_and_flags_shared_names():
-    other = Place("kingston", "Kingston", "TN", "city")
-    result, _, why = sweep.judge(other, Guess("kingston-tn.municodemeetings.com", "exact"), _html(), Counter())
-    assert result == "rejected" and "KINGSPRTTN" in why
-    twin = Place("kingsport_town", "Kingsport", "TN", "town")
-    counts = sweep.name_counts([KINGSPORT, twin])
-    result, _, _ = sweep.judge(KINGSPORT, Guess("kingsport-tn.municodemeetings.com", "exact"), _html(), counts)
-    assert result == "ambiguous"
-    result, _, _ = sweep.judge(KINGSPORT, Guess("x-tn.municodemeetings.com", "exact"), "<html>parked</html>", Counter())
+def test_client_codes_seen_on_known_portals_fit():
+    for name, st, kind, code in [
+        ("Kingsport", "TN", "city", "KINGSPRTTN"), ("Bartonville", "TX", "city", "BRTNVLLETX"),
+        ("Crest Hill", "IL", "city", "CRESTHILL"), ("Walton County", "GA", "county", "WALTONCO"),
+        ("Mount Vernon", "TX", "city", "MTVERNONTX"), ("Kronenwetter", "WI", "city", "KRNWTRWI"),
+        ("Lake Forest Park", "WA", "city", "LKFRSTPKWA"), ("Tinton Falls", "NJ", "city", "TINTON"),
+    ]:
+        assert sweep.code_fits(code, Place("x", name, st, kind)), (name, code)
+    assert not sweep.code_fits("KINGSPRTTN", Place("x", "Kingston", "TN", "city"))
+
+
+def test_exact_guess_stands_on_the_address_even_with_an_odd_code():
+    """Hendersonville, NC's code is HVLNC and Frostburg, MD's is FRSTBRGMA: the address still says whose it is."""
+    place = Place("frostburg", "Frostburg", "MD", "city", population=6000)
+    result, _, why = sweep.judge(place, Guess("frostburg-md.municodemeetings.com", "exact"), _page("FRSTBRGMA"),
+                                 sweep.name_index([place]))
+    assert result == "found" and "doesn't fit" in why
+
+
+def test_shared_name_goes_to_the_place_with_a_population():
+    city = Place("watertown_city", "Watertown", "WI", "city", population=22000)
+    town = Place("watertown_town", "Watertown", "WI", "town")
+    index = sweep.name_index([city, town])
+    guess = Guess("watertown-wi.municodemeetings.com", "exact")
+    assert sweep.judge(city, guess, _page("WATERTWNWI"), index)[0] == "found"
+    assert sweep.judge(town, guess, _page("WATERTWNWI"), index)[0] == "ambiguous"
+    # The town's own typed address competes only with towns of that name.
+    assert sweep.judge(town, Guess("watertowntown-wi.municodemeetings.com", "exact"), _page(None), index)[0] == "found"
+    twin = Place("watertown_2", "Watertown", "WI", "city", population=500)
+    index = sweep.name_index([city, twin])
+    assert sweep.judge(city, guess, _page("WATERTWNWI"), index)[0] == "ambiguous"
+
+
+def test_not_a_meeting_list_is_rejected():
+    result, _, _ = sweep.judge(KINGSPORT, Guess("kingsport-tn.municodemeetings.com", "exact"), "<html>parked</html>",
+                               sweep.name_index([KINGSPORT]))
     assert result == "rejected"
 
 
-def test_first_word_guess_needs_a_client_code():
+def test_first_word_guess_needs_a_fitting_client_code():
     place = Place("fortx", "Fort Example", "TX", "city")
-    page = "<html><title>Agendas/Minutes | Municode Portal</title></html>"
-    result, _, _ = sweep.judge(place, Guess("fort-tx.municodemeetings.com", "first_word"), page, Counter())
-    assert result == "rejected"
+    guess = Guess("fort-tx.municodemeetings.com", "first_word")
+    index = sweep.name_index([place])
+    assert sweep.judge(place, guess, _page(None), index)[0] == "rejected"
+    assert sweep.judge(place, guess, _page("KINGSPRTTN"), index)[0] == "rejected"
+    assert sweep.judge(place, guess, _page("FTEXAMPLETX"), index)[0] == "found"
