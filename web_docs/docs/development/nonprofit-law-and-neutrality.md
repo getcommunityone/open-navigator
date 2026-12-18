@@ -66,7 +66,19 @@ PO Box 300152, Montgomery, AL 36130-0152.
 **If gifts pass $25,000 in a fiscal year**, register within 30 days. If anyone is paid to raise money, box G no longer
 applies.
 
-**Filed:** not yet recorded.
+**Filed:** 18 December 2026, online, claiming the exemption for a charity that takes in no more than $25,000 a year and
+pays nobody to raise money. The owner keeps the confirmation.
+
+### Does PayPal handle this for us?
+
+No. Our PayPal link (`PAYPAL_DONATE_URL` in `DollarAsk.tsx`) is PayPal's hosted Donate button: the gift is paid to
+CommunityOne, and PayPal only processes the payment. Zeffy works the same way. The ask is ours, so the state rules above
+apply to us.
+
+PayPal Giving Fund is a different route. There the donor gives to PayPal Giving Fund, a charity of its own, which then
+grants the money to us ([its donor terms](https://www.paypal.com/us/webapps/mpp/givingfund/policies/donor-terms-of-service),
+read 18 December 2026). Whether our own request to give that way still counts as our solicitation in a state is a question
+for a lawyer, so we don't rely on it.
 
 ### Adding a state
 
