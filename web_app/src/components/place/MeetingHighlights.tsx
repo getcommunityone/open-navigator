@@ -6,7 +6,7 @@ import MeetingThumbnail from '../MeetingThumbnail'
 import PanelSkeleton from '../loading/PanelSkeleton'
 import { inferThumbnailKind } from '../../lib/youtubeThumbnail'
 import { type MeetingCard } from '../../api/meetings'
-import { NOT_ANALYZED, meetingHref, meetingToCard } from '../../utils/whatsNewCard'
+import { NOT_ANALYZED, isPlatformMeeting, meetingHref, meetingToCard, platformSourceNote } from '../../utils/whatsNewCard'
 import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 import { highlightSnippet } from '../../lib/highlight'
 import { cardState, widenedNote } from '../../utils/homeWindow'
@@ -118,8 +118,10 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
           const place = [m.city || m.jurisdiction || '', m.state_code].filter(Boolean).join(', ')
           const date = fmtMeetingDate(m.date)
           const analyzed = m.analyzed !== false
+          // #4605: a meeting read from a meeting platform says which records it links to, never "not yet analyzed".
+          const platform = isPlatformMeeting(m)
           // #2095: a light AI summary fills in where there is no full analysis.
-          const light = analyzed ? null : pickHeadline(false, m)
+          const light = analyzed || platform ? null : pickHeadline(false, m)
           const href = meetingHref(m)
           const open = () => {
             if (!href) return
@@ -128,7 +130,7 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
           }
           return (
             <button
-              key={m.meeting_id ?? `video-${m.video_id}`}
+              key={m.meeting_id ?? (m.platform_meeting_id ? `platform-${m.platform_meeting_id}` : `video-${m.video_id}`)}
               onClick={open}
               style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 0, overflow: 'hidden', cursor: 'pointer', fontFamily: 'inherit' }}
             >
@@ -144,12 +146,15 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
               <div style={{ padding: '14px 16px' }}>
                 {!analyzed && (
                   <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
-                    {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
+                    {platform ? m.record_label || 'Meeting records' : light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
                   </span>
                 )}
                 <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
-                  {light ? light.title : m.title || 'Untitled meeting'}
+                  {light ? light.title : m.title || (platform && m.record_label) || 'Untitled meeting'}
                 </div>
+                {platform && platformSourceNote(m) && (
+                  <div style={{ marginTop: 6, fontSize: 12.5, color: '#57534e' }}>{platformSourceNote(m)}</div>
+                )}
                 {light && (
                   <div className="clamp3" style={{ marginTop: 6, fontSize: 13, color: '#44403c', lineHeight: 1.4 }}>
                     {light.summary}

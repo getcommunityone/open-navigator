@@ -279,6 +279,8 @@
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
         "where state_code in {{states}})",
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
+    'place_transcribed_meeting':           "_s.state_code in {{states}}",
+    'place_platform_meeting':              "_s.state_code in {{states}}",
     'weekly_edition':
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'weekly_edition_item':
@@ -380,6 +382,7 @@
     'data_center_hearing_verified',
     'decision_place_label', 'decision_company_mention', 'decision_nearby_data_center_site',
     'recent_transcribed_meeting',
+    'place_transcribed_meeting', 'place_platform_meeting',
     'mdm_organization_data_center', 'data_center_project', 'data_center_project_company',
     'data_center_project_jurisdiction', 'data_center_project_figure', 'data_center_project_mention',
     'data_center_community_event', 'data_center_community_event_source',

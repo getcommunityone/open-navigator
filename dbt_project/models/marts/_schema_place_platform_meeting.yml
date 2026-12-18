@@ -1,0 +1,139 @@
+version: 2
+
+# #4605: meetings read from meeting platforms (gold.platform_meeting) from 2025-01-01 on, for a place's own meeting
+# list. Built into gold and published to public (publish_public_serving's served list). Feeds no trend or denominator.
+
+models:
+  - name: place_platform_meeting
+    description: >
+      One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and
+      not later than today at build time) whose government resolves in jurisdictions and that links an agenda,
+      minutes or a video (a video-only row's title must name a public meeting). Duplicates are removed within the
+      platforms (same place, date and body name) and against the meetings the list already holds (transcribed or
+      analyzed, same place and date, same body type, or a one-to-one match that day when a body type is unknown).
+      openpublica_meeting_id names an Open Publica meeting judged the same one by the same rule. Served by
+      GET /api/meetings?jurisdiction_id=…&sort=recent as its own leg, labelled by record_label and linked to
+      source_url on the government's platform, never as a transcribed or analyzed meeting. Not part of
+      recorded_meeting_year or any trend denominator.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'platform_meetings', 'serving']
+      indexes:
+        - columns: ["jurisdiction_id", "meeting_date desc"]
+          type: btree
+    constraints:
+      - type: foreign_key
+        columns: [platform_meeting_id]
+        to: ref('platform_meeting')
+        to_columns: [platform_meeting_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: platform_meeting_id
+        description: "Primary key, and FK -> platform_meeting.platform_meeting_id (md5(platform | meeting_uid))."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('platform_meeting')
+                field: platform_meeting_id
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the place whose list shows the meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: jurisdiction_name
+        description: "The government's name (jurisdictions.name)."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: meeting_date
+        description: "Date of the meeting: 2025-01-01 or later and not later than today at build time."
+        data_type: date
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: "'2025-01-01'::date"
+                max_value: "current_date"
+      - name: meeting_title
+        description: "The platform's meeting title, else its body name; null when the platform gives neither (CivicPlus Agenda Center)."
+        data_type: text
+      - name: body_name
+        description: "The body that met, as the platform names it; null when not given."
+        data_type: text
+      - name: body_type
+        description: "The body's type from the meeting_body_type_pattern seed (as meeting_body_type classifies); null when no pattern names it."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['council', 'county_commission', 'school_board', 'planning_zoning', 'committee', 'board_of_health', 'parks_recreation', 'housing_authority', 'other_board']
+      - name: body_type_label
+        description: "Plain label for body_type (meeting_body_type_label seed)."
+        data_type: text
+      - name: platform
+        description: "The platform the meeting was read from (platform_meeting.platform), for example 'legistar'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: platform_label
+        description: "The platform's name for a reader, for example 'CivicPlus Agenda Center'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: source_url
+        description: "Where the card links: the meeting's page on the government's platform, else its agenda, minutes or video link."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: agenda_url
+        description: "Link to the agenda file on the platform; null when none."
+        data_type: text
+      - name: minutes_url
+        description: "Link to the minutes file on the platform; null when none."
+        data_type: text
+      - name: video_url
+        description: "Link to the meeting video on the platform; null when none."
+        data_type: text
+      - name: record_label
+        description: "What the card says it holds, from the links present: Agenda, Minutes, Video, or two or three of them joined ('Agenda and minutes', 'Agenda, minutes and video')."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Agenda', 'Minutes', 'Video', 'Agenda and minutes', 'Agenda and video', 'Minutes and video', 'Agenda, minutes and video']
+      - name: openpublica_meeting_id
+        description: "The Open Publica meeting (meeting_openpublica.meeting_id) judged the same meeting; null when none. The API drops this row when it lists Open Publica meetings."
+        data_type: text

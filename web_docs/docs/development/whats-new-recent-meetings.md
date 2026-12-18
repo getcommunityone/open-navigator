@@ -38,3 +38,52 @@ June 2026, so the rail froze there while hundreds of newer meetings were transcr
   rail only needs the newest few, and a `dbt_utils.recency` warning fires when nothing in it is newer than 14 days.
 - **Only the unfiltered recent list.** Topic, theme and question filters are keyed on analyzed meetings
   (`meeting_topic_link`, `meeting_question_link`), so filtered lists stay analyzed-only.
+
+## A place's own list (#4605)
+
+A place's meeting list (`GET /api/meetings?jurisdiction_id=…&sort=recent`, read by the town front page's "Latest
+meetings" and the town Meetings tab) used to stop at the 180-day window, so a place whose meetings we held from earlier in
+2025–26 showed nothing: Philadelphia had 90 recorded meetings in 2025–26 and an empty list. Since
+[#4605](https://github.com/getcommunityone/open-navigator/issues/4605) two more legs join **only that list** (a
+`jurisdiction_id` with `sort=recent` and no topic, theme or question filter). State, city and national lists are
+unchanged.
+
+- **Transcribed meetings from 2025 on**: dbt model `place_transcribed_meeting` (gold, published to `public`). One row
+  per `video_id`, built with the same gates as `recent_transcribed_meeting` (a transcript in `event_documents`, the
+  junk-channel gate, `meeting_title_regex`, not in `event_meeting`) for meetings dated 2025-01-01 to today whose place
+  resolves in `jurisdictions`. No transcript text and no evidence passage. Primary key `video_id`; `jurisdiction_id`
+  (not null) is a foreign key to `jurisdictions`. The API never repeats a video the recent or the analyzed leg lists.
+  The card is the same "Not yet analyzed" card, with its date and recording.
+- **Meetings read from meeting platforms**: dbt model `place_platform_meeting` (gold, published to `public`) over
+  `gold.platform_meeting` (CivicPlus Agenda Center, CivicClerk, Granicus, Legistar, Swagit, Vimeo, IQM2). One row per
+  platform meeting dated 2025-01-01 to today that links an agenda, minutes or a video (a video-only row's title must name
+  a public meeting, because a government's Vimeo channel also posts festivals and sports). Primary key
+  `platform_meeting_id`, also a foreign key to `platform_meeting`; `jurisdiction_id` (not null) is a foreign key to
+  `jurisdictions`. The card says what it links to (`record_label`: Agenda, Minutes, Video, or two or three of them, such as
+  "Agenda and minutes"), names the platform ("Posted on the government's Legistar page") and opens `source_url`, the
+  meeting's page on the government's platform. It never says transcribed or analyzed and shows no counts.
+
+### Deduplication
+
+Precision first: a distinct meeting is never dropped on a guess.
+
+1. **Within the platforms**: rows for the same place, date and body name (letters and digits only) are one meeting, for
+   example a Granicus event and its clip. The row with the most records wins. A CivicPlus Agenda Center file has no body
+   name or title, so each one is its own meeting.
+2. **Against the meetings the list already holds** (transcribed or analyzed, same place and date): a platform meeting is
+   the same meeting when both body types are known and equal (`meeting_body_type_pattern`, the classifier
+   `meeting_body_type` uses), or when a body type is unknown and the place has exactly one listed meeting and exactly one
+   platform meeting that day. dbt drops those rows.
+3. **Against Open Publica**: the same rule fills `openpublica_meeting_id`; the API leaves those rows out when it lists
+   Open Publica meetings (`include_openpublica`).
+
+### What these legs don't change
+
+- **No trend uses them.** `recorded_meeting_year`, `recorded_meeting_quarter` and every share are built from their own
+  sources, unchanged. Trends stay shares of recorded meetings (`trend-measures.md`, #2559). A test checks the trend
+  models never read the two new tables.
+- **LocalView's 2006–2023 meetings are not added**: the window starts 2025-01-01.
+- **Build-time window**: both tables cut at today when dbt builds them, and the API re-checks today on every request. A
+  meeting transcribed or analyzed after the build may show once as a platform card until the next build.
+- **A missing table** (a serving database that has not published them yet) serves the list without both legs.
+- `gold.platform_meeting` is rebuilt by hand until #4589, so the platform leg grows when it is rebuilt.

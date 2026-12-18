@@ -471,6 +471,10 @@ LAKEBASE_SERVING = frozenset(
         "meeting_headline",
         "meeting_openpublica",
         "meeting_video_jurisdiction",
+        # a place's own meeting list (#4605): transcribed meetings from 2025 on, and meetings read from meeting
+        # platforms (agenda / minutes / video links), about 40k and 20k small rows
+        "place_transcribed_meeting",
+        "place_platform_meeting",
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation

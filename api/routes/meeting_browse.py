@@ -41,6 +41,23 @@ here, #496) plus its ``jump_url``. A video meeting_browse already serves is neve
 repeated, so a meeting switches to its analyzed card as soon as it is analyzed. In
 recent mode, dates later than today are left out (#472).
 
+A place's own list (#4605): with ``jurisdiction_id`` (and sort=recent, no content
+filter) two more legs join, so a place whose meetings we hold shows them:
+- public.place_transcribed_meeting: transcribed, not-yet-analyzed meetings dated
+  2025-01-01 or later, built like recent_transcribed_meeting (no transcript text, no
+  evidence). A video recent_transcribed_meeting or meeting_browse already serves is
+  never repeated. Cards look like the recent not-yet-analyzed ones.
+- public.place_platform_meeting: meetings read from meeting platforms (CivicPlus,
+  CivicClerk, Granicus, Legistar, Swagit...) dated 2025-01-01 or later, already
+  deduplicated in dbt against the transcribed and analyzed meetings of the same place
+  and date. Each card has ``source: "platform"``, ``record_label`` (Agenda, Minutes,
+  Video, or two or three of them joined), ``platform_label`` and ``source_url`` (the
+  meeting's page on the government's platform), never a transcript, an analysis or
+  counts. With include_openpublica, a platform meeting judged the same as a listed
+  Open Publica meeting is left out.
+Neither leg feeds a trend: recorded_meeting_year and every share are built in dbt from
+their own sources. If either table is missing, the list is served without both.
+
 Patterns mirror decision_browse.py: asyncpg pool via get_db_pool(), an
 OpenTelemetry span around the query work, and the wire-format rule (the meeting
 `date` is serialized as an ISO 'YYYY-MM-DD' string or null). meeting_date is TEXT
@@ -106,6 +123,16 @@ class MeetingCard(HeadlineFields):
     source: Optional[str] = None
     openpublica_meeting_id: Optional[str] = None
     openpublica_url: Optional[str] = None
+    # A meeting read from a meeting platform (source="platform", #4605): what records
+    # it links to ("Agenda and minutes"), the platform's name, and the meeting's page
+    # there (source_url). Never transcribed or analyzed: no counts, no meeting page.
+    platform_meeting_id: str | None = None
+    platform: str | None = None
+    platform_label: str | None = None
+    record_label: str | None = None
+    source_url: str | None = None
+    agenda_url: str | None = None
+    minutes_url: str | None = None
     # Governing body that held the meeting (public.meeting_body_type, #2822); null
     # when the body is not known.
     body_type: Optional[str] = None
@@ -314,11 +341,25 @@ def _scope_filters(
     return clauses, params
 
 
+# Columns every leg of the recent union carries for a platform meeting (#4605); null
+# on the other legs. pf_body_type / pf_body_type_label are the platform meeting's own
+# body (place_platform_meeting has no video_id for the meeting_body_type lookup).
+_PF_COLS = (
+    "pf_id", "pf_platform", "pf_platform_label", "pf_record_label", "pf_source_url",
+    "pf_agenda_url", "pf_minutes_url", "pf_body_type", "pf_body_type_label",
+)
+_PF_NULLS = ",\n            ".join(f"NULL::text AS {c}" for c in _PF_COLS)
+
+# The tables of a place's own list (#4605); a missing one serves the list without both.
+PLACE_LEG_TABLES = ("place_transcribed_meeting", "place_platform_meeting")
+
+
 def _recent_union_sql(
     state_code: Optional[str], city: Optional[str], q: Optional[str],
     include_openpublica: bool = False,
     body_type: Optional[str] = None,
     jurisdiction_id: Optional[str] = None,
+    include_place_legs: bool = True,
 ) -> tuple[str, str, List[Any]]:
     """
     (count_sql, list_sql, params) for sort=recent with no content filter: analyzed
@@ -326,9 +367,15 @@ def _recent_union_sql(
     (recent_transcribed_meeting), newest first. The list SQL takes LIMIT / OFFSET as
     the next two positional params. Both legs drop dates later than today (#472);
     the unanalyzed leg drops any video meeting_browse already serves.
+
+    A place's own list (``jurisdiction_id`` set and ``include_place_legs``, #4605)
+    adds the transcribed meetings from 2025 on (place_transcribed_meeting, minus any
+    video the other legs serve) and the meetings read from meeting platforms
+    (place_platform_meeting, deduplicated in dbt).
     """
     mb_clauses, params = _scope_filters("mb", state_code, city, q, jurisdiction_id=jurisdiction_id)
     r_clauses, _ = _scope_filters("r", state_code, city, q, jurisdiction_id=jurisdiction_id)
+    place_legs = bool(jurisdiction_id) and include_place_legs
     body_idx = len(params) + 1
     body_clause = f"bt.body_type = ${body_idx}"
     if body_type:
@@ -360,7 +407,8 @@ def _recent_union_sql(
             NULL::text AS evidence_label,
             NULL::numeric AS evidence_start_seconds,
             NULL::text AS op_meeting_id,
-            NULL::text AS op_url
+            NULL::text AS op_url,
+            {_PF_NULLS}
             {bt_select}
         FROM meeting_browse mb
         {mb_bt_join}
@@ -383,11 +431,95 @@ def _recent_union_sql(
             r.evidence_label,
             r.evidence_start_seconds,
             NULL::text AS op_meeting_id,
-            NULL::text AS op_url
+            NULL::text AS op_url,
+            {_PF_NULLS}
             {bt_select}
         FROM recent_transcribed_meeting r
         {r_bt_join}
         WHERE {r_where}
+    """
+    if place_legs:
+        # Transcribed meetings from 2025 on (#4605): never a video the recent or the
+        # analyzed leg already lists.
+        h_clauses, _ = _scope_filters("h", state_code, city, q, jurisdiction_id=jurisdiction_id)
+        if body_type:
+            h_clauses.append(body_clause)
+        h_where = " AND ".join(
+            h_clauses
+            + [
+                "h.meeting_date <= current_date",
+                "NOT EXISTS (SELECT 1 FROM recent_transcribed_meeting r3 WHERE r3.video_id = h.video_id)",
+                "NOT EXISTS (SELECT 1 FROM meeting_browse mb3 WHERE mb3.video_id = h.video_id)",
+            ]
+        )
+        h_bt_join = "JOIN meeting_body_type bt ON bt.video_id = h.video_id" if body_type else ""
+        # Meetings read from meeting platforms (#4605): deduplicated in dbt against the
+        # transcribed and analyzed meetings of the place; their body is their own.
+        p_clauses, _ = _scope_filters("p", state_code, city, q, jurisdiction_id=jurisdiction_id)
+        if body_type:
+            p_clauses.append(f"p.body_type = ${body_idx}")
+        p_where = " AND ".join(
+            p_clauses
+            + ["p.meeting_date <= current_date"]
+            + (["p.openpublica_meeting_id IS NULL"] if include_openpublica else [])
+        )
+        p_bt_select = ", p.body_type, p.body_type_label" if body_type else ""
+        union += f"""
+        UNION ALL
+        SELECT
+            FALSE AS analyzed,
+            NULL::bigint AS event_meeting_id,
+            h.meeting_title,
+            h.jurisdiction_name,
+            h.city,
+            h.state_code,
+            h.state,
+            h.meeting_date,
+            0 AS decision_count,
+            0 AS question_count,
+            h.video_id,
+            h.video_url,
+            NULL::text AS evidence,
+            NULL::text AS evidence_label,
+            NULL::numeric AS evidence_start_seconds,
+            NULL::text AS op_meeting_id,
+            NULL::text AS op_url,
+            {_PF_NULLS}
+            {bt_select}
+        FROM place_transcribed_meeting h
+        {h_bt_join}
+        WHERE {h_where}
+        UNION ALL
+        SELECT
+            FALSE AS analyzed,
+            NULL::bigint AS event_meeting_id,
+            p.meeting_title,
+            p.jurisdiction_name,
+            NULL::text AS city,
+            p.state_code,
+            p.state,
+            p.meeting_date,
+            0 AS decision_count,
+            0 AS question_count,
+            NULL::text AS video_id,
+            p.video_url,
+            NULL::text AS evidence,
+            NULL::text AS evidence_label,
+            NULL::numeric AS evidence_start_seconds,
+            NULL::text AS op_meeting_id,
+            NULL::text AS op_url,
+            p.platform_meeting_id AS pf_id,
+            p.platform AS pf_platform,
+            p.platform_label AS pf_platform_label,
+            p.record_label AS pf_record_label,
+            p.source_url AS pf_source_url,
+            p.agenda_url AS pf_agenda_url,
+            p.minutes_url AS pf_minutes_url,
+            p.body_type AS pf_body_type,
+            p.body_type_label AS pf_body_type_label
+            {p_bt_select}
+        FROM place_platform_meeting p
+        WHERE {p_where}
     """
     if include_openpublica:
         # Open Publica meetings for our places (#2191): never one we analysed or
@@ -404,6 +536,16 @@ def _recent_union_sql(
                 "(o.video_id IS NULL OR NOT EXISTS (SELECT 1 FROM recent_transcribed_meeting r2 "
                 "WHERE r2.video_id = o.video_id))",
             ]
+            + (
+                [
+                    (
+                        "(o.video_id IS NULL OR NOT EXISTS (SELECT 1 FROM place_transcribed_meeting h2 "
+                        "WHERE h2.video_id = o.video_id))"
+                    )
+                ]
+                if place_legs
+                else []
+            )
         )
         o_bt_join = (
             """LEFT JOIN LATERAL (
@@ -434,7 +576,8 @@ def _recent_union_sql(
             NULL::text AS evidence_label,
             NULL::numeric AS evidence_start_seconds,
             o.meeting_id AS op_meeting_id,
-            o.openpublica_url AS op_url
+            o.openpublica_url AS op_url,
+            {_PF_NULLS}
             {bt_select}
         FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
         {o_bt_join}
@@ -463,14 +606,14 @@ def _recent_union_sql(
             SELECT * FROM ({union}) cards
             ORDER BY cards.meeting_date DESC NULLS LAST, cards.analyzed DESC,
                      cards.event_meeting_id DESC NULLS LAST, cards.video_id,
-                     cards.op_meeting_id
+                     cards.op_meeting_id, cards.pf_id
             LIMIT ${n + 1} OFFSET ${n + 2}
         ) page
         {outer_bt_join}
         {headline_join("page.video_id")}
         ORDER BY page.meeting_date DESC NULLS LAST, page.analyzed DESC,
                  page.event_meeting_id DESC NULLS LAST, page.video_id,
-                 page.op_meeting_id
+                 page.op_meeting_id, page.pf_id
     """
     return count_sql, list_sql, params
 
@@ -485,18 +628,57 @@ def _iso_date(value: Any) -> Optional[str]:
 
 
 def _body_fields(row: Any) -> dict[str, Any]:
-    """body_type / body_type_label kwargs; None when the row has no body row."""
+    """body_type / body_type_label kwargs; None when the row has no body row.
+
+    A platform meeting (#4605) carries its own body (pf_body_type), as it has no video
+    for the meeting_body_type lookup.
+    """
     keys = set(row.keys())
-    return {
-        "body_type": row["body_type"] if "body_type" in keys else None,
-        "body_type_label": row["body_type_label"] if "body_type_label" in keys else None,
-    }
+    body_type = row["body_type"] if "body_type" in keys else None
+    label = row["body_type_label"] if "body_type_label" in keys else None
+    if body_type is None and "pf_body_type" in keys and row["pf_body_type"]:
+        body_type, label = row["pf_body_type"], row["pf_body_type_label"]
+    return {"body_type": body_type, "body_type_label": label}
+
+
+def _platform_card(row: Any) -> MeetingCard:
+    """A meeting read from a meeting platform (#4605): its records and its source page, nothing more.
+
+    Never a transcript, an analysis or counts: no meeting page, no video_id, no
+    evidence. The card links to ``source_url``, the meeting's page on the platform.
+    """
+    return MeetingCard(
+        meeting_id=None,
+        title=row["meeting_title"],
+        jurisdiction=row["jurisdiction_name"],
+        city=row["city"],
+        state_code=row["state_code"],
+        state=row["state"],
+        date=_iso_date(row["meeting_date"]),
+        decision_count=0,
+        question_count=0,
+        has_decisions=False,
+        video_id=None,
+        analyzed=False,
+        video_url=row["video_url"],
+        source="platform",
+        platform_meeting_id=row["pf_id"],
+        platform=row["pf_platform"],
+        platform_label=row["pf_platform_label"],
+        record_label=row["pf_record_label"],
+        source_url=row["pf_source_url"],
+        agenda_url=row["pf_agenda_url"],
+        minutes_url=row["pf_minutes_url"],
+        **_body_fields(row),
+    )
 
 
 def _build_card(row: Any) -> MeetingCard:
     """Shape one meeting_browse row (or a recent-union row) into a MeetingCard."""
     keys = set(row.keys())
     analyzed = bool(row["analyzed"]) if "analyzed" in keys else True
+    if "pf_id" in keys and row["pf_id"]:
+        return _platform_card(row)
     if not analyzed:
         # Not yet analyzed: no meeting page and no counts exist — never invent them.
         video_url = row["video_url"]
@@ -720,19 +902,24 @@ async def list_meetings(
             async with pool.acquire() as conn:
                 with tracer.start_as_current_span("meetings-list.query") as qspan:
                     rows = None
-                    if include_unanalyzed:
+                    # A place's own list first tries its two extra legs (#4605); a
+                    # missing table serves it without them, then analyzed only.
+                    attempts = [True, False] if (include_unanalyzed and place_id) else [False]
+                    for place_legs in attempts if include_unanalyzed else []:
                         u_count, u_list, u_params = _recent_union_sql(
-                            state_code, city, q, include_openpublica, body_type, place_id
+                            state_code, city, q, include_openpublica, body_type, place_id,
+                            include_place_legs=place_legs,
                         )
                         try:
                             total = int(await conn.fetchval(u_count, *u_params) or 0)
                             rows = await conn.fetch(u_list, *u_params, limit, offset)
+                            break
                         except asyncpg.exceptions.UndefinedTableError as e:
-                            # recent_transcribed_meeting not deployed here yet:
-                            # serve the analyzed meetings alone, as before.
+                            # A serving table not deployed here yet: drop the place
+                            # legs, then serve the analyzed meetings alone, as before.
                             logger.warning(
-                                "recent_transcribed_meeting unavailable ({}); "
-                                "serving analyzed meetings only", e,
+                                "meeting list table unavailable ({}); serving {}", e,
+                                "without the place legs" if place_legs else "analyzed meetings only",
                             )
                             rows = None
                     if rows is None:
