@@ -147,6 +147,7 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 - **Branch:** `<type>/<issue>-<slug>`, for example `fix/71-ct-county-map`. The type is a Conventional Commit type
   (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`, `revert`), then the issue number, then
   a lowercase slug of at most 40 characters. Branches a tool names (`dependabot/*`, `renovate/*`) stay as they are.
+  Cursor cloud agents use `cursor/<type>-<issue>-<slug>-c8ad` (same type, issue and slug rules; #4451).
 - **Remove your linked worktree after its PR merges.** Confirm the PR merged and its head matches the worktree's
   HEAD. Check `git worktree list --porcelain` and run `git status --short --untracked-files=all --ignored` there.
   Keep it if anyone is using it, it is locked, it has unsaved edits or unmerged work, anyone needs untracked or
