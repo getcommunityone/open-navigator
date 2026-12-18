@@ -151,14 +151,22 @@ async def ensure_officials() -> None:
             _cache.update(at=time.monotonic(), ok=False)
 
 
-def officials_for(state_code: Optional[str], jurisdiction: Optional[str]) -> frozenset[str]:
+OfficialsSnapshot = tuple[dict[str, frozenset[str]], dict[str, frozenset[str]]]
+
+
+def officials_for(
+    state_code: Optional[str],
+    jurisdiction: Optional[str],
+    _officials: Optional[OfficialsSnapshot] = None,
+) -> frozenset[str]:
     """Name keys kept as said for text from this place: its government's officials and its state's."""
+    by_place, by_state = _officials if _officials is not None else (_cache["by_place"], _cache["by_state"])
     out: set[str] = set()
     if state_code:
-        out |= _cache["by_state"].get(str(state_code).upper(), frozenset())
+        out |= by_state.get(str(state_code).upper(), frozenset())
         pk = place_key(state_code, jurisdiction)
         if pk:
-            out |= _cache["by_place"].get(pk, frozenset())
+            out |= by_place.get(pk, frozenset())
     return frozenset(out)
 
 
@@ -167,6 +175,8 @@ def redact_text(
     state_code: Optional[str] = None,
     jurisdiction: Optional[str] = None,
     school: Optional[bool] = None,
+    *,
+    _officials: Optional[OfficialsSnapshot] = None,
 ) -> Optional[str]:
     """One served string. ``school`` (default: the jurisdiction's name says school board) masks every private name
     as ``[name]``, because a resident at a school board may be a student. A school passage also loses each standalone
@@ -176,12 +186,13 @@ def redact_text(
         return text
     if school is None:
         school = is_school_board(jurisdiction)
-    officials = officials_for(state_code, jurisdiction)
+    by_place = _officials[0] if _officials is not None else _cache["by_place"]
+    officials = officials_for(state_code, jurisdiction, _officials=_officials)
     out = default_redactor().redact(text, official_names=officials, school=school)
     if school and out:
         # Only this government's own officials keep a bare first name; a state-level official's does not.
         pk = place_key(state_code, jurisdiction) if state_code else None
-        keep = {k.split(" ", 1)[0] for k in _cache["by_place"].get(pk, ())} if pk else set()
+        keep = {k.split(" ", 1)[0] for k in by_place.get(pk, ())} if pk else set()
         place_words = re.findall(r"[A-Za-z]+", jurisdiction or "")
         out = redact_school_given_names(out, keep=keep, place_words=place_words) or ""
     return out
@@ -192,10 +203,12 @@ def shorten_name(
     state_code: Optional[str] = None,
     jurisdiction: Optional[str] = None,
     school: Optional[bool] = None,
+    *,
+    _officials: Optional[OfficialsSnapshot] = None,
 ) -> Optional[str]:
     if school is None:
         school = is_school_board(jurisdiction)
-    official_names = officials_for(state_code, jurisdiction)
+    official_names = officials_for(state_code, jurisdiction, _officials=_officials)
     if school and name and shorten_full_name(name, official_names=official_names) != name:
         return "[name]"
     return shorten_full_name(name, official_names=official_names)
@@ -208,11 +221,12 @@ _SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name"
 def _redact_value(
     key: str, v: str, fields: frozenset[str], ctx: Ctx, deep: bool,
     name_fields: frozenset[str],
+    _officials: Optional[OfficialsSnapshot] = None,
 ) -> str:
     if key in name_fields:
-        return shorten_name(v, *ctx) or v
+        return shorten_name(v, *ctx, _officials=_officials) or v
     if deep or key in fields:
-        new = redact_text(v, *ctx)
+        new = redact_text(v, *ctx, _officials=_officials)
         return v if new is None else new
     return v
 
@@ -250,6 +264,7 @@ def redact_payload(
     deep_fields: frozenset[str] = frozenset(),
     name_fields: frozenset[str] = NAME_FIELDS,
     _deep: bool = False,
+    _officials: Optional[OfficialsSnapshot] = None,
 ) -> Any:
     """Redact, in place, every string in ``fields`` anywhere in ``payload`` (dicts, lists, pydantic models).
 
@@ -259,10 +274,13 @@ def redact_payload(
     if isinstance(payload, list):
         for i, item in enumerate(payload):
             if isinstance(item, str) and _deep:
-                new = redact_text(item, *_ctx)
+                new = redact_text(item, *_ctx, _officials=_officials)
                 payload[i] = item if new is None else new
             else:
-                redact_payload(item, fields, _ctx, deep_fields=deep_fields, name_fields=name_fields, _deep=_deep)
+                redact_payload(
+                    item, fields, _ctx, deep_fields=deep_fields, name_fields=name_fields,
+                    _deep=_deep, _officials=_officials,
+                )
         return payload
     if isinstance(payload, BaseModel):
         ctx = _context(payload, _ctx)
@@ -270,20 +288,26 @@ def redact_payload(
             v = getattr(payload, name, None)
             deep = _deep or name in deep_fields
             if isinstance(v, str):
-                new = _redact_value(name, v, fields, ctx, deep, name_fields)
+                new = _redact_value(name, v, fields, ctx, deep, name_fields, _officials=_officials)
                 if new is not v:
                     setattr(payload, name, new)
             elif isinstance(v, (list, dict, BaseModel)):
-                redact_payload(v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields, _deep=deep)
+                redact_payload(
+                    v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
+                    _deep=deep, _officials=_officials,
+                )
         return payload
     if isinstance(payload, dict):
         ctx = _context(payload, _ctx)
         for k, v in list(payload.items()):
             deep = _deep or k in deep_fields
             if isinstance(v, str):
-                payload[k] = _redact_value(k, v, fields, ctx, deep, name_fields)
+                payload[k] = _redact_value(k, v, fields, ctx, deep, name_fields, _officials=_officials)
             elif isinstance(v, (list, dict, BaseModel)):
-                redact_payload(v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields, _deep=deep)
+                redact_payload(
+                    v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
+                    _deep=deep, _officials=_officials,
+                )
         return payload
     return payload
 
@@ -300,7 +324,20 @@ async def redact_response(
     """``redact_payload`` after making sure the officials index is loaded. Returns ``payload``.
 
     ``state_code``/``jurisdiction`` give the place when the payload itself doesn't carry one. Pass
-    ``name_fields=frozenset()`` when name fields were already shortened with their place (job claims)."""
+    ``name_fields=frozenset()`` when name fields were already shortened with their place (job claims).
+
+    Runs the regex-heavy redaction pass in a worker thread (#3479) so large quote lists (240–950 ms CPU per
+    response on a quiet host, seconds under load) never block the event loop or starve uvicorn's health check.
+    """
     await ensure_officials()
     ctx: Ctx = (state_code, jurisdiction, is_school_board(jurisdiction))
-    return redact_payload(payload, fields, ctx, deep_fields=deep_fields, name_fields=name_fields)
+    snapshot: OfficialsSnapshot = (_cache["by_place"], _cache["by_state"])
+    return await asyncio.to_thread(
+        redact_payload,
+        payload,
+        fields,
+        ctx,
+        deep_fields=deep_fields,
+        name_fields=name_fields,
+        _officials=snapshot,
+    )
