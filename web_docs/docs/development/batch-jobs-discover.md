@@ -34,8 +34,12 @@ A county or municipality is searched only when all of these hold:
   continues with places whose sites are not checked yet (#3693, #4108).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
-Jurisdictions come **best first** (#4586): never-searched before rechecks, then the most people first
-(`public.jurisdictions.population`), across a state's counties, cities, towns and school districts together. A place
+Within each state, jurisdictions come **best first** (#4586): never-searched before rechecks, then the most people
+first (`public.jurisdictions.population`), across the state's counties, cities, towns and school districts together.
+States still run one after another, so the biggest city of the second state waits for every place in the first,
+small townships included. The dashboard runs Discover that way (`--states ...`, default `--order checked`).
+`--order launch-first` (below) is the closest to a nationwide order: it takes every state's counties and cities at or
+above `--launch-min-population` first, but not its school districts. A place
 with no population (most townships) comes after those with one. Special districts, which have no population, come
 website first, then by full-time staff (`public.special_districts.full_time_employees`). Before #4586 the queue was in
 name order. If the VPN drops mid-run, Discover waits until
@@ -49,11 +53,13 @@ A run can be stopped at any point without losing work:
 
 - **A found channel is loaded in a batch**, and only then is its place marked checked (#4586). A batch loads when it
   holds `--load-batch-size` channels (default 10), when its first channel has waited `--load-batch-seconds` (default
-  300, so the dashboard clock keeps moving), at the end of each state, and when the run stops. Until #4108 a state's
+  300, so the dashboard clock keeps moving), at the end of each state, and when the run stops: the Stop button
+  sends SIGTERM, which ends the run like Ctrl-C, so the waiting batch is loaded and stamped first. Until #4108 a state's
   channels were loaded after its last place, so a stop in between lost them for 60 days. A load that fails leaves the
   place in the queue for the next run; the loader reports which places it loaded, so one failure doesn't hold back the
   others. Without `--load`, a place with a channel stays in the queue until something loads the CSV. A run killed
-  outright (not stopped) loses only its waiting batch, whose places are searched again next time.
+  outright (SIGKILL, or a second Stop while the batch loads) loses only its waiting batch, whose places are
+  searched again next time.
 - **Finished checks aren't repeated.** `site_checked_at` covers the website and the guessed channel names. A place
   with no website gets no guesses, because a guess is only accepted when it matches a website. A `website_url` that
   isn't an address counts as a checked website too.
@@ -147,8 +153,11 @@ the about 79% of places the website doesn't settle (about 15 s per place on the 
 website waits drop to about one eighth with 8 reads at once plus a few seconds of youtube.com checks (about 9 s and
 5 s); loads drop to about 2 s per place (one process per batch of 10). That is about **27 s per place (about 135 an
 hour)** on the 12-16 mix and **about 12 s (about 300 an hour)** on the 12-18 mix: 3 to 4 times faster. At that rate the
-86,431 places queued on 2026-12-18 take about 12 to 28 days of one process, so the best-first order matters: the
-7,827 counties, cities and school districts of 10,000 people or more come first, in about 1 to 2.5 days.
+86,431 places queued on 2026-12-18 take about 12 to 28 days of one process. Best first is within each state only:
+the 7,827 counties, cities and school districts of 10,000 people or more across the country do **not** all come first
+in a dashboard run, because states run one after another and each state's small places come before the next state's
+big ones. Only `--order launch-first` puts every state's launch set (counties and cities at or above
+`--launch-min-population`, no school districts) ahead of the rest.
 
 Every 50 places the log has a `Timing:` line (places per hour and seconds per place for each phase: `site_wait`,
 `site_read` in the pool, `site_links`, `handles`, `api`, `load`), and the run ends with the count of places tried. Check

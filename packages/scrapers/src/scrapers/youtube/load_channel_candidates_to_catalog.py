@@ -62,7 +62,8 @@ def load_specs_in_process(specs: list[dict[str, Any]], args: argparse.Namespace)
     """Load every spec with one ``YouTubeEventsLoader`` in this process; ``(loaded ids, failed count)`` (#4586).
 
     Same work as one ``load_youtube_for_jurisdiction.py`` per row: the VPN check, the dev database, ``--force``,
-    and the stamp after each load that succeeds. A row that fails is rolled back and counted; the rest go on.
+    and the stamp after each load that succeeds. A row that fails (its load or its stamp) is rolled back and counted;
+    the rest go on.
     """
     from core_lib.db import dsn_host, resolve_target_database_url
     from core_lib.paths import repo_root
@@ -106,6 +107,10 @@ def load_specs_in_process(specs: list[dict[str, Any]], args: argparse.Namespace)
             except Exception as exc:  # noqa: BLE001 - one channel's failure leaves the others loading
                 failed += 1
                 logger.warning("Load failed for {}: {}", spec["jurisdiction_id"], exc)
+                try:
+                    loader.conn.rollback()  # a failed stamp leaves the transaction aborted for the next row
+                except Exception as rb_exc:  # noqa: BLE001 - the row is already counted as failed
+                    logger.debug("Rollback after failed row {}: {}", spec["jurisdiction_id"], rb_exc)
                 continue
             loaded.append(spec["jurisdiction_id"])
     finally:

@@ -9,7 +9,12 @@ scraped-channel columns (and ``discovered_at``) update as loads land — the Dis
 
 Speed (#4586): each place's own website is read first, several places at once (``--site-pool``, one request at a
 time per host); a channel the site gives ends the place, with no guessed handles and no API search. Places come
-best first: population descending.
+best first within each state: population descending. States still run one after another, so a big place in a later
+state waits for every place in the states before it; ``--order launch-first`` puts the launch set (counties and cities
+at or above ``--launch-min-population``) of every state first.
+
+The dashboard's Stop sends SIGTERM; :func:`install_stop_handler` turns it into the same stop as Ctrl-C, so the waiting
+batch is loaded and stamped before the run ends.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import asyncio
 import csv
 import json
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -58,6 +64,7 @@ from scrapers.youtube.discover_speed import (
     FoundBatch,
     SiteReadPool,
     is_malformed_website_url,
+    is_youtube_url,
 )
 from scrapers.youtube.vpn_guard import (
     VpnRequiredError,
@@ -851,8 +858,8 @@ async def discover_channels(
         if skip_homepage_scrape or row.get("scraped_youtube_channels"):
             return False
         url = str(row.get("website_url") or "").strip()
-        if not url or is_malformed_website_url(url):
-            return False
+        if not url or is_malformed_website_url(url) or is_youtube_url(url):
+            return False  # a youtube.com "website" is read in the loop, so youtube.com stays one request at a time
         return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
 
     async def flush_found_if_due() -> None:
@@ -1456,6 +1463,18 @@ def discover_one_state(
     return with_channel
 
 
+def install_stop_handler() -> None:
+    """Make SIGTERM (the dashboard's Stop) raise ``KeyboardInterrupt``, like Ctrl-C (#4586).
+
+    Without it Python exits at once on SIGTERM and the ``finally`` that loads the waiting batch never runs, so up to
+    ``--load-batch-size`` found channels would be searched again next run. With it, ``asyncio.run`` cancels the
+    search, the site pool closes, and :func:`discover_one_state` loads and stamps the batch before the run ends. A
+    loader child in the same process group gets the SIGTERM too; its batch reports nothing loaded and those places
+    stay queued (#4108).
+    """
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
+
 @exit_if_vpn_off
 def main() -> int:
     from core_lib.redact import install_log_redaction
@@ -1620,6 +1639,7 @@ def main() -> int:
     action_stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     issues.enable_autosave(action_dir, action_stamp)
     timer = DiscoverTimer()
+    install_stop_handler()
     try:
         for launch, state_code, pass_entities in plan_passes(
             states, entities, order=args.order, launch_only=bool(args.launch_only)

@@ -45,6 +45,18 @@ def site_host(url: str) -> str:
     return host.removeprefix("www.")
 
 
+_YOUTUBE_HOSTS = ("youtube.com", "youtu.be")
+
+
+def is_youtube_url(url: str) -> bool:
+    """True when ``url`` is on youtube.com or youtu.be; such a "website" is read in the loop, not the pool (#4586).
+
+    youtube.com requests stay one at a time; the pool would read it beside the loop's handle and channel checks.
+    """
+    host = site_host(url)
+    return any(host == h or host.endswith(f".{h}") for h in _YOUTUBE_HOSTS)
+
+
 def is_malformed_website_url(url: str) -> bool:
     """True when a non-empty ``website_url`` can't be a web address: it holds spaces, or its host has no dot.
 
@@ -69,7 +81,9 @@ class SiteReadPool(Generic[_R]):
     (after a VPN wait, say).
     """
 
-    def __init__(self, read: Callable[[str], Awaitable[_R]], *, size: int = DEFAULT_SITE_POOL) -> None:
+    def __init__(
+        self, read: Callable[[str], Awaitable[_R]], *, size: int = DEFAULT_SITE_POOL
+    ) -> None:
         self.size = max(1, int(size))
         self._read = read
         self._slots: asyncio.Semaphore | None = None
@@ -138,7 +152,9 @@ class FoundBatch:
         self.max_rows = max(1, int(max_rows))
         self.max_wait_seconds = max(0.0, float(max_wait_seconds))
         self._clock = clock
-        self._pending: list[tuple[dict[str, Any], dict[str, Any], Callable[[], None]]] = []
+        self._pending: list[
+            tuple[dict[str, Any], dict[str, Any], Callable[[], None]]
+        ] = []
         self._first_at: float | None = None
         self.loaded = 0
         self.failed = 0
@@ -148,7 +164,9 @@ class FoundBatch:
     def __len__(self) -> int:
         return len(self._pending)
 
-    def add(self, row: dict[str, Any], result: dict[str, Any], then: Callable[[], None]) -> None:
+    def add(
+        self, row: dict[str, Any], result: dict[str, Any], then: Callable[[], None]
+    ) -> None:
         if not self._pending:
             self._first_at = self._clock()
         self._pending.append((row, result, then))
@@ -158,7 +176,10 @@ class FoundBatch:
             return False
         if len(self._pending) >= self.max_rows:
             return True
-        return self._first_at is not None and self._clock() - self._first_at >= self.max_wait_seconds
+        return (
+            self._first_at is not None
+            and self._clock() - self._first_at >= self.max_wait_seconds
+        )
 
     def flush_if_due(self) -> int:
         return self.flush() if self.due() else 0
@@ -190,7 +211,9 @@ class FoundBatch:
                 try:
                     then()
                 except Exception as exc:  # noqa: BLE001 - bookkeeping never stops discovery
-                    logger.warning("Discover progress not recorded for {}: {}", jid, exc)
+                    logger.warning(
+                        "Discover progress not recorded for {}: {}", jid, exc
+                    )
             else:
                 logger.warning(
                     "Load for {} did not finish; the place stays in the queue for the next run",
@@ -204,7 +227,14 @@ class FoundBatch:
 class DiscoverTimer:
     """Places per hour and seconds per phase, logged every ``every`` places (#4586)."""
 
-    PHASES: tuple[str, ...] = ("site_wait", "site_read", "site_links", "handles", "api", "load")
+    PHASES: tuple[str, ...] = (
+        "site_wait",
+        "site_read",
+        "site_links",
+        "handles",
+        "api",
+        "load",
+    )
 
     def __init__(
         self,
@@ -223,7 +253,9 @@ class DiscoverTimer:
         self._window: dict[str, float] = dict.fromkeys(self.PHASES, 0.0)
 
     def add(self, phase: str, seconds: float) -> None:
-        self._window[phase] = self._window.get(phase, 0.0) + max(0.0, float(seconds or 0.0))
+        self._window[phase] = self._window.get(phase, 0.0) + max(
+            0.0, float(seconds or 0.0)
+        )
 
     def add_all(self, phases: dict[str, float] | None) -> None:
         for phase, seconds in (phases or {}).items():
@@ -233,7 +265,9 @@ class DiscoverTimer:
         elapsed = max(1e-9, self._clock() - self._window_start)
         n = max(1, self._window_places)
         per_hour = self._window_places * 3600.0 / elapsed
-        parts = ", ".join(f"{p} {self._window.get(p, 0.0) / n:.1f}" for p in self.PHASES)
+        parts = ", ".join(
+            f"{p} {self._window.get(p, 0.0) / n:.1f}" for p in self.PHASES
+        )
         return (
             f"Timing: {self._window_places} places in {elapsed:,.0f} s ({per_hour:,.0f} places/h); "
             f"seconds per place: {parts}; malformed website URLs skipped so far: {self.malformed_urls}"
