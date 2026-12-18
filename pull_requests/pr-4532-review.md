@@ -4,51 +4,32 @@ branch: chore/3116-quote-name-filter-rates
 title: "chore(dbt): measure the quote name filter and allow topic acronyms it held back (#3116)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 5a270ea31d884500193449fdf9d04416d5595d35
 verdict: approve
 ---
 
-# PR Review: chore(dbt): measure the quote name filter and allow topic acronyms it held back (#3116)
+# PR Review: quote name filter rates (#3116)
 
 ## Summary
 
-Automated review (#648) for PR #4532 on `chore/3116-quote-name-filter-rates`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Measures the #3085 filter on real Pass 2 sides and adds 26 words to `mr_civic_words()`: topic acronyms, a few civic
+nouns and sentence openers said before a comma. Held back goes from 155 to 121 of 1,321 sides.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/macros/meeting_reading_name_filter.sql`
-- `dbt_project/tests/assert_meeting_reading_name_filter_fixtures.sql`
-- `web_docs/docs/development/meeting-reading-tables.md`
+- Fixture tests pass (name filter, turn filter, turn phrase: PASS=20), including a new case where an acronym sits beside
+  a full name and the quote is still held.
+- Each added word was checked against the list's rule: none is a given name or a surname. Words that are also surnames
+  (Main, Major, Will, Wilson, Kimball, Crest, Right) were seen in the held quotes and left out on purpose.
+- The rate was measured read-only from a compiled copy of the model; no table was rebuilt from the branch.
 
-## CI Status
+## Rules
 
-See the PR checks on `5a270ea31d88`.
+Privacy (AGENTS.md): the allowlist rule is unchanged and stays strict. A full name in one run or chain is still held,
+since an added word only makes that word safe and never clears a capitalised word beside it. No quote text appears in
+the issue, PR or docs, only counts and the added words.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
+## Nits
 
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
