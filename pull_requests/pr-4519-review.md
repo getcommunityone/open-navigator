@@ -17,7 +17,7 @@ Refs #526 (one slice). Changes `backfill_channel_from_api.upsert_rows`, adds an 
 The hand refill used to overwrite `jurisdiction_id` and the other place columns with whatever place was named on the command line, so the last refill won. It now imports the main loader's keep rule (`_KEEP_OTHER_PLACE_SQL`, `event_title_names_its_jurisdiction`, #778) instead of copying it, and always passes `shared_channel = True`.
 
 ## Done when (#526), this slice
-- "The loader no longer re-stamps a video already attributed to a different jurisdiction ... (last-writer-wins removed), with a test": ✅ for the API backfill path. `tests/db/test_backfill_keeps_stored_place_526.py` fails 2 of 3 on main and passes with the fix. The main loader was already fixed in #778.
+- "The loader no longer re-stamps a video already attributed to a different jurisdiction ... (last-writer-wins removed), with a test": ✅ for the API backfill path. `tests/db/test_db_backfill_keeps_stored_place_526.py` fails 2 of 3 on main and passes with the fix. The main loader was already fixed in #778.
 - The other Done when lines (the 90-pair review, the LocalView promotion gate, the re-scan) need the warehouse and stay open. The PR says `Refs`, not `Closes`.
 
 ## Rubric
