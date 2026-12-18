@@ -38,17 +38,34 @@ describe('MeetingPlayer transcript: speaker turns or captions (#3090 part 2)', (
     expect(html).toContain('Official · Sam Smith')
     expect(html).not.toContain('cues · click to jump')
     expect(html.indexOf('data-testid="summary"')).toBeLessThan(html.indexOf('data-testid="speaker-turn-transcript"'))
+    expect(html).toContain('Machine transcript')
+    expect(html).toContain('mishear names')
   })
 
   it('falls back to the caption cues when no turn came back', () => {
     const html = render({ transcriptKind: 'speaker_turns', meetingId: 4014 }, [])
     expect(html).not.toContain('data-testid="speaker-turn-transcript"')
     expect(html).toContain('2 cues · click to jump')
+    expect(html).toContain('Machine transcript')
+    expect(html).toContain('mishear names')
   })
 
   it('shows the caption cues when the meeting has no speaker turns', () => {
     const html = render({ transcriptKind: 'captions', meetingId: 4014 }, TURNS)
     expect(html).not.toContain('data-testid="speaker-turn-transcript"')
     expect(html).toContain('2 cues · click to jump')
+    expect(html).toContain('Machine transcript')
+    expect(html).toContain('mishear names')
+  })
+
+  it('shows no machine-transcript note while the transcript is still loading', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MeetingPlayer videoId="abcdefghijk" transcriptKind="captions" />
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('Loading transcript')
+    expect(html).not.toContain('Machine transcript')
   })
 })
