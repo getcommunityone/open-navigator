@@ -8,6 +8,7 @@ import { telHref } from '../../utils/officialScripts'
 import ChartFrame from '../chart/ChartFrame'
 import type { PickedPoint } from './CouncilDistrictMap'
 import { DISTRICT_COLORS } from './councilDistrictColors'
+import LegislativeDistrictFinder from './LegislativeDistrictFinder'
 
 const CouncilDistrictMap = lazy(() => import('./CouncilDistrictMap'))
 
@@ -105,10 +106,13 @@ export default function CouncilDistrictFinder({ jurisdictionId }: { jurisdiction
   if (!data) return null
   if (!data.available) {
     return (
-      <p className="mb-6 text-sm text-gray-600" data-testid="council-district-none">
-        We don’t have {data.jurisdiction_name}’s council district map yet. Some places elect their whole council citywide
-        and have no districts.
-      </p>
+      <section className="mb-6" data-testid="council-district-none">
+        <p className="text-sm text-gray-600">
+          We don’t have {data.jurisdiction_name}’s council district map yet. Some places elect their whole council
+          citywide and have no districts.
+        </p>
+        <LegislativeDistrictFinder />
+      </section>
     )
   }
 
@@ -141,7 +145,7 @@ export default function CouncilDistrictFinder({ jurisdictionId }: { jurisdiction
       <ChartFrame
         title={districtsTitle(data)}
         titleAs="p"
-        caption="Tap a spot on the map, or use your location, to see its district and its council member. Nothing you pick is sent or stored."
+        caption="Tap a spot on the map, or use your location, to see its district and its council member. Your device finds the council district: the spot is sent nowhere unless you then ask for your state and U.S. House districts."
         legend={[
           { key: 'district', label: 'Council district (its number on it)', color: DISTRICT_COLORS.district },
           { key: 'picked', label: 'The district you picked', color: DISTRICT_COLORS.picked },
@@ -187,6 +191,8 @@ export default function CouncilDistrictFinder({ jurisdictionId }: { jurisdiction
       <div className="mt-3" aria-live="polite">
         {locateFailed && <p className="text-sm text-gray-700">We couldn’t get your location. Tap your spot on the map instead.</p>}
         {point && <DistrictAnswer district={picked} placeName={data.jurisdiction_name} />}
+        {/* A new spot starts a new lookup: the old answer was for the old spot (#4404). */}
+        {point && <LegislativeDistrictFinder key={`${point.lat},${point.lon}`} point={point} />}
       </div>
     </section>
   )

@@ -2097,12 +2097,13 @@ sources:
       - name: bronze_census_boundary
         description: >
           U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for
-          state, county and place, one row per (layer, vintage, geoid), as PostGIS MultiPolygon (SRID 4326,
+          state, county, place, cousub, and the state senate (sldu), state house (sldl) and congressional (cd, from the
+          cd119 file) districts (#4404), one row per (layer, vintage, geoid), as PostGIS MultiPolygon (SRID 4326,
           stored from NAD83). Loaded by `python -m ingestion.census.boundaries` (#2229) from
           data/cache/census/shapefiles. Needs the postgis extension.
         columns:
           - name: layer
-            description: "state, county or place; with vintage and geoid, the primary key."
+            description: "state, county, place, cousub, sldu, sldl or cd; with vintage and geoid, the primary key."
           - name: vintage
             description: "Census vintage year (integer)."
           - name: geoid

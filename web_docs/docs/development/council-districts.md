@@ -61,3 +61,5 @@ columns above, `source_map_url`, `read_at`. A place whose map we don't hold answ
 4. If its field names differ from the ones listed above, add them to `council_district.sql`.
 
 State house, state senate and US House districts for any location come from the Census Bureau and are #4404.
+
+State senate, state house and U.S. House districts, for any place: [State and U.S. House districts](legislative-districts.md) (#4404).

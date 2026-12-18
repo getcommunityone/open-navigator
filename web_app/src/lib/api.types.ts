@@ -3361,6 +3361,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/governing-body/districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Legislative Districts
+         * @description The state senate, state house and U.S. House district for a point. Nothing the reader sends is kept.
+         */
+        post: operations["legislative_districts_api_governing_body_districts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/governing-body/officials": {
         parameters: {
             query?: never;
@@ -11409,6 +11429,46 @@ export interface components {
              */
             total: number;
         };
+        /** District */
+        District: {
+            /**
+             * District Label
+             * @description The Census's words, such as 'State Senate District 21'.
+             */
+            district_label: string;
+            /** Geoid */
+            geoid: string;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "sldu" | "sldl" | "cd";
+            /**
+             * Legislative District Id
+             * @description Our id, or null when we don't hold this district.
+             */
+            legislative_district_id?: string | null;
+            /**
+             * Members
+             * @description Who holds the seat today, where we hold them; empty means we don't know.
+             */
+            members?: components["schemas"]["DistrictMember"][];
+        };
+        /** DistrictMember */
+        DistrictMember: {
+            /** Name */
+            name: string;
+            /**
+             * Person Id
+             * @description Their page on our site, when we have one.
+             */
+            person_id?: string | null;
+            /**
+             * Role Title
+             * @description Such as 'Senator' or 'Representative'.
+             */
+            role_title?: string | null;
+        };
         /** DivergenceArea */
         DivergenceArea: {
             /** Area Id */
@@ -14018,6 +14078,17 @@ export interface components {
             status: string;
             /** Year */
             year?: string | null;
+        };
+        /** LegislativeDistricts */
+        LegislativeDistricts: {
+            /**
+             * Source
+             * @default U.S. Census Bureau Geocoder (current boundaries)
+             */
+            source: string;
+            state_house?: components["schemas"]["District"] | null;
+            state_senate?: components["schemas"]["District"] | null;
+            us_house?: components["schemas"]["District"] | null;
         };
         /**
          * Lens
@@ -29294,6 +29365,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoverningBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legislative_districts_api_governing_body_districts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegislativeDistricts"];
                 };
             };
             /** @description Validation Error */

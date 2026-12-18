@@ -80,6 +80,7 @@ one is left out but isn't listed here.
 | `topic_upcoming.data_center_hearing_id` | `data_center_hearing.data_center_hearing_id` | never on purpose: as above, only verified hearings reach `topic_upcoming` and `data_center_hearing` stays in gold (#1302) |
 | `meeting_body.platform_meeting_id` | `platform_meeting.platform_meeting_id` | `platform_meeting` (unserved) is published with a contract (#1445) |
 | `body_membership.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445) |
+| `legislative_district_member.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445); the member table names each seat holder (#4404) |
 | `news_story.news_item_id` | `news_item.news_item_id` | `news_item` (gold only until its own serving step) is published with a contract (#1834) |
 | `news_story.topic_slug` | `curated_topics.query_id` | never on purpose: `curated_topics` is a seed, kept in gold (#1834) |
 | `news_story.paste_story_id` | `stg_news_paste_story.paste_story_id` | never on purpose: `stg_news_paste_story` is a staging view of pasted Google News stories, which Postgres can't reference; checked by a dbt relationships test instead (#3199) |

@@ -524,6 +524,7 @@ LAKEBASE_SERVING = frozenset(
         "local_legislation_action",
         "place_law_area",
         "council_district",  # a city's council districts from its own map (#4218), a few hundred KB
+        "legislative_district", "legislative_district_member",  # state and U.S. House districts and their members (#4404), under 2 MB
         # offices' own contact details (never a private person's), the town photo and special districts
         "jurisdiction_contact",
         "place_topic_contact",
