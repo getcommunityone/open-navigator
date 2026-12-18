@@ -5,7 +5,7 @@ title: "fix(api): Money Moves counts only approved public spending (#4217)"
 author: cursoragent
 reviewed_at: 2026-12-18
 reviewer: the authoring agent (no separate reviewer; replaces github-actions heuristic #648)
-head_sha: d7e5f8896481efff607e3d6e9ba6f2be48e79ac6
+head_sha: bb33aa5ca7fda932b65e4d60197dddf106e11fa1
 verdict: approve-with-nits
 ---
 
