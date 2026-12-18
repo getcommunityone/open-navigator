@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 from scrapers.state_directories.crawl import (
@@ -44,6 +45,10 @@ def test_load_directory_overrides_missing_file(tmp_path: Path):
 
 
 def test_minnesota_seed_is_marked_slow(tmp_path: Path):
+    seed = "https://mn.gov/portal/government/local/"
+    seed_host = urlparse(seed).hostname
+    assert seed_host == "mn.gov"
+
     async def run() -> None:
         client = httpx.AsyncClient(
             transport=httpx.MockTransport(
@@ -59,15 +64,16 @@ def test_minnesota_seed_is_marked_slow(tmp_path: Path):
         async with client:
             await crawl_state(
                 "MN",
-                "https://mn.gov/portal/government/local/",
+                seed,
                 fetcher,
                 cache_dir=tmp_path,
                 depth=0,
                 max_pages=1,
             )
-        assert "mn.gov" in fetcher.slow_hosts
-        assert fetcher.throttle._delay["mn.gov"] == SLOW_MIN_INTERVAL_S
-        assert fetcher._timeout_for("mn.gov") == SLOW_TIMEOUT_S
+        # Host equality (not substring-in-URL): production registers via host_of(seed).
+        assert any(host == seed_host for host in fetcher.slow_hosts)
+        assert fetcher.throttle._delay[seed_host] == SLOW_MIN_INTERVAL_S
+        assert fetcher._timeout_for(seed_host) == SLOW_TIMEOUT_S
 
     asyncio.run(run())
 
