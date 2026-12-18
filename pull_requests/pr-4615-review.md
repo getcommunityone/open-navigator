@@ -33,4 +33,4 @@ Secrets, fabricated data, personal data: none. Destructive changes: none; the ch
   `allow_lost_rows` pass.
 
 ## Verdict
-**approve-with-nits**, on hold for the owner: he asked to review it before merge, so no one self-merges it.
+**approve-with-nits**, on hold: the owner asked to review it before merge, so no one self-merges it.
