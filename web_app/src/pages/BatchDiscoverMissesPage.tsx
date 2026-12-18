@@ -24,6 +24,7 @@ const ENTITY_LABEL: Record<string, string> = {
   cities: 'City',
   townships: 'Town or township',
   school_districts: 'School district',
+  special_districts: 'Special district',
 }
 
 const ENTITY_CHIP: Record<string, string> = {
@@ -31,6 +32,7 @@ const ENTITY_CHIP: Record<string, string> = {
   cities: 'Cities',
   townships: 'Towns and townships',
   school_districts: 'School districts',
+  special_districts: 'Special districts',
 }
 
 const ENTITY_SEARCH_KIND: Record<string, string> = {
@@ -38,6 +40,8 @@ const ENTITY_SEARCH_KIND: Record<string, string> = {
   cities: 'City',
   townships: 'Township',
   school_districts: 'School District',
+  // A special district's name already says what it is (water, fire, housing authority), so nothing is added.
+  special_districts: '',
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -66,7 +70,8 @@ const COLUMNS: { key: SortKey | null; label: string; title?: string }[] = [
 
 function youtubeSearchUrl(r: DiscoverMissRow): string {
   const kind = ENTITY_SEARCH_KIND[r.entity] ?? 'City'
-  const name = /county|city|town|village|borough|school|district/i.test(r.name) ? r.name : `${r.name} ${kind}`
+  const name =
+    !kind || /county|city|town|village|borough|school|district/i.test(r.name) ? r.name : `${r.name} ${kind}`
   return `https://www.youtube.com/results?search_type=channel&search_query=${encodeURIComponent(
     `${name} ${r.state_code} government meetings`,
   )}`

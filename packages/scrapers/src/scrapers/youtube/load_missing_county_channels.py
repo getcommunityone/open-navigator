@@ -38,6 +38,7 @@ from scrapers.youtube.discover_action_log import (
     write_discover_action_required,
 )
 from scrapers.youtube.discover_progress import (
+    SPECIAL_DISTRICTS_TABLE,
     ensure_channel_checked_column,
     ensure_scraped_tables,
     ensure_site_checked_column,
@@ -82,18 +83,21 @@ LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
 # Census status of places with no working government: S = statistical (census designated places), I = inactive,
 # N = nonfunctioning. They hold no meetings, so they have no channel to find (#3905).
 _NO_GOVERNMENT_FUNCSTATS = "'S', 'I', 'N'"
-DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "cities", "townships", "school_districts")
+DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "cities", "townships", "school_districts", "special_districts")
+# Searched in a final pass, after every state's other types (owner, 2026-12-18, #4557).
+LATE_ENTITIES: tuple[str, ...] = ("special_districts",)
 _ENTITY_SPEC: dict[str, tuple[str, str]] = {
     "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
     "cities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
     "municipalities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
     "townships": ("township", "bronze.bronze_jurisdictions_townships_scraped"),
     "school_districts": ("school_district", "bronze.bronze_jurisdictions_school_districts_scraped"),
+    "special_districts": ("special_district", SPECIAL_DISTRICTS_TABLE),
 }
 
 
 def parse_entities(raw: str | Iterable[str] | None) -> tuple[str, ...]:
-    """Parse ``--entities`` (e.g. ``'counties,cities,townships,school_districts'``) into deduplicated names (#1593, #3072)."""
+    """Parse ``--entities`` (e.g. ``'counties,cities,townships,school_districts'``) into deduplicated names (#1593, #3072, #4557)."""
     if raw is None:
         return DEFAULT_ENTITIES
     parts = raw.split(",") if isinstance(raw, str) else list(raw)
@@ -152,6 +156,8 @@ def missing_jurisdictions_sql(
     key = (entity or "").strip().lower()
     if key not in _ENTITY_SPEC:
         raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
+    if key == "special_districts":
+        return special_districts_sql(with_cohort=with_cohort, recheck_after_days=recheck_after_days, launch=launch)
     jtype, scraped_table = _ENTITY_SPEC[key]
     gov_scoped = key in ("cities", "municipalities", "townships", "school_districts")
     need_public_join = bool(launch) or gov_scoped
@@ -210,6 +216,55 @@ def missing_jurisdictions_sql(
     return sql
 
 
+def special_districts_sql(*, with_cohort: bool, recheck_after_days: int, launch: str | None = None) -> str:
+    """SQL for the special districts Discover should search this run (#4557).
+
+    Special districts come from ``public.special_districts`` (Census government units), not int_jurisdictions, and
+    their progress lives in their own scraped table, keyed on the Census id. Done and recheck rules match the other
+    types. Never-checked districts come first, those with a website first among them, since the website check is
+    free and finds most channels. No special district is in the launch set, so ``launch="only"`` selects none.
+    """
+    if launch is not None and launch not in LAUNCH_FILTERS:
+        raise ValueError(f"Unknown launch filter {launch!r}; expected one of {', '.join(LAUNCH_FILTERS)}")
+    sql = f"""
+        SELECT
+            sd.jurisdiction_id,
+            sd.census_gov_id AS geoid,
+            sd.name AS county_name,
+            COALESCE(sd.website_url, '') AS website_url,
+            COALESCE(s.payload->'youtube_channels', '[]'::jsonb) AS scraped_youtube_channels,
+            s.homepage_url AS scraped_homepage_url,
+            s.discovered_at,
+            s.site_checked_at
+        FROM public.special_districts sd
+        LEFT JOIN {SPECIAL_DISTRICTS_TABLE} s
+          ON s.usps = sd.state_code
+         AND s.geoid = sd.census_gov_id
+        WHERE sd.state_code = %(state)s
+          AND NULLIF(sd.census_gov_id, '') IS NOT NULL
+          AND COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM intermediate.int_events_channels c
+              WHERE c.jurisdiction_id = sd.jurisdiction_id
+          )
+    """
+    if recheck_after_days > 0:
+        sql += """
+          AND (s.channel_checked_at IS NULL
+               OR s.channel_checked_at < NOW() - make_interval(days => %(recheck_days)s))
+    """
+    if with_cohort:
+        sql += "          AND sd.jurisdiction_id = ANY(%(jids)s)\n"
+    if launch == "only":
+        sql += "          AND false\n"
+    sql += (
+        "        ORDER BY (s.channel_checked_at IS NOT NULL), (NULLIF(sd.website_url, '') IS NULL),"
+        " s.channel_checked_at ASC NULLS FIRST, sd.name"
+    )
+    return sql
+
+
 def missing_counties_sql(
     *, with_cohort: bool, recheck_after_days: int
 ) -> str:
@@ -250,7 +305,7 @@ def fetch_missing_jurisdictions(
 
     with psycopg2.connect(database_url) as conn:
         # Progress columns and townships/school_districts scraped tables are ensured before querying (#3072).
-        if key in ("townships", "school_districts"):
+        if key in ("townships", "school_districts", "special_districts"):
             ensure_scraped_tables(conn)
         ensure_channel_checked_column(conn)
         ensure_site_checked_column(conn)
@@ -787,6 +842,8 @@ async def discover_channels(
                 jtype = "township"
             elif raw_type in ("school_district", "school_districts"):
                 jtype = "school_district"
+            elif raw_type in ("special_district", "special_districts"):
+                jtype = "special_district"
             else:
                 jtype = "county"
             is_municipality = jtype != "county"
@@ -1269,8 +1326,9 @@ def main() -> int:
         "--entities",
         default=",".join(DEFAULT_ENTITIES),
         help=(
-            "Comma-separated entity types to search: counties, cities (or municipalities), townships, school_districts "
-            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593, #3072)"
+            "Comma-separated entity types to search: counties, cities (or municipalities), townships, school_districts, "
+            "special_districts. Special districts are searched in a final pass, after every state's other types "
+            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593, #3072, #4557)"
         ),
     )
     p.add_argument(
@@ -1323,7 +1381,9 @@ def main() -> int:
     action_stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     issues.enable_autosave(action_dir, action_stamp)
     try:
-        for launch, state_code in run_plan(states, order=args.order, launch_only=bool(args.launch_only)):
+        for launch, state_code, pass_entities in plan_passes(
+            states, entities, order=args.order, launch_only=bool(args.launch_only)
+        ):
             wait_until_vpn_up(f"discover {state_code}")
             discover_one_state(
                 state_code,
@@ -1337,7 +1397,7 @@ def main() -> int:
                 max_videos=int(args.max_videos),
                 min_duration_seconds=int(args.min_duration_seconds),
                 recheck_after_days=int(args.recheck_after_days),
-                entities=entities,
+                entities=pass_entities,
                 days=int(args.days),
                 launch=launch,
                 launch_min_population=int(args.launch_min_population),
@@ -1361,6 +1421,26 @@ def run_plan(states: list[str], *, order: str = "checked", launch_only: bool = F
     if order == "launch-first":
         return [("only", s) for s in states] + [("exclude", s) for s in states]
     return [(None, s) for s in states]
+
+
+def plan_passes(
+    states: list[str], entities: Iterable[str], *, order: str = "checked", launch_only: bool = False
+) -> list[tuple[str | None, str, tuple[str, ...]]]:
+    """``[(launch_filter, state, entities), ...]`` in run order (#3563, #4557).
+
+    The usual entities follow :func:`run_plan`. Special districts follow in a final pass over every state, so none is
+    searched before every state's counties, cities, towns and school districts. The launch set holds no special
+    district, so ``launch_only`` leaves them out.
+    """
+    wanted = tuple(entities)
+    first = tuple(e for e in wanted if e not in LATE_ENTITIES)
+    late = tuple(e for e in wanted if e in LATE_ENTITIES)
+    passes: list[tuple[str | None, str, tuple[str, ...]]] = []
+    if first:
+        passes += [(launch, st, first) for launch, st in run_plan(states, order=order, launch_only=launch_only)]
+    if late and not launch_only:
+        passes += [(None, st, late) for st in states]
+    return passes
 
 
 if __name__ == "__main__":

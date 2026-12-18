@@ -1759,13 +1759,14 @@ export default function BatchJobStatusPage() {
               else next.delete('state')
               setSearchParams(next, { replace: true })
             }
-            // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts).
+            // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts; #4557: special districts).
             const entityShort: Record<string, string> = {
               counties: 'Co',
               cities: 'City',
               municipalities: 'City',
               townships: 'Twp',
               school_districts: 'SD',
+              special_districts: 'Sp',
               openpublica: 'OP',
             }
             const entityLabel: Record<string, string> = {
@@ -1774,6 +1775,7 @@ export default function BatchJobStatusPage() {
               municipalities: 'Cities',
               townships: 'Towns and townships',
               school_districts: 'School districts',
+              special_districts: 'Special districts (searched last)',
               openpublica: 'Open Publica places (no channel needed)',
             }
             // Count-only lines (#3005): where Transcripts come from, and which reading Analysis light counts.
@@ -1837,7 +1839,7 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'counties, cities, towns and school districts; special districts are left out. Counts a place once we hold a meeting video or know its channel',
+                sub: 'counties, cities, towns, school districts and special districts (searched last). Counts a place once we hold a meeting video or know its channel',
                 pill: true,
                 drill: openDiscoverMisses,
                 failTitle: 'Governments with no meeting video or channel yet — tap to see which',

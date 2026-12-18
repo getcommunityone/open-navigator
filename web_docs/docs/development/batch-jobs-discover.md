@@ -1,16 +1,17 @@
 ---
 sidebar_position: 47
 title: Discover step (Batch Job Status)
-description: Which counties and municipalities a Discover run searches for a YouTube channel, the 60-day recheck cooldown, launch-set order, the 5-video load, and why a run resumes instead of restarting (#1591, #1593, #3563).
+description: Which governments a Discover run searches for a YouTube channel (special districts last), the 60-day recheck cooldown, launch-set order, the 5-video load, and why a run resumes instead of restarting (#1591, #1593, #3563, #4557).
 ---
 
 # Discover step
 
 **1 · Discover** on `/admin/batch-jobs` runs
-`packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py --load`. By default it searches both
-**counties and municipalities** (`--entities counties,municipalities`, #1593) for YouTube channels (handle patterns,
-YouTube API, and the jurisdiction website), then catalogs the matches into bronze with the matching
-`--jurisdiction-type` (`county` or `municipality`).
+`packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py --load`. By default it searches
+**counties, cities, towns and townships, school districts, and then special districts**
+(`--entities counties,cities,townships,school_districts,special_districts`, #1593, #3072, #4557) for YouTube channels
+(handle patterns, YouTube API, and the jurisdiction website), then catalogs the matches into bronze with the matching
+jurisdiction type.
 
 Each `--load` catalogs only the **5 most recent videos from the last 30 days** per channel (`--max-videos 5 --days 30`,
 #3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
@@ -64,9 +65,30 @@ Leave out the log of a run that is still going: the channels in its current stat
 `--launch-only` stops after the launch set; `--launch-min-population` changes the city threshold. The default,
 `--order checked`, keeps the old state-by-state order.
 
-`--entities counties` or `--entities municipalities` restricts a run to a single entity type (default:
-`counties,municipalities`). `--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still
-missing a channel.
+`--entities counties` or `--entities municipalities` restricts a run to a single entity type (default: all five).
+`--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still missing a channel.
+
+### Special districts come last (#4557)
+
+Special districts are the water, fire, transit, housing, park and other special-purpose governments the Census counts:
+39,313 in `public.special_districts`, 10,605 of them with a website. They aren't in `public.jurisdictions`. The owner
+asked for them to be counted and searched, after the other types (2026-12-18).
+
+- **Searched last.** A run does every state's counties, cities, towns and school districts first, then makes a final
+  pass over every state for special districts. `--order launch-first` still ends with that pass, and `--launch-only`
+  leaves them out (no special district is in the launch set).
+- **Websites first.** Within a state, never-searched districts come first, and those with a website come first among
+  them: the website check is free and finds most channels.
+- **Progress.** Each district Discover tries gets a row in `bronze.bronze_jurisdictions_special_districts_scraped`
+  (one row per district, keyed on the state and the Census id, `census_gov_id`), stamped like the other scraped
+  tables. Discover makes the table and its rows itself. A loaded channel stamps the row by its id,
+  `special_district_<census_gov_id>`.
+- **On the page.** The Find channels row on `/admin/batch-jobs` shows Special districts last, and its total includes
+  them. The list behind its count (`/admin/batch-jobs/discover-misses`) has a Special districts chip. A district
+  counts as found once we hold a meeting video for it or know its channel, as with the other types.
+- **Not on the site yet.** The dbt channel registry (`int_events_channels_registry`) takes only the four other types,
+  so a district's channel and videos are held in bronze but don't reach place pages until special districts join
+  `jurisdictions` (#2880).
 
 ### Places with no government are left out (#3905)
 
