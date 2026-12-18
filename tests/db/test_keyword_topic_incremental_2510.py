@@ -15,6 +15,23 @@ HOOK_SQL = REPO_ROOT / "dbt_project/macros/keyword_topic_sync.sql"
 RUN = "2026-12-08 05:00:00+00"
 SCAN_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_scan.sql"
 PHRASE_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_topic_phrase.sql"
+BATCH_SQL = REPO_ROOT / "dbt_project/macros/keyword_scan_batch.sql"
+
+
+def _vars(full_run: bool = False, batch: int | None = None):
+    """dbt's var(): full_run and keyword_scan_batch (#4582) as the test sets them."""
+    return lambda name, default=None: {"full_run": full_run, "keyword_scan_batch": batch}.get(name, default)
+
+
+def _batch_macro(batch: int | None):
+    """The keyword_scan_batch macro (#4582), rendered as dbt would call it from either model."""
+    raw = BATCH_SQL.read_text(encoding="utf-8")
+    body = re.search(r"\{% macro keyword_scan_batch\(scan_log, video_column\) %\}(.*?)\{% endmacro %\}", raw, re.S).group(1)
+    body = re.sub(r"\{#.*?#\}", "", body, flags=re.S)
+    template = jinja2.Environment().from_string(body)
+    return lambda scan_log, video_column: template.render(
+        scan_log=scan_log, video_column=video_column, var=_vars(batch=batch), ref=lambda name: f"tmp_{name}"
+    )
 
 
 def _phrase_view() -> str:
@@ -53,7 +70,7 @@ class _Table:
         self.columns = [_Column(r[i] for r in rows) for i in range(len(rows[0]))] if rows else []
 
 
-def _model(cur, incremental: bool, full_run: bool = False) -> str:
+def _model(cur, incremental: bool, full_run: bool = False, batch: int | None = None) -> str:
     """Render the model as dbt does at run time; run_query (#3648, the scanned-through mark) runs on `cur`."""
 
     def run_query(sql: str) -> _Table:
@@ -64,23 +81,25 @@ def _model(cur, incremental: bool, full_run: bool = False) -> str:
     raw = re.sub(r"\A\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
     return jinja2.Environment().from_string(raw).render(
         is_incremental=lambda: incremental,
-        var=lambda name, default=None: full_run if name == "full_run" else default,
+        var=_vars(full_run, batch),
         execute=True,
         run_query=run_query,
+        keyword_scan_batch=_batch_macro(batch),
         **CTX,
     )
 
 
-def _scan_model(incremental: bool = True, full_run: bool = False) -> str:
+def _scan_model(incremental: bool = True, full_run: bool = False, batch: int | None = None) -> str:
     """int_transcript_keyword_scan (#2620) as dbt renders it, writing into pg_temp.int_transcript_keyword_scan."""
     raw = SCAN_SQL.read_text(encoding="utf-8")
     raw = re.sub(r"\A--[^\n]*\n\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
     return jinja2.Environment().from_string(raw).render(
         is_incremental=lambda: incremental,
-        var=lambda name, default=None: full_run if name == "full_run" else default,
+        var=_vars(full_run, batch),
         ref=CTX["ref"],
         run_started_at=RUN,
         this=_ScanThis("pg_temp.int_transcript_keyword_scan"),
+        keyword_scan_batch=_batch_macro(batch),
     )
 
 
@@ -289,6 +308,30 @@ def test_video_with_no_topic_match_is_logged_and_not_scanned_again(seeded_db: st
             assert cur.fetchall() == []  # nothing left to log
             cur.execute(_model(cur, incremental=True))
             assert cur.fetchall() == []  # nothing left to scan: v_off is not re-scanned
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_a_batch_scans_and_logs_the_same_newest_videos_first(seeded_db: str) -> None:
+    """#4582: keyword_scan_batch limits a run to the newest unscanned videos; both models pick the same ones."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            # v_new and v_off are both unscanned and dated 2026-12-01; the tie goes to the lower video_id.
+            cur.execute(_model(cur, incremental=True, batch=1))
+            assert {r[0] for r in cur.fetchall()} == {"v_new"}
+            cur.execute(_scan_model(batch=1))
+            assert {r[0] for r in cur.fetchall()} == {"v_new"}
+            cur.execute(f"INSERT INTO pg_temp.int_transcript_keyword_scan {_scan_model(batch=1)}")
+            # The next batch takes the one left, which matches no topic and is logged all the same.
+            cur.execute(_model(cur, incremental=True, batch=1))
+            assert cur.fetchall() == []
+            cur.execute(_scan_model(batch=1))
+            assert {r[0] for r in cur.fetchall()} == {"v_off"}
     finally:
         conn.close()
 
