@@ -18,6 +18,7 @@ import { ComingUp, LatestNews, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
+import { directionsHref, PublicSafetyBody } from './TownPublicSafety'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -88,6 +89,14 @@ describe('addresses and tabs', () => {
     // #4221: and the Schools tab only when it has public schools on file.
     expect(tabs.map((t) => t.label)).not.toContain('Schools')
     expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
+    // #4225: and the Public Safety tab only when it has a fire, EMS or police station on file.
+    expect(tabs.map((t) => t.label)).not.toContain('Public Safety')
+    expect(townTabs('testville_0100001', { schools: true, publicSafety: true }).map((t) => t.label).slice(1, 5)).toEqual([
+      'Government',
+      'Schools',
+      'Public Safety',
+      'Community',
+    ])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -449,5 +458,45 @@ describe('schools and older recordings (#4221)', () => {
     expect(at('2026-01-20T12:00:00')).toContain('We have 16 recordings for Test School District.')
     expect(html).toContain('/meetings/video/abcdefghijk')
     expect(shortDate('2026-01-13')).toBe('January 13, 2026')
+  })
+})
+
+describe('public safety (#4225)', () => {
+  const station = (n: number, kind: string, extra = {}) => ({
+    station_id: `s${n}`,
+    kind,
+    name: `Station ${n}`,
+    address: `${n} Main St`,
+    city: 'Testville',
+    zip: '35401',
+    lat: 33.2,
+    lon: -87.5,
+    ...extra,
+  })
+  const data = (stations: ReturnType<typeof station>[]) => ({
+    total: stations.length,
+    fire_ems: stations.filter((s) => s.kind === 'fire_ems').length,
+    police: stations.filter((s) => s.kind === 'police').length,
+    stations,
+    attribution: 'USGS National Structures Dataset',
+    source_url: 'https://www.usgs.gov/national-structures-dataset',
+  })
+
+  it('lists fire and EMS stations, then police, with directions and the source', () => {
+    const html = draw(<PublicSafetyBody data={data([station(1, 'fire_ems'), station(2, 'fire_ems'), station(3, 'police')])} place={town} />)
+    expect(html).toContain('2 fire and EMS stations')
+    expect(html).toContain('1 police station')
+    expect(html.indexOf('Station 1')).toBeLessThan(html.indexOf('Station 3'))
+    expect(html).toContain('https://www.google.com/maps/dir/?api=1&amp;destination=33.2,-87.5')
+    expect(html).toContain('National Structures Dataset')
+    expect(html).toContain('call 911')
+  })
+
+  it('says so when a place has none, and leaves out directions with no point or address', () => {
+    expect(draw(<PublicSafetyBody data={data([])} place={town} />)).toContain('no fire, EMS or police stations on file')
+    expect(directionsHref({ lat: null, lon: null, address: null, city: null, zip: null })).toBeNull()
+    expect(directionsHref({ lat: null, lon: null, address: '1 Main St', city: 'Testville', zip: null })).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Testville',
+    )
   })
 })

@@ -7,7 +7,7 @@ export function townPath(jurisdictionId: string, section?: TownSection): string 
   return section ? `${base}/${section}` : base
 }
 
-export type TownSection = 'meetings' | 'government' | 'money' | 'community' | 'events' | 'news' | 'schools'
+export type TownSection = 'meetings' | 'government' | 'money' | 'community' | 'events' | 'news' | 'schools' | 'public-safety'
 
 export interface TownTab {
   key: 'front' | TownSection | 'weekly'
@@ -19,18 +19,26 @@ export interface TownTab {
 
 /**
  * The tabs a town shows. Local News shows only when we hold a story about the town (#4219), Events only when it has
- * upcoming ones (#4223), and Schools only when it has public schools on file (#4221). The site map also names Public Safety and
- * Public Notices: each is added here once we hold records for it, so no tab opens an empty page.
+ * upcoming ones (#4223), Schools only when it has public schools on file (#4221), and Public Safety only when it has a fire,
+ * EMS or police station on file (#4225). The site map also names Public Notices: it is added here once we hold records for
+ * it, so no tab opens an empty page.
  */
 export function townTabs(
   jurisdictionId: string,
-  { weekly = true, events = false, news = false, schools = false }: { weekly?: boolean; events?: boolean; news?: boolean; schools?: boolean } = {},
+  {
+    weekly = true,
+    events = false,
+    news = false,
+    schools = false,
+    publicSafety = false,
+  }: { weekly?: boolean; events?: boolean; news?: boolean; schools?: boolean; publicSafety?: boolean } = {},
 ): TownTab[] {
   const tabs: TownTab[] = [
     { key: 'front', label: 'Front Page', to: townPath(jurisdictionId), end: true },
     { key: 'news', label: 'Local News', to: townPath(jurisdictionId, 'news') },
     { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
     { key: 'schools', label: 'Schools', to: townPath(jurisdictionId, 'schools') },
+    { key: 'public-safety', label: 'Public Safety', to: townPath(jurisdictionId, 'public-safety') },
     { key: 'community', label: 'Community', to: townPath(jurisdictionId, 'community') },
     { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
     { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
@@ -38,7 +46,12 @@ export function townTabs(
     { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
   return tabs.filter(
-    (t) => (t.key !== 'weekly' || weekly) && (t.key !== 'events' || events) && (t.key !== 'news' || news) && (t.key !== 'schools' || schools),
+    (t) =>
+      (t.key !== 'weekly' || weekly) &&
+      (t.key !== 'events' || events) &&
+      (t.key !== 'news' || news) &&
+      (t.key !== 'schools' || schools) &&
+      (t.key !== 'public-safety' || publicSafety),
   )
 }
 

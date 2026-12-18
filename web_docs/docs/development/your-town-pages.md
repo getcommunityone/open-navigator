@@ -70,6 +70,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
 | Schools | The school districts here with their recorded board meetings, then the public schools A to Z | `GET /api/places/{id}/schools` ([Schools data](./public-schools.md)) | The tab isn't drawn when we hold no schools; the address says so |
+| Public Safety | The fire and EMS stations here, then the police stations, each with its address and directions | `GET /api/places/{id}/public-safety` (`public.public_safety_station`, from the USGS National Structures Dataset, #4220) | The tab isn't drawn when we hold no station; the address says so |
 | Events | Shows and community events, soonest first | `GET /api/places/{id}/events` ([Local events](./local-events.md)) | The tab isn't drawn when none are coming up; the address says so |
 | Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Older recordings (`GET /api/places/{id}/recordings`) when none is recent; says so only when the town has no recording at all |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
@@ -147,6 +148,7 @@ event it already sends ([Analytics events](./analytics-events.md)).
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
 | Community | Call a shelter, food pantry or health center, or open its page. No ask for money: the reader may need help now (#4288) |
 | Schools | Open a school's website, call its office, or follow the town |
+| Public Safety | Get directions to a station, or follow the town. The page says to call 911 in an emergency |
 | Events | Open the host's page or the ticket link, or follow the town |
 | Meetings | Follow the town |
 | Where your taxes go | Follow the town, then the $1 a year ask ([Donations](./donations.md)) |
@@ -157,7 +159,12 @@ A tab is added when we hold records for it, so none opens an empty page.
 
 | Tab | Waiting on |
 |---|---|
-| Public Safety, Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
+| Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
+
+Public Safety's source (2026-12-18, #4225) is the USGS National Structures Dataset, public domain, which we already load
+for the map. It holds buildings only: no officer, call or incident, so nothing on the tab is about a person. USGS files fire
+and EMS stations under one code, so the page lists them together. A city or town lists the stations that stand inside it,
+and a county the stations anywhere in it.
 
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
 ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
