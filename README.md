@@ -37,6 +37,7 @@ These organizations already give us software or a nonprofit discount:
 - [Microsoft 365 for Nonprofits](https://www.microsoft.com/en-us/nonprofits/microsoft-365) — Office apps and SharePoint
 - [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
 - [GitHub for Nonprofits](https://github.com/solutions/industry/nonprofits) — code hosting, and free automated checks because our code is public
+- [OpenPublica](https://www.openpublica.com) — free access to its public meeting API
 
 We have asked these organizations for support and are waiting for an answer:
 
