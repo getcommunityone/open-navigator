@@ -21429,6 +21429,11 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /**
+             * Thumbnail Url
+             * @description A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when the meeting has none; the map popup then shows no image box (never a stand-in).
+             */
+            thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
             /** Video Id */

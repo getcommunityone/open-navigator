@@ -332,6 +332,9 @@ class TopicMeeting(HeadlineFields):
     # 'openpublica:<id>' and its video_url is the openpublica.com citation page, so the card plays this recording and
     # still links the citation. None when the video_id is a YouTube id or Open Publica gives no YouTube recording.
     youtube_id: Optional[str] = None
+    # A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when
+    # the meeting has none; the map popup then shows no image box (never a stand-in).
+    thumbnail_url: Optional[str] = None
 
 
 class TopicSaidCounts(BaseModel):
@@ -631,6 +634,28 @@ async def openpublica_recordings(conn: Any, video_ids: List[str]) -> dict[str, s
         logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica recordings", e)
         return {}
     return {str(r["video_id"]): str(r["youtube_id"]) for r in rows if _YOUTUBE_ID.fullmatch(str(r["youtube_id"]))}
+
+
+_OPENPUBLICA_THUMBNAIL_SQL = """
+    SELECT 'openpublica:' || o.meeting_id AS video_id, o.thumbnail_url
+    FROM meeting_openpublica o
+    WHERE o.meeting_id = ANY($1::text[]) AND o.video_id IS NULL AND o.thumbnail_url IS NOT NULL
+"""
+
+
+async def openpublica_thumbnails(conn: Any, video_ids: List[str]) -> dict[str, str]:
+    """video_id ('openpublica:<id>') -> the https thumbnail of an Open Publica meeting whose recording is not on YouTube
+    (#3500). {} when none has one, or without meeting_openpublica. YouTube recordings are not listed: the page builds
+    their still from the id."""
+    ids = list(dict.fromkeys(v[len(_OPENPUBLICA_PREFIX):] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)))
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(_OPENPUBLICA_THUMBNAIL_SQL, ids)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica thumbnails", e)
+        return {}
+    return {str(r["video_id"]): str(r["thumbnail_url"]) for r in rows if str(r["thumbnail_url"]).startswith("https://")}
 
 
 def with_recordings(items: List[TopicMeeting], recordings: dict[str, str]) -> List[TopicMeeting]:
@@ -2283,6 +2308,7 @@ async def topic_states(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
                 )
                 recordings = await openpublica_recordings(conn, [r["video_id"] for r in newest])
+                thumbnails = await openpublica_thumbnails(conn, [r["video_id"] for r in newest])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic states failed")
             span.record_exception(exc)
@@ -2314,6 +2340,7 @@ async def topic_states(
                     n_keyword_hits=r["n_keyword_hits"] or 0,
                     start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
                     youtube_id=recordings.get(r["video_id"]),
+                    thumbnail_url=thumbnails.get(r["video_id"]),
                     speaker_display_name=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[0],
                     speaker_role=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[1],
                     public_stance=r["public_stance"],
