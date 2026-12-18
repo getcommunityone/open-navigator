@@ -6,8 +6,11 @@ import './MeetingActions.css'
 
 /** CommunityOne's own donation form on Zeffy (owner, 2026-12-16, #4224). It opens with $1 filled in. */
 export const ZEFFY_FORM_URL = 'https://www.zeffy.com/en-US/donation-form/your-town-is-deciding-are-you-in-the-room'
-/** Our PayPal donate button, for readers who prefer PayPal (owner, 2026-12-16). Its page decides the amount and how often. */
-export const PAYPAL_DONATE_URL = 'https://www.paypal.com/donate/?hosted_button_id=SJBY679XXC7EW'
+/**
+ * CommunityOne's PayPal Giving Fund page, for readers who prefer PayPal (owner, 2026-12-18, #4622). The gift goes to PayPal
+ * Giving Fund, which passes it to us; our PayPal webhook doesn't see it. Its page decides the amount and how often.
+ */
+export const PAYPAL_DONATE_URL = 'https://www.paypal.com/us/fundraiser/charity/5964215'
 
 const SEEN_KEY = 'give_ask_seen'
 /** Until when this device isn't asked again, in milliseconds (#4288). */
