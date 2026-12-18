@@ -29,19 +29,39 @@ other source did. In a sample of 284 of them, 22% of the uses of "public hearing
 ## Rewriting rows built before the fix
 
 `events_text_search` and `event_documents` are incremental, so old rows keep their stamps until they are read again. This is
-off by default. `strip_timestamps_batch` rewrites up to N rows per run:
+off by default. Prefer the package CLI, which counts remaining rows, runs **one** bounded batch, times it, and prints the
+big-jobs arithmetic (AGENTS.md) before anyone loops overnight:
 
 ```bash
-dbt run -s events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
+# Remaining counts only (safe; no writes)
+python -m ingestion.youtube.strip_caption_stamps
+
+# One timed batch (default 200). Prints days left at that rate; exits 2 if the rest would take >3 days.
+python -m ingestion.youtube.strip_caption_stamps --apply --batch 200 --speaker-intros
+
+# Plan without running dbt (assumed seconds per batch)
+python -m ingestion.youtube.strip_caption_stamps --assume-seconds 120 --batch 2000
 ```
+
+Or call dbt directly:
+
+```bash
+./scripts/dbt.sh run -s events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
+```
+
+**Measure, then multiply.** On 2026-12-17 the warehouse held 72,387 stamped LocalView transcripts. Time a small batch
+first (for example 50–200). If `remaining ÷ batch × seconds_per_batch` is more than three days, do not start a loop —
+cut the batch list, raise the batch only after timing holds, or report the sum. The CLI refuses `--apply` with
+`--assume-seconds` over that limit unless `--force`, and warns the same way after a timed batch.
 
 **Redo the speaker introductions for the same videos in the same sitting.** `bronze_meeting_speaker_intro` and
 `bronze_meeting_official_mention` store a character position in the text, and `meeting_passage_speaker` uses it to say who is
-speaking. Cleaning the text moves every position, so an old position could put a quote under the wrong speaker. Run
-`python -m ingestion.youtube.speaker_intros` for the rewritten videos before rebuilding `meeting_passage_speaker`. It follows
-the text `event_documents` serves at that moment, stamps or not, so running it before a row is rewritten is safe too.
+speaking. Cleaning the text moves every position, so an old position could put a quote under the wrong speaker. Pass
+`--speaker-intros` on the CLI (or run `python -m ingestion.youtube.speaker_intros --video-id …` for the rewritten
+videos) before rebuilding `meeting_passage_speaker`. The extractor follows the text `event_documents` serves at that
+moment, stamps or not, so running it before a row is rewritten is safe too.
 
-`assert_event_documents_no_inline_timestamps` reports how many are left.
+`assert_event_documents_no_inline_timestamps` reports how many are left (warn until the count is 0).
 
 ## What changes for readers
 
