@@ -3,7 +3,7 @@
 Every endpoint that returns verbatim meeting text (transcript excerpts, public-comment quotes, search snippets,
 decision statements, agenda passages) passes its response through ``redact_response`` before returning it. The
 rewrite itself is ``core_lib.privacy.NameRedactor``: a probable private person's full name becomes "First L.", a
-home address after "I live at" / "of <number> <street>" becomes "[address]", and ``<mark>`` highlighting survives.
+home address after "I live at" / "of <number> <street>" becomes "(address removed)" (a business's is kept, #4420), and ``<mark>`` highlighting survives.
 
 Officials keep their names. They are loaded once an hour from the served tables: ``person_government`` (local
 officials keyed by their government, state-level officials keyed by state) and ``body_membership`` (members of a
