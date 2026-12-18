@@ -286,7 +286,7 @@ export default function MeetingCardList({
         <>
           <div className={`space-y-3 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
             {meetings.map((m) => (
-              <MeetingRow key={m.meeting_id ?? m.openpublica_meeting_id ?? `video-${m.video_id}`} meeting={m} />
+              <MeetingRow key={m.meeting_id ?? m.openpublica_meeting_id ?? m.platform_meeting_id ?? `video-${m.video_id}`} meeting={m} />
             ))}
           </div>
 

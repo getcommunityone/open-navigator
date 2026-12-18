@@ -473,6 +473,10 @@ LAKEBASE_SERVING = frozenset(
         "meeting_headline",
         "meeting_openpublica",
         "meeting_video_jurisdiction",
+        # a place's own meeting list (#4605): transcribed meetings from 2025 on, and meetings read from meeting
+        # platforms (agenda / minutes / video links): about 39k rows (11 MB) and 335k rows (160 MB) on 2026-12-18
+        "place_transcribed_meeting",
+        "place_platform_meeting",
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
@@ -522,6 +526,7 @@ LAKEBASE_SERVING = frozenset(
         # Our Town Weekly: the editions and their items (#3576)
         "weekly_edition",  # ~61 MB
         "weekly_edition_item",  # ~1.1 GB, the largest table served
+        "weekly_edition_live_item",  # the week in progress, so far (#4584): one week of lines, a few MB
         # bills, ballot measures and local laws in one list, local laws with their actions, and areas a local law covers
         "legislative_item",  # ~607 MB
         "local_legislation",

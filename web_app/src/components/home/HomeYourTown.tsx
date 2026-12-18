@@ -24,8 +24,8 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
   })
   const id = place.data?.jurisdiction_id
   const list = useQuery({
-    queryKey: ['editions', 'list', id],
-    queryFn: () => fetchEditionList({ jurisdictionId: id }),
+    queryKey: ['editions', 'list', id, 'live'],
+    queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }),
     enabled: Boolean(id),
   })
   const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])

@@ -118,6 +118,30 @@ _WINDOW_DAYS: Dict[str, Optional[int]] = {
 # the WHERE clause and the count stay in sync.
 _COMING_BACK_RE = "(table|defer|postpon|continu|schedul)"
 
+
+def contested_where(alias: str = "") -> str:
+    """
+    SQL predicate for a disputed decision (#4567, #4618).
+
+    A disputed decision is from the past two years (``occurred_at >= current_date - 730``)
+    with a split vote (yes and no both recorded), or, with no vote on record, at least two
+    differing views raised. A 5-0 vote (or 4-0 with an abstention) is never listed or
+    counted as disputed.
+
+    PUBLIC so decision_browse.py and lenses.py share one rule. ``alias`` is the table name
+    or alias the outer query references ``item_interestingness`` by (e.g. ``"ii"``), or
+    ``""`` when unqualified.
+    """
+    p = f"{alias}." if alias else ""
+    return (
+        f"{p}occurred_at >= current_date - 730 AND ("
+        f"(COALESCE({p}total_votes, 0) > 0 AND COALESCE({p}votes_yes, 0) > 0 AND COALESCE({p}votes_no, 0) > 0) "
+        f"OR (COALESCE({p}total_votes, 0) = 0 AND {p}competing_views_count >= 2))"
+    )
+
+
+_CONTESTED_WHERE = contested_where()
+
 # Columns every lens query selects (superset needed to build any card/stat).
 _CARD_COLS = """
     event_decision_id,
@@ -483,7 +507,7 @@ def _build_gap_flag_card(row: Any) -> Optional[LensCard]:
 # this list.
 _LENS_QUERY_DEFS = [
     ("contested", "Disputed decisions",
-     "conflict > 0",
+     _CONTESTED_WHERE,
      "conflict DESC, interestingness_score DESC"),
     ("money", "Government spending",
      "(money > 0 OR net_dollar_impact > 0)",
@@ -733,7 +757,7 @@ async def get_lenses(
                     # cleanly even when no filters are set.
                     activity_sql = f"""
                         SELECT
-                            COUNT(*) FILTER (WHERE conflict > 0) AS contested_count,
+                            COUNT(*) FILTER (WHERE {_CONTESTED_WHERE}) AS contested_count,
                             COALESCE(
                                 SUM(net_dollar_impact) FILTER (WHERE money > 0), 0
                             ) AS tracked_spending,

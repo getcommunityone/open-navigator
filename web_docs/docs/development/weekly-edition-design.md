@@ -276,6 +276,25 @@ preferring city, then town, then school district, then county; no match answers 
 reason "no place matches this state and city". A quiet week's edition also names `last_meeting_week_start`, the most
 recent earlier week with a meeting.
 
+### This week so far (#4584, owner 2026-12-18)
+
+The owner: "newsletters go out weekly but the website should be current". An edition is published only after its week
+ends, so on its own the town page always led with last week. The website now also shows the week in progress:
+
+- `weekly_edition_live_item` (dbt mart, `table`, rebuilt every run) holds the lines of the week after the last
+  published one, normally this week, for every place with editions. It uses the same records
+  (`int_weekly_edition__source`) and rules as `weekly_edition_item`: decisions (up to 10 per government), meetings, the
+  10 most-discussed topics and next week's agenda items. It has no `analysed_since` section. Grain: one row per
+  (jurisdiction_id, week_start, section, source_id); PK `weekly_edition_live_item_id`; `built_at` says when.
+- `GET /api/editions?include_live=true` lists that week first, with `is_live: true`. Its counts are of the lines listed,
+  and `published_at` is when the table was built. Without the parameter the list is unchanged, so the weekly email
+  (Project 2) still reads only published editions: the newsletter stays weekly and never changes after it's sent.
+- `GET /api/editions/{id}/{week_start}` answers the live week from the live table when no published edition exists.
+- The town page and the home page's Your town ask for it. Top stories leads with this week when it has a meeting,
+  reading "this week so far"; a place with nothing yet this week leads with last week, as before.
+
+How current "so far" is depends on the nightly rebuild (#4582), which must run for the live week to move.
+
 ## Pages
 
 - `/this-week/<jurisdiction_id>` shows the latest edition.
@@ -289,8 +308,11 @@ recent earlier week with a meeting.
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
 `/this-week/<jurisdiction_id>`. The edition is the Our Town Weekly tab of the place's pages ([Your town pages](./your-town-pages.md)); the picker
-link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
-government's name.
+link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. Picking another town in the header on
+`/this-week/<jurisdiction_id>`, `/this-week/<jurisdiction_id>/<week_start>` or `/this-week/<jurisdiction_id>/archive`
+routes through `/your-town?state=&city=&tab=weekly` (`townPickPath` in `web_app/src/utils/townPaths.ts`, #4619), which
+redirects to the picked town's latest edition (`/this-week/<new_id>`) so the edition and the header both move to the new
+town. A county roll-up groups its lines under each government's name.
 
 ### Place paper (launch, #3555, 2026-12-14)
 

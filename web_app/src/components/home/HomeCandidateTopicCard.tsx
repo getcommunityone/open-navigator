@@ -51,7 +51,11 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const subject = topic.name.toLowerCase()
   const [openPlace, setOpenPlace] = useState(false)
   const [sp, setSp] = useSearchParams()
+  // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? stateCode ?? null
   // #2960: the counts alone first (about 0.1 s) so the map draws; the hover quotes follow in their own request.
+  // #3479: per-state quotes feed only the national map's hover cards; skip downloading them while drilled into a state.
   const stateCounts = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 0],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 0 }),
@@ -61,6 +65,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const states = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 3],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 3 }),
+    enabled: !mapState,
     staleTime: 5 * 60_000,
     ...HOME_CARD_QUERY,
   })
@@ -105,9 +110,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       : ''
   const href = topicDestination(topic, stateCode, city)
   const where = (code: string) => `/browse-topics?${new URLSearchParams({ topic_id: String(topic.topic_id), state: code }).toString()}`
-  // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
-  const mapDrill = useMapDrill()
-  const mapState = mapDrill.state ?? stateCode ?? null
   // #3077: the checked Claude meeting reads, never Jev's (#3044); a topic Pass 2 asks no questions about shades by meetings.
   const reads = useQuestionReads({ topic: String(topic.topic_id), subject, mapState, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
@@ -159,10 +161,17 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         </>}
         map={
       <div className="home-story-map">
-        {stateCounts.isError && states.isError ? (
+        {stateCounts.isError && (Boolean(mapState) || states.isError) ? (
           <p className="text-sm text-stone-500">
             The map could not be loaded right now.{' '}
-            <button type="button" className="underline font-semibold" onClick={() => void states.refetch()}>
+            <button
+              type="button"
+              className="underline font-semibold"
+              onClick={() => {
+                void stateCounts.refetch()
+                if (!mapState) void states.refetch()
+              }}
+            >
               Try again
             </button>
           </p>

@@ -34,6 +34,12 @@ VERDICT_RE = re.compile(
     r"^verdict:\s*(approve|approve-with-nits|request-changes)\s*$",
     re.IGNORECASE | re.MULTILINE,
 )
+PARTS_LOWER = {p.casefold() for p in PARTS}
+SECTION_HEAD = re.compile(
+    r"^\s*#+\s*([A-Za-z][^\n]*?)\s*$"
+    r"|^[ \t]*\*\*\s*([A-Za-z][^*\n]*?)\s*:?\s*\*\*",
+    re.MULTILINE,
+)
 
 
 def linked_issue_numbers(body: str) -> list[int]:
@@ -43,11 +49,16 @@ def linked_issue_numbers(body: str) -> list[int]:
 
 def missing_parts(issue_body: str) -> list[str]:
     """The four parts an issue body lacks. A part counts when it is a heading (## Problem) or a bold label
-    (**Problem:**) with some text under it, outside HTML comments and code fences, so a template left unfilled (its
-    guidance sits in comments) lacks all four."""
+    (**Problem:**) matching one of PARTS with some text under it, outside HTML comments and code fences, so a
+    template left unfilled (its guidance sits in comments) lacks all four. Arbitrary bold lead-in lines such as
+    ``**dbt `foo`**`` under a section heading do not end the section (#4647)."""
     text = FENCE.sub("", COMMENT.sub("", issue_body or ""))
-    starts = [(m.start(), m.end(), m.group(1) or m.group(2)) for m in re.finditer(
-        r"^\s*#+\s*([A-Za-z][^\n]*?)\s*$|^[ \t]*\*\*\s*([A-Za-z][^*\n]*?)\s*:?\s*\*\*", text, re.MULTILINE)]
+    starts = []
+    for m in SECTION_HEAD.finditer(text):
+        heading, bold = m.group(1), m.group(2)
+        if bold is not None and bold.strip().rstrip(":").strip().casefold() not in PARTS_LOWER:
+            continue
+        starts.append((m.start(), m.end(), heading if heading is not None else bold))
     out = []
     for part in PARTS:
         found = False

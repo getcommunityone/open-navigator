@@ -37,6 +37,16 @@ export interface MeetingCard extends HeadlineFields {
   source?: string | null
   openpublica_meeting_id?: string | null
   openpublica_url?: string | null
+  /** A meeting read from a meeting platform (source 'platform', #4605): never transcribed or analyzed here.
+   *  record_label says what it links to ("Agenda and minutes"); the card opens source_url, the meeting's page on
+   *  the government's platform (platform_label names it). */
+  platform_meeting_id?: string | null
+  platform?: string | null
+  platform_label?: string | null
+  record_label?: string | null
+  source_url?: string | null
+  agenda_url?: string | null
+  minutes_url?: string | null
 }
 
 export interface MeetingListParams {

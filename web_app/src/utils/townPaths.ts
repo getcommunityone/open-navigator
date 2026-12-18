@@ -26,19 +26,21 @@ export function asTownSection(value: string | null | undefined): TownSection | u
 }
 
 /**
- * Where a town picked in the header goes from `pathname` (#4561). On a town page (`/jurisdiction/<id>` or one of its
- * tabs) the pick opens the picked town, on the same tab, through `/your-town`, which finds the town's page. Anywhere else
- * it returns null and the pick sets `?state=&city=` in place.
+ * Where a town picked in the header goes from `pathname` (#4561, #4619). On a town page (`/jurisdiction/<id>` or one of its
+ * tabs) or a weekly edition (`/this-week/<id>` or `/this-week/<id>/<week>`), the pick opens the picked town, on the same
+ * tab (or its latest weekly edition), through `/your-town`, which finds the town's page. Anywhere else it returns null and
+ * the pick sets `?state=&city=` in place.
  */
 export function townPickPath(pathname: string, loc: { state?: string | null; city?: string | null }): string | null {
-  const match = /^\/jurisdiction\/[^/]+(?:\/([^/]+))?\/?$/.exec(pathname)
-  if (!match) return null
+  const townMatch = /^\/jurisdiction\/[^/]+(?:\/([^/]+))?\/?$/.exec(pathname)
+  const weekMatch = townMatch ? null : /^\/this-week\/[^/]+(?:\/[^/]+)?\/?$/.exec(pathname)
+  if (!townMatch && !weekMatch) return null
   const q = new URLSearchParams()
   const state = (loc.state ?? '').trim().toUpperCase()
   const city = (loc.city ?? '').trim()
   if (state) q.set('state', state)
   if (state && city) q.set('city', city)
-  const tab = asTownSection(match[1])
+  const tab = weekMatch ? 'weekly' : asTownSection(townMatch?.[1])
   if (tab) q.set('tab', tab)
   const qs = q.toString()
   return `/your-town${qs ? `?${qs}` : ''}`

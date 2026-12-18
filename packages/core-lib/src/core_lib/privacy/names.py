@@ -246,30 +246,88 @@ _CAP_RUN_END = re.compile(r"(?:\b[A-Z][A-Za-z'’\-]*\s+){0,4}\b[A-Z][A-Za-z'’
 _HELD_AT = re.compile(r"\b(?:is|are|will\s+be)\s+held\s+at\s+$", re.IGNORECASE)
 
 
-def _cap_run_before(plain: str, pos: int) -> str | None:
-    """The run of capitalised words ending just before ``pos`` (a comma between is skipped), or None."""
-    tail = plain[max(0, pos - 160):pos].rstrip()
+def _cap_run_before_span(plain: str, pos: int) -> tuple[str, int] | None:
+    """The run of capitalised words ending just before ``pos`` (a comma between is skipped) and its start index."""
+    base = max(0, pos - 160)
+    tail = plain[base:pos].rstrip()
     if tail.endswith(","):
         tail = tail[:-1].rstrip()
     m = _CAP_RUN_END.search(tail)
-    return m.group(0) if m else None
+    return (m.group(0), base + m.start()) if m else None
+
+
+def _cap_run_before(plain: str, pos: int) -> str | None:
+    """The run of capitalised words ending just before ``pos`` (a comma between is skipped), or None."""
+    hit = _cap_run_before_span(plain, pos)
+    return hit[0] if hit else None
 
 
 def _is_place_name(run: str) -> bool:
     return bool(_BUSINESS_WORDS.search(run) or _MEETING_PLACE_WORDS.search(run))
 
 
-def _named_place_before(plain: str, pos: int) -> bool:
+# Single-word business/place nouns that are also surnames (#4616). A "First Last" (or "First M. Last" / "Mr. Last")
+# ending in one of these counts as a speaker rather than a business, unless a place prefix ("St.", "Mt.", "Ft."),
+# an article ("the", "a"), or a place-modifier first word ("Power", "Baptist", "Grace") marks it as a place.
+_BUSINESS_SURNAMES = frozenset(
+    {"church", "plant", "bank", "store", "shop", "grill", "cafe", "bar", "tavern", "plaza"}
+)
+# Words in the aggregate given-names list (outside AMBIGUOUS_GIVEN) that mark a place before a business noun
+# ("Power Plant", "Baptist Church", "Grace Church", "Ford Plant") rather than a person's first name.
+_PLACE_MODIFIER_GIVEN = frozenset(
+    {"baptist", "bethany", "chapel", "ford", "grace", "jesus", "lake", "power", "realty", "temple", "utilities"}
+)
+_PLACE_PREFIX = re.compile(r"\b(?:st|mt|ft|ste|saint|mount|fort)\.?\s+$", re.IGNORECASE)
+_ARTICLE_PREFIX = re.compile(r"\b(?:the|a|an|this|that)\s+$", re.IGNORECASE)
+_COURTESY_PREFIX = re.compile(r"\b(?:" + "|".join(COURTESY_TITLES) + r")\.?\s+$", re.IGNORECASE)
+_MIDDLE_INITIAL_PREFIX = re.compile(r"\b([A-Z][a-z'’\-]+)\s+[A-Z]\.\s+$")
+
+
+def _person_with_place_surname(plain: str, run: str, run_start: int, given: frozenset[str]) -> bool:
+    """True when ``run`` is a person's name whose surname happens to be a business/place word (#4616)."""
+    if _MEETING_PLACE_WORDS.search(run):
+        return False
+    words = run.split()
+    if _norm(words[-1]) not in _BUSINESS_SURNAMES:
+        return False
+    prefix = plain[max(0, run_start - 40):run_start]
+    if len(words) == 1:
+        if _COURTESY_PREFIX.search(prefix):
+            return True
+        m = _MIDDLE_INITIAL_PREFIX.search(prefix)
+        if m:
+            first = _norm(m.group(1))
+            return first in given and first not in AMBIGUOUS_GIVEN | _PLACE_MODIFIER_GIVEN | STOPWORDS | ROLE_WORDS
+        return False
+    if len(words) == 2:
+        if "'" in words[0] or "’" in words[0]:
+            return False  # possessive ("Joe's Grill", "Mary's Cafe")
+        if _PLACE_PREFIX.search(prefix) or _ARTICLE_PREFIX.search(prefix):
+            return False
+        first = _norm(words[0])
+        if first in AMBIGUOUS_GIVEN or first in STOPWORDS or first in ROLE_WORDS or first in _PLACE_MODIFIER_GIVEN:
+            return False
+        return first in given
+    return False
+
+
+def _named_place_before(plain: str, pos: int, given: frozenset[str] = frozenset()) -> bool:
     """True when the run of capitalised words ending just before ``pos`` names a business or public place."""
-    run = _cap_run_before(plain, pos)
-    return bool(run and _is_place_name(run))
+    hit = _cap_run_before_span(plain, pos)
+    if not hit:
+        return False
+    run, run_start = hit
+    return _is_place_name(run) and not _person_with_place_surname(plain, run, run_start, given)
 
 
-def _name_before(plain: str, pos: int) -> bool:
+def _name_before(plain: str, pos: int, given: frozenset[str] = frozenset()) -> bool:
     """True when capitalised words that name no business or public place end just before ``pos``: a speaker's name
     ("Jane Doe at 12 Oak Avenue", "Mike Smith 45 Elm Street"), whose address never stays."""
-    run = _cap_run_before(plain, pos)
-    return bool(run and not _is_place_name(run))
+    hit = _cap_run_before_span(plain, pos)
+    if not hit:
+        return False
+    run, run_start = hit
+    return not _is_place_name(run) or _person_with_place_surname(plain, run, run_start, given)
 
 
 # The chair's sign-up sheet: "Mike Smith, 96 Maple Street".
@@ -421,12 +479,12 @@ class NameRedactor:
                 named_place = False
                 if rx is _ADDR_BARE or prep in ("at", "on"):
                     cue = m.start(1) if prep else m.start(2)
-                    named_place = _named_place_before(plain, cue)
-                    maybe_business = not _name_before(plain, cue)
+                    named_place = _named_place_before(plain, cue, self.given)
+                    maybe_business = not _name_before(plain, cue, self.given)
                 elif rx is _ADDR_AFTER_NAME:
-                    maybe_business = named_place = _named_place_before(plain, m.start(2))
+                    maybe_business = named_place = _named_place_before(plain, m.start(2), self.given)
                 elif prep in ("of", "from"):
-                    maybe_business = named_place = _named_place_before(plain, m.start(1))
+                    maybe_business = named_place = _named_place_before(plain, m.start(1), self.given)
                 else:
                     maybe_business = False
                 notice = maybe_business and bool(_HELD_AT.search(plain[max(0, m.start(2) - 40):m.start(2)]))

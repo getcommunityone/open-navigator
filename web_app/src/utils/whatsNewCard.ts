@@ -14,13 +14,42 @@ import { AI_SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 // matched a curated topic or question — quotes that verbatim <mark>ed passage.
 export const NOT_ANALYZED = 'Not read yet'
 
+/** A meeting read from a meeting platform (#4605): agenda, minutes or video on the government's own platform. */
+export function isPlatformMeeting(m: MeetingCard): boolean {
+  return m.source === 'platform'
+}
+
+/** Where a platform meeting's records are, in plain words: "Posted on the government's Legistar page". */
+export function platformSourceNote(m: MeetingCard): string | undefined {
+  if (m.platform === 'own_website') return "Posted on the government's own website"
+  return m.platform_label ? `Posted on the government's ${m.platform_label} page` : undefined
+}
+
 export function meetingHref(m: MeetingCard): string | undefined {
+  // #4605: a platform meeting has no page of ours; it opens the meeting's page on the government's platform.
+  if (isPlatformMeeting(m)) return m.source_url || undefined
   // #3069: always our own meeting page (video on top, summary below), never an off-site recording.
   return meetingPageHref({ meetingId: m.analyzed !== false ? m.meeting_id : null, videoId: m.video_id, url: m.video_url }) ?? undefined
 }
 
 export function meetingToCard(m: MeetingCard): ApiCard {
   const analyzed = m.analyzed !== false
+  if (isPlatformMeeting(m)) {
+    // #4605: labelled by the records it links to, never as transcribed or analyzed; no counts exist.
+    const label = m.record_label || 'Meeting records'
+    return {
+      headline: m.title || label,
+      stats: [],
+      jurisdiction: m.city || m.jurisdiction || '',
+      date: m.date || undefined,
+      url: meetingHref(m),
+      state_code: m.state_code || undefined,
+      state: m.state || undefined,
+      video_id: null,
+      description: platformSourceNote(m),
+      status: label,
+    }
+  }
   const stats: ApiCard['stats'] = []
   if (analyzed && m.decision_count > 0)
     stats.push({ value: String(m.decision_count), label: m.decision_count === 1 ? 'Decision' : 'Decisions' })

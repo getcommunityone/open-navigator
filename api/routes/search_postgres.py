@@ -2054,11 +2054,11 @@ async def search_events_pg(
         q_like_idx = q_fts_idx = q_word_idx = None
         if has_query:
             params.append(like_pattern(q))
-            q_like_idx = len(params)   # %q% for ILIKE (both legs)
+            q_like_idx = len(params)   # %q% for transcript title ILIKE (ed leg)
             params.append(q)
             q_fts_idx = len(params)    # raw q for plainto_tsquery (both legs)
             params.append(word_pattern(q))
-            q_word_idx = len(params)   # the whole query as whole words, for relevance (#4634)
+            q_word_idx = len(params)   # the whole query as whole words, for analyzed leg and relevance (#4634, #4638)
 
         state_idx = None
         if state:
@@ -2106,8 +2106,8 @@ async def search_events_pg(
             # event_decision linked by c1_event_id, using the SAME English-FTS
             # predicate as search_decisions_pg / count_decisions.
             em_where.append(
-                f"(em.body_name ILIKE ${q_like_idx} OR em.jurisdiction_name ILIKE ${q_like_idx} "
-                f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
+                f"(em.body_name ~* ${q_word_idx} OR em.jurisdiction_name ~* ${q_word_idx} "
+                f"OR em.meeting_summary ~* ${q_word_idx} OR em.city ~* ${q_word_idx} "
                 f"OR EXISTS (SELECT 1 FROM event_decision d "
                 f"WHERE d.c1_event_id = em.c1_event_id "
                 f"AND d.search_tsv @@ {text_tsquery(q, q_fts_idx)}))"

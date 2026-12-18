@@ -39,6 +39,7 @@ from api.meeting_type import meeting_type_available, meeting_type_subquery
 from api.routes.lenses import (
     LensCard,
     build_card,
+    contested_where,
     speaker_ids_subquery,
     stats_contested,
     video_id_subquery,
@@ -102,14 +103,9 @@ _DECISION_TEXT_EXPR = (
 _HL_OPTS = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
 
 
-# "Disputed" is a rule, not only an order (#4567): a decision from the past two years with a split vote (yes and no
-# both recorded), or, with no vote on record, at least two differing views raised. A 5-0 vote is never listed as
-# disputed. Applied to both the count and the list query so the total and the cards agree.
-_CONTESTED_WHERE = (
-    "ii.occurred_at >= current_date - 730 AND ("
-    "(COALESCE(ii.total_votes, 0) > 0 AND COALESCE(ii.votes_yes, 0) > 0 AND COALESCE(ii.votes_no, 0) > 0) "
-    "OR (COALESCE(ii.total_votes, 0) = 0 AND ii.competing_views_count >= 2))"
-)
+# "Disputed" is a rule, not only an order (#4567, #4618): shared with the Disputed decisions lens and
+# contested_count in lenses.py so the total, the lens count and the cards agree.
+_CONTESTED_WHERE = contested_where("ii")
 
 _ORDER_BY = {
     # Closest split vote first, then the most views raised, then the newest.

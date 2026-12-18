@@ -19,6 +19,7 @@ const NOT_SEARCH_TYPES = new Set(['legislation'])
 
 export interface TabCountsResponse {
   type_totals?: Record<string, number | undefined>
+  unserved_types?: string[]
   total_results?: number
   [key: string]: unknown
 }
@@ -29,8 +30,9 @@ export type SearchGet = (params: Record<string, unknown>) => Promise<TabCountsRe
  * Fetch the tab bar's counts with as few queries as the API allows.
  *
  * `baseParams` are the shared search params (query and filters). The first call is `counts_only`; a second call,
- * only for the selected types the first left out, uses the old `limit=1` form. Every number is a real total from
- * the API; a type neither call could total stays out of `type_totals` (its tab shows "—", #4162), never a made-up zero.
+ * only for the selected types the first left out (and not unserved), uses the old `limit=1` form. Every number is a
+ * real total from the API; a type neither call could total stays out of `type_totals` (its tab shows "—", #4162),
+ * never a made-up zero.
  */
 export async function fetchTabCounts(
   get: SearchGet,
@@ -43,7 +45,8 @@ export async function fetchTabCounts(
   if (types.length === 0) return { type_totals: {}, total_results: 0 }
   const first = await get({ ...baseParams, ...extraParams, types: types.join(','), limit: 1, page: 1, counts_only: 'true' })
   const totals: Record<string, number | undefined> = { ...(first.type_totals ?? {}) }
-  const missing = types.filter((t) => typeof totals[t] !== 'number')
+  const unserved = new Set(Array.isArray(first.unserved_types) ? first.unserved_types : [])
+  const missing = types.filter((t) => typeof totals[t] !== 'number' && !unserved.has(t))
   if (missing.length > 0) {
     try {
       const second = await get({ ...baseParams, types: missing.join(','), limit: 1, page: 1 })
