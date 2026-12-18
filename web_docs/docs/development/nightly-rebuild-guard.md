@@ -99,6 +99,13 @@ dated 2026-12-08, while `bronze.bronze_event_youtube` held 6,264 videos publishe
 meetings). New meetings and decisions reach these tables only when someone rebuilds them by hand. What to do about it
 is [#4523](https://github.com/getcommunityone/open-navigator/issues/4523).
 
+**`platform_meeting` is rebuilt every night (#4589, 2026-12-18).** It was protected too, and was last built on 12-12
+with 38,889 meetings while the platform readers had saved 388,534, so newly read meetings and their upcoming dates
+didn't reach the site. Its one input, `bronze_platform_meeting`, only grows, so it is released from the tag and listed in
+`nightly_safe` by name; the row-count guard (`compare --max-shrink 0.10`) still stops a build that shrinks it. A table
+swap removes the foreign keys `meeting_body` and `topic_upcoming` hold on it (both protected, so not rebuilt that
+night); its post-hook `restore_inbound_foreign_keys` puts them back after the swap.
+
 The other 45 models in the gap are their protected inputs (the `*_from_ai` bronze models, `event_*`, `jurisdictions`,
 `item_interestingness`, the LocalView and YouTube attribution models and others):
 

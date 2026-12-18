@@ -277,6 +277,10 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
    data-source refresh in #1623), that bronze table becomes complete again and only then is its gold model rebuilt.
 4. Parcel `owner_name` stays unrestored (AGENTS.md privacy rules).
 
+**2026-12-18 (#4589):** `platform_meeting` is released from protection and rebuilt every night. Its one input,
+`bronze_platform_meeting`, is written by the platform readers and only grows: it held 388,534 rows against gold's 38,889
+that day. The list below is kept as written.
+
 **2026-12-16 (#237):** `ordinances`, `ordinance_amendments`, `stg_ordinances` and `stg_ordinance_amendments` were later removed from the project (`local_legislation` replaced them). The list below is kept as written.
 
 <details>
