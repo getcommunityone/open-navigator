@@ -31,7 +31,7 @@ def test_the_chair_calling_a_resident_with_their_address():
 
 def test_the_sign_up_sheet_form():
     assert red("Mike Dunleavy, 96 Maple Street. Uh, I am here about the noise") == (
-        f"Mike D., {ADDRESS_MASK} Uh, I am here about the noise"
+        f"Mike D., {ADDRESS_MASK}. Uh, I am here about the noise"
     )
 
 
@@ -275,3 +275,22 @@ def test_speaker_address_is_removed_even_beside_a_public_place():
 
 def test_address_with_no_context_stays_removed():
     assert ADDRESS_MASK in redact_person_names("The item is 412 N. Oak Street.")
+
+
+# #4621: the mask ends at the street address. Words and punctuation after it stay in the quote.
+def test_address_mask_keeps_the_words_after_the_street():
+    assert redact_person_names("Mike Smith of 45 Elm Street said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK} said the road floods."
+    )
+    assert redact_person_names("Mike Smith of 45 Elm Street. He said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK}. He said the road floods."
+    )
+    assert redact_person_names("I live at 412 Elm and the bills doubled.") == (
+        f"I live at {ADDRESS_MASK} and the bills doubled."
+    )
+    assert redact_person_names("Mike Smith of 45 Elm Street, said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK}, said the road floods."
+    )
+    assert redact_person_names("Mike Smith of 1200 Oak Ridge Drive said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK} said the road floods."
+    )

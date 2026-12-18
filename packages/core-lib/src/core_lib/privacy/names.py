@@ -156,7 +156,13 @@ STREET_SUFFIX = (
 # #2607: captions split a house number ("160. 60 Brierfield Avenue", "1 20 Oak St"), so a second short group of digits after
 # a period, comma or space still belongs to the number.
 _HOUSE_NUM = r"\d{1,6}(?:[.,]?\s\d{1,5})?[A-Za-z]?"
-_NUM_ADDR = rf"{_HOUSE_NUM}(?:\s+[A-Za-z0-9.'’\-]+){{0,4}}\s+{STREET_SUFFIX}\b\.?"
+# A name word may itself be a suffix ("Oak Ridge Drive") only when another suffix follows it. Otherwise the first
+# suffix ends the address, so "45 Elm Street said the road floods" stops at Street (#4621). The match leaves a
+# following full stop in the quote.
+_STREET_NAME_WORD = (
+    rf"(?:(?!{STREET_SUFFIX}\b)[A-Za-z0-9.'’\-]+|{STREET_SUFFIX}(?=\s+{STREET_SUFFIX}\b))"
+)
+_NUM_ADDR = rf"{_HOUSE_NUM}(?:\s+{_STREET_NAME_WORD}){{0,4}}\s+{STREET_SUFFIX}\b"
 # "I live at 412 Elm", "my address is 412 Elm Street": the number and up to four words (or up to the suffix).
 _ADDR_PERSONAL = re.compile(
     rf"(\b(?:i\s+live\s+(?:over\s+)?at|i\s+live\s+on|i\s+reside\s+at|i'm\s+at|i\s+am\s+at|my\s+address\s+is|"
@@ -174,8 +180,9 @@ _NOT_STREET_WORD = (
     r"|homes?|houses?|people|jobs|years?|percent|minutes?|trucks?|lanes?)\b)"
 )
 _ADDR_BARE = re.compile(
-    rf"()(\b{_HOUSE_NUM}\s+(?:(?:[NSEW]\.?|north|south|east|west)\s+)?(?:{_NOT_STREET_WORD}[A-Za-z][A-Za-z'’\-]*\s+){{1,4}}"
-    rf"{STREET_SUFFIX}\b\.?)",
+    rf"()(\b{_HOUSE_NUM}\s+(?:(?:[NSEW]\.?|north|south|east|west)\s+)?"
+    rf"(?:{_NOT_STREET_WORD}(?:(?!{STREET_SUFFIX}\b)[A-Za-z][A-Za-z'’\-]*|{STREET_SUFFIX}(?=\s+{STREET_SUFFIX}\b))\s+){{1,4}}"
+    rf"{STREET_SUFFIX}\b)",
     re.IGNORECASE,
 )
 # #4420: an address is kept when its sentence names a business or public place and nothing about a home. Conservative:

@@ -63,7 +63,7 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 |---|---|
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
 | A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
-| A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)" (older stored text that says `[address]` is shown the same way) |
+| A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)". The mask ends at the street suffix, so the words and punctuation after the address stay in the quote (#4621). Older stored text that says `[address]` is shown the same way |
 | An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
 | A meeting place in a notice ("The meeting will be held at 2201 University Blvd.", "City Hall Council Chambers, 2201 University Blvd."), with nothing about a home | Kept (release review v1.0.0-rc.1) |
 | An address after a speaker's name (of / from / at / on, or none: "Mike Smith of 45 Elm Street", "Jane Doe at 12 Oak Avenue", "Mike Smith 45 Elm Street"), even when a public place is named in the same sentence | "(address removed)" (release review v1.0.0-rc.1) |
