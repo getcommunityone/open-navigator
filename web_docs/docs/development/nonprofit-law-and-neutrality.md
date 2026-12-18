@@ -35,12 +35,22 @@ asks for its own $1 a year only in Alabama, or in a state we are sure about. The
 | State | What the state says | What we must do |
 | --- | --- | --- |
 | Alabama | A charity located in Alabama, or asking in or from Alabama, files with the Attorney General "prior to any solicitation" unless it has an exemption ([Code of Alabama 13A-9-71](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-Alabama-Charitable-Code.pdf)). | **File the exemption form before the ask goes live.** See the steps below. |
+| Idaho | "ICAPA does not require charitable organizations and those who solicit contributions on their behalf to register with the Attorney General." Only selling by unsolicited phone calls is covered by another law ([Attorney General, FAQ 2.7](https://www.ag.idaho.gov/content/uploads/2020/05/ICAPA-Frequently-Asked-Questions.pdf)). | Nothing to file. Added 18 December 2026 (#4610). |
+| Iowa | "Charitable organizations that do not utilize the services of a professional fundraiser to raise funds are not required to register under this chapter of the Iowa Code" ([Attorney General](https://www.iowaattorneygeneral.gov/for-businesses/charities-nonprofits-fundraising-information)). | Nothing to file, as long as nobody is paid to raise money. Added 18 December 2026 (#4610). |
 | Missouri | "Any organization recognized as exempt from taxation under §§ 501(c)(3), (c)(7) or (c)(8) of Internal Revenue Code is not required to register" ([Attorney General](https://ago.mo.gov/get-help/programs-services-from-a-z/charity/for-nonprofits/registration-faqs/)). | Nothing to file. |
+| Nebraska | "Because charities are no longer required to register with our office, we do not have a current database of information" ([Secretary of State](https://sos.nebraska.gov/licensing/information-charitable-solicitors)). | Nothing to file. Added 18 December 2026 (#4610). |
 | South Dakota | "South Dakota does not have licensing or registration requirements for non-profit or charitable organizations" ([Consumer Protection](https://consumer.sd.gov/fastfacts/charity.aspx)). | Nothing to file. |
 | Texas | "Most charities or nonprofit organizations are not required to register with the State." The exceptions are some law enforcement, public safety and veterans groups ([Attorney General](https://www.texasattorneygeneral.gov/divisions/charitable-trusts/registration-and-filings)). | Nothing to file. |
 
 Alabama's law covers asking **from** Alabama as well as in it. CommunityOne was formed there, so the Alabama filing comes
-first for all four states.
+first for every state on the list.
+
+**Not on the list yet.** Delaware and Wyoming have no charity registration either, but their pages say an out-of-state
+corporation doing business there must register as a foreign corporation and file every year
+([Delaware](https://revenue.delaware.gov/business-tax-forms/fundraisers-and-charitable-solicitations),
+[Wyoming](https://sos.wyo.gov/faqs.aspx?root=BUS)). Whether a website ask counts as doing business is a question for a
+lawyer. Arizona, Indiana, Montana, Vermont and Wisconsin may also be free, but we couldn't read their official pages
+on 18 December 2026.
 
 ### Alabama: the steps
 
