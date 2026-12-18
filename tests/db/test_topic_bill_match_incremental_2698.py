@@ -69,11 +69,15 @@ def bill_match_conn(seeded_db: str) -> Iterator[object]:
                         t.topic_id::integer AS topic_id,
                         t.query_id::text AS topic_query_id,
                         md5(
-                            coalesce(t.keywords, '')
-                            || '|' || coalesce(sc.drop_keywords, '')
-                            || '|' || coalesce(sc.require_pattern, '')
-                            || '|' || coalesce(sc.exclude_pattern, '')
-                            || '|' || coalesce(g.exclude_pattern, '')
+                            jsonb_build_array(
+                                t.topic_id,
+                                coalesce(t.query_id, ''),
+                                coalesce(t.keywords, ''),
+                                coalesce(sc.drop_keywords, ''),
+                                coalesce(sc.require_pattern, ''),
+                                coalesce(sc.exclude_pattern, ''),
+                                coalesce(g.exclude_pattern, '')
+                            )::text
                         )::text AS topic_match_hash
                     FROM curated_topics t
                     LEFT JOIN topic_legislation_scope sc ON sc.topic_query_id = t.query_id
@@ -88,7 +92,7 @@ def bill_match_conn(seeded_db: str) -> Iterator[object]:
                         topic_id integer NOT NULL,
                         topic_query_id text NOT NULL,
                         bill_uid text NOT NULL,
-                        matched_term text,
+                        matched_term text NOT NULL,
                         topic_match_hash text NOT NULL,
                         bill_updated_at timestamp NOT NULL,
                         _scanned_at timestamptz NOT NULL,
@@ -147,7 +151,7 @@ def _run_incremental(conn, *, full_scan: bool, run_started_at: str) -> None:
             bill_text AS (
                 SELECT
                     b.bill_uid,
-                    b.dbt_loaded_at::timestamp AS bill_updated_at,
+                    (b.dbt_loaded_at AT TIME ZONE 'UTC') AS bill_updated_at,
                     lower(coalesce(b.title, '') || ' ' || coalesce(a.abstract_text, '')) AS cat_txt,
                     lower(
                         coalesce((
@@ -267,8 +271,12 @@ def _run_incremental(conn, *, full_scan: bool, run_started_at: str) -> None:
             DELETE FROM intermediate.int_topic_bill_match t
             USING bills b
             WHERE b.bill_uid = t.bill_uid
-              AND b.dbt_loaded_at::timestamp > t.bill_updated_at
+              AND (b.dbt_loaded_at AT TIME ZONE 'UTC') > t.bill_updated_at
               AND t._scanned_at IS DISTINCT FROM %(run_ts)s::timestamptz;
+            DELETE FROM intermediate.int_topic_bill_match_scan s
+            WHERE NOT EXISTS (
+                SELECT 1 FROM int_topic_bill_match_hash h WHERE h.topic_id = s.topic_id
+            );
             INSERT INTO intermediate.int_topic_bill_match_scan (topic_id, topic_match_hash, scanned_at)
             SELECT h.topic_id, h.topic_match_hash, %(run_ts)s::timestamptz FROM int_topic_bill_match_hash h
             ON CONFLICT (topic_id) DO UPDATE
@@ -290,8 +298,12 @@ def test_model_and_macro_declare_contract_columns_and_sync_hooks() -> None:
     assert "topic_bill_match_scan_table()" in _MODEL_SQL
     assert "topic_bill_match_sync()" in _MODEL_SQL
     assert "int_topic_bill_match_hash" in _MODEL_SQL
+    assert "at time zone 'UTC'" in _MODEL_SQL
     assert "is distinct from '{{ run_started_at }}'::timestamptz" in _SYNC_SQL
+    assert "at time zone 'UTC'" in _SYNC_SQL
     assert "topic_match_hash" in _HASH_SQL
+    assert "jsonb_build_array" in _HASH_SQL
+    assert "t.query_id" in _HASH_SQL
 
 
 @pytest.mark.db
@@ -355,3 +367,38 @@ def test_incremental_matches_full_rebuild_across_all_scenarios(bill_match_conn) 
     with bill_match_conn.cursor() as cur:
         cur.execute("SELECT topic_id, bill_uid, matched_term FROM intermediate.int_topic_bill_match ORDER BY 1, 2")
         assert cur.fetchall() == inc_rows
+
+    # 5. Deleted bill, ^GM nomination, zero-match topic, scope rules, query_id rename, and topic removal
+    with bill_match_conn.cursor() as cur:
+        cur.execute("DELETE FROM bills WHERE bill_uid = 'b4'")
+        cur.execute(
+            "INSERT INTO bills VALUES ('b5', 'ocd-5', 'GM 12', 'Short-term rental nominee', '[]', 'HI', '2026-12-07T00:00:00Z')"
+        )
+        cur.execute(
+            "INSERT INTO curated_topics (topic_id, query_id, keywords) VALUES (100099, 'zero-match', 'quantum zebra')"
+        )
+        cur.execute(
+            "INSERT INTO topic_legislation_scope VALUES ('str-renamed', 'highway', NULL, 'nominee')"
+        )
+        cur.execute(
+            "INSERT INTO stg_openstates__bill_abstract VALUES ('ocd-2', 'Annual renewal of airbnb permits')"
+        )
+        cur.execute(
+            "UPDATE curated_topics SET query_id = 'str-renamed' WHERE topic_id = 100003"
+        )
+    bill_match_conn.commit()
+    _run_incremental(bill_match_conn, full_scan=False, run_started_at="2026-12-08T00:00:00Z")
+    with bill_match_conn.cursor() as cur:
+        cur.execute("SELECT topic_id, topic_query_id, bill_uid FROM intermediate.int_topic_bill_match ORDER BY 1, 3")
+        assert cur.fetchall() == [(100003, "str-renamed", "b2")]
+        cur.execute("SELECT topic_id FROM intermediate.int_topic_bill_match_scan ORDER BY 1")
+        assert cur.fetchall() == [(100003,), (100018,), (100099,)]
+
+    # Removing topic 100099 prunes it from the scan log too
+    with bill_match_conn.cursor() as cur:
+        cur.execute("DELETE FROM curated_topics WHERE topic_id = 100099")
+    bill_match_conn.commit()
+    _run_incremental(bill_match_conn, full_scan=False, run_started_at="2026-12-09T00:00:00Z")
+    with bill_match_conn.cursor() as cur:
+        cur.execute("SELECT topic_id FROM intermediate.int_topic_bill_match_scan ORDER BY 1")
+        assert cur.fetchall() == [(100003,), (100018,)]

@@ -53,7 +53,7 @@ models:
         data_tests:
           - not_null
       - name: bill_updated_at
-        description: "bills.dbt_loaded_at::timestamp when this bill was last scanned."
+        description: "(bills.dbt_loaded_at at time zone 'UTC') when this bill was last scanned."
         data_tests:
           - not_null
       - name: _scanned_at

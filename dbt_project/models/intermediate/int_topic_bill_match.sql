@@ -93,7 +93,7 @@ all_regex as (
 new_bill_text as (
     select
         b.bill_uid,
-        b.dbt_loaded_at::timestamp as bill_updated_at,
+        (b.dbt_loaded_at at time zone 'UTC') as bill_updated_at,
         lower(coalesce(b.title, '') || ' ' || coalesce(a.abstract_text, '')) as cat_txt,
         lower(
             coalesce((
@@ -109,7 +109,7 @@ new_bill_text as (
     where b.state_code is not null
       and coalesce(b.identifier, '') !~ '^GM '
       {% if not full_scan %}
-      and b.dbt_loaded_at::timestamp > {{ scanned_through }}
+      and (b.dbt_loaded_at at time zone 'UTC') > {{ scanned_through }}
       {% endif %}
 ),
 
@@ -153,7 +153,7 @@ changed_all_regex as (
 changed_bill_text as (
     select
         b.bill_uid,
-        b.dbt_loaded_at::timestamp as bill_updated_at,
+        (b.dbt_loaded_at at time zone 'UTC') as bill_updated_at,
         lower(coalesce(b.title, '') || ' ' || coalesce(a.abstract_text, '')) as cat_txt,
         lower(
             coalesce((
@@ -169,7 +169,7 @@ changed_bill_text as (
     where exists (select 1 from changed_topic_ids)
       and b.state_code is not null
       and coalesce(b.identifier, '') !~ '^GM '
-      and b.dbt_loaded_at::timestamp <= {{ scanned_through }}
+      and (b.dbt_loaded_at at time zone 'UTC') <= {{ scanned_through }}
 ),
 
 changed_candidates as (

@@ -42,6 +42,9 @@ covered with no code change.
    since the last run (`bills.dbt_loaded_at`), plus all bills for any topic whose keyword or scope fingerprint
    (`int_topic_bill_match_hash`) changed; `topic_bill_match_sync()` cleans up removed/re-scanned bills and updates
    `int_topic_bill_match_scan`. Pass `--vars '{full_run: true}'` to rescan every bill without a table swap.
+   `bills.dbt_loaded_at` is compared in UTC (`at time zone 'UTC'`). Because `bills` is a full-table rebuild that stamps
+   `current_timestamp`, rebuilding `bills` causes `int_topic_bill_match` to rescan all bills safely; abstract-only
+   changes in `bronze.bronze_bills_openstates` are picked up when `bills` rebuilds or with `--vars '{full_run: true}'`.
    `topic_legislation_bill` reads `int_topic_bill_match` and recomputes category and status in full.
 2. **Scope** (seed `topic_legislation_scope`). The topic's `require_pattern` must match the same text, and its
    `exclude_pattern` and the `'*'` exclude must not match the title and abstract. For water fluoridation the require

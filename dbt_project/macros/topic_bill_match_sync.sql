@@ -6,7 +6,7 @@
       2. Re-scanned topics: matches whose topic_match_hash no longer matches int_topic_bill_match_hash (the topic's
          keywords, drop_keywords, require_pattern, exclude_pattern, or global '*' exclude_pattern changed, or the
          topic was removed) are removed. The run re-scanned the topic and inserted its current matches with the new hash.
-      3. Re-loaded bills: matches on a bill whose bills.dbt_loaded_at::timestamp is newer than the match's
+      3. Re-loaded bills: matches on a bill whose (bills.dbt_loaded_at at time zone 'UTC') is newer than the match's
          bill_updated_at, and that this run didn't touch, are removed (the run re-scanned that bill).
       4. With --vars '{full_run: true}', every match this run didn't produce is removed.
       5. Scan log: every topic's current hash is recorded in int_topic_bill_match_scan so a topic with zero matches
@@ -32,13 +32,19 @@ where not exists (
 delete from {{ this }} t
 using {{ ref('bills') }} b
 where b.bill_uid = t.bill_uid
-  and b.dbt_loaded_at::timestamp > t.bill_updated_at
+  and (b.dbt_loaded_at at time zone 'UTC') > t.bill_updated_at
   and t._scanned_at is distinct from '{{ run_started_at }}'::timestamptz;
 
 {% if var('full_run', false) %}
 delete from {{ this }} t
 where t._scanned_at is distinct from '{{ run_started_at }}'::timestamptz;
 {% endif %}
+
+delete from {{ this.schema }}.int_topic_bill_match_scan s
+where not exists (
+    select 1 from {{ ref('int_topic_bill_match_hash') }} h
+    where h.topic_id = s.topic_id
+);
 
 insert into {{ this.schema }}.int_topic_bill_match_scan (topic_id, topic_match_hash, scanned_at)
 select h.topic_id, h.topic_match_hash, '{{ run_started_at }}'::timestamptz
