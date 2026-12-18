@@ -41,7 +41,9 @@ table bronze.bronze_jurisdictions was never created here, only the shards.
 
 One row per jurisdiction (per geoid). Enrichment joins are deduped so they do
 not fan out the grain:
-  - population  <- public.jurisdiction_acs.total_population (on geoid)
+  - population  <- public.jurisdiction_acs.total_population (on geoid); for a town or township, which the ACS table
+                   does not hold, the Census population estimate of its county subdivision
+                   (bronze_census_subcounty_population, summary level 061, newest vintage; #4468)
   - website_url <- intermediate.int_jurisdiction_websites (best 1 per
                    jurisdiction_id, ranked by source quality)
 
@@ -123,6 +125,15 @@ acs_ranked AS (
         ) AS rn
     FROM {{ source('gold_runtime', 'jurisdiction_acs') }}
     WHERE geoid IS NOT NULL
+),
+
+-- #4468: towns and townships (county subdivisions, 10-digit geoid) are not in the ACS table; their population is the
+-- Census Population Estimates Program figure for the newest vintage loaded.
+town_population AS (
+    SELECT p.geoid, p.population AS total_population
+    FROM {{ source('bronze', 'bronze_census_subcounty_population') }} AS p
+    WHERE p.sumlev = '061'
+      AND p.vintage = (SELECT max(vintage) FROM {{ source('bronze', 'bronze_census_subcounty_population') }})
 ),
 
 acs AS (
@@ -233,7 +244,7 @@ api_ready AS (
         END AS county_name,
 
         -- Demographics
-        a.total_population::bigint AS population,
+        coalesce(a.total_population, tp.total_population)::bigint AS population,
         j.area_sq_miles,
 
         -- Location
@@ -321,6 +332,7 @@ api_ready AS (
        AND csd.name_key = j.sd_name_key
        AND j.sd_name_key <> ''
     LEFT JOIN acs a ON j.geoid = a.geoid
+    LEFT JOIN town_population tp ON tp.geoid = j.geoid AND length(j.geoid) = 10
 )
 
 SELECT * FROM api_ready

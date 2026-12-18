@@ -2137,6 +2137,25 @@ sources:
           - name: city_name
             description: "The principal city's name."
 
+      - name: bronze_census_subcounty_population
+        description: >
+          The Census Bureau's population estimates for county subdivisions (summary level 061: towns and townships,
+          10-digit geoid) and incorporated places (162: cities, 7-digit geoid), from sub-est<vintage>.csv (Population
+          Estimates Program; public domain), the estimate for the vintage's last year (#4468). Loaded by
+          `python -m ingestion.census.load_subcounty_population` from data/cache/census/popest. Primary key
+          (vintage, sumlev, geoid).
+        columns:
+          - name: vintage
+            description: "Estimates vintage (integer)."
+          - name: sumlev
+            description: "061 (county subdivision) or 162 (incorporated place)."
+          - name: geoid
+            description: "state+county+cousub (061) or state+place (162) FIPS."
+          - name: population
+            description: "July 1 estimate for the vintage year; null when the file gives none."
+          - name: estimate_year
+            description: "The year of the estimate (integer)."
+
       - name: bronze_census_boundary
         description: >
           U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for

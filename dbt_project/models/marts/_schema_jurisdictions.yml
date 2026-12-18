@@ -65,7 +65,7 @@ models:
         description: "County name; populated only for county-type jurisdictions (a county's own name). NULL otherwise - no place->county crosswalk at scale."
         data_type: varchar
       - name: population
-        description: "Total population from public.jurisdiction_acs (latest vintage, on geoid). NULL where no ACS match."
+        description: "Total population from public.jurisdiction_acs (latest vintage, on geoid); for a town or township (10-digit geoid) with no ACS figure, the Census population estimate of its county subdivision (bronze_census_subcounty_population, newest vintage, #4468). NULL where neither has one."
         data_type: bigint
       - name: area_sq_miles
         description: "Land area in square miles."
