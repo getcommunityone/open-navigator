@@ -363,7 +363,6 @@ models:
       mdm_bridge_event_source: {+tags: [protected_after_drop]}
       mdm_bridge_org_address: {+tags: [protected_after_drop]}
       mdm_bridge_org_jurisdiction: {+tags: [protected_after_drop]}
-      mdm_bridge_person_address: {+tags: [protected_after_drop]}
       mdm_bridge_person_jurisdiction: {+tags: [protected_after_drop]}
       mdm_bridge_person_organization: {+tags: [protected_after_drop]}
       mdm_organization: {+tags: [protected_after_drop]}

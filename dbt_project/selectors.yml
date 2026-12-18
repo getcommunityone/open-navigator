@@ -114,8 +114,6 @@ selectors:
             - method: fqn
               value: mdm_bridge_org_address
             - method: fqn
-              value: mdm_bridge_person_address
-            - method: fqn
               value: mdm_organization_government
             - method: fqn
               value: mdm_person_source_link

@@ -253,10 +253,13 @@ per cluster in reviewable SQL, not in Python.
  grain (PK `person_uid`) directly off `int_persons__unioned`; the upstream `ref`
  swaps to `int_persons__clustered` once Splink person clustering lands, adding a
  deduplicated `master_person_id` — same evolution `mdm_organization` followed.
-- `mdm_bridge_person_address`, `mdm_person_source_link`, `mdm_bridge_address_xref`
- — link the masters to `source_system + source_pk` (and to each other).
+- `mdm_person_source_link`, `mdm_bridge_address_xref` — link the masters to
+ `source_system + source_pk` (and addresses to each other). There is **no**
+ person↔address bridge: private parcel owners must not be linked to home
+ addresses in gold ([#4190](https://github.com/getcommunityone/open-navigator/issues/4190),
+ [decision](../development/mdm-person-address-bridge-decision.md)).
 - API name-search and address-map-search query the `mdm_` marts; every source
- reaches them through the bridge.
+ reaches them through the remaining bridges.
 - `GIN (name_norm gin_trgm_ops)` and `GIN (address_norm gin_trgm_ops)` indexes
  keep `similarity()` / `%` searches fast.
 
@@ -335,18 +338,13 @@ Each step is shippable on its own.
  fine for the small sources.
 - **Person bridges are FK-bound to `mdm_person` and filtered to real people**
  (resolved after measuring orphan keys). `mdm_person` filters to
- `entity_type='person' and is_probable_person`; the bridges
- (`mdm_bridge_person_address`, `mdm_person_source_link`) now apply the **same
- filter** so every `person_uid` resolves to an `mdm_person` row — enforced as a
- `person_uid → mdm_person` FK. Before this, `mdm_bridge_person_address` pulled
- every `bronze_addresses` owner occurrence unfiltered: 35,773 of 111,075 distinct
- keys (32%) had no `mdm_person` row — **24,467 `entity_type='organization'`**
- (business parcel owners) and 11,306 low-quality person names. The filter drops
- those (bridge: 111,075 → 75,302 keys, 0 orphans). The excluded business parcel
- owners are not lost: `stg_parcels__org` routes the org-shaped owner names
- (`classify_name_entity_type = 'organization'`) into the org pool, and
- `mdm_bridge_org_address` now carries them as `parcel_owner` links (≈8,086 distinct
- org↔address pairs, 0 address-FK orphans) alongside the `located_at` facility links.
+ `entity_type='person' and is_probable_person`; `mdm_person_source_link` applies
+ the **same filter** so every `person_uid` resolves to an `mdm_person` row —
+ enforced as a `person_uid → mdm_person` FK. Business parcel owners are not lost:
+ `stg_parcels__org` routes org-shaped owner names into the org pool, and
+ `mdm_bridge_org_address` carries them as `parcel_owner` links alongside
+ `located_at` facility links. The old `mdm_bridge_person_address` mart was
+ removed (#4190): it would have linked private owners to home addresses.
 - **Filter non-names at the source, flag the rest** (found via `full_name`/
  `is_probable_person`): scraped pages yield ~12k non-name strings (titles, dates,
  "hours of operation", UI chrome). `stg_openstates__person` reuses the existing
