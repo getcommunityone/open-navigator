@@ -13,7 +13,7 @@ import { fetchZipLookup, type ZipLookup } from '../utils/zipLookup'
 
 type State =
   | { kind: 'idle' }
-  | { kind: 'loading' }
+  | { kind: 'loading'; via: 'location' | 'zip' }
   | { kind: 'done'; data: GoverningBodyResponse }
   | { kind: 'zip'; lookup: ZipLookup; picked: string | null }
   | { kind: 'error'; message: string }
@@ -96,7 +96,7 @@ export default function WhoGovernsPage() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!ready) return
-    setState({ kind: 'loading' })
+    setState({ kind: 'loading', via: 'zip' })
     try {
       const lookup = await fetchZipLookup(zip)
       setState(lookup.available ? { kind: 'zip', lookup, picked: null } : { kind: 'error', message: ZIP_UNAVAILABLE })
@@ -107,7 +107,7 @@ export default function WhoGovernsPage() {
 
   const answerMyLocation = async () => {
     if (loading) return
-    setState({ kind: 'loading' })
+    setState({ kind: 'loading', via: 'location' })
     const point = await askDevicePoint()
     if (typeof point === 'string') return setState({ kind: 'error', message: point === 'rough' ? LOCATION_ROUGH : LOCATION_FAILED })
     try {
@@ -133,7 +133,7 @@ export default function WhoGovernsPage() {
           className={`${buttonStyle} inline-flex items-center gap-2 bg-[#0f766e] text-white hover:bg-[#115e59] disabled:bg-gray-600`}
         >
           <MapPinIcon className="h-5 w-5" aria-hidden="true" />
-          {loading ? 'Looking up…' : 'Use my location'}
+          {state.kind === 'loading' && state.via === 'location' ? 'Looking up…' : 'Use my location'}
         </button>
         <label htmlFor="who-governs-zip" className="block font-medium text-gray-900">
           Or enter your ZIP code
@@ -154,7 +154,7 @@ export default function WhoGovernsPage() {
             disabled={!ready}
             className={`${buttonStyle} border-2 border-teal-800 bg-white text-teal-800 hover:bg-teal-50 disabled:border-gray-400 disabled:text-gray-600`}
           >
-            Look up
+            {state.kind === 'loading' && state.via === 'zip' ? 'Looking up…' : 'Look up'}
           </button>
         </div>
         <p id="who-governs-privacy" className="text-sm text-gray-700" data-testid="location-privacy">
