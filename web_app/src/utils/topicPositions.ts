@@ -205,8 +205,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'favored working with ICE',
     forVerb: 'favored sanctuary limits',
-    againstTitle: 'favored working with ICE on {T}',
-    forTitle: 'favored sanctuary limits on {T}',
+    againstTitle: 'on {T} favored working with ICE',
+    forTitle: 'on {T} favored sanctuary limits',
     forMeans: 'Sanctuary limits = a local policy limiting help to federal immigration enforcement (refusing ICE detainers or 287(g)). Working with ICE = backing that cooperation or ending a sanctuary policy',
   },
   // speaker_stance (#1391): "for" = raising local taxes or fees (a levy, millage or sales tax increase).
