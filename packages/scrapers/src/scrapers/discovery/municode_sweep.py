@@ -117,7 +117,8 @@ def _alnum(text: str) -> str:
 
 def core_name(place: Place) -> str:
     """The place's own name: no "City of", no "County" (``Huerfano County`` -> ``Huerfano``)."""
-    name = _PREFIX.sub("", (place.name or "").strip())
+    # "Indianapolis city (balance)": the Census name of a consolidated city-county.
+    name = _PREFIX.sub("", re.sub(r"\s*\([^)]*\)", "", place.name or "").strip())
     if place.is_county:
         return _COUNTY_SUFFIX.sub("", name).strip()
     return name.strip()

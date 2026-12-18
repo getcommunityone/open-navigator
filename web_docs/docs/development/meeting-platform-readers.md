@@ -206,6 +206,10 @@ Alabama's portal, which the survey had recorded against Madison, Missouri, and B
 was tried for cities. The order is best first: counties and cities by population, then towns,
 which have no population on record.
 
+**First run, Tennessee (2026-12-17).** 405 places in 9 minutes (about 2,900 an hour). It found Kingsport
+(`KINGSPRTTN`) and Bedford County. Reading Tennessee's three portals back to 2023 took 4 minutes and logged 557
+meetings: Kingsport 310 (302 with an agenda, 175 with minutes), Bedford County 126 and Jefferson City 121.
+
 ```bash
 python -m scrapers.discovery.municode_sweep --limit 50        # dry run: check 50 places, write nothing
 python -m scrapers.discovery.municode_sweep --state TN --apply

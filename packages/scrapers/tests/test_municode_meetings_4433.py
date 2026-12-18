@@ -108,6 +108,8 @@ def test_guesses_follow_known_portal_names():
     hosts = {g.host: g.kind for g in sweep.guesses(calumet)}
     assert hosts["calumetcity-il.municodemeetings.com"] == "exact"
     assert hosts["calumet-il.municodemeetings.com"] == "exact"  # "City" is not part of the name
+    indy = Place("indianapolis", "Indianapolis city (balance)", "IN", "city")
+    assert {g.host: g.kind for g in sweep.guesses(indy)}["indianapolis-in.municodemeetings.com"] == "exact"
 
 
 def _page(code: str | None) -> str:
