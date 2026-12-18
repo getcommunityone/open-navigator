@@ -395,10 +395,15 @@ describe('sections', () => {
     expect(draw(<LocalLaws items={[]} total={0} placeName="Testville" />)).toBe('')
   })
 
-  it('offers only money figures of the town itself, and never the spending total (#4217)', () => {
+  it('offers the town\'s own money lenses, including approved public spending (#4217)', () => {
     const on = { placeholder: false }
     const off = { placeholder: true }
-    expect(placeTabs({ government: on, spending: on, grants: off, economy: on }).map((t) => t.key)).toEqual(['government', 'economy'])
-    expect(placeTabs({ government: off, spending: on, grants: off, economy: off })).toEqual([])
+    expect(placeTabs({ government: on, spending: on, grants: off, economy: on }).map((t) => t.key)).toEqual([
+      'government',
+      'spending',
+      'economy',
+    ])
+    expect(placeTabs({ government: off, spending: on, grants: off, economy: off }).map((t) => t.key)).toEqual(['spending'])
+    expect(placeTabs({ government: off, spending: off, grants: off, economy: off })).toEqual([])
   })
 })
