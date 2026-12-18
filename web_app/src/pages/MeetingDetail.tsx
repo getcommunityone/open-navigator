@@ -12,6 +12,7 @@ import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoCo
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import RecordActions from '../components/actions/RecordActions'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import MeetingSummarySection, {
   OpenPublicaSummarySection,
   type MeetingOpenPublicaCopy,
@@ -160,9 +161,7 @@ function MeetingDetailBody() {
   if (isLoading) {
     return (
       <div className="min-h-screen page-bg py-8">
-        <div className="max-w-4xl mx-auto px-4">
-          <div className="h-40 animate-pulse rounded-lg bg-white shadow-sm" />
-        </div>
+        <PageSkeleton what="the meeting" />
       </div>
     )
   }

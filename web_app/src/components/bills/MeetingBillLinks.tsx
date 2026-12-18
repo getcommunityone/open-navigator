@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { BuildingLibraryIcon, ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline'
 import api from '../../lib/api'
 import { excerptAroundMark, highlightSnippet } from '../../lib/highlight'
+import PanelSkeleton from '../loading/PanelSkeleton'
 import {
   billPath,
   meetingLinkTarget,
@@ -115,7 +116,7 @@ export function DiscussedAtMeetings({ billUid }: { billUid: string }) {
       </h2>
       <p className="mb-4 text-xs text-gray-500">Local meetings whose records name this bill by number, newest first.</p>
       {isLoading ? (
-        <div className="h-16 animate-pulse rounded bg-gray-50" />
+        <PanelSkeleton what="the meetings" minHeight={64} lines={2} />
       ) : isError || data?.available === false ? (
         <p className="text-sm text-gray-500">Meeting links aren't available right now.</p>
       ) : meetings.length === 0 ? (

@@ -134,9 +134,9 @@ guard test, which only ever gets shorter.
 | 1, the rest | Home: story lenses, nonprofit grants, companies, the data stories list |
 | 2 | Story panels and charts: news, upcoming, nonprofits, ballot measures, outcomes, timeline |
 | 3 | Location layers and other maps: cameras, health centers, sites, jurisdictions, the data explorer map |
-| 4 | Place, person, organization, bill, grant and decision pages |
+| 4 | Place, person, organization, bill, grant and decision pages: **done** (`BillDetail`, `BodyDetail`, `DecisionDetail`, `EventBillDetail`, `GrantDetail`, `OrganizationPage`, `PersonDetail`, plus `MeetingBillLinks`) |
 | 5 | Search and browse: search, people, topics, causes, questions, data centers |
-| 6 | Meeting and document viewers |
+| 6 | Meeting and document viewers: **done** (`MeetingByVideo`, `MeetingChat`, `MeetingCompare`, `MeetingDetail`, `MeetingDocuments`, `OpenPublicaMeeting`, `OpenPublicaTranscript`) |
 | 7 | Admin pages that stay in this repo (the others move to agile-navigator first) |
 | 8 | Data explorer tables |
 | 9 | Legacy routes (`/home-original`, dashboard, heatmap and others): retired in #4211, each old address redirects (`web_app/src/data/oldPageRedirects.ts`) |
