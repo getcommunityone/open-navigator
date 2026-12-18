@@ -18,6 +18,9 @@
     (voted_to_end_fluoridation -> blocked, voted_to_keep_or_start -> advanced, discussion_only ->
     discussed_no_action, no_fluoridation_item -> no_item).
 
+    Dating (#2005): undated and future-dated meetings are left out, matching topic_meeting /
+    topic_meeting_year / topic_place_meeting (`event_date IS NOT NULL AND event_date <= current_date`).
+
     Flags, with the data_center_meeting_lean thresholds:
       public_against                  public_lean = mostly_opposed with p >= 0.7;
       public_for                      public_lean = mostly_supportive with p >= 0.7;
@@ -191,7 +194,7 @@ select
     j.jurisdiction_id::text                                                as jurisdiction_id,
     (case when w.is_openpublica then 'openpublica' else 'youtube' end)::text as source,
     w.jurisdiction_name::text                                              as jurisdiction_name,
-    (case when w.event_date > current_date then null else w.event_date end)::date as meeting_date,
+    w.event_date::date                                                     as meeting_date,
     w.public_lean::text                                                    as public_lean,
     round(w.public_lean_p, 4)::numeric                                     as public_lean_p,
     w.official_lean::text                                                  as official_lean,
@@ -227,3 +230,5 @@ select
 from with_meeting_gate as w
 left join video as v on v.video_id = w.video_id
 left join known_jurisdictions as j on j.jurisdiction_id = coalesce(w.op_jurisdiction_id, v.jurisdiction_id)
+where w.event_date is not null
+  and w.event_date <= current_date
