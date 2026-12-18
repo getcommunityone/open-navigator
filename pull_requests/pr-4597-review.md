@@ -5,7 +5,7 @@ title: "perf(discover): read websites first and in parallel, trim handle guesses
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: claude-opus-5-5 (/pr-review)
-head_sha: 75390b02e9da322b24f0c7943b61fc26d77f71eb
+head_sha: 3e93d9b3dbacaf39b73ba662d8f2bfd602b3c05a
 verdict: approve-with-nits
 ---
 
