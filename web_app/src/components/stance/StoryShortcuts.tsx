@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation as useSavedLocation } from '../../contexts/LocationContext'
 import { track } from '../../lib/analytics'
 import { SHORTCUT_SCREENS, type StoryShortcut } from '../../utils/storyShortcuts'
+import { useScrollEdges } from '../../hooks/useScrollEdges'
 
 interface Props {
   /** The story's screens, in order: a shortcut shows only when the story has its screen. */
@@ -30,9 +31,12 @@ export default function StoryShortcuts({ screens, active, onJump, stateCode, cit
     else onAskPlace()
   }
   const open = (s: StoryShortcut) => screens.findIndex((x) => s.screens.includes(x.id))
+  // #4568: on a narrow phone the row scrolls sideways; the cut-off edge fades so the reader sees there is more.
+  const row = useRef<HTMLUListElement>(null)
+  useScrollEdges(row)
   return (
     <nav className="story-shortcuts" aria-label="Story shortcuts" data-testid="story-shortcuts">
-      <ul>
+      <ul ref={row}>
         {SHORTCUT_SCREENS.map((s) => {
           if (s.id === 'near-me') {
             return (

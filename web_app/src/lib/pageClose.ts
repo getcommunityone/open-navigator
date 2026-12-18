@@ -83,7 +83,12 @@ export function closeDestination(current: TrailEntry, prev: TrailEntry | null): 
   return { kind: 'to', to: `/${q ? `?${q}` : ''}`, label: 'home' }
 }
 
-/** Pages that already carry their own Close (the stories) or are not sub-pages. */
+/**
+ * Close shows only on a sub-page: two or more path segments (`/decisions/12`, `/browse-topics/all`). A top-level page reached
+ * from the site menu (`/stories`, `/search`, `/browse-topics`), home and Settings (a dialog with its own Close) have none
+ * (#4568), and a story carries its own Close.
+ */
 export function showsPageClose(pathname: string): boolean {
-  return !/^\/stories\/[^/]+/.test(pathname) && pathname !== '/' && pathname !== '/settings' // Settings is a dialog with its own Close
+  const segs = pathname.split('/').filter(Boolean)
+  return segs.length >= 2 && segs[0] !== 'stories'
 }

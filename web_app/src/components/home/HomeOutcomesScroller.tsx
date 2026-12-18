@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchAlprCameraStates } from '../../api/alprCameras'
@@ -14,6 +14,7 @@ import { CalendarClock, Cctv, Building2, Gavel, Newspaper, ScrollText, Vote, typ
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { useHoverPlace } from './homePlaceHover'
+import { useScrollEdges } from '../../hooks/useScrollEdges'
 import '../loading/loading.css'
 import './HomeOutcomesScroller.css'
 
@@ -296,6 +297,11 @@ export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
   const { next, past, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
+  // #4568: on a phone each row scrolls sideways; the cut-off edge fades so the next card reads as "more this way".
+  const nextRow = useRef<HTMLOListElement>(null)
+  const pastRow = useRef<HTMLOListElement>(null)
+  useScrollEdges(nextRow)
+  useScrollEdges(pastRow)
   const renderCard = (c: OutcomeCard) => {
     const body = (
       <>
@@ -330,12 +336,12 @@ export default function HomeOutcomesScroller(props: Props) {
       <p id="home-outcomes-h" className="home-outcomes-h">
         What happens next · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">{next.map(renderCard)}</ol>
+      <ol ref={nextRow} className="home-outcomes-list">{next.map(renderCard)}</ol>
       {/* #3316: what already happened sits in its own group; only what is still ahead is "What happens next". */}
       <p className="home-outcomes-h">
         So far · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">{past.map(renderCard)}</ol>
+      <ol ref={pastRow} className="home-outcomes-list">{past.map(renderCard)}</ol>
       {failed && (
         <p className="home-outcomes-h" role="alert">
           Some of these could not be loaded.{' '}
