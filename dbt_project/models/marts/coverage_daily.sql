@@ -39,7 +39,7 @@ with governments_kind as (
             when 'school_district' then 'school_district'
         end as jurisdiction_kind,
         nullif(trim(website_url), '') as website_url,
-        population::bigint as population   -- NULL when unknown (townships have none loaded): never read as 0 people
+        population::bigint as population   -- NULL when unknown: never read as 0 people
     from {{ ref('jurisdictions') }}
     where is_government
       and state_code is not null

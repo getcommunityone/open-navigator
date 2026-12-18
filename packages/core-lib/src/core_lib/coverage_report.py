@@ -346,9 +346,9 @@ LEADERS_NOTE = (
     "the state legislature's committee rows, state executives and anyone linked to a state."
 )
 POP_NOTE = (
-    "People: the share of the kind's population that lives in a government with it. Townships have no population "
-    "loaded and special districts have none, so those shares are not available. A school district with no known "
-    "population is left out of both sides of its share."
+    "People: the share of the kind's population that lives in a government with it. Special districts have no "
+    "population, so their shares are not available. A government with no known population (a town or school "
+    "district the Census figures miss) is left out of both sides of its share."
 )
 
 

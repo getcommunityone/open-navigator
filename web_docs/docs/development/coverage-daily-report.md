@@ -164,8 +164,13 @@ about 321 million, fits). The share is computed in the report, in Python.
 
 - A government with no population (`NULL`) is left out of both the numerator and the denominator. It is never read as 0
   people.
-- **Townships have no population loaded** (all 16,203 are `NULL`), so every town population figure is `NULL`: "not
-  available". A separate issue loads township population.
+- **Towns and townships** take their population from the Census Bureau's population estimates (#4468): the ACS table
+  behind `jurisdictions.population` holds places, not county subdivisions. `python -m ingestion.census.load_subcounty_population`
+  loads `sub-est2025.csv` (vintage 2025, July 1 2025 estimates) into `bronze.bronze_census_subcounty_population`, and
+  `jurisdictions` uses it for a 10-digit (county subdivision) geoid with no ACS figure. Measured read-only on
+  2026-12-18: 16,193 of the 16,203 township governments match (21,006 of 36,421 town rows, 104.6 million people).
+  `jurisdictions` is `protected_after_drop`, so the figures appear after the owner's next build of it; until then
+  town shares stay "not available".
 - **Special districts have no population**, so their population measures are `NULL` too.
 - 2,287 school districts have no population in `jurisdictions`; their shares cover the 9,919 that do.
 - A kind whose total population is 0 or missing gives "not available", not a share.
