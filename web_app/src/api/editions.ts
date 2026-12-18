@@ -11,14 +11,22 @@ export type EditionLine = components['schemas']['EditionLine']
 export type EditionSectionKey = keyof components['schemas']['EditionSections']
 
 /** A place's editions, newest first. `editions` is empty (with `reason`) when the place has none. */
-export async function fetchEditionList(params: { jurisdictionId?: string; state?: string; city?: string }): Promise<EditionList> {
+/**
+ * A place's editions, newest first. `includeLive` (#4584) adds the week in progress first, with `is_live`: the website
+ * is current, while the weekly email reads only published editions.
+ */
+export async function fetchEditionList(params: {
+  jurisdictionId?: string
+  state?: string
+  city?: string
+  includeLive?: boolean
+}): Promise<EditionList> {
   return withSpan(
     'editions.list',
     async () => {
+      const where = params.jurisdictionId ? { jurisdiction_id: params.jurisdictionId } : { state: params.state, city: params.city }
       const res = await api.get<EditionList>('/editions', {
-        params: params.jurisdictionId
-          ? { jurisdiction_id: params.jurisdictionId }
-          : { state: params.state, city: params.city },
+        params: params.includeLive ? { ...where, include_live: true } : where,
       })
       return res.data
     },

@@ -61,7 +61,7 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
       </h2>
       <p className="mb-3 text-sm text-gray-600" data-testid="top-stories-week">
         {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`},{' '}
-        {ago ? `${ago.toLowerCase()} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
+        {ago ? `${ago.toLowerCase()}${edition.is_live ? ' so far' : ''} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
       </p>
       {pills && (
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Choose the week">
@@ -253,7 +253,7 @@ export default function TownFrontPage() {
   useDocumentTitle(`Our Town: ${townLabel(place)}`)
   const today = localIsoDate(new Date())
 
-  const list = useQuery({ queryKey: ['editions', 'list', id], queryFn: () => fetchEditionList({ jurisdictionId: id }) })
+  const list = useQuery({ queryKey: ['editions', 'list', id, 'live'], queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }) })
   const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])
   const weeks = storyWeeks(list.data?.editions ?? [])
   const [picked, setPicked] = useState<string | null>(null)

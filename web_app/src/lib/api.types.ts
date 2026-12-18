@@ -11681,6 +11681,12 @@ export interface components {
              */
             edition_kind: "place" | "county_rollup";
             /**
+             * Is Live
+             * @description True for the week in progress (#4584): its lines so far, rebuilt every run, never in the newsletter.
+             * @default false
+             */
+            is_live: boolean;
+            /**
              * Is Quiet
              * @description True when no meeting was recorded that week.
              */
@@ -11714,7 +11720,7 @@ export interface components {
             previous_week_start?: string | null;
             /**
              * Published At
-             * @description When the edition was published, ISO timestamp.
+             * @description When the edition was published, ISO timestamp; for the live week, when it was last built.
              */
             published_at: string;
             sections: components["schemas"]["EditionSections"];
@@ -11870,6 +11876,12 @@ export interface components {
              */
             decision_count: number;
             /**
+             * Is Live
+             * @description True for the week in progress (#4584): its lines so far, rebuilt every run, never in the newsletter.
+             * @default false
+             */
+            is_live: boolean;
+            /**
              * Is Quiet
              * @description True when no meeting was recorded that week.
              */
@@ -11886,7 +11898,7 @@ export interface components {
             pending_analysis_count: number;
             /**
              * Published At
-             * @description When the edition was published, ISO timestamp.
+             * @description When the edition was published, ISO timestamp; for the live week, when it was last built.
              */
             published_at: string;
             /**
@@ -28972,6 +28984,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Place name within the state (the header's saved place). */
                 city?: string | null;
+                /** @description Also list the week in progress first, with is_live true (#4584). The website asks for it; the weekly email doesn't, so the newsletter only ever has published editions. */
+                include_live?: boolean;
             };
             header?: never;
             path?: never;
