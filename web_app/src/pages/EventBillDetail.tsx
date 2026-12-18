@@ -1,4 +1,3 @@
-import { formatDay } from '../lib/governingBodies'
 import { localRecordType } from '../utils/localRecordType'
 import RecordActions from '../components/actions/RecordActions'
 import { useParams, Link } from 'react-router-dom'
@@ -11,6 +10,7 @@ import {
   MapPinIcon,
   CalendarIcon,
 } from '@heroicons/react/24/outline'
+import { formatDateOnly } from '../lib/dates'
 
 interface BillReferenceDetail {
   event_bill_id: string
@@ -160,7 +160,7 @@ export default function EventBillDetail() {
               {bill.meeting_name && <span className="font-medium">{bill.meeting_name}</span>}
               {bill.meeting_name && bill.meeting_date && <span className="text-gray-500"> • </span>}
               {bill.meeting_date && (
-                <span>{formatDay(bill.meeting_date)}</span>
+                <span>{formatDateOnly(bill.meeting_date)}</span>
               )}
             </div>
           </div>
@@ -171,7 +171,7 @@ export default function EventBillDetail() {
           <MeetingPlayer
             videoId={bill.meeting_video_id}
             caption={[bill.meeting_name, bill.meeting_date
-              ? formatDay(bill.meeting_date)
+              ? formatDateOnly(bill.meeting_date)
               : null]
               .filter(Boolean)
               .join(' • ') || undefined}
@@ -188,7 +188,7 @@ export default function EventBillDetail() {
         <div className="bg-white rounded-lg shadow-sm p-6 text-xs text-gray-500 space-y-1">
           {/* #4427: plain words for readers; the model name and the internal event id stay in the API. */}
           <div>
-            Read from this meeting's record by AI{bill.extracted_at ? ` on ${formatDay(bill.extracted_at)}` : ''}. Check
+            Read from this meeting's record by AI{bill.extracted_at ? ` on ${formatDateOnly(bill.extracted_at)}` : ''}. Check
             the recording before you rely on it.
           </div>
         </div>

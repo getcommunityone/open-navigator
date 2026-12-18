@@ -1,4 +1,3 @@
-import { formatDay } from '../lib/governingBodies'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -6,6 +5,7 @@ import api from '../lib/api'
 import { MagnifyingGlassIcon, MapIcon as MapIconOutline, ListBulletIcon, AdjustmentsHorizontalIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import USMap from '../components/USMap'
 import MultiSelect from '../components/MultiSelect'
+import { formatDateOnly } from '../lib/dates'
 
 interface Bill {
   bill_id: string
@@ -1045,7 +1045,7 @@ export default function PolicyMap() {
                                   {bill.latest_action_date && (
                                     <span>
                                       <strong>Date:</strong>{' '}
-                                      {new Date(bill.latest_action_date).toLocaleDateString()}
+                                      {formatDateOnly(bill.latest_action_date)}
                                     </span>
                                   )}
                                 </div>
@@ -1080,7 +1080,7 @@ export default function PolicyMap() {
                                   <div>
                                     <p className="text-sm font-medium text-gray-700 mb-1">First Action</p>
                                     <p className="text-sm text-gray-900">
-                                      {formatDay(bill.first_action_date)}
+                                      {formatDateOnly(bill.first_action_date)}
                                     </p>
                                   </div>
                                 )}
@@ -1117,7 +1117,7 @@ export default function PolicyMap() {
                                         <div className="flex-1">
                                           <p className="text-sm font-medium text-gray-900">{version.version_note || 'Bill Text'}</p>
                                           {version.version_date && (
-                                            <p className="text-xs text-gray-500">{formatDay(version.version_date)}</p>
+                                            <p className="text-xs text-gray-500">{formatDateOnly(version.version_date)}</p>
                                           )}
                                         </div>
                                         {version.document_url && (

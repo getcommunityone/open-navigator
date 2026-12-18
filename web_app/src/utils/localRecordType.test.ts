@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { formatDay } from '../lib/governingBodies'
 import { localRecordType } from './localRecordType'
 
 describe('localRecordType (#4427)', () => {
@@ -11,7 +10,3 @@ describe('localRecordType (#4427)', () => {
   })
 })
 
-describe('formatDay on record pages (#4427)', () => {
-  it('keeps a meeting day on its own day', () => expect(formatDay('2026-05-18')).toBe('May 18, 2026'))
-  it('reads the day of a timestamp', () => expect(formatDay('2026-11-24T18:33:40')).toBe('Nov 24, 2026'))
-})

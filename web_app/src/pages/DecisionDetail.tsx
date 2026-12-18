@@ -1,4 +1,3 @@
-import { formatDay } from '../lib/governingBodies'
 import { useState } from 'react'
 import { BillsMentioned } from '../components/bills/MeetingBillLinks'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
@@ -26,6 +25,7 @@ import ReportMistake from '../components/ReportMistake'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
+import { formatDateOnly } from '../lib/dates'
 
 // Agenda / minutes (and any future) document attached to the meeting. `url` is an
 // absolute external PDF link that opens in a new tab. `body_name` is a terse
@@ -1433,7 +1433,7 @@ export default function DecisionDetail() {
   const unanimousVote = yesVotes > 0 && noVotes === 0
   const videoCaption = [
     decision.meeting_name,
-    decision.meeting_date ? formatDay(decision.meeting_date) : null,
+    decision.meeting_date ? formatDateOnly(decision.meeting_date) : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -1496,7 +1496,7 @@ export default function DecisionDetail() {
             {decision.meeting_date && (
               <span className="flex items-center gap-1.5">
                 <CalendarIcon className="h-4 w-4 text-[#4f6f6f]" />
-                {formatDay(decision.meeting_date)}
+                {formatDateOnly(decision.meeting_date)}
               </span>
             )}
             {decision.meeting_type && (
