@@ -5,7 +5,7 @@ title: "fix(ci): wait for child process in job_watch process test (#4411)"
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 93bb19de1a3b49f8632aee22bbb131c1f9fd2196
+head_sha: 803ea619e30c462dad50047852792278b535cb75
 verdict: approve
 ---
 
@@ -18,11 +18,15 @@ Automated review (#648) for PR #4450 on `cursor/fix-4411-job-watch-flake-c8ad`. 
 
 ## Scope of Change
 
+- `.github/scripts/pr_conventions.py`
+- `AGENTS.md`
 - `packages/core-lib/tests/test_job_watch_4344.py`
+- `pull_requests/pr-4450-review.md`
+- `tests/test_pr_conventions.py`
 
 ## CI Status
 
-See the PR checks on `93bb19de1a3b`.
+See the PR checks on `803ea619e30c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
