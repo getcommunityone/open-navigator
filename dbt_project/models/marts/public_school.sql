@@ -22,6 +22,9 @@
     FK  county_jurisdiction_id -> jurisdictions: the town's county when it has only one, else the county holding most of the
         district's land.
 
+    latitude, longitude (#4222): the school's point from the NCES EDGE public school geocodes for the same school year,
+    null when the geocode file has no row for the school.
+
     The directory is about buildings and offices. No student data is read or kept.
 */
 
@@ -51,6 +54,16 @@ main_county as (
     select distinct on (jurisdiction_id) jurisdiction_id, county_jurisdiction_id
     from {{ ref('place_county') }}
     order by jurisdiction_id, land_share desc nulls last, county_jurisdiction_id
+),
+
+geocode as (
+    select distinct on (ncessch)
+        ncessch,
+        nullif(trim(lat), '')::double precision as latitude,
+        nullif(trim(lon), '')::double precision as longitude
+    from {{ source('bronze', 'bronze_nces_school_geocode') }}
+    where nullif(trim(lat), '') is not null and nullif(trim(lon), '') is not null
+    order by ncessch, schoolyear desc
 ),
 
 school as (
@@ -83,10 +96,13 @@ select
         when trim(s.website) ~* '^https?://' then trim(s.website)
         when trim(s.website) ~* '^[a-z0-9.-]+\.[a-z]{2,}' then 'http://' || trim(s.website)
     end::text                                                    as website_url,
+    g.latitude::double precision                                 as latitude,
+    g.longitude::double precision                                as longitude,
     substring(s.school_year from '^([0-9]{4})')::integer         as school_year_start,
     s.loaded_at::timestamptz                                     as fetched_at
 from school as s
 left join town as t on t.state_code = s.st and t.town_key = lower(trim(s.city))
 left join district as d on d.geoid = s.leaid
+left join geocode as g on g.ncessch = s.ncessch
 left join only_county as oc on oc.jurisdiction_id = t.jurisdiction_id
 left join main_county as mc on mc.jurisdiction_id = d.jurisdiction_id

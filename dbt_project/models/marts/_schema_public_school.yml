@@ -79,6 +79,12 @@ models:
       - name: website_url
         description: "The school's website."
         data_type: text
+      - name: latitude
+        description: "The school's latitude (NCES EDGE public school geocodes, #4222); null when the file has no point."
+        data_type: double precision
+      - name: longitude
+        description: "The school's longitude (NCES EDGE public school geocodes, #4222); null when the file has no point."
+        data_type: double precision
       - name: school_year_start
         description: "The year the directory's school year starts (2024 for 2024-2025)."
         data_type: integer

@@ -128,6 +128,16 @@ schema:
     logicalType: string
     physicalType: text
     description: The school's website.
+  - id: latitude
+    name: latitude
+    logicalType: number
+    physicalType: double precision
+    description: 'The school''s latitude (NCES EDGE public school geocodes, #4222); null when the file has no point.'
+  - id: longitude
+    name: longitude
+    logicalType: number
+    physicalType: double precision
+    description: 'The school''s longitude (NCES EDGE public school geocodes, #4222); null when the file has no point.'
   - id: school_year_start
     name: school_year_start
     logicalType: integer
