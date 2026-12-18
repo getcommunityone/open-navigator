@@ -160,7 +160,7 @@ interface Props {
   quotes?: Map<string, StateQuote[]>
   /** Real speaker counts per state, national (#1087). Absent (the rentals story): boxes show meetings only. */
   stance?: StateStance[] | null
-  /** The count of meetings where officials sided against the public for the page's scope (the nation, or the state the map
+  /** The count of meetings where officials were for it and most public speakers against for the page's scope (the nation, or the state the map
    *  is drawn for), from the caption facts the page's own paragraph prints (#1760). The title states this one, so the page
    *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
    *  uses the map's own rows. */
@@ -837,7 +837,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       ? ` In ${plural(leanStates.length, 'other state', 'other states')} a reading of the meetings found the public mostly opposed: ${leanStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
     (disagreeStates.length
-      ? ` In ${plural(disagreeStates.length, 'state', 'states')} a reading of the meetings found officials sided against the public (see the data table): ${disagreeStates.map((s) => stateName(s.state_code)).join(', ')}.`
+      ? ` In ${plural(disagreeStates.length, 'state', 'states')} a reading of the meetings found officials were for it and most public speakers against (see the data table): ${disagreeStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
     (officialStates.length
       ? ` In ${plural(officialStates.length, 'state', 'states')} where the public didn't comment, lighter tints show what officials did (approved a project, or denied, paused or tabled it): ${officialStates.map((s) => stateName(s.state_code)).join(', ')}.`
@@ -1439,7 +1439,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
                   {hasLean && (
                     <>
                       {!byMeetings && <th scope="col" className="py-1 pr-2">Meetings where the public was mostly against</th>}
-                      <th scope="col" className="py-1 pr-2">Meetings where officials sided against the public</th>
+                      <th scope="col" className="py-1 pr-2">Meetings where officials were for it and most public speakers against</th>
                       {hasOfficial && (
                         <>
                           <th scope="col" className="py-1 pr-2">No public comment: officials approved (meetings)</th>

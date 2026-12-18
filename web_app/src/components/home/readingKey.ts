@@ -270,8 +270,8 @@ export const READING_WORDS = {
   lighter: `Lighter: fewer than ${POSITION_FLOOR} meetings took a side`,
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
-  divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
-  divergenceIncl: 'Highlighted: Significant divergence (Public vs. Officials, neutral counted)',
+  divergence: 'Highlighted: Significant divergence (Public vs. Officials, no-side places grey)',
+  divergenceIncl: 'Highlighted: Significant divergence (Public vs. Officials, no-side places in plum)',
 } as const
 
 /** The divergence highlight (#2038): an orange outline over a soft orange tint. The outline is drawn on a white halo, so it
@@ -451,7 +451,7 @@ export function compareScopeLabel(c: CompareChoice): string {
     case 'survey':
       return 'Survey: what a sample of residents reports, not what was said at meetings'
     default:
-      return `Public vs. Voting Officials: where they took opposite sides (${c.neutral === 'exclude' ? 'neutral excluded' : 'neutral counted'})`
+      return `Public vs. Voting Officials: where they took opposite sides (${c.neutral === 'exclude' ? 'no-side places grey' : 'no-side places in plum'})`
   }
 }
 

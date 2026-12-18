@@ -114,7 +114,7 @@ of their own and stay grey, even where the public took a side on another questio
 ## Proportional squares
 
 An area is no longer 100% one colour. A publishable area (state or county) with at least five meetings that took a position
-splits its squares by share of for and against (and no-side, only when "Exclude neutral" is off), by largest remainder, so
+splits its squares by share of for and against (and no-side, only when "Leave no-side places grey" is off; the box was "Exclude neutral" until #4566), by largest remainder, so
 6 for and 4 against over 50 squares is 30 and 20. A side with meetings gets at least one square when there are enough.
 The split is deterministic (`readingSquareSplit` in `readingKey.ts`, built on `boxSplit.ts`).
 

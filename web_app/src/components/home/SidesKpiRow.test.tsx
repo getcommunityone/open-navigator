@@ -147,3 +147,19 @@ describe('SidesKpiRow: the question and the bar (#3497)', () => {
     expect(withQuestion(row, '  ')).toBe(row)
   })
 })
+
+// #4566 (release review v1.0.0-rc.1): the base and the unit sit beside the numbers, not only behind the ⓘ.
+describe('SidesKpiRow says what the numbers count (#4566)', () => {
+  it('names the meetings read and that a person at two meetings counts twice', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={k({ read: 9 })} />)
+    expect(html).toContain('data-sides-unit=""')
+    expect(html).toContain('In 9 meetings we read. A person who spoke at two meetings counts twice.')
+    expect(k({ read: 1 })!.meetingsRead).toBe(1)
+    expect(renderToStaticMarkup(<SidesKpiRow sides={k({ read: 1 })} />)).toContain('In 1 meeting we read.')
+  })
+  it('has no unit line where nothing was read', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={k({ place: 'Otherland', read: 0 })} />)
+    expect(html).not.toContain('data-sides-unit')
+    expect(k({ read: 0 })!.meetingsRead).toBeNull()
+  })
+})

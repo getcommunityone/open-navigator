@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * The map card's Compare menu (#2038): a native select (keyboard and screen-reader access for free, and a native picker on
- * a phone) labelled "Compare:", and the "Exclude neutral (no side)" checkbox, enabled in every mode and ticked by default
+ * a phone) labelled "Compare:", and the "Leave no-side places grey" checkbox (#4566), enabled in every mode and ticked by default
  * (#2042): ticked, areas with readings but no clear side are drawn in the "came up" grey, not plum. The choice is carried in the URL by the caller (`?compare=`, `&neutral=`).
  */
 export default function CompareMenu({ choice, onChange, survey = false, descriptive = false }: Props) {
@@ -49,9 +49,8 @@ export default function CompareMenu({ choice, onChange, survey = false, descript
           checked={choice.neutral === 'exclude'}
           onChange={(e) => onChange({ ...choice, neutral: (e.target.checked ? 'exclude' : 'include') as TopicNeutral })}
         />
-        <span>
-          Exclude neutral<span className="compare-neutral-aside"> (no side)</span>
-        </span>
+        {/* #4566: the label says what ticking does, in plain words (was "Exclude neutral (no side)"). */}
+        <span>Leave no-side places grey</span>
       </label>
       )}
     </div>

@@ -791,6 +791,7 @@ class AreaConcern(BaseModel):
     concern_rank: int
     is_dominant: bool
     jurisdiction_name: str | None = None
+    first_meeting_on: date | None = Field(None, description="Earliest meeting with this concern in scope (#4566).")
     last_meeting_on: date | None = None
     jurisdictions: list[str] = Field(
         ...,
@@ -819,7 +820,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
     """
     national_sql = (
         "SELECT concern, mention_count, objection_count, share, concern_rank, is_dominant, "
-        "jurisdiction_name, last_meeting_on, ARRAY[]::text[] AS jurisdictions "
+        "jurisdiction_name, first_meeting_on, last_meeting_on, ARRAY[]::text[] AS jurisdictions "
         "FROM area_concern WHERE area_level = 'national' "
         "ORDER BY concern_rank, concern"
     )
@@ -834,13 +835,14 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
         where.append(place_match("jurisdiction_name", scope.city, params))
     area_sql = (
         "WITH scoped AS ("
-        "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, last_meeting_on"
+        "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, first_meeting_on, last_meeting_on"
         f"  FROM area_concern WHERE {' AND '.join(where)}"
         "), scope_objections AS ("
         "  SELECT coalesce(sum(objection_count), 0)::int AS n"
         "  FROM (SELECT DISTINCT state_code, jurisdiction_name, objection_count FROM scoped) AS towns"
         "), by_concern AS ("
-        "  SELECT concern, sum(mention_count)::int AS mention_count, max(last_meeting_on) AS last_meeting_on,"
+        "  SELECT concern, sum(mention_count)::int AS mention_count, min(first_meeting_on) AS first_meeting_on,"
+        "    max(last_meeting_on) AS last_meeting_on,"
         "    coalesce(array_agg(DISTINCT jurisdiction_name ORDER BY jurisdiction_name)"
         "      FILTER (WHERE jurisdiction_name IS NOT NULL), ARRAY[]::text[]) AS jurisdictions"
         "  FROM scoped GROUP BY concern"
@@ -853,7 +855,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
         "SELECT concern, mention_count, objection_count, share, concern_rank, "
         "(concern_rank = 1 AND mention_count >= 3) AS is_dominant, "
         "CASE WHEN cardinality(jurisdictions) = 1 THEN jurisdictions[1] END AS jurisdiction_name, "
-        "last_meeting_on, jurisdictions "
+        "first_meeting_on, last_meeting_on, jurisdictions "
         "FROM ranked ORDER BY concern_rank, concern"
     )
     return area_sql, params, national_sql

@@ -139,8 +139,8 @@ export default function DataStory() {
 /** The caption facts' reading counts for the points (#2077): the scope's own, and the national ones; null before the v4 reading. */
 function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | null {
   if (!f || f.reading !== 'v4') return null
-  const counts = (x: { public_against_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
-    x ? { public_against_meetings: x.public_against_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
+  const counts = (x: { public_against_meetings?: number | null; public_for_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
+    x ? { public_against_meetings: x.public_against_meetings, public_for_meetings: x.public_for_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
   const nat = scoped ? f.wider?.find((w) => w.level === 'national') : f
   return { who: whoOf(f), national: counts(nat), place: scoped ? counts(f) : null }
 }
@@ -248,7 +248,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     () =>
       allScreens.map((s) => {
         const t = s.kind === 'overview' && placePending ? placeLoadingText(placePending.label) : screenText(s, data, status, scope, question, overviewCaption)
-        // #1330: where officials sided against the public, the Who spoke up screen headlines it (the count is in its panel).
+        // #1330: where officials were for it and most public speakers against, the Who spoke up screen headlines it (the count is in its panel).
         if (s.id !== 'voices' || t.empty || t.failed) return t
         const dis = disagreementLine(recordedEvidence(captionQ.data), scope.stateName ? `In ${storyScopeLabel(scope)}` : 'Across America')
         return dis ? { ...t, headline: dis } : t
@@ -562,7 +562,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
       <div className="mt-3">
         <FollowTargetButton targetType="topic" targetId={storyId} name={story.topic} showCount={false} compact />
       </div>
-      {/* #1330: where officials sided against the public, with a tap through to those meetings. */}
+      {/* #1330: where officials were for it and most public speakers against, with a tap through to those meetings. */}
       {storyId === 'data-centers' && <PositionsSummary scope={scope} only="disagreement" />}
       {/* #1708: a state's list holds only the state's numbers; a point that fell back to the country is set apart. */}
       {pointGroups.own.length > 0 && (

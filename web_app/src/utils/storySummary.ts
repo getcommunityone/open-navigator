@@ -50,7 +50,7 @@ export function summaryStats(stats: StoryStat[], positions: DataCenterPositionsR
     const v = (k: string) => fig.find((f) => f.key === k)?.value ?? null
     const vf = v('votes_for')
     const va = v('votes_against')
-    if (vf != null && va != null) out.push({ value: `${n(vf)}–${n(va)}`, label: 'votes cast by officials, for–against' })
+    if (vf != null && va != null) out.push({ value: `${n(vf)} for, ${n(va)} against`, label: 'votes cast by officials' })
     else {
       const f = v('for')
       const a = v('against')

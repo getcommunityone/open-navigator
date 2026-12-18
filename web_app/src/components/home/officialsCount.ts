@@ -1,5 +1,5 @@
 /**
- * The count of meetings where officials sided against the public that a state map states in its title (#1760).
+ * The count of meetings where officials were for it and most public speakers against that a state map states in its title (#1760).
  *
  * The map summed its states' rows, and the card's paragraph printed the nation's own count from the caption facts. A
  * meeting with no state is in the second and not the first, so one card said 22 in the map's title and 23 in the

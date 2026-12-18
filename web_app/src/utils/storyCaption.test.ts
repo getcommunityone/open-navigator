@@ -94,18 +94,18 @@ describe('pickCaption (a) a count of public-against meetings with no share to te
 })
 
 describe('pickCaption (b) divided', () => {
-  it('officials sided against the public at volume (AI reading)', () => {
+  it('officials mostly for, most public speakers against, at volume (AI reading)', () => {
     const c = pickCaption('data-centers', facts({ lean_meetings: 1828, public_against_meetings: 20, disagreement_meetings: 23, disagreement_states: 10 }), nat)
     expect(c.kind).toBe('disagreement')
     expect(captionText(c, 'data centers')).toBe('America’s public and officials are divided on data centers.')
-    expect(c.basis).toBe('In 23 meetings across 10 states, officials backed data centers while the public pushed back.')
+    expect(c.basis).toBe('In 23 meetings across 10 states, officials were mostly for data centers while most public speakers were against.')
     expect(c.ai).toBe(true)
   })
 
   it('in a state, and for another topic', () => {
     const c = pickCaption('guns', facts({ disagreement_meetings: 12, public_against_meetings: 40 }, ga), ga)
     expect(captionText(c, 'guns')).toBe('Georgia’s public and officials are divided on guns.')
-    expect(c.basis).toBe('In 12 meetings in Georgia, officials sided against the public on firearms.')
+    expect(c.basis).toBe('In 12 meetings in Georgia, officials were mostly for local limits on firearms while most public speakers were against them.')
   })
 
   it('or counted speakers split with both sides substantial', () => {
