@@ -182,3 +182,32 @@ def test_it_finds_a_real_process_by_the_log_it_writes(tmp_path):
     assert set(found) == {str(log.resolve())}
     assert abs(found[str(log.resolve())].started - time.time()) < 30
     assert w.running_jobs(tmp_path) == {}
+
+
+def _fake_proc(tmp_path, fds):
+    """A /proc with one process, pid 4242, whose descriptors are ``fds`` (name -> symlink target, or None for an entry
+    that can't be read as a link, as when a descriptor closes between the listing and the read)."""
+    proc = tmp_path / "proc"
+    (proc / "4242" / "fd").mkdir(parents=True)
+    (proc / "stat").write_text("cpu 1 2 3\nbtime 1700000000\n")
+    # Field 2 is the name; after the last ")" come fields 3 on, so utime..cstime and start sit at [11:15] and [19].
+    fields = ["S"] + ["0"] * 10 + ["100", "0", "0", "0"] + ["0"] * 4 + ["500", "0"]  # fields 3 to 23
+    (proc / "4242" / "stat").write_text("4242 (python job) " + " ".join(fields) + "\n")
+    for name, target in fds.items():
+        if target is None:
+            (proc / "4242" / "fd" / name).write_text("")  # not a link: readlink fails with OSError
+        else:
+            os.symlink(target, proc / "4242" / "fd" / name)
+    return proc
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="symlink modes")
+def test_a_descriptor_that_closes_mid_scan_does_not_hide_the_process(tmp_path):
+    # #4423: one unreadable descriptor used to skip the whole process, so a job starting up could go unseen.
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    log = jobs / "load.log"
+    log.write_text("started\n")
+    proc = _fake_proc(tmp_path, {"0": None, "1": str(log)})
+    found = w.running_jobs(jobs, proc=proc)
+    assert set(found) == {str(log)}
