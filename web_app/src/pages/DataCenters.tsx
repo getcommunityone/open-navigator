@@ -130,48 +130,16 @@ export default function DataCenters() {
           onPick={setScope}
         />
 
-        <section aria-labelledby="jobs-promised-heading" className="mt-4">
-          <h2 id={RECORD_NAMES.jobs.anchor} className="mb-1 text-xl font-semibold text-gray-900">
-            {recordName('jobs')}
-          </h2>
-          <p className="mb-4 text-sm text-gray-600">
-            What was said in public meetings about data-center jobs, quoted from the record.
-            Construction and operations jobs are listed separately.
-          </p>
-
-          {isLoading ? (
-            <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-              Loading jobs claims for {sentencePlace(scope.label)}…
-            </div>
-          ) : isError ? (
-            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              Couldn&apos;t load jobs claims.{' '}
-              {(error as { message?: string } | undefined)?.message ?? 'Please try again.'}{' '}
-              <button type="button" onClick={() => refetch()} className="font-medium underline">
-                Retry
-              </button>
-            </div>
-          ) : items.length === 0 ? (
-            <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-              No jobs claims found in meetings for {sentencePlace(scope.label)} yet.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <PhaseColumn
-                phase="construction"
-                claims={construction}
-                total={data?.totals?.construction ?? construction.length}
-                scopeLabel={scope.label}
-              />
-              <PhaseColumn
-                phase="operations"
-                claims={operations}
-                total={data?.totals?.operations ?? operations.length}
-                scopeLabel={scope.label}
-              />
-            </div>
-          )}
-        </section>
+        <JobsSection
+          isLoading={isLoading}
+          isError={isError}
+          error={error}
+          refetch={refetch}
+          construction={construction}
+          operations={operations}
+          totals={data?.totals}
+          scopeLabel={scope.label}
+        />
 
         <HearingsSection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
         <AgendaSection rawState={rawState} stateCode={stateCode} cityName={cityName} scopeLabel={scope.label} />
@@ -187,6 +155,73 @@ export default function DataCenters() {
         <ApplySection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
       </div>
     </div>
+  )
+}
+
+/**
+ * "Jobs promised" (#246): what was said in public meetings about data-center jobs. Like the hearings below, it is left
+ * out when no claim is on record in scope (release review v1.0.0-rc.1, 2026-12-18): an empty box under the page title
+ * only says what we don't have. Loading and a failed load still show, so a reader can retry.
+ */
+function JobsSection({
+  isLoading,
+  isError,
+  error,
+  refetch,
+  construction,
+  operations,
+  totals,
+  scopeLabel,
+}: {
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  refetch: () => unknown
+  construction: JobClaim[]
+  operations: JobClaim[]
+  totals: { construction?: number | null; operations?: number | null } | null | undefined
+  scopeLabel: string
+}) {
+  if (!isLoading && !isError && construction.length + operations.length === 0) return null
+  return (
+    <section aria-labelledby="jobs-promised-heading" className="mt-4">
+      <h2 id={RECORD_NAMES.jobs.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('jobs')}
+      </h2>
+      <p className="mb-4 text-sm text-gray-600">
+        What was said in public meetings about data-center jobs, quoted from the record.
+        Construction and operations jobs are listed separately.
+      </p>
+
+      {isLoading ? (
+        <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
+          Loading jobs claims for {sentencePlace(scopeLabel)}…
+        </div>
+      ) : isError ? (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Couldn&apos;t load jobs claims.{' '}
+          {(error as { message?: string } | undefined)?.message ?? 'Please try again.'}{' '}
+          <button type="button" onClick={() => refetch()} className="font-medium underline">
+            Retry
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <PhaseColumn
+            phase="construction"
+            claims={construction}
+            total={totals?.construction ?? construction.length}
+            scopeLabel={scopeLabel}
+          />
+          <PhaseColumn
+            phase="operations"
+            claims={operations}
+            total={totals?.operations ?? operations.length}
+            scopeLabel={scopeLabel}
+          />
+        </div>
+      )}
+    </section>
   )
 }
 

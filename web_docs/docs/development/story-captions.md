@@ -593,6 +593,14 @@ and "These titles are terrible. Is the proposal control or rights expansion? Def
   "proposal before the body" question; committing the data-writing one is
   [#1239](https://github.com/getcommunityone/open-navigator/issues/1239), and a skipped vitest turns on once it lands.
 
+**18 Dec 2026 (#4567): shown as "Firearms".** The release review of v1.0.0-rc.1 flagged "Gun control" as one side's
+term (the AGENTS.md rule on plain, measured words, #4493). The topic now shows as **"Firearms"** everywhere the list
+above names (tile, card, eyebrow, tab "Firearms in Alabama — Data story", Next story), and `CAPTION_COPY.guns` reads
+"firearms" with "local limits on firearms" in the legacy basis line. The two named sides are unchanged. The position
+titles now name the side in the same words for both, so the topic word can never stand for one side: "residents who
+spoke on firearms favored gun limits" / "… favored gun rights" (`topicPositions.ts`, `againstTitle` and `forTitle`).
+The slug, topic id and `/stories/guns` stay. The text above keeps the earlier name as the record of what was decided.
+
 ## Decision: each topic's position in its own words, and the place's conclusion in the title (#1200)
 
 The owner (26 Nov 2026), with a phone screenshot of `/stories/guns` (an all-grey map, title "California and North

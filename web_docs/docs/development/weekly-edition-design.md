@@ -66,6 +66,15 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
    recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
 4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link.
 
+**On the page** (release review v1.0.0-rc.1, 2026-12-18, building on #4441):
+
+- An empty "What came up" is left out; the counts line under the week already says what was recorded.
+- "Coming up" is titled with the days it covers, counted from the reader's own day: read on 18 December, the week of
+  14 to 20 December is "Coming up 18–20 December 2026". Lines dated before that day are left out. Once the whole week
+  has passed the title is plain "Coming up".
+- When every line has passed, the section is replaced by one link, "See the next meetings in [town]", to the town's
+  Meetings tab, which lists the meetings ahead. An edition that never had lines still says "No agenda posted yet."
+
 **County roll-up:** the same sections. Every line names the government it came from ("Northport City Council"), and
 lines are grouped by government within each section.
 

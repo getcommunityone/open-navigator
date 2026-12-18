@@ -30,6 +30,66 @@ def test_members_pass(at, assoc):
     assert ok
 
 
+@pytest.mark.parametrize("login", ["jcbowyer", "JCBowyer"])
+def test_trusted_approver_passes_as_author_4591(at, login):
+    """#4591: the owner shows as CONTRIBUTOR while their org membership is private; they are still trusted."""
+    ok, reason = at.decide("CONTRIBUTOR", "User", [], OWNER, login)
+    assert ok and "trusted approver" in reason
+
+
+def test_other_contributor_still_fails_4591(at):
+    ok, _ = at.decide("CONTRIBUTOR", "User", [], OWNER, "someone-else")
+    assert not ok
+
+
+def test_rest_association_replaces_private_contributor_4598(at):
+    assert at.resolved_association("CONTRIBUTOR", "MEMBER") == "MEMBER"
+    assert at.resolved_association("NONE", "COLLABORATOR") == "COLLABORATOR"
+    ok, reason = at.decide(at.resolved_association("CONTRIBUTOR", "MEMBER"), "User", [], OWNER, "org-member")
+    assert ok and "MEMBER" in reason
+
+
+def test_rest_contributor_still_fails_4598(at):
+    assoc = at.resolved_association("CONTRIBUTOR", "CONTRIBUTOR")
+    ok, reason = at.decide(assoc, "User", [], OWNER, "someone-else")
+    assert not ok
+    assert "external-approved" in reason
+
+
+def test_trusted_event_association_is_kept_4598(at):
+    assert at.resolved_association("MEMBER", "CONTRIBUTOR") == "MEMBER"
+
+
+def test_main_asks_rest_when_event_says_contributor_4598(at, tmp_path, monkeypatch, capsys):
+    event = tmp_path / "event.json"
+    event.write_text(
+        '{"pull_request":{"number":12,"author_association":"CONTRIBUTOR","user":{"login":"org-member","type":"User"}}}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "getcommunityone/open-navigator")
+    monkeypatch.setenv("TRUSTED_APPROVERS", "jcbowyer")
+    monkeypatch.setattr(at, "_pr_association", lambda repo, number: "MEMBER")
+    monkeypatch.setattr(at, "_label_adders", lambda repo, number: [])
+    assert at.main() == 0
+    assert "PASS:" in capsys.readouterr().out
+
+
+def test_main_outside_author_still_fails_after_rest_4598(at, tmp_path, monkeypatch, capsys):
+    event = tmp_path / "event.json"
+    event.write_text(
+        '{"pull_request":{"number":13,"author_association":"CONTRIBUTOR","user":{"login":"someone-else","type":"User"}}}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "getcommunityone/open-navigator")
+    monkeypatch.setenv("TRUSTED_APPROVERS", "jcbowyer")
+    monkeypatch.setattr(at, "_pr_association", lambda repo, number: "CONTRIBUTOR")
+    monkeypatch.setattr(at, "_label_adders", lambda repo, number: [])
+    assert at.main() == 1
+    assert "FAIL:" in capsys.readouterr().out
+
+
 def test_bot_passes(at):
     ok, reason = at.decide("NONE", "Bot", [], OWNER)
     assert ok and "bot" in reason

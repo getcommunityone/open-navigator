@@ -1,12 +1,12 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchPlace } from '../../api/places'
+import FindMyTown from '../../components/home/FindMyTown'
 import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import { useLocation as usePlaceLocation, type LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
-import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
-import { townPath, type TownSection } from '../../utils/townPaths'
+import { asTownSection, townPath, type TownSection } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 function withId(target: { state: string; city: string }, saved: Partial<LocationData> | null) {
@@ -30,19 +30,17 @@ export function yourTownTarget(
   return savedState.length === 2 && name ? withId({ state: savedState, city: name }, saved) : null
 }
 
-function Ask({ line }: { line: string }) {
+function Ask({ line, title = 'Pick your town' }: { line: string; title?: string }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
       <div className="rounded-lg border border-gray-200 bg-white p-10 text-center" data-testid="pick-your-town">
-        <h1 className="text-3xl font-bold text-gray-900">Pick your town</h1>
+        <h1 className="text-3xl font-bold text-gray-900">{title}</h1>
         <p className="mt-2 text-gray-700">{line}</p>
-        <button
-          type="button"
-          className="mt-5 rounded-full bg-[#0f766e] px-6 py-3 font-bold text-white hover:bg-[#115e59]"
-          onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
-        >
-          Find my town
-        </button>
+        {/* The home page's ZIP or city box, right here (release review 2026-12-18): a place we have no page for comes back
+            to this page, which says so and keeps the box. */}
+        <div className="mt-5 text-left">
+          <FindMyTown />
+        </div>
         <p className="mt-4 text-sm">
           <Link to="/jurisdictions" className="font-semibold text-teal-800 underline">
             Browse all places
@@ -55,10 +53,16 @@ function Ask({ line }: { line: string }) {
 
 /**
  * `/your-town` (#4204): opens the reader's town, or asks which one it is. With `section`, it opens that tab: the old
- * `/money-and-talk?state=&city=` addresses open the town's Government tab this way (#4226).
+ * `/money-and-talk?state=&city=` addresses open the town's Government tab this way (#4226). `?tab=` opens a tab too: a town
+ * picked in the header on a town's tab keeps that tab (#4561). With `ask`, the page that asks for a town names what the
+ * reader came for (`/money-and-talk`, #4565) instead of the generic "Pick your town".
  */
-export default function YourTown({ section }: { section?: TownSection } = {}) {
+export default function YourTown({
+  section,
+  ask,
+}: { section?: TownSection; ask?: { title: string; line: string } } = {}) {
   const [params] = useSearchParams()
+  const tab = section ?? asTownSection(params.get('tab'))
   const { location } = usePlaceLocation()
   const target = yourTownTarget(params, location)
   const place = useQuery({
@@ -68,10 +72,16 @@ export default function YourTown({ section }: { section?: TownSection } = {}) {
     staleTime: 60 * 60_000,
     retry: 1,
   })
-  useDocumentTitle('Your town')
-  if (!target) return <Ask line="See its latest meetings, who governs it, where the money goes and where to get help." />
-  if (target.id) return <Navigate to={townPath(target.id, section)} replace />
-  if (place.data) return <Navigate to={townPath(place.data.jurisdiction_id, section)} replace />
+  useDocumentTitle(ask?.title ?? 'Your town')
+  if (!target)
+    return (
+      <Ask
+        title={ask?.title}
+        line={ask?.line ?? 'See its latest meetings, who governs it, where the money goes and where to get help.'}
+      />
+    )
+  if (target.id) return <Navigate to={townPath(target.id, tab)} replace />
+  if (place.data) return <Navigate to={townPath(place.data.jurisdiction_id, tab)} replace />
   if (place.data === null) return <Ask line={`We don't have a page for ${target.city}, ${target.state} yet.`} />
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">

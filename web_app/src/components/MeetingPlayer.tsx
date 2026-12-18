@@ -240,6 +240,12 @@ export default function MeetingPlayer({
 
       {/* Transcript (#3399: the page's #transcript anchor, which the home map's popup opens) */}
       <div id="transcript" className="scroll-mt-4" />
+      {!isLoading && (showTurns || cues.length > 0) && (
+        <p className="mt-4 text-xs text-gray-500" data-testid="machine-transcript-note">
+          Machine transcript made from the video's audio or captions. It can mishear names and places, so check the
+          video before quoting it.
+        </p>
+      )}
       {isLoading ? (
         <div className="mt-4 text-sm text-gray-500">Loading transcript…</div>
       ) : showTurns ? (

@@ -32,9 +32,9 @@ const SIGNAL_META: Record<
   string,
   { name: string; icon: string; color: string; bg: string; desc: string }
 > = {
-  contested: { name: PLAIN_NAMES.disputed, icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and heated debate among officials or residents' },
+  contested: { name: PLAIN_NAMES.disputed, icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and differing views raised by officials or residents' },
   money: { name: PLAIN_NAMES.spending, icon: '💵', color: '#047857', bg: '#ecfdf5', desc: 'Contracts, grants, and budget changes pulled from the record' },
-  flags: { name: PLAIN_NAMES.closerLook, icon: '🔎', color: '#7c3aed', bg: '#f5f3ff', desc: "Meetings where the official minutes and the recording don't match. A difference in the record, not a finding of wrongdoing." },
+  flags: { name: PLAIN_NAMES.closerLook, icon: '🔎', color: '#7c3aed', bg: '#f5f3ff', desc: 'Where the official minutes and our AI summary of the recording record different details.' },
   soon: { name: 'Moving Fast', icon: '⚡', color: '#b45309', bg: '#fffbeb', desc: 'Items moving quicker than the usual process' },
   next: { name: 'Watch Next', icon: '👀', color: '#1d4ed8', bg: '#eff6ff', desc: 'Upcoming votes worth keeping on your radar' },
 }
@@ -187,7 +187,7 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
   )
 }
 
-/** One lens (Contested or Minutes that differ) with its loading, error and empty states. */
+/** One lens (Disputed decisions, or Minutes compared with our video summary) with its loading, error and empty states. */
 function LensSection({ id, data, placeLabel, national, withSelector }: {
   id: 'contested' | 'flags'
   data: MeetingHighlightsData
@@ -235,7 +235,7 @@ function LensSection({ id, data, placeLabel, national, withSelector }: {
               padding: '5px 10px',
             }}
           >
-            A difference in the record, not a finding of wrongdoing
+            A difference between the minutes and our AI summary, not a finding about anyone.
           </div>
         )}
         {cards.length > 0 ? (

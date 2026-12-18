@@ -2496,8 +2496,9 @@ html.stance-snap {
     grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
     gap: 36px;
   }
+  /* #4568: the fixed Next sits in the bottom padding, as on a pinned screen (#1678), so it never covers the screen's last lines. */
   .stance-story[data-fade] .stance-act {
-    padding: 16px 48px 0 28px;
+    padding: 16px 48px calc(88px + env(safe-area-inset-bottom)) 28px;
   }
 }
 .stance-story[data-fade] .stance-word {

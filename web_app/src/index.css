@@ -984,3 +984,22 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
   position: sticky; top: calc(var(--site-header-h, 0px) + var(--home-map-bar-h, 0px)); z-index: 29;
   background: #fff; padding-bottom: 4px;
 }
+/* #4568: a sideways strip with a hidden scrollbar fades at the edge where more is hidden (marks set by
+   hooks/useScrollEdges.ts), so a cut-off card or tab reads as "more this way". No element is added. */
+[data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+[data-more-left] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+}
+[data-more-left][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+/* #4568: a page with the floating Close (components/PageClose.tsx, lower right) ends its footer with room for it, so at the
+   end of the page Close sits over blank space, never over the footer's words (the EIN line). */
+main:has([data-testid='page-close-row']) ~ [data-site-footer] {
+  padding-bottom: 72px;
+}

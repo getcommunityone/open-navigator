@@ -12,7 +12,7 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel } from '../lib/searchTabState'
+import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, tabNoun, totalLabel } from '../lib/searchTabState'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
@@ -196,7 +196,8 @@ const RESULT_TYPES = [
   // 'documents' = meeting transcripts (full-text searched). Most fluoride/
   // policy-term hits live in the transcript body, not in meeting titles or
   // extracted decisions, so this is often the only category that surfaces them.
-  { type: 'documents', label: 'Meeting videos' },
+  // Labelled for what a row is, a passage of a transcript (#4567).
+  { type: 'documents', label: 'Transcript passages' },
   // 'meeting_documents' = official meeting PDFs (agenda / minutes / attachments)
   // from public.event_meeting_document, full-text searched over extracted PDF
   // content where present. Distinct from 'documents' (transcripts) above.
@@ -238,7 +239,7 @@ const RESULT_TABS = [
   { key: 'organizations', label: 'Organizations' },
   { key: 'causes', label: 'Causes' },
   { key: 'meetings', label: 'Meetings' },
-  { key: 'documents', label: 'Meeting videos' },
+  { key: 'documents', label: 'Transcript passages' },
   { key: 'meeting_documents', label: 'Agendas and minutes' },
   { key: 'bills', label: 'Bills' },
   { key: 'legislation', label: 'Local laws' },
@@ -858,14 +859,9 @@ function UnifiedSearchInner() {
     }
     return label
   }
-  // Default to the tab with the MOST results so the grand-total headline and the
-  // tab actually shown line up — otherwise "license plates" lands on Meetings (1)
-  // while the headline reads 82 (mostly Bills). Ties keep RESULT_TABS order.
-  const largestTabKey = availableTabs.reduce<string>(
-    (best, t) => ((tabCounts[t.key] ?? -1) > (tabCounts[best] ?? -1) ? t.key : best),
-    availableTabKeys[0] ?? '',
-  )
-  const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : largestTabKey
+  // Default to the first tab, in RESULT_TABS order (Decisions first), that has results (#4567). The headline counts
+  // only the tab shown, so it always matches the list under it.
+  const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : defaultTab(availableTabKeys, tabCounts)
   // Local laws are browsed, not searched by word, so they can still be open when no word matched.
   // A type whose count didn't come back keeps its tab (#4162), so a zero total with such a type is not "nothing found".
   const nothingFound = !isLegTab && !isCountsLoading && tabCountsData?.total_results === 0 && !hasUncountedType(selectedTypes, countTotals)
@@ -1173,7 +1169,7 @@ function UnifiedSearchInner() {
     const stats: RenderCard['stats'] = []
     const cv = num(md.competing_views_count)
     if (Number.isFinite(cv) && cv > 0) {
-      stats.push({ v: String(cv), l: 'Opposing views', tone: 'amber' })
+      stats.push({ v: String(cv), l: 'Views raised', tone: 'amber' })
     }
     const vy = num(md.votes_yes)
     const vn = num(md.votes_no)
@@ -2551,15 +2547,20 @@ function UnifiedSearchInner() {
 
             {!nothingFound && searchResults && searchResults.total_results !== undefined && searchResults.pagination && (
               <>
-                {/* Results Summary — headline is the GRAND total across all
-                    tabs (from the counts call); the sub-line describes the
+                {/* Results Summary — headline is the ACTIVE tab's own count,
+                    named for what it counts, never a sum across types, which
+                    counts one meeting twice (#4567); the sub-line describes the
                     active tab's current page (pagination is per-tab). */}
                 <div className="mb-6">
                   {tabCountsData && (
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div>
                   <h2 className="text-xl font-semibold text-gray-900">
-                    {totalLabel(tabCountsData.total_results ?? searchResults.total_results, hasUncountedType(selectedTypes, countTotals))}
+                    {totalLabel(
+                      countTotals?.[effectiveTab] ?? searchResults.total_results,
+                      typeof countTotals?.[effectiveTab] !== 'number',
+                      tabNoun(effectiveTab),
+                    )}
                     {searchResults.query || activeQuery ? ` for "${searchResults.query || activeQuery}"` : ''}
                   </h2>
                   <SpellingCorrection
@@ -2994,7 +2995,7 @@ function UnifiedSearchInner() {
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <DocumentMagnifyingGlassIcon className="h-6 w-6 text-cyan-600" />
-                      Meeting videos ({searchResults.type_totals?.documents?.toLocaleString() || searchResults.results.documents.length})
+                      Transcript passages ({searchResults.type_totals?.documents?.toLocaleString() || searchResults.results.documents.length})
                     </h3>
                     <p className="text-sm text-gray-500 mb-4 -mt-2">
                       Passages from meeting transcripts that mention your search term — the discussion itself, even when it never became a titled agenda item or a recorded decision.

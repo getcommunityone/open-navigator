@@ -27,7 +27,8 @@ const HOMELESSNESS: ColourWords = {
 export const ALL_QUESTIONS_WORDS: Readonly<Record<string, ColourWords>> = {
   'homelessness-and-shelters': HOMELESSNESS,
   'homeless-encampments': HOMELESSNESS,
-  'data-centers': { teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions', tealShort: 'backed', redShort: 'opposed' },
+  // Red also counts meetings that asked for conditions on a project (owner, #2167), so its card word says so (#4568).
+  'data-centers': { teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions', tealShort: 'backed', redShort: 'opposed or conditions' },
   'license-plate-readers': { teal: 'Backed buying or keeping readers', red: 'Opposed them or asked for limits', tealShort: 'backed', redShort: 'opposed' },
   'short-term-rentals': { teal: 'Backed rules, caps or pauses on rentals', red: 'Backed rental permits', tealShort: 'backed rules', redShort: 'backed permits' },
   'traffic-safety': { teal: 'Backed street safety measures', red: 'Opposed them', tealShort: 'backed', redShort: 'opposed' },

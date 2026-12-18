@@ -58,14 +58,50 @@ export function hasUncountedType(
   return selectedTypes.some((t) => !ALWAYS_SHOWN.has(t) && typeof typeTotals?.[t] !== 'number')
 }
 
+/** What one result of each tab is called, singular and plural, for the headline (#4567). */
+export const TAB_NOUNS: Record<string, readonly [string, string]> = {
+  decisions: ['decision', 'decisions'],
+  leaders: ['official', 'officials'],
+  persons: ['person', 'people'],
+  organizations: ['organization', 'organizations'],
+  causes: ['cause', 'causes'],
+  meetings: ['meeting', 'meetings'],
+  documents: ['transcript passage', 'transcript passages'],
+  meeting_documents: ['agenda or minutes document', 'agenda and minutes documents'],
+  bills: ['bill', 'bills'],
+  legislation: ['local law', 'local laws'],
+  topics: ['topic', 'topics'],
+  questions: ['question', 'questions'],
+  grants: ['grant', 'grants'],
+  grant_opportunities: ['grant opportunity', 'grant opportunities'],
+  news: ['news story', 'news stories'],
+  newsletters: ['newsletter', 'newsletters'],
+  jurisdictions: ['place', 'places'],
+}
+
+/** The noun pair for a tab; "result(s)" for a tab with none listed. */
+export function tabNoun(key: string): readonly [string, string] {
+  return TAB_NOUNS[key] ?? ['result', 'results']
+}
+
 /**
- * The headline's total. With a type left uncounted the sum is a floor, so it says "At least"; a floor of 0 says nothing,
- * so there is no number at all, never "0 results".
+ * The headline's total: the ACTIVE tab's own count, named for what it counts ("124,105 transcript passages"). It is
+ * never a sum across types, which would count the same meeting as a meeting and as a transcript (#4567). With the
+ * count unfinished the number is a floor, so it says "At least"; a floor of 0 says nothing, so there is no number at
+ * all, never "0 results".
  */
-export function totalLabel(total: number, uncounted: boolean): string {
+export function totalLabel(total: number, uncounted: boolean, noun: readonly [string, string] = ['result', 'results']): string {
   if (uncounted && total === 0) return 'Results'
-  const n = `${total.toLocaleString()} ${total === 1 ? 'result' : 'results'}`
+  const n = `${total.toLocaleString()} ${total === 1 ? noun[0] : noun[1]}`
   return uncounted ? `At least ${n}` : n
+}
+
+/**
+ * The tab a search opens on (#4567): the first tab, in display order (Decisions first), that has results. Not the
+ * largest tab, which was nearly always transcript passages. With no counted results, the first tab.
+ */
+export function defaultTab(availableTabKeys: readonly string[], counts: Record<string, number | null | undefined>): string {
+  return availableTabKeys.find((k) => (counts[k] ?? 0) > 0) ?? availableTabKeys[0] ?? ''
 }
 
 export type ResultListState = 'timed_out' | 'empty' | 'results'

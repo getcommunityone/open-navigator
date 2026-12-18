@@ -299,6 +299,10 @@ county governs a point, so a resident doesn't lobby a body with no say over it.
     knows its place only to more than 250 meters gets no answer, because the reader could be across the city limits.
   - **Decision (owner, 17 Dec 2026, #4340):** the page took a street address until then. A ZIP with a pick, or the location,
     answers the same question, so the address box went.
+  - **Same order as What's near my home (#4565):** "Use my location" first, then "Or enter your ZIP code", and each page
+    links to the other ("What's near my home" for food, shelter or health care; "Who governs where I live" for whether the
+    city or the county decides). Search's start offers it as whether your city, town or county makes the local
+    decisions, never "who sits on" a school board, which this page doesn't answer.
 - **Rate limit, no cache** (16 Dec 2026, cloud worker 1): `/api/governing-body` and `/api/governing-body/officials` share
   a rule of 20 lookups a minute per client, bursts of 5 (`rate_limit_config` in `api/main.py`), because each lookup
   calls the Census Geocoder once. Answers are deliberately not cached, in the response cache or in memory: a cache

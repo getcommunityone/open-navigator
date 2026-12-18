@@ -6,6 +6,8 @@ import { useLocation } from '../contexts/LocationContext'
 import FollowTargetButton from '../components/FollowTargetButton'
 import { useAuth } from '../contexts/AuthContext'
 import { fetchMyFollows, followKeys } from '../lib/follows'
+import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
+import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 
 interface Person {
   /** The official's stable id (contact_official.id = person_government.person_id, the /person/:id id); never a list position (#3569). */
@@ -58,6 +60,31 @@ export function toPeople(results: LeaderResult[]): Person[] {
   return people
 }
 
+/** Officials per page (the API's maximum). */
+const PAGE_SIZE = 100
+
+/**
+ * The count line (#4565): the state's real total from the API, never the page's 100 rows as if they were all. With no total
+ * from the API, it says only what is on this page.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function officialsSummary(o: {
+  total: number | null
+  shown: number
+  onPage: number
+  page: number
+  stateName: string
+  filtered: boolean
+}): string {
+  if (o.total === null) return `Showing ${o.shown} of ${o.onPage} officials on this page`
+  if (!o.filtered && o.onPage > 0) {
+    const first = (o.page - 1) * PAGE_SIZE + 1
+    const last = first + o.onPage - 1
+    return `Showing ${first.toLocaleString()}–${last.toLocaleString()} of ${o.total.toLocaleString()} officials in ${o.stateName}`
+  }
+  return `Showing ${o.shown} of the ${o.onPage} officials on this page (${o.total.toLocaleString()} in ${o.stateName})`
+}
+
 export default function PeopleFinder() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCity, setSelectedCity] = useState<string>('all')
@@ -86,7 +113,7 @@ export default function PeopleFinder() {
     queryFn: async () => {
       const params: any = {
         types: 'leaders',
-        limit: 100, // API max is 100
+        limit: PAGE_SIZE, // API max is 100
         state: effectiveState,
         page: currentPage
       }
@@ -100,6 +127,10 @@ export default function PeopleFinder() {
   // Convert API leader (government official) results to Person format
   const personResults = contactsData?.results?.leaders ?? []
   const people: Person[] = toPeople(personResults)
+  // The state's real total from the API (type_totals.leaders), not the rows on this page; null when it isn't sent.
+  const rawTotal = contactsData?.type_totals?.leaders
+  const total: number | null = typeof rawTotal === 'number' ? rawTotal : null
+  const stateName = STATE_CODE_TO_NAME[effectiveState] ?? effectiveState
 
   // Get unique cities for filter dropdown
   const cities = Array.from(new Set(people.map(p => p.organization).filter(Boolean))).sort()
@@ -142,11 +173,20 @@ export default function PeopleFinder() {
         </h1>
         <p className="text-gray-600">
           Elected and appointed officials
-          <span className="font-medium text-primary-600"> in {effectiveState}</span>
-          {!location?.state && (
-            <span className="text-sm text-gray-500 ml-2">(default state - set your location to customize)</span>
-          )}
+          <span className="font-medium text-primary-600"> in {stateName}</span>
         </p>
+        {!location?.state && (
+          <p className="mt-1 text-sm text-gray-600">
+            {stateName} is shown because you haven't chosen a place yet.{' '}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
+              className="font-semibold text-teal-800 underline"
+            >
+              Choose your place
+            </button>
+          </p>
+        )}
       </div>
 
       {/* Loading State */}
@@ -228,16 +268,20 @@ export default function PeopleFinder() {
         {/* Summary Info */}
         <div className="flex items-center gap-4 text-sm text-gray-600">
           <span>
-            Showing {filteredPeople.length} of {people.length} officials
+            {officialsSummary({
+              total,
+              shown: filteredPeople.length,
+              onPage: people.length,
+              page: currentPage,
+              stateName,
+              filtered: selectedCity !== 'all' || searchQuery !== '',
+            })}
           </span>
           {selectedCity !== 'all' && (
             <span className="font-medium text-primary-600">
               • Filtered to {selectedCity}
             </span>
           )}
-          <span className="text-gray-500">
-            • Page {currentPage} • {effectiveState}
-          </span>
         </div>
       </div>
 

@@ -32,6 +32,10 @@ describe('story navigation names (#1678)', () => {
     expect(css).toContain('.stance-more-below')
   })
 
+  it('leaves the same room under the fixed Next on a wide reduced-motion screen (#4568)', () => {
+    expect(css).toMatch(/\.stance-story\[data-fade\] \.stance-act \{[^}]*padding: 16px 48px calc\(88px \+ env\(safe-area-inset-bottom\)\) 28px/s)
+  })
+
   it('does not repeat the screen name in the bar and the box on a wide screen', () => {
     expect(css).toContain('.stance-story .stance-top:has(.stance-pips.is-jump) .stance-counter { display: none; }')
     expect(css).toContain('.stance-story .stance-card-title { display: none; }')
