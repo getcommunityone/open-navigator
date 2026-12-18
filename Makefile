@@ -271,9 +271,10 @@ grants-refresh:
 #   make backup VERSION=v1.5.0    # dump both DBs (version-stamped) into the Drive folder
 #   make restore VERSION=v1.5.0   # restore that version's dumps from the Drive folder (DEV ONLY)
 #
-# BACKUP_DIR is a WSL symlink that points at the Google Drive for Desktop folder on
-# Windows (open-navigator-backups -> /mnt/i/My Drive/open-navigator-backups). Writing
-# there means Google Drive auto-syncs the dumps off-machine — no rclone needed.
+# BACKUP_DIR is the repo's open-navigator-backups/ directory with the Drive folder
+# bind-mounted into it (#4377, #612), or an override that names the mounted Drive path
+# (My Drive/CommunityOne/open-navigator-backups). Writing there means Google Drive
+# auto-syncs the dumps off-machine — no rclone needed.
 #
 # pg_dump streams to a LOCAL staging dir first (BACKUP_STAGING, on fast ext4), then the
 # finished file is copied into the Drive folder. This sidesteps a known DriveFS-over-WSL
@@ -312,7 +313,10 @@ setup-backup-drive:
 	lc=$$(printf '%s' "$$letter" | tr '[:upper:]' '[:lower:]'); \
 	root="/mnt/$$lc"; \
 	drive="$$letter:"; \
-	target="$$root/My Drive/open-navigator-backups"; \
+	my_drive="$$root/My Drive"; \
+	target="$$my_drive/CommunityOne/open-navigator-backups"; \
+	old="$$my_drive/open-navigator-backups"; \
+	backup_dir="open-navigator-backups"; \
 	echo "📁 Setting up backup folder on $$drive ($$root)..."; \
 	sudo mkdir -p "$$root"; \
 	if ! mountpoint -q "$$root" 2>/dev/null; then \
@@ -325,32 +329,60 @@ setup-backup-drive:
 	if ! grep -qE "^$$letter:[[:space:]]+$$root[[:space:]]" /etc/fstab 2>/dev/null; then \
 		echo "$$drive $$root drvfs defaults 0 0" | sudo tee -a /etc/fstab; \
 	fi; \
-	mkdir -p "$$target"; \
-	ln -sfn "$$target" open-navigator-backups; \
-	test -d open-navigator-backups/ && echo "✅ Drive backup folder ready at open-navigator-backups → $$target"
-
-# Verify the Drive folder is reachable, and if not, diagnose *why* and print the exact
-# fix. Most common cause: the WSL symlink exists but the Drive letter never got mounted
-# (e.g. after a WSL restart with no /etc/fstab entry) — see web_docs/docs/quickstart.md.
-backup-preflight:
-	@test -d "$(BACKUP_DIR)/" && exit 0; \
-	echo "❌ $(BACKUP_DIR) does not resolve to a directory."; \
-	if [ -L "$(BACKUP_DIR)" ]; then \
-		tgt=$$(readlink "$(BACKUP_DIR)"); \
-		root=$$(printf '%s' "$$tgt" | grep -oE '^/mnt/[a-z]+'); \
-		letter=$$(printf '%s' "$$root" | sed -E 's:^/mnt/::' | tr a-z A-Z); \
-		echo "   Symlink → $$tgt"; \
-		if [ -n "$$root" ] && ! mountpoint -q "$$root" 2>/dev/null; then \
-			echo "   Drive letter $$letter: is not mounted in WSL. Mount it once (needs sudo password):"; \
-			echo "     sudo mkdir -p $$root && sudo mount -t drvfs '$$letter:' $$root"; \
-			echo "     echo '$$letter: $$root drvfs defaults 0 0' | sudo tee -a /etc/fstab   # persist across WSL restarts"; \
-			echo "   (Google Drive for Desktop must be running on Windows so $$letter: exists.)"; \
-		else \
-			echo "   Mount is present but the folder is missing. Create it: mkdir -p \"$$tgt\""; \
-		fi; \
-	else \
-		echo "   Symlink '$(BACKUP_DIR)' is missing. See web_docs/docs/quickstart.md (Google Drive folder one-time setup)."; \
+	if [ -d "$$old" ] && [ ! -d "$$target" ]; then \
+		echo "❌ Your backups are still in $$old. In Google Drive, move that folder into CommunityOne, then run this again."; \
+		exit 1; \
 	fi; \
+	mkdir -p "$$target"; \
+	mkdir -p "$$backup_dir"; \
+	# Never ``ln -sfn`` onto the tracked directory: that nests a link inside it (#4377).
+	# Bind-mount the Drive folder into it so dumps leave the machine and #612 still holds.
+	if mountpoint -q "$$backup_dir" 2>/dev/null; then \
+		sudo umount "$$backup_dir"; \
+	fi; \
+	if [ -L "$$backup_dir" ]; then \
+		rm -f "$$backup_dir"; \
+		mkdir -p "$$backup_dir"; \
+	fi; \
+	find "$$backup_dir" -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +; \
+	sudo mount --bind "$$target" "$$backup_dir"; \
+	mountpoint -q "$$backup_dir" && echo "✅ Drive backup folder ready at $$backup_dir ← $$target"
+
+# Verify dumps would land on Drive (#4377). A plain local open-navigator-backups/
+# directory must fail — that is how the nested-symlink bug looked "ready".
+backup-preflight:
+	@set -e; \
+	dir="$(BACKUP_DIR)"; \
+	if [ -L "$$dir" ]; then \
+		tgt=$$(readlink "$$dir"); \
+		case "$$tgt" in \
+			/mnt/*) ;; \
+			*) echo "❌ $$dir → $$tgt is not under /mnt/<letter>. Run: make setup-backup-drive"; exit 1;; \
+		esac; \
+		root=$$(printf '%s' "$$tgt" | grep -oE '^/mnt/[a-z]'); \
+		letter=$$(printf '%s' "$$root" | sed -E 's:^/mnt/::' | tr a-z A-Z); \
+		if [ ! -d "$$dir/" ]; then \
+			echo "❌ $$dir → $$tgt does not resolve."; \
+			if [ -n "$$root" ] && ! mountpoint -q "$$root" 2>/dev/null; then \
+				echo "   Drive letter $$letter: is not mounted in WSL. Mount it once (needs sudo password):"; \
+				echo "     sudo mkdir -p $$root && sudo mount -t drvfs '$$letter:' $$root"; \
+				echo "     echo '$$letter: $$root drvfs defaults 0 0' | sudo tee -a /etc/fstab"; \
+			else \
+				echo "   Create the folder: mkdir -p \"$$tgt\""; \
+			fi; \
+			exit 1; \
+		fi; \
+		exit 0; \
+	fi; \
+	if mountpoint -q "$$dir" 2>/dev/null; then exit 0; fi; \
+	if [ -d "$$dir/" ]; then \
+		echo "❌ $$dir is a local directory, not the Drive folder — dumps would stay on this machine."; \
+		echo "   Run: make setup-backup-drive"; \
+		echo "   (bind-mounts My Drive/CommunityOne/open-navigator-backups into $$dir)"; \
+		echo "   Or set BACKUP_DIR to the mounted Drive path."; \
+		exit 1; \
+	fi; \
+	echo "❌ $$dir does not resolve to a directory. See web_docs/docs/quickstart.md (Google Drive folder one-time setup)."; \
 	exit 1
 
 backup:

@@ -427,17 +427,18 @@ make backup-public VERSION=snapshot-20260609 # local public, personal tables exc
 
 ### Google Drive folder (one-time setup)
 
-`make backup` writes into a folder synced by **Google Drive for Desktop**, reached in WSL
-through a symlink named `open-navigator-backups` in the repo root.
+`make backup` writes into a folder synced by **Google Drive for Desktop**:
+`My Drive/CommunityOne/open-navigator-backups`. In the repo, that folder is
+**bind-mounted** into the tracked `open-navigator-backups/` directory (#4377, #612).
 
 **Keep this folder private.** `make backup` writes the whole local warehouse into it, accounts and other app tables
-included. Never turn on link sharing for the folder or anything above it: every file inside would open too. What each
-command copies is in [Backups](deployment/backups.md).
+included. Never turn on link sharing for the folder or anything above it — and never share
+`CommunityOne` itself. What each command copies is in [Backups](deployment/backups.md).
 
-Set up the local symlink once per machine:
+Set up once per machine:
 
 ```bash
-# One command (mounts I:, updates /etc/fstab, creates the folder, links the symlink):
+# One command (mounts I:, updates /etc/fstab, creates the folder, bind-mounts it in):
 make setup-backup-drive
 
 # Or manually:
@@ -445,16 +446,19 @@ make setup-backup-drive
 # 2. Mount I: into WSL and make it persist across restarts:
 sudo mkdir -p /mnt/i && sudo mount -t drvfs 'I:' /mnt/i
 echo 'I: /mnt/i drvfs defaults 0 0' | sudo tee -a /etc/fstab
-# 3. Create the Drive folder and link it into the repo (the symlink is gitignored):
-mkdir -p "/mnt/i/My Drive/open-navigator-backups"
-ln -sfn "/mnt/i/My Drive/open-navigator-backups" open-navigator-backups
-# 4. Verify:
-test -d open-navigator-backups/ && echo "Yes Drive backup folder ready"
+# 3. Create the Drive folder under CommunityOne and bind-mount it into the repo.
+#    Do NOT use ln -sfn onto open-navigator-backups/ — that directory is real (#612)
+#    and ln would nest a link inside it, leaving dumps on the local disk (#4377).
+mkdir -p "/mnt/i/My Drive/CommunityOne/open-navigator-backups"
+sudo mount --bind "/mnt/i/My Drive/CommunityOne/open-navigator-backups" open-navigator-backups
+# 4. Verify the path is a mount (not just a local directory):
+mountpoint open-navigator-backups && echo "Yes Drive backup folder ready"
 ```
 
 > Different Drive letter? `make setup-backup-drive DRIVE_LETTER=H` (or swap `I:` / `/mnt/i`
 > in the manual steps). No Drive for Desktop? Point `BACKUP_DIR`
 > at any folder and sync it with [`rclone`](https://rclone.org/drive/) instead.
+> `make backup-preflight` fails when `BACKUP_DIR` is only a local directory.
 
 ### Create a backup
 
