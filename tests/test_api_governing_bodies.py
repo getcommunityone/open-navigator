@@ -138,6 +138,7 @@ def test_members_carry_their_photo_and_biography_when_held_4398(client):
     by_name = {m["member_name"]: m for m in council["members"]}
     assert by_name["Lee Busby"]["photo_url"] == "https://city.example.gov/busby.png"
     assert by_name["Lee Busby"]["biography"].startswith("Councilor Busby")
+    assert by_name["Lee Busby"]["biography_names_family"] is False
     # None held: null, never a stand-in.
     assert by_name["Walt Maddox"]["photo_url"] is None and by_name["Walt Maddox"]["biography"] is None
 
@@ -148,14 +149,15 @@ def test_the_member_query_joins_the_official_by_id_4398():
     assert "left(nullif(trim(pg.biography), ''), 600)" in sql
 
 
-def test_a_biography_that_names_family_is_left_off_the_card_4398():
-    # Relatives are private people: the card shows no biography that names them.
-    assert gb.served_biography("Personal Profile Married to Jane D. Two sons, Tom and Bob.") is None
-    assert gb.served_biography("Personal Profile Daughter, Emma, 2020 graduate.") is None
+def test_an_officials_own_biography_is_shown_and_family_mentions_are_flagged_4403():
+    # Owner, 2026-12-17: an official's public biography is shown as published; family mentions are flagged for review.
+    text = "Personal Profile Married to Jane D. Two sons, Tom and Bob."
+    assert gb.served_biography(text) == "Married to Jane D. Two sons, Tom and Bob."
+    assert gb.names_family(text) is True
     # The page's own heading is dropped; the rest stays.
     assert gb.served_biography("Personal Profile Born and raised in Montgomery.") == "Born and raised in Montgomery."
-    assert gb.served_biography("Mr. Johnson has served since 2017.") == "Mr. Johnson has served since 2017."
-    assert gb.served_biography("  ") is None and gb.served_biography(None) is None
+    assert gb.names_family("Mr. Johnson has served since 2017.") is False
+    assert gb.served_biography("  ") is None and gb.served_biography(None) is None and gb.names_family(None) is False
 
 
 def test_unknown_place_is_404(monkeypatch):

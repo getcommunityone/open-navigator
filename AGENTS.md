@@ -269,6 +269,11 @@ conflict, the rule wins: stop and ask the owner.
   grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is
   tied to a living person. The redaction runs in code before a notice is served; see
   [Obituary privacy](web_docs/docs/development/obituary-privacy.md).
+- **Officials' own published biographies (owner, 2026-12-17, #4403).** A biography an official published about
+  themselves on their government's own site may be shown as published, family mentions included: it is their own
+  public statement, not us enriching a private person. A biography that mentions family is flagged
+  (`biography_names_family`) for review, never hidden for that alone. Relatives named there are never linked, tagged,
+  searched or added to from anywhere else.
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
   stance and outcome. They may not infer a person's sensitive traits, motives or identity beyond the record. Speaker
   names stay "First L." in served data.
