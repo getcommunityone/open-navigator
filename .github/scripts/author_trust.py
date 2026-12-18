@@ -89,6 +89,33 @@ def _label_adders(repo: str, number: int) -> list[str]:
         page += 1
 
 
+def _pr_association(repo: str, number: int) -> str:
+    """The pull request's `author_association` from the REST API.
+
+    The `pull_request_target` payload reports `CONTRIBUTOR` when org membership is private (#4598).
+    The token is read here and only goes into the request header; nothing derived from it is returned or printed.
+    """
+    auth = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/pulls/{number}",
+        headers={
+            **auth,
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        body = json.load(resp)
+    return str(body.get("author_association") or "")
+
+
+def resolved_association(event_association: str, rest_association: str | None) -> str:
+    """Prefer the REST association when the event payload cannot see private org membership."""
+    event = (event_association or "").upper()
+    if event in {"CONTRIBUTOR", "NONE", ""} and rest_association:
+        return rest_association
+    return event_association
+
+
 def main() -> int:
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         event = json.load(fh)
@@ -101,9 +128,16 @@ def main() -> int:
     association = pr.get("author_association", "")
     author_type = (pr.get("user") or {}).get("type", "")
     author_login = (pr.get("user") or {}).get("login", "")
+    repo = os.environ["GITHUB_REPOSITORY"]
+    number = int(pr["number"])
+    if (association or "").upper() in {"CONTRIBUTOR", "NONE", ""}:
+        try:
+            association = resolved_association(association, _pr_association(repo, number))
+        except (OSError, ValueError):
+            pass
     ok, reason = decide(association, author_type, [], approvers, author_login)
     if not ok:
-        adders = _label_adders(os.environ["GITHUB_REPOSITORY"], int(pr["number"]))
+        adders = _label_adders(repo, number)
         ok, reason = decide(association, author_type, adders, approvers, author_login)
     print(("PASS: " if ok else "FAIL: ") + reason)
     return 0 if ok else 1
