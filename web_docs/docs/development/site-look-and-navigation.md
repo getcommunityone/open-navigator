@@ -436,3 +436,21 @@ one spoke against the question, and the whole national map drew empty.
 - Its left links are for readers: **Docs, Citizens, Policy, Data**. The Developers and Operations pages are for our own
   team. They are linked from the footer, at the same addresses, until they move to the private agile-navigator repository
   (its issue #41).
+
+## Decision (18 Dec 2026, #4568): Close, Next and sideways strips never hide what they sit over
+
+From the release review of v1.0.0-rc.1:
+
+- **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a page two or more
+  levels down (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`). A top-level page reached from the
+  site menu (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`), home and Settings have none, and a
+  story keeps its own Close (`showsPageClose` in `lib/pageClose.ts`).
+- **Close never covers the footer.** On a page with Close, the footer ends with 72 px of room (a rule in `index.css`), so
+  at the end of the page Close sits over blank space, never over the footer's words (the EIN line). Close is not hidden
+  there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
+- **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
+  for the fixed Next, with or without reduced motion (#1678).
+- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts and a
+  town's tabs scroll sideways on a phone with no scrollbar. The edge where more is hidden fades
+  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
+  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.

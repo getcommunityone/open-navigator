@@ -230,7 +230,7 @@ function StoryRoute() {
   const [params] = useStorySearchParams()
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
-  // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
+  // The same title the server sends in the page's HTML (#1430): "Firearms in Alabama — Data story".
   useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path

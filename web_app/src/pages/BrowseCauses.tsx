@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { fetchTrendingCauses, type CauseItem } from '../api/trending'
 import DecisionCardList from '../components/DecisionCardList'
+import { decisionListTitle } from '../utils/decisionSort'
+import type { DecisionSort } from '../api/decisions'
 
 export default function BrowseCauses() {
   // Picking a cause SCOPES the decision cards shown below — it no longer drills
@@ -116,9 +118,8 @@ export default function BrowseCauses() {
     </span>
   )
 
-  const listTitle = selectedCause
-    ? `Decisions on ${selectedCause.name}${placeLabel ? ` in ${placeLabel}` : ''}`
-    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+  // The heading follows the list's sort: Most disputed lists only disputed decisions (#4567).
+  const listTitle = (sort: DecisionSort) => decisionListTitle(sort, selectedCause?.name ?? null, placeLabel ?? '')
 
   return (
     <div className="min-h-screen page-bg py-5">

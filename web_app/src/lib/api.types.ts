@@ -28472,7 +28472,7 @@ export interface operations {
                 city?: string | null;
                 /** @description Free-text filter (ILIKE) over title / summary / theme / jurisdiction. */
                 q?: string | null;
-                /** @description contested | recent | interesting (default contested). */
+                /** @description contested | recent | interesting (default contested). contested lists only disputed decisions: past two years, a split vote, or with no vote at least two views raised. */
                 sort?: string;
                 /** @description Page size (1..100). */
                 limit?: number;

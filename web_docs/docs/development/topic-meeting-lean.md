@@ -245,7 +245,8 @@ Gun control is the one topic where "for" and "against" could each be read either
 limits), so the site names both sides instead ([#1237](https://github.com/getcommunityone/open-navigator/issues/1237)):
 **Favor gun limits** (`mostly_supportive`: asking for limits on guns, or objecting to a range, shop or show near homes)
 and **Favor gun rights** (`mostly_opposed`: defending gun rights or backing a Second Amendment sanctuary resolution).
-The topic id (100005), slug and URL stay `guns`; only the display name is "Gun control". The headline's conclusion and
+The topic id (100005), slug and URL stay `guns`; only the display name changes: "Gun control", then "Firearms" since
+#4567 (18 Dec 2026), with titles that name the side ("residents who spoke on firearms favored gun limits"). The headline's conclusion and
 its thresholds: [Story captions](story-captions.md#decision-each-topics-position-in-its-own-words-and-the-places-conclusion-in-the-title-1200).
 
 ## Hand check

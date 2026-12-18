@@ -299,9 +299,9 @@ def stats_contested(row: Any) -> List[LensStat]:
     if (row["total_votes"] or 0) > 0:
         stats.append(LensStat(value=f"{row['votes_yes']}–{row['votes_no']}", label="Vote"))
     if (row["competing_views_count"] or 0) > 0:
-        stats.append(LensStat(value=str(row["competing_views_count"]), label="Opposing views", tone="amber"))
+        stats.append(LensStat(value=str(row["competing_views_count"]), label="Views raised", tone="amber"))
     if row["net_dollar_impact"]:  # skip None and exact 0 (no "$0" noise)
-        stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Impact", tone="green"))
+        stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Dollar amount", tone="green"))
     return stats[:3]
 
 
@@ -416,12 +416,22 @@ def _build_flag_card(row: Any) -> LensCard:
     )
 
 
-def _build_gap_flag_card(row: Any) -> LensCard:
+def _first_detail(items: List[Any]) -> Optional[str]:
+    """The first non-empty `detail` text in a gap list, stripped, or None."""
+    for item in items:
+        if isinstance(item, dict):
+            detail = str(item.get("detail") or "").strip()
+            if detail:
+                return detail
+    return None
+
+
+def _build_gap_flag_card(row: Any) -> Optional[LensCard]:
     """
-    Build a Raised-Eyebrows card from a cached minutes-vs-AI-summary gap analysis
-    (public.meeting_document_gap_cache). Surfaces where the OFFICIAL agenda/minutes
-    don't line up with the AI recap — an "unverified anomaly, look closer" signal,
-    exactly the framing of this lens. Links to the side-by-side compare page.
+    Build a closer-look card from a cached comparison of the official agenda/minutes with OUR AI summary of the
+    recording (public.meeting_document_gap_cache). It is a difference between two records, one of them ours, never a
+    finding about anyone (#4440, #4567). The card carries the first detail as its evidence; a row with no detail builds
+    no card (None). Links to the side-by-side compare page, which already serves the same details.
     """
     gap = _parse_json(row["gap_json"]) or {}
     # What the video recap holds that the official minutes don't, and corrections to our summary (#4440: a difference
@@ -431,11 +441,15 @@ def _build_gap_flag_card(row: Any) -> LensCard:
     doc_type = (row["document_type"] or "document").lower()
     body = row["body_name"] or row["jurisdiction_name"] or "Meeting"
 
+    detail = _first_detail(omissions) or _first_detail(corrections)
+    if not detail:
+        return None
+
     stats: List[LensStat] = []
     if omissions:
-        stats.append(LensStat(value=str(len(omissions)), label="In the recording, not the minutes", tone="amber"))
+        stats.append(LensStat(value=str(len(omissions)), label="In our video summary, not the minutes", tone="amber"))
     if corrections:
-        stats.append(LensStat(value=str(len(corrections)), label="Corrections to our summary", tone="blue"))
+        stats.append(LensStat(value=str(len(corrections)), label="Fixes to our summary", tone="blue"))
 
     # Drill down to the side-by-side compare view for this meeting + document.
     # jurisdictionId in that route is the Census geoid (how the page is reached
@@ -450,11 +464,13 @@ def _build_gap_flag_card(row: Any) -> LensCard:
         url = None
 
     return LensCard(
-        headline=f"Where the {doc_type} and the video differ — {body}",
+        headline=f"The {doc_type} compared with our video summary — {body}",
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=_iso_date(row["doc_date"] or row["meeting_date"]),
-        badge="Minutes and video differ",
+        badge="Minutes compared",
+        # Plain text; the frontend renders it React-escaped (highlightSnippet).
+        description=f"Our AI comparison: {detail}",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -855,10 +871,10 @@ async def get_lenses(
                         gap_rows = []
 
                     flag_cards = [_build_flag_card(r) for r in flag_rows]
-                    flag_cards += [_build_gap_flag_card(r) for r in gap_rows]
+                    flag_cards += [c for c in (_build_gap_flag_card(r) for r in gap_rows) if c is not None]
                     flags_lens = Lens(
                         id="flags",
-                        label="Minutes that differ from the video",
+                        label="Minutes compared with our video summary",
                         placeholder=len(flag_cards) == 0,
                         cards=flag_cards,
                     )

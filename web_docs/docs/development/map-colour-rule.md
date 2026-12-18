@@ -100,7 +100,9 @@ of their own and stay grey, even where the public took a side on another questio
   `jurisdiction_county_crosswalk`, nothing else placed).
 - **Key words.** The key says what green and red backed across the questions, never "for" or "against" one question that
   isn't chosen. The words are fixed per topic in `web_app/src/utils/allQuestionsWords.ts` (data centers: green "Backed data
-  center projects or sites", red "Opposed them or asked for conditions").
+  center projects or sites", red "Opposed them or asked for conditions"). The card's rows use short words from the same
+  table (data centers: "backed" and "opposed or conditions"), and the red word names the conditions too, because red also
+  counts meetings that asked for conditions on a project (#2167, #4568).
 - **The map card names the question.** With one question chosen, the card says "Question: ..." so its counts are read
   for that question.
 - **The title carries the count** (owner: "The number for meetings should be larger"): "**2,493** meetings where data

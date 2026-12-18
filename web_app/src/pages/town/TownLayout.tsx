@@ -16,6 +16,7 @@ import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { useScrollEdges } from '../../hooks/useScrollEdges'
 import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
 
 /**
@@ -60,6 +61,8 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
   // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
   const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
+  // #4568: the tabs cut off at either side fade there, so the reader sees there are more.
+  useScrollEdges(strip)
   useEffect(() => {
     const ul = strip.current
     const open = ul?.querySelector<HTMLElement>('[aria-current="page"]')

@@ -61,13 +61,13 @@ describe('dots', () => {
 describe('storyTopicOptions (#1224)', () => {
   const live = [
     { id: 'data-centers', title: 'Data centers' },
-    { id: 'guns', title: 'Gun control' },
+    { id: 'guns', title: 'Firearms' },
     { id: 'pickleball', title: 'Pickleball' },
   ]
   it('lists every live story, the current one as the title says it', () => {
-    expect(storyTopicOptions(live, 'guns', 'gun control')).toEqual([
+    expect(storyTopicOptions(live, 'guns', 'firearms')).toEqual([
       { value: 'data-centers', label: 'Data centers' },
-      { value: 'guns', label: 'gun control' },
+      { value: 'guns', label: 'firearms' },
       { value: 'pickleball', label: 'Pickleball' },
     ])
   })
