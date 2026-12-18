@@ -1,0 +1,57 @@
+version: 2
+
+# #4445: the daily coverage snapshot behind the owner's morning email. An internal report table: built into gold, not
+# in publish_public_serving's served list, so it is not in public.
+
+models:
+  - name: coverage_daily
+    description: >
+      How complete our record is, one snapshot a day: for each state (and 'US' for the nation) and each kind of
+      government (city, town, county), how many governments have a website, a meeting page, a YouTube channel, a video,
+      a transcript, a meeting on record, a meeting in the last 30 days, an upcoming meeting, officials and local
+      events. Also the rows each crawl added in the last 24 hours (jurisdiction_kind 'all', state_code 'US'). value is
+      NULL when the source cannot be read, never 0. Every run adds today's rows and replaces a same-day rerun; never
+      build it with a full refresh, which would drop the history. The measures and their sources:
+      web_docs/docs/development/coverage-daily-report.md.
+    config:
+      materialized: incremental
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'ops_report']
+    constraints:
+      - type: primary_key
+        columns: [report_date, state_code, jurisdiction_kind, measure]
+    columns:
+      - name: report_date
+        description: "The day of the snapshot (part of the primary key)."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "Two-letter state code, or 'US' for the national row (part of the primary key)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_kind
+        description: "city, town or county for a measure of governments; 'all' for a crawl total (part of the primary key)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['city', 'town', 'county', 'all']
+      - name: measure
+        description: "What is counted, for example with_website or youtube_videos_added_24h (part of the primary key)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: value
+        description: "How many governments have it (or rows added); NULL when unavailable."
+        data_type: integer
+      - name: source
+        description: "The table the value came from, or 'not available'."
+        data_type: text
+        constraints:
+          - type: not_null
