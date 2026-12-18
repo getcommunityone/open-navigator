@@ -1710,7 +1710,7 @@ async def list_data_center_meeting_mentions(
                         conn,
                         DATA_CENTER_TOPIC_ID,
                         [(r.get("video_id"), r.get("state_code"), r.get("meeting_date")) for r in item_rows],
-                        title_stance="against",  # "America hates data centers."
+                        title_stance="against",  # a title that says residents spoke against data centers
                     )
                     for r in item_rows:
                         r["related_bills"] = bills.get(str(r.get("video_id")), [])

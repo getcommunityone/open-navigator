@@ -18321,7 +18321,7 @@ export interface components {
         RelatedBill: {
             /**
              * Aligns With Title
-             * @description True when the bill points the same way as the story's title (a restricting bill under "America hates data centers").
+             * @description True when the bill points the same way as the story's title (a restricting bill under a title that says residents spoke against data centers).
              */
             aligns_with_title: boolean;
             /** Bill Id */

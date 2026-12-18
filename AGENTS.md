@@ -36,6 +36,13 @@ conflict, the rule wins: stop and ask the owner.
   another organization's money. Places of worship don't have to file a yearly return with the IRS, so a missing one is
   "not required to file", never a warning. A new way to give, or a new kind of recipient, waits for the owner's yes and a
   written check of the state fundraising rules.
+- **Plain, measured words in our own voice (owner, 2026-12-17, #4493).** When we say what people or places think, we
+  never use strong, emotional or loaded words: not "hates", "loves", "slams", "fights", "furious", "backlash", "saying
+  no" or "being stopped", and no verdict for a whole place ("America wants…", "America opposes…"). Say what the record
+  shows and how much of it we have read: "In 70 of the 90 meetings we've read, residents who spoke opposed the cameras."
+  Neutral verbs only: spoke for, spoke against, asked for, voted, approved, denied, tabled, discussed. This covers
+  headlines, titles, labels, alerts, newsletters, chat and AI answers, prompts and API docs. A quote keeps the speaker's
+  own words, shown as a quote. Four AI reviewers scored our neutrality 3 of 10 on these words in release v1.0.0-rc.1.
 - **Say it on the page.** New or changed pages about legislation, ballot measures, candidates, places of worship or giving
   to others show this line where a reader will see it, not only behind the ⓘ: "For information and research only.
   CommunityOne is a nonprofit and takes no position on legislation, candidates or religion."
