@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import yaml
@@ -51,7 +50,9 @@ def test_selector_is_exactly_the_guarded_models() -> None:
 def test_key_guarded_models_carry_the_post_hook() -> None:
     for name, key in KEY_GUARDED.items():
         sql = model_sql(name)
-        assert f"guard_no_lost_keys('{key}')" in sql, name
+        assert f"guard_no_lost_keys('{key}'" in sql, name
+        if "materialized='incremental'" in sql:
+            assert "snapshot=true" in sql, f"{name}: an incremental model's check must require its snapshot"
 
 
 def test_incremental_models_snapshot_their_keys_first() -> None:
@@ -60,9 +61,9 @@ def test_incremental_models_snapshot_their_keys_first() -> None:
         if "materialized='incremental'" in sql:
             assert f"guard_keys_snapshot('{key}')" in sql, name
             # The snapshot must be an in-transaction pre-hook (a before-begin hook breaks the transaction).
-            pre = re.search(r"pre_hook=\[(.*?)\]", sql, re.DOTALL)
-            assert pre and "guard_keys_snapshot" in pre.group(1), name
-            assert "'transaction': false" not in pre.group(1), name
+            pre = sql[sql.index("pre_hook=") : sql.index("post_hook=")]
+            assert "guard_keys_snapshot" in pre, name
+            assert "'transaction': false" not in pre, name
 
 
 def test_guard_runs_after_the_sync_hook() -> None:

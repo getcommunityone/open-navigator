@@ -59,11 +59,12 @@
         ] if target.name != 'neon' else []
       )
     ),
-    pre_hook=["{{ swap_guard() }}", "set local work_mem = '128MB'", "set local jit = off", "set local statement_timeout = '4h'", "{{ guard_keys_snapshot('video_id') }}"],
+    pre_hook=["{{ swap_guard() }}", "set local work_mem = '128MB'", "set local jit = off", "set local statement_timeout = '4h'"]
+             + (["{{ guard_keys_snapshot('video_id') }}"] if target.name != 'neon' else []),
     post_hook=(
       ["{{ swap_guard_check() }}"]
       + (["{{ event_documents_sync() }}"] if target.name != 'neon' else [])
-      + ["{{ guard_no_lost_keys('video_id') }}"]
+      + (["{{ guard_no_lost_keys('video_id', excused=guard_excused_transcripts(), snapshot=true) }}"] if target.name != 'neon' else [])
       + ([{'sql': "{{ event_documents_analyze() }}", 'transaction': false}] if target.name != 'neon' else [])
     )
   )

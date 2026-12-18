@@ -304,8 +304,8 @@ the `nightly_meetings` build below moves `meeting_browse`, `event_decision` and 
 Then the meeting list and the tables under it, by name (#4523). They are tagged `protected_after_drop`, so
 `nightly_safe` skips them, and from late November the live meeting list stopped getting new meetings. The
 `nightly_meetings` selector rebuilds just these eight. Each one carries a check inside its own transaction: the meeting
-list and the two transcript tables roll back if they would lose any meeting or video they already had
-(`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
+list and the two transcript tables roll back if they would lose any meeting or video they already had, other than
+ones removed for a recorded reason such as a junk channel (`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
 (`guard_no_shrink`). Record the list's size and newest date before and after:
 
 ```bash
@@ -318,8 +318,8 @@ cd ..
 
 Report both lines (meetings and newest date, before and after). If a guard raises (`guard_no_lost_keys` or
 `guard_no_shrink` in the error), **stop before publishing**: the table it names kept its old rows, and the owner
-decides whether the removal is real (only then re-run with `--vars '{allow_lost_rows: true}'` or
-`--vars '{allow_shrink: true}'`). Any other failure is handled like the rebuild above. Do not add these models to
+decides whether the removal is real (only then re-run with `--vars '{allow_lost_rows: [<model>]}'` naming the
+table, or `--vars '{allow_shrink: true}'`). Any other failure is handled like the rebuild above. Do not add these models to
 `nightly_safe`, and do not select their parents: the other inputs are views or protected tables left as they are.
 
 Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until

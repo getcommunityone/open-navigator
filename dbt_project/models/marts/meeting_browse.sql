@@ -4,7 +4,8 @@
         on_schema_change='fail',
         tags=['marts', 'civic', 'meeting-browse'],
         contract={'enforced': true},
-        post_hook=["{{ guard_no_lost_keys('event_meeting_id') }}"]
+        post_hook=(["{{ guard_no_lost_keys('event_meeting_id', excused=guard_excused_meetings(), excuse_col='video_id') }}"]
+                   if target.name != 'neon' else [])
     )
 }}
 
