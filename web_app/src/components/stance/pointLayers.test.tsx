@@ -92,7 +92,8 @@ describe('Locations layers on the shape map (#3978)', () => {
 
   it('every layer credits its source with a link, and shows no line until there are counts', () => {
     for (const l of ALL) {
-      expect(renderToStaticMarkup(<PointCredit layer={l} />)).toContain(`href="${POINT_LAYERS[l].credit.href}"`)
+      const credit = POINT_LAYERS[l].credit
+      for (const c of Array.isArray(credit) ? credit : [credit]) expect(renderToStaticMarkup(<PointCredit layer={l} />)).toContain(`href="${c.href}"`)
       expect(renderToStaticMarkup(<PointLine layer={l} states={undefined} stateCode={null} />)).toBe('')
     }
   })
