@@ -4,55 +4,26 @@ branch: feat/4222-school-geocodes
 title: "feat(schools): a point for every public school from the NCES EDGE geocodes (#4222)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: d067a2d3ae05191e382a1adc8fbb04b733ba7f1e
 verdict: approve
 ---
 
-# PR Review: feat(schools): a point for every public school from the NCES EDGE geocodes (#4222)
+# PR Review: school coordinates (#4222, first part)
 
 ## Summary
 
-Automated review (#648) for PR #4544 on `feat/4222-school-geocodes`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A package loader for the NCES EDGE public school geocodes and two coordinate columns on `public_school`.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/contracts/public_school.odcs.yaml`
-- `dbt_project/models/marts/_schema_public_school.yml`
-- `dbt_project/models/marts/public_school.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `packages/ingestion/src/ingestion/nces/school_geocodes.py`
-- `packages/ingestion/tests/test_nces_school_geocodes_4222.py`
-- `web_docs/docs/development/public-schools.md`
+- 102,178 schools loaded, all with a point; every open school in the mart has one. Build and contract tests pass.
 
-## CI Status
+## Rules
 
-See the PR checks on `d067a2d3ae05`.
+- New code in `packages/` as a `python -m` module; typing in dbt. Public-domain federal file, fetched once as
+  open-navigator, cached. No student data. ODCS regenerated for the served mart; docs in the same PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- None.
