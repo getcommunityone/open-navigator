@@ -23,7 +23,10 @@ describe('Nonprofits (#4353)', () => {
 
   it('asks for a place when it has none, and never urges readers to act', () => {
     const page = html('/nonprofits')
-    expect(page).toContain('Enter a city and state')
+    expect(page).toContain('Enter a city and state, or a state')
+    expect(page).toContain('City and state, or a state')
+    expect(page).toContain('placeholder="For example, Athens, GA or GA"')
+    expect(page).not.toContain('value="Athens, GA"')
     expect(page).toContain(NEUTRAL_LINE)
     expect(page).not.toMatch(/mobiliz|pressure|veto|dental/i)
   })

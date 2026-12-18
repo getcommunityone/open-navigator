@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchEdition, fetchEditionList, type EditionDetail, type EditionLine } from '../../api/editions'
+import { fetchEdition, fetchEditionList, type EditionDetail } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
 import type { LocalEvents } from '../../api/localEvents'
 import type { NewsResponse } from '../../api/news'
@@ -18,9 +18,10 @@ import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
-import { comingUp, frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo } from '../../utils/townFront'
+import { frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
@@ -96,22 +97,25 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   )
 }
 
-export function ComingUp({ lines, today, place, rollup }: { lines: EditionLine[]; today: string; place: Pick<PlaceIdentity, 'name'>; rollup: boolean }) {
-  if (lines.length === 0) return null
+export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today: string; place: Pick<PlaceIdentity, 'name'> }) {
+  if (items.length === 0) return null
   return (
     <section aria-labelledby="coming-up" data-testid="coming-up">
       <h2 id="coming-up" className="text-lg font-bold text-gray-900">
         Coming up in {place.name}
       </h2>
       <ul className="mt-2 divide-y divide-gray-200">
-        {lines.slice(0, 6).map((l) => (
-          <li key={l.weekly_edition_item_id} className="py-3">
-            <a href={l.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-              {l.title}
-            </a>
-            <p className="text-sm text-gray-600">
-              {[l.occurred_on === today ? 'Today' : dayLabel(l.occurred_on), rollup ? l.from_name : null].filter(Boolean).join(' · ')}
-            </p>
+        {items.slice(0, 6).map((m) => (
+          <li key={m.key} className="py-3">
+            {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}
+            {m.href ? (
+              <a href={m.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
+                {m.title}
+              </a>
+            ) : (
+              <span className="font-semibold text-gray-900">{m.title}</span>
+            )}
+            <p className="text-sm text-gray-600">{[m.date === today ? 'Today' : dayLabel(m.date), ...m.details].filter(Boolean).join(' · ')}</p>
           </li>
         ))}
       </ul>
@@ -278,8 +282,9 @@ export default function TownFrontPage() {
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
   const failed = list.isError || leadEdition.isError
   const edition = leadEdition.data ?? null
-  const upcoming = comingUp(newest === lead ? edition : newestEdition.data, today)
   const rollup = (edition ?? newestEdition.data)?.edition_kind === 'county_rollup'
+  // A place's posted meetings with their time and room; a county edition's agenda items (release review 2026-12-18).
+  const upcoming = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
   const stories = topStories(edition)
   const nothing = !loading && !failed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 
@@ -304,7 +309,7 @@ export default function TownFrontPage() {
             <TopStories edition={edition} place={place} today={today} weeks={weeks} onPick={setPicked} />
           )}
           <div className="space-y-8">
-            <ComingUp lines={upcoming} today={today} place={place} rollup={rollup} />
+            <ComingUp items={upcoming} today={today} place={place} />
             <LatestNews data={news.data} place={place} />
           </div>
         </div>

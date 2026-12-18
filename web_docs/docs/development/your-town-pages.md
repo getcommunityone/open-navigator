@@ -15,7 +15,7 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 
 | Address | Page |
 |---|---|
-| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" opens the header's place picker. |
+| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" shows the home page's ZIP or city box. A place we have no page for comes back here, says so and keeps the box. |
 | `/jurisdiction/:id` | Front Page |
 | `/jurisdiction/:id/government` | Government |
 | `/jurisdiction/:id/community` | Community |
@@ -33,8 +33,15 @@ governs an address. A link opens Meetings only when its words say meetings or do
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
-photo with its credit, the date, the name, the tabs, then Our Town Weekly, Get alerts, Save and Follow. It looks the place up
+photo with its credit, the date, the name, the tabs, then Get Our Town Weekly and Save. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.
+
+- **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): "Get Our Town Weekly" opens the box at the end of
+  the page. Follow is offered there (signed in, the button reads "Get Our Town Weekly"; signed out while the server can't
+  send email it stays "Follow", since no email can be promised), with "Alerts on a topic instead? Set up alerts" under
+  it. Save is a bookmark, not a subscription, and stays in the masthead.
+- **The header names the town** on its pages and on its weekly edition (`/jurisdiction/:id`, `/this-week/:id`), from the
+  same place lookup, never the reader's saved town or "Find your town" over it.
 
 - **The masthead is on the photo** ([#4326](https://github.com/getcommunityone/open-navigator/issues/4326)): "Our Town", the
   town's name and the date with the county at the bottom left, the photo credit at the bottom right (below the date on a
@@ -57,7 +64,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 |---|---|---|---|
 | Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
-| | Coming up | Agenda items of the newest edition, dated today or later | None are left |
+| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
@@ -167,5 +174,8 @@ and EMS stations under one code, so the page lists them together. A city or town
 and a county the stations anywhere in it.
 
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
-([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
+([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and
+it says what the tab shows (each subject's share of the town's spending beside its share of the decisions in its
+meetings), not the generic "Pick your town"; the links into it use the same words and never promise a "Budget Watch" or a
+check of "rhetoric" ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

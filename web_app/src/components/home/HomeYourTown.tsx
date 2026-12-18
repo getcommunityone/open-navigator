@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, TopStories } from '../../pages/town/TownFrontPage'
-import { comingUp, frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
 import LoadError from '../loading/LoadError'
@@ -44,12 +45,13 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
     enabled: Boolean(id && newest && newest !== lead),
   })
   const edition = leadEdition.data ?? null
-  const upcoming = comingUp(newest === lead ? edition : newestEdition.data, today)
   const stories = topStories(edition)
   const rollup = (edition ?? newestEdition.data)?.edition_kind === 'county_rollup'
   const failed = place.isError || list.isError || leadEdition.isError
   const loading =
     !failed && (place.isPending || (Boolean(id) && list.isPending) || (Boolean(lead) && leadEdition.isPending))
+  // The same Coming up as the town's front page: posted meetings with their time and room (release review 2026-12-18).
+  const upcoming = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
   const query = new URLSearchParams({ state: town.stateCode, city: town.name })
 
   return (
@@ -97,7 +99,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           {edition && (stories.length > 0 || weeks.length > 1) && (
             <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} today={today} weeks={weeks} onPick={setPicked} />
           )}
-          <ComingUp lines={upcoming.slice(0, 4)} today={today} place={place.data} rollup={rollup} />
+          <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
         </div>
       )}
       {place.data && (list.data?.editions.length ?? 0) > 0 && <HomeWeekly place={place.data} />}
