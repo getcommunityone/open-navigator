@@ -5,7 +5,7 @@ const TRY = ['data centers', 'short-term rentals', 'zoning', 'property taxes', '
 
 /** The lookups a word search can't do: who governs a home, and figures rather than records (#4267). */
 const LOOKUPS = [
-  { to: '/who-governs', title: 'Who governs where I live', line: 'Your city, county and school board, and who sits on them.' },
+  { to: '/who-governs', title: 'Who governs where I live', line: 'Whether your city, your town or your county makes the local decisions where you live.' },
   {
     to: '/data-explorer/map/us/2024/median_household_income',
     title: 'Explore community data',

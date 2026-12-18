@@ -22,7 +22,12 @@ describe('WhoGovernsPage', () => {
     const out = html(<WhoGovernsPage />)
     expect(out).toContain('Who governs where I live?')
     expect(out).toContain('for="who-governs-zip"')
-    expect(out).toContain('Use my location instead')
+    expect(out).toContain('Use my location')
+    expect(out).not.toContain('Use my location instead')
+    expect(out).toContain('Or enter your ZIP code')
+    // The same order as What's near my home: the location button first, then the ZIP box (#4565).
+    expect(out.indexOf('Use my location')).toBeLessThan(out.indexOf('<input'))
+    expect(out).toContain('href="/near-home"')
     expect(out.match(/<input/g)).toHaveLength(1)
     expect(out.replace('No street address needed.', '')).not.toMatch(/address/i)
   })

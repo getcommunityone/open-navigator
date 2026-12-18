@@ -174,5 +174,8 @@ and EMS stations under one code, so the page lists them together. A city or town
 and a county the stations anywhere in it.
 
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
-([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
+([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and
+it says what the tab shows (each subject's share of the town's spending beside its share of the decisions in its
+meetings), not the generic "Pick your town"; the links into it use the same words and never promise a "Budget Watch" or a
+check of "rhetoric" ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

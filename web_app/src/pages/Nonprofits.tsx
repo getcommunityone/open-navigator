@@ -83,7 +83,7 @@ export default function Nonprofits() {
         <div>
           <h1 className="text-3xl font-bold mb-2" style={{ color: '#354F52' }}>Nonprofits</h1>
           <p className="text-gray-600">
-            Find nonprofits by city or state. A listing is not an endorsement.
+            Find nonprofits in a city or a whole state. A listing is not an endorsement.
           </p>
         </div>
 
@@ -98,15 +98,15 @@ export default function Nonprofits() {
         >
           <div className="flex-1">
             <label htmlFor="nonprofit-place" className="block text-sm font-medium text-gray-700 mb-1">
-              City and state
+              City and state, or a state
             </label>
             <input
               id="nonprofit-place"
               type="text"
               value={place}
               onChange={(e) => setPlace(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#354F52]"
-              placeholder="Athens, GA"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#354F52] placeholder:text-gray-500"
+              placeholder="For example, Athens, GA or GA"
             />
           </div>
           <button
@@ -167,7 +167,7 @@ export default function Nonprofits() {
             {loading
               ? 'Loading...'
               : !searched
-                ? 'Enter a city and state'
+                ? 'Enter a city and state, or a state'
                 : nonprofits.length === 0
                   ? `No nonprofits found for ${searched}`
                   : `First ${nonprofits.length} results for ${searched}`}
@@ -177,7 +177,7 @@ export default function Nonprofits() {
         <div className="divide-y divide-gray-200">
           {nonprofits.length === 0 && !loading ? (
             <div className="px-6 py-12 text-center text-gray-500">
-              {searched ? 'Try the city and its two-letter state, such as Athens, GA.' : 'Nonprofits there will show here.'}
+              {searched ? 'Try a city and its two-letter state, such as Athens, GA, or a state code alone, such as GA.' : 'Nonprofits there will show here.'}
             </div>
           ) : (
             nonprofits.map((org, index) => (
