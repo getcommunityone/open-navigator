@@ -103,14 +103,34 @@ since" filter and posts a meeting days after it happened, so each night looks ba
 
 | To | Run |
 |---|---|
-| Install | `cp packages/ingestion/systemd/openpublica-nightly.* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
+| Install | `cp packages/ingestion/systemd/openpublica-nightly.* packages/ingestion/systemd/openpublica-build.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
 | See when it runs next | `systemctl --user list-timers openpublica-nightly.timer` |
 | See how last night went | `journalctl --user -u openpublica-nightly.service -n 20` |
+| See how last night's build went | `journalctl --user -u openpublica-build.service -n 20` |
 | See whether it failed | `systemctl --user --failed` |
 | Stop it | `systemctl --user disable --now openpublica-nightly.timer` |
 
-The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back. The pull fills
-bronze only; the served tables pick the meetings up at their next dbt build.
+The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back.
+
+**The nightly build (#4231).** The pull fills bronze only. When it succeeds, systemd starts a second unit,
+`openpublica-build.service` (`OnSuccess=`), which builds the served Open Publica tables so the night's meetings reach
+the site with no one running a command:
+`python -m hosting.dbt_guard --wait-minutes 5 -- run --selector openpublica_nightly` (from `dbt_project/`).
+
+- **What it builds:** the `openpublica_nightly` selector in `dbt_project/selectors.yml`: every model with
+  `openpublica` in its name (`openpublica_jurisdiction_crosswalk`, `meeting_openpublica`, `openpublica_meeting_comment`,
+  `openpublica_meeting_vote`, `openpublica_youtube_mirror`, `openpublica_comment_question_side`,
+  `data_center_openpublica_comment`, their staging views and intermediate tables), plus `meeting_source_map`,
+  `int_meeting_copy__overlap` and `topic_summary_link`. 22 models. Every model tagged `protected_after_drop` is left
+  out, so `event_documents` and the tables built from it (search, keyword topics) still wait for a full build (#4523).
+- **How long it takes:** 15 minutes 41 seconds on 2026-12-18 (67,206 meetings). The slowest steps are
+  `int_data_center_openpublica__passage` (5.4 minutes), `int_openpublica_summary__topic` (4.2),
+  `int_openpublica_meeting__spoken_date` (3.5), `int_meeting_copy__overlap` (3.1) and `meeting_source_map` (2.3). That is
+  under 30 minutes, so the models stay full tables, not incremental.
+- **When another build is running:** it waits 5 minutes for the dbt lock, then skips the night (`dbt_guard` exits 75,
+  which the unit counts as success) instead of queuing for hours. The next night builds again.
+- **When it fails:** `openpublica-build.service` shows in `systemctl --user --failed`. The pull is its own unit, so it
+  still counts as done.
 
 ## On the site (#2191)
 

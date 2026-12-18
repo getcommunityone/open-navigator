@@ -190,3 +190,29 @@ selectors:
         - exclude:
             - method: tag
               value: protected_after_drop
+
+  # ---------------------------------------------------------------------------
+  # openpublica_nightly (#4231) — built by openpublica-build.service right after
+  # the nightly Open Publica pull succeeds, so new meetings reach the site with
+  # no manual build. Every model with openpublica in its name, plus the three
+  # that join Open Publica meetings to ours, with protected_after_drop left out.
+  #   python -m hosting.dbt_guard --wait-minutes 5 -- run --selector openpublica_nightly
+  # Timing and the unit: web_docs/docs/data-sources/openpublica.md.
+  # ---------------------------------------------------------------------------
+  - name: openpublica_nightly
+    description: >
+      The Open Publica models (name contains openpublica) plus meeting_source_map, int_meeting_copy__overlap and
+      topic_summary_link, minus every model tagged protected_after_drop (#4231).
+    definition:
+      union:
+        - method: fqn
+          value: "*openpublica*"
+        - method: fqn
+          value: meeting_source_map
+        - method: fqn
+          value: int_meeting_copy__overlap
+        - method: fqn
+          value: topic_summary_link
+        - exclude:
+            - method: tag
+              value: protected_after_drop
