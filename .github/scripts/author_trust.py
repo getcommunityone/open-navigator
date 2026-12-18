@@ -35,11 +35,11 @@ def decide(
     if trusted:
         return (
             True,
-            f"outside author, approved with '{APPROVAL_LABEL}' by {trusted[-1]}",
+            f"outside author, approved by a trusted approver with '{APPROVAL_LABEL}'",
         )
     if label_adders:
         return False, (
-            f"outside author ({author_association}); '{APPROVAL_LABEL}' was added by {', '.join(label_adders)}, "
+            f"outside author ({author_association}); '{APPROVAL_LABEL}' was added by someone "
             "who is not a trusted approver"
         )
     return False, (
