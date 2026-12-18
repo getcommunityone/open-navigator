@@ -5,7 +5,7 @@ title: "feat(ops): daily email of how complete our record is, by state and kind 
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: badf82204acd090377aaacadf29b5bae6cd9c049
+head_sha: 90b4bbcf8e5d0b9de0e5ae275bf0564a9d84d6fa
 verdict: approve
 ---
 
@@ -21,14 +21,17 @@ Automated review (#648) for PR #4449 on `feat/4445-coverage-daily-email`. Heuris
 - `dbt_project/models/marts/_schema_coverage_daily.yml`
 - `dbt_project/models/marts/coverage_daily.sql`
 - `packages/core-lib/src/core_lib/coverage_report.py`
+- `packages/core-lib/src/core_lib/email/transports.py`
 - `packages/core-lib/systemd/coverage-report.service`
 - `packages/core-lib/systemd/coverage-report.timer`
 - `packages/core-lib/tests/test_coverage_report_4445.py`
+- `packages/core-lib/tests/test_email.py`
+- `pull_requests/pr-4449-review.md`
 - `web_docs/docs/development/coverage-daily-report.md`
 
 ## CI Status
 
-See the PR checks on `badf82204acd`.
+See the PR checks on `90b4bbcf8e5d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
