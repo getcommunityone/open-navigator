@@ -127,9 +127,17 @@ The backfill uses the same rule as the model, with `kw_regex` built from the top
 ## Rules for every incremental model
 
 - **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number
-  that clashes or shifts. `event_document_id` is now a 60-bit hash of `video_id`. Rows built before the change
-  keep their old number until the next full rebuild. That's harmless, because consumers only join on it within a
-  build.
+  that clashes or shifts. `event_document_id` is now a 60-bit hash of `video_id` (#1496, #1974). Rows built before
+  the change keep their old number until the next full rebuild. That's harmless, because consumers only join on it
+  within a build.
+- **Junk gate is direct, not a proxy (#1974).** `int_event_documents__source` excludes junk via
+  `int_youtube_gated_video` (same as `events_text_search`). It must not treat “absent from
+  `event_youtube_with_jurisdiction`” as junk: that view can drop a real meeting for other reasons
+  (legacy `jurisdiction_id` joins before #2924), and the proxy then deletes the transcript on rebuild.
+- **Heal missing ETS rows (#1974).** `events_text_search_sync` can delete a row while its channel is gated. When
+  the gate lifts without a bronze timestamp bump, the watermark alone never re-inserts it, and the next
+  `event_documents` rebuild drops it. Incremental `events_text_search` also re-reads eligible staging rows that are
+  missing from the table, so membership catches up without `--vars '{full_run: true}'`.
 - **A change column at the source.** Every bronze table an incremental model reads has a timestamp set on insert
   and on update by its loader. A table without one can't be read incrementally, and #2341 lists those tables.
 - **Volatile parents are re-linked every run.** `event.event_id` is renumbered on every build, so the hook
