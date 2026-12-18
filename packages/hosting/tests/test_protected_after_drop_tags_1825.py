@@ -35,7 +35,7 @@ NIGHTLY_END_MODELS = {
 
 def plan_list() -> list[str]:
     text = PLAN.read_text()
-    block = text.split("<summary>The 315 protected models", 1)[1].split(
+    block = text.split("<summary>The 316 protected models", 1)[1].split(
         "</details>", 1
     )[0]
     return re.findall(r"^- `([^`]+)`", block, re.MULTILINE)
@@ -60,7 +60,7 @@ def tagged_models() -> set[str]:
 
 def test_every_model_on_the_plan_is_tagged_and_nothing_else():
     names = plan_list()
-    assert len(names) == len(set(names)) == 315
+    assert len(names) == len(set(names)) == 316
     assert tagged_models() == set(names) - RETIRED
 
 
