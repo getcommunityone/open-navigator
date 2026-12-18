@@ -534,6 +534,7 @@ LAKEBASE_SERVING = frozenset(
         "facility_care_link",
         "job_resource",
         "entertainment_location",
+        "public_safety_station",
         "fatal_crash",
         "data_center_site_structure",
         "data_center_openpublica_comment",

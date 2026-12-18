@@ -9,6 +9,8 @@ const STREET_MAP = {
   crashes: lazy(() => import('./CrashClusterMap')),
   health: lazy(() => import('./HealthClusterMap')),
   cameras: lazy(() => import('./CameraClusterMap')),
+  fire_ems: lazy(() => import('./StationClusterMap').then((m) => ({ default: m.FireEmsStationMap }))),
+  police: lazy(() => import('./StationClusterMap').then((m) => ({ default: m.PoliceStationMap }))),
 } as const
 
 /**
