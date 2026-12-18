@@ -265,6 +265,12 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
                 "('atlanta_1304000','GA','Georgia','Atlanta','Atlanta','city','1304000',33.75,-84.39)"
             )
 
+            # #2559: topic_meeting_year joins the per-meeting mention counts; none counted here, so its mentions are null.
+            cur.execute(
+                "CREATE TEMP TABLE tmp_int_transcript_keyword_topic_mentions "
+                "(video_id text, topic_id text, n_mentions integer)"
+            )
+
             # 1. topic_meeting_year: both DC and generic topics count only v_real (1 each, not 2).
             cur.execute(f"CREATE TEMP TABLE tmp_topic_meeting AS {tm_sql}")
             cur.execute("SELECT topic_id, video_id FROM tmp_topic_meeting ORDER BY topic_id")
