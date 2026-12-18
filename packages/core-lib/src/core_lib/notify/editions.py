@@ -45,6 +45,12 @@ NAMES_SQL = (
 )
 """A followed place with no edition that week still needs its name for the quiet line."""
 
+NICKNAMES_SQL = (
+    "SELECT jurisdiction_id, nickname FROM place_nickname "
+    "WHERE jurisdiction_id = ANY($1::text[]) AND nickname IS NOT NULL AND btrim(nickname) <> ''"
+)
+"""Approved Wikidata nicknames for the weekly email masthead (#4399), same column the place pages use (#4212)."""
+
 _YOUTUBE = re.compile(r"youtube\.com/watch|youtu\.be/")
 
 
@@ -67,6 +73,7 @@ class PlaceWeek:
     decisions: tuple[Line, ...] = ()
     meetings: tuple[Line, ...] = ()
     coming_up: tuple[Line, ...] = ()
+    nickname: str | None = None  # approved Wikidata nickname; "Around …" under the title (#4399)
 
     @property
     def has_news(self) -> bool:
@@ -137,9 +144,11 @@ def place_weeks(
     names: dict[str, str],
     *,
     today: date,
+    nicknames: dict[str, str] | None = None,
 ) -> dict[str, PlaceWeek]:
     """Each place's week from the rows of ``EDITIONS_SQL`` and ``LINES_SQL``. Places with no edition that week get
     an empty (quiet) week when ``names`` has their name; a place with no name at all is left out."""
+    nick = nicknames or {}
     by_place: dict[str, dict[str, list[Any]]] = {}
     for row in lines:
         by_place.setdefault(row["jurisdiction_id"], {}).setdefault(
@@ -167,10 +176,15 @@ def place_weeks(
                 rollup,
                 lambda ln: ln.occurred_on is not None and ln.occurred_on >= today,
             ),
+            nickname=_one_line(nick.get(jid)) or None,
         )
     for jid, name in names.items():
         if jid not in out and _one_line(name):
-            out[jid] = PlaceWeek(jurisdiction_id=jid, name=_one_line(name))
+            out[jid] = PlaceWeek(
+                jurisdiction_id=jid,
+                name=_one_line(name),
+                nickname=_one_line(nick.get(jid)) or None,
+            )
     return out
 
 
@@ -186,4 +200,12 @@ async def load_place_weeks(
         r["jurisdiction_id"]: r["display_name"] or ""
         for r in await conn.fetch(NAMES_SQL, jurisdiction_ids)
     }
-    return place_weeks(editions, lines, names, today=today)
+    nicknames: dict[str, str] = {}
+    try:
+        nicknames = {
+            r["jurisdiction_id"]: r["nickname"]
+            for r in await conn.fetch(NICKNAMES_SQL, jurisdiction_ids)
+        }
+    except Exception:  # noqa: BLE001 — place_nickname may be missing on an older serving DB
+        nicknames = {}
+    return place_weeks(editions, lines, names, today=today, nicknames=nicknames)
