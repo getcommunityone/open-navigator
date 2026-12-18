@@ -30,6 +30,18 @@ def test_members_pass(at, assoc):
     assert ok
 
 
+@pytest.mark.parametrize("login", ["jcbowyer", "JCBowyer"])
+def test_trusted_approver_passes_as_author_4591(at, login):
+    """#4591: the owner shows as CONTRIBUTOR while their org membership is private; they are still trusted."""
+    ok, reason = at.decide("CONTRIBUTOR", "User", [], OWNER, login)
+    assert ok and "trusted approver" in reason
+
+
+def test_other_contributor_still_fails_4591(at):
+    ok, _ = at.decide("CONTRIBUTOR", "User", [], OWNER, "someone-else")
+    assert not ok
+
+
 def test_bot_passes(at):
     ok, reason = at.decide("NONE", "Bot", [], OWNER)
     assert ok and "bot" in reason
