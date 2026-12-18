@@ -5,7 +5,7 @@ title: "fix(web_app): meeting dates show a day early in US time zones (#4422)"
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 151e9654853da9f9b14de8a2c75b97ddebc62553
+head_sha: ad1dddf03176279886cb0c6518bdfb6b5c44449b
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4424 on `fix/4422-meeting-dates-day-early`. Heur
 
 ## Scope of Change
 
+- `pull_requests/pr-4424-review.md`
 - `web_app/src/lib/dates.test.ts`
 - `web_app/src/lib/dates.ts`
 - `web_app/src/pages/BillDetail.tsx`
@@ -27,7 +28,7 @@ Automated review (#648) for PR #4424 on `fix/4422-meeting-dates-day-early`. Heur
 
 ## CI Status
 
-See the PR checks on `151e9654853d`.
+See the PR checks on `ad1dddf03176`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
