@@ -43,7 +43,8 @@ others gave. Code: `DollarAsk.tsx`; the form's address is `ZEFFY_FORM_URL` there
 **PayPal is the second choice, not the first.** Since 18 December 2026 (#4622) it opens CommunityOne's
 [PayPal Giving Fund page](https://www.paypal.com/us/fundraiser/charity/5964215), not our own hosted Donate button. The gift is
 made to PayPal Giving Fund, a charity of its own, which passes it to us, typically within 15 to 45 days. The page offers $25,
-$50, $100 and $200; whether it takes $1 is for the owner to try.
+$50, $100 and $200, and Other takes $1: the owner chose Other, entered $1 and reached payment on 18 December 2026,
+stopping before paying (#4625).
 
 A completed Zeffy gift is reported as `donation_completed` with `method` `zeffy` (#4234), once per gift, through the same
 Measurement Protocol path as Every.org. A Giving Fund gift is paid to PayPal Giving Fund, not to our PayPal account, so our
