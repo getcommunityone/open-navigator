@@ -67,6 +67,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
+| | Animal shelter in the town's meetings: the newest three meetings of this government whose captions use the topic's words, each with the quote and a "Watch at m:ss" link to that second ("Open the meeting" when we hold no time), linked to the topic's story (#4632). The ⓘ says these are phrase matches in automatic captions; residents show as "First L." | `GET /api/topics/100017/meetings-by-place?jurisdiction_ids=`, from `topic_transcript_link` | None of the town's own meetings match |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
 | | Money, Government and Community teasers, data stories | Links | Never |
 | Local News | Headlines, newest first, each naming its newsroom and opening the newsroom's page. A story we hold only as a headline says "Search for this story" instead | `GET /api/news?jurisdiction_id=` | The tab isn't drawn when we hold no story; the address says so |
