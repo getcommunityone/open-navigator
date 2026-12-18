@@ -4,54 +4,31 @@ branch: feat/3323-reading-school-board
 title: "feat(privacy): hold out school board recordings the unit readings found (#3323)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: c52400514c94957cc342d7246e6b4af58cd797b5
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(privacy): hold out school board recordings the unit readings found (#3323)
+# PR Review: school board recordings from the unit readings (#3323)
 
 ## Summary
 
-Automated review (#648) for PR #4538 on `feat/3323-reading-school-board`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Ports `stg_meeting_reading__meeting` from the #3006 branch (with its empty-if-missing guard) and adds a last
+`reading` rule to `int_school_board_recording`. Three more recordings are held out of the served marts.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/models/intermediate/_schema_int_school_board_recording.yml`
-- `dbt_project/models/intermediate/int_school_board_recording.sql`
-- `dbt_project/models/staging/_schema_stg_meeting_reading.yml`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/stg_meeting_reading__meeting.sql`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
+- Built the staging and intermediate models; unique/not_null/accepted_values pass. Reading adds 3 recordings.
+- The #3011 held-out test lists 7 rows: two Montgomery recordings still in the protected `meeting_comment` and
+  `meeting_passage_speaker`. Both read the list; their next build removes them (the sync macro deletes).
+- Python tests touching `_staging.yml`, protected tags and ODCS: 136 passed.
 
-## CI Status
+## Rules
 
-See the PR checks on `c52400514c94`.
+- Privacy (minors and students): widens the hold-out; nothing new is served. Internal models only.
+- Protected marts not rebuilt here; the PR names the build for the owner.
+- dbt for SQL; no Python change. Docs updated in the same PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The bronze table's builder is still only on the #3006 branch; the source description says so.
