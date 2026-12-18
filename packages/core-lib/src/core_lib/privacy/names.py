@@ -9,7 +9,11 @@ resident appears only as "First L." and is never enriched, and that a home addre
 
 - a probable person's name becomes "First L." ("John Smith" -> "John S.", "Mary Ann Smith" -> "Mary S.") and a
   surname after a courtesy title becomes its initial ("Mr. Smith" -> "Mr. S.");
-- a street address after "I live at", "my address is", or "of / at / from <number> <street>" becomes ``[address]``;
+- a street address after "I live at", "my address is", or "of / at / from <number> <street>" becomes
+  "(address removed)", unless its sentence is about a business or public place and not a home (#4420, owner
+  2026-12-17: "we dont want personal adresses. In general business addresses i think are ok"). An address after a
+  first-person cue ("I live at") or a speaker's name is always removed. The older mask "[address]", already in stored
+  text, is shown as "(address removed)" too;
 - the names of public officials are kept: a name that matches a roster official of the meeting's own government
   (the caller passes them), a name right after an office title ("Councilman Joe Roe", "Mayor Jane Doe"), and widely
   known public figures on the reviewed allow-list (``trending_term_public_figure`` seed);
@@ -41,7 +45,9 @@ from typing import Iterable, Mapping, Optional
 
 from core_lib.privacy.given_names import given_names
 
-ADDRESS_MASK = "[address]"
+ADDRESS_MASK = "(address removed)"
+# The mask stored text may already carry (the dbt macro, the comment scrubbers, older rows): served as ADDRESS_MASK.
+LEGACY_ADDRESS_MASK = "[address]"
 NAME_MASK = "[name]"
 
 # A school board's meeting (the rule meeting_speaker_intro and the topic routes use): named residents may be students.
@@ -172,6 +178,36 @@ _ADDR_BARE = re.compile(
     rf"{STREET_SUFFIX}\b\.?)",
     re.IGNORECASE,
 )
+# #4420: an address is kept when its sentence names a business or public place and nothing about a home. Conservative:
+# a sentence with both ("rezoning 12 Main St from residential to commercial") still loses the address.
+_BUSINESS_WORDS = re.compile(
+    r"\b(?:llc|l\.l\.c|inc|incorporated|corp|corporation|company|business(?:es)?|store|shop|restaurant|grill|cafe|"
+    r"bar|tavern|hotel|motel|bank|pharmacy|clinic|offices?|plaza|shopping|retail|commercial|industrial|warehouse|"
+    r"data\s+center|gas\s+station|dealership|brewery|distillery|factory|plant|headquarters|car\s+wash|"
+    r"liquor|tenant\s+space|city\s+hall|town\s+hall|courthouse|fire\s+station|police\s+station|library|"
+    r"school|hospital|church|post\s+office)\b",
+    re.I,
+)
+_HOME_WORDS = re.compile(
+    r"\b(?:i|i'm|i’m|me|my|mine|we|our|us|live|lives|living|reside|resides|residence|residential|resident|residents|"
+    r"homeowners?|(?<!funeral\s)(?<!nursing\s)homes?|houses?|single[-\s]family|duplex|apartments?|condo|"
+    r"townhomes?|neighbou?rs?|fence|garage|driveway|yard|backyard|deck|porch|pool|shed|carport|"
+    r"accessory|short[-\s]term\s+rentals?|airbnb|family|families)\b",
+    re.I,
+)
+_SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s+[A-Z])")
+
+
+def _business_address(plain: str, start: int, end: int) -> bool:
+    """True when the sentence around ``plain[start:end]`` names a business or public place and no home (#4420)."""
+    before = [m.end() for m in _SENTENCE_END.finditer(plain, 0, start)]
+    s = before[-1] if before else 0
+    after = _SENTENCE_END.search(plain, end)
+    e = after.start() if after else len(plain)
+    window = plain[s:start] + " " + plain[end:e]
+    return bool(_BUSINESS_WORDS.search(window)) and not _HOME_WORDS.search(window)
+
+
 # The chair's sign-up sheet: "Mike Smith, 96 Maple Street".
 _ADDR_AFTER_NAME = re.compile(rf"((?:\b[A-Z][a-z'’\-]+|\b[A-Z]\.),\s+)((?i:{_NUM_ADDR}))")
 
@@ -266,6 +302,7 @@ class NameRedactor:
         never name a minor). Every private name, a lone first name after a cue included, becomes ``[name]``."""
         if not text:
             return text
+        text = text.replace(LEGACY_ADDRESS_MASK, ADDRESS_MASK)
         plain, marked = _lift_marks(text)
         edits = self._edits(plain, frozenset(official_names), school)
         if not edits:
@@ -280,6 +317,7 @@ class NameRedactor:
         name is removed from the following cue(s). Returns one string per input cue."""
         if not texts:
             return list(texts)
+        texts = [t.replace(LEGACY_ADDRESS_MASK, ADDRESS_MASK) if t else t for t in texts]
         starts: list[int] = []
         pos = 0
         for t in texts:
@@ -309,6 +347,13 @@ class NameRedactor:
         edits: list[tuple[int, int, str]] = []
         for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_BARE):
             for m in rx.finditer(plain):
+                # A business's or public place's address stays (#4420); one after "I live at" or a name never does.
+                # "Mike Smith, 96 Maple Street" is a person's; "Main Street Grill, 45 Broad Street" is the business's.
+                maybe_business = rx in (_ADDR_PREP, _ADDR_BARE) or (
+                    rx is _ADDR_AFTER_NAME and bool(_BUSINESS_WORDS.search(m.group(1)))
+                )
+                if maybe_business and _business_address(plain, m.start(2), m.end(2)):
+                    continue
                 if not _overlaps(edits, m.start(2), m.end(2)):
                     edits.append((m.start(2), m.end(2), ADDRESS_MASK))
         toks = [_Tok(m.group(0), m.start(), m.end()) for m in _WORD_RE.finditer(plain)]

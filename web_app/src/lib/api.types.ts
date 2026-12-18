@@ -3836,6 +3836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jurisdictions/{jurisdiction_id}/council-districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Council Districts
+         * @description The place's council districts with their members, or ``available: false`` when we hold no map.
+         */
+        get: operations["get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legislation": {
         parameters: {
             query?: never;
@@ -8083,6 +8103,12 @@ export interface components {
              * @description The start of the official's published biography (600 characters), when we hold one.
              */
             biography?: string | null;
+            /**
+             * Biography Names Family
+             * @description The biography mentions the official's family. Shown as the official published it (owner, #4403); flagged for review.
+             * @default false
+             */
+            biography_names_family: boolean;
             /** Body Membership Id */
             body_membership_id: string;
             /** District */
@@ -9439,6 +9465,95 @@ export interface components {
              * @default
              */
             quote: string;
+        };
+        /** CouncilDistrict */
+        CouncilDistrict: {
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Council District Id */
+            council_district_id: string;
+            /**
+             * District Label
+             * @description Plain words for the district, such as 'District 3'.
+             */
+            district_label: string;
+            /** District Number */
+            district_number?: number | null;
+            /**
+             * District Url
+             * @description The city's own page for the district.
+             */
+            district_url?: string | null;
+            /**
+             * Geometry
+             * @description GeoJSON (WGS84), about 5 m at the edges.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Is Vacant
+             * @description The city's layer lists the seat as vacant.
+             * @default false
+             */
+            is_vacant: boolean;
+            /**
+             * Label Lat
+             * @description A point inside the district, where the map puts its number.
+             */
+            label_lat: number;
+            /** Label Lon */
+            label_lon: number;
+            /**
+             * Member Name
+             * @description The council member as the city lists them; null when vacant.
+             */
+            member_name?: string | null;
+            /**
+             * Person Id
+             * @description The member's page on our site, when matched to our roster.
+             */
+            person_id?: string | null;
+            /**
+             * Polling Note
+             * @description The city's own note on the next council election, as written.
+             */
+            polling_note?: string | null;
+            /**
+             * Polling Place
+             * @description Where the district votes in council elections, per the city.
+             */
+            polling_place?: string | null;
+        };
+        /** CouncilDistricts */
+        CouncilDistricts: {
+            /**
+             * Available
+             * @description False when we hold no council district map for this place.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["CouncilDistrict"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /**
+             * Read At
+             * @description When we last read the city's map.
+             */
+            read_at?: string | null;
+            /**
+             * Source Map Url
+             * @description The city's own district map, for people.
+             */
+            source_map_url?: string | null;
         };
         /** CountItem */
         CountItem: {
@@ -29594,6 +29709,37 @@ export interface operations {
             };
         };
     };
+    get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilDistricts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_legislation_api_legislation_get: {
         parameters: {
             query?: {
@@ -32230,7 +32376,7 @@ export interface operations {
             query?: {
                 /** @description Search query (optional - browse by filters if omitted) */
                 q?: string | null;
-                /** @description Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons' */
+                /** @description Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons' */
                 types?: string | null;
                 /** @description Filter by state (2-letter code) */
                 state?: string | null;
@@ -32282,7 +32428,7 @@ export interface operations {
                 enrich?: boolean;
                 /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
-                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills and news dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
+                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
                 date_from?: string | null;
                 /** @description Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from. */
                 date_to?: string | null;

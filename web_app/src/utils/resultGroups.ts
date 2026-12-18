@@ -7,7 +7,7 @@ export const RESULT_GROUPS: { heading: string; types: string[] }[] = [
   { heading: 'Grants and spending', types: ['grants', 'grant_opportunities'] },
   { heading: 'Places', types: ['jurisdictions'] },
   { heading: 'Topics and questions', types: ['topics', 'questions'] },
-  { heading: 'News', types: ['news'] },
+  { heading: 'News', types: ['news', 'newsletters'] },
 ]
 
 /** The groups that hold any of these items, each with its own items, in order. */

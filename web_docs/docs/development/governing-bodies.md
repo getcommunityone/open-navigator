@@ -181,9 +181,10 @@ and Richard Henry, across the council, its committees and Planning and Zoning.
 - `GET /api/bodies/{id}?limit=`: the body with its place, members, officials heard and recent meetings.
 - Each member carries `photo_url` and `biography` (its first 600 characters) from `person_government`, joined on
   `person_id`, or null when we hold none (#4398). On 2026-12-17 that was a photo for 61 of the 534 people with a current
-  seat, and a biography for 6. A biography that names the official's relatives (married, sons, daughter, parents
-  and the like) is served as null, because those relatives are private people; a leading "Personal Profile" heading is
-  dropped (`served_biography`).
+  seat, and a biography for 6. The biography is served as the official published it, with a leading "Personal Profile"
+  heading dropped (`served_biography`). One that mentions family (married, sons, daughter, parents and the like) is
+  still shown, with `biography_names_family` true so it can be reviewed (owner, 2026-12-17, #4403; see
+  [Privacy and data ethics](./privacy-and-data-ethics.md)).
 - The four marts are on the `publish_public_serving` list with ODCS contracts. Their routes live in `api/main.py`, so
   `api.types.ts` (generated from `api.app`) does not change.
 - The place's Government tab, `/jurisdiction/:jurisdictionId/government` ([Your town pages](./your-town-pages.md)), first shows the main body's current members as cards (#4398): photo, or initials when there is none or it won't load;

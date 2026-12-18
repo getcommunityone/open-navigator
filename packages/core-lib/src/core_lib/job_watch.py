@@ -83,8 +83,13 @@ def running_jobs(root: Path, proc: Path = Path("/proc")) -> dict[str, Job]:
         try:
             logs = set()
             for fd in (pid_dir / "fd").iterdir():
-                target = os.readlink(fd)
-                writing = target.endswith(".log") and fd.lstat().st_mode & 0o200
+                # One descriptor can close between the listing and the read, often while a process is starting: skip
+                # that one, not the whole process (#4423).
+                try:
+                    target = os.readlink(fd)
+                    writing = target.endswith(".log") and fd.lstat().st_mode & 0o200
+                except OSError:
+                    continue
                 if writing and Path(target).is_relative_to(root):
                     logs.add(target)
             if not logs:

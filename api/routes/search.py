@@ -1996,6 +1996,29 @@ async def count_news(
             return 0
 
 
+
+async def count_newsletters(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: search_postgres.DateRange | None = None,
+) -> int:
+    """Count past editions in scope, the rows search_newsletters_pg lists, with no cap (#4415). Cached 1h.
+
+    A failure raises, so the caller leaves ``newsletters`` out of type_totals instead of showing 0 (#2124).
+    """
+    cache_key = f"count_newsletters_{query}_{state}_{city}_{dates}"
+    now = datetime.now()
+    cached_time = _count_cache_ttl.get(cache_key)
+    if cache_key in _count_cache and cached_time and (now - cached_time).total_seconds() < 3600:
+        return _count_cache[cache_key]
+    with tracer.start_as_current_span("search.count_newsletters") as span:
+        count = await search_postgres.count_newsletter_matches(query, state, city, dates)
+        span.set_attribute("search.count", count)
+        _count_cache[cache_key] = count
+        _count_cache_ttl[cache_key] = now
+        return count
+
 # NOTE: organizations search moved to search_postgres.search_organizations_pg
 # (mdm_organization JOIN mdm_organization_nonprofit). The old DuckDB/parquet
 # search_organizations() reading nonprofits_organizations.parquet was removed
@@ -2075,7 +2098,7 @@ def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
 
 
 # The result types that carry a date, so a date range can filter them (#4268).
-DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_documents', 'bills', 'news'})
+DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters'})
 
 
 @router.get("/search")
@@ -2083,7 +2106,7 @@ DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_document
 @search_cache.cached_search  # #4139: repeat searches are answered from a bounded in-process cache
 async def unified_search(
     q: Optional[str] = Query(None, description="Search query (optional - browse by filters if omitted)"),
-    types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
+    types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
     state: Optional[str] = Query(None, description="Filter by state (2-letter code)"),
     city: Optional[str] = Query(None, description="Filter by city name"),
     jurisdiction_id: Optional[str] = Query(None, description="Filter by exact jurisdiction_id (city, county, or state) — scopes orgs/persons/grants through the MDM jurisdiction bridges"),
@@ -2109,7 +2132,7 @@ async def unified_search(
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
     counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
-    date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills and news dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
+    date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
     date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from."),
     sort: str = Query('relevance', description="Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc")
 ):
@@ -2170,7 +2193,7 @@ async def unified_search(
                 if t.strip()
             ]
         else:
-            requested_types = ['leaders', 'persons', 'meetings', 'organizations', 'causes', 'jurisdictions', 'bills', 'topics', 'decisions', 'questions', 'documents', 'meeting_documents', 'grants', 'grant_opportunities', 'news']
+            requested_types = ['leaders', 'persons', 'meetings', 'organizations', 'causes', 'jurisdictions', 'bills', 'topics', 'decisions', 'questions', 'documents', 'meeting_documents', 'grants', 'grant_opportunities', 'news', 'newsletters']
 
         # Scope cut: drop the non-government "persons" category (mdm_person) unless
         # explicitly re-enabled. Stripping it here (rather than per-task) means
@@ -2319,6 +2342,10 @@ async def unified_search(
             # News stories (public.news_story, name-gated; #1941). Title FTS with a <mark> headline; state/city scoped.
             search_tasks.append(('news', search_postgres.search_news_pg(q, state, city=city, limit=search_limit, offset=search_offset, dates=dates)))
 
+        if 'newsletters' in requested_types:
+            # Past Our Town Weekly editions (public.weekly_edition_item text index; #4415), one result per place and week.
+            search_tasks.append(('newsletters', search_postgres.search_newsletters_pg(q, state, city=city, limit=search_limit, offset=search_offset, dates=dates)))
+
         if 'topics' in requested_types:
             search_tasks.append(('topics', search_postgres.search_topics_pg(q, state, ntee_code, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery)))
 
@@ -2440,6 +2467,9 @@ async def unified_search(
         if 'news' in requested_types:
             count_tasks.append(('news', count_news(query=q, state=state, city=city, dates=dates)))
 
+        if 'newsletters' in requested_types:
+            count_tasks.append(('newsletters', count_newsletters(query=q, state=state, city=city, dates=dates)))
+
         # Grants: public.grant is ~6.7M rows with NO full-text index, so an
         # UNSCOPED count is a ~10s seq-scan. Only run when location-scoped.
         if 'grants' in requested_types and (state or city or jurisdiction_id):
@@ -2549,6 +2579,7 @@ async def unified_search(
             'grants': [r.to_dict() for r in paginated_results if r.result_type == 'grant'],
             'grant_opportunities': [r.to_dict() for r in paginated_results if r.result_type == 'grant_opportunity'],
             'news': [r.to_dict() for r in paginated_results if r.result_type == 'news'],
+            'newsletters': [r.to_dict() for r in paginated_results if r.result_type == 'newsletter'],
         }
 
         logger.info(f"📦 Grouped results - leaders:{len(grouped_results['leaders'])}, persons:{len(grouped_results['persons'])}, meetings:{len(grouped_results['meetings'])}, organizations:{len(grouped_results['organizations'])}, bills:{len(grouped_results['bills'])}, topics:{len(grouped_results['topics'])}, decisions:{len(grouped_results['decisions'])}, causes:{len(grouped_results['causes'])}, jurisdictions:{len(grouped_results['jurisdictions'])}, grants:{len(grouped_results['grants'])}, grant_opportunities:{len(grouped_results['grant_opportunities'])}")
@@ -2571,6 +2602,7 @@ async def unified_search(
             'grants': len([r for r in all_results if r.result_type == 'grant']),
             'grant_opportunities': len([r for r in all_results if r.result_type == 'grant_opportunity']),
             'news': len([r for r in all_results if r.result_type == 'news']),
+            'newsletters': len([r for r in all_results if r.result_type == 'newsletter']),
         }
 
         counted_ok: set[str] = set()

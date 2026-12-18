@@ -85,6 +85,24 @@ A11Y_BASE_URL=http://localhost:5199 npx playwright test --trace off
 
 Test files end in `.e2e.ts`, so `npm test` (vitest) doesn't pick them up.
 
+### Visitor journeys (#4392)
+
+`web_app/e2e/journeys.e2e.ts` walks the 16 visitor journeys at 390 and 1280 px, checks for sideways scrolling at six widths,
+and runs axe on the main pages. What each journey covers, and the last results: [Conversion coverage](./conversion-coverage.md).
+
+Run it against a production build, since a dev server can break while it re-bundles mid-run:
+
+```bash
+cd web_app
+npx vite build --outDir /tmp/journeys-dist --emptyOutDir
+VITE_API_PROXY=http://localhost:8001 npx vite preview --outDir /tmp/journeys-dist --port 5195 --strictPort &
+JOURNEY_BASE_URL=http://localhost:5195 JOURNEY_REPORT=/tmp/journeys.json npx playwright test journeys --trace off
+```
+
+The tests never send email or money. They block every request to Google Analytics and read the events the page queued
+instead. Where this machine lacks a service, the test supplies that one answer and says so in its note.
+`JOURNEY_EMAIL_LIVE=1` and `JOURNEY_GIVING_LIVE=1` turn that off for the email sign-up and giving switches.
+
 ## Text colours that are too pale ([#4275](https://github.com/getcommunityone/open-navigator/issues/4275))
 
 On 17 December 2026 axe found text under 4.5 to 1 on the meeting, decision, state bill, question, topic, cause and money pages.
