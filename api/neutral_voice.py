@@ -1,0 +1,77 @@
+"""Keep the AI summary's goals and judgements out of our own voice (release review v1.0.0-rc.1).
+
+A decision's ``smart_brevity`` is written by a model. Its "Why it matters" and "The big picture" fields often state an
+aim or a verdict as if we held it ("ensuring data centers are integrated thoughtfully", "local governments are
+grappling with how to regulate this industry"). AGENTS.md (#4493) asks for plain, measured words in our voice: say what
+the record shows, never a goal or judgement of our own.
+
+At serve time, for ``why_it_matters`` and ``big_picture``:
+
+1. A sentence in quotation marks, or one that attributes a speaker ("the chair said"), is kept as it is.
+2. A trailing ", ensuring ..." clause is trimmed, so the fact before it stays.
+3. A sentence that still states a goal or judgement in our voice is dropped.
+
+A field left empty becomes ``None``, which hides its callout on the page. The AI text is never rewritten: a sentence is
+kept, trimmed of its trailing clause, or dropped.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+#: The smart_brevity fields read in our own voice.
+SITE_VOICE_FIELDS: tuple[str, ...] = ("why_it_matters", "big_picture")
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+_QUOTED = re.compile(r"[\"“”]")
+_ATTRIBUTED = re.compile(r"\b(said|says|told|argued|according to)\b", re.IGNORECASE)
+_TRAILING_CLAUSE = re.compile(r",\s*(ensuring|thereby|while ensuring|helping to ensure)\b[^.!?]*", re.IGNORECASE)
+_JUDGEMENT = re.compile(
+    r"\b("
+    r"ensur(e|es|ing)"
+    r"|thoughtful(ly)?"
+    r"|responsibl(e(?!\s+for\b)|y)"  # "responsible for maintenance" is a fact, not a verdict
+    r"|wisely"
+    r"|appropriately"
+    r"|strik(e|es|ing) a balance"
+    r"|balanc(e|es|ing)\b[^.!?]*\b(with|against)"
+    r"|grappl(e|es|ing)"
+    r"|maximi[sz]e benefits"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def neutral_sentences(text: str | None) -> str | None:
+    """Return ``text`` without the sentences that state a goal or judgement in our voice, or ``None`` if none is left."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    kept: list[str] = []
+    for sentence in _SENTENCE_SPLIT.split(text.strip()):
+        if not sentence:
+            continue
+        if _QUOTED.search(sentence) or _ATTRIBUTED.search(sentence):
+            kept.append(sentence)
+            continue
+        trimmed = _TRAILING_CLAUSE.sub("", sentence).strip()
+        if _JUDGEMENT.search(trimmed):
+            continue
+        if trimmed:
+            kept.append(trimmed)
+    out = " ".join(kept).strip()
+    return out or None
+
+
+def drop_site_voice_sentences(smart_brevity: Any) -> Any:
+    """Apply :func:`neutral_sentences` to the site-voice fields of a parsed ``smart_brevity`` dict.
+
+    Anything that is not a dict (``None``, a string the parser could not read) is returned unchanged.
+    """
+    if not isinstance(smart_brevity, dict):
+        return smart_brevity
+    out = dict(smart_brevity)
+    for field in SITE_VOICE_FIELDS:
+        if field in out and isinstance(out[field], str):
+            out[field] = neutral_sentences(out[field])
+    return out

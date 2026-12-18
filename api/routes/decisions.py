@@ -27,6 +27,7 @@ from api.meeting_type import (
     meeting_type_by_video_sql,
     meeting_type_label,
 )
+from api.neutral_voice import drop_site_voice_sentences
 from api.provenance import Provenance, build_provenance
 from api.routes.search_postgres import get_db_pool
 from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, redact_response
@@ -534,6 +535,8 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
             data.pop("analysis_id", None)  # internal join key, not part of the response shape
             for field in _JSON_FIELDS:
                 data[field] = _parse_json(data.get(field))
+            # "Why it matters" / "The big picture" never state a goal or judgement in our voice (release review rc.1).
+            data["smart_brevity"] = drop_site_voice_sentences(data.get("smart_brevity"))
             extracted = data.get("extracted_at")
             data["extracted_at"] = extracted.isoformat() if extracted is not None else None
 

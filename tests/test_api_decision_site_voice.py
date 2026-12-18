@@ -1,0 +1,106 @@
+"""Release review v1.0.0-rc.1: "Why it matters" and "The big picture" never state a goal or judgement in our voice.
+
+The decision page shows the AI summary's why_it_matters and big_picture as callouts. The API drops a sentence that
+states an aim or verdict in our own voice (AGENTS.md #4493), trims a trailing ", ensuring ..." clause so the fact before
+it stays, and keeps quotes, attributed speech and plain statements of what a measure does.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from api.neutral_voice import drop_site_voice_sentences, neutral_sentences
+from tests.test_api_decision_provenance import DECISION, _Conn, _get
+
+# Real values served for /api/decision/23d36f7eb2c419aab2bf164910e0269c (Hancock County, 2026-05-18).
+HANCOCK_WHY = (
+    "This process aims to balance economic development opportunities with community and environmental concerns, "
+    "ensuring data centers are integrated thoughtfully into the county's landscape."
+)
+HANCOCK_BIG = (
+    "As data center development accelerates, local governments are grappling with how to regulate this industry "
+    "to maximize benefits and minimize potential drawbacks."
+)
+
+
+def test_hancock_why_it_matters_is_dropped() -> None:
+    assert neutral_sentences(HANCOCK_WHY) is None
+
+
+def test_hancock_big_picture_is_dropped() -> None:
+    assert neutral_sentences(HANCOCK_BIG) is None
+
+
+def test_plain_fact_is_kept() -> None:
+    assert neutral_sentences("Residents will pay $12 more a month.") == "Residents will pay $12 more a month."
+
+
+def test_quote_is_kept() -> None:
+    s = '"We want this done thoughtfully," the chair said.'
+    assert neutral_sentences(s) == s
+
+
+def test_attributed_aim_is_kept() -> None:
+    s = "The planning director said the goal is to ensure homes are protected."
+    assert neutral_sentences(s) == s
+
+
+def test_what_a_measure_does_is_kept() -> None:
+    s = "The ordinance seeks to limit data centers to industrial zones."
+    assert neutral_sentences(s) == s
+
+
+def test_responsible_for_is_a_fact() -> None:
+    s = "Public Works is responsible for road repairs."
+    assert neutral_sentences(s) == s
+
+
+def test_balanced_budget_is_kept() -> None:
+    s = "The council approved a balanced budget of $4.2 million."
+    assert neutral_sentences(s) == s
+
+
+def test_trailing_ensuring_clause_is_trimmed() -> None:
+    assert (
+        neutral_sentences("The ordinance sets a 500-foot buffer, ensuring homes are protected.")
+        == "The ordinance sets a 500-foot buffer."
+    )
+
+
+def test_only_the_judgement_sentence_is_dropped() -> None:
+    s = "Residents will pay $12 more a month. The plan responsibly manages county growth."
+    assert neutral_sentences(s) == "Residents will pay $12 more a month."
+
+
+def test_empty_and_non_dict_pass_through() -> None:
+    assert neutral_sentences("") is None
+    assert neutral_sentences(None) is None
+    assert drop_site_voice_sentences(None) is None
+    assert drop_site_voice_sentences("not json") == "not json"
+
+
+def test_only_site_voice_fields_change() -> None:
+    sb = {"one_big_thing": "Hancock County is forming a committee.", "why_it_matters": HANCOCK_WHY,
+          "big_picture": HANCOCK_BIG, "whats_next": "The committee will meet again."}
+    out = drop_site_voice_sentences(sb)
+    assert out["why_it_matters"] is None and out["big_picture"] is None
+    assert out["one_big_thing"] == sb["one_big_thing"] and out["whats_next"] == sb["whats_next"]
+    assert sb["why_it_matters"] == HANCOCK_WHY  # input not mutated
+
+
+def test_route_serves_the_filtered_smart_brevity(monkeypatch) -> None:
+    decision = {
+        **DECISION,
+        "extracted_at": datetime(2026, 5, 19, 8, 0),
+        "smart_brevity": {
+            "one_big_thing": "Hancock County is forming a committee on data center rules.",
+            "why_it_matters": "Residents will pay $12 more a month. " + HANCOCK_WHY,
+            "big_picture": HANCOCK_BIG,
+        },
+    }
+    r = _get(monkeypatch, _Conn(decision, None))
+    assert r.status_code == 200
+    sb = r.json()["smart_brevity"]
+    assert sb["why_it_matters"] == "Residents will pay $12 more a month."
+    assert sb["big_picture"] is None
+    assert sb["one_big_thing"] == "Hancock County is forming a committee on data center rules."
