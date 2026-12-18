@@ -95,6 +95,14 @@ models:
         description: >
           Score lines are ordered by. decision: interestingness_score (0 to 100). topic: meeting_count. Null for
           meeting and upcoming rows.
+      - name: start_time
+        description: >
+          upcoming only: the agenda item's posted start time (topic_upcoming.item_time), trimmed; null when the
+          agenda posted none. Null for meeting, decision and topic rows.
+      - name: location
+        description: >
+          upcoming only: the agenda item's posted room or place (topic_upcoming.location), trimmed; null when the
+          agenda posted none. Null for meeting, decision and topic rows.
 
   - name: int_weekly_edition__member
     description: >
