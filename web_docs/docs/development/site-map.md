@@ -160,7 +160,7 @@ Local news, government and community.
   - ✅ Wikimedia city banner: the town's photo behind the masthead, with its credit (#4326)
   - ⬜ Open-license photo search, for places with no photo: before any image is created
   - ✅ Our Town masthead: "Our Town", the place name and the date
-  - 🟡 Nickname, such as Around T-Town: built from Wikidata; shows once a person approves one, and none is approved yet (#4212)
+  - 🟡 Nickname, such as Around T-Town: from Wikidata, shown with no approval, and search finds a town by it (#4212, #4425). Wikidata has answered for 200 of 1,698 places so far
   - 🟡 Date and weather: the date is in the masthead; no weather yet
   - ✅ Follow this community
   - ✅ Save this place *(added)*
@@ -683,7 +683,7 @@ No path needs the whole record scrolled: the action sits in a bar at the bottom 
 - **Where the new admin pages live.** **Decided December 16:** newsletter, editorial and geographic management go in the private agile-navigator repository. Admin pages that work on the data warehouse stay here.
 - **Data quality and Story quality.** **Done in the code:** both are admin only, with the data they load. communityone.com changes at its next update.
 - **Eight empty sections, or only the full ones?** Public safety and Public notices have nothing behind them yet, and Events has one venue. **Recommend showing a section only when the place has records for it**, the way story screens already work.
-- **One name for the newsletter.** **Decided December 16:** Our Town Weekly everywhere, with the place at the end ("Our Town Weekly · Tuscaloosa") and the same /this-week addresses (#4213). A nickname line ("Around T-Town") goes under it once a place has a checked one (#4212). The header item stays "Your town".
+- **One name for the newsletter.** **Decided December 16:** Our Town Weekly everywhere, with the place at the end ("Our Town Weekly · Tuscaloosa") and the same /this-week addresses (#4213). A nickname line ("Around T-Town") goes under it whenever Wikidata has one, with no approval (#4212; owner, 2026-12-17, #4425). The header item stays "Your town".
 
 ## Old pages the proposal doesn't mention
 

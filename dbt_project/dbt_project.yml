@@ -457,13 +457,21 @@ seeds:
         valid_until: date
         audio_input_usd_per_1m: numeric(12,6)
     place_nickname_approval:
-      # #4212: a person's yes to one Wikidata nickname for one place; nothing shows without a row here.
+      # #4212, #4425: a person's pick of which Wikidata nickname a place shows; without a row, the first alphabetically.
       +column_types:
         wikidata_id: text
         nickname: text
         approved_at: timestamptz
         approved_by: text
         note: text
+    place_nickname_hidden:
+      # #4425: a Wikidata nickname a person took down (a joke or an insult); it never shows and search doesn't match it.
+      +column_types:
+        wikidata_id: text
+        nickname: text
+        hidden_at: timestamptz
+        hidden_by: text
+        reason: text
     llm_payment_source:
       # #4088: how each provider was paid, by date, confirmed by the owner.
       +column_types:

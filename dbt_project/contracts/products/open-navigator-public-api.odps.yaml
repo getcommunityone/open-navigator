@@ -269,7 +269,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-place_nickname
   type: table
-  description: The approved nickname of a place (#4212), one row per jurisdiction, shown as "Around [nickname]" under the place's name on its front page and Our Town Weekly.
+  description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count

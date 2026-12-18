@@ -456,10 +456,14 @@ def _jurisdiction_branches(
     district_county_id: Optional[str],
     min_population: Optional[int],
     has_website: bool,
+    with_nicknames: bool = False,
 ) -> Tuple[List[str], List[Any]]:
     """The SELECTs (places, special districts) a jurisdictions search reads, and their parameters.
 
     The result list and its count (#4145) are both built from this, so they can't disagree. No SELECT means no match.
+    ``with_nicknames`` (#4425): words also match a place's Wikidata nicknames (``place_nickname.nicknames``); the row's
+    ``matched_nickname`` names the one that matched, and its score is the better of the name's and the nickname's.
+    Only when ``place_nickname`` is served (see ``place_nicknames_served``).
     """
     # Map frontend level IDs to database types
     level_mapping = {
@@ -497,7 +501,15 @@ def _jurisdiction_branches(
     score_param_idx = None
     if has_query:
         # Use search_text field which includes name + state + type for better matching
-        where_clauses.append(f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})")
+        name_match = f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})"
+        if with_nicknames:
+            name_match = (
+                # The ids are worked out once (an uncorrelated ARRAY), so the name's text index still serves the
+                # name side and the primary key the nickname side.
+                f"({name_match} OR jurisdiction_id = ANY(ARRAY(SELECT pn.jurisdiction_id FROM place_nickname pn, "
+                f"unnest(pn.nicknames) nick WHERE to_tsvector('english', nick) @@ plainto_tsquery('english', ${param_idx}))))"
+            )
+        where_clauses.append(name_match)
         params.append(query)
         score_param_idx = param_idx
         param_idx += 1
@@ -570,8 +582,20 @@ def _jurisdiction_branches(
         d_where.append("NULLIF(btrim(website_url), '') IS NOT NULL")
     d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
 
+    nickname_col = "NULL::text as matched_nickname"
     if has_query:
         select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
+        if with_nicknames:
+            nick_hit = (
+                f"FROM place_nickname pn, unnest(pn.nicknames) nick WHERE pn.jurisdiction_id = jurisdictions.jurisdiction_id "
+                f"AND to_tsvector('english', nick) @@ plainto_tsquery('english', ${score_param_idx})"
+            )
+            select_score = (
+                f"GREATEST(ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), "
+                f"plainto_tsquery('english', ${score_param_idx})), COALESCE((SELECT max(ts_rank(to_tsvector('english', nick), "
+                f"plainto_tsquery('english', ${score_param_idx}))) {nick_hit}), 0)) as score"
+            )
+            nickname_col = f"(SELECT min(nick) {nick_hit}) as matched_nickname"
         d_score = (
             f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
             f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
@@ -586,7 +610,7 @@ def _jurisdiction_branches(
             SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
                    county_name as county, geoid, population, latitude, longitude, website_url,
                    jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
-                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
+                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}, {nickname_col}
             FROM jurisdictions
             WHERE {where_sql}""")
     if include_districts:
@@ -596,11 +620,45 @@ def _jurisdiction_branches(
                    county_name as county, NULL::text as geoid, NULL::bigint as population,
                    NULL::double precision as latitude, NULL::double precision as longitude, website_url,
                    jurisdiction_id, district_function_code, district_function,
-                   is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
+                   is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score},
+                   NULL::text as matched_nickname
             FROM special_districts
             WHERE {d_where_sql}""")
     if not branches:
         return [], []
+    return branches, params
+
+
+_NICKNAMES_SERVED: Dict[str, Any] = {"ok": False, "at": 0.0}
+
+
+async def place_nicknames_served(pool: Any) -> bool:
+    """Whether ``place_nickname`` is in the serving schema (#4425), checked at most every 5 minutes.
+
+    A database that hasn't published it yet must still answer place searches, by name only.
+    """
+    import time
+
+    now = time.monotonic()
+    if _NICKNAMES_SERVED["ok"] or now - _NICKNAMES_SERVED["at"] < 300:
+        return bool(_NICKNAMES_SERVED["ok"])
+    _NICKNAMES_SERVED["at"] = now
+    try:
+        async with pool.acquire() as conn:
+            _NICKNAMES_SERVED["ok"] = bool(await conn.fetchval("SELECT to_regclass('place_nickname') IS NOT NULL"))
+    except Exception as e:  # noqa: BLE001 - an unanswered check means search by name only
+        logger.warning(f"place_nickname check failed, searching places by name only: {e}")
+        _NICKNAMES_SERVED["ok"] = False
+    return bool(_NICKNAMES_SERVED["ok"])
+
+
+async def _jurisdiction_branches_served(pool: Any, query: Optional[str], *args: Any) -> Tuple[List[str], List[Any]]:
+    """``_jurisdiction_branches`` with nicknames when they can matter (#4425): words, a places branch, and a served
+    ``place_nickname``. A districts-only search, or one with no words, never asks whether the table is there."""
+    branches, params = _jurisdiction_branches(query, *args)
+    has_places = any("FROM jurisdictions" in b for b in branches)
+    if query and query.strip() and has_places and await place_nicknames_served(pool):
+        return _jurisdiction_branches(query, *args, with_nicknames=True)
     return branches, params
 
 
@@ -646,9 +704,9 @@ async def search_jurisdictions_pg(
     
     try:
         pool = await get_db_pool()
-        
-        branches, params = _jurisdiction_branches(
-            query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
+
+        branches, params = await _jurisdiction_branches_served(
+            pool, query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
             min_population, has_website,
         )
         if not branches:
@@ -680,7 +738,8 @@ async def search_jurisdictions_pg(
                     result_type='jurisdiction',
                     title=row['name'],
                     subtitle=f"{jurisdiction_label}",
-                    description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else ""),
+                    description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else "")
+                    + (f" • Also called {row['matched_nickname']}" if row.get('matched_nickname') else ""),
                     # A district has no page yet (#2880): link its own website, or nothing.
                     # A place with a geoid opens its front page (#646, #4324, as Places' chips do); without one,
                     # the Places browser searched for its name. /jurisdictions/{geoid} has no route.
@@ -700,6 +759,8 @@ async def search_jurisdictions_pg(
                         'district_function_code': row['district_function_code'],
                         'district_function': row['district_function'],
                         'is_tracked': row['is_tracked'],
+                        # #4425: the Wikidata nickname the words matched, when they matched one.
+                        'nickname': row.get('matched_nickname'),
                     }
                 ))
             
@@ -723,13 +784,13 @@ async def count_jurisdictions_pg(
     has_website: bool = False,
 ) -> int:
     """How many rows ``search_jurisdictions_pg`` matches with the same filters (#4145). Raises when the query fails."""
-    branches, params = _jurisdiction_branches(
-        query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions, district_county_id,
-        min_population, has_website,
+    pool = await get_db_pool()
+    branches, params = await _jurisdiction_branches_served(
+        pool, query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions,
+        district_county_id, min_population, has_website,
     )
     if not branches:
         return 0
-    pool = await get_db_pool()
     async with pool.acquire() as conn:
         return int(await conn.fetchval(f"SELECT count(*) FROM ({' UNION ALL '.join(branches)}) r", *params) or 0)
 
