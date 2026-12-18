@@ -119,15 +119,15 @@ function OmissionsSection({ items, docType }: { items: GapItem[]; docType: strin
     <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-4">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-bold text-amber-800">
         <ExclamationTriangleIcon className="h-4 w-4" />
-        What the official {docType} left out
+        In the recording, not in the {docType}
         <span className="text-xs font-normal text-amber-700/70">({items.length})</span>
       </h3>
       <p className="mb-3 text-xs text-amber-700/80">
-        Discussed in the meeting (per the recording) but absent from the official
-        record — worth a closer look.
+        Discussed in the meeting (per the recording) and not in the official {docType}. A difference in the record,
+        not a finding of wrongdoing.
       </p>
       {items.length === 0 ? (
-        <p className="text-sm text-gray-500">Nothing notable was left out.</p>
+        <p className="text-sm text-gray-500">Nothing in the recording is missing from the {docType}.</p>
       ) : (
         <ul className="space-y-3">
           {items.map((item, idx) => (
@@ -153,7 +153,7 @@ function CorrectionsSection({ items, docType }: { items: Correction[]; docType: 
     <div className="rounded-lg border border-[#1d6b5f]/20 bg-white p-4">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-bold text-[#155448]">
         <XCircleIcon className="h-4 w-4" />
-        AI facts corrected from the {docType}
+        Corrections to our summary from the {docType}
         <span className="text-xs font-normal text-gray-500">({items.length})</span>
       </h3>
       <p className="mb-3 text-xs text-gray-500">

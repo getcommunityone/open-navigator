@@ -40,10 +40,10 @@ export const LENSES: Lens[] = [
     id: 'flags',
     em: '\u{1F50E}',
     label: PLAIN_NAMES.closerLook,
-    desc: 'Unusual records, such as sole-source contracts and late additions',
+    desc: "Where the official minutes and the recording don't match",
     clr: '#7a5cd0',
     note:
-      'Flagged items are unverified anomalies pulled from public records. They are prompts to look closer, not findings of wrongdoing. Manual human review is recommended before any action.',
+      'A difference between two public records, not a finding of wrongdoing.',
   },
   { id: 'soon', em: '⚡', label: 'Moving Fast', desc: 'Urgent items and rushed decisions', clr: '#d57a1e' },
   { id: 'next', em: '\u{1F4C5}', label: 'Watch Next', desc: 'Upcoming votes to keep on your radar', clr: '#2f6fb0' },
