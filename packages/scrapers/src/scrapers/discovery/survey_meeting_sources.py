@@ -1101,15 +1101,64 @@ def vendor_probe_urls(gov: Government) -> list[str]:
     return urls
 
 
-def vendor_page_matches(html: str, probe_url: str, gov: Government) -> bool:
+def vendor_host_label(url_or_host: str) -> str:
+    """First label of a vendor host (``madison-al`` from ``https://madison-al.municodemeetings.com/``)."""
+    raw = (url_or_host or "").strip()
+    if not raw:
+        return ""
+    host = urlsplit(raw if "://" in raw else f"https://{raw}").hostname or raw
+    return host.split(".")[0].lower()
+
+
+def vendor_host_state_code(url_or_host: str) -> Optional[str]:
+    """Two-letter state encoded in a vendor host, if the host carries one.
+
+    Hyphen form is unambiguous (``madison-al``, ``wallercounty-tx``). Trailing letters on a
+    concatenated slug (``abilenetx``) count only when the slug was built as ``name + state``
+    (the label without the trailing code is still a place-length token). A bare place name that
+    happens to end in state letters (``franklin`` / ``IN``) is not treated as encoding a state.
+    """
+    label = vendor_host_label(url_or_host)
+    if not label:
+        return None
+    if "-" in label:
+        tail = label.rsplit("-", 1)[-1]
+        if len(tail) == 2 and tail.upper() in STATE_NAMES:
+            return tail.upper()
+        return None
+    # Concatenated vendor slugs: abilenetx, fultoncountyga, cityofmadisonwi.
+    if len(label) >= 6:
+        tail = label[-2:].upper()
+        head = label[:-2]
+        if tail in STATE_NAMES and len(head) >= 4 and not head.endswith(tail.lower()):
+            return tail
+    return None
+
+
+def vendor_host_agrees_with_state(url_or_host: str, gov: Government) -> bool:
+    """False when the host encodes a state other than this government's (#4439)."""
+    encoded = vendor_host_state_code(url_or_host)
+    if not encoded:
+        return True
+    return encoded == (gov.state_code or "").upper()
+
+
+def vendor_page_matches(
+    html: str, probe_url: str, gov: Government, *, portal_url: Optional[str] = None
+) -> bool:
     """A vendor page is this government's when it names the government and its state.
 
-    The state may also be carried by the slug itself (``abilenetx``).
+    The state may also be carried by the slug itself (``abilenetx``, ``madison-al``). A host
+    that encodes a *different* state never matches, even when the page names the place (#4439):
+    Madison, Missouri must not keep ``madison-al.municodemeetings.com``.
     """
+    for url in (probe_url, portal_url):
+        if url and not vendor_host_agrees_with_state(url, gov):
+            return False
     text = re.sub(r"<[^>]+>", " ", html)
     if not names_government(text, gov):
         return False
-    host = (urlsplit(probe_url).hostname or "").split(".")[0]
+    host = vendor_host_label(probe_url)
     return names_state(text, gov) or host.endswith(gov.state_code.lower())
 
 
@@ -1123,7 +1172,9 @@ async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingS
         if page.outcome != "ok" or not page.html:
             continue
         hit = classify_url(page.final_url)  # a redirect to the vendor's own site is not a portal
-        if hit and vendor_page_matches(page.html, url, gov):
+        # Match against the probe *and* the final URL: a same-name redirect to another state's
+        # portal (madison-mo → madison-al) must not be kept for the probing government (#4439).
+        if hit and vendor_page_matches(page.html, url, gov, portal_url=page.final_url):
             platform, canonical, media = hit
             found.append(MeetingSource(platform, canonical, media, "url_pattern"))
     return found
@@ -1273,6 +1324,8 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
     # city's portal; a city agenda that mentions the district would then pass (#3046).
     if result.website_status != "ok" and gov.jurisdiction_type != "school_district":
         result.sources += await probe_vendor_hosts(gov, fetcher)
+    # Drop portals whose host encodes another state (madison-al under Madison, MO) (#4439).
+    result.sources = [s for s in result.sources if vendor_host_agrees_with_state(s.url, gov)]
     result.sources = merge_sources(result.sources)
     logger.info(
         "{} ({}): website {} — {} source(s)",
