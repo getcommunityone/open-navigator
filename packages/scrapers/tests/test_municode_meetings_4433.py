@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from scrapers.discovery import municode_sweep as sweep
@@ -15,6 +16,10 @@ from scrapers.platforms.http import PoliteClient, _public_meeting_host
 FIXTURE = Path(__file__).parent / "fixtures" / "platforms" / "municode_kingsport_tn.html"
 PORTAL = "https://kingsport-tn.municodemeetings.com/"
 KINGSPORT = Place("kingsport_4739560", "Kingsport", "TN", "city", "4739560", 55415)
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
 
 
 def _html() -> str:
@@ -36,14 +41,14 @@ def test_rows_carry_date_name_and_files():
     assert m.platform == "municode_meetings" and m.portal == "kingsport-tn.municodemeetings.com"
     assert m.body_name is None  # not on the page; never guessed
     with_minutes = [r for r in rows if r.minutes_url]
-    assert with_minutes and all("mccmeetings.blob.core.usgovcloudapi.net" in r.minutes_url for r in with_minutes)
+    assert with_minutes and all(_host(r.minutes_url) == "mccmeetings.blob.core.usgovcloudapi.net" for r in with_minutes)
     with_agenda = [r for r in rows if r.agenda_url]
     assert with_agenda and all("MEET-Agenda-" in r.agenda_url or "MEET-Packet-" in r.agenda_url for r in with_agenda)
     assert any(r.raw.get("packet_url") for r in rows)
     # The bot-checked text copies on meetings.municode.com are never kept.
     for r in rows:
         for url in (r.agenda_url, r.minutes_url, r.detail_url, *r.raw.values()):
-            assert not url or "meetings.municode.com" not in url
+            assert not url or _host(url) != "meetings.municode.com"
 
 
 def test_meeting_uid_is_the_old_link_reader_id():
@@ -103,7 +108,7 @@ def test_guesses_follow_known_portal_names():
         "huerfanocounty-co.municodemeetings.com", "huerfanoco-co.municodemeetings.com"]
     # Bladensburg, MD is a town by law and a city in our data: both endings are tried.
     labelled_city = Place("bladensburg", "Bladensburg", "MD", "city")
-    assert "bladensburgtown-md.municodemeetings.com" in [g.host for g in sweep.guesses(labelled_city)]
+    assert any(g.host == "bladensburgtown-md.municodemeetings.com" for g in sweep.guesses(labelled_city))
     calumet = Place("calumet", "Calumet City", "IL", "city")
     hosts = {g.host: g.kind for g in sweep.guesses(calumet)}
     assert hosts["calumetcity-il.municodemeetings.com"] == "exact"
