@@ -4,60 +4,29 @@ branch: feat/3117-places-zcta
 title: "feat(survey): CDC PLACES ZIP-area estimates in bronze and survey_zcta_estimate (#3117)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 053d04ea9b0d3e45a80eacdf52f956425247a5ad
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(survey): CDC PLACES ZIP-area estimates in bronze and survey_zcta_estimate (#3117)
+# PR Review: PLACES ZIP-area estimates, data part (#3117)
 
 ## Summary
 
-Automated review (#648) for PR #4541 on `feat/3117-places-zcta`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a `zcta` level to the PLACES loader and a contracted `survey_zcta_estimate` mart, published to `public` like the
+county table. API and map come next under the same issue (Refs).
 
-## Scope of Change
+## Checks
 
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/contracts/survey_zcta_estimate.odcs.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_survey_zcta_estimate.yml`
-- `dbt_project/models/marts/survey_zcta_estimate.sql`
-- `dbt_project/models/staging/_sources_survey.yml`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/stg_cdc_places_zcta.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/ingestion/src/ingestion/cdc/places.py`
-- `packages/ingestion/tests/test_cdc_places_zcta_3117.py`
-- `web_docs/docs/development/topic-map-survey-layer.md`
+- One polite fetch (29,983 rows); mart 29,947 rows, PK/FK enforced by contract; dbt build passes.
+- Loader, hosting, ODCS and public-list tests pass (505).
 
-## CI Status
+## Rules
 
-See the PR checks on `053d04ea9b0d`.
+- No fabricated data: no-estimate ZIP areas have no row; nothing is imputed.
+- Python only ingests; county assignment is in dbt. New code in `packages/`.
+- Public-domain CDC data, identified as open-navigator, cached with source.json.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- `places.py` keeps 4 older ruff findings (timezone.utc) that main already has.
