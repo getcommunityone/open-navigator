@@ -1,56 +1,51 @@
 ---
 pr: 4521
 branch: fix/4485-money-moves-public-spending
-title: "fix(api): Money Moves counts only approved public money items, with an \u24d8 (#4485)"
+title: "fix(api): Money Moves counts only approved public money items, with an ⓘ (#4485)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 7ea919bfc30ca19a5a8296a43aac63ba47d1bbc4
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(api): Money Moves counts only approved public money items, with an ⓘ (#4485)
+# PR Review: Money Moves counts only approved public money items (#4485)
 
 ## Summary
 
-Automated review (#648) for PR #4521 on `fix/4485-money-moves-public-spending`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The town page's "approved public spending" figure used each decision's `net_dollar_impact`, so a decision with one
+small public line could show a developer's whole project. It now shows the largest public money item of each approved
+decision, leaves out revenue, a company's investment in a tax abatement, proposals, scenarios, estimates and requests,
+refuses negated approvals, drops the unchecked contract fold-in, and explains itself behind an ⓘ.
 
-## Scope of Change
+## Checks
 
-- `api/routes/money_flow.py`
-- `tests/test_api_money_flow_spending_4217.py`
-- `web_app/src/components/FollowTheMoney.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/development/your-town-pages.md`
+- Read-only run against the local warehouse, main vs this branch: Alabama went from $484.6M (topped by two tax
+  abatements counted as spending) to $135.2M of budgets, bonds and contracts; Tuscaloosa from $33.4M to $31.7M. Query
+  time for a state fell from 4 to 6 s to about 1 s.
+- pytest: spending, money-flow, places and cache allowlist tests pass, with new tests for each rule.
+- tsc clean; API types regenerated.
 
-## CI Status
+## Rules
 
-See the PR checks on `7ea919bfc30c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- No fabricated data / prove every claim: the figure now comes only from items that are public money and approved, and
+  the ⓘ says what is in and out and that amounts come from AI readings. An empty lens shows "—".
+- Docs updated: `web_docs/docs/development/your-town-pages.md`.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The filters are word lists over AI-extracted items; a badly extracted item can still pass. The ⓘ says to check the
+  decision before quoting it.
+- `MoneyMovesTeaser` and `HomeMoneyAndSnapshot` show the same lens headline without the ⓘ; the issue asked for the
+  town page.
+- The dbt macro `civic_outcome_polarity` keeps the "disapproved" weakness; logged as its own issue.
