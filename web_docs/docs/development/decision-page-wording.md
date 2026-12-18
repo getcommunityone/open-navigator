@@ -50,8 +50,12 @@ site and every API client:
 - A sentence in quotation marks, or one that names a speaker ("said", "told", "argued", "according to"), is kept.
 - A trailing clause starting ", ensuring", ", thereby", ", while ensuring" or ", helping to ensure" is trimmed, so the
   fact before it stays: "The ordinance sets a 500-foot buffer, ensuring homes are protected." becomes "The ordinance
-  sets a 500-foot buffer."
-- A sentence that still says "ensure", "thoughtful(ly)", "responsible" or "responsibly" (but not "responsible for"),
+  sets a 500-foot buffer." A decimal point inside a figure ("$1.2 million") does not end the clause.
+- A sentence that still says "ensure" as an aim ("Ensures development aligns with city planning.") is dropped. "Ensure"
+  after "that", "to", "which", "this", "it" or "will", or in a sentence with a figure, says what a measure does and is
+  kept: "The grant will cover 95% of the cost for essential equipment that ensures firefighters have adequate air
+  supply."
+- A sentence that still says "thoughtful(ly)", "responsible" or "responsibly" (but not "responsible for"),
   "wisely", "appropriately", "strike a balance", "balance ... with/against", "grapple" or "maximize benefits" is dropped.
 - A plain statement of what a measure does ("The ordinance seeks to limit data centers to industrial zones.") is kept.
 - A field left empty becomes null, and its callout is hidden. Nothing is rewritten or made up.

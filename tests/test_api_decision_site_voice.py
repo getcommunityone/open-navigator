@@ -121,3 +121,29 @@ def test_smart_brevity_with_nothing_left_is_none() -> None:
     # Review of #4578: a dict of emptied fields is not empty to the page, which drew bare "Why It Matters" headings.
     assert drop_site_voice_sentences({"why_it_matters": HANCOCK_WHY, "big_picture": HANCOCK_BIG}) is None
     assert drop_site_voice_sentences({"why_it_matters": HANCOCK_WHY, "one_big_thing": "", "whats_next": None}) is None
+
+
+def test_decimal_point_does_not_end_the_trailing_clause() -> None:
+    # Review of PR #4578: the trim stopped at "1." and served "Council approved the budget.2 million for roads."
+    assert (
+        neutral_sentences("Council approved the budget, ensuring $1.2 million for roads.")
+        == "Council approved the budget."
+    )
+
+
+def test_ensure_that_says_what_a_measure_does_is_kept() -> None:
+    # Real why_it_matters sentences (public.event_decision) that state what a measure does, with figures.
+    s1 = "This ensures the water line's functionality and grants the city water transport rights for 50 years."
+    s2 = (
+        "The approval allows for the subdivision of a 4.7-acre parcel, but requires adjustments to ensure shared "
+        "driveway access."
+    )
+    s3 = "The grant will cover 95% of the cost for essential equipment that ensures firefighters have adequate air supply."
+    for s in (s1, s2, s3):
+        assert neutral_sentences(s) == s
+
+
+def test_ensure_with_a_figure_is_kept_and_a_bare_aim_is_dropped() -> None:
+    s = "This agreement ensures the road will be improved, with the city's financial contribution capped at $400,000."
+    assert neutral_sentences(s) == s
+    assert neutral_sentences("Ensures development aligns with current city planning and zoning regulations.") is None

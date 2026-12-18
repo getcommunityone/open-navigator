@@ -9,7 +9,9 @@ At serve time, for ``why_it_matters`` and ``big_picture``:
 
 1. A sentence in quotation marks, or one that attributes a speaker ("the chair said"), is kept as it is.
 2. A trailing ", ensuring ..." clause is trimmed, so the fact before it stays.
-3. A sentence that still states a goal or judgement in our voice is dropped.
+3. A sentence that still states a goal or judgement in our voice is dropped. "Ensure" counts only where it states an
+   aim: not after "that", "to", "which", "this", "it" or "will", and not in a sentence that carries a figure, since
+   those say what a measure does.
 
 A field left empty becomes ``None``, which hides its callout on the page. The AI text is never rewritten: a sentence is
 kept, trimmed of its trailing clause, or dropped.
@@ -30,10 +32,18 @@ _ATTRIBUTED = re.compile(r"\b(said|says|told|argued|according to)\b", re.IGNOREC
 _TRAILING_CLAUSE = re.compile(
     r",\s*(ensuring|thereby|while ensuring|helping to ensure)\b.*?(?=[.!?]?$)", re.IGNORECASE | re.DOTALL
 )
+# "Ensure" states an aim in our voice ("Ensures development aligns with city planning"), except where it says what a
+# measure does: after "that", "to", "which", "this", "it" or "will" ("equipment that ensures firefighters have
+# adequate air supply", "requires adjustments to ensure shared driveway access"), or in a sentence that carries a
+# figure ("This agreement ensures the road will be improved, with the city's contribution capped at $400,000.").
+_ENSURE = re.compile(
+    r"\b(?<!\bthat\s)(?<!\bto\s)(?<!\bwhich\s)(?<!\bthis\s)(?<!\bit\s)(?<!\bwill\s)ensur(e|es|ing)\b",
+    re.IGNORECASE,
+)
+_FIGURE = re.compile(r"\d")
 _JUDGEMENT = re.compile(
     r"\b("
-    r"ensur(e|es|ing)"
-    r"|thoughtful(ly)?"
+    r"thoughtful(ly)?"
     r"|responsibl(e(?!\s+for\b)|y)"  # "responsible for maintenance" is a fact, not a verdict
     r"|wisely"
     r"|appropriately"
@@ -58,7 +68,7 @@ def neutral_sentences(text: str | None) -> str | None:
             kept.append(sentence)
             continue
         trimmed = _TRAILING_CLAUSE.sub("", sentence).strip()
-        if _JUDGEMENT.search(trimmed):
+        if _JUDGEMENT.search(trimmed) or (_ENSURE.search(trimmed) and not _FIGURE.search(trimmed)):
             continue
         if trimmed:
             kept.append(trimmed)
