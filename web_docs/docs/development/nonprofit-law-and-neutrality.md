@@ -81,14 +81,15 @@ pays nobody to raise money. The owner keeps the confirmation.
 
 ### Does PayPal handle this for us?
 
-No. Our PayPal link (`PAYPAL_DONATE_URL` in `DollarAsk.tsx`) is PayPal's hosted Donate button: the gift is paid to
-CommunityOne, and PayPal only processes the payment. Zeffy works the same way. The ask is ours, so the state rules above
-apply to us.
+Not on its own. Zeffy, our first choice, pays CommunityOne directly, so the ask is ours and the state rules above apply
+to us.
 
-PayPal Giving Fund is a different route. There the donor gives to PayPal Giving Fund, a charity of its own, which then
-grants the money to us ([its donor terms](https://www.paypal.com/us/webapps/mpp/givingfund/policies/donor-terms-of-service),
-read 18 December 2026). Whether our own request to give that way still counts as our solicitation in a state is a question
-for a lawyer, so we don't rely on it.
+Since 18 December 2026 (#4622) our PayPal link (`PAYPAL_DONATE_URL` in `DollarAsk.tsx`) opens CommunityOne's
+[PayPal Giving Fund page](https://www.paypal.com/us/fundraiser/charity/5964215). There the donor gives to PayPal Giving Fund, a
+charity of its own, which then grants the money to us
+([its donor terms](https://www.paypal.com/us/webapps/mpp/givingfund/policies/donor-terms-of-service), read 18 December 2026).
+Whether our own request to give that way still counts as our solicitation in a state is question 6 for a lawyer, so the
+ask stays in the states listed above.
 
 ### Adding a state
 
@@ -187,10 +188,12 @@ Agents don't answer these. Until each one is answered, the cautious choice stand
 
 1. Do give links to other organizations make CommunityOne a charitable fundraising platform in California or in another
    state, or does that fall only on Every.org?
-2. Is the Alabama exemption (box G) the right filing for CommunityOne, and is it enough for the four states under
+2. Is the Alabama exemption (box G) the right filing for CommunityOne, and is it enough for the states under
    [Where we may ask for gifts](#where-we-may-ask-for-gifts)?
 3. Should CommunityOne make the 501(h) election, which measures lobbying by spending?
 4. May we ever offer a give link to a place of worship, and under what conditions?
 5. Does listing local groups on one side of an issue need more than the "not an endorsement" wording?
+6. Does asking readers to give through PayPal Giving Fund count as CommunityOne's own solicitation in a state? If not, the
+   PayPal button could show in states where we haven't registered.
 
 See also [Donations](./donations.md) and [Privacy and data ethics](./privacy-and-data-ethics.md).

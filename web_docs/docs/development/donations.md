@@ -40,11 +40,14 @@ completed gift is also counted server-side as `donation_completed`. The card giv
 others gave. Code: `DollarAsk.tsx`; the form's address is `ZEFFY_FORM_URL` there, and the PayPal button's is
 `PAYPAL_DONATE_URL`.
 
-**PayPal is the second choice, not the first.** It is our hosted donate button, and the owner confirmed it takes $1. PayPal's
-published charity rate was 1.99% plus 49 cents a gift, so about half of a $1 gift would be lost.
+**PayPal is the second choice, not the first.** Since 18 December 2026 (#4622) it opens CommunityOne's
+[PayPal Giving Fund page](https://www.paypal.com/us/fundraiser/charity/5964215), not our own hosted Donate button. The gift is
+made to PayPal Giving Fund, a charity of its own, which passes it to us, typically within 15 to 45 days. The page offers $25,
+$50, $100 and $200; whether it takes $1 is for the owner to try.
 
-A completed Zeffy or PayPal gift is reported as `donation_completed` with `method` `zeffy` or `paypal` (#4234), once per
-gift, through the same Measurement Protocol path as Every.org. Opening the form is still `donate_start`.
+A completed Zeffy gift is reported as `donation_completed` with `method` `zeffy` (#4234), once per gift, through the same
+Measurement Protocol path as Every.org. A Giving Fund gift is paid to PayPal Giving Fund, not to our PayPal account, so our
+PayPal webhook (below) never sees it and it isn't counted. Opening the form is still `donate_start`.
 
 "Give to &lt;organization&gt;" (#2364) joins the card when the action's organization has an Every.org slug or a verified
 9-digit EIN: "You can also **give to River Trust ↗** through Every.org, which handles the payment."
