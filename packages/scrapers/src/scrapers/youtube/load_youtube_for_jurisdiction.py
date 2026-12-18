@@ -163,17 +163,6 @@ def main() -> None:
         target_label = args.target
     logger.info("Target database ({}): {}", target_label, dsn_host(db_url))
     channel_id = args.channel_id.strip()
-    channel_title = (args.channel_title or args.jurisdiction_name).strip()
-    channel_url = (
-        args.channel_url or f"https://www.youtube.com/channel/{channel_id}"
-    ).strip()
-    discovery_method = (args.discovery_method or "").strip() or "jurisdictions_details"
-    source_priority = (args.source_priority or "").strip()
-
-    fuzzy_loaded = (
-        source_priority == "fallback_discovery"
-        or discovery_method in {"pattern_match", "youtube_api", "fallback_discovery"}
-    )
 
     cookies = _resolve_cookies_path((args.cookies or "").strip() or None)
     proxy = (args.proxy or os.getenv("YOUTUBE_TRANSCRIPT_PROXY") or "").strip() or None
@@ -202,25 +191,18 @@ def main() -> None:
         title_regex=args.title_regex,
     )
 
-    jurisdiction = {
-        "jurisdiction_id": args.jurisdiction_id.strip(),
-        "jurisdiction_name": args.jurisdiction_name.strip(),
-        "state_code": args.state.strip().upper(),
-        "state": args.state.strip().upper(),
-        "jurisdiction_type": args.jurisdiction_type.strip(),
-        "youtube_channels": [
-            {
-                "channel_id": channel_id,
-                "channel_url": channel_url,
-                "channel_title": channel_title,
-                "channel_type": "municipal",
-                "discovery_method": discovery_method,
-                "confidence": args.confidence_score,
-                "source_priority": source_priority,
-                "fuzzy_loaded": fuzzy_loaded,
-            }
-        ],
-    }
+    jurisdiction = jurisdiction_payload(
+        jurisdiction_id=args.jurisdiction_id,
+        jurisdiction_name=args.jurisdiction_name,
+        state=args.state,
+        jurisdiction_type=args.jurisdiction_type,
+        channel_id=channel_id,
+        channel_title=args.channel_title,
+        channel_url=args.channel_url,
+        discovery_method=args.discovery_method,
+        confidence_score=args.confidence_score,
+        source_priority=args.source_priority,
+    )
 
     logger.info(
         "Loading YouTube for {} ({}) channel {} [videos+streams]",
@@ -236,6 +218,52 @@ def main() -> None:
             "Done — NOOP (0 new rows written; channel already up to date or no videos found)"
         )
     loader.conn.close()
+
+
+def jurisdiction_payload(
+    *,
+    jurisdiction_id: str,
+    jurisdiction_name: str,
+    state: str,
+    jurisdiction_type: str,
+    channel_id: str,
+    channel_title: str | None = None,
+    channel_url: str | None = None,
+    discovery_method: str | None = None,
+    confidence_score: float | None = None,
+    source_priority: str | None = None,
+) -> dict:
+    """The jurisdiction dict ``YouTubeEventsLoader.process_jurisdiction`` takes, for one channel.
+
+    Shared by this CLI and the batch loader, which loads many rows in one process (#4586).
+    """
+    channel_id = (channel_id or "").strip()
+    name = (jurisdiction_name or "").strip()
+    title = (channel_title or name).strip()
+    url = (channel_url or f"https://www.youtube.com/channel/{channel_id}").strip()
+    method = (discovery_method or "").strip() or "jurisdictions_details"
+    priority = (source_priority or "").strip()
+    fuzzy_loaded = priority == "fallback_discovery" or method in {"pattern_match", "youtube_api", "fallback_discovery"}
+    state_code = (state or "").strip().upper()
+    return {
+        "jurisdiction_id": (jurisdiction_id or "").strip(),
+        "jurisdiction_name": name,
+        "state_code": state_code,
+        "state": state_code,
+        "jurisdiction_type": (jurisdiction_type or "").strip(),
+        "youtube_channels": [
+            {
+                "channel_id": channel_id,
+                "channel_url": url,
+                "channel_title": title,
+                "channel_type": "municipal",
+                "discovery_method": method,
+                "confidence": confidence_score,
+                "source_priority": priority,
+                "fuzzy_loaded": fuzzy_loaded,
+            }
+        ],
+    }
 
 
 def load_and_stamp(loader: YouTubeEventsLoader, jurisdiction: dict) -> int:
