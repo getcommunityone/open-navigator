@@ -57,8 +57,8 @@ class RelatedBill(BaseModel):
     category: BillCategory = Field(..., description="restrict (a ban, moratorium or restriction), incentive, or protect.")
     aligns_with_title: bool = Field(
         ...,
-        description="True when the bill points the same way as the story's title (a restricting bill under "
-        "\"America hates data centers\").",
+        description="True when the bill points the same way as the story's title (a restricting bill under a "
+        "title that says residents spoke against data centers).",
     )
     status: str | None = Field(None, description="The bill's status in topic_legislation_bill, when it has one.")
     url: str | None = None
