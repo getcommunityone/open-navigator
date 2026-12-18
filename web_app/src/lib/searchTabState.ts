@@ -104,13 +104,32 @@ export function defaultTab(availableTabKeys: readonly string[], counts: Record<s
   return availableTabKeys.find((k) => (counts[k] ?? 0) > 0) ?? availableTabKeys[0] ?? ''
 }
 
-export type ResultListState = 'timed_out' | 'empty' | 'results'
+export type ResultListState = 'unserved' | 'timed_out' | 'empty' | 'results'
 
-/** What the active tab's list shows: a "took too long, try again" note, "no results", or its rows. */
+/** What the active tab's list shows: not available yet, a "took too long, try again" note, "no results", or its rows. */
 export function resultListState(
-  response: { total_results?: number; timed_out_types?: readonly string[] | null },
+  response: {
+    total_results?: number
+    timed_out_types?: readonly string[] | null
+    unserved_types?: readonly string[] | null
+  },
   tab: string,
 ): ResultListState {
+  if (response.unserved_types?.includes(tab)) return 'unserved'
   if (response.timed_out_types?.includes(tab)) return 'timed_out'
   return (response.total_results ?? 0) === 0 ? 'empty' : 'results'
+}
+
+/** Plain explanation shown when a search tab isn't available on this site yet (#4330). */
+export function unservedTabMessage(tab: string): string {
+  if (tab === 'organizations') {
+    return "Organizations aren't available on this site yet, so there are no results to show here."
+  }
+  if (tab === 'grants') {
+    return "Grants aren't available on this site yet, so there are no results to show here."
+  }
+  if (tab === 'persons') {
+    return "People aren't available on this site yet, so there are no results to show here."
+  }
+  return "This type of record isn't available on this site yet, so there are no results to show here."
 }
