@@ -93,8 +93,15 @@ models:
         description: "Jurisdiction name as resolved for the video."
         data_type: text
       - name: meeting_date
-        description: "Meeting date (null when the source date is in the future, #472)."
+        description: >
+          Meeting date. Undated and future-dated meetings are excluded from this
+          model (#2005), matching topic_meeting / topic_meeting_year /
+          topic_place_meeting.
         data_type: date
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
       - name: public_lean
         description: "Jev's reading for members of the public: mostly_supportive, mostly_opposed, mixed, no_opinion (fluoridation only) or did_not_speak."
         data_type: text

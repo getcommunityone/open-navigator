@@ -114,7 +114,8 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
-    description: 'Meeting date (null when the source date is in the future, #472).'
+    description: 'Meeting date. Undated and future-dated meetings are excluded (#2005), matching topic_meeting_year.'
+    required: true
   - id: public_lean
     name: public_lean
     logicalType: string
