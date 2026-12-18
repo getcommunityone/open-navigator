@@ -33,6 +33,9 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   Parade" video moved to whichever town ran last. The same place under another id scheme
   (`municipality_0182992` and `winfield_0182992`) is matched on the trailing GEOID, so ids can
   still be normalized. Any other reassignment goes through the override seed below.
+  The hand refill `python -m scrapers.youtube.backfill_channel_from_api` uses the same rule (#526):
+  it treats every refill as a shared channel, so a video already filed under another place keeps
+  that place unless its title names the place named with `--jurisdiction-id`.
 - **Correction.** `python -m scrapers.youtube.reassign_shared_channel_videos` only reads the
   database. It lists videos on shared channels whose title names another government, and plans a
   move only when the title names exactly one of the channel's other jurisdictions; everything else
