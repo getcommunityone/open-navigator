@@ -61,6 +61,7 @@ import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, resolveLa
 import LayerSwitch from './LayerSwitch'
 import RulesLayerFrame from './RulesLayerFrame'
 import { PointCredit, PointMarks, PointStatus, PointStreet } from './PointLayer'
+import type { StationKind } from '../../api/publicSafetyStations'
 import { POINT_LAYERS, pointLayerOf, pointMarks, pointStateKey, streetFocus, usePointGroups, usePointStates, type StreetFocus } from './pointLayers'
 import { useRuleAreas } from '../../api/rentalRules'
 import SiteMarks from './SiteMarks'
@@ -204,6 +205,8 @@ interface Props {
   crashLayer?: boolean
   /** #3978: the Entertainment story: the switch offers Venues and parks, drawn as clustered pins. */
   venueLayer?: boolean
+  /** #4220: the Fire and EMS or Police staffing story: the switch offers Stations of this kind, drawn as clustered pins. */
+  stationKind?: StationKind | null
   /** #3102: the Short-term rentals story: the switch offers where a place's own law allows them, once one has been read. */
   rulesLayer?: boolean
   /**
@@ -232,10 +235,10 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, county = null, onCounty, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, county = null, onCounty, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, stationKind = null, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const rules = useRuleAreas(stateCode, rulesLayer)
   const hasRules = rules.places.length > 0
-  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : rulesLayer ? 'rules' : locationsLayer)
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : stationKind ? 'stations' : rulesLayer ? 'rules' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
   // #2709: the Jobs and workforce story's locations are American Job Centers, drawn the same way.
@@ -490,7 +493,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   keyboardKeyed.current = keyNav.keyed
 
   // #3978: venues, crashes, health centers and cameras are grouped by the server and drawn on these same county shapes.
-  const pointLayer = requestedLayer ? pointLayerOf(requestedLayer) : null
+  const pointLayer = requestedLayer ? pointLayerOf(requestedLayer, stationKind) : null
   const pointBox = grid ? bboxOf(grid.feats) : null
   const pointUnit = pointBox ? (pointBox[2] - pointBox[0]) / Math.max(240, drawnWidth || 640) : 1
   const pointStates = usePointStates(pointLayer)
@@ -547,7 +550,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
   // #3202: the key's plain row whenever a county is drawn plain (below the floor, or nothing recorded or found).
   const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && !noRecordings.has(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, hasCrashes: crashLayer, hasVenues: venueLayer, hasRules: rules.pending || hasRules, sitesPending, unplacedSides: unplacedSplit != null })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, hasCrashes: crashLayer, hasVenues: venueLayer, hasStations: Boolean(stationKind), hasRules: rules.pending || hasRules, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -896,10 +899,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || crashLayer || venueLayer || hasRules || choice.missing) && onLayer) || (!chrome && note) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || crashLayer || venueLayer || Boolean(stationKind) || hasRules || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || healthLayer || crashLayer || venueLayer || hasRules || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : hasRules ? 'rules' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || healthLayer || crashLayer || venueLayer || Boolean(stationKind) || hasRules || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : stationKind ? 'stations' : hasRules ? 'rules' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (

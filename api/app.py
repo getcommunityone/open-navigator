@@ -734,6 +734,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Fire, EMS and police stations on the Fire and EMS and Police staffing maps, grouped on the server (#4220).
+from api.routes import public_safety_station_points as public_safety_station_points_routes
+
+app.include_router(public_safety_station_points_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 

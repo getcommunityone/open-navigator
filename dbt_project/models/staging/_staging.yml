@@ -2282,6 +2282,17 @@ sources:
           (layer_id, feature_id) (#3102). Landed by `python -m ingestion.law_areas.boundaries` from the government's own
           ArcGIS layers in the `law_area_boundary_layer` seed. A feature the government removed keeps its old
           last_seen_at; only each layer's latest read is used downstream.
+      - name: bronze_usgs_structure
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 120, period: day}
+            error_after: {count: 400, period: day}
+        description: >
+          Fire, EMS and police stations from the USGS National Structures Dataset, one row per (layer_id, feature_id)
+          (#4220). Landed by `python -m ingestion.usgs.structures` from The National Map's structures service (layer 16,
+          Fire Stations/EMS Stations, as layer_id fire_ems; layer 18, Police Stations, as police). feature_id is USGS's
+          permanent identifier. properties and geometry are the service's GeoJSON as published (WGS84). Public domain.
       - name: bronze_place_license_count
         description: >
           Counts of licenses in use that a city gave a reader and the review queue confirmed, one row per

@@ -3836,6 +3836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jurisdictions/{jurisdiction_id}/council-districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Council Districts
+         * @description The place's council districts with their members, or ``available: false`` when we hold no map.
+         */
+        get: operations["get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legislation": {
         parameters: {
             query?: never;
@@ -5322,6 +5342,40 @@ export interface paths {
          *     The scoped total is the detail endpoint's `discussion_meeting_count`.
          */
         get: operations["get_question_meetings_api_policy_question__question_id__meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public-safety/station-clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Station Clusters */
+        get: operations["station_clusters_api_public_safety_station_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public-safety/station-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Station States */
+        get: operations["station_states_api_public_safety_station_states_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9439,6 +9493,95 @@ export interface components {
              * @default
              */
             quote: string;
+        };
+        /** CouncilDistrict */
+        CouncilDistrict: {
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Council District Id */
+            council_district_id: string;
+            /**
+             * District Label
+             * @description Plain words for the district, such as 'District 3'.
+             */
+            district_label: string;
+            /** District Number */
+            district_number?: number | null;
+            /**
+             * District Url
+             * @description The city's own page for the district.
+             */
+            district_url?: string | null;
+            /**
+             * Geometry
+             * @description GeoJSON (WGS84), about 5 m at the edges.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Is Vacant
+             * @description The city's layer lists the seat as vacant.
+             * @default false
+             */
+            is_vacant: boolean;
+            /**
+             * Label Lat
+             * @description A point inside the district, where the map puts its number.
+             */
+            label_lat: number;
+            /** Label Lon */
+            label_lon: number;
+            /**
+             * Member Name
+             * @description The council member as the city lists them; null when vacant.
+             */
+            member_name?: string | null;
+            /**
+             * Person Id
+             * @description The member's page on our site, when matched to our roster.
+             */
+            person_id?: string | null;
+            /**
+             * Polling Note
+             * @description The city's own note on the next council election, as written.
+             */
+            polling_note?: string | null;
+            /**
+             * Polling Place
+             * @description Where the district votes in council elections, per the city.
+             */
+            polling_place?: string | null;
+        };
+        /** CouncilDistricts */
+        CouncilDistricts: {
+            /**
+             * Available
+             * @description False when we hold no council district map for this place.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["CouncilDistrict"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /**
+             * Read At
+             * @description When we last read the city's map.
+             */
+            read_at?: string | null;
+            /**
+             * Source Map Url
+             * @description The city's own district map, for people.
+             */
+            source_map_url?: string | null;
         };
         /** CountItem */
         CountItem: {
@@ -19754,6 +19897,131 @@ export interface components {
              */
             states: string[];
         };
+        /** StationCluster */
+        StationCluster: {
+            /** Count */
+            count: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** StationClusters */
+        StationClusters: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map: National Structures Dataset
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Clusters
+             * @default []
+             */
+            clusters: components["schemas"]["StationCluster"][];
+            /**
+             * Kind
+             * @default fire_ems
+             * @enum {string}
+             */
+            kind: "fire_ems" | "police";
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["StationPoint"][];
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Zoom
+             * @default 0
+             */
+            zoom: number;
+        };
+        /** StationPoint */
+        StationPoint: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Public Safety Station Id */
+            public_safety_station_id: string;
+            /** Source Updated On */
+            source_updated_on?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** StationStateCount */
+        StationStateCount: {
+            /** East */
+            east: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** State Code */
+            state_code: string;
+            /** Stations */
+            stations: number;
+            /** West */
+            west: number;
+        };
+        /** StationStateCounts */
+        StationStateCounts: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map: National Structures Dataset
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Kind
+             * @default fire_ems
+             * @enum {string}
+             */
+            kind: "fire_ems" | "police";
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["StationStateCount"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** Step */
         Step: {
             /**
@@ -29594,6 +29862,37 @@ export interface operations {
             };
         };
     };
+    get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilDistricts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_legislation_api_legislation_get: {
         parameters: {
             query?: {
@@ -32069,6 +32368,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionMeetingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_clusters_api_public_safety_station_clusters_get: {
+        parameters: {
+            query: {
+                /** @description fire_ems or police. */
+                kind: "fire_ems" | "police";
+                /** @description west,south,east,north in degrees. */
+                bbox: string;
+                /** @description The map's zoom level. */
+                zoom: number;
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationClusters"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_states_api_public_safety_station_states_get: {
+        parameters: {
+            query: {
+                /** @description fire_ems or police. */
+                kind: "fire_ems" | "police";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationStateCounts"];
                 };
             };
             /** @description Validation Error */

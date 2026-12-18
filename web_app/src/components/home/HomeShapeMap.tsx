@@ -38,6 +38,7 @@ import RulesLayerFrame from '../stance/RulesLayerFrame'
 import { PointCredit, PointLine, PointMarks, PointStatus, PointStreet } from '../stance/PointLayer'
 import { POINT_LAYERS, pointLayerOf, pointMarks, pointStateBubbles, pointStateKey, streetFocus, usePointGroups, usePointStates, type StreetFocus } from '../stance/pointLayers'
 import { useRuleAreas } from '../../api/rentalRules'
+import type { StationKind } from '../../api/publicSafetyStations'
 import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
@@ -188,6 +189,8 @@ interface Props {
   crashLayer?: boolean
   /** #3978: the Entertainment story's locations layer, clustered music venues and parks. */
   venueLayer?: boolean
+  /** #4220: the Fire and EMS or Police staffing story: the switch offers Stations of this kind, drawn as clustered pins. */
+  stationKind?: StationKind | null
   /** #3478: Homelessness and shelters shows shelter points from /api/homeless-resources/shelter-points. */
   shelterLayer?: boolean
   /** #3478: Jobs and workforce shows American Job Center points from /api/job-resources/points. */
@@ -241,7 +244,7 @@ export default function HomeShapeMap(p: Props) {
   // #3102: short-term rentals offers where a place's own law allows them, in a state where one has been read.
   const rulesTopic = p.topicSlug === RENTALS_SLUG
   const rules = useRuleAreas(mapState, rulesTopic)
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : p.venueLayer ? 'venues' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : p.venueLayer ? 'venues' : p.stationKind ? 'stations' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -479,9 +482,9 @@ export default function HomeShapeMap(p: Props) {
     [p.siteLayer, p.shelterLayer, p.jobLayer, activeSitePoints, mapState],
   )
   const hasLocations = Boolean(p.siteLayer || p.shelterLayer || p.jobLayer)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasVenues: Boolean(p.venueLayer), hasRules: rules.pending || rules.places.length > 0 })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasVenues: Boolean(p.venueLayer), hasStations: Boolean(p.stationKind), hasRules: rules.pending || rules.places.length > 0 })
   // #3978: venues, crashes, health centers and cameras are grouped by the server and drawn on these same shapes.
-  const pointLayer = pointLayerOf(choice.layer)
+  const pointLayer = pointLayerOf(choice.layer, p.stationKind ?? null)
   const showSites = choice.layer === 'sites' || pointLayer != null
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
@@ -1044,6 +1047,7 @@ export default function HomeShapeMap(p: Props) {
             {rules.places.length > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="rules" />}
             {p.crashLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}
             {p.venueLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}
+            {p.stationKind && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="stations" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {p.shelterLayer && (shelterPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="shelters" />}
             {p.jobLayer && (jobPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="jobs" />}

@@ -9,6 +9,8 @@ import { mergeClose } from './clusterMapMath'
 import { CAMERA_COLOR } from './cameraColor'
 import { CRASH_COLOR } from './crashColor'
 import { HEALTH_COLOR } from './healthColor'
+import { STATION_COLOR } from './stationColor'
+import { fetchStationClusters, fetchStationStates, type StationKind } from '../../api/publicSafetyStations'
 import { PARK_COLOR, PARK_INK, VENUE_COLOR, venueGroup } from './venueColor'
 import { clusterRadius, spreadBubbles, type StateSiteBubble } from './siteMarkers'
 import type { MapLayer } from './mapLayer'
@@ -19,10 +21,11 @@ import type { MapLayer } from './mapLayer'
  * the country's shapes, then marks and counted groups on a state's county shapes, and a street map only after a click
  * (owner, 2026-12-16: "use the same shape files and map process we are using for the other tabs").
  */
-export type PointLayer = 'venues' | 'crashes' | 'health' | 'cameras'
+export type PointLayer = 'venues' | 'crashes' | 'health' | 'cameras' | StationKind
 
 const LAYERS: readonly MapLayer[] = ['venues', 'crashes', 'health', 'cameras']
-export const pointLayerOf = (l: MapLayer): PointLayer | null => (LAYERS.includes(l) ? (l as PointLayer) : null)
+/** `stationKind` is the topic's kind of station (#4220): the one `stations` layer is fire and EMS on one topic, police on the other. */
+export const pointLayerOf = (l: MapLayer, stationKind: StationKind | null = null): PointLayer | null => (l === 'stations' ? stationKind : LAYERS.includes(l) ? (l as PointLayer) : null)
 
 /** One state's count, and the words its circle shows on hover. */
 export interface PointState {
@@ -99,7 +102,51 @@ export function venueCounts(venues: number, parks: number): string {
   return [venues > 0 ? count(venues, ...VENUE_WORDS) : null, parks > 0 ? count(parks, 'park', 'parks') : null].filter(Boolean).join(' and ')
 }
 
+/** Fire and EMS and police stations, USGS National Structures Dataset (#4220). USGS keeps fire and EMS under one code. */
+function stationSpec(kind: StationKind, w: { things: string; one: string; many: string; basis: string }): PointLayerSpec {
+  return {
+    things: w.things,
+    kinds: { station: { color: STATION_COLOR, shape: 'round', one: w.one, many: w.many } },
+    nationalKey: { key: `${kind}-state`, label: `Number: ${w.many} in the state`, color: STATION_COLOR, shape: 'dot', className: 'folio-dot-ring' },
+    stateKey: [{ key: `${kind}-station`, label: `${w.one.charAt(0).toUpperCase()}${w.one.slice(1)}; a number is how many are close together`, color: STATION_COLOR, shape: 'dot', className: 'folio-dot-ring' }],
+    credit: { label: 'Stations:', href: 'https://www.usgs.gov/programs/national-geospatial-program/national-map', text: 'U.S. Geological Survey, The National Map', after: ' (public domain)' },
+    states: async () => {
+      const d = await fetchStationStates(kind)
+      return {
+        available: d.available,
+        states: d.states.map((s) => ({ code: s.state_code, n: s.stations, title: `${nameOf(s.state_code)}: ${count(s.stations, w.one, w.many)}` })),
+        line: (code) => {
+          const n = sum(d.states.filter((s) => !code || s.state_code === code).map((s) => s.stations))
+          return n > 0 ? { text: `${count(n, w.one, w.many)} in ${inPlace(code)}.`, basis: w.basis } : null
+        },
+      }
+    },
+    groups: async (state, zoom) => {
+      const d = await fetchStationClusters({ kind, bbox: WORLD, zoom, state })
+      return {
+        available: d.available,
+        groups: [
+          ...d.clusters.map((c) => ({ kind: 'station', lat: c.lat, lon: c.lon, count: c.count, name: null })),
+          ...d.points.map((p) => ({ kind: 'station', lat: p.lat, lon: p.lon, count: 1, name: [p.name, p.city].filter(Boolean).join(', ') })),
+        ],
+      }
+    },
+  }
+}
+
 export const POINT_LAYERS: Record<PointLayer, PointLayerSpec> = {
+  fire_ems: stationSpec('fire_ems', {
+    things: 'Fire and EMS stations',
+    one: 'fire or EMS station',
+    many: 'fire and EMS stations',
+    basis: 'The fire and emergency medical services stations that the U.S. Geological Survey (USGS) lists in its National Structures Dataset. USGS lists fire and EMS stations under one code, so they are not told apart here. A count is what USGS lists, not every station.',
+  }),
+  police: stationSpec('police', {
+    things: 'Police stations',
+    one: 'police station',
+    many: 'police stations',
+    basis: 'The police stations that the U.S. Geological Survey (USGS) lists in its National Structures Dataset. A count is what USGS lists, not every station.',
+  }),
   venues: {
     things: 'Venues and parks',
     kinds: {
