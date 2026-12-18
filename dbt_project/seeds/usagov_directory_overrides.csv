@@ -1,0 +1,9 @@
+state_code,directory_url,reason
+CO,https://dola.colorado.gov/dlg_lgis_ui_pu/,USAGov seed lgActiveAlpha.jsf returns 404; DOLA Local Government Information System (LGIS) is the current public directory
+ID,https://www.idcounties.org/counties,USAGov seed idaho.gov/counties returns 404; Idaho Association of Counties county list
+MD,https://www.mdcounties.org/27/Find-a-County,USAGov seed maryland.gov nearme.aspx returns 404; Maryland Association of Counties Find a County
+NM,https://www.nmcounties.org/counties/,USAGov local-governments page has no New Mexico link; New Mexico Counties directory
+OH,https://webeoctraining.dps.ohio.gov/ohiocountyEMADirectorList/countyemalist_web.aspx,USAGov seed ohio.gov topic-hubs local-government returns 404; Ohio DPS county EMA list carries each county's website
+PA,https://www.pacounties.org/county-resources/counties-by-class/,USAGov seed pacounties who-we-are path returns 404; CCAP counties by class
+WV,https://www.wvml.org/about/member-cities,USAGov seed wv.gov/local Pages path returns 404; West Virginia Municipal League member cities
+WY,https://www.wyo-wcca.org/,USAGov seed wyo-wcca.org/county-information returns 404; Wyoming County Commissioners Association home (county information)

@@ -48,14 +48,16 @@ outbound link with its anchor text, so county and city website URLs can be match
 | Step | Where |
 | --- | --- |
 | Crawl | `python -m scrapers.state_directories.crawl [--states AL TX] [--depth 2] [--max-pages 400] [--dry-run]` |
-| Politeness | States run in parallel; each host gets one request at a time, at least 2 seconds apart (or its robots.txt `Crawl-delay`). Honours robots.txt on non-government hosts; on a government host (`.gov`, `.mil`, state or local `.us`) its Disallow rules and a refused robots.txt don't stop the crawl (owner rule, 2026-12-09, #2736). Identifies as `open-navigator`, stops a host on 403, 429 or a bot-check page. No headless browser. |
+| Politeness | States run in parallel; each host gets one request at a time, at least 2 seconds apart (or its robots.txt `Crawl-delay`). Honours robots.txt on non-government hosts; on a government host (`.gov`, `.mil`, state or local `.us`) its Disallow rules and a refused robots.txt don't stop the crawl (owner rule, 2026-12-09, #2736). Identifies as `open-navigator`, stops a host on 403, 429 or a bot-check page. No headless browser. Minnesota uses a 5 s gap, 60 s timeout, and one timeout retry (#2555). |
+| Overrides | `dbt_project/seeds/usagov_directory_overrides.csv` (#2555): hand-checked directory URLs that replace dead USAGov seeds (CO, ID, MD, OH, PA, WV, WY) or add a missing state (NM). The crawler applies this CSV on top of the bronze USAGov rows before fetching. |
 | Scope | Stays on the seed's host (and its www twin), depth 2, 400 pages per state, following only links that look like a county or city list (`county`, `city`, `town`, `municipal`, `directory`, `parish`, A to Z index pages) |
 | Cache | `data/cache/state_directories/<ST>/<sha1-of-url>.html` plus `index.jsonl` (url, status, fetched_at, depth); re-runs resume from the cache |
 | Bronze | `python -m ingestion.state_directories.links` loads `bronze.bronze_state_directory_link` (PK `state_code, page_url, link_url`; off-site links only) |
 | Match | dbt `int_state_directory_jurisdiction_url`: normalizes "Baldwin County", "County of Baldwin", "City of Foley", "Town of X", "X Parish", "X Borough", joins on state plus name, keeps only unambiguous matches, drops links to the directory's own host, social media and portal hosts. Output is a website candidate (`source = 'state_directory'`) for #2537. |
 
 Some states cannot be crawled this way: a 403 on robots.txt or the page stops the host, and several USAGov seed links
-are stale (404) or script-built (Texas TML). Those states are listed in the issue with follow-ups.
+are stale (404) or script-built (Texas TML). Dead USAGov seeds are overridden by the CSV above; blocked hosts use
+another official list (see [Other official lists](#other-official-lists-for-states-the-crawl-cant-read-2739)).
 
 **Off the VPN when blocked (#2555).** This machine's traffic goes through a VPN, and many government sites refuse
 data-center addresses. A host that answers a 403, shows a bot check, or drops the connection over the VPN gets one plain
@@ -91,7 +93,7 @@ not from the USAGov link.
 | AR | [Arkansas](https://portal.arkansas.gov/) | League directory loaded (2 rows); not crawled from this link |
 | AZ | [Arizona](https://www.azcounties.org) | League directory loaded (53 rows); not crawled from this link |
 | CA | [California](https://www.counties.org/county-websites-profile-information) | League directory loaded (483 rows); not crawled from this link |
-| CO | [Colorado](https://dola.colorado.gov/lgis/lgActiveAlpha.jsf) | League directory loaded (48 rows); not crawled from this link |
+| CO | [Colorado LGIS](https://dola.colorado.gov/dlg_lgis_ui_pu/) | Override seed (#2555; USAGov `lgActiveAlpha.jsf` 404). League directory loaded (48 rows); re-crawl from the override next |
 | CT | [Connecticut](https://portal.ct.gov/en/Government/Cities-and-Towns) | League directory loaded (291 rows); not crawled from this link |
 | DC | [District of Columbia](https://dccouncil.gov/the-council/) | Not crawled |
 | DE | [Delaware](https://delaware.gov/guides/municipalities/) | Not crawled |
@@ -99,17 +101,17 @@ not from the USAGov link.
 | GA | [Georgia](https://www.gacities.com/Directories/Member-Cities.aspx) | League directory loaded (30 rows); not crawled from this link |
 | HI | [Hawaii](https://portal.ehawaii.gov/government/county-governments/) | League directory loaded (146 rows); not crawled from this link |
 | IA | [Iowa](https://www.iowa.gov/local-government) | League directory loaded (957 rows); not crawled from this link |
-| ID | [Idaho](https://idaho.gov/counties/) | Not crawled |
+| ID | [Idaho counties](https://www.idcounties.org/counties) | Override seed (#2555; USAGov `idaho.gov/counties` 404). Not yet re-crawled from the override |
 | IL | [Illinois](https://apps.ilsos.gov/isa/localgovnameindexsrch.jsp) | League directory loaded (2 rows); not crawled from this link |
 | IN | [Indiana](https://www.in.gov/counties/) | League directory loaded (176 rows); not crawled from this link |
 | KS | [Kansas](https://portal.kansas.gov/government/county-list/) | Not crawled |
 | KY | [Kentucky](https://www.kentucky.gov/government/Pages/local.aspx) | Not crawled |
 | LA | [Louisiana](https://www.louisiana.gov/local-louisiana/) | Not crawled |
 | MA | [Massachusetts](https://www.mass.gov/lists/massachusetts-city-and-town-websites) | League directory loaded (39 rows); not crawled from this link |
-| MD | [Maryland](https://www.maryland.gov/pages/nearme.aspx) | League directory loaded (167 rows); not crawled from this link |
+| MD | [Maryland counties](https://www.mdcounties.org/27/Find-a-County) | Override seed (#2555; USAGov nearme.aspx 404). League directory loaded (167 rows); re-crawl from the override next |
 | ME | [Maine](https://aroostook.me.us/maine-counties/) | League directory loaded (151 rows); not crawled from this link |
 | MI | [Michigan](https://www.michigan.gov/som/about-michigan/michigan-counties) | Not crawled |
-| MN | [Minnesota](https://mn.gov/portal/government/local/) | League directory loaded (102 rows); not crawled from this link |
+| MN | [Minnesota](https://mn.gov/portal/government/local/) | League directory loaded (102 rows). Crawl uses a 5 s gap, 60 s timeout, and one timeout retry (#2555); also covered by alt_sources |
 | MO | [Missouri](https://www.mo.gov/government/city-county-government/) | League directory loaded (8 rows); not crawled from this link |
 | MS | [Mississippi](https://sos.ms.gov/communications-publications/2020-2024-mississippi-blue-book) | Not crawled |
 | MT | [Montana](https://www.mtcounties.org/counties/contact-a-county/) | League directory loaded (122 rows); not crawled from this link |
@@ -118,12 +120,13 @@ not from the USAGov link.
 | NE | [Nebraska](https://www.nebraska.gov/attractions/city-county/) | League directory loaded (498 rows); not crawled from this link |
 | NH | [New Hampshire](https://www.nh.gov/government/cities-towns) | League directory loaded (15 rows); not crawled from this link |
 | NJ | [New Jersey](https://www.nj.gov/nj/gov/county/localgov.shtml) | League directory loaded (113 rows); not crawled from this link |
+| NM | [New Mexico counties](https://www.nmcounties.org/counties/) | Override seed (#2555; USAGov has no NM local-governments link). Not yet crawled from the override |
 | NV | [Nevada](https://ce.naco.org/?find=true) | Not crawled |
 | NY | [New York](https://www.ny.gov/counties) | Not crawled |
-| OH | [Ohio](https://ohio.gov/government/topic-hubs/local-government/) | League directory loaded (7 rows); not crawled from this link |
+| OH | [Ohio county EMA list](https://webeoctraining.dps.ohio.gov/ohiocountyEMADirectorList/countyemalist_web.aspx) | Override seed (#2555; USAGov topic-hubs local-government 404). League directory loaded (7 rows); re-crawl from the override next |
 | OK | [Oklahoma](https://www.travelok.com/cities-and-regions) | League directory loaded (12 rows); not crawled from this link |
 | OR | [Oregon](https://sos.oregon.gov/blue-book/Pages/local.aspx) | League directory loaded (22 rows); not crawled from this link |
-| PA | [Pennsylvania](https://www.pacounties.org/who-we-are/pennsylvania-county-by-class) | League directory loaded (31 rows); not crawled from this link |
+| PA | [Pennsylvania counties by class](https://www.pacounties.org/county-resources/counties-by-class/) | Override seed (#2555; USAGov who-we-are path 404). League directory loaded (31 rows); re-crawl from the override next |
 | RI | [Rhode Island](https://opengov.sos.ri.gov/GOVDirectoryPublic/OfficialSearch?topmenuId=104&page=IdxMuni) | Not crawled |
 | SC | [South Carolina](https://sc.gov/government) | League directory loaded (205 rows); not crawled from this link |
 | SD | [South Dakota](https://www.sdcounties.org/counties/) | Not crawled |
@@ -134,13 +137,14 @@ not from the USAGov link.
 | VT | [Vermont](https://www.vermont.gov/towns-and-Cities#gsc.tab=0) | Not crawled |
 | WA | [Washington](https://wa.gov/your-government) | League directory loaded (445 rows); not crawled from this link |
 | WI | [Wisconsin](https://www.wicounties.org/the-counties/) | League directory loaded (2 rows); not crawled from this link |
-| WV | [West Virginia](https://www.wv.gov/local/Pages/default.aspx) | League directory loaded (87 rows); not crawled from this link |
-| WY | [Wyoming](https://wyo-wcca.org/county-information/) | Not crawled |
+| WV | [West Virginia member cities](https://www.wvml.org/about/member-cities) | Override seed (#2555; USAGov wv.gov/local 404). League directory loaded (87 rows); re-crawl from the override next |
+| WY | [Wyoming WCCA](https://www.wyo-wcca.org/) | Override seed (#2555; USAGov county-information path 404). Not yet re-crawled from the override |
 
 ## Other official lists for states the crawl can't read (#2739)
 
 Some states' USAGov-linked directories refuse us (IL, MI, NH, NY, MS, TN return 403 on both lines; MN shows a bot
-check; CA rate-limits), or the seed link is dead (MD, OH, CO, PA, WV, ID, WY, CT, NE, FL, WA). Where another official
+check; CA rate-limits), or the seed link was dead (MD, OH, CO, PA, WV, ID, WY — now overridden in
+`usagov_directory_overrides.csv`, #2555; also CT, NE, FL, WA). Where another official
 list names each government's website, `python -m ingestion.state_directories.alt_sources` loads it into the same
 `bronze.bronze_state_directory_link` table, so the existing match picks it up. Raw files are cached in
 `data/cache/state_directories_alt/`.
