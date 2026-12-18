@@ -93,9 +93,14 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
   the meeting comparison and document gaps, `/api/decision/*`, `/api/decisions`, `/api/lenses`, `/api/chat/meetings`,
   `/api/organizations/{id}` and `/api/short-term-rentals/companies`. `tests/test_privacy_redaction_api.py` fails when
   one of these returns without it, or when its response model has a text field the step doesn't cover.
-- The dbt macro `redact_person_names` is the SQL twin for stored excerpts (cues, courtesy titles and addresses only);
-  `trending_term_evidence` applies it before `ts_headline`. Other marts store the raw passage in the private warehouse
-  and rely on the API step.
+- The dbt macro `redact_person_names` (`dbt_project/macros/redact_person_names.sql`) is the SQL twin for stored
+  excerpts; `trending_term_evidence` applies it before `ts_headline`. Since #4617 it uses the same address-masking
+  patterns as `core_lib.privacy.NameRedactor` (personal cues, `of / at / from / on`, sign-up-sheet `Name, <address>`,
+  bare house-number addresses with the measurement-word filter, caption-split house numbers, and the full 39-suffix
+  street list), plus strong-cue names and courtesy titles. It stays mask-only: the API redactor keeps business and
+  public-place addresses, roster officials and public figures, and handles weak/greeting cues, bare-name shortening,
+  school-board `[name]`, and legacy `[address]` masks. Other marts store the raw passage in the private warehouse and
+  rely on the API step.
 
 **Limits.** A name with no cue and no known given name ("Tatum Okafor said") can pass, and so can a single surname.
 A property address in a land-use decision is masked unless its sentence is about a business and says nothing about a
@@ -113,7 +118,9 @@ Street") mark a speaker, and the address goes even when the sentence names a pub
 chambers, municipal building, community center, annex building and the like, never event phrases such as "public
 hearing") count only in the name just before the address, not anywhere in the sentence. When that name or a notice shows
 the address is a public place and it ends its sentence, the next sentence's words don't decide it; for any other address
-they still can ("John Smith at 45 Elm Street. We live there." loses it). The dbt twin is unchanged.
+they still can ("John Smith at 45 Elm Street. We live there." loses it). The dbt macro `redact_person_names` also masks
+all of those speaker addresses (`of / at / from / on`, sign-up-sheet comma, and bare), and does not keep meeting-place
+addresses (#4617).
 
 **Surnames that are also place words (#4616).** A two-word capitalised name ending in a business word that is also a
 surname (`church`, `plant`, `bank`, `store`, `shop`, `grill`, `cafe`, `bar`, `tavern`, `plaza`) counts as a speaker —
@@ -128,8 +135,10 @@ Main Street", "Power Plant, 500 Industrial Blvd.") keep theirs.
 **Business addresses (owner, 2026-12-17, #4420):** "we dont want personal adresses. In general business addresses i think
 are ok." The rule is in `core_lib.privacy.names` (`_business_address`): a business or public-place word in the same
 sentence, and no word about a home, a household or the speaker (I, my, we, live, residence, house, fence, yard,
-short-term rental and the like). The dbt macro only masks; it doesn't keep business addresses, so a stored excerpt
-(`trending_term_evidence`) may still lose one.
+short-term rental and the like). The dbt macro only masks; it leaves this exemption to the API because sentence-window
+and lookbehind checks ("funeral home", "nursing home") cannot safely run inside an inline `regexp_replace` expression,
+so a stored excerpt (`trending_term_evidence`) fails closed and a business or meeting-notice address stays
+`(address removed)` when served.
 
 ## Sensitive data
 
