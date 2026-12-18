@@ -172,6 +172,11 @@ sources:
           CMS Care Compare "Timely and Effective Care - Hospital" ER visit times (#3136), landed by
           ingestion.cms.timely_care: OP-18b and OP-18c rows only, one per hospital (CMS certification number) x
           measure x period end (PK facility_id, measure_id, end_date). minutes is null where CMS reports no number.
+      - name: bronze_cms_hospital_general
+        description: >
+          CMS Care Compare "Hospital General Information" (#2623), landed by ingestion.cms.hospitals: one row per
+          Medicare-certified hospital (PK facility_id, its CMS certification number) with name, address, county,
+          phone, type, ownership and emergency services, as published (text, plus the parsed emergency_services flag).
       - name: bronze_nces_school_geocode
         description: >
           NCES EDGE public school geocodes, 2024-25 (#4222): one row per school (NCESSCH) with its latitude, longitude,
@@ -4489,6 +4494,45 @@ models:
         description: "URL of the published table."
       - name: fetched_at
         description: "When the table was fetched."
+
+  - name: stg_cms__hospital_general
+    description: >
+      CMS Hospital General Information (#2623) cleaned for the hospital mart, from bronze.bronze_cms_hospital_general.
+      One row per hospital (CMS certification number). Text trimmed; blanks are null; nothing is filled in.
+    columns:
+      - name: ccn
+        description: "CMS certification number (6 characters, may include letters), trimmed and uppercased."
+        data_tests: [not_null, unique]
+      - name: hospital_name
+        description: "Hospital name as CMS lists it."
+      - name: address
+        description: "Street address as CMS lists it."
+      - name: city
+        description: "City as CMS lists it."
+      - name: state_code
+        description: "Two-letter state or territory code, uppercased."
+      - name: zip_code
+        description: "ZIP code as CMS lists it."
+      - name: zip5
+        description: "The first 5 digits of the ZIP code; null when there aren't 5."
+      - name: county_name
+        description: "County or parish name as CMS lists it (upper case in the source)."
+      - name: phone
+        description: "Main telephone number as CMS lists it."
+      - name: hospital_type
+        description: "CMS hospital type (for example Acute Care Hospitals, Critical Access Hospitals)."
+      - name: ownership
+        description: "CMS hospital ownership category."
+      - name: emergency_services
+        description: "True when CMS lists emergency services, false when it says no, null when it doesn't say."
+      - name: dataset_id
+        description: "Provider Data Catalog dataset id the row came from."
+      - name: release_date
+        description: "The dataset's release date from the catalog, as text."
+      - name: source_url
+        description: "The file or dataset page the row was loaded from."
+      - name: fetched_at
+        description: "When the file was fetched."
 
   - name: stg_cms__timely_care
     description: >

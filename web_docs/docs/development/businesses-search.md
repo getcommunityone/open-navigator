@@ -136,6 +136,28 @@ figures), which fills the bronze tables.
 4. [#1091](https://github.com/getcommunityone/open-navigator/issues/1091): Businesses in the API and on the site,
    merged last.
 
+## Searching a name exactly (#4366, 2026-12-18)
+
+An organization or a public figure asks "were we named in a meeting?". Searching the words anywhere can't answer that:
+on 2026-12-17 a two-word name returned about 884 meetings, and only 591 held the name.
+
+**The rule.** Put the name in double quotes (`"delta dental"`) and the meetings, transcripts and meeting documents in
+search match those words together, whole and in order. Without quotes nothing changes: every word, in any order.
+
+- The text match uses `websearch_to_tsquery` when the words hold a double quote (`text_tsquery` in
+  `api/routes/search_postgres.py`), `plainto_tsquery` otherwise, in each list and in its count, so a tab's total
+  matches its list. The title match drops the quote marks.
+- `"CareJourney"` is one word and doesn't match "care journey". `"ADA"` alone is the letters ADA, never the American
+  Dental Association: search the full name.
+- Words are matched after English stemming, as every search here is ("dental" also finds "dentals").
+- Counted on the local warehouse, 2026-12-18: `"delta dental"` is in 366 transcripts, against 1,409 that hold both
+  words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
+  rows are cleaned, so a few are missed.
+
+Still to do here: known spellings (the `organization_spelling` seed, each added by hand with its evidence, such as a
+caption's "denta quest"), and a mentions page that says "no mentions in N meetings searched" for a name with none. A
+private resident's name gets no mentions page, and results keep the "First L." rule.
+
 ## Related
 
 - [#1063](https://github.com/getcommunityone/open-navigator/issues/1063): applicants and petitioners linked to the

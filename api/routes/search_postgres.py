@@ -1856,7 +1856,28 @@ async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[st
     return {r["video_id"]: {"body_type": r["body_type"], "body_type_label": r["body_type_label"]} for r in rows}
 
 
-def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int]) -> str:
+def is_phrase_query(q: str | None) -> bool:
+    """A search with words in double quotes (#4366): those words must appear together, in order."""
+    return bool(q) and '"' in q
+
+
+def text_tsquery(q: str | None, idx: int) -> str:
+    """The tsquery for the reader's words at ``$idx`` (#4366).
+
+    Words in double quotes (``"delta dental"``) are a phrase: ``websearch_to_tsquery`` matches them whole and in order,
+    so "CareJourney" doesn't match "care journey". Without quotes nothing changes: ``plainto_tsquery``, every word, any
+    order (and "or" or a leading "-" keep no special meaning).
+    """
+    fn = "websearch_to_tsquery" if is_phrase_query(q) else "plainto_tsquery"
+    return f"{fn}('english', ${idx})"
+
+
+def like_pattern(q: str) -> str:
+    """``%q%`` for the ILIKE legs, without the quote marks, which no title holds (#4366)."""
+    return f"%{q.replace(chr(34), '').strip()}%"
+
+
+def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int], phrase: bool = False) -> str:
     """FROM item ``ed``: the transcripts that match the query in their title or their text (#4140).
 
     The two conditions are looked up apart, never written as one ``OR``. The title's trigram index only narrows to
@@ -1870,7 +1891,8 @@ def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int]) -> str:
         f"(SELECT * FROM event_documents t WHERE t.event_title ILIKE ${like_idx} "
         "UNION ALL "
         "SELECT * FROM event_documents b "
-        f"WHERE to_tsvector('english', b.content) @@ plainto_tsquery('english', ${fts_idx})) ed"
+        f"WHERE to_tsvector('english', b.content) @@ "
+        f"{'websearch_to_tsquery' if phrase else 'plainto_tsquery'}('english', ${fts_idx})) ed"
     )
 
 
@@ -1979,7 +2001,7 @@ async def search_events_pg(
 
         q_like_idx = q_fts_idx = None
         if has_query:
-            params.append(f"%{q}%")
+            params.append(like_pattern(q))
             q_like_idx = len(params)   # %q% for ILIKE (both legs)
             params.append(q)
             q_fts_idx = len(params)    # raw q for plainto_tsquery (both legs)
@@ -2034,7 +2056,7 @@ async def search_events_pg(
                 f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
                 f"OR EXISTS (SELECT 1 FROM event_decision d "
                 f"WHERE d.c1_event_id = em.c1_event_id "
-                f"AND d.search_tsv @@ plainto_tsquery('english', ${q_fts_idx})))"
+                f"AND d.search_tsv @@ {text_tsquery(q, q_fts_idx)}))"
             )
         if state_idx:
             em_where.append(f"em.state_code = ${state_idx}")
@@ -2137,7 +2159,7 @@ async def search_events_pg(
         # the whole match set. Inlined as an int literal (never user input).
         # Doubled for a query: a transcript matching in title and text is in the pool twice.
         meeting_pool_size = max(MEETING_CANDIDATE_POOL, safe_offset + capped_limit) * (2 if has_query else 1)
-        ed_rows = transcript_rows_sql(q_like_idx, q_fts_idx)
+        ed_rows = transcript_rows_sql(q_like_idx, q_fts_idx, is_phrase_query(q))
 
         # Aligned projection across both legs. `is_analyzed` drives the primary
         # sort; `row_id` is the per-leg stable tiebreaker. Snippet/detoast is
@@ -2151,7 +2173,7 @@ async def search_events_pg(
         # else the named-topic OR-tsquery. None for a plain (unfiltered) browse.
         _match_q = None
         if has_query:
-            _match_q = f"plainto_tsquery('english', ${q_fts_idx})"
+            _match_q = text_tsquery(q, q_fts_idx)
         elif topic_idx:
             _match_q = f"to_tsquery('english', ${topic_idx})"
 
@@ -2611,7 +2633,7 @@ async def search_documents_pg(
         # match set. ts_headline reads raw `content` for the LIMIT window only.
         if query and query.strip():
             where_clauses.append(
-                f"to_tsvector('english', content) @@ plainto_tsquery('english', ${param_idx})"
+                f"to_tsvector('english', content) @@ {text_tsquery(query, param_idx)}"
             )
             params.append(query)
             q_idx = param_idx
@@ -2619,11 +2641,11 @@ async def search_documents_pg(
 
             order_by = (
                 f"ts_rank(__RANK_TSV__, "
-                f"plainto_tsquery('english', ${q_idx})) DESC, event_date DESC NULLS LAST"
+                f"{text_tsquery(query, q_idx)}) DESC, event_date DESC NULLS LAST"
             )
             # Highlighted snippet around the matching passage
             snippet_sql = (
-                f"ts_headline('english', content, plainto_tsquery('english', ${q_idx}), "
+                f"ts_headline('english', content, {text_tsquery(query, q_idx)}, "
                 f"'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>')"
             )
         else:
@@ -2890,18 +2912,18 @@ async def search_meeting_documents_pg(
 
         if query and query.strip():
             where_clauses.append(
-                f"{_MEETING_DOC_TSV} @@ plainto_tsquery('english', ${param_idx})"
+                f"{_MEETING_DOC_TSV} @@ {text_tsquery(query, param_idx)}"
             )
             params.append(query)
             q_idx = param_idx
             param_idx += 1
 
             order_by = (
-                f"ts_rank({_MEETING_DOC_RANK_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
+                f"ts_rank({_MEETING_DOC_RANK_TSV}, {text_tsquery(query, q_idx)}) DESC, "
                 "doc_date DESC NULLS LAST"
             )
             _opening = f"left(coalesce(content, meeting_title, ''), {MEETING_DOC_SNIPPET_CHARS})"
-            _tsq = f"plainto_tsquery('english', ${q_idx})"
+            _tsq = text_tsquery(query, q_idx)
             _hl = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
             # Some documents run to 3 million characters: highlight the opening when the match is in it.
             snippet_sql = (

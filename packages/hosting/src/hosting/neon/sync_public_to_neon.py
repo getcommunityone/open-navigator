@@ -246,6 +246,7 @@ NON_SERVING = frozenset(
         "data_center_community_action_source",
         # --- classified in #4337 (2026-12-17): no API route reads these yet ---
         "hospital_ed_time",
+        "hospital",  # #2623: no API route reads it yet
         "jurisdiction_meeting_source",
         "jurisdiction_meeting_source_history",
         "organization_meeting_mention",
