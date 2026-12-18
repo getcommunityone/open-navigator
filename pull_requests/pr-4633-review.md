@@ -4,8 +4,7 @@ branch: docs/4631-alabama-exemption-approved
 title: "docs(donations): Alabama approved our charitable registration exemption"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
-head_sha: 0fe71b9100774dcc166ca20841202650a5d06930
+reviewer: coordinator
 verdict: approve
 ---
 
@@ -13,40 +12,35 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4633 on `docs/4631-alabama-exemption-approved`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Docs only. Two pages now say the Alabama Attorney General approved the exemption, and that it is one-time with no annual
+filings, from the approval letter the owner shared. The $25,000 and paid-fundraiser limits are kept. Nothing blocks the
+merge.
 
 ## Scope of Change
 
-- `web_docs/docs/development/nonprofit-law-and-neutrality.md`
-- `web_docs/docs/guides/starting-a-nonprofit.md`
-
-## CI Status
-
-See the PR checks on `0fe71b910077`.
+- Files changed: 2 (`nonprofit-law-and-neutrality.md`, `starting-a-nonprofit.md`), plus this review. Area: web_docs.
+- Range reviewed: `origin/main...HEAD`, by the session that wrote the change.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All clean. Only one line of the letter is quoted; no names, addresses or account details from it.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
-
 None.
+### 🟡 Should fix (Important, non-blocking)
+None.
+### 🔵 Nits / suggestions (Minor)
+- The letter text we have shows no date, so the pages give the date the approval was received.
 
-### 🟡 Should fix (Important)
+## Repo-Rule Compliance
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | #4631 |
+| Conventional Commits | Yes | |
+| Docs | Yes | |
 
 ## Verdict
 
