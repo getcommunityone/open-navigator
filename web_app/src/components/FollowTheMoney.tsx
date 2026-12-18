@@ -140,6 +140,14 @@ interface TipState {
   accent: string
 }
 
+
+/** Where the national view's numbers come from, in plain words (#4629). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const NATIONAL_SOURCE_NOTE =
+  'Spending comes from decisions in public meeting records that move money. Grants come from what nonprofits report ' +
+  'to the IRS on Form 990. The nonprofit tab splits nonprofits\' reported revenue by kind of organization; it does not ' +
+  'show who pays whom.'
+
 export default function FollowTheMoney({
   embedded = false,
   stateCode,
@@ -463,11 +471,7 @@ export default function FollowTheMoney({
             : 'Budgets are from the U.S. Census survey of state and local government finances.'}
         </p>
       ) : (
-      <p className="mt-3 text-[12.5px] leading-relaxed text-gray-500">
-        Live from the warehouse — spending is real money-flagged decisions, grants are 990 Schedule I
-        flows, and the nonprofit-economy tab is a real decomposition of sector revenue (a snapshot drawn
-        as a flow), not invented funder&rarr;grantee edges.
-      </p>
+      <p className="mt-3 text-[12.5px] leading-relaxed text-gray-500">{NATIONAL_SOURCE_NOTE}</p>
       )}
 
       {tip && (
