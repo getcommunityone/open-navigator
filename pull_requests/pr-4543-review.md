@@ -4,50 +4,26 @@ branch: docs/3513-nces-coverage
 title: "docs(editions): school district county coverage from the NCES file; test bound to 0 (#3513)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: fe168ea1f2761cf343568f28e0f631659d356871
 verdict: approve
 ---
 
-# PR Review: docs(editions): school district county coverage from the NCES file; test bound to 0 (#3513)
+# PR Review: NCES district-county coverage (#3513, last slice)
 
 ## Summary
 
-Automated review (#648) for PR #4543 on `docs/3513-nces-coverage`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Records the measured coverage after loading the GRF23 file and tightens the coverage test to fail on any district
+with meetings and no county, as the issue asked.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/tests/assert_place_county_school_district_with_meetings_has_county.sql`
-- `web_docs/docs/development/weekly-edition-design.md`
+- Loader dry run then load: 19,311 rows, 13,368 districts. The test passes with 0 rows.
 
-## CI Status
+## Rules
 
-See the PR checks on `fe168ea1f276`.
+- Docs with the change; no model change; no protected model rebuilt.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- None.
