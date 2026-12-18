@@ -160,7 +160,7 @@ Local news, government and community.
   - ✅ Wikimedia city banner: the town's photo behind the masthead, with its credit (#4326)
   - ⬜ Open-license photo search, for places with no photo: before any image is created
   - ✅ Our Town masthead: "Our Town", the place name and the date
-  - 🟡 Nickname, such as Around T-Town: from Wikidata, shown with no approval, and search finds a town by it (#4212, #4425). Wikidata has answered for 200 of 1,698 places so far
+  - 🟡 Nickname, such as Around T-Town: from Wikidata (nicknames and "also known as" names, the most said in the town's meetings first), shown with no approval, and search finds a town by it (#4212, #4425, #4496). Wikidata has answered for 200 of 1,698 places so far
   - 🟡 Date and weather: the date is in the masthead; no weather yet
   - ✅ Follow this community
   - ✅ Save this place *(added)*

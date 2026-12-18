@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_place_nickname__candidate
+    description: >
+      Every Wikidata name a place may show (#4425, #4496), one row per (jurisdiction_id, nickname): nicknames (P1449)
+      and the aliases stg_wikidata__place_nickname kept, less the ones a person hid in place_nickname_hidden, joined
+      to the place on its Census geoid. Read by place_nickname_mention and place_nickname.
+    columns:
+      - name: jurisdiction_id
+        description: "The place (jurisdictions.jurisdiction_id)."
+        data_tests: [not_null]
+      - name: nickname
+        description: "The name, as Wikidata gives it in English."
+        data_tests: [not_null]
+      - name: name_kind
+        description: "nickname (P1449) or alias."
+      - name: wikidata_id
+        description: "The Wikidata item the name comes from."
+      - name: approved_at
+        description: "When a person picked it in place_nickname_approval; null otherwise."

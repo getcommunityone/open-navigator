@@ -5684,14 +5684,21 @@ models:
 
   - name: stg_wikidata__place_nickname
     description: >
-      Each place's current Wikidata nicknames (#4212): the nicknames in the item's last answer
-      (bronze_wikidata_place_nickname joined to bronze_wikidata_place_nickname_check on the answer's time), with the
-      Census geoid the place joins on (the same rule as stg_wikidata__place_image).
+      Each place's current Wikidata names (#4212, #4496): the nicknames (P1449) and English "also known as" names in
+      the item's last answer (bronze_wikidata_place_nickname joined to bronze_wikidata_place_nickname_check on the
+      answer's time), with the Census geoid the place joins on (the same rule as stg_wikidata__place_image). An
+      alias that is the place's own name or a form of it ("City of …", a comma, a digit) is left out.
     columns:
       - name: wikidata_id
         description: "Wikidata item id of the place."
       - name: nickname
-        description: "The nickname, as Wikidata gives it in English."
+        description: "The name, as Wikidata gives it in English."
+      - name: name_kind
+        description: "nickname (Wikidata P1449) or alias (an English also-known-as name)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['nickname', 'alias']
       - name: state_code
         description: "Two-letter state code, uppercased."
       - name: place_kind
