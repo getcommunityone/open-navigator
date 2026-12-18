@@ -629,19 +629,25 @@ def _jurisdiction_branches(
     return branches, params
 
 
-_NICKNAMES_SERVED: Dict[str, Any] = {"ok": False, "at": 0.0}
+# ``at`` is None until the first live check (#4471). Do not use 0.0: on a young
+# process ``time.monotonic() < 300`` would skip the query forever.
+_NICKNAMES_SERVED: Dict[str, Any] = {"ok": False, "at": None}
 
 
 async def place_nicknames_served(pool: Any) -> bool:
     """Whether ``place_nickname`` is in the serving schema (#4425), checked at most every 5 minutes.
 
     A database that hasn't published it yet must still answer place searches, by name only.
+    A never-checked cache (``at is None``) always runs ``to_regclass`` (#4471).
     """
     import time
 
     now = time.monotonic()
-    if _NICKNAMES_SERVED["ok"] or now - _NICKNAMES_SERVED["at"] < 300:
-        return bool(_NICKNAMES_SERVED["ok"])
+    if _NICKNAMES_SERVED["ok"]:
+        return True
+    at = _NICKNAMES_SERVED["at"]
+    if at is not None and now - at < 300:
+        return False
     _NICKNAMES_SERVED["at"] = now
     try:
         async with pool.acquire() as conn:

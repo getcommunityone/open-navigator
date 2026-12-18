@@ -67,7 +67,8 @@ class _Conn:
 
 @pytest.fixture
 def fresh(monkeypatch):
-    monkeypatch.setattr(sp, "_NICKNAMES_SERVED", {"ok": False, "at": 0.0})
+    # ``at is None`` means never checked (#4471); do not use 0.0 (young monotonic clocks).
+    monkeypatch.setattr(sp, "_NICKNAMES_SERVED", {"ok": False, "at": None})
 
 
 ROW: dict[str, Any] = {
@@ -91,8 +92,22 @@ def test_a_nickname_match_says_so(monkeypatch, fresh) -> None:
     assert "place_nickname" in conn.sql[-1]
 
 
+def test_never_checked_cache_queries_when_monotonic_is_under_five_minutes(monkeypatch, fresh) -> None:
+    """#4471: a never-checked cache must call to_regclass even on a young CI runner."""
+    monkeypatch.setattr("time.monotonic", lambda: 12.0)
+    conn = _Conn(served=True)
+    assert asyncio.run(sp.place_nicknames_served(conn)) is True
+    assert len(conn.sql) == 1
+    assert "to_regclass('place_nickname')" in conn.sql[0]
+
+
 def test_an_unserved_table_is_checked_again_only_after_five_minutes(monkeypatch, fresh) -> None:
+    clock = {"t": 12.0}
+    monkeypatch.setattr("time.monotonic", lambda: clock["t"])
     conn = _Conn(served=False)
     assert asyncio.run(sp.place_nicknames_served(conn)) is False
     assert asyncio.run(sp.place_nicknames_served(conn)) is False
     assert len(conn.sql) == 1
+    clock["t"] = 320.0  # past the 300s TTL
+    assert asyncio.run(sp.place_nicknames_served(conn)) is False
+    assert len(conn.sql) == 2

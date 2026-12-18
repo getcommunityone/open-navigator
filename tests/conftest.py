@@ -22,6 +22,8 @@ def _place_nicknames_off_by_default():
         yield
         return
     saved = sp._NICKNAMES_SERVED
+    # Non-None ``at`` means already checked; TTL treats this as "not served, don't ask again"
+    # within 300s (``now - inf`` is -inf, which is still < 300). Never use ``at: 0.0`` (#4471).
     sp._NICKNAMES_SERVED = {"ok": False, "at": float("inf")}
     try:
         yield
