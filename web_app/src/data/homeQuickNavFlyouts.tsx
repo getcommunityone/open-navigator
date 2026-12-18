@@ -280,9 +280,9 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
     {
       id: 'budget',
       iconKey: 'monitor',
-      label: 'Budget Watch',
-      description: 'Flag when line items shift year over year',
-      tag: 'Analysis',
+      label: 'Money and talk',
+      description: 'Spending share beside meeting decisions, by subject',
+      tag: 'Your town',
       to: '/money-and-talk',
     },
     {

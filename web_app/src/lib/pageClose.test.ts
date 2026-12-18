@@ -49,9 +49,45 @@ describe('trail', () => {
 describe('showsPageClose', () => {
   it('skips stories and home', () => {
     expect(showsPageClose('/stories/data-centers')).toBe(false)
+    expect(showsPageClose('/stories/data-centers/alabama')).toBe(false)
     expect(showsPageClose('/')).toBe(false)
     expect(showsPageClose('/settings')).toBe(false)
-    expect(showsPageClose('/stories')).toBe(true)
-    expect(showsPageClose('/decisions/12')).toBe(true)
+  })
+  it('skips the hubs reached from the site menu or the footer (#4568, #4594)', () => {
+    for (const p of [
+      '/stories',
+      '/search',
+      '/browse-topics',
+      '/jurisdictions',
+      '/nonprofits',
+      '/your-town',
+      '/alerts',
+      '/policy-questions',
+      '/decisions-map',
+      '/how-it-works',
+      '/chat',
+      '/about',
+      '/corrections',
+      '/profile',
+      '/this-week',
+      '/explore',
+      '/developers',
+      '/data-explorer',
+    ]) {
+      expect(showsPageClose(p)).toBe(false)
+    }
+  })
+  it('shows on sub-pages', () => {
+    for (const p of [
+      '/decisions/12',
+      '/meetings/5',
+      '/bill/7',
+      '/jurisdiction/abc/meetings',
+      '/browse-topics/all',
+      '/where-towns-stand',
+      '/decision-stance',
+    ]) {
+      expect(showsPageClose(p)).toBe(true)
+    }
   })
 })

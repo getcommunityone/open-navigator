@@ -42,8 +42,8 @@ describe('live topic rule', () => {
     expect(s['short-term-rentals']!.companiesPath).toBe('/short-term-rentals/companies')
     expect(s['animal-shelters']).toMatchObject({ topicId: 100009, title: 'Animal shelters', meetings: 12 })
     expect(s['animal-shelters']!.lede).toContain('animal shelters')
-    // Gun control (#1237): the web copy names the topic; the catalog keeps "Guns".
-    expect(s.guns).toMatchObject({ title: 'Gun control', subject: 'Gun control' })
+    // Firearms (#1237, #4567): the web copy names the topic; the catalog keeps "Guns".
+    expect(s.guns).toMatchObject({ title: 'Firearms', subject: 'Firearms' })
     expect(deriveTopicStories(undefined)).toEqual({})
   })
 
@@ -57,7 +57,7 @@ describe('live topic rule', () => {
     const live = liveStoryOrder(CATALOG)
     expect(live.map((l) => l.id)).toEqual(['data-centers', 'short-term-rentals', 'license-plate-readers', 'guns', 'pickleball', 'animal-shelters'])
     expect(nextStoryLink('data-centers', '?state=AL', live)).toMatchObject({ href: '/stories/short-term-rentals?state=AL', label: 'Next story: Short-term rentals' })
-    expect(nextStoryLink('license-plate-readers', '', live)).toMatchObject({ href: '/stories/guns', label: 'Next story: Gun control' })
+    expect(nextStoryLink('license-plate-readers', '', live)).toMatchObject({ href: '/stories/guns', label: 'Next story: Firearms' })
     expect(nextStoryLink('animal-shelters', '', live)).toMatchObject({ href: '/stories', next: null })
   })
 })

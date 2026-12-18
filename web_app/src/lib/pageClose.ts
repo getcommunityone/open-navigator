@@ -83,7 +83,40 @@ export function closeDestination(current: TrailEntry, prev: TrailEntry | null): 
   return { kind: 'to', to: `/${q ? `?${q}` : ''}`, label: 'home' }
 }
 
-/** Pages that already carry their own Close (the stories) or are not sub-pages. */
+/**
+ * Top-level pages reached from the site menu or the footer. They have no floating Close (#4568, #4594).
+ * Home and Settings are hubs too; Settings is a dialog with its own Close.
+ * A one-segment page that is not in this set (`/where-towns-stand`, `/decision-stance`) is a sub-page and keeps Close.
+ */
+export const HUBS: ReadonlySet<string> = new Set([
+  '/',
+  '/settings',
+  '/stories',
+  '/search',
+  '/browse-topics',
+  '/jurisdictions',
+  '/nonprofits',
+  '/your-town',
+  '/alerts',
+  '/policy-questions',
+  '/decisions-map',
+  '/how-it-works',
+  '/chat',
+  '/about',
+  '/corrections',
+  '/profile',
+  '/this-week',
+  '/explore',
+  '/developers',
+  '/data-explorer',
+])
+
+/**
+ * Close shows on a sub-page. Hubs are named in `HUBS` rather than counted by path segments, so a one-segment sub-page
+ * still has Close. A story carries its own Close.
+ */
 export function showsPageClose(pathname: string): boolean {
-  return !/^\/stories\/[^/]+/.test(pathname) && pathname !== '/' && pathname !== '/settings' // Settings is a dialog with its own Close
+  const path = pathname.replace(/\/+$/, '') || '/'
+  if (/^\/stories\/[^/]+/.test(path)) return false
+  return !HUBS.has(path)
 }

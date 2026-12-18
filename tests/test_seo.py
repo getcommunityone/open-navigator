@@ -212,7 +212,7 @@ def test_sitemap_without_the_warehouse_keeps_the_registry_story_and_invents_noth
         # A story page still gets its hand-written title, and is not marked missing on a guess.
         meta = seo.route_meta("/stories/guns", {}, None)
         assert (
-            meta.title == "Gun control — Data story | CommunityOne"
+            meta.title == "Firearms — Data story | CommunityOne"
             and meta.robots == "index, follow"
         )
     finally:
@@ -274,7 +274,7 @@ def test_story_page_html_has_its_own_title_and_description(stories, built_index)
     assert r.status_code == 200
     assert "no-cache" in r.headers["cache-control"]
     h = _head(r.text)
-    assert h.title == "Gun control — Data story | CommunityOne"
+    assert h.title == "Firearms — Data story | CommunityOne"
     assert h.meta["description"].startswith("Firearm rules")
     assert h.canonical == f"{BASE}/stories/guns"
     assert h.meta["og:title"] == h.title and h.meta["twitter:title"] == h.title
@@ -294,7 +294,7 @@ def test_state_story_page_names_the_state_and_keeps_only_state_in_canonical(
             headers={"X-Original-URI": "/stories/guns?state=AL&screen=overview"},
         ).text
     )
-    assert h.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert h.title == "Firearms in Alabama — Data story | CommunityOne"
     # #2216: ?state=AL keeps working, and its canonical is the path URL.
     assert h.canonical == f"{BASE}/stories/guns/alabama"
     assert h.meta["description"].startswith("Alabama: ")
@@ -441,7 +441,7 @@ def test_story_page_has_breadcrumb_jsonld(stories, built_index):
     assert [i["name"] for i in crumbs[0]["itemListElement"]] == [
         "CommunityOne",
         "Data stories",
-        "Gun control",
+        "Firearms",
         "Alabama",
     ]
     assert crumbs[0]["itemListElement"][-1]["item"] == f"{BASE}/stories/guns/alabama"
@@ -461,7 +461,7 @@ def test_state_without_meetings_is_noindex_with_the_story_as_canonical(
             "/api/spa-shell", headers={"X-Original-URI": "/stories/guns?state=GA"}
         ).text
     )
-    assert h.title == "Gun control in Georgia — Data story | CommunityOne"
+    assert h.title == "Firearms in Georgia — Data story | CommunityOne"
     assert h.meta["robots"] == "noindex, follow"
     assert h.canonical == f"{BASE}/stories/guns"
     # A code that isn't a state is ignored, not named in the title.
@@ -470,7 +470,7 @@ def test_state_without_meetings_is_noindex_with_the_story_as_canonical(
             "/api/spa-shell", headers={"X-Original-URI": "/stories/guns?state=ZZ"}
         ).text
     )
-    assert zz.title == "Gun control — Data story | CommunityOne"
+    assert zz.title == "Firearms — Data story | CommunityOne"
     assert zz.canonical == f"{BASE}/stories/guns"
 
 
@@ -482,7 +482,7 @@ def test_state_path_url_matches_the_query_form(stories, built_index):
     query = _head(
         _get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns?state=AL"}).text
     )
-    assert path.title == query.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert path.title == query.title == "Firearms in Alabama — Data story | CommunityOne"
     assert path.meta["description"] == query.meta["description"]
     assert path.canonical == query.canonical == f"{BASE}/stories/guns/alabama"
     assert path.meta["robots"] == "index, follow"
@@ -493,25 +493,25 @@ def test_state_slugs_round_trip_and_bad_slugs_are_not_pages(stories):
     assert seo.state_slug("DC") == "district-of-columbia"
     assert all(seo.STATE_CODE_BY_SLUG[seo.state_slug(c)] == c for c in seo.STATE_NAMES)
     multi = seo.route_meta("/stories/guns/new-york", {}, stories)
-    assert multi.title == "Gun control in New York — Data story | CommunityOne"
+    assert multi.title == "Firearms in New York — Data story | CommunityOne"
     # A state with no meetings for the story: noindex, canonical to the story (as with ?state=GA).
     assert multi.robots == "noindex, follow" and multi.canonical == f"{BASE}/stories/guns"
     bad = seo.route_meta("/stories/guns/atlantis", {}, stories)
-    assert bad.title == "Gun control — Data story | CommunityOne"
+    assert bad.title == "Firearms — Data story | CommunityOne"
     assert bad.robots == "noindex, follow" and bad.canonical == f"{BASE}/stories/guns"
     # An explicit ?state= wins over the path segment, as in the app (whose StoryRoute then moves it into the path).
     both = seo.route_meta("/stories/guns/alabama", {"state": ["VA"]}, stories)
-    assert both.title == "Gun control in Virginia — Data story | CommunityOne"
+    assert both.title == "Firearms in Virginia — Data story | CommunityOne"
     # A ?state= that isn't a state leaves the path's.
     junk = seo.route_meta("/stories/guns/alabama", {"state": ["ZZ"]}, stories)
-    assert junk.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert junk.title == "Firearms in Alabama — Data story | CommunityOne"
 
 
 def test_state_names_come_from_the_shared_map(stories):
     # The warehouse's spelling is not used for the label: server and app read the same states.json.
     assert seo.STATE_NAMES["GA"] == "Georgia" and len(seo.STATE_NAMES) == 51
     meta = seo.route_meta("/stories/guns", {"state": ["al"]}, stories)
-    assert meta.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert meta.title == "Firearms in Alabama — Data story | CommunityOne"
     assert meta.robots == "index, follow"
 
 
@@ -616,7 +616,7 @@ def _body(html_text: str) -> _Body:
 
 def test_story_page_body_has_heading_lede_and_section_links(stories, built_index):
     b = _body(_get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns"}).text)
-    assert b.h1 == "Gun control — Data story"
+    assert b.h1 == "Firearms — Data story"
     assert b.p.startswith("Firearm rules")
     hrefs = dict(b.links)
     assert hrefs["/"] == "CommunityOne"
@@ -1398,7 +1398,7 @@ def test_city_scoped_story_previews_with_the_city(stories, built_index):
             headers={"X-Original-URI": "/stories/guns/alabama?city=Tuscaloosa&screen=overview"},
         ).text
     )
-    assert h.title == "Gun control in Tuscaloosa, Alabama — Data story | CommunityOne"
+    assert h.title == "Firearms in Tuscaloosa, Alabama — Data story | CommunityOne"
     assert h.meta["og:title"] == h.title and h.meta["twitter:title"] == h.title
     assert h.meta["description"].startswith("Tuscaloosa, Alabama: ")
     # The page is the state's: canonical and index rules stay with it; the preview links the shared city scope.
@@ -1410,10 +1410,10 @@ def test_city_scoped_story_previews_with_the_city(stories, built_index):
 
 def test_city_is_named_only_with_a_state_and_a_place_shaped_value(stories):
     assert seo.route_meta("/stories/guns", {"city": ["Tuscaloosa"]}, stories).title == (
-        "Gun control — Data story | CommunityOne"
+        "Firearms — Data story | CommunityOne"
     )
     junk = seo.route_meta("/stories/guns/alabama", {"city": ["<script>x</script>"]}, stories)
-    assert junk.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert junk.title == "Firearms in Alabama — Data story | CommunityOne"
     assert junk.og_url == "" and junk.robots == "index, follow"
     assert seo.city_label("  Coeur   d'Alene ", "ID") == "Coeur d'Alene, Idaho"
     assert seo.city_label("x" * 41, "AL") is None

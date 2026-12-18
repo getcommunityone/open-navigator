@@ -35,6 +35,11 @@ Each `/api/search` type runs one row query, plus one count query when it has one
   `web_app/src/lib/searchTabState.test.ts` and `tests/test_api_search_timed_out_types_4162.py`.
 - **The headline never counts what is missing (#4267).** With a type left uncounted it says "At least 1,200 results", or
   just "Results" when nothing else was found, never "0 results" (`totalLabel`).
+- **The headline counts the tab shown, never a sum (#4567).** It is the active tab's own count, named for what it
+  counts ("43 decisions", "124,105 transcript passages"). A sum across types counted the same meeting as a meeting and
+  as a transcript (254,119 for "data center"). The page opens on the first tab in display order, Decisions first, that
+  has results (`defaultTab`), not the largest tab. The `documents` tab is labelled "Transcript passages", which is what
+  its rows are.
 - **Typing preview.** Four types instead of nine. The dropdown's footer now reads "See all results", without a
   number: the total of four types would not match the total the full search shows.
 

@@ -23,10 +23,17 @@ def decide(
     author_type: str,
     label_adders: list[str],
     approvers: set[str],
+    author_login: str = "",
 ) -> tuple[bool, str]:
-    """Return (ok, reason). `label_adders` are the logins that added `external-approved`, oldest first."""
+    """Return (ok, reason). `label_adders` are the logins that added `external-approved`, oldest first.
+
+    A trusted approver is a trusted author too (#4591): GitHub reports the owner as CONTRIBUTOR on the org's pull
+    requests while their org membership is private, so the association alone would fail the owner's own PRs.
+    """
     if (author_association or "").upper() in TRUSTED_ASSOCIATIONS:
         return True, f"author is {author_association.upper()}"
+    if author_login and author_login.lower() in {a.lower() for a in approvers}:
+        return True, "author is a trusted approver"
     if (author_type or "").lower() == "bot":
         return True, "author is a bot account"
     trusted = [
@@ -82,6 +89,33 @@ def _label_adders(repo: str, number: int) -> list[str]:
         page += 1
 
 
+def _pr_association(repo: str, number: int) -> str:
+    """The pull request's `author_association` from the REST API.
+
+    The `pull_request_target` payload reports `CONTRIBUTOR` when org membership is private (#4598).
+    The token is read here and only goes into the request header; nothing derived from it is returned or printed.
+    """
+    auth = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/pulls/{number}",
+        headers={
+            **auth,
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        body = json.load(resp)
+    return str(body.get("author_association") or "")
+
+
+def resolved_association(event_association: str, rest_association: str | None) -> str:
+    """Prefer the REST association when the event payload cannot see private org membership."""
+    event = (event_association or "").upper()
+    if event in {"CONTRIBUTOR", "NONE", ""} and rest_association:
+        return rest_association
+    return event_association
+
+
 def main() -> int:
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         event = json.load(fh)
@@ -93,10 +127,18 @@ def main() -> int:
     }
     association = pr.get("author_association", "")
     author_type = (pr.get("user") or {}).get("type", "")
-    adders: list[str] = []
-    if association.upper() not in TRUSTED_ASSOCIATIONS and author_type.lower() != "bot":
-        adders = _label_adders(os.environ["GITHUB_REPOSITORY"], int(pr["number"]))
-    ok, reason = decide(association, author_type, adders, approvers)
+    author_login = (pr.get("user") or {}).get("login", "")
+    repo = os.environ["GITHUB_REPOSITORY"]
+    number = int(pr["number"])
+    if (association or "").upper() in {"CONTRIBUTOR", "NONE", ""}:
+        try:
+            association = resolved_association(association, _pr_association(repo, number))
+        except (OSError, ValueError):
+            pass
+    ok, reason = decide(association, author_type, [], approvers, author_login)
+    if not ok:
+        adders = _label_adders(repo, number)
+        ok, reason = decide(association, author_type, adders, approvers, author_login)
     print(("PASS: " if ok else "FAIL: ") + reason)
     return 0 if ok else 1
 

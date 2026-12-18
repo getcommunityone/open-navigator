@@ -14,7 +14,7 @@ describe('where we may ask for a gift (#4339)', () => {
   })
 
   it('lists exactly the states with a source on the nonprofit law page', () => {
-    expect([...ASK_STATES]).toEqual(['AL', 'MO', 'SD', 'TX'])
+    expect([...ASK_STATES]).toEqual(['AL', 'IA', 'ID', 'MO', 'NE', 'SD', 'TX'])
   })
 
   it('lists only 2-letter codes', () => {

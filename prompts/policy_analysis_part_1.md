@@ -173,7 +173,7 @@ Keep `human_element` / diagrams / `evidence_metrics` **off** `uncontested_items[
  
 **Meeting summary (`meeting` object):** Fill `meeting_summary` (1–2 sentences: what was on the agenda and what the body did overall) and `agenda_summary` (optional short phrase listing major topics, e.g. “rezoning, capital contracts, budget amendment”).
  
-**Smart Brevity capture (`decisions[]` only):** Fill `smart_brevity` on every contested row for Document 2. `one_big_thing` = thesis sentence (merged into Part 2 **Why it matters** — not a separate label). `why_it_matters` = resident stakes; `big_picture`, `by_the_numbers` (or null), `whats_next`, `for_it_summary`, `against_it_summary` (or null) in plain language — no “Who won” framing.
+**Smart Brevity capture (`decisions[]` only):** Fill `smart_brevity` on every contested row for Document 2. `one_big_thing` = thesis sentence (merged into Part 2 **Why it matters** — not a separate label). `why_it_matters` = who the item affects and how, as the record shows it (money, place, date, service). Never state a goal or judgement in our own voice (no "ensuring", "thoughtfully", "responsibly", "balance"). If a speaker gave the aim, attribute it: "The planning director said the goal is ...". The same goes for `big_picture`. Fill `big_picture`, `by_the_numbers` (or null), `whats_next`, `for_it_summary`, `against_it_summary` (or null) in plain language — no “Who won” framing.
  
 **No redundancy across blocks (CRITICAL for usability):** `smart_brevity`, `competing_views`, `human_element`, and `evidence_metrics` are shown as separate panels and must each add new information — do **not** restate the same sentence in more than one. Keep them in their lanes:
 - `smart_brevity` = the *what/so-what* for a resident (outcome, stakes, numbers, next step).
@@ -458,7 +458,7 @@ Each `smart_brevity` field is one tight sentence (≤25 words); `by_the_numbers`
       ],
       "smart_brevity": {
         "one_big_thing": "string — thesis sentence (Part 2 merges into **Why it matters**; no separate label)",
-        "why_it_matters": "string — immediate resident impact (paired with one_big_thing in Part 2)",
+        "why_it_matters": "string — who the item affects and how, as the record shows it (money, place, date, service); never a goal or judgement in our own voice, attribute any aim to its speaker (paired with one_big_thing in Part 2)",
         "big_picture": "string — context or trend",
         "by_the_numbers": "string or null — vote, dollars, dates; null if none",
         "whats_next": "string — next step or deadline",
