@@ -231,6 +231,7 @@ models:
       int_topic_organization__named_in_meeting: {+tags: [protected_after_drop]}
       int_topic_organization__rule_match: {+tags: [protected_after_drop]}
       int_transcript_keyword_cause: {+tags: [protected_after_drop]}
+      int_transcript_keyword_scan: {+tags: [protected_after_drop]}
       int_transcript_keyword_topic: {+tags: [protected_after_drop]}
       int_trending_causes_by_jurisdiction: {+tags: [protected_after_drop]}
       int_usaspending_recipient__jurisdiction_match: {+tags: [protected_after_drop]}
