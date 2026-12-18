@@ -67,3 +67,14 @@ describe('LocalEventList as calendar rows (#4387)', () => {
     expect(renderToStaticMarkup(<LocalEventList filters events={[ev('a'), ev('b')]} />)).not.toContain('All events')
   })
 })
+
+describe('Ticketmaster listings (#4556)', () => {
+  it('are filed as shows and credited under the list', async () => {
+    const { LocalEventSource } = await import('./LocalEventList')
+    const tm = ev('t', { host_kind: 'ticketmaster', title: 'A Test Band', ticket_url: 'https://www.ticketmaster.com/event/TEST1' })
+    expect(renderToStaticMarkup(<LocalEventList events={[tm]} />)).toContain('Concert')
+    expect(renderToStaticMarkup(<LocalEventSource events={[tm]} />)).toContain('listed from Ticketmaster')
+    expect(renderToStaticMarkup(<LocalEventSource events={[ev('v')]} />)).not.toContain('Ticketmaster')
+  })
+})
+

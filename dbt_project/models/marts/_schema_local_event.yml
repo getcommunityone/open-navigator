@@ -20,14 +20,14 @@ models:
           - type: primary_key
         data_tests: [unique, not_null]
       - name: host_kind
-        description: "Who puts it on: venue | nonprofit | city."
+        description: "Where it comes from: venue (its own calendar) | ticketmaster (Ticketmaster, at a public venue only, #4556) | nonprofit | city."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['venue', 'nonprofit', 'city']
+                values: ['venue', 'ticketmaster', 'nonprofit', 'city']
       - name: host_name
         description: "The venue's name, the nonprofit's name or, for a city calendar, the city."
         data_type: text

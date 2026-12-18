@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: stg_ticketmaster_venue
+    description: "Ticketmaster venues found by searching for our public venues by name (#4556), one row per (venue_id, ticketmaster_venue_id)."
+    columns:
+      - name: venue_id
+        data_tests: [not_null]
+      - name: ticketmaster_venue_id
+        data_tests: [not_null]
+  - name: stg_ticketmaster_event
+    description: >
+      Ticketmaster events at matched public venues (#4556), one row per event, taken-down events left out.
+      on_latest_read is true when the venue's latest read still listed the event.
+    columns:
+      - name: ticketmaster_event_id
+        data_tests: [unique, not_null]
