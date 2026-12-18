@@ -265,7 +265,7 @@ Drive, where the owner's personal folders are (owner, 2026-12-17, #622). This co
 one-off scripts, and folders an agent makes with the Drive connector (give `CommunityOne` as the parent).
 
 - **The confidential folders stay at the top of My Drive (owner, 2026-12-18, #4609).** `open-navigator-backups`,
-  `open-navigator-private`, `open-navigator-screenshots`, "Open Navigator · Data requests", "CommunityOne planning" and
+  `open-navigator-private`, `open-navigator-screenshots`, the data requests folder, "CommunityOne planning" and
   `open-navigator`. Never move them into `CommunityOne`, never make a copy of them there, and never share them.
 
 - **Files for the owner** (workbooks, comparisons, exports) go in `CommunityOne/open-navigator/`, and pipeline results in
