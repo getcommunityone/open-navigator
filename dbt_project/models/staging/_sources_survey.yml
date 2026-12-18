@@ -9,6 +9,11 @@ sources:
           CDC PLACES 2025 release, county level (data.cdc.gov dataset swc5-untb), only the measures named in
           web_docs/docs/development/topic-map-survey-layer.md. Loaded by ingestion.cdc.places (#3112). Text as published.
           PK (release, location_id, measure_id, data_value_type_id).
+      - name: bronze_cdc_places_zcta
+        description: >
+          CDC PLACES 2025 release, ZIP-area (ZCTA) level (data.cdc.gov dataset qnzd-25i4), the same measures as the
+          county table. Loaded by ingestion.cdc.places --level zcta (#3117). Text as published; the rows carry no
+          state. PK (release, location_id, measure_id, data_value_type_id).
       - name: bronze_census_pulse_state
         description: >
           Census Household Pulse Survey Phase 4.2 Cycle 09 state tables (Total row of the named tables, estimate and

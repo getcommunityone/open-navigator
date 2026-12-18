@@ -542,6 +542,7 @@ LAKEBASE_SERVING = frozenset(
         "data_center_openpublica_comment",
         # published survey estimates per area, and grants that help patients pay
         "survey_area_estimate",
+        "survey_zcta_estimate",
         "survey_measure",
         "patient_assistance_grant",
     }
