@@ -33,19 +33,16 @@ with transcripts AS (
 -- the text, not the has_transcript flag). Two groups are then dropped on purpose:
 --
 -- 1. Junk gate. Videos on channels positively classified as junk / non-government
---    (bronze_youtube_channel_classification, the gate in
---    event_youtube_with_jurisdiction). A video that IS in the bronze catalog but
---    NOT in that view was removed by the gate (the view is otherwise one row per
---    bronze row). Gameplay, vlogs, music videos, land-sale ads: not meetings.
---    Videos with no catalog row at all are kept (unscored, never dropped).
+--    (int_youtube_gated_video → int_youtube_gated_channel). Same direct gate
+--    events_text_search uses. Do NOT proxy through "absent from
+--    event_youtube_with_jurisdiction": that view can exclude a real meeting for
+--    other reasons (e.g. legacy jurisdiction_id join failures before #2924), and
+--    the proxy then drops the transcript as if it were junk (#1974). Videos with
+--    no catalog row at all are kept (unscored, never dropped — gated_video only
+--    lists bronze rows on a gated channel).
 junk_gated_videos AS (
-    SELECT b.video_id
-    FROM {{ source('bronze', 'bronze_event_youtube') }} b
-    WHERE NOT EXISTS (
-        SELECT 1
-        FROM {{ ref('event_youtube_with_jurisdiction') }} w
-        WHERE w.video_id = b.video_id
-    )
+    SELECT video_id
+    FROM {{ ref('int_youtube_gated_video') }}
 ),
 
 -- 2. Outside the US. CivicSearch also indexes Canadian municipal meetings
