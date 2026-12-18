@@ -1,6 +1,6 @@
 ---
-pr: 4476
-branch: cursor/fix-2620-keyword-scan-log-80af
+pr: 4477
+branch: cursor/fix-2620-keyword-scan-log-c8ad
 title: "fix(dbt): scan keyword topics from a video log, not created_at watermark (#2620)"
 author: cursor
 reviewed_at: 2026-12-18
