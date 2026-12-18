@@ -156,8 +156,8 @@ def test_a_taken_down_event_is_never_stored_again() -> None:
 
 def test_only_a_local_warehouse_is_written() -> None:
     with pytest.raises(RuntimeError, match="local warehouse only"):
-        bronze.local_dsn("postgresql://u:p@example.neon.tech/db")
-    assert bronze.local_dsn("postgresql://u:p@localhost:5433/db").endswith("/db")
+        bronze.local_dsn("postgresql://u@example.neon.tech/db")
+    assert bronze.local_dsn("postgresql://u@localhost:5433/db").endswith("/db")
 
 
 def test_events_are_stored_under_the_venue_we_asked_about() -> None:
@@ -222,7 +222,7 @@ def test_a_dry_run_takedown_writes_nothing(monkeypatch) -> None:
             "tmTestEvent1",
             "--dry-run",
             "--dsn",
-            "postgresql://u:p@localhost:5433/db",
+            "postgresql://u@localhost:5433/db",
         ]
     )
     assert rc == 0 and conn.commits == 0 and conn.rollbacks == 1
