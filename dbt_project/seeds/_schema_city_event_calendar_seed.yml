@@ -14,7 +14,7 @@ seeds:
         read_method: text
     description: >
       City event calendar sites we read (#4397), one row per calendar. A city's own events page (not a venue's: those
-      are public_venue_seed). read_method is how the page is read: cards (the events listed as cards, one per event).
+      are public_venue_seed). read_method is how the page is read: cards (the events listed as cards, one per event) or cards+widget (the cards, plus the page's calendar widget, filtered to what a resident can attend, #4426).
       `python -m scrapers.venues.city_calendar` reads this same file, so a city is added here only.
       `python -m scrapers.venues.city_calendar --candidates` lists cities whose own website links an events calendar,
       for review; none of those is read until a row is added here.

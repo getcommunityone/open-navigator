@@ -16,10 +16,13 @@ import argparse
 import asyncio
 import csv
 import hashlib
+import html as html_lib
+import json
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -34,7 +37,7 @@ from scrapers.venues.fetch import VenueFetcher, is_ticket_host
 from scrapers.venues.registry import ROOT
 
 SEED_PATH = ROOT / "dbt_project" / "seeds" / "city_event_calendar_seed.csv"
-READ_METHODS = ("cards",)
+READ_METHODS = ("cards", "cards+widget")
 TABLE = "bronze.bronze_city_event"
 
 
@@ -75,6 +78,13 @@ class CityEvent:
     linked_url: str | None  # where the card links (any host)
     ticket_url: str | None  # linked_url when the card's button is a ticket button
     source_event_key: str
+    location_text: str | None = (
+        None  # the place the calendar entry prints (widget entries only)
+    )
+    kept: bool = True
+    drop_reason: str | None = (
+        None  # why a widget entry was left out of the served calendar
+    )
 
 
 _DATE_RE = re.compile(
@@ -142,6 +152,168 @@ def parse_city_cards(html: str, base_url: str) -> list[CityEvent]:
     return out
 
 
+# --- The calendar widget (#4426) -------------------------------------------------------------------------------
+# The Elementor "Event Calendar" widget embeds its entries as JSON in a data-events attribute of the same page: about
+# 700 of them, a Google Calendar export that mixes public events with facility reservations and notices. Every entry
+# is read and classified by rules over its own title, description and place; the ones a resident cannot go to are
+# kept in bronze with ``kept = false`` and the reason, and never served.
+
+DROP_CLOSURE = "closure_or_cancellation"
+DROP_RESERVATION = "reservation_or_rental"
+DROP_RELIGIOUS = "religious_service"
+DROP_POLITICAL = "political_event"
+DROP_BEYOND_HORIZON = "recurrence_beyond_horizon"
+DROP_UNCLASSIFIED = "unclassified"
+DROP_NO_DATE = "no_date"
+HORIZON_DAYS = 366  # a weekly rule the calendar expands for ten more years is not a schedule we can vouch for
+REPEAT_MIN = 5  # a title this many times on the calendar is a recurring series
+
+_CLOSURE = re.compile(
+    r"\b(closed|closure|cancel+ed|cancel+ation|postponed|weather|delayed|rescheduled|suspended)\b",
+    re.IGNORECASE,
+)
+_RESERVATION = re.compile(
+    r"\b(reserved|reservation|rental|rented|private (event|party)|staff only|setup|set-up|tear ?down|maintenance|"
+    r"mowing|inspection)\b",
+    re.IGNORECASE,
+)
+# Worship services and religious classes (AGENTS.md, "Nonprofit and neutral"): in the title, or a church as host.
+_RELIGIOUS_TITLE = re.compile(
+    r"\b(worship|church|baptist|methodist|catholic|prayer|bible|sermon|revival|mosque|synagogue|"
+    r"sunday school|devotional|vespers|gospel service)\b",
+    re.IGNORECASE,
+)
+_RELIGIOUS_HOST = re.compile(
+    r"hosted by[^.\n]{0,80}\b(church|baptist|methodist|catholic|ministr(y|ies)|mosque|synagogue|temple)\b",
+    re.IGNORECASE,
+)
+_POLITICAL = re.compile(
+    r"\b(candidate|campaign|ballot|referendum|election|vote for|re-?elect|political party|democratic party|"
+    r"republican party|pac fundraiser|town hall for)\b",
+    re.IGNORECASE,
+)
+# A positive sign that a resident can attend: the entry's own words name a public kind of event, or say it is open.
+_PUBLIC = re.compile(
+    r"\b(festival|concert|market|parade|5k|10k|run|race|ruck|ribbon cutting|celebration|plaza|tech or treat|"
+    r"in the park|popsicles|lakes? day|disposal day|pick-?up|fair|expo|tour|class|workshop|open to the public|"
+    r"free event|free, live|get tickets|show time|christmas|holiday|homecoming|symphony|ceremony)\b",
+    re.IGNORECASE,
+)
+_START_CLOCK = re.compile(
+    r"(\d{1,2}(?::\d{2})?\s*[ap]\.?m)\.?\s*(?:-|\u2013|until|to)\s*(?:\d|noon)",
+    re.IGNORECASE,
+)
+_SHOW_TIME = re.compile(r"show time:?\s*(\d{1,2}(?::\d{2})?\s*[ap]\.?m)", re.IGNORECASE)
+
+
+def _plain(fragment: str) -> str:
+    return " ".join(
+        html_lib.unescape(re.sub(r"<[^>]+>", " ", fragment or ""))
+        .replace("\xa0", " ")
+        .split()
+    )
+
+
+def classify_entry(
+    title: str, description: str, start: date, repeats: int, fetched_on: date
+) -> str | None:
+    """Why a widget entry is not served, or None when a resident can go to it. First matching rule wins."""
+    if not title:
+        return DROP_UNCLASSIFIED
+    if _CLOSURE.search(title):
+        return DROP_CLOSURE
+    if _RESERVATION.search(title):
+        return DROP_RESERVATION
+    if _RELIGIOUS_TITLE.search(title) or _RELIGIOUS_HOST.search(description):
+        return DROP_RELIGIOUS
+    if _POLITICAL.search(title) or _POLITICAL.search(description):
+        return DROP_POLITICAL
+    if repeats >= REPEAT_MIN and (start - fetched_on).days > HORIZON_DAYS:
+        return DROP_BEYOND_HORIZON
+    if _PUBLIC.search(title) or _PUBLIC.search(description):
+        return None
+    return DROP_UNCLASSIFIED
+
+
+def _entry_time(description: str) -> time | None:
+    """The start time the entry's text prints: 'Show Time: 7:30 PM', else the first '6:00pm-8:00pm' / '7am until noon'."""
+    m = _SHOW_TIME.search(description) or _START_CLOCK.search(description)
+    return parse_time(m.group(1).replace(".", "")) if m else None
+
+
+def parse_widget_events(html: str, base_url: str, fetched_on: date) -> list[CityEvent]:
+    """Every entry of the page's calendar widget, classified (``kept`` / ``drop_reason``).
+
+    The page may carry the same widget twice (month grid and list view); an entry is one (google_event_id, start,
+    end), counted once. An all-day entry's end is exclusive (Google Calendar), so the last day is the day before.
+    An entry with no readable date is dropped as ``no_date``; nothing is filled in.
+    """
+    raw: list[dict] = []
+    seen: set[tuple] = set()
+    for node in BeautifulSoup(html, "html.parser").select("[data-events]"):
+        try:
+            entries = json.loads(node.get("data-events") or "[]")
+        except ValueError:
+            continue
+        for e in entries:
+            if not isinstance(e, dict):
+                continue
+            ident = (
+                e.get("google_event_id") or e.get("id"),
+                e.get("start"),
+                e.get("end"),
+            )
+            if ident in seen:
+                continue
+            seen.add(ident)
+            raw.append(e)
+    titles = Counter(" ".join((e.get("title") or "").split()).lower() for e in raw)
+    out: list[CityEvent] = []
+    for e in raw:
+        title = " ".join(html_lib.unescape(e.get("title") or "").split())
+        desc = _plain(e.get("description") or "")
+        try:
+            start = date.fromisoformat((e.get("start") or "")[:10])
+        except ValueError:
+            start = None
+        key = f"{e.get('google_event_id') or e.get('id')}:{(e.get('start') or '')[:10]}"
+        end: date | None = None
+        if start and e.get("end"):
+            try:
+                last = date.fromisoformat(e["end"][:10])
+                if e.get("allDay") == "yes":
+                    last -= timedelta(days=1)
+                end = last if last > start else None
+            except ValueError:
+                end = None
+        reason = (
+            DROP_NO_DATE
+            if start is None
+            else classify_entry(title, desc, start, titles[title.lower()], fetched_on)
+        )
+        out.append(
+            CityEvent(
+                title=title,
+                date_text=(e.get("start") or "")[:10],
+                event_date=start,  # type: ignore[arg-type]  # None only for a no_date entry, which is never served
+                event_end_date=end,
+                start_time=_entry_time(desc) if reason is None else None,
+                source_url=base_url,
+                linked_url=None,
+                ticket_url=None,
+                source_event_key=key,
+                location_text=(e.get("location") or "").strip() or None,
+                kept=reason is None,
+                drop_reason=reason,
+            )
+        )
+    return out
+
+
+def count_by_reason(events: list[CityEvent]) -> Counter:
+    return Counter("kept" if e.kept else (e.drop_reason or "unknown") for e in events)
+
+
 CREATE_SQL = f"""
 CREATE SCHEMA IF NOT EXISTS bronze;
 CREATE TABLE IF NOT EXISTS {TABLE} (
@@ -162,18 +334,23 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     first_fetched_at timestamptz NOT NULL,
     PRIMARY KEY (city_calendar_id, source_event_key, raw_html_sha256)
 );
+-- #4426: the calendar widget's entries, all kept in bronze, with the rule's verdict.
+ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS kept boolean NOT NULL DEFAULT true;
+ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS drop_reason text;
+ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS location_text text;
 """
 UPSERT_SQL = f"""
 INSERT INTO {TABLE} (city_calendar_id, source_event_key, raw_html_sha256, title, date_text, event_date,
     event_end_date, start_time, ticket_url, linked_url, source_url, listing_url, read_method, fetched_at,
-    first_fetched_at)
+    first_fetched_at, kept, drop_reason, location_text)
 VALUES (%(city_calendar_id)s, %(source_event_key)s, %(raw_html_sha256)s, %(title)s, %(date_text)s, %(event_date)s,
     %(event_end_date)s, %(start_time)s, %(ticket_url)s, %(linked_url)s, %(source_url)s, %(listing_url)s,
-    %(read_method)s, %(fetched_at)s, %(fetched_at)s)
+    %(read_method)s, %(fetched_at)s, %(fetched_at)s, %(kept)s, %(drop_reason)s, %(location_text)s)
 ON CONFLICT (city_calendar_id, source_event_key, raw_html_sha256) DO UPDATE SET
     fetched_at = EXCLUDED.fetched_at, title = EXCLUDED.title, date_text = EXCLUDED.date_text,
     event_date = EXCLUDED.event_date, event_end_date = EXCLUDED.event_end_date, start_time = EXCLUDED.start_time,
-    ticket_url = EXCLUDED.ticket_url, linked_url = EXCLUDED.linked_url, source_url = EXCLUDED.source_url
+    ticket_url = EXCLUDED.ticket_url, linked_url = EXCLUDED.linked_url, source_url = EXCLUDED.source_url,
+    kept = EXCLUDED.kept, drop_reason = EXCLUDED.drop_reason, location_text = EXCLUDED.location_text
 """
 
 
@@ -196,6 +373,9 @@ def rows_for(
             "listing_url": cal.calendar_url,
             "read_method": cal.read_method,
             "fetched_at": fetched_at,
+            "kept": e.kept,
+            "drop_reason": e.drop_reason,
+            "location_text": e.location_text,
         }
         for e in events
     ]
@@ -237,7 +417,23 @@ async def crawl(
                 continue
             events = parse_city_cards(resp.text, str(resp.url))
             logger.info("{}: {} dated events read", cal.city_calendar_id, len(events))
-            for e in events:
+            if cal.read_method == "cards+widget":
+                widget_events = parse_widget_events(
+                    resp.text, str(resp.url), fetched_at.date()
+                )
+                counts = count_by_reason(widget_events)
+                logger.info(
+                    "{}: calendar widget {} entries, kept {}, dropped {}",
+                    cal.city_calendar_id,
+                    len(widget_events),
+                    counts.get("kept", 0),
+                    len(widget_events) - counts.get("kept", 0),
+                )
+                for reason, n in counts.most_common():
+                    if reason != "kept":
+                        logger.info("  dropped {:>4}  {}", n, reason)
+                events += widget_events
+            for e in (x for x in events if x.kept and x.location_text is None):
                 logger.info(
                     "  {} to {} {} tickets={}",
                     e.event_date,
