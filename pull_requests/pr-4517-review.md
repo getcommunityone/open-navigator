@@ -5,7 +5,7 @@ title: "perf(core-lib): reuse the secret list while the environment is unchanged
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 4b26c233639d06e9f8f74cc23d870364319fe900
+head_sha: a77d67d0b3af0d6e8bfc192f76d0a39846093d26
 verdict: approve
 ---
 
@@ -20,12 +20,12 @@ Automated review (#648) for PR #4517 on `perf/4513-redact-reuse-secret-list`. He
 
 - `packages/core-lib/src/core_lib/redact.py`
 - `packages/core-lib/tests/test_redact.py`
-- `web_app/src/api/batchJobs.ts`
+- `pull_requests/pr-4517-review.md`
 - `web_docs/docs/development/log-redaction.md`
 
 ## CI Status
 
-See the PR checks on `4b26c233639d`.
+See the PR checks on `a77d67d0b3af`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
