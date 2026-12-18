@@ -26,7 +26,8 @@ shown only with evidence that it is about the topic.
 
 - **One meeting from two sources counts once.** Rows with the same place, date and body name (lowercased, without a
   trailing date or "meeting") are one meeting. The platform row wins over an agenda, and an agenda over a livestream; the
-  kept row takes the agenda link from any row of the group.
+  kept row takes the agenda link from any row of the group. An agenda a platform meeting already links is that meeting,
+  whatever each calls the body. A meeting with no body or title is never merged with another.
 - **A livestream on a day the place already has a posted meeting** is taken to be that meeting and left out.
 - **Only real dates.** From the build day to a year ahead; a calendar row dated 2126 is a typo, not a plan.
 - **No time when the source gives none.** CivicClerk's public calendar gives a date and a venue but no start time, so

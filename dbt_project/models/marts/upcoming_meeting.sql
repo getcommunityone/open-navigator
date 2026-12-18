@@ -145,7 +145,13 @@ livestream_rows as (
 posted as (
     select * from platform_rows
     union all
-    select * from agenda_rows
+    -- An agenda a platform meeting already links is that meeting, whatever each calls the body.
+    select a.*
+    from agenda_rows as a
+    where not exists (
+        select 1 from platform_rows as p
+        where p.jurisdiction_id = a.jurisdiction_id and p.agenda_url = a.agenda_url
+    )
 ),
 
 candidates as (
@@ -162,12 +168,13 @@ candidates as (
 keyed as (
     select
         c.*,
-        -- "Board of Appeals Hearing - 12/17/2026" and "Board of Appeals Hearing Meeting" are one body.
-        trim(regexp_replace(regexp_replace(regexp_replace(
+        -- "Board of Appeals Hearing - 12/17/2026" and "Board of Appeals Hearing Meeting" are one body. A row with no
+        -- body or title keeps its own key: two untitled meetings the same day are not taken to be one.
+        coalesce(nullif(trim(regexp_replace(regexp_replace(regexp_replace(
             lower(coalesce(c.body_name, c.title, '')),
             '\s*[-–]?\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', ''),
             '[^a-z0-9]+', ' ', 'g'),
-            '\s+meeting$', ''))                                                     as same_key
+            '\s+meeting$', '')), ''), c.source_key)                                as same_key
     from candidates as c
     inner join place as pl
         on pl.jurisdiction_id = c.jurisdiction_id

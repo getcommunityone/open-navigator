@@ -31,7 +31,7 @@ export function asUpcomingItem(m: UpcomingMeeting, place: { name: string; state_
     title: m.title,
     location: m.location ?? null,
     source_url: m.agenda_url ?? m.source_url ?? '',
-    source_label: 'Meeting notice',
+    source_label: m.agenda_url ? 'Agenda' : 'Meeting notice',
     matched_text: '',
     prior_meeting_date: null,
     prior_url: null,
