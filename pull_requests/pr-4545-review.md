@@ -4,52 +4,26 @@ branch: feat/3117-survey-zcta-api-2
 title: "feat(api): a county's ZIP-area survey estimates on the survey map route (#3117)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 8dbbd347359ab5bcef6a697425402e3804ca045a
 verdict: approve
 ---
 
-# PR Review: feat(api): a county's ZIP-area survey estimates on the survey map route (#3117)
+# PR Review: ZIP areas on the survey map route (#3117, API)
 
 ## Summary
 
-Automated review (#648) for PR #4545 on `feat/3117-survey-zcta-api-2`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds an optional `county_fips` to the survey map route and returns that county's ZIP-area estimates as `zctas`.
 
-## Scope of Change
+## Checks
 
-- `api/routes/topic_survey.py`
-- `tests/test_api_topic_survey.py`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/development/topic-map-survey-layer.md`
+- 11 route tests pass (5 new): county, none, state-level measure, missing table, bad FIPS. Types regenerated and in sync.
 
-## CI Status
+## Rules
 
-See the PR checks on `8dbbd347359a`.
+- Reads `public` only; nothing filled in (no row, no estimate); a missing table degrades to the county map.
+- Docs updated in the same PR; contract names match the issue.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- None.
