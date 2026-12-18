@@ -20,17 +20,29 @@ PATH = "/api/topics/{}/meetings-by-place"
 
 
 class _Conn:
-    def __init__(self, rows=None, error: Exception | None = None, pages=None, speakers=None, speaker_error: Exception | None = None):
+    def __init__(
+        self,
+        rows=None,
+        error: Exception | None = None,
+        pages=None,
+        speakers=None,
+        speaker_error: Exception | None = None,
+        docs=None,
+        doc_error: Exception | None = None,
+    ):
         self.rows = rows or []
         self.error = error
         self.pages = pages or []
         self.speakers = speakers or []
         self.speaker_error = speaker_error
+        self.docs = docs or []
+        self.doc_error = doc_error
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
         self.speaker_calls: list[tuple[str, tuple[Any, ...]]] = []
+        self.doc_calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
-        if "FROM event_meeting" in sql:
+        if "FROM event_meeting " in sql:
             return self.pages
         if "FROM meeting_openpublica" in sql:
             return getattr(self, "recordings", [])
@@ -39,6 +51,11 @@ class _Conn:
             if self.speaker_error:
                 raise self.speaker_error
             return self.speakers
+        if "FROM topic_document_link" in sql:
+            self.doc_calls.append((sql, params))
+            if self.doc_error:
+                raise self.doc_error
+            return self.docs
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -257,3 +274,108 @@ def test_open_publica_meeting_plays_its_youtube_recording_at_the_quote_and_keeps
     assert first["youtube_id"] == "dQw4w9WgXcQ" and first["start_seconds"] == 61
     assert first["url"] == "https://www.openpublica.com/meetings/m1"
     assert second["youtube_id"] is None  # a recording on Granicus / archive.org is not played from YouTube
+
+
+def _doc_row(doc_id: str, **kw: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "event_meeting_document_id": doc_id,
+        "jurisdiction_id": "tuscaloosa_01125",
+        "jurisdiction_name": "Tuscaloosa County",
+        "meeting_date": date(2026, 6, 3),
+        "document_type": "minutes",
+        "document_url": "https://public.powerdms.com/TuscaloosaAL/documents/2831328",
+        "meeting_title": "County Commission",
+        "evidence": "approved $8,400 for the <mark>Animal Shelter</mark> Maintenance Fund",
+        "total_documents": 1,
+    }
+    base.update(kw)
+    return base
+
+
+def test_documents_are_excluded_by_default(get):
+    conn = _Conn([_row("v1", total_meetings=1)], docs=[_doc_row("d1")])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1
+    assert [i["kind"] for i in body["items"]] == ["meeting"]
+    assert conn.doc_calls == []
+
+
+def test_include_documents_returns_minutes_and_orders_newest_first(get):
+    meeting = _row("v1", meeting_date=date(2026, 8, 1), total_meetings=1)
+    d_new = _doc_row("d_new", meeting_date=date(2026, 11, 4), total_documents=2)
+    d_old = _doc_row("d_old", meeting_date=date(2026, 6, 3), total_documents=2)
+    conn = _Conn([meeting], docs=[d_new, d_old])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true", "limit": 2})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["available"] is True and body["total"] == 3
+    assert [i["meeting_id"] for i in body["items"]] == ["doc:d_new", "v1"]
+    first = body["items"][0]
+    assert first["kind"] == "document" and first["document_type"] == "minutes"
+    assert first["url"] == "https://public.powerdms.com/TuscaloosaAL/documents/2831328"
+    assert first["start_seconds"] is None and first["youtube_id"] is None
+
+
+def test_include_documents_redacts_resident_names_and_addresses(get):
+    doc = _doc_row(
+        "d_priv",
+        meeting_date=date(2026, 11, 4),
+        evidence="Ms. Jane Doe, who stated she lives at 123 Oak Street, spoke about noise at the <mark>animal shelter</mark>.",
+    )
+    conn = _Conn([], docs=[doc])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true"})
+    assert r.status_code == 200, r.text
+    snippet = r.json()["items"][0]["snippet"]
+    assert "Jane Doe" not in snippet
+    assert "123 Oak Street" not in snippet
+    assert "<mark>animal shelter</mark>" in snippet
+
+
+def test_include_documents_survives_missing_table(get):
+    conn = _Conn([_row("v1", total_meetings=1)], doc_error=asyncpg.exceptions.UndefinedTableError("no topic_document_link"))
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["available"] is True and body["total"] == 1
+    assert [i["meeting_id"] for i in body["items"]] == ["v1"]
+
+
+def test_include_documents_same_date_order_and_undated_last(get):
+    meeting = _row("v_same", meeting_date=date(2026, 6, 3), total_meetings=1)
+    d_agenda = _doc_row("d_ag", meeting_date=date(2026, 6, 3), document_type="agenda", total_documents=3)
+    d_minutes = _doc_row("d_mn", meeting_date=date(2026, 6, 3), document_type="minutes", total_documents=3)
+    d_undated = _doc_row("d_none", meeting_date=None, document_type="minutes", total_documents=3)
+    conn = _Conn([meeting], docs=[d_agenda, d_minutes, d_undated])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true", "limit": 10})
+    assert r.status_code == 200, r.text
+    assert [i["meeting_id"] for i in r.json()["items"]] == ["v_same", "doc:d_mn", "doc:d_ag", "doc:d_none"]
+
+
+def test_include_documents_school_district_redacts_given_names(get):
+    doc = _doc_row(
+        "d_school",
+        jurisdiction_id="unified_0100001",
+        jurisdiction_name="Unified District 1",
+        jurisdiction_type="school_district",
+        meeting_title="Regular Board Meeting",
+        meeting_date=date(2026, 5, 1),
+        evidence="Student Jordan Miller testified about the <mark>animal shelter</mark>.",
+    )
+    conn = _Conn([], docs=[doc])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "unified_0100001", "include_documents": "true"})
+    assert r.status_code == 200, r.text
+    item = r.json()["items"][0]
+    assert item["jurisdiction_type"] == "school_district"
+    assert "Jordan Miller" not in item["snippet"]
+    assert "Jordan M." not in item["snippet"]
+    assert "[name]" in item["snippet"]
+
+
+def test_include_documents_ignored_for_data_centers(get):
+    conn = _Conn([_row("v1", total_meetings=1)], docs=[_doc_row("d1")])
+    r = get(conn, "data-centers", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true"})
+    assert r.status_code == 200
+    assert conn.doc_calls == []
+    assert [i["meeting_id"] for i in r.json()["items"]] == ["v1"]

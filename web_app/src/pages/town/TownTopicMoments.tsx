@@ -8,10 +8,29 @@ import LoadError from '../../components/loading/LoadError'
 import HowCalculated from '../../components/stance/HowCalculated'
 import { highlightSnippet } from '../../lib/highlight'
 import { storyHref } from '../../utils/storyPath'
-import { ANIMAL_SHELTERS, momentLink, ownRows, type TopicRef } from '../../utils/townTopicMoments'
+import { ANIMAL_SHELTERS, dedupeTopicMoments, momentLink, ownRows, type TopicRef } from '../../utils/townTopicMoments'
 import { shortDate } from '../../utils/townPaths'
 
 const SHOWN = 3
+const FETCH_LIMIT = 10
+
+export function basisCaption(placeName: string, topic: TopicRef, rows: ReturnType<typeof ownRows>, total: number): string {
+  const hasDocs = rows.some((r) => r.kind === 'document')
+  const hasMeetings = rows.some((r) => r.kind !== 'document')
+  const where =
+    hasDocs && hasMeetings
+      ? 'whose automatic captions or meeting minutes and agendas'
+      : hasDocs
+        ? 'whose meeting minutes and agendas'
+        : 'whose automatic captions'
+  const quoteNote =
+    hasDocs && hasMeetings
+      ? 'as captioned or printed; captions can mishear words'
+      : hasDocs
+        ? 'as printed in the document'
+        : 'as captioned; captions can mishear words'
+  return `Meetings of ${placeName}'s own government ${where} use the topic's words (for example ${topic.words}), newest first. The quote is the passage that matched, ${quoteNote}. Residents named in the record are shown as "First L." and home addresses are removed. ${total.toLocaleString()} items in all.`
+}
 
 export function TopicMomentsBody({
   data,
@@ -22,37 +41,39 @@ export function TopicMomentsBody({
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name' | 'state_code' | 'jurisdiction_type'>
   topic: TopicRef
 }) {
-  const rows = ownRows(data, place.jurisdiction_id).slice(0, SHOWN)
+  const rows = dedupeTopicMoments(ownRows(data, place.jurisdiction_id)).slice(0, SHOWN)
   if (rows.length === 0) return null
   const headingId = `town-topic-${topic.slug}`
   const city = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town' ? place.name : null
   const query = new URLSearchParams()
   if (city) query.set('city', city)
+  const hasMeetings = rows.some((r) => r.kind !== 'document')
   return (
     <section className="mt-10 border-t-2 border-gray-900 pt-5" aria-labelledby={headingId} data-testid="town-topic-moments">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={headingId} className="text-xl font-bold text-gray-900">
           {topic.label} in {place.name}’s meetings{' '}
-          <HowCalculated
-            caption={{
-              basis: `Meetings of ${place.name}'s own government whose automatic captions use the topic's words (for example ${topic.words}), newest first. The quote is the passage that matched, as captioned; captions can mishear words. Residents who spoke are shown as "First L.". ${data.total.toLocaleString()} meetings in all.`,
-            }}
-          />
+          <HowCalculated caption={{ basis: basisCaption(place.name, topic, rows, data.total) }} />
         </h2>
         {place.state_code && (
           <Link to={storyHref(topic.slug, place.state_code, query)} className="font-semibold text-teal-800 hover:underline">
-            {data.total > rows.length ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
+            {hasMeetings && data.total > rows.length ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
           </Link>
         )}
       </div>
       <ul className="space-y-4">
         {rows.map((m) => {
           const link = momentLink(m)
+          const docKind =
+            m.kind === 'document' && m.document_type
+              ? m.document_type.charAt(0).toUpperCase() + m.document_type.slice(1)
+              : null
           return (
             <li key={m.meeting_id} className="border-l-4 border-gray-300 pl-3">
               <p className="text-sm text-gray-600">
                 {m.meeting_date ? shortDate(m.meeting_date) : 'Date not recorded'}
                 {m.meeting_title ? ` · ${m.meeting_title}` : ''}
+                {docKind ? ` · ${docKind}` : ''}
               </p>
               {m.snippet && (
                 <blockquote className="mt-1 text-gray-900">
@@ -60,11 +81,21 @@ export function TopicMomentsBody({
                   {m.speaker_label && <span className="text-sm text-gray-600"> ({m.speaker_label})</span>}
                 </blockquote>
               )}
-              {link.href && (
-                <Link to={link.href} className="mt-1 inline-block text-sm font-semibold text-teal-800 hover:underline">
-                  {link.label} →
-                </Link>
-              )}
+              {link.href &&
+                (link.external ? (
+                  <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-block text-sm font-semibold text-teal-800 hover:underline"
+                  >
+                    {link.label} ↗
+                  </a>
+                ) : (
+                  <Link to={link.href} className="mt-1 inline-block text-sm font-semibold text-teal-800 hover:underline">
+                    {link.label} →
+                  </Link>
+                ))}
             </li>
           )
         })}
@@ -83,8 +114,8 @@ export default function TownTopicMoments({
 }) {
   const state = place.state_code ?? ''
   const q = useQuery({
-    queryKey: ['town', 'topic-moments', topic.topicId, place.jurisdiction_id],
-    queryFn: () => fetchTopicPlaceMeetings(topic.topicId, state, [place.jurisdiction_id], SHOWN),
+    queryKey: ['town', 'topic-moments', topic.topicId, place.jurisdiction_id, 'with-docs'],
+    queryFn: () => fetchTopicPlaceMeetings(topic.topicId, state, [place.jurisdiction_id], FETCH_LIMIT, true),
     enabled: state.length === 2,
     staleTime: 10 * 60_000,
     retry: 1,

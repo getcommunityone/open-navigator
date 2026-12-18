@@ -775,15 +775,20 @@ export async function fetchTopicTopConcern(topic: string, state?: string, city?:
   return res.data
 }
 
-/** One meeting from `GET /api/topics/{topic}/meetings-by-place` (#1894). */
+/** One meeting or meeting document from `GET /api/topics/{topic}/meetings-by-place` (#1894, #4636). */
 export interface TopicPlaceMeeting {
   meeting_id: string
+  /** 'meeting' for a recorded meeting transcript; 'document' for a linked agenda or minutes PDF (#4636). */
+  kind?: 'meeting' | 'document'
+  /** Document kind ('minutes' or 'agenda') when kind is 'document'; null for recordings. */
+  document_type?: string | null
   jurisdiction_id?: string | null
   jurisdiction_name?: string | null
+  jurisdiction_type?: string | null
   /** ISO yyyy-mm-dd or null. */
   meeting_date?: string | null
   meeting_title?: string | null
-  /** The meeting page in the app (/meetings/...), else the recording's own URL. */
+  /** The meeting page in the app (/meetings/...), else the recording's or document's own URL. */
   url?: string | null
   /** Verbatim matched passage, matched words in <mark> (render with highlightSnippet). */
   snippet?: string | null
@@ -805,10 +810,22 @@ export interface TopicPlaceMeetings {
   items: TopicPlaceMeeting[]
 }
 
-/** `GET /api/topics/{topic}/meetings-by-place` (#1894): a topic's meetings in the governments of one county. `topic` is `data-centers` or a topic id. */
-export async function fetchTopicPlaceMeetings(topic: string | number, state: string, jurisdictionIds: string[], limit = 20): Promise<TopicPlaceMeetings> {
+/** `GET /api/topics/{topic}/meetings-by-place` (#1894, #4636): a topic's meetings (and optionally minutes/agendas) in the governments of one county. `topic` is `data-centers` or a topic id. */
+export async function fetchTopicPlaceMeetings(
+  topic: string | number,
+  state: string,
+  jurisdictionIds: string[],
+  limit = 20,
+  includeDocuments = false,
+): Promise<TopicPlaceMeetings> {
+  const params: Record<string, string | number | boolean> = {
+    state,
+    jurisdiction_ids: jurisdictionIds.join(','),
+    limit,
+  }
+  if (includeDocuments) params.include_documents = true
   const res = await api.get<TopicPlaceMeetings>(`/topics/${encodeURIComponent(String(topic))}/meetings-by-place`, {
-    params: { state, jurisdiction_ids: jurisdictionIds.join(','), limit },
+    params,
   })
   return res.data
 }

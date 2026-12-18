@@ -6537,7 +6537,8 @@ export interface paths {
          * Topic Meetings By Place
          * @description A topic's meetings in the given governments, newest first, one row per meeting with its verbatim matched passage
          *     (#1894). The story map already knows which governments are in a clicked county, so no county lookup happens here.
-         *     Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link``.
+         *     Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link`` (and, when
+         *     ``include_documents=true``, ``topic_document_link`` for minutes and agendas, #4636).
          */
         get: operations["topic_meetings_by_place_api_topics__topic__meetings_by_place_get"];
         put?: never;
@@ -22264,10 +22265,27 @@ export interface components {
         };
         /** TopicPlaceMeeting */
         TopicPlaceMeeting: {
+            /**
+             * Document Type
+             * @description Document kind ('minutes' or 'agenda') when kind is 'document'; null for recordings.
+             */
+            document_type?: string | null;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /**
+             * Jurisdiction Type
+             * @description Government type when known (e.g. 'county', 'school_district'); used for school-board privacy redaction.
+             */
+            jurisdiction_type?: string | null;
+            /**
+             * Kind
+             * @description 'meeting' for a recorded meeting transcript; 'document' for a linked agenda or minutes PDF (#4636).
+             * @default meeting
+             * @enum {string}
+             */
+            kind: "meeting" | "document";
             /**
              * Meeting Date
              * @description ISO date; null when the record has none.
@@ -22275,7 +22293,7 @@ export interface components {
             meeting_date?: string | null;
             /**
              * Meeting Id
-             * @description The recording's video_id: one row per meeting.
+             * @description The recording's video_id, or 'doc:<event_meeting_document_id>' for a meeting document (#4636).
              */
             meeting_id: string;
             /** Meeting Title */
@@ -22302,7 +22320,7 @@ export interface components {
             start_seconds?: number | null;
             /**
              * Url
-             * @description The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's own URL.
+             * @description The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's or document's own URL.
              */
             url?: string | null;
             /**
@@ -22323,7 +22341,7 @@ export interface components {
             topic: string;
             /**
              * Total
-             * @description Distinct meetings in those governments; items is the newest `limit`.
+             * @description Distinct meetings in those governments (plus linked documents when include_documents=true); items is the newest `limit`.
              * @default 0
              */
             total: number;
@@ -34933,6 +34951,8 @@ export interface operations {
                 jurisdiction_ids: string;
                 /** @description Newest meetings to return (1..50). */
                 limit?: number;
+                /** @description When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636; curated topics only, ignored for data-centers). */
+                include_documents?: boolean;
             };
             header?: never;
             path: {

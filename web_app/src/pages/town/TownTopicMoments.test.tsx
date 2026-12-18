@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { TopicPlaceMeeting, TopicPlaceMeetings } from '../../api/topics'
-import { TopicMomentsBody } from './TownTopicMoments'
+import { basisCaption, TopicMomentsBody } from './TownTopicMoments'
 import { ANIMAL_SHELTERS, momentLink, ownRows } from '../../utils/townTopicMoments'
 
 const place = { jurisdiction_id: 'testville_0100001', name: 'Testville', state_code: 'AL', jurisdiction_type: 'city' }
@@ -55,5 +55,104 @@ describe('TownTopicMoments (#4632)', () => {
   it('uses neutral words only', () => {
     const out = html(data([row('hhhhhhhhhhh')]))
     for (const w of ['questions mount', 'slams', 'fights', 'backlash']) expect(out.toLowerCase()).not.toContain(w)
+  })
+
+  it('renders meeting documents with external link and no Watch at (#4636)', () => {
+    const doc = (id: string, dt: string, type: 'minutes' | 'agenda', url: string): TopicPlaceMeeting => ({
+      meeting_id: `doc:${id}`,
+      kind: 'document',
+      document_type: type,
+      jurisdiction_id: place.jurisdiction_id,
+      meeting_date: dt,
+      meeting_title: 'County Commission',
+      url,
+      snippet: 'approved $8,400 for the <mark>Animal Shelter</mark> Maintenance Fund',
+      youtube_id: null,
+      start_seconds: null,
+    })
+    const out = html(
+      data(
+        [
+          doc('1', '2026-11-04', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2979701'),
+          doc('2', '2026-06-03', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2831328'),
+          doc('3', '2026-06-03', 'agenda', 'https://public.powerdms.com/TuscaloosaAL/documents/2809263'),
+          doc('4', '2026-04-01', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2797703'),
+        ],
+        4,
+      ),
+    )
+    expect(out).not.toContain('Watch at')
+    expect(out).toContain('Open the minutes')
+    expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2979701"')
+    expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2831328"')
+    // Same-day agenda is dropped when minutes exist, so 2026-04-01 minutes fills the 3rd slot.
+    expect(out).not.toContain('2809263')
+    expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2797703"')
+    expect(out).toContain('target="_blank"')
+    expect(out).toContain('More on this topic →')
+    expect(out).not.toContain('All 4 meetings')
+    const docs = [doc('1', '2026-11-04', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2979701')]
+    expect(basisCaption(place.name, ANIMAL_SHELTERS, docs, 4)).toContain('meeting minutes and agendas')
+    expect(basisCaption(place.name, ANIMAL_SHELTERS, [...docs, row('aaaaaaaaaaa')], 5)).toContain('captions or meeting minutes and agendas')
+  })
+
+  it('blocks non-http document URLs and keeps agendas from different bodies on the same day (#4636)', () => {
+    expect(
+      momentLink({
+        meeting_id: 'doc:bad',
+        kind: 'document',
+        document_type: 'minutes',
+        url: 'javascript:alert(1)',
+      }),
+    ).toEqual({ href: undefined, label: 'Open the minutes', external: true })
+
+    expect(
+      momentLink({
+        meeting_id: 'doc:ag',
+        kind: 'document',
+        document_type: 'agenda',
+        url: 'https://example.gov/agenda.pdf',
+      }),
+    ).toEqual({ href: 'https://example.gov/agenda.pdf', label: 'Open the agenda', external: true })
+
+    expect(
+      momentLink({
+        meeting_id: 'doc:other',
+        kind: 'document',
+        document_type: 'attachment',
+        url: 'https://example.gov/file.pdf',
+      }),
+    ).toEqual({ href: 'https://example.gov/file.pdf', label: 'Open the document', external: true })
+
+    const out = html(
+      data(
+        [
+          {
+            meeting_id: 'doc:m1',
+            kind: 'document',
+            document_type: 'minutes',
+            jurisdiction_id: place.jurisdiction_id,
+            meeting_date: '2026-06-03',
+            meeting_title: 'County Commission',
+            url: 'https://example.gov/cc-minutes.pdf',
+            snippet: '<mark>animal shelter</mark> budget',
+          },
+          {
+            meeting_id: 'doc:a1',
+            kind: 'document',
+            document_type: 'agenda',
+            jurisdiction_id: place.jurisdiction_id,
+            meeting_date: '2026-06-03',
+            meeting_title: 'Finance Committee',
+            url: 'https://example.gov/fin-agenda.pdf',
+            snippet: '<mark>animal shelter</mark> hearing',
+          },
+        ],
+        2,
+      ),
+    )
+    expect(out).toContain('cc-minutes.pdf')
+    expect(out).toContain('fin-agenda.pdf')
+    expect(out).toContain('Open the agenda')
   })
 })
