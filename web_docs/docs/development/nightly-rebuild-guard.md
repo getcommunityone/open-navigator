@@ -100,7 +100,7 @@ meetings). New meetings and decisions reach these tables only when someone rebui
 is [#4523](https://github.com/getcommunityone/open-navigator/issues/4523).
 
 **`platform_meeting` is rebuilt every night (#4589, 2026-12-18).** It was protected too, and was last built on 12-12
-with 38,889 meetings while the platform readers had saved 388,534, so newly read meetings and their upcoming dates
+with 37,889 meetings while the platform readers had saved 398,272, so newly read meetings and their upcoming dates
 didn't reach the site. Its one input, `bronze_platform_meeting`, only grows, so it is released from the tag and listed in
 `nightly_safe` by name; the row-count guard (`compare --max-shrink 0.10`) still stops a build that shrinks it. A table
 swap removes the foreign keys `meeting_body` and `topic_upcoming` hold on it (both protected, so not rebuilt that

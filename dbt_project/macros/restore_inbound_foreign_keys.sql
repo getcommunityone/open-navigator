@@ -49,11 +49,11 @@ begin
             );
             begin
                 execute format('alter table %I.%I validate constraint %I', '{{ schema_lit }}', child_table, fk_name);
+                raise notice 'restore_inbound_foreign_keys: % restored on %.%', fk_name, '{{ schema_lit }}', child_table;
             exception when foreign_key_violation then
                 raise notice 'restore_inbound_foreign_keys: %.% has rows with no parent; % kept NOT VALID',
                     '{{ schema_lit }}', child_table, fk_name;
             end;
-            raise notice 'restore_inbound_foreign_keys: % restored on %.%', fk_name, '{{ schema_lit }}', child_table;
         exception when lock_not_available or deadlock_detected then
             raise notice 'restore_inbound_foreign_keys: %.% busy; % not restored this run',
                 '{{ schema_lit }}', child_table, fk_name;

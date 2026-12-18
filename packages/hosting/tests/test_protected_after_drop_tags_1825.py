@@ -23,7 +23,7 @@ RETIRED = {
     "mdm_bridge_person_address",
 }
 # Models on the plan released from protection since, each with its reason. #4589: platform_meeting reads only
-# bronze_platform_meeting, which the platform readers write and which only grows (388,534 rows against gold's 38,889
+# bronze_platform_meeting, which the platform readers write and which only grows (398,272 rows against gold's 37,889
 # on 2026-12-18), so it is rebuilt every night.
 RELEASED = {"platform_meeting"}
 NIGHTLY_END_MODELS = {
