@@ -209,6 +209,12 @@ encodes another state (a `-al.` portal never maps to Missouri), and
 `python -m scrapers.discovery.repair_madison_al_municode --apply` re-keys the bronze meeting-source row and any
 meetings already loaded from `madison-al.municodemeetings.com` onto Madison, Alabama.
 
+**A retired portal, and a portal that refuses us (#4506).** The home page is read without following redirects. A
+retired portal redirects to the government's own site (Sandpoint, Idaho: `sandpointidaho.gov/meetings`). It is
+reported as retired, with the target in the report, and the target is never fetched. On 2026-12-17 that site's 403
+was read as Municode refusing us, and the first national run stopped after 4,000 places. A portal that answers 403,
+429 or a bot check stops only that portal, and its place stays unchecked. Three portals in a row stop the run.
+
 **When the network fails.** A name the server turns down (a certificate error) means no portal. A timeout or a
 refused or reset connection means we couldn't tell: that place is not recorded as checked, and 10 places in a row
 like that stop the sweep, since a refusal means stop. A dry run records nothing either, so a later `--apply` run
