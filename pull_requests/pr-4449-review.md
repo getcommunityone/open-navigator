@@ -5,7 +5,7 @@ title: "feat(ops): daily email of how complete our record is, by state and kind 
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 90b4bbcf8e5d0b9de0e5ae275bf0564a9d84d6fa
+head_sha: bdf37ea3b6fa376525e12be5a236e7a4db6b22d6
 verdict: approve
 ---
 
@@ -31,7 +31,7 @@ Automated review (#648) for PR #4449 on `feat/4445-coverage-daily-email`. Heuris
 
 ## CI Status
 
-See the PR checks on `90b4bbcf8e5d`.
+See the PR checks on `bdf37ea3b6fa`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
