@@ -32,7 +32,6 @@ export interface TopicMapInput {
   /** #3107: the top of the left panel, where the map's meeting counts show on a wide screen; null: above the map. */
   kpiSlot?: HTMLElement | null
   href: (code: string) => string
-  strongVerbNote: string | null
   /** #3077: the checked Claude meeting reads (Question menu, colours, headline). When given they replace `reading`: the home
    *  map never shows Jev's public readings (#3044). */
   reads?: HomeReads
@@ -87,7 +86,6 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     revealFullGrid: true,
     phoneStateRow: true,
     onDrillStart: i.onDrillStart,
-    strongVerbNote: i.strongVerbNote,
     insightExtras: i.insightExtras,
     byState: i.byState,
     // #3307: under the people-who-spoke filter the hover cards step through only that side's public quotes, from the reads.
@@ -143,7 +141,6 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     survey: reads?.survey ?? r?.survey ?? null,
     readingNotes: r?.readingNotes,
     reads: reads?.shape,
-    strongVerbNote: i.strongVerbNote,
     highlight: i.highlight,
     cardSlot: i.cardSlot,
     kpiSlot: i.kpiSlot ?? null,

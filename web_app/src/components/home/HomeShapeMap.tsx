@@ -170,7 +170,6 @@ interface Props {
   /** #3112: the survey the drilled map draws while Compare is on Survey; it replaces the meeting map. */
   survey?: TopicSurveyMap | null
   readingNotes?: ReactNode
-  strongVerbNote?: string | null
   cardSlot?: HTMLElement | null
   /** #3107: the home page's left panel top: the meeting counts show there on a wide screen, and the map keeps them for screen readers. */
   kpiSlot?: HTMLElement | null
@@ -1255,7 +1254,6 @@ export default function HomeShapeMap(p: Props) {
           </p>
         )}
         {p.readingNotes}
-        {p.strongVerbNote ? <p className="mt-1 text-xs text-stone-500" data-testid="strong-verb-note">{p.strongVerbNote}</p> : null}
         <div className="mt-1 max-h-64 overflow-auto">
           <table className="w-full text-left text-xs">
             <thead>

@@ -219,8 +219,6 @@ interface Props {
   layerPaint?: LayerPaint | null
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
   readingNotes?: ReactNode
-  /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
-  strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
    *  None → under the legend. The card never covers the map. */
   cardSlot?: HTMLElement | null
@@ -444,7 +442,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -1416,11 +1414,6 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           {words ? `${split.length > 0 ? ` ${SPLIT_NOTE}` : ''} Grey: ${missingLegend(words).charAt(0).toLowerCase()}${missingLegend(words).slice(1)}.${words.forMeans ? ` ${words.forMeans}.` : ''}` : ''}
         </p>
         )}
-        {strongVerbNote ? (
-          <p className="mt-1 text-xs text-stone-500" data-testid="strong-verb-note">
-            {strongVerbNote}
-          </p>
-        ) : null}
 
         {listed.length === 0 ? (
           <p className="mt-1 text-stone-500">No meetings found.</p>

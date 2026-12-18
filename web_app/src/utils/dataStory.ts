@@ -102,12 +102,10 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
  * measures, is shown under Explore, not here. `question` is the story's sentence, for lists (the home page, the hub).
  */
 /**
- * Hand-counted speaker basis thresholds and the national strong-against subhead (#989, #1714, #1781).
- * Headlines containing "hates" / "loves" are never produced here: only `positionTemplate` in `storyCaption.ts`
- * can emit them, and only after `isStrongLean` passes.
+ * Hand-counted speaker basis thresholds (#989, #1714, #1781). No headline says "hates" or "loves" (#4419); lean titles are
+ * built in `storyCaption.ts` and only past its gates.
  */
 export interface StorySpeakerBasis {
-  strongAgainstSubhead: string
   side: 'for' | 'against'
   minRatio: number
   minSpeakers: number
@@ -134,8 +132,6 @@ export const STORIES: Record<string, StoryEntry> = {
     question: STORY_COPY.stories['data-centers'].question,
     screens: DATA_CENTER_STORY,
     speakerBasis: {
-      strongAgainstSubhead:
-        "Public comments don't always match America's true sentiment, but our nation is clearly at a fever pitch of data center opposition.",
       side: 'against',
       minRatio: 2,
       minSpeakers: 10,

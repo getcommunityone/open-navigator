@@ -25,7 +25,7 @@ describe('TopicSelect closing punctuation', () => {
     expect(html).toMatch(/<span class="home-topic-last"><span aria-hidden="true">readers<span class="stance-blank-caret">▾<\/span><span class="home-topic-tail">\.<\/span><\/span><\/span>/)
   })
   it('takes the title\'s closing period with it', () => {
-    const caption = { template: [{ blank: 'place' }, ' hates ', { blank: 'topic' }, '.'], place: 'America' } as never
+    const caption = { template: [{ blank: 'place' }, ' were against ', { blank: 'topic' }, '.'], place: 'America' } as never
     const html = renderToStaticMarkup(<HomeStoryTitle caption={caption} topic="Flock and license plate readers" scope={{} as never} topicControl={control} />)
     expect(html).toContain('<span class="home-topic-tail">.</span>')
     expect(html).not.toMatch(/<\/span>\.$/)
@@ -48,7 +48,7 @@ describe('HomeStoryTitle ⓘ', () => {
     expect(html).toMatch(/ <span class="home-place-nowrap">courts\.<span class="how-calculated"/)
   })
   it('a plain title (no controls) draws the ⓘ with its last word', () => {
-    const caption = { template: ['America hates data centers.'], place: 'America', basis: 'Counted from 12 meetings.' } as never
+    const caption = { template: ['What residents said about data centers.'], place: 'America', basis: 'Counted from 12 meetings.' } as never
     const html = renderToStaticMarkup(<HomeStoryTitle caption={caption} topic="data centers" scope={{} as never} />)
     expect(html).toMatch(/<span class="home-place-nowrap">centers\.<span class="how-calculated"/)
   })

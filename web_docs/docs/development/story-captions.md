@@ -90,7 +90,42 @@ for upcoming meetings." The forms are `agendasHeadline`, `sitesNoneOperatingHead
 `web_app/src/utils/dataStory.ts` and `noneChoseSentence` in `stanceContinuum.ts`, with tests in
 `headlineForms.test.ts`.
 
-## Decision (3 Dec 2026, #1711): "hates" and "loves" only for a strong lean
+## Decision (17 Dec 2026, #4419): headlines speak for the meetings we have read, never for a place
+
+The owner, after the release review of v1.0.0-rc.1 ([#4419](https://github.com/getcommunityone/open-navigator/issues/4419)):
+drop "hates" and "loves". **This replaces the strong-verb decisions of #1711 and #4364 below.** A headline must not take a
+side in the site's own voice, and it must not speak for a whole place.
+
+- **No strong verbs, no "mostly".** `CaptionCopy.hates` and `loves`, `isStrongLean`, `hasStrongVerb` and `strongVerbNote`
+  are gone. The note under the map that printed "[Place]" and "[topic]" is gone with them.
+- **A lean title** reads "In most meetings we've read in [place], residents who spoke {predicate}." The predicate comes
+  from `TopicPositions.againstTitle` / `forTitle` in `topicPositions.ts`: past tense, no "mostly", with `{T}` where the topic
+  control sits ("wanted limits on {T}", "were against {T}", "wanted {T} ended"). A topic with no words of its own reads
+  "were against {T}" or "were for {T}". Traffic safety reads "on {T} wanted traffic slowed", never "wanted traffic safety".
+- **The group is named.** Officials' readings say "officials who voted". The combined reading says "residents and officials
+  who spoke".
+- **A split title** reads "In meetings we've read in [place], residents who spoke were divided on [topic]." A chosen question
+  keeps its own words ("on {T} were divided over plans to …", #2133).
+- **Two gates for a lean title.** `LEAN_MIN_READ_SHARE` = **0.5**: at least half of the scope's meetings on the topic have
+  been read. `LEAN_MIN_SHARE` = **0.6**: the winning side is at least 60% of the meetings where residents spoke. A scope
+  that lacks either count fails the gate. Nothing is guessed.
+- **Why.** The meetings we have read are chosen by worth, not at random, so no share of them can speak for a place. "Mostly
+  wants limits on short-term rentals" stood on 98 of 187 meetings (52%), with 12,468 of 14,186 meetings on the topic not
+  read yet.
+- **Below the gate** the title is "What residents said about [topic] in [place]." The basis keeps the real counts: "We've
+  read 1,718 of 14,186 meetings on short-term rentals. Residents spoke on it in 187; in 98 of those, most wanted limits."
+  No zero clauses.
+- **A broader scope's title** (`wider_position`) follows the same voice and the same gates. Its meetings on the topic come
+  from the state's row in the caption facts; a state with no row fails the gate and the place keeps its own title. The
+  count-only rules (the old `sentiment` and `wider_sentiment`) have no share to test, so they take no side: the legacy
+  `sentiment` title is the neutral one and `wider_sentiment` is gone.
+- **Data-center points** (`heroPoints.ts`) are titled "Where residents spoke against data centers", "Where a data center was
+  tabled, denied or paused" and "Where officials and speakers differed". A point uses the place's own figure only from
+  `LEAN_MIN_MEETINGS` (5) meetings. Below that it shows the national line, marked "Nationally:".
+
+The #1711 and #4364 sections that follow are history. The thresholds table lists the new constants.
+
+## Decision (3 Dec 2026, #1711): "hates" and "loves" only for a strong lean (replaced by #4419)
 
 The owner, answering the outside review in [#1689](https://github.com/getcommunityone/open-navigator/issues/1689):
 keep "hates", but only for the more extreme cases, above a stated threshold, and treat "loves" the same way. The review's
@@ -123,7 +158,7 @@ and [#1234](https://github.com/getcommunityone/open-navigator/issues/1234) ("hat
 and the p2 wording of #1316 ("Alabama hates data centers." now needs 20 meetings and 70% in Alabama). The earlier sections
 stay as the history; the thresholds table below lists the new constants.
 
-## Decision (17 Dec 2026, #4364): "hates" and "loves" need 75%
+## Decision (17 Dec 2026, #4364): "hates" and "loves" need 75% (replaced by #4419)
 
 The owner, after the neutrality rule ([#4310](https://github.com/getcommunityone/open-navigator/issues/4310)), first asked
 for 90%. The same day, once neither data centers nor Flock passed it, they called 90% too high and set 75%.
@@ -592,10 +627,10 @@ officials" ("Officials in Alabama are divided on data centers.", "12 of 20 meeti
 
 | Constant | Value | Why |
 |----------|-------|-----|
-| `LEAN_MIN_MEETINGS` | 5 | Meetings where the public spoke before a place gets its own "mostly …" or "is split" title below the hates floor (owner, 27 Nov 2026). Five is a handful of separate meetings, not one night; it never says "hates". A city's floor is already 3, so it is unchanged. |
-| `STRONG_MIN_MEETINGS` / `STRONG_MIN_SHARE` | 20 / 0.75 | "hates" and "loves" only when the public spoke in 20 or more meetings at the scope and 75% or more leaned one way (owner, 17 Dec 2026, #4364; 70% before, #1711). Texas, 17 of 18 meetings, is under the 20; 283 of 341 (83%) passes. |
+| `LEAN_MIN_MEETINGS` | 5 | Meetings where the public spoke before a place gets its own lean or "divided" title below the national floor (owner, 27 Nov 2026). Five is a handful of separate meetings, not one night. A city's floor is already 3, so it is unchanged. The data-center points use it as the fewest meetings a place's own figure may rest on (#4419). |
+| `LEAN_MIN_READ_SHARE` / `LEAN_MIN_SHARE` | 0.5 / 0.6 | A lean title only when at least half of the scope's meetings on the topic are read and the winning side is at least 60% of the meetings where residents spoke (owner, 17 Dec 2026, #4419; replaces `STRONG_MIN_MEETINGS` 20 and `STRONG_MIN_SHARE` 0.75 of #1711 and #4364). The read set is chosen by worth, not at random, so it can't speak for a place. |
 | `HATES_MIN_MEETINGS` | 50 national, 10 state, 3 city | Confident public-against meetings before "hates" leads. Fifty across the country, ten in a state and three in one place are each a pattern, not one heated night. Nationally 283 data-center meetings pass; Georgia 37; Arizona 14. |
-| speaker basis gate | ratio 2, 10 speakers | Carried in `STORIES['data-centers'].speakerBasis` (#1714 removed the unused fixed `"America hates data centers."` headline, `storyConclusion`, and `useStoryConclusion` so `"hates"` / `"loves"` can only come from `positionTemplate` via `isStrongLean`): counted speakers against at least twice for, at least 10 speakers, used for the basis sentence and overview speaker floor. |
+| speaker basis gate | ratio 2, 10 speakers | Carried in `STORIES['data-centers'].speakerBasis` (#1714 removed the unused fixed headline, `storyConclusion`, and `useStoryConclusion`; #4419 removed the strong verbs): counted speakers against at least twice for, at least 10 speakers, used for the basis sentence and overview speaker floor. |
 | `DISAGREEMENT_MIN_MEETINGS` | 10 | Ten separate meetings where officials sided against the public. Nationally 23 data-center meetings pass (10 states), but (a) leads there. |
 | `SPLIT_MIN_SPEAKERS_PER_SIDE` | 10 | The same floor as the headline's `minSpeakers`, applied to each side. |
 | `SPLIT_MIN_MINORITY_SHARE` | 0.35 | Below about a third the smaller side is a minority, and the stance is lopsided, not split. |
