@@ -247,6 +247,56 @@ def test_bold_label_at_line_start_still_counts(pc):
     assert pc.missing_parts(body) == []
 
 
+def test_bold_lead_in_under_contract_does_not_end_the_section(pc):
+    # #4605 / #4647: bold text like "**dbt `place_transcribed_meeting`**" directly under "## Contract".
+    body = (
+        "## Problem\nMeetings we hold never reach a place's list.\n\n"
+        "## Done when\n- Served by a new model.\n\n"
+        "## Contract\n\n"
+        "**dbt `place_transcribed_meeting`** (gold, published to `public`). Grain: one row per `video_id`.\n\n"
+        "**dbt `place_platform_meeting`** (gold, published to `public`). Grain: one row per platform meeting.\n\n"
+        "## Read first\n- `api/routes/meeting_browse.py`\n"
+    )
+    assert pc.missing_parts(body) == []
+
+
+def test_bold_lead_in_with_part_prefix_is_not_a_section_boundary(pc):
+    body = (
+        "## Problem\n**Problem details:** something broke.\n\n"
+        "## Done when\n- Fixed.\n\n"
+        "## Contract\n**Contract additions:** new column.\n\n"
+        "## Read first\n- a file\n"
+    )
+    assert pc.missing_parts(body) == []
+
+
+def test_bold_label_matching_part_still_acts_as_section_boundary(pc):
+    # Case-insensitive with optional trailing colon.
+    body = "**problem:** wrong.\n**Done when**\n- fixed.\n**CONTRACT:** none.\n**read first :** a file.\n"
+    assert pc.missing_parts(body) == []
+    # An empty ## Contract immediately followed by a bold **Read first:** label still fails.
+    empty_contract = (
+        "## Problem\nwrong.\n\n"
+        "## Done when\n- fixed.\n\n"
+        "## Contract\n\n"
+        "**Read first:** a file.\n"
+    )
+    assert pc.missing_parts(empty_contract) == ["Contract"]
+
+
+def test_genuinely_empty_contract_and_comment_only_contract_still_fail(pc):
+    empty = "## Problem\nx\n## Done when\n- y\n## Contract\n\n## Read first\n- w\n"
+    assert pc.missing_parts(empty) == ["Contract"]
+    commented = (
+        "## Problem\nx\n## Done when\n- y\n"
+        "## Contract\n<!-- Describe API or table contract -->\n"
+        "## Read first\n- w\n"
+    )
+    assert pc.missing_parts(commented) == ["Contract"]
+    trailing_empty = "## Problem\nx\n## Done when\n- y\n## Read first\n- w\n## Contract\n   \n"
+    assert pc.missing_parts(trailing_empty) == ["Contract"]
+
+
 FORK_PR = {
     "created_at": "2026-12-01T00:00:00Z",
     "number": 300,
