@@ -22,6 +22,8 @@ class _Conn:
         self.calls.append((sql, params))
         if self.missing:
             raise asyncpg.exceptions.UndefinedTableError("missing")
+        if "hospital_ed_time" in sql:  # no ER times unless a test gives them (#3136)
+            return []
         return self.rows
 
 
@@ -293,3 +295,85 @@ def test_hospitals_only_before_care_location_is_unavailable(monkeypatch):
         monkeypatch, conn, "/api/health/center-clusters", {**BBOX, "kinds": "hospital"}
     ).json()
     assert d["available"] is False and d["points"] == [] and len(conn.calls) == 1
+
+
+# --- Hospital ER times (#3136) ---
+
+
+class _TwoStatements(_Conn):
+    """First fetch answers the clusters, the second the ER times (or fails as missing)."""
+
+    def __init__(self, rows, ed_rows=None, ed_missing=False):
+        super().__init__(rows)
+        self.ed_rows = ed_rows or []
+        self.ed_missing = ed_missing
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if "hospital_ed_time" in sql:
+            if self.ed_missing:
+                raise asyncpg.exceptions.UndefinedTableError("hospital_ed_time")
+            return self.ed_rows
+        return self.rows
+
+
+def _hospital(rid: str, name: str):
+    return {
+        **_cell(1, resource_id=rid, name=name, state_code="AL"),
+        "kind": "hospital",
+        "source": "hifld",
+    }
+
+
+def test_a_hospital_with_a_cms_figure_shows_it_and_one_without_stays_null(monkeypatch):
+    import datetime as dt
+
+    conn = _TwoStatements(
+        [
+            _hospital("hifld:1", "DCH Regional Medical Center"),
+            _hospital("hifld:2", "Small Rural Hospital"),
+        ],
+        ed_rows=[
+            {
+                "care_location_id": "hifld:1",
+                "minutes": 162,
+                "period_start": dt.date(2025, 1, 1),
+                "period_end": dt.date(2025, 12, 31),
+                "source_url": "https://data.cms.gov/provider-data/dataset/yv7e-xc69",
+            }
+        ],
+    )
+    d = _get(
+        monkeypatch, conn, "/api/health/center-clusters", {**BBOX, "kinds": "hospital"}
+    ).json()
+    one, two = d["points"]
+    assert one["ed_median_minutes"] == 162
+    assert (
+        one["ed_period_start"] == "2025-01-01" and one["ed_period_end"] == "2025-12-31"
+    )
+    assert (
+        two["ed_median_minutes"] is None and two["ed_period_end"] is None
+    )  # never zero
+    assert "CMS" in d["ed_attribution"] and d["ed_source_url"].startswith(
+        "https://data.cms.gov"
+    )
+    _ed_sql, ed_params = conn.calls[1]
+    assert ed_params == (["hifld:1", "hifld:2"], "OP_18b")
+
+
+def test_health_centers_only_never_ask_for_er_times(monkeypatch):
+    conn = _TwoStatements([_cell(1, resource_id="hrsa:1", name="Clinic")])
+    d = _get(monkeypatch, conn, "/api/health/center-clusters", BBOX).json()
+    assert len(conn.calls) == 1
+    assert d["ed_attribution"] is None and d["points"][0]["ed_median_minutes"] is None
+
+
+def test_er_times_not_published_still_draws_the_hospitals(monkeypatch):
+    conn = _TwoStatements([_hospital("hifld:1", "DCH")], ed_missing=True)
+    r = _get(
+        monkeypatch, conn, "/api/health/center-clusters", {**BBOX, "kinds": "hospital"}
+    )
+    assert r.status_code == 200
+    d = r.json()
+    assert d["available"] is True and d["points"][0]["ed_median_minutes"] is None
+    assert d["ed_attribution"] is None

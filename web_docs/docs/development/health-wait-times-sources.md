@@ -73,9 +73,25 @@ hospital (CMS certification number, `facility_id`) x `measure_id` x `end_date` (
   to it. The match rate is reported after the first build.
 - Contract: `dbt_project/contracts/hospital_ed_time.odcs.yaml`.
 
-Still to do: the first load (owner's machine), the match rate after the first build, the Care
-Locations card line with the period and the 911 note, and the API fields `ed_median_minutes`, `ed_period_start`,
-`ed_period_end`.
+#### Loaded and matched (2026-12-18, local warehouse)
+
+The first load is in: 9,310 bronze rows. `hospital_ed_time` holds 4,077 OP_18b rows and 3,023 OP_18c rows, one period
+(2025-01-01 to 2025-12-31). 3,288 of the OP_18b rows (81%) match a `care_location` hospital point, one row per point.
+
+#### The API (#3136, third slice)
+
+`GET /api/health/center-clusters` (`api/routes/health_center_points.py`, see
+[Care locations layer](./health-care-layer.md)) puts OP_18b on hospital points:
+
+- Each hospital point gains `ed_median_minutes`, `ed_period_start` and `ed_period_end` (ISO dates), from its latest
+  OP_18b row. A hospital with no matched row keeps nulls, never 0. Health centers and clusters never carry them.
+- The response gains `ed_attribution` ("CMS Care Compare, Timely and Effective Care (OP-18b)") and `ed_source_url` (the
+  file the row came from), set only when at least one point carries a figure.
+- The times are a second, small query over the visible hospital points. If `hospital_ed_time` isn't published on a
+  server, the hospitals still draw, without times.
+
+Still to do: the Care Locations card line ("Typical ER visit: N minutes (median, <period>)") with CMS credited, the ⓘ
+and the 911 note, which waits on the Care Locations UI (#3128).
 
 ---
 

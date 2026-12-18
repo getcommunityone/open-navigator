@@ -13026,6 +13026,10 @@ export interface components {
              * @default []
              */
             clusters: components["schemas"]["HealthCluster"][];
+            /** Ed Attribution */
+            ed_attribution?: string | null;
+            /** Ed Source Url */
+            ed_source_url?: string | null;
             /**
              * Kinds
              * @default [
@@ -13067,6 +13071,12 @@ export interface components {
             address?: string | null;
             /** City */
             city?: string | null;
+            /** Ed Median Minutes */
+            ed_median_minutes?: number | null;
+            /** Ed Period End */
+            ed_period_end?: string | null;
+            /** Ed Period Start */
+            ed_period_start?: string | null;
             /**
              * Kind
              * @default health_center

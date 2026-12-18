@@ -76,6 +76,11 @@ class HealthCenterPoint(BaseModel):
     website_url: str | None = None
     lat: float
     lon: float
+    # Hospitals only (#3136): CMS Care Compare OP-18b, the median minutes patients spent in the emergency department
+    # before going home, over a past period. Never live; null when CMS reports no figure for the hospital.
+    ed_median_minutes: int | None = None
+    ed_period_start: str | None = None
+    ed_period_end: str | None = None
 
 
 class KindSource(BaseModel):
@@ -93,6 +98,9 @@ class HealthCenterClusters(BaseModel):
     attribution: str = ATTRIBUTION
     source_url: str = SOURCE_URL
     sources: list[KindSource] = []
+    # Set only when at least one point carries an ER time (#3136).
+    ed_attribution: str | None = None
+    ed_source_url: str | None = None
     clusters: list[HealthCluster] = []
     points: list[HealthCenterPoint] = []
 
@@ -141,6 +149,49 @@ _LEGACY_CLUSTERS_SQL = """
     ORDER BY n DESC
     LIMIT 5000
 """
+
+
+ED_MEASURE = "OP_18b"
+ED_ATTRIBUTION = "CMS Care Compare, Timely and Effective Care (OP-18b)"
+# The latest period per hospital point. $1 care_location ids, $2 measure.
+_ED_TIME_SQL = """
+    SELECT DISTINCT ON (care_location_id)
+           care_location_id, minutes, period_start, period_end, source_url
+    FROM hospital_ed_time
+    WHERE care_location_id = ANY($1::text[]) AND measure_id = $2 AND minutes IS NOT NULL
+    ORDER BY care_location_id, period_end DESC
+"""
+
+
+def attach_ed_times(out: HealthCenterClusters, rows) -> None:
+    """Put each hospital's ER time on its point; a hospital with no row keeps nulls, never zero."""
+    by_id = {r["care_location_id"]: r for r in rows}
+    for p in out.points:
+        r = by_id.get(p.resource_id) if p.kind == "hospital" else None
+        if r is None:
+            continue
+        p.ed_median_minutes = int(r["minutes"])
+        p.ed_period_start = r["period_start"].isoformat() if r["period_start"] else None
+        p.ed_period_end = r["period_end"].isoformat() if r["period_end"] else None
+        if out.ed_attribution is None:
+            out.ed_attribution = ED_ATTRIBUTION
+            out.ed_source_url = r["source_url"]
+
+
+async def _fetch_ed_times(pool, out: HealthCenterClusters) -> None:
+    ids = [p.resource_id for p in out.points if p.kind == "hospital"]
+    if not ids:
+        return
+    try:
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(_ED_TIME_SQL, ids, ED_MEASURE)
+    except (
+        asyncpg.exceptions.UndefinedTableError,
+        asyncpg.exceptions.UndefinedColumnError,
+    ) as exc:
+        logger.warning("hospital ER times not published yet ({})", exc)
+        return
+    attach_ed_times(out, rows)
 
 
 def parse_kinds(raw: str | None) -> tuple[str, ...]:
@@ -272,6 +323,14 @@ async def health_center_clusters(
                 detail="Health center locations are unavailable right now.",
             ) from exc
         out = build_clusters(rows, state_code, zoom, asked)
+        try:
+            await _fetch_ed_times(pool, out)
+        except (
+            asyncpg.PostgresError,
+            OSError,
+        ) as exc:  # the map still draws without ER times
+            logger.warning("hospital ER times failed: {}", exc)
+            span.record_exception(exc)
         span.set_attribute("health.features", len(out.clusters) + len(out.points))
         if len(_cache) >= _CACHE_MAX:
             _cache.clear()
