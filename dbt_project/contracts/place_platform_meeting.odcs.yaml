@@ -141,7 +141,7 @@ schema:
     name: platform_label
     logicalType: string
     physicalType: text
-    description: The platform's name for a reader, for example 'CivicPlus Agenda Center'.
+    description: The platform's name for a reader, for example 'CivicPlus Agenda Center'; 'own website' for agendas read from the government's own site.
     required: true
     quality:
     - type: library

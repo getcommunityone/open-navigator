@@ -21,6 +21,7 @@ export function isPlatformMeeting(m: MeetingCard): boolean {
 
 /** Where a platform meeting's records are, in plain words: "Posted on the government's Legistar page". */
 export function platformSourceNote(m: MeetingCard): string | undefined {
+  if (m.platform === 'own_website') return "Posted on the government's own website"
   return m.platform_label ? `Posted on the government's ${m.platform_label} page` : undefined
 }
 

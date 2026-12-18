@@ -16,8 +16,9 @@ INCLUSION:
     (Vimeo) also posts festivals and sports. Rows with an agenda or minutes are meetings by their nature.
 
 DEDUPLICATION (precision first: a distinct meeting is never dropped for a guess):
-  1. Within the platforms: rows for the same place, date and body name (body_name, else title; letters and digits
-     only, case folded) are one meeting, for example a Granicus event and its clip. The row with the most records wins
+  1. Within the platforms: rows for the same place, date and body name (body_name, else title, keyed by
+     platform_meeting_body_key: letters and digits only, case folded, without dates, times or a Granicus field prefix)
+     are one meeting, for example a Granicus event and its clip, or a Granicus and a Legistar listing. The row with the most records wins
      (video, then minutes, then agenda), then the lowest platform_meeting_id. A row with neither a body name nor a
      title (CivicPlus Agenda Center lists files by category) is its own meeting.
   2. Against the meetings the list already holds for the place (transcribed: place_transcribed_meeting; analyzed:
@@ -122,7 +123,7 @@ typed as (
         end as body_type,
         -- Same place, date and body name = one meeting (step 1); a row with no name is its own key.
         coalesce(
-            nullif(lower(regexp_replace(coalesce(w.body_name, w.title), '[^a-zA-Z0-9]+', '', 'g')), ''),
+            nullif({{ platform_meeting_body_key('coalesce(w.body_name, w.title)') }}, ''),
             'id:' || w.platform_meeting_id
         ) as body_key
     from with_records as w
@@ -255,6 +256,8 @@ select
         when 'municode_meetings' then 'Municode Meetings'
         when 'civicweb' then 'CivicWeb'
         when 'escribe' then 'eScribe'
+        when 'powerdms' then 'PowerDMS'
+        when 'own_website' then 'own website'
         else initcap(replace(p.platform, '_', ' '))
     end)::text                                                              as platform_label,
     coalesce(p.detail_url, p.agenda_url, p.minutes_url, p.video_url)::text as source_url,

@@ -44,6 +44,10 @@ describe('platform meeting cards (#4605)', () => {
     expect(meetingHref(platform)).toBe('https://example.legistar.com/MeetingDetail.aspx?ID=1')
     expect(meetingToCard(platform).url).toBe('https://example.legistar.com/MeetingDetail.aspx?ID=1')
   })
+  it("names the government's own website plainly", () => {
+    const c = meetingToCard({ ...platform, platform: 'own_website', platform_label: 'own website' } as unknown as MeetingCard)
+    expect(c.description).toBe("Posted on the government's own website")
+  })
   it('uses the record label as the headline when the platform gives no title', () => {
     const c = meetingToCard({ ...platform, title: null, record_label: 'Agenda' } as unknown as MeetingCard)
     expect(c.headline).toBe('Agenda')

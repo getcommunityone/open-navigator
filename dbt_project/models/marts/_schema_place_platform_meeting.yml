@@ -102,7 +102,7 @@ models:
         data_tests:
           - not_null
       - name: platform_label
-        description: "The platform's name for a reader, for example 'CivicPlus Agenda Center'."
+        description: "The platform's name for a reader, for example 'CivicPlus Agenda Center'; 'own website' for agendas read from the government's own site."
         data_type: text
         constraints:
           - type: not_null

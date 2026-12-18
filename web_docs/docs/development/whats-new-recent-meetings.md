@@ -67,8 +67,10 @@ unchanged.
 
 Precision first: a distinct meeting is never dropped on a guess.
 
-1. **Within the platforms**: rows for the same place, date and body name (letters and digits only) are one meeting, for
-   example a Granicus event and its clip. The row with the most records wins. A CivicPlus Agenda Center file has no body
+1. **Within the platforms**: rows for the same place, date and body name are one meeting, for example a Granicus event
+   and its clip, or "Board Workshop on 2026-12-04 9:00 AM" on Granicus and "Board Workshop" on Legistar. The key
+   (`platform_meeting_body_key`) keeps letters and digits only and drops dates, times, "on", "at" and a Granicus field
+   prefix ("Name, "). The row with the most records wins. A CivicPlus Agenda Center file has no body
    name or title, so each one is its own meeting.
 2. **Against the meetings the list already holds** (transcribed or analyzed, same place and date): a platform meeting is
    the same meeting when both body types are known and equal (`meeting_body_type_pattern`, the classifier
@@ -86,4 +88,6 @@ Precision first: a distinct meeting is never dropped on a guess.
 - **Build-time window**: both tables cut at today when dbt builds them, and the API re-checks today on every request. A
   meeting transcribed or analyzed after the build may show once as a platform card until the next build.
 - **A missing table** (a serving database that has not published them yet) serves the list without both legs.
-- `gold.platform_meeting` is rebuilt by hand until #4589, so the platform leg grows when it is rebuilt.
+- **The platform leg follows `gold.platform_meeting`**, which is rebuilt by hand until #4589. Its rebuild on 2026-12-18
+  (418,993 meetings, up from 37,889) took the leg from 18,923 to about 335,000 rows, so rebuild `place_platform_meeting`
+  after `platform_meeting`.
