@@ -125,10 +125,20 @@ export default function WhoGovernsPage() {
         <p className="mt-1 text-gray-700">Find out whether your city, your town or your county makes the local decisions where you live.</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-3">
+        <button
+          type="button"
+          onClick={() => void answerMyLocation()}
+          disabled={loading}
+          aria-describedby="who-governs-privacy"
+          className={`${buttonStyle} inline-flex items-center gap-2 bg-[#0f766e] text-white hover:bg-[#115e59] disabled:bg-gray-600`}
+        >
+          <MapPinIcon className="h-5 w-5" aria-hidden="true" />
+          {loading ? 'Looking up…' : 'Use my location'}
+        </button>
         <label htmlFor="who-governs-zip" className="block font-medium text-gray-900">
-          ZIP code
+          Or enter your ZIP code
         </label>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex gap-3">
           <input
             id="who-governs-zip"
             type="text"
@@ -137,26 +147,26 @@ export default function WhoGovernsPage() {
             value={zip}
             onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
             aria-describedby="who-governs-privacy"
-            className="min-h-[44px] w-full rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900 sm:w-48"
+            className="min-h-[44px] w-32 rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900"
           />
-          <button type="submit" disabled={!ready} className={`${buttonStyle} bg-[#0f766e] text-white hover:bg-[#115e59] disabled:bg-gray-600`}>
-            {loading ? 'Looking up…' : 'Look up'}
+          <button
+            type="submit"
+            disabled={!ready}
+            className={`${buttonStyle} border-2 border-teal-800 bg-white text-teal-800 hover:bg-teal-50 disabled:border-gray-400 disabled:text-gray-600`}
+          >
+            Look up
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void answerMyLocation()}
-          disabled={loading}
-          aria-describedby="who-governs-privacy"
-          className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-teal-800 underline underline-offset-4 disabled:text-gray-600"
-        >
-          <MapPinIcon className="h-5 w-5" aria-hidden="true" />
-          Use my location instead
-        </button>
         <p id="who-governs-privacy" className="text-sm text-gray-700" data-testid="location-privacy">
           No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it.
         </p>
       </form>
+      <p className="text-sm text-gray-700">
+        Looking for food, shelter or health care nearby?{' '}
+        <Link to="/near-home" className="font-semibold text-teal-800 underline">
+          What’s near my home
+        </Link>
+      </p>
       {state.kind === 'done' && <WhoGovernsResult data={state.data} />}
       {state.kind === 'zip' && <ZipResult lookup={state.lookup} picked={state.picked} onPick={(id) => setState({ ...state, picked: id })} />}
       {state.kind === 'error' && (

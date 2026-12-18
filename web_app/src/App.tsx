@@ -82,6 +82,11 @@ const TownPublicSafety = lazy(() => import('./pages/town/TownPublicSafety')) // 
 const TownNews = lazy(() => import('./pages/town/TownNews')) // #4219
 const TownEvents = lazy(() => import('./pages/town/TownEvents')) // #4223
 const YourTown = lazy(() => import('./pages/town/YourTown'))
+/** What `/money-and-talk` says while it waits for a town: what the town's Government tab shows (#4565). */
+const MONEY_AND_TALK_ASK = {
+  title: 'Money and talk',
+  line: "Pick your town to see each subject's share of its spending next to its share of the decisions made in its meetings.",
+}
 // How it works (#4239): the guides, each at its own address.
 const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
 const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
@@ -328,7 +333,7 @@ function App() {
           }
         />
         {/* #4226: Money and Talk is on each town's Government tab now; old links open it there. */}
-        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" /></LazyRouteBoundary>} />
+        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" ask={MONEY_AND_TALK_ASK} /></LazyRouteBoundary>} />
         <Route path="census-map/county/:vintage/:metric" element={<CensusCountyAliasRedirect />} />
         <Route path="census-map/*" element={<LegacyCensusMapRedirect />} />
         <Route path="data-explorer" element={<DataExplorerLayout />}>

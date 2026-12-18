@@ -32,6 +32,8 @@ describe('NearHomePage', () => {
     const out = html(<NearHomePage />)
     expect(out).toContain('Use my location')
     expect(out).toContain('for="near-home-zip"')
+    expect(out).toContain('Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code.')
+    expect(out).toContain('href="/who-governs"')
     expect(out).toContain('aria-describedby="near-home-privacy"')
     expect(out).toContain('U.S. Census Bureau')
     expect(out).toContain('We don’t store it.')

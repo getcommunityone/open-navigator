@@ -105,13 +105,12 @@ const phaseLearnCards: ExploreCard[] = [
     liveStat: { key: 'events', noun: 'meetings' },
   },
   {
-    title: 'Budget Analysis',
-    description:
-      'Follow the money — compare budgets to meeting rhetoric so you know what is funded versus what is only talked about.',
+    title: 'Money and talk',
+    description: "Each subject's share of your town's spending, next to its share of the decisions in its meetings.",
     icon: ChartBarIcon,
     path: '/money-and-talk',
     color: '#52796F',
-    stats: 'Rhetoric vs. reality',
+    stats: 'Shares, from public records',
   },
   {
     title: 'Policy Map',
@@ -237,12 +236,12 @@ const trackDecisionsCards: ExploreCard[] = [
     stats: 'Real-time',
   },
   {
-    title: 'Budget Watch',
-    description: 'Flag when line items shift year over year so rhetoric can be checked against appropriations.',
+    title: 'Money and talk',
+    description: "Each subject's share of your town's spending, next to its share of the decisions in its meetings.",
     icon: ChartBarIcon,
     path: '/money-and-talk',
     color: '#52796F',
-    stats: 'Analysis',
+    stats: 'Your town',
   },
   {
     title: 'Upcoming Meetings',
