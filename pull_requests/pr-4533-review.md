@@ -4,53 +4,33 @@ branch: feat/4231-openpublica-nightly-build
 title: "feat(dbt): build the served Open Publica tables right after each nightly pull (#4231)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: f6642f4a39cf4d569c45ff57a8121e47ee4b8cad
 verdict: approve
 ---
 
-# PR Review: feat(dbt): build the served Open Publica tables right after each nightly pull (#4231)
+# PR Review: Open Publica nightly build (#4231)
 
 ## Summary
 
-Automated review (#648) for PR #4533 on `feat/4231-openpublica-nightly-build`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a selector and a second user unit, started on the pull's success, that builds the 22 served Open Publica models
+through the dbt lock. The build was timed once on the local warehouse: 15 minutes 41 seconds.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/selectors.yml`
-- `packages/ingestion/systemd/openpublica-build.service`
-- `packages/ingestion/systemd/openpublica-nightly.service`
-- `packages/ingestion/tests/test_openpublica_nightly_build_units.py`
-- `web_docs/docs/data-sources/openpublica.md`
+- `dbt ls --selector openpublica_nightly` lists the same 22 models as the timed run; none is tagged
+  `protected_after_drop`.
+- The unit-file test passes (3 tests); ruff is clean.
+- `dbt_guard` returns 75 (EX_TEMPFAIL) when it gives up on the lock; the unit counts that as success, so a busy night
+  is a skip, not a failure, and a real dbt error still fails the unit.
+- `OnSuccess=` needs systemd 249 or later; this machine runs 255.
 
-## CI Status
+## Rules
 
-See the PR checks on `f6642f4a39cf`.
+- Data: only named, unprotected models; no `+` selection (no-dbt-plus rule). No table is dropped by hand.
+- Docs updated in the same PR (`web_docs/docs/data-sources/openpublica.md`).
+- No paid compute, no publishing outside the repo.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- Search and keyword topics still miss new transcripts until a full build; tracked as #4523, named in the docs.
