@@ -1,6 +1,8 @@
 # The nightly Open Publica pull (#4206). How to install, check and stop it: web_docs/docs/data-sources/openpublica.md
+# On success, openpublica-nightly-dbt.service rebuilds the named serving models (#4231).
 [Unit]
 Description=Open Publica nightly pull: new meetings and transcripts
+OnSuccess=openpublica-nightly-dbt.service
 
 [Service]
 Type=oneshot
