@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import os
 import re
-import threading
 from collections.abc import Mapping
 
 from loguru import logger
@@ -77,9 +76,10 @@ def env_secret_values(env: Mapping[str, str] | None = None) -> list[str]:
 
 # The last process environment seen and its secret values (#4513). Building the list reads every variable through a
 # regex; done for every log line it made the batch-jobs status call take 18 to 48 s. A copy of the environment is
-# about a hundredth of that, and comparing it says whether anything was added, removed or changed since.
-_env_cache: tuple[dict[bytes, bytes] | dict[str, str], list[str]] | None = None
-_env_cache_lock = threading.Lock()
+# about a hundredth of that, and comparing it says whether anything was added, removed or changed since. The list is
+# built from that same copy, so the two always agree, and a plain assignment stores them together (no lock: a lock held
+# across a fork would hang the child).
+_env_cache: tuple[dict, list[str]] | None = None
 
 
 def _process_env_secret_values() -> list[str]:
@@ -90,9 +90,8 @@ def _process_env_secret_values() -> list[str]:
     cached = _env_cache
     if cached is not None and cached[0] == snapshot:
         return cached[1]
-    values = env_secret_values()
-    with _env_cache_lock:
-        _env_cache = (snapshot, values)
+    values = env_secret_values({os.fsdecode(k): os.fsdecode(v) for k, v in snapshot.items()})
+    _env_cache = (snapshot, values)
     return values
 
 
