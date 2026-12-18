@@ -71,9 +71,12 @@ _DB_TRACERS = (
 
 
 def pytest_runtest_setup(item):
-    """Each test starts with database tracing off (#4176). Importing ``api.main`` turns it on for the rest of the run,
-    and the tracing hook then crashed Python in unrelated tests by using an OpenTelemetry context that had already been
-    freed. The tests that check tracing turn it on themselves (tests/test_telemetry_db.py)."""
+    """Each test starts with database tracing off (#4176). Importing ``api.main`` with
+    ``OTEL_INSTRUMENT_DATABASES=1`` (or calling ``instrument_databases``) can leave drivers
+    instrumented for the rest of the run, and the tracing hook then crashed Python in unrelated
+    tests by using an OpenTelemetry context that had already been freed. Production defaults
+    those drivers off (#4357). The tests that check tracing turn it on themselves
+    (tests/test_telemetry_db.py)."""
     for module_name, class_name in _DB_TRACERS:
         module = sys.modules.get(module_name)
         if module is None:
