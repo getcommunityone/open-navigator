@@ -1,9 +1,10 @@
 // The home Data stories hero's numbered points (#1122): titles fixed, every figure from the API (CLAUDE.md, No Fabricated
-// Data). A point whose figure is missing or 0 is left out; nothing stands in for it.
+// Data). A point whose figure is missing or 0 is left out; nothing stands in for it. Titles name where something
+// happened in the meetings read, never what a place wants (#4419).
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
 import { handCountSentence } from './clauses'
 import { speakerStateCount } from './dataStory'
-import type { Who } from './storyCaption'
+import { LEAN_MIN_MEETINGS, type Who } from './storyCaption'
 
 /** National totals of Jev's meeting readings (`positions.lean_totals`); AI readings of transcripts, not counted speakers. */
 export interface HeroLeanTotals {
@@ -35,6 +36,11 @@ export interface HeroPoint {
 }
 
 const num = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
+/** A place's own figure counts only from LEAN_MIN_MEETINGS meetings (#4419); below it the point uses the national line. */
+const own = (v: number | null | undefined): number => {
+  const n = num(v)
+  return n >= LEAN_MIN_MEETINGS ? n : 0
+}
 
 /** "1 meeting", "1,234 meetings". */
 export function plural(n: number, one: string, many = `${one}s`): string {
@@ -71,8 +77,14 @@ export interface HeroPointsOptions {
 const handCount = (s: HeroSpeakerTotals | null | undefined, where: string): string | null =>
   handCountSentence({ for: s?.speakers_for, against: s?.speakers_against, question: s?.speakers_question, neutral: s?.speakers_neutral }, where)
 
-/** Who "mostly opposed" in point 1, named for the group whose counts are printed (#2103). */
-const OPPOSERS: Record<Who, string> = { public: 'the public', all: 'the public or officials', council: 'voting officials' }
+/** Who opposed in point 1, named for the group whose counts are printed (#2103). */
+const OPPOSERS: Record<Who, string> = { public: 'the public spoke against', all: 'the public or officials spoke against', council: 'voting officials voted against' }
+/** Point 1's title, for the group whose counts are printed (#4419: it says where they spoke, never what a place wants). */
+const AGAINST_TITLE: Record<Who, string> = {
+  public: 'Where residents spoke against data centers',
+  all: 'Where residents or officials spoke against data centers',
+  council: 'Where officials voted against data centers',
+}
 
 export function heroPoints(
   lean: HeroLeanTotals | null | undefined,
@@ -87,30 +99,30 @@ export function heroPoints(
   const stoppedNote = opts.stoppedSource ? ` (${opts.stoppedSource})` : ''
 
   // 1. Short, so it doesn't repeat the basis line under the title word for word (#1134).
-  const pAgainst = num(place?.lean?.public_against_meetings)
+  const pAgainst = own(place?.lean?.public_against_meetings)
   const against = num(lean?.public_against_meetings)
   const states = num(lean?.public_against_states)
   const pHand = place ? handCount(place.speakers, inPlace) : null
   const nHand = handCount(speakers, num(opts.speakerStates) > 0 ? ` in ${plural(num(opts.speakerStates), 'state')}` : '')
   let line1: string | null = null
   let line1Nat = false
-  if (pAgainst > 0) line1 = `${plural(pAgainst, 'meeting')}${inPlace} where ${opposers} mostly opposed data centers.`
+  if (pAgainst > 0) line1 = `${plural(pAgainst, 'meeting')}${inPlace} where ${opposers} data centers.`
   else if (pHand) line1 = pHand
   else if (against > 0) {
-    line1 = nat(`${plural(against, 'meeting')}${states > 0 ? ` across ${plural(states, 'state')}` : ''} where ${opposers} mostly opposed data centers.`)
+    line1 = nat(`${plural(against, 'meeting')}${states > 0 ? ` across ${plural(states, 'state')}` : ''} where ${opposers} data centers.`)
     line1Nat = Boolean(place)
   } else if (nHand) {
     line1 = nat(nHand)
     line1Nat = Boolean(place)
   }
-  if (line1) out.push({ icon: 'quote', title: 'Communities are saying no.', line: line1, national: line1Nat || undefined })
+  if (line1) out.push({ icon: 'quote', title: AGAINST_TITLE[opts.who ?? 'public'], line: line1, national: line1Nat || undefined })
 
-  const pStopped = num(place?.lean?.stopped_meetings)
+  const pStopped = own(place?.lean?.stopped_meetings)
   const stopped = num(lean?.stopped_meetings)
   if (pStopped > 0 || stopped > 0) {
     out.push({
       icon: 'stop',
-      title: 'Projects are being stopped.',
+      title: 'Where a data center was tabled, denied or paused',
       line:
         pStopped > 0
           ? `${plural(pStopped, 'meeting')}${inPlace} tabled, denied or paused a data center${stoppedNote}.`
@@ -119,12 +131,12 @@ export function heroPoints(
     })
   }
 
-  const pDisagree = num(place?.lean?.disagreement_meetings)
+  const pDisagree = own(place?.lean?.disagreement_meetings)
   const disagree = num(lean?.disagreement_meetings)
   if (pDisagree > 0 || disagree > 0) {
     out.push({
       icon: 'scale',
-      title: "Officials don't always listen.",
+      title: 'Where officials and speakers differed',
       line:
         pDisagree > 0
           ? `Officials sided against the public in ${plural(pDisagree, 'meeting')}${inPlace}.`

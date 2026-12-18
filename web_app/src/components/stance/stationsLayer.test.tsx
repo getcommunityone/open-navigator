@@ -14,7 +14,7 @@ vi.mock('../../api/publicSafetyStations', () => ({ fetchStationClusters: vi.fn()
 
 const point: StationPoint = { public_safety_station_id: 'usgs:1', name: 'Station <b>4', address: '12 Main St', city: 'Tuscaloosa', state_code: 'AL', zip: '35401', source_updated_on: '2024-03-05', lat: 33.2, lon: -87.5 }
 
-const mapProps = (slug: string) => buildTopicMapProps({ slug, subject: slug, mapState: null, highlight: null, scopeCity: null, byState: [], quotes: [], cardSlot: null, href: () => '/', strongVerbNote: null } as unknown as TopicMapInput)
+const mapProps = (slug: string) => buildTopicMapProps({ slug, subject: slug, mapState: null, highlight: null, scopeCity: null, byState: [], quotes: [], cardSlot: null, href: () => '/' } as unknown as TopicMapInput)
 
 describe('Stations layer (#4220)', () => {
   it('belongs to the Fire and EMS and Police staffing topics, each with its own kind', () => {

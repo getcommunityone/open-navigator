@@ -13,7 +13,7 @@ import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -423,7 +423,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   cardSlot,
                   kpiSlot,
                   href: (code) => storyHref('data-centers', code, 'screen=overview'),
-                  strongVerbNote: strongVerbNote('data-centers'),
                   reads,
                   positions,
                   insightExtras: { years: dcYears, ...dcHeatConcern },

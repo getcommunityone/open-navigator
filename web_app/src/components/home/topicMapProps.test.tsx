@@ -12,7 +12,6 @@ const base = (over: Partial<TopicMapInput> = {}): TopicMapInput => ({
   quotes: new Map(),
   cardSlot: null,
   href: (c) => `/stories/jobs-and-workforce?state=${c}&screen=overview`,
-  strongVerbNote: null,
   ...over,
 })
 const reading = {

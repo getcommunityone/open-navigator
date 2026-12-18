@@ -12,7 +12,7 @@ import { DEFAULT_SIDE } from './readingKey'
 import { topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
-import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -157,7 +157,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           subhead={
             placeScope.resolved.heroLine ??
             placeScope.resolved.reason ??
-            (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
+            (caption.kind === 'wider_position' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
         <BasisLine pending={facts.isPending} text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} foldLead={!phone} />
@@ -197,7 +197,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               cardSlot,
               kpiSlot,
               href: (code) => storyHref(def.slug, code, 'screen=overview'),
-              strongVerbNote: strongVerbNote(def.slug),
               reads,
               positions,
               insightExtras: { years: natYears, ...natHeatConcern },
