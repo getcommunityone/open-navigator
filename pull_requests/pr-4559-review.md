@@ -5,7 +5,7 @@ title: "feat(events): list Ticketmaster shows at public venues only (#4556)"
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 6a4ee55d7c2f48e88b550096c5d57c7e045efeae
+head_sha: 4e3df2d6d27633fcc1bfe56a53312ef665fa481d
 verdict: approve
 ---
 
@@ -20,7 +20,6 @@ Automated review (#648) for PR #4559 on `feat/4556-ticketmaster-public-venues`. 
 
 - `api/routes/local_events.py`
 - `dbt_project/contracts/local_event.odcs.yaml`
-- `dbt_project/macros/ticketmaster_name_key.sql`
 - `dbt_project/models/marts/_schema_local_event.yml`
 - `dbt_project/models/marts/_schema_ticketmaster.yml`
 - `dbt_project/models/marts/local_event.sql`
@@ -45,6 +44,8 @@ Automated review (#648) for PR #4559 on `feat/4556-ticketmaster-public-venues`. 
 - `web_app/src/components/place/LocalEventList.test.tsx`
 - `web_app/src/components/place/LocalEventList.tsx`
 - `web_app/src/lib/api.types.ts`
+- `web_app/src/pages/town/TownFrontPage.tsx`
+- `web_app/src/pages/town/town.test.tsx`
 - `web_app/src/utils/eventCalendar.ts`
 - `web_docs/docs/development/local-events.md`
 - `web_docs/docs/development/ticketmaster-events.md`
@@ -52,7 +53,7 @@ Automated review (#648) for PR #4559 on `feat/4556-ticketmaster-public-venues`. 
 
 ## CI Status
 
-See the PR checks on `6a4ee55d7c2f`.
+See the PR checks on `4e3df2d6d276`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
