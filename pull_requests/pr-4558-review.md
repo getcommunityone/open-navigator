@@ -4,9 +4,9 @@ branch: feat/4557-special-districts-discover
 title: "feat(discover): count and search special districts, after the other types (#4557)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
-head_sha: 318ca4e9f7b638dcc1a8a1b6385b886e2854d41f
-verdict: approve
+reviewer: github-actions, then Claude Code (agent review)
+head_sha: bfaf7a142
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(discover): count and search special districts, after the other types (#4557)
@@ -59,8 +59,19 @@ None from automated heuristics.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- A special district's channel and videos are kept in bronze but don't reach place pages until special districts join `jurisdictions` (#2880, open). The docs page says so. Not a defect here: the owner asked for counts and search order.
+- `discover_misses.py:210` B023 and `discover_progress.py` I001/S110 were already on main.
+
+## Agent review (Claude Code)
+
+Read the whole diff against `AGENTS.md`, `CLAUDE.md` and `.claude/review-rubric.md`.
+
+- **Found and fixed in this PR (bfaf7a142):** the search gate refused any hit whose title had "fire", "library" or "hospital" in it as "another body". A fire, library or hospital district's own channel would have been refused. Now, for a special district, only the title words outside its own name count. This is tested.
+- **Counts agree.** The badge (`pipeline_stage_report`) and its drilldown (`discover_misses`) read one list, `governments_sql`. The throwaway-database test checks that both give 5 types, and that the drilldown's total equals the badge's failed count.
+- **No destructive change.** The new bronze table is made with `CREATE TABLE IF NOT EXISTS` and gets rows only through Discover stamps. Nothing is dropped or rewritten. No served path changes, and the admin pages only show counts.
+- **Privacy and neutrality.** Special districts are public bodies. No personal data, and no wording that takes a side.
+- **Big job.** This adds about 39.3k places to the end of the Discover queue and starts no run. The PR body gives the sum: about 80 places an hour today, so about 25 days for the other types, then about 20 more for special districts.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
