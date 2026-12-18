@@ -259,6 +259,14 @@ def test_speaker_address_is_removed_even_beside_a_public_place():
         "At the public hearing, Mike Smith of 45 Elm Street spoke.",
         "rezoning 12 Main St from residential to commercial",
         "The meeting will be held at my house at 45 Elm Street.",
+        # Review of PR #4602: "at", "on" or no word after a speaker's name, and the next sentence's home words.
+        "In the council chambers tonight, Jane Doe at 12 Oak Avenue spoke against the rezoning.",
+        "Jane Doe at 12 Oak Avenue near the community center spoke.",
+        "At the community center meeting, Mike Smith 45 Elm Street spoke against it.",
+        "Speaking at the school board, John Smith at 45 Elm Street. My kids go to school here.",
+        "The store traffic is bad says John Smith at 45 Elm Street. We live there.",
+        # "Annex" alone is a surname, not a meeting place.
+        "John Annex, 45 Elm Street",
     ):
         out = redact_person_names(text)
         assert ADDRESS_MASK in out, out

@@ -1,8 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import IsThisYou, { SpeakerClaimRequestForm } from './IsThisYou'
 import { SideColumn, type Passage } from './SidesBlock'
 import { EMPTY_SPEAKER_CLAIM_FORM } from '../../lib/speakerClaim'
+
+// A signed-out reader on a site with every sign-in provider offered, so the "email before sign-in" order below is
+// really checked.
+vi.mock('../../hooks/useOfferedProviders', () => ({ useOfferedProviders: <T,>(list: readonly T[]) => [...list] }))
+vi.mock('../../contexts/AuthContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../contexts/AuthContext')>()),
+  useOptionalAuth: () => ({ isAuthenticated: false, login: () => {} }),
+}))
 
 // Test-only wording: nothing here is served by the app.
 const p = (extra: Partial<Passage> = {}): Passage => ({ quote: 'quote', jurisdictionName: 'Testville', ...extra })
@@ -39,7 +47,8 @@ describe('Is this you? (#1064)', () => {
     expect(href).toContain(`subject=${encodeURIComponent('Hide my name or remove a quote')}`)
     expect(decodeURIComponent(href.split('body=')[1]!)).toContain('Quote: pc-1')
     const signIn = html.indexOf('Sign in with')
-    if (signIn >= 0) expect(html.indexOf('is-this-you-email')).toBeLessThan(signIn)
+    expect(signIn).toBeGreaterThan(0)
+    expect(html.indexOf('is-this-you-email')).toBeLessThan(signIn)
   })
 
   it('the signed-in form offers every request and asks claim for the meeting, the gist and a name', () => {

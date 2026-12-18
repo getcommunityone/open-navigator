@@ -413,7 +413,7 @@ On every page, and the front door.
   - ✅ Phone menu *(added)*
   - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
-  - ✅ Find my town: a ZIP, or a city or county (#4306)
+  - ✅ Find your town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town
   - ✅ Three doors: Your Town, Data Stories, Search
   - ✅ Data stories

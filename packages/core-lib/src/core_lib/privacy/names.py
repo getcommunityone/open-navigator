@@ -185,13 +185,20 @@ _BUSINESS_WORDS = re.compile(
     r"bar|tavern|hotel|motel|bank|pharmacy|clinic|offices?|plaza|shopping|retail|commercial|industrial|warehouse|"
     r"data\s+center|gas\s+station|dealership|brewery|distillery|factory|plant|headquarters|car\s+wash|"
     r"liquor|tenant\s+space|city\s+hall|town\s+hall|courthouse|fire\s+station|police\s+station|library|"
-    r"school|hospital|church|post\s+office|"
-    # Meeting places named in a notice ("City Hall Council Chambers, 2201 University Blvd."). Place nouns only: an event
-    # phrase ("public hearing") would also keep "At the public hearing, Mike Smith of 45 Elm Street".
-    r"council\s+chambers?|municipal\s+(?:building|complex|center)|civic\s+center|community\s+center|"
-    r"government\s+(?:center|building|plaza)|administration\s+building|annex|auditorium|recreation\s+center|"
-    r"board\s+room|county\s+(?:building|commission\s+chambers?))\b",
+    r"school|hospital|church|post\s+office)\b",
     re.I,
+)
+# Meeting places named in a notice ("City Hall Council Chambers, 2201 University Blvd."). Place nouns only: an event
+# phrase ("public hearing") would also keep "At the public hearing, Mike Smith of 45 Elm Street". They count only in the
+# capitalised name just before an address (``_named_place_before``), never anywhere in the sentence, so "In the council
+# chambers tonight, Jane Doe at 12 Oak Avenue" still loses the address. "Annex" needs a second word: "John Annex" is a
+# surname.
+_MEETING_PLACE_WORDS = re.compile(
+    r"\b(?:council\s+chambers?|municipal\s+(?:building|complex|center)|civic\s+center|community\s+center|"
+    r"government\s+(?:center|building|plaza)|administration\s+building|annex\s+building|"
+    r"(?:county|city|courthouse|government)\s+annex|auditorium|recreation\s+center|board\s+room|"
+    r"county\s+(?:building|commission\s+chambers?))\b",
+    re.IGNORECASE,
 )
 _HOME_WORDS = re.compile(
     r"\b(?:i|i'm|i’m|me|my|mine|we|our|us|live|lives|living|reside|resides|residence|residential|resident|residents|"
@@ -206,15 +213,16 @@ _SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s+[A-Z])")
 def _business_address(plain: str, start: int, end: int, public_place: bool = False) -> bool:
     """True when the sentence around ``plain[start:end]`` names a business or public place and no home (#4420).
 
-    ``public_place``: the caller already knows the address is a public place (a meeting notice), so only the home-word
-    veto applies.
+    ``public_place``: the caller already knows the address is a public place (a meeting notice, or a named public place
+    just before it), so only the home-word veto applies.
     """
     before = [m.end() for m in _SENTENCE_END.finditer(plain, 0, start)]
     s = before[-1] if before else 0
-    # An address that ends a sentence ("... 100 Main Street. Residents are invited") swallows its period; the next
-    # sentence's words must not decide it.
+    # A known public place's address that ends a sentence ("... Municipal Building, 100 Main Street. Residents are
+    # invited") swallows its period; the next sentence's words must not decide it. Any other address keeps the next
+    # sentence, so "John Smith at 45 Elm Street. We live there." still loses it.
     rest = plain[end:].lstrip()
-    if plain[end - 1:end] == "." and (not rest or rest[0].isupper()):
+    if public_place and plain[end - 1:end] == "." and (not rest or rest[0].isupper()):
         e = end
     else:
         after = _SENTENCE_END.search(plain, end)
@@ -231,13 +239,30 @@ _CAP_RUN_END = re.compile(r"(?:\b[A-Z][A-Za-z'’\-]*\s+){0,4}\b[A-Z][A-Za-z'’
 _HELD_AT = re.compile(r"\b(?:is|are|will\s+be)\s+held\s+at\s+$", re.IGNORECASE)
 
 
-def _named_place_before(plain: str, pos: int) -> bool:
-    """True when the run of capitalised words ending just before ``pos`` names a business or public place."""
+def _cap_run_before(plain: str, pos: int) -> str | None:
+    """The run of capitalised words ending just before ``pos`` (a comma between is skipped), or None."""
     tail = plain[max(0, pos - 160):pos].rstrip()
     if tail.endswith(","):
         tail = tail[:-1].rstrip()
     m = _CAP_RUN_END.search(tail)
-    return bool(m and _BUSINESS_WORDS.search(m.group(0)))
+    return m.group(0) if m else None
+
+
+def _is_place_name(run: str) -> bool:
+    return bool(_BUSINESS_WORDS.search(run) or _MEETING_PLACE_WORDS.search(run))
+
+
+def _named_place_before(plain: str, pos: int) -> bool:
+    """True when the run of capitalised words ending just before ``pos`` names a business or public place."""
+    run = _cap_run_before(plain, pos)
+    return bool(run and _is_place_name(run))
+
+
+def _name_before(plain: str, pos: int) -> bool:
+    """True when capitalised words that name no business or public place end just before ``pos``: a speaker's name
+    ("Jane Doe at 12 Oak Avenue", "Mike Smith 45 Elm Street"), whose address never stays."""
+    run = _cap_run_before(plain, pos)
+    return bool(run and not _is_place_name(run))
 
 
 # The chair's sign-up sheet: "Mike Smith, 96 Maple Street".
@@ -383,17 +408,23 @@ class NameRedactor:
                 # "Mike Smith, 96 Maple Street" is a person's; "Main Street Grill, 45 Broad Street" is the business's.
                 # "Name of/from <address>" is how a speaker is introduced, so after "of" or "from" the address is kept
                 # only when the words just before name a business or public place ("Acme Paving LLC of 300 ...").
+                # After "at", "on" or no word at all, a speaker's name just before means a home ("Jane Doe at 12 Oak
+                # Avenue", "Mike Smith 45 Elm Street"), even when the sentence names a public place.
                 prep = m.group(1).strip().lower() if rx is _ADDR_PREP else ""
+                named_place = False
                 if rx is _ADDR_BARE or prep in ("at", "on"):
-                    maybe_business = True
+                    cue = m.start(1) if prep else m.start(2)
+                    named_place = _named_place_before(plain, cue)
+                    maybe_business = not _name_before(plain, cue)
                 elif rx is _ADDR_AFTER_NAME:
-                    maybe_business = _named_place_before(plain, m.start(2))
+                    maybe_business = named_place = _named_place_before(plain, m.start(2))
                 elif prep in ("of", "from"):
-                    maybe_business = _named_place_before(plain, m.start(1))
+                    maybe_business = named_place = _named_place_before(plain, m.start(1))
                 else:
                     maybe_business = False
                 notice = maybe_business and bool(_HELD_AT.search(plain[max(0, m.start(2) - 40):m.start(2)]))
-                if maybe_business and _business_address(plain, m.start(2), m.end(2), public_place=notice):
+                public_place = notice or named_place
+                if maybe_business and _business_address(plain, m.start(2), m.end(2), public_place=public_place):
                     continue
                 if not _overlaps(edits, m.start(2), m.end(2)):
                     edits.append((m.start(2), m.end(2), ADDRESS_MASK))
