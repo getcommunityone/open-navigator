@@ -1,3 +1,4 @@
+import { formatDay } from '../lib/governingBodies'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -1079,7 +1080,7 @@ export default function PolicyMap() {
                                   <div>
                                     <p className="text-sm font-medium text-gray-700 mb-1">First Action</p>
                                     <p className="text-sm text-gray-900">
-                                      {new Date(bill.first_action_date).toLocaleDateString()}
+                                      {formatDay(bill.first_action_date)}
                                     </p>
                                   </div>
                                 )}
@@ -1116,7 +1117,7 @@ export default function PolicyMap() {
                                         <div className="flex-1">
                                           <p className="text-sm font-medium text-gray-900">{version.version_note || 'Bill Text'}</p>
                                           {version.version_date && (
-                                            <p className="text-xs text-gray-500">{new Date(version.version_date).toLocaleDateString()}</p>
+                                            <p className="text-xs text-gray-500">{formatDay(version.version_date)}</p>
                                           )}
                                         </div>
                                         {version.document_url && (
