@@ -1,13 +1,14 @@
 """Discover's pace and ETA on the batch-jobs page (#4593), the way the transcripts row has one.
 
 A place counts as searched once its search finished (``channel_checked_at``, the stamp the progress bar's "not
-searched yet" count reads). The pace is how many places were searched in a recent window, and the ETA is the places
-not searched yet at that pace. The YouTube API allows only so many searches a day, so the window is a whole day:
+searched yet" count reads). The pace is how many places were searched in the last 24 hours, and the ETA is the places
+not searched yet at that pace. The YouTube API allows only so many searches a day, so the window is a whole day: one
+quota allowance, not the burst of the first hour after midnight.
 
-- **Searches still running today:** places searched in the last 24 hours. A day holds one quota allowance, so this
-  doesn't promise the burst of the first hour after midnight for the rest of the day.
-- **Today's searches used up:** today's count is the whole day's allowance, so the ETA is at today's rate and the
-  note says searches resume after midnight Pacific.
+The window stays the last 24 hours when today's searches are used up; only the note changes, to say searches resume
+after midnight Pacific. Today's count since midnight Pacific is not the day's allowance: a run still stamps places
+whose own website gives the channel after the quota runs out, and the 24-hour window always holds today's, so today's
+count can only understate the pace (2026-12-18 10:58 CST: 131 today against 216 in the last 24 hours).
 
 With no search in the window there is no ETA: the row shows "—" and says why, never a made-up time.
 
@@ -25,50 +26,30 @@ from typing import Any
 SEARCHES_RESUME_NOTE = "Today's YouTube searches are used up; searches resume after midnight Pacific."
 
 
-def discover_eta(
-    places_left: int,
-    searched_24h: int,
-    searched_today: int,
-    quota_out: bool,
-) -> dict[str, Any]:
+def discover_eta(places_left: int, searched_24h: int, quota_out: bool) -> dict[str, Any]:
     """``rate_per_hour``, ``eta_hours``, ``eta_basis`` and ``eta_note`` for one Discover row.
 
-    ``places_left`` is the row's ``not_searched``. ``eta_basis`` is ``today`` (quota used up), ``last_24h``,
-    ``done`` (nothing left) or empty (no pace to go on).
+    ``places_left`` is the row's ``not_searched``. ``eta_basis`` is ``last_24h``, ``done`` (nothing left) or empty
+    (no pace to go on). ``quota_out`` changes only the note, never the pace.
     """
     left = max(0, int(places_left or 0))
     day = max(0, int(searched_24h or 0))
-    today = max(0, int(searched_today or 0))
+    resume = (" " + SEARCHES_RESUME_NOTE) if quota_out else ""
     if left == 0:
         return {"rate_per_hour": None, "eta_hours": 0.0, "eta_basis": "done", "eta_note": "Every place is searched."}
-    if quota_out:
-        if today == 0:
-            return {
-                "rate_per_hour": 0.0,
-                "eta_hours": None,
-                "eta_basis": "",
-                "eta_note": "No place searched today, so no ETA. " + SEARCHES_RESUME_NOTE,
-            }
-        rate = today / 24.0
-        return {
-            "rate_per_hour": round(rate, 2),
-            "eta_hours": round(left / rate, 1),
-            "eta_basis": "today",
-            "eta_note": f"At today's rate ({today:,} places a day). " + SEARCHES_RESUME_NOTE,
-        }
     if day == 0:
         return {
             "rate_per_hour": 0.0,
             "eta_hours": None,
             "eta_basis": "",
-            "eta_note": "No place searched in the last 24 hours, so no ETA.",
+            "eta_note": "No place searched in the last 24 hours, so no ETA." + resume,
         }
     rate = day / 24.0
     return {
         "rate_per_hour": round(rate, 2),
         "eta_hours": round(left / rate, 1),
         "eta_basis": "last_24h",
-        "eta_note": f"At the last 24 hours' rate ({day:,} places).",
+        "eta_note": f"At the last 24 hours' rate ({day:,} places)." + resume,
     }
 
 
@@ -78,14 +59,11 @@ def apply_discover_eta(payload: dict[str, Any], quota_out: bool) -> dict[str, An
     for row in (report or {}).get("rows") or []:
         if not isinstance(row, dict) or row.get("stage") != "discover":
             continue
-        row.update(
-            discover_eta(
-                int(row.get("not_searched") or 0),
-                int(row.get("searched_24h") or 0),
-                int(row.get("searched_today") or 0),
-                quota_out,
-            )
-        )
+        eta = discover_eta(int(row.get("not_searched") or 0), int(row.get("searched_24h") or 0), quota_out)
+        # The run works one state at a time, so a state's ETA holds only if the run comes back to it.
+        if row.get("scope") not in (None, "", "ALL") and eta["eta_hours"]:
+            eta["eta_note"] += " Assumes the run comes back to this state."
+        row.update(eta)
     return payload
 
 

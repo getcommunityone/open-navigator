@@ -51,18 +51,21 @@ like the transcripts row, but counted in places, not files:
 - **The pace** is places whose search finished (`channel_checked_at`) in the last 24 hours (`searched_24h`). The
   YouTube API allows only so many searches a day, so the window is a whole day: one quota allowance, not the burst
   just after midnight.
-- **When today's searches are used up** (the row's note says so), today's count since midnight Pacific
-  (`searched_today`) is the whole day's allowance. The ETA is at today's rate, and its note says searches resume
-  after midnight Pacific.
+- **When today's searches are used up**, the pace stays the last 24 hours, and only the note changes: it says searches
+  resume after midnight Pacific. Today's count since midnight Pacific (`searched_today`) is not the day's allowance. A
+  run keeps stamping places whose own website gives the channel after the quota runs out, and the 24-hour window
+  always holds today's, so today's count can only understate the pace.
+- **A state's ETA** assumes the run comes back to that state, because the run works one state at a time; its note
+  says so.
 - **No pace, no ETA.** With no search in the window, the row shows "—" and says why. It never shows a made-up time.
-- **Long ETAs in plain words:** hours, then days, then "over a year".
+- **Long ETAs in plain words:** minutes and hours under 2 days, then whole days ("3 days"), then "over a year".
 - **Expanded row:** seconds per place and the last place finished, from the tail of the running
   `launch_discover_*.log` (the gap between "Discovering YouTube channels for ..." lines; pauses of an hour or more
   are left out). This counts every place the run works through, searched or skipped for quota, so it is the run's
   speed, while the ETA counts only finished searches.
 
-The API fills `searched_24h`, `searched_today`, `rate_per_hour`, `eta_hours`, `eta_basis` (`last_24h`, `today`,
-`done` or empty) and `eta_note` on each Discover row (`api/batch_jobs/discover_eta.py`), and `seconds_per_place`,
+The API fills `searched_24h`, `searched_today`, `rate_per_hour`, `eta_hours`, `eta_basis` (`last_24h`, `done` or
+empty) and `eta_note` on each Discover row (`api/batch_jobs/discover_eta.py`), and `seconds_per_place`,
 `last_place` and `last_place_at` on the running Discover step of `GET /api/batch-jobs/launch`. The page words them in
 `web_app/src/components/batch/discoverPaceLogic.ts`.
 
@@ -71,8 +74,10 @@ searches used up, a run still checks each place's website but stamps only `site_
 so the clock stopped until the next channel was loaded. It now reads `site_checked_at` too, and while Discover runs
 the column also follows its log, so it moves even when the page shows its saved copy.
 
-Local warehouse, 2026-12-18 10:20 CST, national: 84,415 places not searched yet, 215 searched in the last 24 hours, 126
-since midnight Pacific with the searches used up. At today's rate that is about 670 days: "over a year".
+Local warehouse, 2026-12-18 10:58 CST, national, with the day's searches used up at 08:03 CST: 84,415 places not
+searched yet, 216 searched in the last 24 hours (131 since midnight Pacific; stamps kept landing after the quota ran
+out, 7 in the 09:00 hour and 5 in the 10:00 hour). At the last 24 hours' rate that is about 9,379 hours, or 391 days:
+"over a year".
 
 ## Speaker-labelled transcripts
 

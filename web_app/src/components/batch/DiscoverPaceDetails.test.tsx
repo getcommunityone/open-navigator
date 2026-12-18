@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { DiscoverPaceDetails } from './DiscoverPaceDetails'
 import { discoverPaceLabel, fmtEtaLong } from './discoverPaceLogic'
 
+// Local warehouse, 2026-12-18 10:58 CST: 84,415 not searched, 216 searched in the last 24 hours, searches used up.
 const quotaOut = {
   not_searched: 84415,
-  rate_per_hour: 5.25,
-  eta_hours: 16079.0,
-  eta_basis: 'today',
+  rate_per_hour: 9.0,
+  eta_hours: 9379.4,
+  eta_basis: 'last_24h',
   eta_note:
-    "At today's rate (126 places a day). Today's YouTube searches are used up; searches resume after midnight Pacific.",
+    "At the last 24 hours' rate (216 places). Today's YouTube searches are used up; searches resume after midnight Pacific.",
 }
 
 describe('Discover row ETA (#4593)', () => {
@@ -23,7 +24,7 @@ describe('Discover row ETA (#4593)', () => {
     )
     expect(html).toContain('ETA <b class="text-slate-800">over a year</b> for 84,415 not searched yet')
     expect(html).toContain('searches resume after midnight Pacific')
-    expect(html).toContain('2m 11s</b>/place · 126 searched a day')
+    expect(html).toContain('2m 11s</b>/place · 216 searched a day')
     expect(html).toContain('Congress Elementary District (4479), AZ')
     expect(html).toContain('3m ago')
   })
@@ -42,9 +43,9 @@ describe('Discover row ETA (#4593)', () => {
   })
 
   it('words the row pace', () => {
-    expect(discoverPaceLabel(quotaOut)).toBe("126 searched a day · done in over a year at today's rate")
+    expect(discoverPaceLabel(quotaOut)).toBe('216 searched a day · done in over a year')
     expect(discoverPaceLabel({ not_searched: 480, rate_per_hour: 10, eta_hours: 48, eta_basis: 'last_24h' })).toBe(
-      '240 searched a day · done in 2.0d',
+      '240 searched a day · done in 2 days',
     )
     expect(discoverPaceLabel({ not_searched: 5, rate_per_hour: 0, eta_hours: null, eta_basis: '' })).toBe('no ETA')
     expect(discoverPaceLabel({ not_searched: 0, eta_hours: 0, eta_basis: 'done' })).toBeNull()
@@ -53,6 +54,7 @@ describe('Discover row ETA (#4593)', () => {
   it('says long ETAs plainly', () => {
     expect(fmtEtaLong(null)).toBe('—')
     expect(fmtEtaLong(5)).toBe('5h')
+    expect(fmtEtaLong(24 * 3)).toBe('3 days')
     expect(fmtEtaLong(24 * 40)).toBe('40 days')
     expect(fmtEtaLong(24 * 400)).toBe('over a year')
   })

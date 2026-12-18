@@ -149,8 +149,8 @@ class StageReportRow(BaseModel):
     searched_none: int = 0
     not_searched: int = 0
     # Discover only (#4593): places whose search finished in the last 24 hours and since midnight Pacific, and the
-    # ETA for ``not_searched`` built from them (api/batch_jobs/discover_eta.py). ``eta_hours`` is null when there is
-    # no pace to go on, and ``eta_note`` says why.
+    # ETA for ``not_searched`` at the last 24 hours' pace (api/batch_jobs/discover_eta.py). ``eta_hours`` is null
+    # when there is no pace to go on, and ``eta_note`` says why.
     searched_24h: int = 0
     searched_today: int = 0
     rate_per_hour: float | None = None
@@ -1092,7 +1092,9 @@ def _discover_quota_out_today() -> bool:
     """True when the newest Discover log says today's YouTube searches are used up (#4593).
 
     The log must have a line from today's quota day (since midnight Pacific): an old log saying the searches were used
-    up says nothing about today. Reads only the log tail.
+    up says nothing about today. Reads only the log tail. This checks that the log's newest line is from today's
+    quota day, not the quota-skip line itself: it relies on the scraper logging "YouTube API search resumes" on the
+    first search after the reset, which clears ``_discover_search_note``.
     """
     log = _latest_launch_log("discover")
     if log is None:

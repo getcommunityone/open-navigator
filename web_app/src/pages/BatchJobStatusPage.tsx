@@ -2455,7 +2455,7 @@ export default function BatchJobStatusPage() {
                           / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
                           {running && st.stage === 'discover' && r && discoverPaceLabel(r) ? (
                             <span
-                              className="ml-1 text-xs font-normal text-slate-500"
+                              className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
                               data-testid="stage-pace-discover"
                               title={r.eta_note || "This run's pace and estimated finish (expand the row for the details)"}
                             >

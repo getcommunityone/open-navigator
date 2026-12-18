@@ -13,46 +13,50 @@ from api.batch_jobs.discover_eta import apply_discover_eta, discover_eta, discov
 
 
 def test_normal_pace_uses_the_last_24_hours():
-    out = discover_eta(places_left=4800, searched_24h=240, searched_today=100, quota_out=False)
+    out = discover_eta(places_left=4800, searched_24h=240, quota_out=False)
     assert out["rate_per_hour"] == 10.0
     assert out["eta_hours"] == 480.0
     assert out["eta_basis"] == "last_24h"
     assert "240 places" in out["eta_note"]
+    assert "midnight Pacific" not in out["eta_note"]
 
 
 def test_zero_rate_gives_no_eta_and_says_why():
-    out = discover_eta(places_left=100, searched_24h=0, searched_today=0, quota_out=False)
+    out = discover_eta(places_left=100, searched_24h=0, quota_out=False)
     assert out["eta_hours"] is None
     assert out["eta_basis"] == ""
     assert out["eta_note"].startswith("No place searched in the last 24 hours")
 
 
-def test_quota_out_uses_todays_rate_and_says_when_searches_resume():
-    out = discover_eta(places_left=1200, searched_24h=500, searched_today=120, quota_out=True)
-    # Today's 120 searches are the whole day's allowance: 120 a day = 5 an hour, 1,200 left = 10 days.
-    assert out["rate_per_hour"] == 5.0
-    assert out["eta_hours"] == 240.0
-    assert out["eta_basis"] == "today"
-    assert "today's rate" in out["eta_note"]
+def test_quota_out_keeps_the_24h_pace_and_says_when_searches_resume():
+    out = discover_eta(places_left=1200, searched_24h=500, quota_out=True)
+    # The 24-hour window holds today's, so it is the day's pace even with today's searches used up:
+    # 500 a day = 20.83 an hour, 1,200 left = 57.6 hours. Only the note changes.
+    assert out["rate_per_hour"] == pytest.approx(20.83, abs=0.01)
+    assert out["eta_hours"] == 57.6
+    assert out["eta_basis"] == "last_24h"
+    assert "last 24 hours' rate (500 places)" in out["eta_note"]
     assert "midnight Pacific" in out["eta_note"]
+    assert out["eta_hours"] == discover_eta(1200, 500, quota_out=False)["eta_hours"]
 
 
-def test_quota_out_with_nothing_searched_today_gives_no_eta():
-    out = discover_eta(places_left=1200, searched_24h=500, searched_today=0, quota_out=True)
+def test_quota_out_with_nothing_searched_in_24h_gives_no_eta():
+    out = discover_eta(places_left=1200, searched_24h=0, quota_out=True)
     assert out["eta_hours"] is None
     assert out["rate_per_hour"] == 0.0
     assert "midnight Pacific" in out["eta_note"]
 
 
 def test_long_eta_is_reported_as_it_is():
-    # The 2026-12-18 national figures: 84,415 places not searched, 126 searched today with the quota used up.
-    out = discover_eta(places_left=84415, searched_24h=215, searched_today=126, quota_out=True)
-    assert out["eta_hours"] == pytest.approx(84415 / 126 * 24, rel=1e-3)
-    assert out["eta_hours"] / 24 > 365
+    # Local warehouse, 2026-12-18 10:58 CST: 84,415 places not searched, 216 searched in the last 24 hours
+    # (131 since midnight Pacific, which would understate the pace), searches used up.
+    out = discover_eta(places_left=84415, searched_24h=216, quota_out=True)
+    assert out["eta_hours"] == pytest.approx(84415 / 216 * 24, rel=1e-3)
+    assert 365 < out["eta_hours"] / 24 < 400
 
 
 def test_nothing_left_is_done():
-    out = discover_eta(places_left=0, searched_24h=0, searched_today=0, quota_out=True)
+    out = discover_eta(places_left=0, searched_24h=0, quota_out=True)
     assert out["eta_hours"] == 0.0
     assert out["eta_basis"] == "done"
 
@@ -69,8 +73,17 @@ def test_apply_fills_only_discover_rows():
     apply_discover_eta(payload, quota_out=False)
     disc, tx = payload["stage_report"]["rows"]
     assert disc["eta_hours"] == 48.0 and disc["eta_basis"] == "last_24h"
+    assert "comes back to this state" not in disc["eta_note"]
     assert "eta_hours" not in tx
     assert apply_discover_eta({}, quota_out=True) == {}
+
+
+def test_a_state_eta_says_it_assumes_the_run_comes_back():
+    payload = {"stage_report": {"rows": [{"scope": "AZ", "stage": "discover", "not_searched": 48, "searched_24h": 24}]}}
+    apply_discover_eta(payload, quota_out=False)
+    row = payload["stage_report"]["rows"][0]
+    assert row["eta_hours"] == 48.0
+    assert row["eta_note"].endswith("Assumes the run comes back to this state.")
 
 
 _LOG = """\
@@ -143,7 +156,7 @@ def test_stage_report_counts_searches_per_window():
 def test_response_models_carry_the_new_fields():
     from api.routes.batch_jobs import LaunchStepStatus, StageReportRow
 
-    row = StageReportRow(scope="ALL", stage="discover", eta_hours=12.5, rate_per_hour=2.0, eta_basis="today")
+    row = StageReportRow(scope="ALL", stage="discover", eta_hours=12.5, rate_per_hour=2.0, eta_basis="last_24h")
     assert row.eta_hours == 12.5 and row.searched_today == 0
     step = LaunchStepStatus(step="discover", seconds_per_place=97.0, last_place="A, AZ")
     assert step.seconds_per_place == 97.0
