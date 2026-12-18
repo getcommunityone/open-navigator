@@ -5,7 +5,7 @@ title: "feat(events): read the city's whole LivePlay calendar, keeping only even
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 071240989fbbd4678188461aef5149e57f4d7196
+head_sha: 90a8ad6ecf6ec56a645df5d95027b2546ad74687
 verdict: approve
 ---
 
@@ -35,12 +35,13 @@ Automated review (#648) for PR #4435 on `feat/4426-city-calendar-filter`. Heuris
 - `web_app/src/components/place/LocalEventList.test.tsx`
 - `web_app/src/components/place/LocalEventList.tsx`
 - `web_app/src/lib/api.types.ts`
+- `web_app/src/utils/eventCalendar.test.ts`
 - `web_docs/docs/development/city-event-calendars.md`
 - `web_docs/docs/development/local-events.md`
 
 ## CI Status
 
-See the PR checks on `071240989fbb`.
+See the PR checks on `90a8ad6ecf6e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
