@@ -11,7 +11,9 @@
     (no months like April or May, no Will, no Strong): the run rule below is the only thing that clears a run.
     The last line holds spoken replies and floor words (#3090): the speaker-turn transcript is full of "Yeah," "Second."
     and "Aye.", which are no one's name. The opening words of a meeting follow (#3191): "Pledge of Allegiance", "the
-    invocation", "loving God", "Amen". -#}
+    invocation", "loving God", "Amen". The last three lines (#3116) are what held real quotes back most on 1,321 sides
+    (2026-12-18): topic acronyms (STR short-term rentals, ALPR and LPR plate readers, LNG, TIF, DOJ, ALDOT, AWS, QTS, SSP
+    syringe services), a few civic nouns, and openers said before a comma ("Respectfully, ..."). -#}
 {% macro mr_civic_words() -%}
 {{ return([
   'city','county','council','commission','commissioner','commissioners','board','planning','zoning','mayor',
@@ -31,7 +33,10 @@
   'wednesday','thursday','friday','saturday','sunday','mr','mrs','ms','dr',
   'yeah','yep','nope','aye','nay','sure','second','seconded','motion','correct','sorry','oh','alright','absolutely',
   'exactly','perfect','president','councilor','councilors',
-  'pledge','allegiance','invocation','god','amen'
+  'pledge','allegiance','invocation','god','amen',
+  'str','strs','alpr','alprs','lpr','lprs','lng','tif','doj','aldot','aws','qts','ssp','ssps',
+  'moratorium','hospitality','transportation','property','community',
+  'respectfully','obviously','basically','surely','otherwise','yet','listen'
 ]) }}
 {%- endmacro %}
 
