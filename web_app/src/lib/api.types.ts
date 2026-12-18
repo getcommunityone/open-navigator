@@ -5272,6 +5272,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/public-safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Public Safety
+         * @description The fire and EMS stations and police stations in a city, town or county, from the USGS National Structures Dataset.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/public-safety
+         */
+        get: operations["place_public_safety_api_places__jurisdiction_id__public_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{jurisdiction_id}/recordings": {
         parameters: {
             query?: never;
@@ -16857,6 +16880,42 @@ export interface components {
             jurisdiction_id: string;
             photo?: components["schemas"]["PlacePhoto"] | null;
         };
+        /** PlacePublicSafety */
+        PlacePublicSafety: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map, National Structures Dataset (public domain)
+             */
+            attribution: string;
+            /**
+             * Fire Ems
+             * @description Fire and EMS stations here.
+             * @default 0
+             */
+            fire_ems: number;
+            /**
+             * Police
+             * @description Police stations here.
+             * @default 0
+             */
+            police: number;
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /**
+             * Stations
+             * @default []
+             */
+            stations: components["schemas"]["SafetyStation"][];
+            /**
+             * Total
+             * @description Stations here, of every kind.
+             * @default 0
+             */
+            total: number;
+        };
         /** PlaceRecordings */
         PlaceRecordings: {
             /**
@@ -19051,6 +19110,31 @@ export interface components {
             license_count_what?: string | null;
             /** State Code */
             state_code: string;
+        };
+        /** SafetyStation */
+        SafetyStation: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * Kind
+             * @description fire_ems (USGS lists fire and EMS stations under one code) or police.
+             */
+            kind: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Station Id
+             * @description public_safety_station_id.
+             */
+            station_id: string;
+            /** Zip */
+            zip?: string | null;
         };
         /** SalesTaxRateResponse */
         SalesTaxRateResponse: {
@@ -32582,6 +32666,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_public_safety_api_places__jurisdiction_id__public_safety_get: {
+        parameters: {
+            query?: {
+                /** @description Only the counts, for a page deciding whether to show a Public Safety tab. */
+                summary?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePublicSafety"];
                 };
             };
             /** @description Validation Error */
