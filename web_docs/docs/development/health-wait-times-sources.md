@@ -90,8 +90,8 @@ The first load is in: 9,310 bronze rows. `hospital_ed_time` holds 4,077 OP_18b r
 - The times are a second, small query over the visible hospital points. If `hospital_ed_time` isn't published on a
   server, the hospitals still draw, without times.
 
-Still to do: the Care Locations card line ("Typical ER visit: N minutes (median, Jan–Dec 2025)") with CMS credited, the ⓘ
-and the 911 note, which waits on the Care Locations UI (#3128).
+The Care Locations map draws the card line (#4548): the 911 line first, then "Typical ER visit: N minutes (median,
+Jan–Dec 2025)" with an ⓘ and the CMS credit. See [Care locations layer](./health-care-layer.md).
 
 ---
 
