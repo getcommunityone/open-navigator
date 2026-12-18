@@ -100,6 +100,11 @@ export default function LocalEventList({
                   {e.event_end_date && e.event_end_date > e.event_date && (
                     <span className="event-row__time">Through {throughLabel(e.event_end_date)}</span>
                   )}
+                  {(e.more_dates ?? 0) > 0 && (
+                    <span className="event-row__time">
+                      and {e.more_dates} more {e.more_dates === 1 ? 'date' : 'dates'}
+                    </span>
+                  )}
                 </p>
                 <Heading className="event-row__title">
                   {isWebUrl(e.source_url) ? (

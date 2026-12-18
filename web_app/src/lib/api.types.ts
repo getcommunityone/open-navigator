@@ -3836,6 +3836,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jurisdictions/{jurisdiction_id}/council-districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Council Districts
+         * @description The place's council districts with their members, or ``available: false`` when we hold no map.
+         */
+        get: operations["get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legislation": {
         parameters: {
             query?: never;
@@ -9440,6 +9460,95 @@ export interface components {
              */
             quote: string;
         };
+        /** CouncilDistrict */
+        CouncilDistrict: {
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Council District Id */
+            council_district_id: string;
+            /**
+             * District Label
+             * @description Plain words for the district, such as 'District 3'.
+             */
+            district_label: string;
+            /** District Number */
+            district_number?: number | null;
+            /**
+             * District Url
+             * @description The city's own page for the district.
+             */
+            district_url?: string | null;
+            /**
+             * Geometry
+             * @description GeoJSON (WGS84), about 5 m at the edges.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Is Vacant
+             * @description The city's layer lists the seat as vacant.
+             * @default false
+             */
+            is_vacant: boolean;
+            /**
+             * Label Lat
+             * @description A point inside the district, where the map puts its number.
+             */
+            label_lat: number;
+            /** Label Lon */
+            label_lon: number;
+            /**
+             * Member Name
+             * @description The council member as the city lists them; null when vacant.
+             */
+            member_name?: string | null;
+            /**
+             * Person Id
+             * @description The member's page on our site, when matched to our roster.
+             */
+            person_id?: string | null;
+            /**
+             * Polling Note
+             * @description The city's own note on the next council election, as written.
+             */
+            polling_note?: string | null;
+            /**
+             * Polling Place
+             * @description Where the district votes in council elections, per the city.
+             */
+            polling_place?: string | null;
+        };
+        /** CouncilDistricts */
+        CouncilDistricts: {
+            /**
+             * Available
+             * @description False when we hold no council district map for this place.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["CouncilDistrict"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /**
+             * Read At
+             * @description When we last read the city's map.
+             */
+            read_at?: string | null;
+            /**
+             * Source Map Url
+             * @description The city's own district map, for people.
+             */
+            source_map_url?: string | null;
+        };
         /** CountItem */
         CountItem: {
             /** Count */
@@ -13984,6 +14093,12 @@ export interface components {
             local_event_id: string;
             /** Location */
             location?: string | null;
+            /**
+             * More Dates
+             * @description Later dates of the same event, by the same host, in this scope (a weekly market, a nightly show). The list shows a repeating event once, on its next date (#4426).
+             * @default 0
+             */
+            more_dates: number;
             /**
              * Place Name
              * @description The city or town it is in, when known.
@@ -29581,6 +29696,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JurisdictionBodies"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilDistricts"];
                 };
             };
             /** @description Validation Error */

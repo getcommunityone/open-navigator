@@ -55,7 +55,12 @@ one_venue_per_host as (
 ,
 events as (
 select
-    md5(f.city_calendar_id || '|' || f.event_date::text || '|' || lower(regexp_replace(f.title, '\W+', ' ', 'g')))::text as city_event_id,
+    -- The title as a key: words only, and without the city's own name in front, so the featured card "Tuscaloosa
+    -- Mayor's Cup 5K for Pre-K" and the calendar's "Mayor's Cup 5K for Pre-K" on the same day are one event (#4426).
+    md5(f.city_calendar_id || '|' || f.event_date::text || '|' || btrim(regexp_replace(
+        regexp_replace(lower(f.title), '^' || lower(regexp_replace(c.operator, '^(city|town|village|county) of ', '', 'i'))
+            || '(''s)?\s+', ''),
+        '\W+', ' ', 'g')))::text as city_event_id,
     f.city_calendar_id::text                 as city_calendar_id,
     c.jurisdiction_id::text                  as jurisdiction_id,
     c.state_code::text                       as state_code,
