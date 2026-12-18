@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import DateFilter from '../components/search/DateFilter'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
 import SearchBrowse from '../components/search/SearchBrowse'
@@ -1836,9 +1837,8 @@ function UnifiedSearchInner() {
                 
                 {/* Loading State */}
                 {(isFetchingPreview || query !== debouncedQuery) && (
-                  <div className="px-4 py-8 text-center">
-                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mb-2"></div>
-                    <p className="text-sm text-gray-600">Searching...</p>
+                  <div className="p-3">
+                    <PanelSkeleton what="the search results" minHeight={120} />
                   </div>
                 )}
                 
@@ -2516,12 +2516,7 @@ function UnifiedSearchInner() {
         {/* Also always show when the Legislation browse tab is active (#2894). */}
         {(searchEnabled || isLegTab) && (
           <div>
-            {(isSearching || isCountsLoading) && (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-                <p className="mt-4 text-gray-600">Searching...</p>
-              </div>
-            )}
+            {(isSearching || isCountsLoading) && <PanelSkeleton what="the search results" minHeight={160} />}
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">

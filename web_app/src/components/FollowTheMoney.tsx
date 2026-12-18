@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { sankey as d3Sankey, sankeyLinkHorizontal } from 'd3-sankey'
 import api from '../lib/api'
 import HowCalculated from './stance/HowCalculated'
+import PanelSkeleton from './loading/PanelSkeleton'
 
 // "Follow the money" — a tabbed Sankey flow hero (Money Moves lens on the
 // homepage). Three lenses, ALL traced to the warehouse via GET /api/money-flow:
@@ -323,7 +324,7 @@ export default function FollowTheMoney({
         {/* flow area */}
         <div className="px-3 pb-4 pt-1">
           {isLoading ? (
-            <div className="h-[260px] animate-pulse rounded-xl bg-gray-50" />
+            <PanelSkeleton what="the money flow" minHeight={260} lines={0} />
           ) : isError ? (
             <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-500">
               Couldn&rsquo;t load the money flow right now.{' '}
