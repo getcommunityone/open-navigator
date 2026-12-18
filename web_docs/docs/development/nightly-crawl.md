@@ -17,11 +17,14 @@ and watch it from your phone ([#395](https://github.com/getcommunityone/open-nav
 2. On your phone: Claude app → **Code** → the session with the green dot.
 3. Type `/nightly-crawl`. Add `skip-youtube` to skip the YouTube step, or `publish-only` to only sync and check.
 
-It reports one line per step and stops before publishing if anything fails. After the load, it rebuilds every
-model the site reads (`dbt build --select tag:serving`), then `python -m hosting.serving_build_check` reports
-`served models built: N of M` and names any served table that didn't build, so no page shows a week-old count
-([#2971](https://github.com/getcommunityone/open-navigator/issues/2971)). The Neon sync refuses to go past 480 MB
-([size check](./neon-serving-scope.md)).
+It reports one line per step and stops before publishing if anything fails. Step 4 uses the `nightly_safe`
+selector and `python -m hosting.nightly_guard` so protected models are not rebuilt and a gold shrink stops the
+publish ([#1825](https://github.com/getcommunityone/open-navigator/issues/1825),
+[Nightly rebuild guard](./nightly-rebuild-guard.md)). Step 5 waits for the owner's word in that session before
+touching Neon. After the load, it also rebuilds every model the site reads (`dbt build --select tag:serving`), then
+`python -m hosting.serving_build_check` reports `served models built: N of M` and names any served table that didn't
+build, so no page shows a week-old count ([#2971](https://github.com/getcommunityone/open-navigator/issues/2971)).
+The Neon sync refuses to go past 480 MB ([size check](./neon-serving-scope.md)).
 
 <details>
 <summary>First-time setup</summary>
@@ -57,8 +60,8 @@ The command file is [`.claude/commands/nightly-crawl.md`](https://github.com/get
      ([News and podcast linking](./news-podcast-linking-design.md)). A failure here is reported and the run goes on.
 3. The YouTube crawl and Gemini analysis, with the careful defaults.
    - 3d. Re-apply the reviewed YouTube attribution fixes the catalog overwrites (#2083).
-4. The dbt rebuild, then `apply_column_comments`, which puts the dbt descriptions back on the rebuilt tables (#4240).
-5. The Neon publish under the budget.
+4. The dbt rebuild (`nightly_safe` + nightly guard, then `tag:serving`), then `apply_column_comments` (#4240, #1825).
+5. The Neon publish under the budget, only after the owner says to publish in that session (#1825).
 6. A check of the live data center endpoints.
 
 </details>
