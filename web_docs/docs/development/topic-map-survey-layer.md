@@ -111,9 +111,10 @@ comparable). A 2026 HTOPS cycle with a state figure for any topic does not exist
   county 5 digits). An area the source publishes with no jurisdiction, or with a suppressed estimate, has no row.
 - ZIP areas (#3117): bronze `bronze.bronze_cdc_places_zcta` (`python -m ingestion.cdc.places --level zcta`), staging
   `stg_cdc_places_zcta`, mart `survey_zcta_estimate` (PK `measure_id, zcta`; FK to `survey_measure`; columns `zcta`,
-  `county_fips`, `state_code`, `state`, `value_pct`, `ci_low`, `ci_high`), served in `public`. The API and the map's
-  county drill-in come in a second change under the same issue.
-- API: `GET /api/topics/{topic}/survey-map?state=` (`api/routes/topic_survey.py`) returns the topic's measure and its
+  `county_fips`, `state_code`, `state`, `value_pct`, `ci_low`, `ci_high`), served in `public`. The API returns a
+  county's ZIP areas as `zctas` when `county_fips=<5 digits>` is given and the measure is by county; the map's county
+  drill-in that draws them is still to come.
+- API: `GET /api/topics/{topic}/survey-map?state=&county_fips=` (`api/routes/topic_survey.py`) returns the topic's measure and its
   area estimates; a topic with no measure returns `measure: null` and no areas.
 
 ## What the reader sees

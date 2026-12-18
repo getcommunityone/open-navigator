@@ -20637,6 +20637,29 @@ export interface components {
             unit: string;
         };
         /**
+         * SurveyZcta
+         * @description One ZIP area's published estimate (#3117). ZCTAs are the Census's approximations of ZIP codes.
+         */
+        SurveyZcta: {
+            /** Ci High */
+            ci_high?: number | null;
+            /** Ci Low */
+            ci_low?: number | null;
+            /**
+             * County Fips
+             * @description The county holding most of the ZIP area's homes (HUD crosswalk).
+             */
+            county_fips: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Value Pct */
+            value_pct?: number | null;
+            /** Zcta */
+            zcta: string;
+        };
+        /**
          * SystemStatus
          * @description System status information.
          */
@@ -22584,6 +22607,8 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /** County Fips */
+            county_fips?: string | null;
             measure?: components["schemas"]["SurveyMeasure"] | null;
             /** State Code */
             state_code?: string | null;
@@ -22591,6 +22616,11 @@ export interface components {
             topic_id?: number | null;
             /** Topic Slug */
             topic_slug: string;
+            /**
+             * Zctas
+             * @description The county's ZIP areas, when county_fips is given and the measure is by county.
+             */
+            zctas?: components["schemas"]["SurveyZcta"][];
         };
         /** TopicTimelineResponse */
         TopicTimelineResponse: {
@@ -34935,6 +34965,8 @@ export interface operations {
             query?: {
                 /** @description Optional 2-letter state: only its areas. */
                 state?: string | null;
+                /** @description Optional 5-digit county FIPS: adds that county's ZIP areas (#3117). */
+                county_fips?: string | null;
             };
             header?: never;
             path: {
