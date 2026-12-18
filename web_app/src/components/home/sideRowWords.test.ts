@@ -11,8 +11,10 @@ describe('the card rows name the colours in the legend’s words (#2944)', () =>
     expect(w).toEqual({ red: 'opposed', teal: 'backed' })
     expect(w.teal).not.toBe('for')
   })
-  it('data centers, All questions: teal backed, red opposed', () => {
-    expect(sideRowWords(ALL_QUESTIONS_WORDS['data-centers'])).toEqual({ red: 'opposed', teal: 'backed' })
+  it('data centers, All questions: teal backed, red names the conditions it also counts (#4568)', () => {
+    const w = sideRowWords(ALL_QUESTIONS_WORDS['data-centers'])
+    expect(w).toEqual({ red: 'opposed or conditions', teal: 'backed' })
+    expect(w.red).toContain('conditions')
   })
   it('every topic in the table and the neutral words have short card words', () => {
     for (const w of [...Object.values(ALL_QUESTIONS_WORDS), NEUTRAL_COLOUR_WORDS]) {

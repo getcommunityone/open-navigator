@@ -31,6 +31,7 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
 | `scrapers.platforms.municode` | a Municode Meetings portal (`<place>-<st>.municodemeetings.com`): every page of its meeting table, with the agenda, packet and minutes files (#4433) |
 | `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.own_site` | a government's own agendas page (#4572): the dated agenda and minutes files linked on it |
 | `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
@@ -266,6 +267,53 @@ python -m scrapers.platforms.doctext --platform powerdms --min-interval 2
 expressly permitted by the content owner or by applicable law". The owner decided that agendas and minutes of public
 meetings, posted without a login, are plainly public records, and approved this read. Written approval is tracked in #4374.
 Any answer is recorded here.
+
+## A government's own agendas page (#4572)
+
+The survey saved, for 3,781 governments with no meeting platform, the page on their own website that holds agendas and
+minutes (`bronze.bronze_jurisdiction_page_link`, kind `agenda_page`, #4379; 8,074 pages in all, some governments have
+several). Agendas are usually posted days ahead, so these pages are a source of upcoming meetings where there is no video.
+
+```bash
+# dry run: the 100 most populous pages, nothing written
+python -m scrapers.platforms.own_site --limit 100
+# a state or a kind of government, written to bronze_platform_meeting
+python -m scrapers.platforms.own_site --states AL --types county --apply
+# files back to a given day (default: a year ago)
+python -m scrapers.platforms.own_site --since 2026-01-01 --apply
+# then the words
+python -m scrapers.platforms.doctext --platform own_website
+```
+
+- **What it reads.** Only the agendas page itself, one request per page. Two governments on one host fetch in turn, so a 403, 429 or bot check stops the host before
+  the next request. The files are read later by `doctext` (`own_website` is one of
+  its platforms). Which links are agenda or minutes files is `scrapers.discovery.page_links.agenda_file`, the rule the survey
+  used to save the page: menu links, forms, templates, calendars, news stories, pictures and "in 10 minutes" are left out. A
+  file with no date in its text or file name, or with a range of dates, is left out too.
+- **One meeting per body and date.** `bronze_platform_meeting` has `platform = 'own_website'`, `portal` = the agendas page,
+  `meeting_uid` = `<host>:<jurisdiction_id>:<YYYY-MM-DD>:<body-slug>` (host without `www.`; the government is in the id
+  because a county's site can carry its towns' pages), the agenda and minutes on the same row, and
+  `detail_url` = the page the file was listed on. A second paper of the same kind that day for the same body adds `:<n>`
+  (an amended or revised paper is always the later one). The id does not depend on the order of the links. Two pages of one
+  host are read together, so an agendas page and a minutes page fill one meeting.
+- **Body.** From the link text, then the file name, then the page heading (`City Council`, `Planning Commission`, `Board of
+  Commissioners`). A paper that names none has an empty body and the slug `meeting`. It never takes another paper's body:
+  that would change its id once a second body's paper is posted, and the store keeps rows it has written.
+- **Best first.** Governments are read by population, most people first. `--since` defaults to a year ago; a date more than 400
+  days ahead is treated as a misread.
+- **Rules.** The page is fetched by the survey's `Fetcher` (AGENTS.md, Scraping): `open-navigator` user agent, one request at a
+  time per host and at least 2 seconds apart (more for a Crawl-delay), a government's own host skips robots Disallow, other hosts
+  honour it, the one home-line retry over the VPN, no login, no bot-check bypass. A 403, 429 or bot check stops that host for
+  the rest of the run. No browser is started unless `--browser` is given.
+- **Rerun.** An upsert on `(platform, meeting_uid)`: new files are added, nothing is duplicated, so it can run weekly.
+
+### Timed sample (2026-12-18, dry run, 16 governments at once)
+
+100 pages of the 55 most populous governments: 86 read, 14 failed (4 read errors, 3 connect timeouts, 3 server
+disconnects, 4 connect errors; none blocked), 33 governments gave meetings, 19 had no file dated in the last year, 4 errored.
+1,018 meetings: 558 with an agenda file, 619 with a minutes file, 5 dated today or later. Elapsed 411 s, 4.1 s a page and 7.5 s
+a government. At that speed all 8,074 pages take about 9.2 hours (3,781 governments, about 7.9 hours). Log:
+`rebuild_logs/own-site-4572/`.
 
 ## Governments that post meetings only on Facebook (#538)
 

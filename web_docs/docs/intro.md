@@ -102,7 +102,7 @@ shows any meeting where the organization was named, with the passage.
 
 **The Solution:** Each decision page lists the speakers and, where they were extracted, the arguments made, quoted
 from the transcript, and the
-**Disputed decisions** lens finds split votes and heated debate.
+**Disputed decisions** lens finds split votes and differing views raised.
 
 ### 5. Compare Spending Across Places
 

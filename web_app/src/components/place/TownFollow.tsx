@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import NewsletterSignup from '../NewsletterSignup'
 import { GET_WEEKLY_HASH } from './townWeekly'
 import type { PlaceIdentity } from '../../api/places'
+import { SUBSCRIPTIONS_PATH } from '../../utils/headerPlace'
 
 /**
  * What a town page ends in when its action is to get the town's weekly email (#4204, #4251): one field and one press for a
@@ -41,6 +42,13 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
       </h2>
       <p className="mb-4 text-gray-700">Get the week&apos;s most important local decisions, upcoming meetings and community news every Monday.</p>
       <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} showEditionLink={false} />
+      {/* Moved here from the masthead, so the masthead has one subscribe action (release review 2026-12-18). */}
+      <p className="mt-3 text-sm text-gray-700" data-testid="town-follow-alerts">
+        Alerts on a topic instead?{' '}
+        <Link to={SUBSCRIPTIONS_PATH} className="font-semibold text-teal-800 underline">
+          Set up alerts
+        </Link>
+      </p>
       {kind === 'weekly' && (
         <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
           <Link to={weekly} className="text-teal-800 underline">

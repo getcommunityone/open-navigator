@@ -101,7 +101,7 @@ export function saidSummary(slug: string, total: number, c: TopicSaidCounts | nu
   return line
 }
 
-/** "2 decisions on gun control; 7 more mention guns in passing." from the endpoint's real totals. */
+/** "2 decisions on firearms; 7 more mention guns in passing." from the endpoint's real totals. */
 export function decisionsSummary(onTotal: number, passingTotal: number, topicWord: string, mentionWord: string): string {
   const dec = (n: number) => `${fmt(n)} ${n === 1 ? 'decision' : 'decisions'}`
   const on = onTotal > 0 ? `${dec(onTotal)} on ${topicWord}` : `No decision on ${topicWord} itself`

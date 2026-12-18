@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { asUpcomingItem, fetchTownUpcomingMeetings, type UpcomingMeeting } from '../../api/townUpcomingMeetings'
 import type { PlaceIdentity } from '../../api/places'
+import { TIME_NOT_POSTED } from '../../utils/townFront'
 import MeetingActions from '../actions/MeetingActions'
 
 export const NONE_ON_RECORD = (name: string) => `No upcoming meetings on our records for ${name}.`
@@ -34,7 +35,7 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
           return (
             <li key={m.upcoming_meeting_id} className="py-4" data-testid="town-coming-up-item">
               <p className="text-sm font-semibold text-gray-700">
-                {[meetingDay(m.date), m.time, m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')}
+                {[meetingDay(m.date), m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')}
               </p>
               <h3 className="mt-0.5 text-base font-semibold text-gray-900">
                 {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}

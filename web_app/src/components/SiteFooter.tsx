@@ -103,6 +103,7 @@ export default function SiteFooter() {
   const { pathname } = useLocation()
   return (
     <footer
+      data-site-footer
       style={{
         background: '#fff',
         borderTop: '1px solid #e7e5e4',

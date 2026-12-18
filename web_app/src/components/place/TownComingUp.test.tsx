@@ -22,6 +22,11 @@ describe('TownComingUpList', () => {
     expect(out).toContain('Add to calendar')
   })
 
+  it('says "Time not posted" when the notice gives no time, as the front page does (release review 2026-12-18)', () => {
+    expect(html([m({ time: null })])).toContain('Tue, Apr 1 · Time not posted')
+    expect(html([m({ time: null, tentative: true })])).toContain('Tue, Apr 1 · date expected, not yet posted')
+  })
+
   it('marks a canceled meeting and offers no calendar entry for it', () => {
     const out = html([m({ title: 'CANCELED - City Council Meeting', canceled: true })])
     expect(out).toContain('Canceled')

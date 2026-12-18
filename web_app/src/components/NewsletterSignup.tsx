@@ -52,7 +52,18 @@ export default function NewsletterSignup(props: NewsletterSignupProps) {
   if (isLoading || (!isAuthenticated && status.isPending)) return <div className="min-h-[44px]" aria-hidden="true" />
   if (isAuthenticated || !status.data?.available) {
     if (props.formOnly) return null
-    return <FollowTargetButton targetType="place" targetId={props.jurisdictionId} name={props.placeName} showCount={false} quiet={props.quiet} />
+    // Signed in, following the town is how the weekly email comes, so the button says so. Signed out while this server
+    // can't send email, it stays "Follow": no email can be promised (release review 2026-12-18).
+    return (
+      <FollowTargetButton
+        targetType="place"
+        targetId={props.jurisdictionId}
+        name={props.placeName}
+        showCount={false}
+        quiet={props.quiet}
+        label={isAuthenticated ? `Get ${NEWSLETTER_NAME}` : undefined}
+      />
+    )
   }
   if (confirmedPlaces().includes(props.jurisdictionId)) {
     return props.formOnly ? null : (

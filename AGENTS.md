@@ -45,7 +45,9 @@ conflict, the rule wins: stop and ask the owner.
   own words, shown as a quote. Four AI reviewers scored our neutrality 3 of 10 on these words in release v1.0.0-rc.1.
 - **Say it on the page.** New or changed pages about legislation, ballot measures, candidates, places of worship or giving
   to others show this line where a reader will see it, not only behind the ⓘ: "For information and research only.
-  CommunityOne is a nonprofit and takes no position on legislation, candidates or religion."
+  CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion."
+  (owner, 2026-12-18, #4570: ballot measures and parties added; `NEUTRAL_LINE` in `web_app/src/utils/neutralLine.ts`
+  must match it word for word, and a test checks.)
 - **Not sure? Stop and ask the owner.** An agent doesn't decide that something is legal. The questions that need a lawyer
   are listed on the linked page.
 - **Blocking in review.** A PR that breaks one of these rules is 🔴 Blocking (`.claude/review-rubric.md`).

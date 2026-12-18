@@ -23,9 +23,9 @@ export interface StoryIndexCard {
 const GUIDE_KEYS = new Set(GUIDE_DECOR.map((d) => d.key))
 
 /**
- * Every data story, in the home strip's order (`buildTiles`): Data centers first, then the curated topics, then any other
- * live curated topic. Guides (starting a nonprofit, insurance) are not meeting stories, so they are left out. A tile the
- * strip calls "coming soon" stays coming soon here, with no story to link to.
+ * Every data story, in the home strip's order (`buildTiles`): Data centers first, then the live curated topics, then any
+ * other live curated topic, then coming-soon cards last (#4567). Guides (starting a nonprofit, insurance) are not meeting
+ * stories, so they are left out. A tile the strip calls "coming soon" stays coming soon here, with no story to link to.
  */
 export function storyIndexCards(topics: TopicSummary[] | null | undefined): StoryIndexCard[] {
   return buildTiles(topics)

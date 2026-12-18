@@ -23,10 +23,17 @@ def decide(
     author_type: str,
     label_adders: list[str],
     approvers: set[str],
+    author_login: str = "",
 ) -> tuple[bool, str]:
-    """Return (ok, reason). `label_adders` are the logins that added `external-approved`, oldest first."""
+    """Return (ok, reason). `label_adders` are the logins that added `external-approved`, oldest first.
+
+    A trusted approver is a trusted author too (#4591): GitHub reports the owner as CONTRIBUTOR on the org's pull
+    requests while their org membership is private, so the association alone would fail the owner's own PRs.
+    """
     if (author_association or "").upper() in TRUSTED_ASSOCIATIONS:
         return True, f"author is {author_association.upper()}"
+    if author_login and author_login.lower() in {a.lower() for a in approvers}:
+        return True, "author is a trusted approver"
     if (author_type or "").lower() == "bot":
         return True, "author is a bot account"
     trusted = [
@@ -93,10 +100,11 @@ def main() -> int:
     }
     association = pr.get("author_association", "")
     author_type = (pr.get("user") or {}).get("type", "")
-    adders: list[str] = []
-    if association.upper() not in TRUSTED_ASSOCIATIONS and author_type.lower() != "bot":
+    author_login = (pr.get("user") or {}).get("login", "")
+    ok, reason = decide(association, author_type, [], approvers, author_login)
+    if not ok:
         adders = _label_adders(os.environ["GITHUB_REPOSITORY"], int(pr["number"]))
-    ok, reason = decide(association, author_type, adders, approvers)
+        ok, reason = decide(association, author_type, adders, approvers, author_login)
     print(("PASS: " if ok else "FAIL: ") + reason)
     return 0 if ok else 1
 
