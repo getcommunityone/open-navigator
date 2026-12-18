@@ -4,8 +4,7 @@ branch: fix/4609-drive-confidential-at-root
 title: "fix(drive): keep the confidential Drive folders at the top of My Drive"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
-head_sha: 88522b656d8e9b6cea15a30a464f0e711320ae3a
+reviewer: coordinator
 verdict: approve
 ---
 
@@ -13,33 +12,22 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4611 on `fix/4609-drive-confidential-at-root`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Points the backup setup and the app-table backup docs back at the owner's confidential folders at the top of My Drive.
+Records the exception in `AGENTS.md` and the path test. It undoes the part of #4378 that would have made a second,
+empty backup folder under `CommunityOne` and asked the owner to move the real one. Nothing blocks the merge.
 
 ## Scope of Change
 
-- `.gitignore`
-- `AGENTS.md`
-- `Makefile`
-- `packages/core-lib/tests/test_drive_paths_under_communityone_622.py`
-- `packages/hosting/src/hosting/backup/runtime_tables.py`
-- `web_docs/docs/deployment/backups.md`
-- `web_docs/docs/development/data-requests.md`
-- `web_docs/docs/development/release-history.md`
-- `web_docs/docs/quickstart.md`
+- Files changed: 9, plus this review. Areas: Makefile, packages (hosting docstring, core-lib test), web_docs, agents.
+- Range reviewed: `origin/main...HEAD`, by the session that wrote the change (no separate reviewer).
 
 ## CI Status
 
-See the PR checks on `88522b656d8e`.
+Read on the pull request before merging.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All clean. No Drive folder is moved, shared or deleted.
 
 ## Findings
 
@@ -47,13 +35,27 @@ See the PR checks on `88522b656d8e`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The test file keeps its #622 name although it now also carries #4609's exception. Renaming it would break the
+  `AGENTS.md` link for no gain.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | #4609 |
+| Conventional Commits | Yes | |
+| Docs | Yes | Backups, quickstart, release history and data requests updated |
+| Tests | Yes | New cases: the confidential folders pass, other top-level folders still fail |
+
+## Test Coverage
+
+The path test, backup setup test (#4377), and the backup and Neon sync tests: all passed locally.
 
 ## Verdict
 
