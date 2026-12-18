@@ -2,20 +2,28 @@ import { describe, expect, it } from 'vitest'
 import { FOLDED, foldEmptyWrappers } from './useColumnFit'
 
 /** A small stand-in for a DOM element: enough for foldEmptyWrappers (no DOM library in these tests). */
-function el(tag: string, cls: string[] = [], children: ReturnType<typeof el>[] = []) {
+interface FakeEl {
+  nodeType: number
+  tag: string
+  children: FakeEl[]
+  classList: { contains: (c: string) => boolean; add: (c: string) => void }
+  matches: (sel: string) => boolean
+  querySelectorAll: () => FakeEl[]
+}
+
+function el(tag: string, cls: string[] = [], children: FakeEl[] = []): FakeEl {
   const classes = new Set(cls)
-  const node = {
+  return {
     nodeType: 1,
     tag,
     children,
-    classList: { contains: (c: string) => classes.has(c), add: (c: string) => void classes.add(c) },
-    matches: (sel: string) => sel.split(',').map((s) => s.trim()).includes(tag),
-    querySelectorAll: () => [] as unknown[],
+    classList: { contains: (c) => classes.has(c), add: (c) => void classes.add(c) },
+    matches: (sel) => sel.split(',').map((s) => s.trim()).includes(tag),
+    querySelectorAll: () => [],
   }
-  return node
 }
 
-const all = (root: ReturnType<typeof el>): ReturnType<typeof el>[] => root.children.flatMap((c) => [c, ...all(c)])
+const all = (root: FakeEl): FakeEl[] => root.children.flatMap((c) => [c, ...all(c)])
 const shown = (e: HTMLElement) => !e.classList.contains(FOLDED)
 
 function column(rowsFolded: boolean[]) {
