@@ -91,6 +91,22 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
     (the unit builder's `other_state` rule). Only Alabama is checked (var `other_state_check_states`): elsewhere the
     rule still flags places named after a state, such as Delaware County, Indiana, and those 83 flags are reviewed in
     #3329 before their states join the check.
+  - **The #3329 review (2026-12-18).** Run over every state on the local warehouse, the rule flagged 66 recordings.
+    The real misfilings got seed rows (issue 3329), each with its evidence: the channels of Seward, Nebraska; St.
+    Marys, Ohio; Adams County, Colorado (two channels); North Miami, Florida; and Chesapeake Beach, Maryland; single
+    videos of Boston, De Soto (Kansas), Mount Airy and Taneytown (Maryland); and one Michigan channel that carries
+    three governments' meetings. That channel gets an empty channel-wide row plus 249 rows by title (Williamston,
+    Perry City Council, Perry Township). The rest are false positives, where a place, street, river or neighbour
+    carries a state's name or the meeting talks about another state's city: Delaware County, Indiana; Kansas City and
+    North Kansas City, Missouri; Reno's Virginia Street; St. Louis Park's Utah Avenue; the Colorado River; and same-named
+    cities talked about in a meeting (San Jose, Trinidad, Atlanta, Midlothian, Jasper, De Soto, Boston, North Reading,
+    Baltimore, Chaska, St. Louis, Durham, Akron, Salem, Pittsburgh, Edgefield, York, Sioux Falls, Nashville, Johnson
+    City, Blount). One open question: the Fremont channel is Fremont, Nebraska's, but its recording is served in
+    California. The new rows reach bronze and the append-only marts when the owner runs
+    `repair_youtube_channel_attribution` with `dry_run: false` (the dry run counts 2,702 bronze video rows, 1,608
+    events and 1,466 event documents to change); until then `assert_event_follows_youtube_override` lists them. No
+    state joins `other_state_check_states` yet: the false positives would fail it, so the next step is a way to
+    record a reviewed false positive.
   - The served tables take the seed through `event_youtube_with_jurisdiction`, so a rebuild of bronze can't bring the
     old filing back. The run-operation only writes the same answer back into bronze and the append-only marts.
 - **Retired place ids (#2924).** Bronze still stores ids from before places were keyed
