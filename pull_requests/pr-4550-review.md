@@ -4,52 +4,30 @@ branch: feat/4366-quoted-name-search
 title: "feat(search): a name in double quotes matches as a phrase (#4366)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 27b6ce7793c2685ba14f20bfd861fb0d7069cf11
 verdict: approve
 ---
 
-# PR Review: feat(search): a name in double quotes matches as a phrase (#4366)
+# PR Review: quoted names match as a phrase (#4366, first slice)
 
 ## Summary
 
-Automated review (#648) for PR #4550 on `feat/4366-quoted-name-search`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A quoted `q` on `/api/search` matches meetings, transcripts and meeting documents as a phrase, in lists and counts;
+unquoted searches are unchanged.
 
-## Scope of Change
+## Checks
 
-- `api/routes/search.py`
-- `api/routes/search_postgres.py`
-- `tests/test_api_search_phrase_4366.py`
-- `web_docs/docs/development/businesses-search.md`
+- 15 new tests and 154 existing search tests pass; no new lint findings in the touched route files.
+- Phrase semantics checked on the local warehouse (366 vs 1,409 transcripts for "delta dental").
 
-## CI Status
+## Rules
 
-See the PR checks on `27b6ce7793c2`.
+- No new parameter, as the issue's contract says; counts use the same predicate as lists, so tab totals match.
+- Values stay bound parameters; only the function name varies, chosen from a fixed pair.
+- Privacy unchanged: the same serving tables and "First L." handling.
+- Docs updated in the same PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- None.
