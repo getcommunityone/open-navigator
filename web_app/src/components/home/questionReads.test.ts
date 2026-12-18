@@ -156,19 +156,19 @@ describe('the colour rule on the reads (#3077)', () => {
 describe('the plain words', () => {
   it('says the plain count and does not claim a lean below the floor', () => {
     const h = readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 38, public_for: 1, public_against: 2, public_both: 2 }), comparable: true })
-    expect(h).toBe('Alabama was divided on this question: 2 meetings against it, 2 both, 1 for it.')
+    expect(h).toBe('In the 38 meetings we read in Alabama, residents who spoke were divided on this question: 2 meetings against it, 2 both, 1 for it.')
     const thin = readsHeadline({ place: 'Alabama', subject: 'traffic safety', counts: counts({ meetings_read: 39, public_for: 2 }), comparable: true })
-    expect(thin).toBe('In the meetings we read in Alabama, the public spoke for it in 2. Too few to say which way Alabama leans.')
+    expect(thin).toBe('In the 39 meetings we read in Alabama, the public spoke for it in 2. Too few to say which way most residents who spoke went.')
   })
 
   it('says hardly anyone disagreed when the smaller side is under 20% of the sided meetings (#3346)', () => {
     const q = 'Allow a data center at the proposed location'
     expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_for: 15 }), comparable: true, questionLabel: q })).toBe(
-      'Hardly anyone disagreed about whether to allow a data center at the proposed location in the meetings we read in Alabama.',
+      'Hardly anyone disagreed about whether to allow a data center at the proposed location in the 20 meetings we read in Alabama.',
     )
     // 1 of 6 is 17%
     expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_against: 5, public_for: 1 }), comparable: true })).toBe(
-      'Hardly anyone disagreed about this question in the meetings we read in Alabama.',
+      'Hardly anyone disagreed about this question in the 20 meetings we read in Alabama.',
     )
     // never "Most ... were for it: 15 of 15"
     expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 20, public_for: 15 }), comparable: true })).not.toMatch(/Most/)
@@ -177,12 +177,12 @@ describe('the plain words', () => {
   it('headlines real disagreement in the question\'s own words, both-side meetings counted (#3346)', () => {
     const c = counts({ meetings_read: 30, public_against: 5, public_for: 1, public_both: 3 })
     expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: c, comparable: true, questionLabel: 'Allow it at this site', sideWords: { for: 'Wants it here', against: 'Not here' } })).toBe(
-      'Alabama was divided on whether to allow it at this site: 5 meetings not here, 3 both, 1 want it here.',
+      'In the 30 meetings we read in Alabama, residents who spoke were divided on whether to allow it at this site: 5 meetings not here, 3 both, 1 want it here.',
     )
     // exactly 30% (3 of 10) is divided (was 20% before #3747)
-    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30, public_against: 7, public_for: 3 }), comparable: true })).toBe('Alabama was divided on this question: 7 meetings against it, 3 for it.')
+    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30, public_against: 7, public_for: 3 }), comparable: true })).toBe('In the 30 meetings we read in Alabama, residents who spoke were divided on this question: 7 meetings against it, 3 for it.')
     // no sides at all keeps the empty state
-    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30 }), comparable: true })).toBe('In the meetings we read in Alabama, the public took no side on this question.')
+    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30 }), comparable: true })).toBe('In the 30 meetings we read in Alabama, the public took no side on this question.')
   })
 
   it('puts the counts and the 20% line behind the info text', () => {
@@ -194,7 +194,7 @@ describe('the plain words', () => {
   it('says when nothing is read, and when the public took no side', () => {
     expect(readsHeadline({ place: 'Georgia', subject: 'jobs and workforce', counts: counts({}), comparable: false })).toBe("We haven't read any meetings on jobs and workforce in Georgia yet.")
     expect(readsHeadline({ place: 'Alabama', subject: 'jobs and workforce', counts: counts({ meetings_read: 39 }), comparable: false })).toBe(
-      'In the meetings we read in Alabama, the public took no side on any question on jobs and workforce.',
+      'In the 39 meetings we read in Alabama, the public took no side on any question on jobs and workforce.',
     )
   })
 
@@ -241,6 +241,13 @@ describe('the plain words', () => {
   it('names the states read on the national map, never the whole country', () => {
     expect(readsNationalPlace(resp({ area_level: 'state', areas: [{ ...counts({ meetings_read: 3 }), area_id: 'AL', name: 'Alabama', governments: [], quotes: [] }] }))).toBe('Alabama')
     expect(readsNationalPlace(resp({ areas: [] }))).toBe('the United States')
+    // #4566: past three states, a count the headline can sit in ("in the 12 meetings we read in 4 states").
+    const st = (id: string) => ({ ...counts({ meetings_read: 3 }), area_id: id, name: id, governments: [], quotes: [] })
+    const four = resp({ area_level: 'state', areas: [st('AL'), st('GA'), st('TX'), st('OH')] })
+    expect(readsNationalPlace(four)).toBe('4 states')
+    expect(readsHeadline({ place: readsNationalPlace(four), subject: 'x', counts: counts({ meetings_read: 12 }), comparable: true })).toBe(
+      'In the 12 meetings we read in 4 states, the public took no side on this question.',
+    )
   })
 })
 
@@ -303,7 +310,7 @@ describe('the left column sides row (#3179)', () => {
     const k = nationalSidesKpi(national, null, null, false)!
     expect(k).toMatchObject({ place: 'Testland', read: true, for: 1, against: 2, both: 2 })
     const head = readsHeadline({ place: 'Testland', subject: 'data centers', counts: national.totals, comparable: true })
-    expect(head).toBe('Testland was divided on this question: 2 meetings against it, 2 both, 1 for it.')
+    expect(head).toBe('In the 9 meetings we read in Testland, residents who spoke were divided on this question: 2 meetings against it, 2 both, 1 for it.')
     expect(k.words).toBe('In the meetings we read in Testland, the public spoke for it in 1, against it in 2 and both ways in 2.')
   })
 
@@ -335,7 +342,7 @@ describe('the left column sides row (#3179)', () => {
     const head = (op: boolean) => readsHeadline({ place: 'Testland', subject: 'health care', counts: c(op), comparable: true, questionLabel: 'fluoridate community drinking water' })
     expect(head(false)).toMatch(/^Hardly anyone disagreed/)
     expect(head(true)).toBe(
-      "On whether to fluoridate community drinking water, we counted 9 against and 2 for in the meetings we read in Testland. Some of these sum up many speakers, so they don't show how many people were on each side.",
+      "On whether to fluoridate community drinking water, we counted 9 against and 2 for in the 39 meetings we read in Testland. Some of these sum up many speakers, so they don't show how many people were on each side.",
     )
     const basis = readsBasis({ place: 'Testland', subject: 'health care', counts: c(true), comparable: true, questionLabel: 'fluoridate community drinking water' })
     expect(basis).toContain('We counted 2 for and 9 against.')
@@ -406,7 +413,7 @@ describe('Divided is on residents, not meetings (#3747)', () => {
   })
   it('the headline and the ⓘ use the same line: hardly anyone disagreed, in residents', () => {
     const c = counts({ meetings_read: 9, public_for: 1, public_against: 3, public_both: 2, public_speakers_for: 1, public_speakers_against: 14 })
-    expect(readsHeadline({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })).toBe('Hardly anyone disagreed about this question in the meetings we read in Texas: 14 against and 1 for.')
+    expect(readsHeadline({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })).toBe('Hardly anyone disagreed about this question in the 9 meetings we read in Texas: 14 against and 1 for.')
     const basis = readsBasis({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })
     expect(basis).toContain('15 residents took a side: 1 for and 14 against')
     expect(basis).toContain('under 20% of the residents who took a side')
@@ -414,10 +421,10 @@ describe('Divided is on residents, not meetings (#3747)', () => {
   })
   it('headline: 2 and 7 (22%) is not Divided and not "hardly anyone"; 1 and 14 is hardly anyone; 3 and 7 is divided (30%)', () => {
     const h = (f: number, a: number) => readsHeadline({ place: 'Texas', subject: 'x', counts: counts({ meetings_read: 9, public_both: 6, public_speakers_for: f, public_speakers_against: a }), comparable: true })
-    expect(h(2, 7)).toBe('On this question, most residents spoke against it in the meetings we read in Texas: 7 against and 2 for.')
+    expect(h(2, 7)).toBe('On this question, most residents spoke against it in the 9 meetings we read in Texas: 7 against and 2 for.')
     expect(h(2, 7)).not.toMatch(/hardly anyone/i)
     expect(h(1, 14)).toMatch(/^Hardly anyone disagreed/)
-    expect(h(3, 7)).toMatch(/^Texas was divided/)
+    expect(h(3, 7)).toMatch(/^In the 9 meetings we read in Texas, residents who spoke were divided/)
     expect(readsFill(counts({ meetings_read: 9, public_both: 6, public_speakers_for: 2, public_speakers_against: 7 }), true)).toBe('against')
     expect(readsFill(counts({ meetings_read: 9, public_both: 6, public_speakers_for: 3, public_speakers_against: 7 }), true)).toBe('neutral')
   })
@@ -431,9 +438,9 @@ describe('Divided needs 5 residents, headline and map (#3747)', () => {
   const c = (f: number, a: number) => counts({ meetings_read: 9, public_for: 3, public_against: 3, public_speakers_for: f, public_speakers_against: a })
   it('1 and 1: no side colour, "too few" headline; 2 and 3: Divided; 1 and 3: light larger side', () => {
     expect(readsFill(c(1, 1), true)).toBeNull()
-    expect(readsHeadline({ place: 'Kentucky', subject: 'x', counts: c(1, 1), comparable: true })).toMatch(/Too few to say which way Kentucky leans/)
+    expect(readsHeadline({ place: 'Kentucky', subject: 'x', counts: c(1, 1), comparable: true })).toMatch(/^In the 9 meetings we read in Kentucky, .*Too few to say which way most residents who spoke went\.$/)
     expect(readsFill(c(2, 3), true)).toBe('neutral')
-    expect(readsHeadline({ place: 'Louisiana', subject: 'x', counts: c(2, 3), comparable: true })).toMatch(/^Louisiana was divided/)
+    expect(readsHeadline({ place: 'Louisiana', subject: 'x', counts: c(2, 3), comparable: true })).toMatch(/^In the 9 meetings we read in Louisiana, residents who spoke were divided/)
     const utah = counts({ meetings_read: 3, public_against: 3, public_speakers_for: 1, public_speakers_against: 3 })
     expect(readsFill(utah, true)).toBe('against')
     expect(readsMeasure(readsAreaReading(utah))).toMatchObject({ fill: 'against', thin: true })

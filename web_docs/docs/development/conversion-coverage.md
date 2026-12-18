@@ -24,7 +24,7 @@ The journeys are in `web_app/e2e/journeys.e2e.ts` (#4392). How to run them is un
 
 | Page or record | URL | The visitor wants to | Main action | Second action | Event | Sign-in | Built | Tested |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Home | `/` | see what's happening in their town | Find my town (ZIP) | Data stories | `select_content` | no | ✅ | ✅ journeys 01, 14 |
+| Home | `/` | see what's happening in their town | Find your town (ZIP) | Data stories | `select_content` | no | ✅ | ✅ journeys 01, 14 |
 | Town front page | `/jurisdiction/[id]` | follow their town | Get Our Town Weekly | Follow, Get alerts | `newsletter_signup_started`, `subscribe_town_newsletter` | no | ✅ | 🟡 07: the sign-up answer is a stand-in, as this machine has no email settings |
 | Town meetings | `/jurisdiction/[id]/meetings` | go to the next meeting | Add to calendar | Send to someone | `take_action`, `add_to_calendar`, `share_action` | no | ✅ (#4400) | ✅ 02, 03 |
 | Town government | `/jurisdiction/[id]/government` | contact an official | Email or call an official | Send to someone | `select_content`, `take_action`, `email_official`, `call_official` | no | ✅ | ✅ 04 |

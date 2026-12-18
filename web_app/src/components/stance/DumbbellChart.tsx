@@ -21,7 +21,7 @@ interface Props {
 
 /**
  * Period dumbbell (#1140, the reference's §4.3): the topic's share of recorded meetings last year (hollow circle) and
- * this year (filled dot) for each state, or each town at state scope, with a ±pp change label. Sort by the later year,
+ * this year (filled dot) for each state, or each town at state scope, with the change in points. Sort by the later year,
  * by change or by the earlier year; rows slide to their new place (no motion with prefers-reduced-motion).
  */
 export default function DumbbellChart({ topic, stateCode, scopeLabel, subject, idBase }: Props) {
@@ -98,7 +98,7 @@ export default function DumbbellChart({ topic, stateCode, scopeLabel, subject, i
       b: r.later_share,
       right: pp,
       negative: r.later_share < r.earlier_share,
-      ariaLabel: `${r.label}: ${y0} ${pctLabel(r.earlier_share)} (${fmt(r.earlier_meetings)} of ${fmt(r.earlier_recorded)} meetings), ${y1} ${pctLabel(r.later_share)} (${fmt(r.later_meetings)} of ${fmt(r.later_recorded)}), change ${pp.replace('pp', 'percentage points')}`,
+      ariaLabel: `${r.label}: ${y0} ${pctLabel(r.earlier_share)} (${fmt(r.earlier_meetings)} of ${fmt(r.earlier_recorded)} meetings), ${y1} ${pctLabel(r.later_share)} (${fmt(r.later_meetings)} of ${fmt(r.later_recorded)}), ${pp} in the share of meetings`,
       tip: {
         cat: r.label,
         val: `${pctLabel(r.earlier_share)} → ${pctLabel(r.later_share)}`,
@@ -152,7 +152,7 @@ export default function DumbbellChart({ topic, stateCode, scopeLabel, subject, i
               { label: place === 'state' ? 'State' : 'Town' },
               { label: `${y0} (%)`, numeric: true },
               { label: `${y1} (%)`, numeric: true },
-              { label: 'Change (pp)', numeric: true },
+              { label: 'Change (points)', numeric: true },
               { label: `Meetings ${y0} / ${y1}`, numeric: true },
             ],
             rows: sorted.map((r) => [

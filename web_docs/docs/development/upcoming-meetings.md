@@ -37,10 +37,10 @@ shown only with evidence that it is about the topic.
 ## How it stays current
 
 `upcoming_meeting` is in the nightly `nightly_safe` selection, so a meeting that has passed drops off and the API shows
-only `meeting_date >= today` in between. It reads `platform_meeting` and `event_meeting_document` as they were last
-built. Both are tagged `protected_after_drop` (#1825), so the nightly does not rebuild them: a newly read platform
-meeting appears only after `platform_meeting` is rebuilt (`dbt run -s platform_meeting upcoming_meeting`). Making that
-nightly is #4589.
+only `meeting_date >= today` in between. So is `platform_meeting` (#4589), built just before it, so the meetings the
+platform readers and the own-site reader (#4572) save each night appear the next morning. `event_meeting_document` is
+still tagged `protected_after_drop` (#1825) and is not rebuilt nightly, so an agenda that only it holds (SuiteOne, a few
+own-site agendas) appears after it is next rebuilt; #4523 covers it.
 
 ## Where it isn't published yet
 

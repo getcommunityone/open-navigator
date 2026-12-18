@@ -293,6 +293,16 @@ marts. `matched_by` says why:
   flag raising, state of the city / county / community, mayor's minutes / take, episode or key moments.
 - `other_no_body`: the screen says `government_other` and the title names no body or meeting.
 - `recap_title`: the title is a recap of a meeting, whatever the screen said.
+- `event_title` ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)): the title names a school or
+  community event (a concert, recital, choir, band or music assembly, a graduation, ceremony, parade, banquet, awards,
+  celebration, tree lighting, students or graders) and no meeting word (meeting, council, commission, board, committee,
+  session, hearing, workshop, trustees, selectboard, aldermen, supervisors, legislature, agenda, budget, planning,
+  zoning, town hall, forum, caucus), whatever the screen said. The two word lists are the dbt macros
+  `event_title_regex` and `event_title_meeting_word_regex`. On December 18, 2026 it caught 3,607 of 292,309 videos,
+  almost all school assemblies, graduations, awards and ceremonies.
+
+`recent_transcribed_meeting` (the homepage's recent meetings) reads the model too, since #4565: see
+[What's New recent meetings](./whats-new-recent-meetings.md).
 
 The singular test `assert_not_a_meeting_recording_held_out_of_data_center` holds the 14 Alabama recordings in the issue,
 and every row of the model, out of the served tables. Titles with a meeting word ("Council Meeting", "Work Session")

@@ -26,6 +26,15 @@ describe('Corrections and removals page (#1064)', () => {
     expect(html).toContain('honour a removal request even without full proof')
   })
 
+  // Release review v1.0.0-rc.1: hiding a name or removing a quote needs no sign-in, and the page says so first.
+  it('says up front that hide and remove need no sign-in, by email', () => {
+    const line = html.indexOf('you don&#x27;t need to sign in or prove anything')
+    expect(line).toBeGreaterThan(-1)
+    expect(line).toBeLessThan(html.indexOf('If you spoke at a public meeting'))
+    expect(html).toContain('subject=Hide%20my%20name%20or%20remove%20a%20quote')
+    expect(html).toContain('To show or correct your name, sign in')
+  })
+
   it('promises no lookup and no contact', () => {
     expect(html).toContain('we never look up anything else about you')
     expect(html).toContain('We never email, text or call you unless you ask us to.')

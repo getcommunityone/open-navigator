@@ -147,7 +147,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         if ([...w.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')) continue
         const parts = [...w.children]
           .filter((c): c is Block => isBlock(c) && !c.classList.contains('stance-screen-more'))
-          .map((c) => ({ hidden: c.classList.contains('fit-hidden'), height: c.getBoundingClientRect().height }))
+          .map((c) => ({ hidden: c.classList.contains('fit-hidden'), height: c.getBoundingClientRect().height, heading: c.matches('h1,h2,h3,h4,h5,h6') }))
         if (wrapperShowsNothing(parts)) {
           w.classList.add('fit-hidden')
           any = true

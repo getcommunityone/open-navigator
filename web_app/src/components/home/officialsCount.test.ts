@@ -8,7 +8,7 @@ const states = [
   { state_code: 'AL', disagreement_meetings: null },
 ]
 
-describe('officialsMeetingsFor: the map states one count of meetings where officials sided against the public (#1760)', () => {
+describe('officialsMeetingsFor: the map states one count of meetings where officials were for it and most public speakers against (#1760, #4566)', () => {
   it('states the count the page gives for its scope, not the sum of the states drawn', () => {
     // 22 across the states on the map, 23 in the nation: one meeting has no state. The card's paragraph says 23.
     expect(officialsMeetingsFor({ stance: states, zoomedState: null, scopeTotal: 23 })).toBe(23)

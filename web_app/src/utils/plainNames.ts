@@ -24,4 +24,12 @@ export const PLAIN_NAMES = {
   help: 'Find local help',
   /** Was Data Explorer. */
   explore: 'Explore community data',
+  /** Was Flock and license plate readers (tile and story titles); one company's name doesn't title the topic. */
+  lpr: 'License plate cameras',
+  /** Was Find my town, Pick your town: one name for the town lookup everywhere. */
+  findTown: 'Find your town',
+  /** Was Places: the list of every place, not a lookup. */
+  allPlaces: 'All places',
+  /** Was Topics in the footer: the index of topics, next to Data stories (the guided view). */
+  allTopics: 'All topics',
 } as const

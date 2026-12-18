@@ -111,7 +111,9 @@ def test_a_stop_mid_state_keeps_every_channel_found_before_it(state) -> None:
     with pytest.raises(KeyboardInterrupt):
         state(Search(found={"Alpha"}, stop_at="Gamma"), [place("Alpha"), place("Beta"), place("Gamma")])
     # Loaded first, marked checked after: a stop between the two repeats the place instead of losing its channel.
-    assert state.log[:3] == [("load", "Alpha"), ("site", "Alpha"), ("checked", "Alpha")]
+    # Found channels load in batches (#4586); the stop loads the waiting batch before the run ends.
+    alpha = [e for e in state.log if e[1] == "Alpha"]
+    assert alpha == [("load", "Alpha"), ("site", "Alpha"), ("checked", "Alpha")]
     assert ("checked", "Beta") in state.log and not any(n == "Gamma" for _, n in state.log)
 
 

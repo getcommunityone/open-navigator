@@ -11,6 +11,9 @@ Requires YouTube Data API v3 key (optional - falls back to scraping)
 """
 import asyncio
 import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Any
 from datetime import UTC, datetime, timedelta, timezone
 from urllib.parse import quote_plus, urljoin, urlparse
@@ -54,6 +57,17 @@ _VIDEO_ID_RE = re.compile(
 _API_429_MAX_WAIT_SECONDS = 30.0
 
 
+@dataclass
+class SiteRead:
+    """One read of a government's own website (#4586): the YouTube links it gives, why it couldn't be read, and the
+    videos its pages embed. ``read_site`` keeps no per-instance state, so several reads can run at once."""
+
+    channels: list[str] = field(default_factory=list)
+    status: str = ""
+    embedded_video_ids: list[str] = field(default_factory=list)
+    seconds: float = 0.0
+
+
 def _is_search_per_day_limit(data: Any) -> bool:
     """True for the answer that means today's ``search.list`` allowance is spent ("Search Queries per day")."""
     if not isinstance(data, dict) or not isinstance(data.get("error"), dict):
@@ -87,26 +101,23 @@ class YouTubeChannelDiscovery:
     5. Rank by video count and recency
     """
     
-    # Common channel handle patterns for cities (#3342: parameterized by state code & full state name)
+    # Guessed channel handles (#3342: parameterized by state code & full state name). Only the templates that ever
+    # produced a kept channel stay (#4586): across the Dec 11 to 18 Discover logs, CityOf{city} 26 kept hits,
+    # {city}{state} 7, {city}{state_name} 3, City{city} 1, out of 7,051 places offered each, and the order below is
+    # by hits. The rest found nothing in 7,051 places each and are retired: {city}City, {city}City{state},
+    # {city}City{state_name}, {city}Gov, {city}Government, Official{city}.
     CITY_HANDLE_PATTERNS = [
-        "{city}City",               # TuscaloosaCity
-        "{city}City{state}",        # TuscaloosaCityAL
-        "{city}City{state_name}",   # TuscaloosaCityAlabama
         "CityOf{city}",             # CityOfTuscaloosa
-        "City{city}",               # CityTuscaloosa
-        "{city}{state_name}",       # TuscaloosaAlabama
         "{city}{state}",            # TuscaloosaAL
-        "{city}Gov",                # TuscaloosaGov
-        "{city}Government",         # TuscaloosaGovernment
-        "Official{city}",           # OfficialTuscaloosa
+        "{city}{state_name}",       # TuscaloosaAlabama
+        "City{city}",               # CityTuscaloosa
     ]
-    
-    # Common for counties
+
+    # Counties: {county}County 27 kept hits, {county}County{state} 6, of 2,558 places each. Retired with no hit in
+    # 2,558 places each (#4586): {county}Co, {county}Co{state}.
     COUNTY_HANDLE_PATTERNS = [
         "{county}County",           # TuscaloosaCounty
         "{county}County{state}",    # TuscaloosaCountyAL
-        "{county}Co",               # TuscaloosaCo
-        "{county}Co{state}",        # TuscaloosaCoAL
     ]
     
     def __init__(self, youtube_api_key: Optional[str] = None):
@@ -130,6 +141,10 @@ class YouTubeChannelDiscovery:
         # outcome in found | not_found | error | skipped_invalid_url,
         # http_status?, reason?, channel_title? when found.
         self.last_channel_probe_results: List[Dict[str, Any]] = []
+        # Seconds the last ``discover_channels`` call spent per phase (site_links, handles, api), for the timing log.
+        self.last_phase_seconds: dict[str, float] = {}
+        # Browser renders are heavy: at most this many at once, also when several sites are read together (#4586).
+        self._playwright_slots: asyncio.Semaphore | None = None
         self.client = make_scrape_async_client(
             timeout=20.0,
             follow_redirects=True,
@@ -212,6 +227,8 @@ class YouTubeChannelDiscovery:
         *,
         skip_website_scrape: bool = False,
         skip_handle_patterns: bool = False,
+        site: SiteRead | None = None,
+        is_own_channel: Callable[[dict[str, Any]], bool] | None = None,
     ) -> List[Dict]:
         """
         Discover ALL YouTube channels for a jurisdiction.
@@ -225,6 +242,12 @@ class YouTubeChannelDiscovery:
             skip_handle_patterns: An earlier run already tried the guessed handles (#4108)
             skip_website_scrape: Skip the town-site fetch when that check is already recorded (#3693).
                 The YouTube search still runs, and ``homepage_url`` is still used for it.
+            site: The website read already, by the caller's read pool (#4586); ``None`` reads it here.
+            is_own_channel: When given, the search ends at the first channel it accepts (#4586): a channel the
+                website gives skips the guessed handles and the API search, and an accepted guessed handle skips
+                the API search. ``None`` runs every strategy, as before.
+
+        The order is website, guessed handles, API name search, API domain search (#4586).
             
         Returns:
             List of channel dictionaries with statistics:
@@ -251,33 +274,84 @@ class YouTubeChannelDiscovery:
             return []
 
         self.last_channel_probe_results = []
+        phase_seconds: dict[str, float] = {"site_links": 0.0, "handles": 0.0, "api": 0.0}
+        self.last_phase_seconds = phase_seconds
 
         logger.info(f"Discovering YouTube channels for {resolved_city_name}, {state_code}")
-        
+
         discovered = []
         tested_urls = set()
-        
-        # Strategy 1: Test common handle patterns
-        patterns_to_test = [] if skip_handle_patterns else self._generate_handle_patterns(
-            resolved_city_name, state_code, county_name
-        )
 
-        if patterns_to_test:
-            logger.info(f"Testing {len(patterns_to_test)} common handle patterns...")
-        
         j_display_name = (county_name or resolved_city_name or "").strip()
         can_pattern_match = bool((homepage_url or "").strip())
         # Name-only evidence (handle guesses, API name search) must not assign a
         # channel whose title or @handle names another government (#514, #515).
         j_type_for_guard = "county" if (county_name and not city_name) else "municipality"
 
+        def is_own(channel: dict[str, Any]) -> bool:
+            if is_own_channel is None:
+                return False
+            try:
+                return bool(is_own_channel(channel))
+            except Exception as exc:  # noqa: BLE001 - an unsure check never ends the search early
+                logger.debug("own-channel check failed for {}: {}", channel.get("channel_url"), exc)
+                return False
+
+        found_own = False
+
+        # Strategy 1: the government's own website, first (#4586): it gave 76% of kept channels. A restart skips a
+        # site already checked (#3693). ``site`` is a read done ahead of time by the caller's pool.
+        if homepage_url and not skip_website_scrape:
+            started = time.monotonic()
+            if site is not None:
+                scraped_channels = list(site.channels)
+                video_ids: list[str] | None = list(site.embedded_video_ids)
+            else:
+                logger.info(f"Scraping {homepage_url} for YouTube links...")
+                scraped_channels = await self._scrape_website_for_channels(homepage_url)
+                video_ids = None
+
+            for url in scraped_channels:
+                if url not in tested_urls:
+                    tested_urls.add(url)
+                    channel_info = await self._check_channel_exists(url, "website_scrape")
+                    if channel_info:
+                        discovered.append(channel_info)
+                        logger.success(f"✓ Found: {url}")
+
+            if not scraped_channels:
+                # #772: the site links no channel, but it may embed the government's own videos
+                for channel_info in await self._channels_from_embeds(
+                    jurisdiction_name=j_display_name,
+                    jurisdiction_type=j_type_for_guard,
+                    state_code=state_code,
+                    tested_urls=tested_urls,
+                    video_ids=video_ids,
+                ):
+                    discovered.append(channel_info)
+                    logger.success("✓ Found via an embedded video: {}", channel_info.get("channel_url"))
+            found_own = any(is_own(c) for c in discovered)
+            if found_own:
+                logger.info("The website gives {}'s channel; no guessed handles or API search", j_display_name)
+            phase_seconds["site_links"] += time.monotonic() - started
+
+        # Strategy 2: guessed handles, sequential and paced; stop at the first own channel (#4586).
+        patterns_to_test = (
+            [] if (skip_handle_patterns or found_own)
+            else self._generate_handle_patterns(resolved_city_name, state_code, county_name)
+        )
+
+        if patterns_to_test:
+            logger.info(f"Testing {len(patterns_to_test)} common handle patterns...")
+        started = time.monotonic()
+
         for handle in patterns_to_test:
             url = f"https://www.youtube.com/@{handle}"
-            
+
             if url in tested_urls:
                 continue
             tested_urls.add(url)
-            
+
             channel_info = await self._check_channel_exists(url, "pattern_match")
             if not channel_info:
                 await asyncio.sleep(0.3)
@@ -374,36 +448,20 @@ class YouTubeChannelDiscovery:
                 url,
                 enriched.get("official_meeting_confidence"),
             )
-            
+
             # Rate limiting
             await asyncio.sleep(0.3)
-        
-        # Strategy 2: Scrape homepage if provided. A restart skips a site already checked (#3693).
-        if homepage_url and not skip_website_scrape:
-            logger.info(f"Scraping {homepage_url} for YouTube links...")
-            scraped_channels = await self._scrape_website_for_channels(homepage_url)
-            
-            for url in scraped_channels:
-                if url not in tested_urls:
-                    tested_urls.add(url)
-                    channel_info = await self._check_channel_exists(url, "website_scrape")
-                    if channel_info:
-                        discovered.append(channel_info)
-                        logger.success(f"✓ Found: {url}")
+            if is_own(enriched):
+                found_own = True
+                break
+        phase_seconds["handles"] += time.monotonic() - started
 
-            if not scraped_channels:
-                # #772: the site links no channel, but it may embed the government's own videos
-                for channel_info in await self._channels_from_embeds(
-                    jurisdiction_name=j_display_name,
-                    jurisdiction_type=j_type_for_guard,
-                    state_code=state_code,
-                    tested_urls=tested_urls,
-                ):
-                    discovered.append(channel_info)
-                    logger.success("✓ Found via an embedded video: {}", channel_info.get("channel_url"))
-        
-        # Strategy 3: YouTube API search (if a key is configured; all-out is logged as skipped, #3563)
-        if self.api_key and self.key_pool.has_keys:
+        started = time.monotonic()
+        run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own
+        # Strategy 3: YouTube API search (if a key is configured; all-out is logged as skipped, #3563). Skipped once
+        # the website or a guessed handle gave the place's own channel, so the daily search allowance goes to places
+        # still without one (#4586).
+        if run_api:
             logger.info(f"Searching YouTube API for '{resolved_city_name}'...")
             api_channels = await self._search_youtube_api(resolved_city_name, state_code)
 
@@ -432,7 +490,7 @@ class YouTubeChannelDiscovery:
         # any channel surfaced this way is overwhelmingly the actual jurisdiction channel
         # — much higher precision than name-token matching (which collides with arbitrary
         # "Adams" / "John Adams" / "Mass B TV" results).
-        if self.api_key and self.key_pool.has_keys and homepage_url:
+        if run_api and homepage_url:
             domain_channels = await self._search_youtube_by_domain(homepage_url)
             if domain_channels:
                 logger.info(f"Domain search returned {len(domain_channels)} channel(s) for {homepage_url}")
@@ -450,6 +508,7 @@ class YouTubeChannelDiscovery:
                             existing['discovery_method'] = 'domain_search+' + existing.get('discovery_method', '')
                             existing['confidence'] = max(existing.get('confidence', 0.0), 0.98)
                             break
+        phase_seconds["api"] += time.monotonic() - started
 
         # Deduplicate by channel_id
         seen_ids = set()
@@ -908,7 +967,25 @@ class YouTubeChannelDiscovery:
         return channels
 
     async def scrape_website_with_status(self, url: str) -> tuple[List[str], str]:
-        """Scrape a website for YouTube channel links.
+        """``read_site`` for one caller at a time: also keeps the embedded video ids on ``last_embedded_video_ids``."""
+        site = await self.read_site(url)
+        self.last_embedded_video_ids = list(site.embedded_video_ids)
+        return site.channels, site.status
+
+    async def read_site(self, url: str) -> SiteRead:
+        """Read a government website for YouTube links and embedded videos, keeping no per-instance state (#4586).
+
+        Safe to run for several sites at once on one instance (the Discover read pool keeps it to one read per host).
+        """
+        started = time.monotonic()
+        embeds: list[str] = []
+        channels, status = await self._read_site_links(url, embeds)
+        return SiteRead(
+            channels=channels, status=status, embedded_video_ids=embeds, seconds=time.monotonic() - started
+        )
+
+    async def _read_site_links(self, url: str, embeds: list[str]) -> tuple[list[str], str]:
+        """Scrape a website for YouTube channel links; the embedded video ids go on ``embeds``.
 
         Returns ``(channels, homepage_error)``. ``homepage_error`` is ``""`` when the
         seed page loaded, else the fetch reason (``fetch_failed``, ``blocked:<reason>``).
@@ -923,13 +1000,12 @@ class YouTubeChannelDiscovery:
         """
         channels: list[str] = []
         seen: set[str] = set()
-        # #772: video ids embedded on the pages read, for when no page links a channel
-        self.last_embedded_video_ids = []
 
         def add_embeds(html: str) -> None:
+            # #772: video ids embedded on the pages read, for when no page links a channel
             for vid in self._extract_youtube_video_ids_from_html(html):
-                if vid not in self.last_embedded_video_ids:
-                    self.last_embedded_video_ids.append(vid)
+                if vid not in embeds:
+                    embeds.append(vid)
 
         def add_channels(items: list[str]) -> None:
             for item in items:
@@ -1174,12 +1250,17 @@ class YouTubeChannelDiscovery:
             "User-Agent",
             SHARED_USER_AGENT,
         )
+        slots = getattr(self, "_playwright_slots", None)
+        if slots is None:
+            slots = asyncio.Semaphore(max(1, self._youtube_int_env("YOUTUBE_PLAYWRIGHT_CONCURRENCY", 1)))
+            self._playwright_slots = slots
         try:
-            html, reason, _final = await fetch_html_via_playwright(
-                url,
-                timeout_ms=20_000,
-                user_agent=user_agent,
-            )
+            async with slots:
+                html, reason, _final = await fetch_html_via_playwright(
+                    url,
+                    timeout_ms=20_000,
+                    user_agent=user_agent,
+                )
         except Exception as exc:
             logger.trace(f"Playwright site-search fetch failed for {url}: {exc}")
             return None
@@ -1264,13 +1345,16 @@ class YouTubeChannelDiscovery:
         jurisdiction_type: str,
         state_code: str,
         tested_urls: set[str],
+        video_ids: list[str] | None = None,
     ) -> list[dict]:
-        """Channels of up to ``YOUTUBE_EMBED_RESOLVE_MAX`` (default 3, ``0`` off) videos the last scraped site embeds,
+        """Channels of up to ``YOUTUBE_EMBED_RESOLVE_MAX`` (default 3, ``0`` off) videos the site embeds (``video_ids``, or
+        the last site ``scrape_website_with_status`` read),
         each with ``discovery_method`` ``website_embed`` (#772). A channel whose title names another government (a news
         station's video on a county page) is left out (#514, #515)."""
         limit = self._youtube_int_env("YOUTUBE_EMBED_RESOLVE_MAX", 3)
         found: list[dict] = []
-        for vid in self.last_embedded_video_ids[:limit]:
+        ids = self.last_embedded_video_ids if video_ids is None else video_ids
+        for vid in ids[:limit]:
             url = await self._channel_from_video_id(vid)
             if not url or url in tested_urls:
                 continue

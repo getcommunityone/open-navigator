@@ -5,6 +5,7 @@ import { docsUrl } from '../utils/docsLinks'
 import { CONTACT_EMAIL, contactMailto } from '../utils/contact'
 import GetInvolved from '../components/GetInvolved'
 import SponsorsSection from '../components/SponsorsSection'
+import CoverageLine from '../components/stance/CoverageLine'
 
 // #1605: the public page Google asks for, naming who owns and operates communityone.com. Every fact here is one
 // the site already publishes (the Organization JSON-LD in index.html, utils/contact.ts, routes.json sameAs);
@@ -28,7 +29,7 @@ function socialLabel(url: string): string {
 }
 
 export default function About() {
-  // The footer's Impact link lands on its section; a client-side navigation doesn't scroll to an anchor by itself.
+  // The footer's Our aims link lands on its section (#impact); a client-side navigation doesn't scroll to an anchor by itself.
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
@@ -50,24 +51,25 @@ export default function About() {
           what local governments decide.
         </p>
         <p className="mt-3 leading-relaxed">
-          CommunityOne Navigator, our open-source app, follows the cities, counties and school districts across the
-          U.S.: what their meetings discussed, what they decided, and the nonprofits working in each community. The
-          code is public under the MIT license.
+          CommunityOne Navigator, our open-source app, shows what local government meetings discussed and decided, and
+          the nonprofits working in each community. The code is public under the MIT license.
         </p>
+        {/* How much we hold, from the real recording counts; nothing shows when they are unavailable. */}
+        <CoverageLine scope={{ stateName: null, city: null }} className="mt-3 text-sm text-slate-600" />
       </section>
 
       {/* Moved from the home page (#4138). */}
       <section id="impact" className="mt-8 scroll-mt-32" aria-labelledby="impact-h">
         <h2 id="impact-h" className="text-xl font-semibold text-slate-900">
-          Our impact
+          What we aim to do
         </h2>
         <p className="mt-2 leading-relaxed">
           Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But
           public resources are scattered, gaps go unseen, and communities are left navigating alone.
         </p>
         <p className="mt-3 leading-relaxed">
-          CommunityOne connects residents, leaders and funders to what is really happening on the ground, so no community
-          has to fight just to be seen.
+          CommunityOne connects residents, leaders and funders to what local governments are doing, from the public
+          record.
         </p>
         <p className="mt-3">
           <a

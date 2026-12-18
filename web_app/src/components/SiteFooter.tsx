@@ -175,6 +175,18 @@ export default function SiteFooter() {
             >
               About
             </Link>
+            <Link
+              to="/explore"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Take action
+            </Link>
             {/* #1064: how anyone shown on the site asks for a correction or removal. */}
             <Link
               to="/corrections"
@@ -188,7 +200,7 @@ export default function SiteFooter() {
             >
               Corrections
             </Link>
-            {/* Our impact and the strategic plan are on the About page (#4138). */}
+            {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
               to="/about#impact"
               style={{
@@ -199,7 +211,7 @@ export default function SiteFooter() {
                 textUnderlineOffset: 3,
               }}
             >
-              Impact
+              Our aims
             </Link>
             {LEGAL.map((item) => (
               <a

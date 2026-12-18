@@ -3,7 +3,7 @@
  * their residents for money, so the ask shows only in the states listed here. Add a state only with the source that says
  * we may ask there, recorded in web_docs/docs/development/nonprofit-law-and-neutrality.md.
  */
-export const ASK_STATES: readonly string[] = ['AL', 'MO', 'SD', 'TX']
+export const ASK_STATES: readonly string[] = ['AL', 'IA', 'ID', 'MO', 'NE', 'SD', 'TX']
 
 const code = (s: string | null | undefined) => (s ?? '').trim().toUpperCase()
 

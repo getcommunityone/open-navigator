@@ -17,7 +17,7 @@
 //      the map colours (its state, then the country) passes (a) or (p). The title is that broader conclusion as the same
 //      same sentence and the same gates ("In most meetings we've read in America, …", #4419); the place's own facts open the basis ("Tuscaloosa,
 //      Alabama talked about data centers in 2 meetings. …") and the subhead starts with the place.
-//   b. disagreement ("[Place]\u2019s public and officials are divided on [topic]." #2135): officials sided against the public at volume, or
+//   b. disagreement ("[Place]\u2019s public and officials are divided on [topic]." #2135): officials were for it and most public speakers against at volume, or
 //      counted speakers split for and against ("The public in [Place] is divided on [topic].").
 //   r. state_rising (#2464): where the topic is rising, as a share of recorded meetings (the topicsYoy rule), from both
 //      years' real counts: nationally the fastest-rising state with a clear lead ("In the last year [America]'s
@@ -82,7 +82,7 @@ export function leanPasses(c: Pick<PositionCounts, 'meetings' | 'read'>, v: { ki
   if (c.meetings == null || c.meetings <= 0 || c.read <= 0) return false
   return c.read / c.meetings >= LEAN_MIN_READ_SHARE && v.count / v.of >= LEAN_MIN_SHARE
 }
-/** (b) Meetings where officials sided against the public (AI reading) before "[Place] is divided on [topic]." leads. */
+/** (b) Meetings where officials were for it and most public speakers against (AI reading) before "[Place] is divided on [topic]." leads. */
 export const DISAGREEMENT_MIN_MEETINGS = 10
 /** (b) Counted speakers on each side before a for/against split reads as divided. */
 export const SPLIT_MIN_SPEAKERS_PER_SIDE = 10
@@ -126,7 +126,7 @@ export interface CaptionCopy {
    * opposing could mean opposing guns or opposing gun limits (#1126, #1237), "local limits on firearms". Absent: the topic.
    */
   opposed?: StoryTitlePart[]
-  /** (b) basis wording after "officials", when officials sided against the public, around the topic. */
+  /** (b) basis wording after "officials", when officials were for it and most public speakers against, around the topic. */
   officials: { before: string; after: string }
   /** The question (e), with the place and topic blanks. */
   question: StoryTitlePart[]
@@ -135,7 +135,8 @@ export interface CaptionCopy {
 const P = { blank: 'place' } as const
 const T = { blank: 'topic' } as const
 const askMeetings: StoryTitlePart[] = ['What did local meetings in ', P, ' say about ', T, '?']
-const sidedAgainst = { before: 'sided against the public on ', after: '' }
+// #4566: plain words that name the direction (the flag is officials mostly for, the public mostly against).
+const sidedAgainst = { before: 'were mostly for ', after: ' while most public speakers were against' }
 
 export const CAPTION_COPY: Record<string, CaptionCopy> = {
   'data-centers': {
@@ -144,7 +145,7 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     pronoun: 'them',
     facts: 'data-centers',
     verb: 'talked about',
-    officials: { before: 'backed ', after: ' while the public pushed back' },
+    officials: sidedAgainst,
     question: askMeetings,
   },
   'short-term-rentals': {
@@ -158,8 +159,8 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     question: ['Who gets to rent out a home in ', P, '? What meetings said about ', T, '.'],
   },
   flock: {
-    topic: 'Flock and license plate readers',
-    story: 'Flock and license plate readers',
+    topic: 'license plate cameras',
+    story: 'license plate cameras',
     pronoun: 'them',
     facts: 'flock',
     verb: 'weighed',
@@ -167,8 +168,8 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     question: ['Who is watching the roads in ', P, '? What meetings said about ', T, '.'],
   },
   'license-plate-readers': {
-    topic: 'Flock and license plate readers',
-    story: 'Flock and license plate readers',
+    topic: 'license plate cameras',
+    story: 'license plate cameras',
     pronoun: 'them',
     facts: 'license-plate-readers',
     verb: 'weighed',
@@ -183,7 +184,8 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     opposed: ['local limits on firearms'],
     facts: 'guns',
     verb: 'took up',
-    officials: sidedAgainst,
+    // "For" here is the "Favor gun limits" side (topicPositions.ts), so the sentence names the limits, not firearms.
+    officials: { before: 'were mostly for local limits on ', after: ' while most public speakers were against them' },
     question: askMeetings,
   },
   pickleball: {
@@ -805,7 +807,7 @@ function positionBasis(c: PositionCounts, words: TopicPositions, where: string, 
   if (lean > c.read) parts.push(`${meetingsWord(lean - c.read)} more have a reading this page can't show yet.`)
   const unread = c.meetings != null ? c.meetings - lean : 0
   if (unread > 0) parts.push(`${fmt(unread)} of ${fmt(c.meetings!)} aren't read yet.`)
-  if (disagreement > 0) parts.push(`Officials sided against the public in ${fmt(disagreement)}.`)
+  if (disagreement > 0) parts.push(`In ${meetingsWord(disagreement)}, officials were for it and most public speakers against.`)
   return parts.join(' ')
 }
 

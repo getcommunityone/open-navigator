@@ -7676,6 +7676,11 @@ export interface components {
             concern: string;
             /** Concern Rank */
             concern_rank: number;
+            /**
+             * First Meeting On
+             * @description Earliest meeting with this concern in scope (#4566).
+             */
+            first_meeting_on?: string | null;
             /** Is Dominant */
             is_dominant: boolean;
             /** Jurisdiction Name */
@@ -11754,6 +11759,11 @@ export interface components {
              */
             from_name?: string | null;
             /**
+             * Location
+             * @description Upcoming lines: the posted room or place; null when none was posted.
+             */
+            location?: string | null;
+            /**
              * Meeting Count
              * @description Topic lines: meetings that week it came up in.
              */
@@ -11784,6 +11794,11 @@ export interface components {
              * @description Moment in the recording, when known.
              */
             start_seconds?: number | null;
+            /**
+             * Start Time
+             * @description Upcoming lines: the posted start time; null when none was posted.
+             */
+            start_time?: string | null;
             /**
              * Subject
              * @description Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing.
@@ -13959,10 +13974,22 @@ export interface components {
              */
             last_line: string;
             /**
+             * Last Place
+             * @default
+             */
+            last_place: string;
+            /**
+             * Last Place At
+             * @default
+             */
+            last_place_at: string;
+            /**
              * Note
              * @default
              */
             note: string;
+            /** Seconds Per Place */
+            seconds_per_place?: number | null;
             /**
              * State
              * @default running
@@ -20032,6 +20059,18 @@ export interface components {
              */
             done: number;
             /**
+             * Eta Basis
+             * @default
+             */
+            eta_basis: string;
+            /** Eta Hours */
+            eta_hours?: number | null;
+            /**
+             * Eta Note
+             * @default
+             */
+            eta_note: string;
+            /**
              * Failed
              * @default 0
              */
@@ -20046,13 +20085,25 @@ export interface components {
              * @default 0
              */
             not_searched: number;
+            /** Rate Per Hour */
+            rate_per_hour?: number | null;
             /** Scope */
             scope: string;
+            /**
+             * Searched 24H
+             * @default 0
+             */
+            searched_24h: number;
             /**
              * Searched None
              * @default 0
              */
             searched_none: number;
+            /**
+             * Searched Today
+             * @default 0
+             */
+            searched_today: number;
             /** Stage */
             stage: string;
             /**

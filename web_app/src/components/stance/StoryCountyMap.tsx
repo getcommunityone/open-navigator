@@ -45,7 +45,7 @@ import CountyMeetingPager from './CountyMeetingPager'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import type { MapPassage } from './StoryDotMap'
-import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
+import { isNarrowScreen, isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useFingerPress } from '../../hooks/useFingerPress'
 import { pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
@@ -460,6 +460,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     }
   }, [placed])
   const touch = isTouchOnly()
+  // #4566: a narrow screen with a hover pointer still gets words true for a finger and a mouse.
+  const narrow = !touch && isNarrowScreen()
   // #1252: a finger tap on a hover-capable device is a touch too (no card, no pinned card); read from the press, not (hover).
   const finger = useFingerPress()
   const touchNow = () => touch || finger.fingerNow()
@@ -937,7 +939,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           className="stance-map-svg"
           data-map="county"
           data-grid-complete=""
-          aria-label={`Map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
+          aria-label={`Map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials were for it and most public speakers against (see the data table).` : ''}`}
           {...keyNav.svgProps}
         >
           <NotCheckedPattern period={Math.max(0.6 / siteZoomBy, step * 0.55)} />
@@ -1029,8 +1031,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         {hover
           ? readout(hover)
           : onDrill
-            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}`
-            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.`}
+            ? `${touch ? 'Tap a county or a town to open its story.' : narrow ? 'Tap or click a county to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}`
+            : narrow
+              ? 'Tap or click a county to see its count.'
+              : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.`}
       </p>
       {onTown && picked && byCounty.has(picked) === false && (
         <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
@@ -1107,7 +1111,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         <>
           <p className="stance-note">
             {positionReading
-              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; a light shade means only 2–4 meetings took a side, all the same way; ${positionReading.neutral === 'include' ? 'plum means it came up but no clear public position is known; grey means the meetings have not been read yet.' : 'grey means it came up but no clear side is shown (not read yet, or no clear public position); untick “Exclude neutral” to color the no-side areas plum.'}`
+              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; a light shade means only 2–4 meetings took a side, all the same way; ${positionReading.neutral === 'include' ? 'plum means it came up but no clear public position is known; grey means the meetings have not been read yet.' : 'grey means it came up but no clear side is shown (not read yet, or no clear public position); untick “Leave no-side places grey” to colour them plum.'}`
               : positions
               ? stances.size > 0
                 ? `The colors come from software reading the transcripts of ${plural(speakersTotal)} where the public spoke, in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were. They are not a count of speakers.${positions.forMeans ? ` ${positions.forMeans}.` : ''}`
@@ -1136,7 +1140,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 {leans.size > 0 && (
                   <>
                     <th scope="col">Meetings where the public was mostly against</th>
-                    <th scope="col">Meetings where officials sided against the public</th>
+                    <th scope="col">Meetings where officials were for it and most public speakers against</th>
                   </>
                 )}
               </tr>

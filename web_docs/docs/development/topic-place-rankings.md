@@ -51,7 +51,9 @@ as a light dot. A single heated hearing cannot rank a town on its own.
   the national rate. One with 100 sits within about a tenth of its own share. This is the usual beta-binomial prior,
   written as pseudo-counts: it stops a small place's 10-for-0 from looking more certain than a large place's 80-for-20.
 - A ranked place **leans against** when its shrunk share is above 0.5 and **leans for** when it is below. Exactly 0.5
-  is neither.
+  is neither. The gauge's title (#4566) counts a place on a side only when its raw share agrees with its shrunk share, so
+  its words are literally true, and says what speakers did, never a verdict for the place: "In 23 of 31 ranked places,
+  most public speakers on data centers spoke against it (1,200 speakers in all)".
 
 ## Size bands and rank
 

@@ -91,11 +91,11 @@ export default function OpenSource() {
               <ul className="space-y-2 text-sm text-gray-600">
                 <li className="flex items-start gap-2">
                   <span className="text-green-600 font-bold">✓</span>
-                  Track 925 cities, counties, and school districts
+                  Follow cities, counties and school districts we hold records for
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-green-600 font-bold">✓</span>
-                  Monitor 43,726 nonprofits and community organizations
+                  Nonprofit filings (IRS) for community organizations
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-green-600 font-bold">✓</span>

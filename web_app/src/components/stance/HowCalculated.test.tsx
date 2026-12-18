@@ -17,12 +17,12 @@ describe('HowCalculated', () => {
   })
   it('splits the explanation into one line per sentence (#3060)', () => {
     const basis =
-      'The public was against data centers in 160 of 183 meetings where it spoke. The public spoke on data centers in 183 of 1,104 meetings read nationwide: 160 against data centers, 16 split and 7 for data centers. 6,874 of 7,978 aren\'t read yet. Officials sided against the public in 12.'
+      'The public was against data centers in 160 of 183 meetings where it spoke. The public spoke on data centers in 183 of 1,104 meetings read nationwide: 160 against data centers, 16 split and 7 for data centers. 6,874 of 7,978 aren\'t read yet. In 12 meetings, officials were for it and most public speakers against.'
     expect(howCalculatedLines({ basis })).toEqual([
       'The public was against data centers in 160 of 183 meetings where it spoke.',
       'The public spoke on data centers in 183 of 1,104 meetings read nationwide: 160 against data centers, 16 split and 7 for data centers.',
       "6,874 of 7,978 aren't read yet.",
-      'Officials sided against the public in 12.',
+      'In 12 meetings, officials were for it and most public speakers against.',
     ])
   })
   it('keeps abbreviations, initials and decimals inside their sentence', () => {

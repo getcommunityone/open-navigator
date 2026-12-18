@@ -170,17 +170,17 @@ def test_handle_patterns_use_jurisdiction_state_not_alabama() -> None:
     d = object.__new__(YouTubeChannelDiscovery)
     ar_city = d._generate_handle_patterns("Rye", "AR", None, include_city_patterns=True)
     assert "RyeAR" in ar_city
-    assert "RyeCityAR" in ar_city
     assert "RyeArkansas" in ar_city
-    assert "RyeCityArkansas" in ar_city
+    # #4586: the templates that never found a kept channel are retired.
+    assert "RyeCityAR" not in ar_city and "RyeCityArkansas" not in ar_city
     assert all("AL" not in h and "Alabama" not in h for h in ar_city)
 
     ar_county = d._generate_handle_patterns("", "AR", "Saline County", include_city_patterns=False)
     assert "SalineCountyAR" in ar_county
-    assert "SalineCoAR" in ar_county
+    assert "SalineCoAR" not in ar_county
     assert all("AL" not in h for h in ar_county)
 
     nc_city = d._generate_handle_patterns("Cary", "NC", None, include_city_patterns=True)
     assert "CaryNC" in nc_city
     assert "CaryNorthCarolina" in nc_city
-    assert "CaryCityNorthCarolina" in nc_city
+    assert "CaryCityNorthCarolina" not in nc_city

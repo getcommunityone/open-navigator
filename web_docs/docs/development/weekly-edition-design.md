@@ -64,7 +64,7 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
    2026-12-14), with the full number on the edition ("The 10 most-discussed of 23 topics that came up"), as plain counts ("Housing came up in 2 meetings"). Words such as
    "rising" or "more than usual" appear only under the trends rule (`CLAUDE.md`, "Trends Are Shares"): at least 20
    recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
-4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link.
+4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link. Each line shows the posted start time and room when the agenda has them (`start_time`, `location`); a missing time reads "Time not posted".
 
 **On the page** (release review v1.0.0-rc.1, 2026-12-18, building on #4441):
 
@@ -191,6 +191,8 @@ with a recorded meeting get an edition; from the launch week on, every week does
 | `source_id` | text | the source record's key |
 | `source_url` | text | the meeting, recording or agenda link; required |
 | `start_seconds` | integer | moment in the recording, when known |
+| `start_time` | text | upcoming lines: the posted start time; null on every other line, and when the agenda posted none |
+| `location` | text | upcoming lines: the posted room or place; null on every other line, and when the agenda posted none |
 
 **Sources:** meetings from `recent_transcribed_meeting` and `meeting_browse`; decisions from
 `item_interestingness` (with `event_decision`); topics from the meeting topic links; next week from `topic_upcoming`.

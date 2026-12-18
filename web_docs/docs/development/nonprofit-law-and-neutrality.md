@@ -35,12 +35,22 @@ asks for its own $1 a year only in Alabama, or in a state we are sure about. The
 | State | What the state says | What we must do |
 | --- | --- | --- |
 | Alabama | A charity located in Alabama, or asking in or from Alabama, files with the Attorney General "prior to any solicitation" unless it has an exemption ([Code of Alabama 13A-9-71](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-Alabama-Charitable-Code.pdf)). | **File the exemption form before the ask goes live.** See the steps below. |
+| Idaho | "ICAPA does not require charitable organizations and those who solicit contributions on their behalf to register with the Attorney General." Only selling by unsolicited phone calls is covered by another law ([Attorney General, FAQ 2.7](https://www.ag.idaho.gov/content/uploads/2020/05/ICAPA-Frequently-Asked-Questions.pdf)). | Nothing to file. Added 18 December 2026 (#4610). |
+| Iowa | "Charitable organizations that do not utilize the services of a professional fundraiser to raise funds are not required to register under this chapter of the Iowa Code" ([Attorney General](https://www.iowaattorneygeneral.gov/for-businesses/charities-nonprofits-fundraising-information)). | Nothing to file, as long as nobody is paid to raise money. Added 18 December 2026 (#4610). |
 | Missouri | "Any organization recognized as exempt from taxation under §§ 501(c)(3), (c)(7) or (c)(8) of Internal Revenue Code is not required to register" ([Attorney General](https://ago.mo.gov/get-help/programs-services-from-a-z/charity/for-nonprofits/registration-faqs/)). | Nothing to file. |
+| Nebraska | "Because charities are no longer required to register with our office, we do not have a current database of information" ([Secretary of State](https://sos.nebraska.gov/licensing/information-charitable-solicitors)). | Nothing to file. Added 18 December 2026 (#4610). |
 | South Dakota | "South Dakota does not have licensing or registration requirements for non-profit or charitable organizations" ([Consumer Protection](https://consumer.sd.gov/fastfacts/charity.aspx)). | Nothing to file. |
 | Texas | "Most charities or nonprofit organizations are not required to register with the State." The exceptions are some law enforcement, public safety and veterans groups ([Attorney General](https://www.texasattorneygeneral.gov/divisions/charitable-trusts/registration-and-filings)). | Nothing to file. |
 
 Alabama's law covers asking **from** Alabama as well as in it. CommunityOne was formed there, so the Alabama filing comes
-first for all four states.
+first for every state on the list.
+
+**Not on the list yet.** Delaware and Wyoming have no charity registration either, but their pages say an out-of-state
+corporation doing business there must register as a foreign corporation and file every year
+([Delaware](https://revenue.delaware.gov/business-tax-forms/fundraisers-and-charitable-solicitations),
+[Wyoming](https://sos.wyo.gov/faqs.aspx?root=BUS)). Whether a website ask counts as doing business is a question for a
+lawyer. Arizona, Indiana, Montana, Vermont and Wisconsin may also be free, but we couldn't read their official pages
+on 18 December 2026.
 
 ### Alabama: the steps
 
@@ -66,7 +76,20 @@ PO Box 300152, Montgomery, AL 36130-0152.
 **If gifts pass $25,000 in a fiscal year**, register within 30 days. If anyone is paid to raise money, box G no longer
 applies.
 
-**Filed:** not yet recorded.
+**Filed:** 18 December 2026, online, claiming the exemption for a charity that takes in no more than $25,000 a year and
+pays nobody to raise money. The owner keeps the confirmation.
+
+### Does PayPal handle this for us?
+
+Not on its own. Zeffy, our first choice, pays CommunityOne directly, so the ask is ours and the state rules above apply
+to us.
+
+Since 18 December 2026 (#4622) our PayPal link (`PAYPAL_DONATE_URL` in `DollarAsk.tsx`) opens CommunityOne's
+[PayPal Giving Fund page](https://www.paypal.com/us/fundraiser/charity/5964215). There the donor gives to PayPal Giving Fund, a
+charity of its own, which then grants the money to us
+([its donor terms](https://www.paypal.com/us/webapps/mpp/givingfund/policies/donor-terms-of-service), read 18 December 2026).
+Whether our own request to give that way still counts as our solicitation in a state is question 6 for a lawyer, so the
+ask stays in the states listed above.
 
 ### Adding a state
 
@@ -165,10 +188,12 @@ Agents don't answer these. Until each one is answered, the cautious choice stand
 
 1. Do give links to other organizations make CommunityOne a charitable fundraising platform in California or in another
    state, or does that fall only on Every.org?
-2. Is the Alabama exemption (box G) the right filing for CommunityOne, and is it enough for the four states under
+2. Is the Alabama exemption (box G) the right filing for CommunityOne, and is it enough for the states under
    [Where we may ask for gifts](#where-we-may-ask-for-gifts)?
 3. Should CommunityOne make the 501(h) election, which measures lobbying by spending?
 4. May we ever offer a give link to a place of worship, and under what conditions?
 5. Does listing local groups on one side of an issue need more than the "not an endorsement" wording?
+6. Does asking readers to give through PayPal Giving Fund count as CommunityOne's own solicitation in a state? If not, the
+   PayPal button could show in states where we haven't registered.
 
 See also [Donations](./donations.md) and [Privacy and data ethics](./privacy-and-data-ethics.md).

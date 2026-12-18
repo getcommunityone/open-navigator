@@ -105,13 +105,12 @@ const phaseLearnCards: ExploreCard[] = [
     liveStat: { key: 'events', noun: 'meetings' },
   },
   {
-    title: 'Budget Analysis',
-    description:
-      'Follow the money — compare budgets to meeting rhetoric so you know what is funded versus what is only talked about.',
+    title: 'Money and talk',
+    description: "Each subject's share of your town's spending, next to its share of the decisions in its meetings.",
     icon: ChartBarIcon,
     path: '/money-and-talk',
     color: '#52796F',
-    stats: 'Rhetoric vs. reality',
+    stats: 'Shares, from public records',
   },
   {
     title: 'Policy Map',
@@ -135,9 +134,8 @@ const phaseLearnCards: ExploreCard[] = [
 
 const phaseDecideCards: ExploreCard[] = [
   {
-    title: 'Nonprofits & Churches',
-    description:
-      'Find partners already doing the work — financials and program footprints help you choose who to support or cite.',
+    title: 'Nonprofits',
+    description: 'See groups already working on an issue: their filings and programs, from the public record.',
     icon: BuildingOfficeIcon,
     path: '/nonprofits',
     color: '#354F52',
@@ -237,12 +235,12 @@ const trackDecisionsCards: ExploreCard[] = [
     stats: 'Real-time',
   },
   {
-    title: 'Budget Watch',
-    description: 'Flag when line items shift year over year so rhetoric can be checked against appropriations.',
+    title: 'Money and talk',
+    description: "Each subject's share of your town's spending, next to its share of the decisions in its meetings.",
     icon: ChartBarIcon,
     path: '/money-and-talk',
     color: '#52796F',
-    stats: 'Analysis',
+    stats: 'Your town',
   },
   {
     title: 'Upcoming Meetings',
@@ -364,7 +362,7 @@ export const PLAN_PATH_BRANCH_OPTIONS: {
 }[] = [
   {
     branch: 'personal',
-    title: 'Personal Path',
+    title: 'Get help for me',
     subtitle: 'I need help — find services and information for me',
     tag: 'For me',
     cards: findHelpCards,
@@ -372,7 +370,7 @@ export const PLAN_PATH_BRANCH_OPTIONS: {
   },
   {
     branch: 'macro',
-    title: 'Macro Path',
+    title: 'Change something in my community',
     subtitle: 'I want to create change in my community',
     tag: 'For my community',
     cards: phaseLearnCards,
@@ -380,7 +378,7 @@ export const PLAN_PATH_BRANCH_OPTIONS: {
   },
   {
     branch: 'professional',
-    title: 'Professional Path',
+    title: 'Tools for my work',
     subtitle: 'I work in government or the nonprofit sector and need institutional tools',
     tag: 'For my role',
     cards: planProfessionalPathCards,
@@ -399,7 +397,7 @@ export const PLAN_IDENTIFY_ALLIES_BY_BRANCH: Record<
     gridClass: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6',
   },
   macro: {
-    subtitle: 'Find officials, nonprofits, and neighbors fighting for your cause',
+    subtitle: 'Find officials, nonprofits and neighbors working on the same issue',
     cards: planMacroAlliesCards,
     gridClass: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6',
   },

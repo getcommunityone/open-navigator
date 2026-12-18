@@ -349,3 +349,9 @@ models:
       - name: meeting_count
         description: "Topic lines: the meetings that week it came up in (a plain count, not a trend)."
         data_type: integer
+      - name: start_time
+        description: "Upcoming lines: the posted start time, when the agenda has one; null on every other line."
+        data_type: text
+      - name: location
+        description: "Upcoming lines: the posted room or place, when the agenda has one; null on every other line."
+        data_type: text
