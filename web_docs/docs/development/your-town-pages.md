@@ -116,8 +116,9 @@ Government spending follows the same rule:
 - **Nonprofit economy** shows only when the city has its own figure, never the state's.
 - **Government budget** shows only when the town or county has its own budget on file, matched by id. Each category's label is what all the
   resident's governments spend on it together.
-- **Public spending** is left out, because its total counts projects that were denied and private ones
-  ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)).
+- **Public spending** shows only approved public money: denied, withdrawn, only-presented and only-discussed
+  decisions are left out, private developer costs are left out, and two instruments for the same project count once
+  ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)). The lens is empty when none remain.
 
 ## What each page ends in
 
