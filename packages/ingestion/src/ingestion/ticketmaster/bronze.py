@@ -1,8 +1,8 @@
 """Bronze tables for Ticketmaster (#4556), local warehouse only.
 
 - ``bronze.bronze_ticketmaster_venue``: each venue the API returned when we searched for one of our public venues by
-  name (PK ``venue_id``, ``ticketmaster_venue_id``). dbt decides which of these are the same place
-  (``public_venue_ticketmaster``).
+  name (PK ``venue_id``, ``ticketmaster_venue_id``). A person decides which are the same place
+  (``public_venue_ticketmaster_seed``).
 - ``bronze.bronze_ticketmaster_venue_search``: when each public venue was last searched for, so a run skips recent ones.
 - ``bronze.bronze_ticketmaster_event``: one row per event at a matched public venue (PK ``ticketmaster_event_id``).
   ``fetched_at`` is the last run that saw it; dbt serves only events seen in their venue's latest read.
@@ -10,8 +10,9 @@
 - ``bronze.bronze_ticketmaster_removed``: events taken down at their owner's request. The upsert never stores one
   again, and dbt never serves one.
 
-Ticketmaster's terms allow storing event content only "for reasonable periods in order to provide the service". Old
-rows are cleared by a separate, owner-approved step (see ``ticketmaster-events.md``), not by this reader.
+Ticketmaster's terms allow storing event content only "for reasonable periods in order to provide the service". Nothing
+clears old rows yet, and a takedown hides an event without erasing its stored copy: both wait on an owner decision (see
+``ticketmaster-events.md``).
 """
 
 from __future__ import annotations

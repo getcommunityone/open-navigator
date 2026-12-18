@@ -13,9 +13,10 @@
     FK  jurisdiction_id -> jurisdictions.
     on_latest_read: the venue's latest read still listed it.
     is_add_on: a parking pass, VIP or premium package, suite or other add-on Ticketmaster sells as its own event.
-    is_left_out_kind: religious, fundraiser or political by its classification or title. The site lists no worship
-    services, fundraisers or events for a candidate, party or ballot measure (AGENTS.md), and when we can't tell we
-    leave it out.
+    is_left_out_kind: anything but a show Ticketmaster files under Music, Sports, Arts & Theatre or Film, or anything
+    religious, political or a fundraiser by any of its classifications or its title. The site lists no worship
+    services, fundraisers or events for a candidate, party or ballot measure (AGENTS.md); Miscellaneous and unclassified
+    listings (talks, dinners, expos) are where those sit, and when we can't tell we leave it out.
     Only events with is_public_venue and on_latest_read, and neither is_add_on nor is_left_out_kind, reach local_event.
 */
 
@@ -29,7 +30,8 @@ kinds as (
     select
         e.*,
         lower(concat_ws(' | ', e.classification_type, e.classification_sub_type)) as type_text,
-        lower(concat_ws(' | ', e.classification_segment, e.classification_genre, e.classification_sub_genre)) as genre_text,
+        coalesce(e.classification_all, '') as all_text,
+        lower(coalesce(e.classification_segment, '')) as segment_text,
         lower(e.name) as name_text
     from {{ ref('stg_ticketmaster_event') }} as e
 )
@@ -61,10 +63,10 @@ select
         or e.name_text ~ '\m(parking pass|parking lot|vip packages?|vip experiences?|premium seating|suite rentals?|club seats?|parking passes|meet (and|&) greet)\M'
     )::boolean                         as is_add_on,
     (
-        e.genre_text ~ '(religio|gospel|christian|worship|spiritual|church|faith)'
-        or e.genre_text ~ '(fundrais|charity|political|politics)'
-        or e.type_text ~ '(fundrais|charity|political)'
-        or e.name_text ~ '\m(worship|revival|prayer|church|ministr\w*|crusade|sermon|gospel|praise|fundrais\w*|gala|benefit|campaign|rally|candidate|for (congress|senate|governor|mayor|president))\M'
+        e.segment_text not in ('music', 'sports', 'arts & theatre', 'film')
+        or e.all_text ~ '(religio|gospel|christian|worship|spiritual|church|faith|inspirational)'
+        or e.all_text ~ '(fundrais|charity|political|politic|community/civic|lecture|seminar)'
+        or e.name_text ~ '\m(worship|revival|prayer|pray|church|ministr\w*|crusade|sermon|gospel|praise|bible|jesus|christ|easter|mass|service|faith|fundrais\w*|gala|benefit|banquet|dinner|luncheon|campaign|rally|candidate|election|ballot|vote|voters|pac|republicans?|democrats?|democratic|gop|party (dinner|banquet|fundraiser|convention)|for (congress|senate|governor|mayor|president|council|sheriff|judge|state house|state senate))\M'
     )::boolean                         as is_left_out_kind,
     e.fetched_at::timestamptz          as fetched_at
 from kinds as e

@@ -1,19 +1,22 @@
-"""Read Ticketmaster shows at our public venues (#4556).
+"""Read Ticketmaster shows at public venues a government runs (#4556).
 
-Two steps, with a dbt build between them:
-
-    python -m ingestion.ticketmaster.discovery venues --state AL [--city Tuscaloosa] [--dry-run]
-    dbt build --select stg_ticketmaster_venue public_venue_ticketmaster
+    python -m ingestion.ticketmaster.discovery venues --state AL [--city Tuscaloosa | --venue-id ID] [--dry-run]
+    python -m ingestion.ticketmaster.discovery candidates --state AL [--city Tuscaloosa]
+    # a person checks each candidate and adds the right ones to public_venue_ticketmaster_seed.csv, then:
+    dbt build --select public_venue_ticketmaster_seed public_venue_ticketmaster
     python -m ingestion.ticketmaster.discovery events --state AL [--city Tuscaloosa] [--dry-run]
-    dbt build --select stg_ticketmaster_event ticketmaster_event local_event
+    dbt build --select stg_ticketmaster_venue stg_ticketmaster_event ticketmaster_event local_event
 
-``venues`` searches the API for each public venue by name (one call per venue, skipping those searched in the last 30
-days). ``events`` asks for the events of each matched venue only, so events at private venues are never requested.
+``venues`` searches the API for public venues by name (one call per venue, skipping those searched in the last 30
+days): every venue with a known operator in a government's city or town, or one venue by ``--venue-id``.
+``candidates`` prints what the search found beside our venue, for review; nothing is matched by name alone.
+``events`` asks for the events of each reviewed venue only, so events at businesses are never requested.
 To take an event down at its owner's request (Ticketmaster's terms: within 24 hours), then rebuild local_event:
 
     python -m ingestion.ticketmaster.discovery remove EVENT_ID --reason "asked by the organizer"
 
-Needs TICKETMASTER_API_KEY. One request a second at most; a 401, 403 or 429 stops the run.
+Needs TICKETMASTER_API_KEY (not for candidates or remove). One request a second at most; a 401, 403 or 429 stops the
+run.
 """
 
 from __future__ import annotations
@@ -31,22 +34,37 @@ from ingestion.ticketmaster.parse import parse_event, parse_venue
 
 RESEARCH_DAYS = 30
 
-# Public venues to search for: only those a name-and-place match may use (a city or town venue with a known operator,
-# i.e. curated or on the city's own facility pages), in the state (and town), not searched lately. A venue named only in
-# meetings could be a business, so it is matched by a person in public_venue_ticketmaster_seed, never by search.
+# Public venues to search for: those with a known operator (curated, or on the city's own facility pages) in a city
+# or town that is a government, or the one --venue-id names; in the state (and town); not searched lately.
 VENUES_TO_SEARCH_SQL = f"""
 SELECT v.venue_id, v.venue_name
 FROM gold.public_venue v
 JOIN gold.jurisdictions j ON j.jurisdiction_id = v.jurisdiction_id
 LEFT JOIN {bronze.SEARCH_TABLE} s ON s.venue_id = v.venue_id
 WHERE v.state_code = %(state)s
-  AND v.operator IS NOT NULL
-  AND j.jurisdiction_type IN ('city', 'town')
+  AND (
+      (%(venue_id)s::text IS NULL AND v.operator IS NOT NULL AND j.is_government
+       AND j.jurisdiction_type IN ('city', 'town'))
+      OR v.venue_id = %(venue_id)s
+  )
   AND (%(city)s::text IS NULL OR lower(j.name) = lower(%(city)s))
-  AND (s.searched_at IS NULL OR s.searched_at < now() - interval '{RESEARCH_DAYS} days')
+  AND (%(venue_id)s::text IS NOT NULL OR s.searched_at IS NULL
+       OR s.searched_at < now() - interval '{RESEARCH_DAYS} days')
 ORDER BY v.meeting_count DESC NULLS LAST, v.venue_id
 """
-# Ticketmaster venues dbt matched to a public venue.
+# What the venue search found, beside our venue, for a person to review.
+CANDIDATES_SQL = f"""
+SELECT v.venue_id, v.venue_name, v.operator, v.address, j.name,
+       c.ticketmaster_venue_id, c.name, c.address, c.city,
+       EXISTS (SELECT 1 FROM gold.public_venue_ticketmaster m
+               WHERE m.ticketmaster_venue_id = c.ticketmaster_venue_id) AS reviewed
+FROM {bronze.VENUE_TABLE} c
+JOIN gold.public_venue v ON v.venue_id = c.venue_id
+JOIN gold.jurisdictions j ON j.jurisdiction_id = v.jurisdiction_id
+WHERE v.state_code = %(state)s AND (%(city)s::text IS NULL OR lower(j.name) = lower(%(city)s))
+ORDER BY v.venue_id, c.name
+"""
+# Ticketmaster venues a person matched to a public venue (public_venue_ticketmaster_seed).
 MATCHED_SQL = """
 SELECT DISTINCT m.ticketmaster_venue_id
 FROM gold.public_venue_ticketmaster m
@@ -65,23 +83,62 @@ def search_venues(
     city: str | None,
     dry_run: bool,
     limit: int,
+    venue_id: str | None = None,
 ) -> int:
-    cur.execute(VENUES_TO_SEARCH_SQL, {"state": state, "city": city})
+    cur.execute(
+        VENUES_TO_SEARCH_SQL, {"state": state, "city": city, "venue_id": venue_id}
+    )
     targets = cur.fetchall()[:limit]
     logger.info("{} public venues to search for", len(targets))
     found = 0
-    for venue_id, name in targets:
+    for our_id, name in targets:
         now = datetime.now(UTC)
         venues = [v for v in (parse_venue(o) for o in client.venues(name, state)) if v]
         found += len(venues)
-        logger.info("{}: {} Ticketmaster venues named like it", venue_id, len(venues))
+        logger.info("{}: {} Ticketmaster venues named like it", our_id, len(venues))
         if dry_run:
             continue
-        for row in bronze.venue_rows(venue_id, venues, now):
+        for row in bronze.venue_rows(our_id, venues, now):
             cur.execute(bronze.VENUE_UPSERT, row)
-        cur.execute(bronze.SEARCH_UPSERT, (venue_id, name, state, len(venues), now))
+        cur.execute(bronze.SEARCH_UPSERT, (our_id, name, state, len(venues), now))
         cur.connection.commit()
     return found
+
+
+def list_candidates(cur, *, state: str, city: str | None) -> int:
+    cur.execute(CANDIDATES_SQL, {"state": state, "city": city})
+    rows = cur.fetchall()
+    for (
+        v_id,
+        v_name,
+        operator,
+        v_addr,
+        place,
+        tm_id,
+        tm_name,
+        tm_addr,
+        tm_city,
+        reviewed,
+    ) in rows:
+        logger.info(
+            "{} {} | ours: {} ({}, run by {}, {}) | Ticketmaster: {} {} ({}, {})",
+            "REVIEWED" if reviewed else "check   ",
+            v_id,
+            v_name,
+            place,
+            operator or "unknown",
+            v_addr or "no address",
+            tm_id,
+            tm_name,
+            tm_addr or "no address",
+            tm_city or "no city",
+        )
+    logger.info(
+        "{} candidates. Add a row to public_venue_ticketmaster_seed.csv only when a government runs the venue and the "
+        "addresses are the same building.",
+        len(rows),
+    )
+    return len(rows)
 
 
 def read_events(
@@ -114,12 +171,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("step", choices=["venues", "events", "remove"])
+    parser.add_argument("step", choices=["venues", "candidates", "events", "remove"])
     parser.add_argument(
         "event_id", nargs="?", help="for remove: the Ticketmaster event id"
     )
     parser.add_argument("--state", help="two-letter state code, e.g. AL")
     parser.add_argument("--city", help="only public venues in this city or town")
+    parser.add_argument(
+        "--venue-id", help="venues: search this one public venue (any operator)"
+    )
     parser.add_argument(
         "--limit",
         type=int,
@@ -145,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     install_log_redaction()
     key = None
-    if args.step != "remove":
+    if args.step in ("venues", "events"):
         try:
             key = api_key()
         except RuntimeError as exc:
@@ -177,6 +237,10 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         state = args.state.upper()
+        if args.step == "candidates":
+            list_candidates(cur, state=state, city=args.city)
+            conn.rollback()
+            return 0
         with DiscoveryClient(key) as client:
             try:
                 if args.step == "venues":
@@ -187,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
                         city=args.city,
                         dry_run=args.dry_run,
                         limit=args.limit,
+                        venue_id=args.venue_id,
                     )
                     logger.success(
                         "{} candidate venues from {} requests", n, client.requests

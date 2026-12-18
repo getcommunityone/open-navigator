@@ -8,10 +8,11 @@ seeds:
         ticketmaster_venue_id: text
         note: text
     description: >
-      Reviewed matches between one of our public venues and a Ticketmaster venue (#4556), one row per pair. A person
-      adds a row when the automatic name-and-place match in public_venue_ticketmaster misses a venue, or for a venue
-      whose public_venue confidence is low. Only public venues belong here (owner, 2026-12-18): a government's or a public
-      university's venue, or one in a public park or plaza. See web_docs/docs/development/ticketmaster-events.md.
+      Reviewed matches between one of our public venues and a Ticketmaster venue (#4556), one row per Ticketmaster
+      venue. The only way a venue's Ticketmaster shows reach the site. Add a row only when a government runs the venue
+      (a city, county, state or public university, checked on its own site) and the Ticketmaster venue's address is the
+      same building (owner, 2026-12-18: never a business). `python -m ingestion.ticketmaster.discovery candidates`
+      lists what the venue search found. See web_docs/docs/development/ticketmaster-events.md.
     columns:
       - name: venue_id
         description: "FK -> public_venue.venue_id."
@@ -23,6 +24,7 @@ seeds:
                 field: venue_id
       - name: ticketmaster_venue_id
         description: "Ticketmaster's venue id (for example from the API's venues search)."
-        data_tests: [not_null]
+        data_tests: [not_null, unique]
       - name: note
-        description: "Who checked it and how."
+        description: "Who runs the venue, how that was checked, and when (for example: City of Tuscaloosa, its parks page, 2027-01-05)."
+        data_tests: [not_null]

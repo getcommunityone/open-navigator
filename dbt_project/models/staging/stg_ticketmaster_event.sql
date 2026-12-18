@@ -21,6 +21,7 @@ select
     nullif(btrim(c.cls #>> '{subGenre,name}'), '')::text  as classification_sub_genre,
     nullif(btrim(c.cls #>> '{type,name}'), '')::text      as classification_type,
     nullif(btrim(c.cls #>> '{subType,name}'), '')::text   as classification_sub_type,
+    nullif(ca.all_text, '')::text                         as classification_all,
     (r.read_at is not null and e.venue_read_at = r.read_at) as on_latest_read,
     e.fetched_at::timestamptz                        as fetched_at,
     e.first_fetched_at::timestamptz                  as first_fetched_at
@@ -31,9 +32,18 @@ left join lateral (
     select x as cls
     from jsonb_array_elements(case when jsonb_typeof(e.raw -> 'classifications') = 'array'
                                    then e.raw -> 'classifications' else '[]'::jsonb end) with ordinality as t(x, n)
-    order by (x ->> 'primary') = 'true' desc, n
+    order by coalesce((x ->> 'primary') = 'true', false) desc, n
     limit 1
 ) as c on true
+-- Every classification name (segment, genre, sub-genre, type, sub-type) across all of the event's classifications.
+left join lateral (
+    select lower(string_agg(v, ' | ')) as all_text
+    from jsonb_array_elements(case when jsonb_typeof(e.raw -> 'classifications') = 'array'
+                                   then e.raw -> 'classifications' else '[]'::jsonb end) as t(x),
+         lateral (values (x #>> '{segment,name}'), (x #>> '{genre,name}'), (x #>> '{subGenre,name}'),
+                         (x #>> '{type,name}'), (x #>> '{subType,name}')) as f(v)
+    where v is not null
+) as ca on true
 where not exists (
     select 1 from {{ source('bronze', 'bronze_ticketmaster_removed') }} as x
     where x.ticketmaster_event_id = e.ticketmaster_event_id

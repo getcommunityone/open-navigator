@@ -145,7 +145,9 @@ export function LocalEventSource({ events }: { events: LocalEvent[] }) {
       event is our best guess from its title.
       {events.some((e) => e.date_inferred) && ' Some calendars print no year, so we worked it out from the date.'}
       {/* #4556: Ticketmaster listings are credited, and only ever at public venues. */}
-      {events.some((e) => e.host_kind === 'ticketmaster') && ' Some shows at public venues are listed from Ticketmaster.'}
+      {events.some((e) => e.host_kind === 'ticketmaster') &&
+        !events.every((e) => e.host_kind === 'ticketmaster') &&
+        ' Some shows at public venues are listed from Ticketmaster.'}
     </p>
   )
 }

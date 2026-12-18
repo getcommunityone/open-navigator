@@ -109,8 +109,8 @@ union all
 
 -- Ticketmaster (#4556): only events at our public venues (owner, 2026-12-18: never a business), still listed by the
 -- venue's latest read, with a known date and not canceled or postponed; never an add-on (parking, VIP) or a religious,
--- fundraiser or political listing. A show already on the venue's own calendar, or on the city's calendar at that
--- venue, the same day is served once, from that calendar.
+-- fundraiser or political listing. On a day the venue's own calendar, or the city's calendar at that venue, lists an
+-- event there, that calendar is served instead.
 select
     md5('ticketmaster|' || t.ticketmaster_event_id)::text,
     'ticketmaster'::text,
@@ -128,15 +128,23 @@ select
     t.event_url::text,
     t.event_url::text,
     t.fetched_at::timestamptz
-from {{ ref('ticketmaster_event') }} as t
-where t.is_public_venue
-  and t.on_latest_read
-  and not t.is_add_on
-  and not t.is_left_out_kind
-  and t.local_date is not null
-  and not t.date_tbd
-  and t.event_url is not null
-  and coalesce(t.status_code, '') not in ('canceled', 'cancelled', 'postponed')
+from (
+    -- Ticketmaster keeps more than one record for some buildings: the same show at the same venue on the same day is
+    -- served once.
+    select t.*, row_number() over (
+        partition by t.venue_id, t.local_date, lower(btrim(t.name)) order by t.ticketmaster_event_id
+    ) as same_show_rank
+    from {{ ref('ticketmaster_event') }} as t
+    where t.is_public_venue
+      and t.on_latest_read
+      and not t.is_add_on
+      and not t.is_left_out_kind
+      and t.local_date is not null
+      and not t.date_tbd
+      and t.event_url is not null
+      and coalesce(t.status_code, '') not in ('canceled', 'cancelled', 'postponed')
+) as t
+where t.same_show_rank = 1
   and not exists (
       select 1 from {{ ref('venue_event') }} as ve
       where ve.venue_id = t.venue_id and ve.event_date = t.local_date and ve.on_calendar

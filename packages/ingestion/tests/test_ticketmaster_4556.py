@@ -179,8 +179,67 @@ def test_events_are_stored_under_the_venue_we_asked_about() -> None:
 
 
 def test_only_venues_a_government_runs_are_searched() -> None:
-    assert "v.operator IS NOT NULL" in discovery.VENUES_TO_SEARCH_SQL
-    assert "jurisdiction_type IN ('city', 'town')" in discovery.VENUES_TO_SEARCH_SQL
+    sql = discovery.VENUES_TO_SEARCH_SQL
+    assert "v.operator IS NOT NULL" in sql and "j.is_government" in sql
+    assert "jurisdiction_type IN ('city', 'town')" in sql
+
+
+def test_events_are_read_only_for_venues_a_person_reviewed() -> None:
+    # The matched list is public_venue_ticketmaster, which dbt builds from the reviewed seed alone.
+    assert "public_venue_ticketmaster" in discovery.MATCHED_SQL
+    mart = (
+        Path(__file__).parents[3]
+        / "dbt_project/models/marts/public_venue_ticketmaster.sql"
+    ).read_text()
+    assert (
+        "ref('public_venue_ticketmaster_seed')" in mart and "name_and_place" not in mart
+    )
+
+
+def test_candidates_need_no_key(monkeypatch) -> None:
+    monkeypatch.delenv("TICKETMASTER_API_KEY", raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
+
+    class _Conn(_Cur):
+        def __init__(self) -> None:
+            super().__init__([])
+            self.rows = [
+                (
+                    "v1",
+                    "Test Amphitheater",
+                    "City of Testville",
+                    "1 Main St",
+                    "Testville",
+                    "tmTestVenue1",
+                    "Test Amphitheater",
+                    "1 Main St",
+                    "Testville",
+                    False,
+                )
+            ]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a) -> None:
+            pass
+
+        def cursor(self):
+            return self
+
+        def fetchall(self):
+            return self.rows
+
+        def rollback(self) -> None:
+            pass
+
+    monkeypatch.setattr("psycopg2.connect", lambda *a, **k: _Conn())
+    assert (
+        discovery.main(
+            ["candidates", "--state", "AL", "--dsn", "postgresql://u@localhost:5433/db"]
+        )
+        == 0
+    )
 
 
 def test_an_answer_that_is_not_json_stops_the_run() -> None:

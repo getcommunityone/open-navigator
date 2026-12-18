@@ -5,10 +5,9 @@ version: 2
 models:
   - name: public_venue_ticketmaster
     description: >
-      Which Ticketmaster venues are one of our public venues, one row per pair: reviewed by a person
-      (public_venue_ticketmaster_seed) or matched by name and place for a city or town venue with a known operator
-      (curated, or on the city's own facility pages). A venue named only in meetings, or a county venue, is matched
-      only by review. One Ticketmaster venue is one public venue. Only these venues' events are asked for.
+      Which Ticketmaster venues are one of our public venues, one row per Ticketmaster venue. Every row is reviewed by a
+      person in public_venue_ticketmaster_seed (a government runs the venue; same building by address). Nothing is
+      matched by name alone. Only these venues' events are asked for.
     config:
       materialized: table
       on_schema_change: fail
@@ -43,14 +42,14 @@ models:
           - type: not_null
         data_tests: [unique, not_null]
       - name: match_rule
-        description: "reviewed | name_and_place."
+        description: "Always reviewed: a person confirmed the match in public_venue_ticketmaster_seed."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['reviewed', 'name_and_place']
+                values: ['reviewed']
 
   - name: ticketmaster_event
     description: >
