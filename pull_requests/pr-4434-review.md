@@ -3,63 +3,42 @@ pr: 4434
 branch: feat/4425-wikidata-nicknames-all
 title: "feat(places): show every Wikidata nickname, and find a town by its nickname in search (#4425)"
 author: jcbowyer
-reviewed_at: 2026-12-18
-reviewer: github-actions
-head_sha: 2b766c3c4216e2e7df33f872caec71f003b1d9ca
-verdict: approve
+reviewed_at: 2026-12-17
+reviewer: coordinator
+head_sha: 69016b63c13fcfc762a844c601cf78ca6048df4e
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(places): show every Wikidata nickname, and find a town by its nickname in search (#4425)
 
 ## Summary
+Every Wikidata nickname now shows with no approval (owner, 2026-12-17), a hide list takes one down, and place search matches a town's nicknames.
 
-Automated review (#648) for PR #4434 on `feat/4425-wikidata-nicknames-all`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets: none.
+- Fabricated data: none. Every nickname comes from Wikidata and links to its item; nothing is generated. Test rows stay in tests.
+- Personal data: none. Nicknames describe places.
+- Destructive data changes: none. `place_nickname` is rebuilt as a table, as before; the new seed is empty.
+
+## Findings
+- 🟡 Wikidata nicknames now show without a person reading them, and some may be jokes or insults. That is the owner's decision; `place_nickname_hidden` takes one down, and the docs say how.
+- 🟢 Nit: "frisco" lists the towns named Frisco before San Francisco, since a name match scores higher than a nickname. That's the right order.
+- 🟢 Nit: the first searches right after the dbt build timed out while dbt published its views; a minute later every search answered in about 25 ms.
+
+## Test Coverage
+- dbt: built locally (PASS=36): 5 places, Los Angeles with all 3 nicknames and "City of Angels" shown; unique, not-null and FK tests on the mart; seed column tests.
+- API: nickname matching only when the table is served and there are words; both union branches carry the nickname column; the result says "Also called"; the served check isn't repeated within 5 minutes. Live: "magic city" finds Birmingham and "tinseltown" Los Angeles.
 
 ## Scope of Change
 
-- `api/routes/search_postgres.py`
-- `dbt_project/contracts/place_nickname.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/dbt_project.yml`
-- `dbt_project/models/marts/_schema_place_nickname.yml`
-- `dbt_project/models/marts/place_nickname.sql`
-- `dbt_project/seeds/_schema_place_nickname_approval.yml`
-- `dbt_project/seeds/_schema_place_nickname_hidden.yml`
-- `dbt_project/seeds/place_nickname_hidden.csv`
-- `tests/test_api_search_place_nicknames_4425.py`
-- `web_docs/docs/data-sources/citations.md`
-- `web_docs/docs/data-sources/wikidata-place-nicknames.md`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/development/your-town-pages.md`
+- 15 files changed, 369 insertions(+), 65 deletions(-)
+- Areas touched: api, dbt_project, tests, web_docs
+- Range reviewed: `origin/main...69016b63c`
 
 ## CI Status
 
-See the PR checks on `2b766c3c4216`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+The required checks must be green on the final commit before merge.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
