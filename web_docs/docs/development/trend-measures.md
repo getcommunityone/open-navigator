@@ -31,6 +31,12 @@ never be read as a rise.
 the maps are the dated meetings with a state in `topic_meeting_year`, so a topic shows the same number on every page. A
 theme with no `topic_meeting_year` rows falls back to the browse marts; a city count stays on the place mart.
 
+**One disputed rule (#4567, #4618).** The "Disputed decisions" lens and its `contested_count` on `/api/lenses` share
+`contested_where` (`api/routes/lenses.py`) with the "Most disputed" list (`GET /api/decisions?sort=contested`,
+`api/routes/decision_browse.py`): decisions from the past two years (`occurred_at >= current_date - 730`) with a split
+vote (yes and no both recorded), or, with no vote on record, at least two differing views raised. A unanimous vote
+(such as 5–0 or 4–0 with an abstention) and older decisions are left out of both, even when `window=all`.
+
 ## Minimums
 
 A share is only shown when both sides rest on enough meetings. Otherwise a single meeting could swing it:
