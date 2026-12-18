@@ -1,6 +1,13 @@
-# PR #4467 review
+---
+pr: 4467
+branch: cursor/fix-2555-usagov-directory-overrides-c8ad
+title: "fix(scrapers): override dead USAGov directory seeds (#2555)"
+reviewed_at: 2026-12-18
+reviewer: cursor-cloud-agent
+verdict: approve-with-nits
+---
 
-**verdict:** approve-with-nits
+# PR #4467 review
 
 ## Scans
 
