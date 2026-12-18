@@ -36,6 +36,7 @@ import {
   type ChartKey,
   decisionsSentence,
 } from './stanceGame'
+import { PLAIN_NAMES } from './plainNames'
 
 /** The place a story shows. `city` is only ever set together with a state. */
 export interface StoryScope {
@@ -80,7 +81,7 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
   { id: 'nonprofits', eyebrow: 'Nonprofits', chart: null, kind: 'nonprofits' },
   // What happened next (#1314): the chain from the meetings to what followed.
   { id: 'outcomes', eyebrow: 'What happened', chart: null, kind: 'outcomes' },
-  { id: 'voices', eyebrow: 'Who spoke up', chart: 'positions', kind: 'chart' },
+  { id: 'voices', eyebrow: PLAIN_NAMES.comments, chart: 'positions', kind: 'chart' },
   { id: 'sites', eyebrow: recordName('sites'), chart: 'sites', kind: 'chart', kicker: 'For context' },
   // Data centers over time (#1348): sites by the year of their earliest real date, animated, with proposed sites ahead.
   { id: 'over-time', eyebrow: 'Over time', chart: null, kind: 'timeline', kicker: 'For context' },
@@ -101,12 +102,10 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
  * measures, is shown under Explore, not here. `question` is the story's sentence, for lists (the home page, the hub).
  */
 /**
- * Hand-counted speaker basis thresholds and the national strong-against subhead (#989, #1714, #1781).
- * Headlines containing "hates" / "loves" are never produced here: only `positionTemplate` in `storyCaption.ts`
- * can emit them, and only after `isStrongLean` passes.
+ * Hand-counted speaker basis thresholds (#989, #1714, #1781). No headline says "hates" or "loves" (#4419); lean titles are
+ * built in `storyCaption.ts` and only past its gates.
  */
 export interface StorySpeakerBasis {
-  strongAgainstSubhead: string
   side: 'for' | 'against'
   minRatio: number
   minSpeakers: number
@@ -133,8 +132,6 @@ export const STORIES: Record<string, StoryEntry> = {
     question: STORY_COPY.stories['data-centers'].question,
     screens: DATA_CENTER_STORY,
     speakerBasis: {
-      strongAgainstSubhead:
-        "Public comments don't always match America's true sentiment, but our nation is clearly at a fever pitch of data center opposition.",
       side: 'against',
       minRatio: 2,
       minSpeakers: 10,
@@ -301,6 +298,21 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
   return all.filter((s) => s.value > 0)
 }
 
+/**
+ * The topic whose meetings the Overview's meetings tile opens (#1292), or null when the tile stays plain. The list
+ * (`/api/topics/{topic}/counted-meetings`) adds up to the caption facts' `meetings` only when the API says so
+ * (`meetings_listed`: the nation's or a state's topic_meeting_year count). Never under a city, and not before the
+ * caption facts load (the tile then shows the older mention count).
+ */
+export function meetingsDrillTopic(
+  topic: string,
+  caption: { meetings?: number | null; meetings_listed?: boolean | null } | null | undefined,
+  city: string | null | undefined,
+): string | null {
+  if (!caption || caption.meetings == null || city || caption.meetings_listed !== true) return null
+  return topic
+}
+
 /** The scope a count's list is for: sites are listed by state, so under a city their list (and label) is the state's (#1292). */
 export function recordDrillScope(kind: 'passages' | 'agendas' | 'claims' | 'sites' | 'projects', scope: StoryScope): { drill: { stateCode?: string; city: string | null }; label: string } {
   if (kind === 'sites') {
@@ -465,7 +477,7 @@ export function speakersHeadline(c: { for: number; against: number; total: numbe
 }
 
 function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): ScreenText {
-  const title = 'Who spoke up about data centers'
+  const title = `${PLAIN_NAMES.comments} about data centers`
   if (!positionsLoaded(res)) return { headline: title, context: POSITIONS_NOT_LOADED, empty: false, failed: false }
   const c = speakerCounts(res)
   const t = res.totals
@@ -792,17 +804,17 @@ export function overviewLean(res: DataCenterPositionsResponse | null | undefined
   if (lean && votes && lean !== votes) {
     // Ballots, so "votes cast" (#1705); a side with none is left out (no zero is stated).
     const cast = [vf > 0 ? `${fmt(vf)} for` : '', va > 0 ? `${fmt(va)} against` : ''].filter(Boolean).join(' and ')
-    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while the votes cast were ${cast}.`
+    return `In ${place}, ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while officials' votes cast were ${cast}.`
   }
   if (c.against / c.total >= OVERVIEW_LEAN_SHARE) {
-    return `${place} pushed back: ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
+    return `In ${place}, ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
   }
   if (c.for / c.total >= OVERVIEW_LEAN_SHARE) {
-    return `${place} welcomed data centers: ${fmt(c.for)} of ${plural(c.total, 'speaker')} spoke for them.`
+    return `In ${place}, ${fmt(c.for)} of ${plural(c.total, 'speaker')} spoke for data centers.`
   }
   // A split needs speakers on both sides; never "0 spoke for" (#1134).
   if (c.for <= 0 || c.against <= 0) return null
-  return `${place} was split: ${fmt(c.for)} spoke for and ${fmt(c.against)} against data centers.`
+  return `In ${place}, ${fmt(c.for)} speakers spoke for and ${fmt(c.against)} against data centers.`
 }
 
 const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -959,7 +971,7 @@ function screenTextRaw(
   if (st === 'loading') return { headline: neutral, context: 'Loading…', empty: false, failed: false }
   // The table behind "Who spoke up" may not be in the database yet: that is a quiet line, not an error.
   if (key === 'positions' && (st === 'error' || !positionsLoaded(data[key] as DataCenterPositionsResponse | null | undefined))) {
-    return { headline: 'Who spoke up about data centers', context: POSITIONS_NOT_LOADED, empty: false, failed: false }
+    return { headline: `${PLAIN_NAMES.comments} about data centers`, context: POSITIONS_NOT_LOADED, empty: false, failed: false }
   }
   // Same for the decisions table (#933): not loaded is not "no data here", and broadening can't help.
   if (key === 'decisions' && st === 'ready' && (data[key] as DataCenterDecisionsResponse | null | undefined)?.available === false) {

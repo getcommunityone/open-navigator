@@ -1,7 +1,7 @@
 ---
 sidebar_position: 37
 title: Businesses in search
-description: How Open Navigator finds, types and places the businesses that meetings, decisions, bills and ballot measures name, and serves them within the Neon budget (#1088).
+description: How CommunityOne Navigator finds, types and places the businesses that meetings, decisions, bills and ballot measures name, and serves them within the Neon budget (#1088).
 ---
 
 # Businesses in search
@@ -104,7 +104,27 @@ First slice: the extraction modules, with no LLM call and no dbt change.
 - Scope: bills a meeting references (`event_bill`) plus bills of 2025 or later in states with such meetings; measures of
   election years 2025 and 2026.
 - **The real run awaits the owner.** `--apply` also needs `--yes-paid`, and the LLM wiring is not enabled yet.
-  The dbt span test and the `business_mention` wiring are a later slice.
+
+**Second slice: dbt (held for a rebuild).**
+
+- **Staging:** `stg_organizations__from_bills` and `stg_organizations__from_ballot_measures` type the bronze rows (one row
+  per source key and `org_name_normalized`, tested unique). Each builds empty until the extraction run creates its
+  bronze table, so no mention is made up.
+- **`business_mention.source_kind_code`** now takes `bill` and `ballot_measure` (accepted values and the ODCS contract):
+  - `bill`: `source_record_id` is `bills.bill_uid`, `source_url` the bill page `/bill/<bill_uid>`, `mention_date` the
+    latest action date, the place its state;
+  - `ballot_measure`: `source_record_id` is the Ballotpedia `measure_id`, `source_url` the measure page (else its
+    source link), `mention_date` the election date, the place the measure's state and jurisdiction.
+- **Quote:** the extracted verbatim span, whitespace collapsed and cut to about 300 characters, like every mention.
+- **Matching:** an organization matches the organization master by `normalize_org_name` and state. Otherwise its
+  `business_id` is `md5(name_key | state_code)`, the same key a meeting mention of that name in that state gets, so
+  one business collects both. Government and political organizations are left out, as for meetings.
+- **Test:** `assert_business_mention_bill_measure_quote_in_source` fails on any bill or measure mention whose quote
+  isn't in the record's own text (bill title, subject and latest action; measure title and summary), compared
+  lowercased with whitespace collapsed.
+
+Still to do: dry runs on the warehouse to confirm the scope, then the paid extraction run (owner's yes with the budget
+figures), which fills the bronze tables.
 
 ## Order of work
 
@@ -115,6 +135,28 @@ First slice: the extraction modules, with no LLM call and no dbt change.
    `business_mention`.
 4. [#1091](https://github.com/getcommunityone/open-navigator/issues/1091): Businesses in the API and on the site,
    merged last.
+
+## Searching a name exactly (#4366, 2026-12-18)
+
+An organization or a public figure asks "were we named in a meeting?". Searching the words anywhere can't answer that:
+on 2026-12-17 a two-word name returned about 884 meetings, and only 591 held the name.
+
+**The rule.** Put the name in double quotes (`"delta dental"`) and the meetings, transcripts and meeting documents in
+search match those words together, whole and in order. Without quotes nothing changes: every word, in any order.
+
+- The text match uses `websearch_to_tsquery` when the words hold a double quote (`text_tsquery` in
+  `api/routes/search_postgres.py`), `plainto_tsquery` otherwise, in each list and in its count, so a tab's total
+  matches its list. The title match drops the quote marks.
+- `"CareJourney"` is one word and doesn't match "care journey". `"ADA"` alone is the letters ADA, never the American
+  Dental Association: search the full name.
+- Words are matched after English stemming, as every search here is ("dental" also finds "dentals").
+- Counted on the local warehouse, 2026-12-18: `"delta dental"` is in 366 transcripts, against 1,409 that hold both
+  words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
+  rows are cleaned, so a few are missed.
+
+Still to do here: known spellings (the `organization_spelling` seed, each added by hand with its evidence, such as a
+caption's "denta quest"), and a mentions page that says "no mentions in N meetings searched" for a name with none. A
+private resident's name gets no mentions page, and results keep the "First L." rule.
 
 ## Related
 

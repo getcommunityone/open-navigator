@@ -1,7 +1,7 @@
 ---
 title: Open Publica meetings
 sidebar_label: Open Publica meetings
-description: How Open Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
+description: How CommunityOne Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
 ---
 
 # Open Publica meetings
@@ -32,11 +32,13 @@ of them. Their recordings come mostly from Granicus and CivicClerk archives, whe
 **Keys.** `meeting_openpublica` has primary key `meeting_id` and a foreign key `jurisdiction_id` → `jurisdictions`,
 which is null when a government has no match. The crosswalk has primary key `government_id`.
 
-**Matching.** Within the same state, the place part of Open Publica's "Place, State" name must equal our jurisdiction
-name. Case, periods and spacing are ignored. If that fails, a trailing city/town/village/borough/township word is
-dropped from both names and they are compared again. Ties go to the type the name implies (a name ending "County" or
-"Parish" matches a county; any other name matches a city, then a town), and then to the larger population. School
-districts are never matched.
+**Matching.** Reviewed overrides in seed `openpublica_government_override` apply first (`match_method = 'override'`,
+#2198 — consolidated city-counties, municipalities with a "municipality" suffix, and San Buenaventura / Ventura,
+bringing crosswalk coverage to 757 / 757 governments). Otherwise, within the same state, the place part of Open Publica's
+"Place, State" name must equal our jurisdiction name. Case, periods and spacing are ignored. If that fails, a trailing
+city/town/village/borough/township word is dropped from both names and they are compared again. Ties go to the type the
+name implies (a name ending "County" or "Parish" matches a county; any other name matches a city, then a town), and then
+to the larger population. School districts are never matched.
 
 **Places and meetings we already record.** Open Publica meetings are shown for every matched place, including places
 we record ourselves (owner decision, 2026-12-06), because their transcript and summary add to our analysis. When the
@@ -79,10 +81,73 @@ the first time a page asks for it. Transcripts are never loaded to Neon.
 
 **Refresh.** Run `python -m ingestion.openpublica.load --governments` to pick up new governments. To pick up new
 meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-than 7`, then
-`dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
+`dbt seed -s openpublica_government_override && dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
 
 **Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
 because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
+
+## The nightly pull (#4206)
+
+Open Publica adds roughly 130 meetings a day, and since October 2026 most of its transcripts carry speaker numbers. A
+user timer on the owner's machine pulls what is new at 3:00 a.m. Central:
+`python -m ingestion.openpublica.load --nightly [--since-days 45]`. It loads the government list, then every
+government's meetings dated in the last 45 days, then the transcripts we don't hold. Open Publica has no "changed
+since" filter and posts a meeting days after it happened, so each night looks back over the whole window.
+
+- **How long it takes:** the meeting lists take about 17 minutes for 747 governments. Each transcript takes about a
+  second and a half, so a normal night is under half an hour. The catch-up on 2026-12-16 fetched 1,835 transcripts in
+  43 minutes on a busy machine.
+- **When it stops:** on a 403, or when C: has under 15 GB free. Up to 25 governments may fail in a night before the
+  run counts as failed.
+- **The last log line** gives the new meetings, new transcripts, failed governments, requests and minutes.
+
+| To | Run |
+|---|---|
+| Install | `cp packages/ingestion/systemd/openpublica-nightly.* packages/ingestion/systemd/openpublica-nightly-dbt.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
+| See when it runs next | `systemctl --user list-timers openpublica-nightly.timer` |
+| See how last night went | `journalctl --user -u openpublica-nightly.service -n 20` |
+| See whether the pull or rebuild failed | `systemctl --user --failed` |
+| Stop it | `systemctl --user disable --now openpublica-nightly.timer` |
+
+The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back.
+
+### Serving the night's meetings (#4231)
+
+When the pull unit succeeds, systemd starts `openpublica-nightly-dbt.service` (`OnSuccess=`). That runs
+`python -m hosting.openpublica_nightly_build`: seed `openpublica_government_override`, then
+`dbt run --select` of these **named** models only (no `+` walk), through `hosting.dbt_guard` with
+`--wait-minutes 0`:
+
+- `stg_openpublica__governments`
+- `stg_openpublica__meetings`
+- `openpublica_jurisdiction_crosswalk`
+- `int_openpublica_meeting__spoken_date` (upstream of `meeting_openpublica`)
+- `meeting_openpublica`
+- `int_openpublica_summary__bullet`
+- `openpublica_meeting_vote`
+- `int_openpublica_comment__speaker`
+- `int_openpublica_comment__vote_candidate`
+- `openpublica_meeting_comment`
+- `openpublica_youtube_mirror`
+- `int_meeting_copy__overlap` (upstream of `meeting_source_map`)
+- `meeting_source_map`
+
+If another dbt build holds the lock, the rebuild **skips** (exit 0) instead of queuing for hours; the pull still
+counts as done. A real dbt failure exits non-zero so `systemctl --user --failed` lists
+`openpublica-nightly-dbt.service` without failing the pull unit.
+
+| To | Run |
+|---|---|
+| Run the rebuild by hand | `.venv/bin/python -m hosting.openpublica_nightly_build` |
+| See whether the rebuild failed | `journalctl --user -u openpublica-nightly-dbt.service -n 40` |
+
+**Measured time (2026-12-18, owner's warehouse).** Building every Open Publica model through the lock (22 models:
+the `*openpublica*` models, their staging and intermediates, plus `meeting_source_map`,
+`int_meeting_copy__overlap` and `topic_summary_link`; none protected) took **15 min 41 s** (PASS=39). Under 30
+minutes, so no incremental step is needed. Slowest: `int_data_center_openpublica__passage` 5.4 min,
+`int_openpublica_summary__topic` 4.2, `int_openpublica_meeting__spoken_date` 3.5, `int_meeting_copy__overlap` 3.1,
+`meeting_source_map` 2.3. The nightly named list above is a subset of that lock set (it leaves out data-center
+passage/topic and `topic_summary_link`); expect a night at or under that wall time.
 
 ## On the site (#2191)
 
@@ -184,6 +249,11 @@ yet or doesn't state a date. The share rises as the download finishes and the mo
 it matched exactly in 87.5% of 1,083 meetings. `gold.meeting_date_review` (not served) lists our meetings whose
 opening states a different date: 170 on the first build, 19 of them confirmed by the weekday said. Nothing changes
 `event_meeting` automatically; a person checks the list.
+
+`int_event_meeting__spoken_date`, which reads those openings from our own transcripts, is incremental (#2276): a
+nightly build reads only transcripts landed or replaced since the last build, on `bronze_event_youtube_transcript`'s
+`last_updated`, instead of all of them (486 seconds for 24,533 transcripts on 2026-12-07). A replaced transcript that no
+longer states a date loses its old row. `dbt run --full-refresh -s int_event_meeting__spoken_date` rebuilds it whole.
 
 ## Rules we keep
 

@@ -16,8 +16,9 @@ from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from api.account_deletion import delete_account
 from api.database import get_db
-from api.models import User, UserLocation
+from api.models import User
 
 router = APIRouter()
 
@@ -142,12 +143,7 @@ async def facebook_data_deletion_callback(
                 getattr(user, "user_id", None),
                 user_id,
             )
-            # #2895: the reader's saved places and followed locations go with the account, on any engine (the FK
-            # cascade covers Postgres; this covers a database without it).
-            uid = getattr(user, "user_id", None)
-            if uid is not None:
-                db.query(UserLocation).filter(UserLocation.user_id == uid).delete(synchronize_session=False)
-            db.delete(user)
+            delete_account(db, user)
             db.commit()
             deletion_status = "deleted"
         except Exception as exc:

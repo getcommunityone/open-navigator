@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -14,6 +15,7 @@ import { fmtDate, youtubeAt } from '../lib/openpublicaFormat'
 import OpenPublicaSummary from '../components/OpenPublicaSummary'
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import MeetingPlayer from '../components/MeetingPlayer'
+import ReportMistake from '../components/ReportMistake'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
@@ -194,13 +196,28 @@ export default function OpenPublicaMeeting() {
             </a>
             .
           </p>
+          {data.summary && (
+            <ReportMistake
+              about={{ recordType: 'meeting_summary', recordId: `openpublica:${data.meeting_id}`, stateCode: data.state_code, place: data.jurisdiction_name }}
+            />
+          )}
         </section>
+
+        {/* #4252: contact an official of the place, then follow it. */}
+        <RecordActions
+          kind="meeting"
+          jurisdictionId={data.jurisdiction_id}
+          placeName={data.jurisdiction_name}
+          jurisdictionType={data.jurisdiction_type}
+          stateCode={data.state_code}
+          meeting={{ date: data.meeting_date, title: data.title, bodyName: data.body_name, url: data.source_url }}
+        />
 
         {data.transcript_available && (
           <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-gray-900">
-                <DocumentTextIcon className="h-5 w-5 text-gray-400" />
+                <DocumentTextIcon className="h-5 w-5 text-gray-500" />
                 Transcript
               </h2>
               <span className="text-xs text-gray-500">Machine transcript by Open Publica</span>

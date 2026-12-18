@@ -43,7 +43,7 @@ import {
 import { ringsOfGeom, ringsOverlap } from '../utils/ringOverlap'
 import { ChoroplethLegend, BubbleLegend } from '../components/CensusMapLegends'
 import { InfoHelpTrigger } from '../components/InfoHelpTrigger'
-import MapAddressSearch, { type MapAddressResult } from '../components/MapAddressSearch'
+import MapPlaceSearch, { type MapPlaceResult } from '../components/MapPlaceSearch'
 import CensusMapLeftRail, { type CensusMapRailSection } from '../components/CensusMapLeftRail'
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
 import CensusDrilldownStage, {
@@ -52,14 +52,13 @@ import CensusDrilldownStage, {
 } from '../components/CensusDrilldownStage'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import CensusDrilldownLocalView from '../components/CensusDrilldownLocalView'
-import PinnedAddressParcelCard from '../components/PinnedAddressParcelCard'
+import PinnedPlaceCard from '../components/PinnedPlaceCard'
 import PinnedMeetingsButton, { normalizeMeetingsGeoid } from '../components/PinnedMeetingsButton'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { deflate, isDollarMetric, peakYearOf } from '../utils/inflation'
 import { useInflationToggle } from '../hooks/useInflationToggle'
 import { useCpiAnnual } from '../hooks/useCpiAnnual'
 import InflationToggle from '../components/InflationToggle'
-import { tracedFetch } from '../lib/api'
 import {
   FIPS2_TO_USPS,
   USPS_TO_FIPS2,
@@ -189,30 +188,12 @@ export default function CensusDrilldownMapPage() {
     zoom: number
     basemap: 'streets' | 'satellite'
   } | null>(null)
-  const [pinnedAddress, setPinnedAddress] = useState<{
+  const [searchedPlace, setSearchedPlace] = useState<{
     lat: number
     lng: number
     label: string
-    /** Full Nominatim display_name — used to search bronze.bronze_addresses for matches. */
-    queryString?: string
-    stateCode?: string | null
+    zoom: number
   } | null>(null)
-  /** Result of the property-pin click → /api/addresses/search lookup. */
-  const [propertyLookup, setPropertyLookup] = useState<{
-    status: 'idle' | 'loading' | 'ok' | 'error'
-    query: string
-    matches: Array<{
-      id: number
-      owner_name: string | null
-      situs_full: string | null
-      city: string | null
-      state_abbr: string | null
-      parcel_number_formatted: string | null
-      appraised_value: number | null
-      data_source: string
-    }>
-    error?: string
-  }>({ status: 'idle', query: '', matches: [] })
   const [pinnedCounty, setPinnedCounty] = useState<{
     geoid: string
     name: string
@@ -798,7 +779,7 @@ export default function CensusDrilldownMapPage() {
 
   /**
    * ZCTAs (lng/lat) for the local-view overlay: those whose centroid falls in
-   * the selected county, or — when no county is selected (address-search entry)
+   * the selected county, or — when no county is selected (place-search entry)
    * — those within ~0.4° of the pin, so the overlay never dumps the whole
    * state's ~600 polygons onto Leaflet.
    */
@@ -900,7 +881,7 @@ export default function CensusDrilldownMapPage() {
     return () => window.clearInterval(t)
   }, [playing, vintages, displayVintage, onVintageChange])
 
-  // Mirror drill state into the URL (replace, so it doesn't spam history). 'local' (address pin) has no level.
+  // Mirror drill state into the URL (replace, so it doesn't spam history). 'local' (place pin) has no level.
   useEffect(() => {
     const level: DrillLevel | null = view === 'place' || view === 'zip' || view === 'county' ? view : null
     setSearchParams(
@@ -1044,63 +1025,35 @@ export default function CensusDrilldownMapPage() {
     setView('place')
   }, [pinnedCounty])
 
-  const onPickAddress = useCallback(
-    (r: MapAddressResult) => {
+  const onPickSearch = useCallback(
+    (r: MapPlaceResult) => {
       const fips = r.stateCode ? USPS_TO_FIPS2[r.stateCode] ?? null : null
-      setPinnedAddress({
+      const zoom = { state: 6, county: 10, place: 13 }[r.granularity]
+      setSearchedPlace({
         lat: r.lat,
         lng: r.lon,
         label: r.shortLabel || r.displayName,
-        queryString: r.shortLabel || r.displayName,
-        stateCode: r.stateCode,
+        zoom,
       })
-      setPropertyLookup({ status: 'idle', query: '', matches: [] })
       setPinnedPlace(null)
       if (fips) {
         setSelectedStateFips(fips)
         setSelectedCountyGeoid(null)
       }
-      // Address search drops the user straight into LOCAL view with the streets
+      // A search drops the user straight into LOCAL view with the streets
       // basemap so road context is legible; user can toggle to Satellite.
-      setLocalPin({ lat: r.lat, lng: r.lon, label: r.shortLabel || r.displayName, zoom: 17, basemap: 'streets' })
+      setLocalPin({ lat: r.lat, lng: r.lon, label: r.shortLabel || r.displayName, zoom, basemap: 'streets' })
       setView('local')
     },
     [],
   )
-
-  const fetchPropertyDetails = useCallback(async () => {
-    if (!pinnedAddress?.queryString) return
-    const q = pinnedAddress.queryString
-    setPropertyLookup({ status: 'loading', query: q, matches: [] })
-    try {
-      const params = new URLSearchParams({ q })
-      if (pinnedAddress.stateCode) params.set('state', pinnedAddress.stateCode)
-      params.set('limit', '5')
-      const res = await tracedFetch(`/api/addresses/search?${params.toString()}`)
-      if (!res.ok) {
-        const detail = res.status === 503 ? 'bronze.bronze_addresses not loaded' : `HTTP ${res.status}`
-        setPropertyLookup({ status: 'error', query: q, matches: [], error: detail })
-        return
-      }
-      const json = await res.json()
-      const matches = Array.isArray(json?.addresses) ? json.addresses : []
-      setPropertyLookup({ status: 'ok', query: q, matches })
-    } catch (err) {
-      setPropertyLookup({
-        status: 'error',
-        query: q,
-        matches: [],
-        error: err instanceof Error ? err.message : 'fetch failed',
-      })
-    }
-  }, [pinnedAddress])
 
   // When dropping into local view from a county click, use the county centroid.
   const enterLocalAtCountyCentroid = useCallback(() => {
     // The drilldown stage uses Albers-projected SVG coords. To go to lng/lat
     // for Leaflet, we'd need the inverse — instead, just open the county at
     // its bbox center via the county feature's geo centroid (raw topology).
-    // Implementation deferred — for now, user must use address search.
+    // Implementation deferred — for now, user must use the place search.
   }, [])
 
   // ── derived UI ────────────────────────────────────────────────────────────
@@ -1139,7 +1092,7 @@ export default function CensusDrilldownMapPage() {
                       ? `${stateName} · ${(placesGeoJson.features ?? []).length} cities & towns in state · ${tapVerb} any to pin`
                       : `${stateName} · place tiles not generated for this state yet — run scripts/datasources/census/export_census_map_static.py --place-states ${selectedStateFips ?? '??'}`
                     : view === 'county'
-                      ? `${countyName ?? selectedCountyGeoid} · ${tapVerb} any county or address to go deeper`
+                      ? `${countyName ?? selectedCountyGeoid} · ${tapVerb} any county to go deeper`
                       : view === 'state'
                         ? touchUi
                           ? `${stateName} · tap a county, tap again to open it`
@@ -1233,7 +1186,7 @@ export default function CensusDrilldownMapPage() {
     }
   }
   if (view === 'local') {
-    crumbs.push({ label: 'Address', current: true })
+    crumbs.push({ label: localPin?.label ?? 'Pinned place', current: true })
   }
 
   const breadcrumb = (
@@ -1347,7 +1300,7 @@ export default function CensusDrilldownMapPage() {
         setPlaying={setPlaying}
       />
 
-      {/* header: breadcrumb + metric selector + address search */}
+      {/* header: breadcrumb + metric selector + place search */}
       {phone ? (
         <div className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm" data-testid="census-phone-header">
           {phoneBreadcrumb}
@@ -1363,7 +1316,7 @@ export default function CensusDrilldownMapPage() {
             </div>
             <button
               type="button"
-              aria-label="Search an address, city, or place"
+              aria-label="Search a city, county or ZIP code"
               aria-expanded={searchOpen}
               onClick={() => setSearchOpen((v) => !v)}
               className={`shrink-0 rounded-md border p-1.5 shadow-sm ${
@@ -1375,12 +1328,12 @@ export default function CensusDrilldownMapPage() {
           </div>
           {searchOpen ? (
             <div className="mt-1.5">
-              <MapAddressSearch
+              <MapPlaceSearch
                 onPick={(r) => {
                   setSearchOpen(false)
-                  onPickAddress(r)
+                  onPickSearch(r)
                 }}
-                onClear={() => setPinnedAddress(null)}
+                onClear={() => setSearchedPlace(null)}
               />
             </div>
           ) : null}
@@ -1399,7 +1352,7 @@ export default function CensusDrilldownMapPage() {
           />
         </div>
         <div className="min-w-0 flex-1 sm:max-w-md">
-          <MapAddressSearch onPick={onPickAddress} onClear={() => setPinnedAddress(null)} />
+          <MapPlaceSearch onPick={onPickSearch} onClear={() => setSearchedPlace(null)} />
         </div>
       </div>
       )}
@@ -1433,7 +1386,7 @@ export default function CensusDrilldownMapPage() {
               }
             }}
             onReset={goNation}
-            canReset={view !== 'nation' || !!selectedStateFips || !!pinnedCounty || !!pinnedAddress}
+            canReset={view !== 'nation' || !!selectedStateFips || !!pinnedCounty || !!searchedPlace}
             onToggleMetricPanel={() => setMetricPanelOpen((v) => !v)}
             metricPanelOpen={metricPanelOpen}
           />
@@ -1500,7 +1453,6 @@ export default function CensusDrilldownMapPage() {
                   zoom={localPin.zoom}
                   label={localPin.label}
                   initialBasemap={localPin.basemap}
-                  onMarkerClick={fetchPropertyDetails}
                   countyOutline={localCountyFeature}
                   zctaOutlines={localZctaFeatures}
                   topLeftSlot={
@@ -1519,67 +1471,6 @@ export default function CensusDrilldownMapPage() {
                     </button>
                   }
                 />
-                {propertyLookup.status !== 'idle' ? (
-                  <div className="pointer-events-auto absolute right-3 bottom-3 z-[500] w-[300px] max-w-[calc(100%-1.5rem)] rounded-lg border border-slate-300 bg-white p-3 shadow-xl">
-                    <div className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold text-slate-500">
-                          Property details
-                        </div>
-                        <div className="mt-0.5 truncate text-[12px] text-slate-700" title={propertyLookup.query}>
-                          {propertyLookup.query}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setPropertyLookup({ status: 'idle', query: '', matches: [] })}
-                        className="-mr-1 -mt-1 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        aria-label="Close property details"
-                      >
-                        <XMarkIcon className="h-4 w-4" />
-                      </button>
-                    </div>
-                    {propertyLookup.status === 'loading' ? (
-                      <div className="mt-2 text-[12px] text-slate-500">Looking up parcel records…</div>
-                    ) : null}
-                    {propertyLookup.status === 'error' ? (
-                      <div className="mt-2 text-[12px] text-rose-700">
-                        Lookup failed: {propertyLookup.error}
-                      </div>
-                    ) : null}
-                    {propertyLookup.status === 'ok' && propertyLookup.matches.length === 0 ? (
-                      <div className="mt-2 text-[12px] leading-snug text-slate-600">
-                        No matching parcel in <code>bronze.bronze_addresses</code>. Coverage is limited
-                        to counties whose Esri parcel layer has been harvested — most haven't yet.
-                      </div>
-                    ) : null}
-                    {propertyLookup.status === 'ok' && propertyLookup.matches.length > 0 ? (
-                      <ul className="mt-2 space-y-2 text-[12px]">
-                        {propertyLookup.matches.map((m) => (
-                          <li key={m.id} className="rounded border border-slate-200 bg-slate-50/60 p-2">
-                            <div className="font-semibold text-slate-900">
-                              {m.situs_full || m.owner_name || `Parcel ${m.parcel_number_formatted ?? m.id}`}
-                            </div>
-                            {m.owner_name && m.situs_full ? (
-                              <div className="text-[11px] text-slate-600">Owner: {m.owner_name}</div>
-                            ) : null}
-                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
-                              {m.parcel_number_formatted ? <span>Parcel {m.parcel_number_formatted}</span> : null}
-                              {m.appraised_value != null ? (
-                                <span>${m.appraised_value.toLocaleString()}</span>
-                              ) : null}
-                              {m.city || m.state_abbr ? (
-                                <span>
-                                  {[m.city, m.state_abbr].filter(Boolean).join(', ')}
-                                </span>
-                              ) : null}
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                ) : null}
               </div>
             ) : (
               <ChartFrame title={censusFrameTitle} caption={`${metricLabel}, ${view === 'nation' ? 'by state' : view === 'zip' ? 'by ZIP code' : view === 'place' ? 'by place' : 'by county'}`} legend={censusFrameLegend}>
@@ -1613,7 +1504,7 @@ export default function CensusDrilldownMapPage() {
                 onPickZcta={onPickZcta}
                 onPickPlace={onPickPlace}
                 onResetToNation={goNation}
-                pinnedLngLat={pinnedAddress ? { lng: pinnedAddress.lng, lat: pinnedAddress.lat } : null}
+                pinnedLngLat={searchedPlace ? { lng: searchedPlace.lng, lat: searchedPlace.lat } : null}
                 pinnedCountyGeoid={pinnedCounty?.geoid ?? null}
                 pinnedZcta={pinnedZcta?.zcta ?? null}
                 pinnedPlaceGeoid={pinnedPlace?.geoid ?? null}
@@ -1772,7 +1663,7 @@ export default function CensusDrilldownMapPage() {
               // to at most 45% of the window. No backdrop-blur: it would make
               // the sheet the containing block of the docked info popover.
               sheetMode
-                ? `fixed inset-x-0 bottom-0 z-40 rounded-t-2xl border-t border-slate-200 bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 shadow-2xl ${
+                ? `fixed inset-x-0 bottom-[var(--phone-nav-height,0px)] z-40 rounded-t-2xl border-t border-slate-200 bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 shadow-2xl ${
                     sheetOpen ? 'max-h-[45vh] overflow-y-auto' : ''
                   }`
                 : ''
@@ -1781,13 +1672,11 @@ export default function CensusDrilldownMapPage() {
             aria-label={sheetMode ? 'Selected place details' : undefined}
           >
             {view === 'local' && localPin ? (
-              <PinnedAddressParcelCard
+              <PinnedPlaceCard
                 label={localPin.label}
-                lat={localPin.lat}
-                lng={localPin.lng}
                 onBack={() => {
                   setLocalPin(null)
-                  setPinnedAddress(null)
+                  setSearchedPlace(null)
                   setSelectedCountyGeoid(null)
                   setPinnedCounty(null)
                   setView(selectedStateFips ? 'state' : 'nation')
@@ -2305,17 +2194,17 @@ export default function CensusDrilldownMapPage() {
                 </div>
               </div>
             ) : null}
-            {pinnedAddress && !(sheetMode && !sheetOpen) ? (
+            {searchedPlace && !(sheetMode && !sheetOpen) ? (
               <div className="rounded-lg border border-rose-200 bg-white p-3 shadow-sm">
                 <div className="text-[10px] font-semibold text-rose-700">
-                  Pinned address
+                  Pinned place
                 </div>
-                <div className="mt-0.5 text-sm font-semibold text-slate-900">{pinnedAddress.label}</div>
+                <div className="mt-0.5 text-sm font-semibold text-slate-900">{searchedPlace.label}</div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() =>
-                      setLocalPin({ lat: pinnedAddress.lat, lng: pinnedAddress.lng, label: pinnedAddress.label, zoom: 17, basemap: 'satellite' })
+                      setLocalPin({ lat: searchedPlace.lat, lng: searchedPlace.lng, label: searchedPlace.label, zoom: searchedPlace.zoom, basemap: 'satellite' })
                       || setView('local')
                     }
                     className="rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#2c4346]"
@@ -2324,7 +2213,7 @@ export default function CensusDrilldownMapPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPinnedAddress(null)}
+                    onClick={() => setSearchedPlace(null)}
                     className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Clear pin

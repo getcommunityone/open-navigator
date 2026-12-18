@@ -4,8 +4,11 @@ import { useQuery } from '@tanstack/react-query'
 import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
+import RecordActions from '../components/actions/RecordActions'
+import { townPath } from '../utils/townPaths'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import {
+  BODY_MEETINGS_LIMIT,
   formatDay,
   groupMembers,
   howHeard,
@@ -28,7 +31,7 @@ export default function BodyDetail() {
     queryFn: () =>
       withSpan(
         'body_detail.load',
-        async () => (await api.get<BodyDetailResponse>(`/bodies/${encodeURIComponent(bodyId)}`, { params: { limit: 50 } })).data,
+        async () => (await api.get<BodyDetailResponse>(`/bodies/${encodeURIComponent(bodyId)}`, { params: { limit: BODY_MEETINGS_LIMIT } })).data,
         { 'body.id': bodyId },
       ),
     enabled: Boolean(bodyId),
@@ -54,7 +57,7 @@ export default function BodyDetail() {
             <header className="mb-6">
               <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{b.body_name}</h1>
               <p className="mt-1 text-sm font-medium text-gray-700" data-testid="body-scope">
-                <Link to={`/jurisdiction/${encodeURIComponent(placeId ?? '')}/meetings`} className="underline">
+                <Link to={townPath(placeId ?? '')} className="underline">
                   {b.jurisdiction_name}
                   {b.state_code ? `, ${b.state_code}` : ''}
                 </Link>
@@ -176,6 +179,10 @@ export default function BodyDetail() {
                 </ul>
               )}
             </section>
+
+            {/* #4210: the body response has the place's id and name but no type, so a county or school board is
+                told apart by its name (see officialsCity). */}
+            <RecordActions kind="body" jurisdictionId={b.jurisdiction_id} placeName={b.jurisdiction_name} stateCode={b.state_code} />
           </>
         )}
       </div>

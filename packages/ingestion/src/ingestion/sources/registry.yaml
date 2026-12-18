@@ -1,4 +1,7 @@
-# Data sources the batch-jobs page can refresh (#1623). Commands are argv after the python executable.
+# Data sources the batch-jobs page lists (#1623, #4089). Commands are argv after the python executable.
+# The page shows each table's row count and the newest load date in the table itself. The date column is found by name
+# (LOADED_COLUMNS in registry.py); set loaded_column to name another one, or to none when the tables don't date the source.
+# The first group can be refreshed from the page. The second group has no load_cmd: listed with its dates, never launched.
 - key: tpc
   label: TPC Government Finance Database
   bronze_tables: [bronze_jurisdiction_tpc]
@@ -23,6 +26,19 @@
   cost_class: free
   expected_gb: 4
   docs_url: https://open.pluralpolicy.com/data/
+- key: openstates_monthly
+  # #2183: restore data.openstates.org's dump for this month into a new openstates_<yyyy>_<mm> database beside the one
+  # in use, check its counts, then repoint OPENSTATES_DATABASE_URL in .env. Never drops a database. The rows shown are
+  # the bills loaded from the copy in use; run "OpenStates bills" after a refresh to reload them from the new copy.
+  label: OpenStates monthly refresh (new database from the monthly dump)
+  bronze_tables: [bronze_bills_openstates]
+  loaded_column: none                    # it restores a database; the bills' load date is not its own (#4089)
+  download_cmd: []                       # the restore downloads the dumps itself (--download)
+  load_cmd: [-m, ingestion.openstates.restore, --month, current, --download, --repoint-env, .env]
+  cost_class: free
+  expected_gb: 10                        # on top of SOURCES_MIN_FREE_GB; the restore also checks its own 40 GB
+  docs_url: https://data.openstates.org/postgres/monthly/
+  schedule: monthly_first                # off until SOURCES_SCHEDULE_ENABLED lists openstates_monthly (#2183)
 - key: openstates_officials
   label: OpenStates officials (load from local openstates DB)
   bronze_tables: [bronze_officials_openstates]
@@ -31,3 +47,174 @@
   cost_class: free
   expected_gb: 1
   docs_url: https://open.pluralpolicy.com/data/
+
+# Listed with their load dates only (#4089).
+- key: acs
+  label: Census ACS property tax and income
+  bronze_tables: [bronze_acs_property_tax]
+- key: aspep
+  label: Census government employment and payroll (ASPEP)
+  bronze_tables: [bronze_aspep_employment, bronze_aspep_unit]
+- key: ballotpedia
+  label: Ballotpedia ballot measures
+  bronze_tables: [bronze_ballot_measures_ballotpedia]
+- key: ballot_measures_powerbi
+  label: Ballot measures (Power BI dashboard)
+  bronze_tables: [bronze_ballot_measures_powerbi]
+- key: bls
+  label: Bureau of Labor Statistics prices and industry jobs
+  bronze_tables: [bronze_bls_cpi, bronze_bls_qcew_industry]
+- key: campaign_contributions
+  label: Campaign finance contributions
+  bronze_tables: [bronze_campaigns_contributions]
+- key: cdc_places
+  label: CDC PLACES county health measures
+  bronze_tables: [bronze_cdc_places_county]
+- key: census_blocks
+  label: Census 2020 blocks
+  bronze_tables: [bronze_census_block_2020]
+- key: census_boundaries
+  label: Census state, county and place boundaries
+  bronze_tables: [bronze_census_boundary]
+- key: census_governments
+  label: Census list of governments
+  bronze_tables: [bronze_census_government_unit]
+- key: census_gazetteer
+  label: Census places, counties, townships and school districts
+  bronze_tables: [bronze_jurisdictions_states, bronze_jurisdictions_counties, bronze_jurisdictions_municipalities, bronze_jurisdictions_townships, bronze_jurisdictions_school_districts]
+- key: census_pulse
+  label: Census Household Pulse Survey
+  bronze_tables: [bronze_census_pulse_state]
+- key: census_zip
+  label: Census ZIP areas and HUD ZIP to county
+  bronze_tables: [bronze_jurisdictions_zcta, bronze_jurisdictions_place_zcta, bronze_jurisdictions_zip_county]
+- key: civicpatch
+  label: CivicPatch local officials
+  bronze_tables: [bronze_officials_civicpatch_person, bronze_officials_civicpatch_membership, bronze_officials_civicpatch_organization]
+- key: civicsearch
+  label: CivicSearch meetings
+  bronze_tables: [bronze_events_civicsearch, bronze_events_civicsearch_schools]
+- key: cms_timely_care
+  label: CMS hospital emergency room wait times
+  bronze_tables: [bronze_cms_timely_care]
+- key: data_center_registry
+  label: US Data Center Registry
+  bronze_tables: [bronze_data_center_facility_registry]
+- key: data_center_hearings
+  label: Data center hearing trackers
+  bronze_tables: [bronze_data_center_hearing_tracker_lead, bronze_data_center_hearing_source]
+- key: deflock
+  label: DeFlock license plate camera map
+  bronze_tables: [bronze_deflock_alpr_camera]
+- key: dol_job_centers
+  label: American Job Centers
+  bronze_tables: [bronze_job_resource_raw]
+- key: epoch_ai
+  label: Epoch AI data centers
+  bronze_tables: [bronze_epoch_data_centers, bronze_epoch_data_center_timelines]
+- key: everyorg
+  label: Every.org causes
+  bronze_tables: [bronze_everyorg_causes]
+- key: fars
+  label: Federal crash records (FARS)
+  bronze_tables: [bronze_fars_accident]
+- key: fema_structures
+  label: FEMA USA Structures building outlines
+  bronze_tables: [bronze_usa_structure]
+- key: gdelt
+  label: News items (GDELT)
+  bronze_tables: [bronze_news_item]
+- key: givingtuesday_990
+  label: GivingTuesday 990 filings
+  bronze_tables: [bronze_organizations_990_financials, bronze_organizations_990_missions, bronze_organizations_990_officers, bronze_organizations_990_schedule_j]
+- key: givingtuesday_grants
+  label: GivingTuesday 990 and 990-PF grants
+  bronze_tables: [bronze_grants_gt990_schedule_i, bronze_990pf_grants]
+- key: gov_domains
+  label: Registered .gov domains (GSA)
+  bronze_tables: [bronze_gov_domains]
+- key: grants_gov
+  label: Grants.gov funding opportunities
+  bronze_tables: [bronze_grants_gov_opportunity]
+- key: hifld
+  label: HIFLD infrastructure locations
+  bronze_tables: [bronze_locations]
+- key: hrsa
+  label: HRSA health centers
+  bronze_tables: [bronze_hrsa_health_center_site]
+- key: hsds
+  label: Open Referral community services
+  bronze_tables: [bronze_hsds_record]
+- key: hud_cdbg
+  label: HUD block grant activities (CDBG)
+  bronze_tables: [bronze_hud_cdbg_activity]
+- key: irs_nonprofits
+  label: IRS tax-exempt organizations
+  bronze_tables: [bronze_organizations_nonprofits_irs]
+- key: meeting_platforms
+  label: Meeting platforms (Granicus and Legistar)
+  bronze_tables: [bronze_platform_meeting, bronze_platform_meeting_caption]
+- key: mit_elections
+  label: MIT county presidential results
+  bronze_tables: [bronze_mit_county_president]
+- key: mtas
+  label: Tennessee city directory (MTAS)
+  bronze_tables: [bronze_mtas_city]
+- key: naco
+  label: County Explorer (NACo)
+  bronze_tables: [bronze_jurisdictions_counties_naco]
+- key: nccs
+  label: NCCS nonprofit files
+  bronze_tables: [bronze_organizations_nonprofits_nccs, bronze_organizations_nonprofits_nccs_history]
+- key: nces
+  label: NCES schools and school districts
+  bronze_tables: [bronze_schools_nces, bronze_jurisdictions_school_districts_nces_directory, bronze_jurisdictions_school_districts_nces_membership, bronze_jurisdictions_school_districts_nces_staff, bronze_nces_school_district_county]
+- key: nppes_dentists
+  label: NPPES dentists
+  bronze_tables: [bronze_nppes_dentist]
+- key: openpublica
+  label: Open Publica meetings and transcripts
+  bronze_tables: [bronze_openpublica_meeting, bronze_openpublica_transcript, bronze_openpublica_government]
+- key: opioid_settlement
+  label: Opioid settlement spending
+  bronze_tables: [bronze_opioid_settlement_spending]
+- key: opportunity_atlas
+  label: Opportunity Atlas
+  bronze_tables: [bronze_opportunity_atlas_cz]
+- key: osf_elections
+  label: Local Elections Database (OSF)
+  bronze_tables: [bronze_persons_osf_ledb]
+- key: parcels
+  label: Property and parcel records
+  bronze_tables: [bronze_addresses]
+- key: samhsa
+  label: SAMHSA treatment facilities
+  bronze_tables: [bronze_samhsa_treatment_facility]
+- key: shelter_directories
+  label: Shelter directories
+  bronze_tables: [bronze_shelter_directory_listing, bronze_womenshelters_listing, bronze_shelter_open_data_feature]
+- key: state_directories
+  label: State directories of local governments
+  bronze_tables: [bronze_state_directory_link, bronze_usagov_directory_link]
+- key: tml
+  label: Texas city directory (TML)
+  bronze_tables: [bronze_tml_city, bronze_tml_official]
+- key: us_mayors
+  label: U.S. Conference of Mayors cities
+  bronze_tables: [bronze_jurisdictions_municipalities_uscm]
+- key: usaspending
+  label: USAspending federal awards
+  bronze_tables: [bronze_usaspending_award]
+- key: usda_rucc
+  label: USDA rural-urban codes
+  bronze_tables: [bronze_usda_rucc]
+- key: wikidata
+  label: Wikidata place details and photos
+  bronze_tables: [bronze_jurisdiction_wikidata_enrichment, bronze_wikidata_place_image, bronze_wikidata_place_nickname]
+- key: wikipedia
+  label: Wikipedia government websites
+  bronze_tables: [bronze_wikipedia_jurisdiction_website]
+- key: youtube
+  label: YouTube meeting videos
+  bronze_tables: [bronze_event_youtube, bronze_event_youtube_transcript]
+  loaded_column: last_updated            # each video's and transcript's own last write

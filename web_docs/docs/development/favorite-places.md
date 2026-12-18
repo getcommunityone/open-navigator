@@ -11,10 +11,10 @@ parent's town, and then switch between them in one click instead of searching fo
 
 ## What the reader sees
 
-- **Save:** a star button labelled "Save" sits beside Follow on the place page (`/jurisdiction/:id/meetings`). It's also
+- **Save:** a star button labelled "Save" sits beside Follow on every page of the place ([Your town pages](./your-town-pages.md)). It's also
   in the header's place picker, for the place the header shows. Once the place is saved the button says "Saved". On
   hover or focus it says "Remove", and a click removes the place.
-- **Switch:** the header's place picker lists "Your saved places" first, above the address search. Choosing one rescopes
+- **Switch:** the header's place picker lists "Your saved places" first, above the town search. Choosing one rescopes
   the page the same way picking that town in the search does: the scope label, the map and the cards change together
   (`web_app/CLAUDE.md`).
 - **The limit:** 10 places. Saving an 11th is refused with "You can save up to 10 places.", and nothing already saved
@@ -41,7 +41,7 @@ Code: `api/routes/favorite_places.py`, `web_app/src/lib/favoritePlaces.ts`,
 ## Storage and privacy
 
 - A favorite is a `user_locations` row with `shared_level = 'city'` and a `jurisdiction_id`, so the feed
-  (`/api/feed/config`, `/feed-setup`) follows the same places. Each place has one row per user, so saving a place the
+  (`/api/feed/config`) follows the same places. Each place has one row per user, so saving a place the
   reader already follows at another level (a county) turns that row into the favorite. The limit,
   `MAX_FAVORITE_PLACES = 10`, is enforced in the API. It's checked before the insert, not under a lock, so two saves
   sent at the same moment at 9 places could both land. A double click on the same place answers 200 the second time.

@@ -49,7 +49,7 @@ We use **Cartographic Boundary Files** (cb_* prefix) instead of full TIGER/Line 
 | **Water Boundaries** | Clipped at shoreline | Include water features |
 | **Use Case** | Web mapping, visualization | Detailed GIS analysis |
 
-**Recommendation:** Use cartographic files for Open Navigator's web-based mapping.
+**Recommendation:** Use cartographic files for CommunityOne Navigator's web-based mapping.
 
 ## Installation & Setup
 
@@ -188,7 +188,7 @@ zcta_simple['geometry'] = zcta_simple.geometry.simplify(tolerance=100)
 zcta_simple.to_file("data/gold/boundaries/zcta_simplified.geojson", driver="GeoJSON")
 ```
 
-## Integration with Open Navigator
+## Integration with CommunityOne Navigator
 
 ### 1. Jurisdiction Boundary Lookup
 
@@ -198,7 +198,7 @@ Match jurisdiction names to their geographic boundaries:
 import geopandas as gpd
 import pandas as pd
 
-# Load jurisdictions from Open Navigator
+# Load jurisdictions from CommunityOne Navigator
 jurisdictions = pd.read_parquet("data/gold/jurisdictions_deduplicated.parquet")
 
 # Load county boundaries
@@ -276,7 +276,7 @@ zcta_counties = gpd.sjoin(
 zcta_counties.to_parquet("data/gold/zcta_to_county_mapping.parquet")
 ```
 
-## Use Cases in Open Navigator
+## Use Cases in CommunityOne Navigator
 
 ### 1. Policy Heatmap Enhancement
 - Add actual geographic boundaries to policy heatmap
@@ -353,6 +353,18 @@ zcta = gpd.read_file("cb_2023_us_zcta520_500k.zip", columns=['ZCTA5CE20', 'geome
 zcta_al = zcta[zcta['ZCTA5CE20'].str.startswith('35')]  # Alabama ZCTAs
 ```
 
+## Block groups
+
+A block group is the smallest area with a national Census boundary file, about 600 to 3,000 people. Readers who follow
+their neighborhood save one (#4216).
+
+1. Download [`cb_2025_us_bg_500k.zip`](https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_bg_500k.zip) (97 MB) to
+   `data/cache/census/block_groups/2025/`.
+2. `python -m ingestion.census.block_groups --dry-run` reads and counts it (242,298 block groups). Without `--dry-run`
+   it upserts them into `bronze.bronze_census_block_group`.
+3. dbt builds `public.census_block_group`: one row per block group with a point inside it, its size and the city, town or
+   county that governs that point. The polygons stay in bronze.
+
 ## Related Data Sources
 
 - [Census ACS Data](./census-acs.md) - Demographic data for these boundaries
@@ -363,6 +375,6 @@ zcta_al = zcta[zcta['ZCTA5CE20'].str.startswith('35')]  # Alabama ZCTAs
 
 After downloading shapefiles:
 1. Convert to GeoParquet for efficient storage
-2. Join with Open Navigator jurisdiction data
+2. Join with CommunityOne Navigator jurisdiction data
 3. Integrate into PolicyMap component for boundary display
 4. Add spatial search capabilities to API

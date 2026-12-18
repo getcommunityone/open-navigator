@@ -1,0 +1,30 @@
+version: 2
+
+seeds:
+  - name: place_nickname_hidden
+    description: >
+      A Wikidata nickname a person took down (#4425). Every Wikidata nickname shows by default (owner, 2026-12-17), and
+      some are jokes or insults: a row here keeps that one off the place's page, its weekly edition and place search.
+      Add a row in a pull request: the Wikidata item, the nickname exactly as Wikidata gives it, when and by whom it was
+      hidden, and why. After editing: dbt seed --select place_nickname_hidden, then build place_nickname.
+    columns:
+      - name: wikidata_id
+        description: "The place's Wikidata item (Q…)."
+        data_tests:
+          - not_null
+      - name: nickname
+        description: "The nickname, exactly as stg_wikidata__place_nickname has it."
+        data_tests:
+          - not_null
+      - name: hidden_at
+        description: "When the person hid it."
+        data_tests:
+          - not_null
+      - name: hidden_by
+        description: "Who hid it (a role, such as owner, not an email)."
+        data_tests:
+          - not_null
+      - name: reason
+        description: "Why it was hidden."
+        data_tests:
+          - not_null

@@ -151,7 +151,7 @@ async def test_get_describes_what_it_would_stop_and_changes_nothing(session) -> 
         "scope": "place",
         "target_id": "test_place_al",
         "label": "Testville",
-        "what": "This week in Testville",
+        "what": "Our Town Weekly for Testville",
         "stopped": False,
     }
     assert r_topic.json()["what"] == "alerts for Data centers"
@@ -159,7 +159,7 @@ async def test_get_describes_what_it_would_stop_and_changes_nothing(session) -> 
         "scope": "all",
         "target_id": None,
         "label": None,
-        "what": "all email from Open Navigator",
+        "what": "all email from CommunityOne Navigator",
         "stopped": False,
     }
     assert _notify(session, 1, "place", "test_place_al") is True
@@ -173,7 +173,10 @@ async def test_post_from_the_page_stops_that_place_only_and_records_it(session) 
         r = await client.post("/api/unsubscribe", json={"token": token})
         after = await client.get("/api/unsubscribe", params={"token": token})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert r.json()["stopped"] is True and r.json()["what"] == "This week in Testville"
+    assert (
+        r.json()["stopped"] is True
+        and r.json()["what"] == "Our Town Weekly for Testville"
+    )
     assert _notify(session, 1, "place", "test_place_al") is False
     assert (
         _notify(session, 1, "topic", "data-centers") is True
@@ -366,3 +369,31 @@ def test_the_request_span_hook_blanks_the_token() -> None:
     assert all(token not in v for v in span.attributes.values())
     assert span.attributes["http.target"] == "/api/unsubscribe"
     assert span.attributes["url.query"] == "token=***"
+
+
+def test_the_request_span_hook_blanks_a_typed_address() -> None:
+    """#4258: the geocoder takes a reader's address as q=, so its query never reaches a span; a search keeps its q."""
+
+    class FakeSpan:
+        def __init__(self, path: str, query: str):
+            self.attributes = {"http.url": f"http://testserver{path}?{query}", "url.query": query}
+
+        def is_recording(self):
+            return True
+
+        def set_attribute(self, key, value):
+            self.attributes[key] = value
+
+    query = "q=100+Example+St&limit=5"
+    typed = FakeSpan("/api/geocode/search", query)
+    redact_request_span(typed, {"path": "/api/geocode/search", "query_string": query.encode()})
+    assert all("Example" not in v for v in typed.attributes.values())
+
+    search = FakeSpan("/api/search", "q=zoning")
+    redact_request_span(search, {"path": "/api/search", "query_string": b"q=zoning"})
+    assert search.attributes["url.query"] == "q=zoning"
+
+    zip_lookup = FakeSpan("/api/lookup/zip/35401", "")
+    zip_lookup.attributes["url.path"] = "/api/lookup/zip/35401"
+    redact_request_span(zip_lookup, {"path": "/api/lookup/zip/35401", "query_string": b""})
+    assert all("35401" not in v for v in zip_lookup.attributes.values())

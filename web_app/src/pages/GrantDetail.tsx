@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import api from '../lib/api'
@@ -152,7 +153,7 @@ export default function GrantDetail() {
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-start justify-between gap-4 mb-4">
             <h1 className="text-3xl font-bold text-gray-900">
-              {grantorName} <span className="text-gray-400">→</span> {granteeName}
+              {grantorName} <span className="text-gray-500">→</span> {granteeName}
             </h1>
             {grant.amount != null && (
               <span className="inline-flex items-center px-4 py-2 rounded-full text-lg font-semibold bg-green-100 text-green-800 whitespace-nowrap">
@@ -243,6 +244,9 @@ export default function GrantDetail() {
             )}
           </div>
         )}
+
+        {/* #4252: give to the nonprofit that received the grant, when its tax number is on the filing. */}
+        <div className="mb-6"><RecordActions kind="organization" ein={grant.grantee_ein} orgName={grant.grantee_name} stateCode={grant.grantee_state_code} /></div>
 
         {/* Source link */}
         {grant.source_url && (

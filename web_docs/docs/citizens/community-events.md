@@ -35,7 +35,7 @@ Find local events, activities for kids, and opportunities to participate in your
 
 1. Visit your **local library** - Most libraries have free programs for all ages
 2. Check **Parks & Recreation** department website
-3. Browse **Nonprofits & Churches** on Open Navigator filtered by "youth programs"
+3. Browse **Nonprofits & Churches** on CommunityOne Navigator filtered by "youth programs"
 4. Contact your **school district** for community education offerings
 5. Visit community centers and recreation facilities
 
@@ -47,7 +47,7 @@ Many programs offer scholarships or sliding-scale fees. Don't let cost prevent y
 
 ### Find Local Meetings
 
-Open Navigator tracks thousands of public meetings where you can attend, observe, and participate:
+CommunityOne Navigator tracks thousands of public meetings where you can attend, observe, and participate:
 
 **City & County Meetings:**
 - City council meetings (usually weekly or bi-weekly)
@@ -68,7 +68,7 @@ Open Navigator tracks thousands of public meetings where you can attend, observe
 - Library board meetings
 
 **How to Attend:**
-1. Go to [Policy Decisions](pathname:///) on Open Navigator
+1. Go to [Policy Decisions](pathname:///) on CommunityOne Navigator
 2. Filter by your location
 3. Look for "upcoming" meetings
 4. Check if meetings are in-person, virtual, or hybrid
@@ -165,7 +165,7 @@ Many communities have free or low-cost options:
 ### Parks & Outdoor Activities
 
 **Playgrounds & Parks:**
-- Find parks near you on Open Navigator's map view
+- Find parks near you on CommunityOne Navigator's map view
 - Look for age-appropriate playgrounds
 - Check for splash pads and water features in summer
 - Find dog parks if you have pets
@@ -320,7 +320,7 @@ Volunteering as a family creates lasting memories and teaches children the value
 
 ## Finding More Activities
 
-### Use Open Navigator
+### Use CommunityOne Navigator
 
 1. **Browse Nonprofits**: Filter by "youth programs" or "recreation"
 2. **Check Meeting Schedules**: See when parks boards and recreation commissions meet

@@ -1,9 +1,14 @@
 ---
 title: Weekly edition for every place
-description: Design for a weekly "This week in [place]" edition built only from our own records, the base for the weekly email and for partner embeds.
+description: Design for Our Town Weekly, a weekly edition for every place, built only from our own records, the base for the weekly email and for partner embeds.
 ---
 
 # Weekly edition for every place
+
+**Name (owner, 2026-12-16, #4213):** readers see **Our Town Weekly**, with the place at the end: "Our Town Weekly · Tuscaloosa,
+Alabama". Inside a sentence it is "Our Town Weekly for Tuscaloosa, Alabama". The addresses stay `/this-week/…`. The words live
+in `web_app/src/utils/newsletter.ts` and `packages/core-lib/src/core_lib/notify/newsletter.py`. "Weekly edition" and "place
+paper" are names for the parts in the code and on this page, not words readers see. A nickname line under the title is #4212.
 
 **Issue:** [#3476](https://github.com/getcommunityone/open-navigator/issues/3476) (Jira story CIV-6.2)
 **Status:** approved (owner delegated review, 2026-12-13).
@@ -22,13 +27,13 @@ These are three projects, built in this order, each with its own design and issu
 
 | # | Project | Builds on |
 |---|---|---|
-| 1 | **Weekly edition** (this page): a public "This week in [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
+| 1 | **Weekly edition** (this page): a public "Our Town Weekly · [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
 | 2 | **Sign-up, email and alerts** ([design](weekly-email-and-alerts-design.md)): residents sign up for their place; the weekly edition email is on by default; alerts for followed topics and places; one-click unsubscribe | project 1, Jira story CIV-6.2 |
 | 3 | **Embed and build on**: an embed snippet for the edition, maps and topic feeds; partner API keys with clear limits | projects 1 and 2 |
 
 ## Decisions (owner, 2026-12-13)
 
-- **Product:** Open Navigator, not Agile Navigator.
+- **Product:** CommunityOne Navigator, not Agile Navigator.
 - **Reader:** residents. Nonprofits embed the same content.
 - **Form:** a public web edition per place per week, with a permanent link and an archive. The same edition is the
   body of the weekly email and the thing partners embed.
@@ -46,7 +51,7 @@ These are three projects, built in this order, each with its own design and issu
 
 ## What an edition contains
 
-**Header:** "This week in Sherborn, Massachusetts · 7–13 December 2026", the number of meetings recorded and
+**Header:** "Our Town Weekly · Sherborn, Massachusetts", with "7–13 December 2026" under it, the number of meetings recorded and
 decisions found, and how many meetings are still being analysed ("2 meetings are still being analysed").
 
 **Sections, in this order:**
@@ -59,7 +64,16 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
    2026-12-14), with the full number on the edition ("The 10 most-discussed of 23 topics that came up"), as plain counts ("Housing came up in 2 meetings"). Words such as
    "rising" or "more than usual" appear only under the trends rule (`CLAUDE.md`, "Trends Are Shares"): at least 20
    recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
-4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link.
+4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link. Each line shows the posted start time and room when the agenda has them (`start_time`, `location`); a missing time reads "Time not posted".
+
+**On the page** (release review v1.0.0-rc.1, 2026-12-18, building on #4441):
+
+- An empty "What came up" is left out; the counts line under the week already says what was recorded.
+- "Coming up" is titled with the days it covers, counted from the reader's own day: read on 18 December, the week of
+  14 to 20 December is "Coming up 18–20 December 2026". Lines dated before that day are left out. Once the whole week
+  has passed the title is plain "Coming up".
+- When every line has passed, the section is replaced by one link, "See the next meetings in [town]", to the town's
+  Meetings tab, which lists the meetings ahead. An edition that never had lines still says "No agenda posted yet."
 
 **County roll-up:** the same sections. Every line names the government it came from ("Northport City Council"), and
 lines are grouped by government within each section.
@@ -105,7 +119,8 @@ code inside each town's geoid. `place_county` is built in dbt from those:
 | Town or township | first 5 digits of its 10-digit geoid | `cousub_code` | 36,421 of 36,421 |
 | City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
 | City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
-| School district | the county holding the district's point | `district_point` | 10,856 of 10,893 |
+| School district | every county the NCES school district to county file gives it (#3513) | `nces_relationship_file` | 13,192 of 13,628 districts, 4,019 of them in more than one county (GRF23 file, 19,311 district-county rows, local warehouse 2026-12-18) |
+| School district the NCES file lacks | the county holding the district's point | `district_point` | 17 (10,856 of 10,893 before #3513). 419 districts have no county; none of them has recorded meetings |
 
 `land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
 school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
@@ -118,14 +133,27 @@ relationship file, already downloaded under `data/cache/nces/relationship/`, int
 `bronze.bronze_nces_school_district_county`: one row per (`district_geoid`, `county_geoid`), PK both, with
 `land_area_m2`, `district_land_area_m2` (the sum of the district's parts), `vintage_year` (raw text) and `source_url`.
 It reads `.xlsx`, `.csv` and pipe- or tab-delimited text, matches headers by name, and stops with an error naming the
-columns found when the district id or county column is missing. `--dry-run` reports how many districts cross a county
+columns found when the district id or county column is missing. `LANDAREA` is published in square miles and stored as
+square metres. The 2023 file (`GRF23.zip`, loaded 2026-12-16) has 19,311 pairs for 13,368 districts; 4,051 districts cross
+a county line. `--dry-run` reports how many districts cross a county
 line without writing. Still to do: download the file and run the loader (local machine), the staging model, the
 `nces_relationship_file` source in `place_county` (keeping `district_point` only for districts the file lacks), the
 dbt test that every school district with recorded meetings has a county, and the new coverage in the table above.
 
+**`place_county` reads the NCES file (#3513, second slice, 2026-12-16; held for the owner's dbt rebuild).**
+`stg_nces__school_district_county` shapes the bronze table: one row per (`district_geoid`, `county_geoid`),
+`land_share` = the district's land in that county / all its land, `vintage_year` as an integer. A part with no land
+(water only) is dropped unless it is the district's only part. `place_county` links each school district to every
+county the file gives it (`nces_relationship_file`, with `land_share`). `district_point` is kept only for districts
+the file lacks. The test `assert_place_county_school_district_with_meetings_has_county` lists school districts with
+recorded meetings (`recorded_meeting_year`) and no county. It warns on any and fails past 37, the gap before the
+file, so coverage can only get better. Still to do: load the file locally, rebuild `place_county` and its three
+downstream edition models, fill in the coverage row above, and lower the test's bound.
+
 
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
-`jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and
+`jurisdictions`. Columns: `relationship_source` (`cousub_code`, `place_boundary_overlay`, `county_fips_enrichment`,
+`nces_relationship_file` or `district_point`) and
 `land_share` (the share of the place's land in that county, where the file gives it).
 
 **`weekly_edition`**: one row per place per week.
@@ -163,6 +191,8 @@ with a recorded meeting get an edition; from the launch week on, every week does
 | `source_id` | text | the source record's key |
 | `source_url` | text | the meeting, recording or agenda link; required |
 | `start_seconds` | integer | moment in the recording, when known |
+| `start_time` | text | upcoming lines: the posted start time; null on every other line, and when the agenda posted none |
+| `location` | text | upcoming lines: the posted room or place; null on every other line, and when the agenda posted none |
 
 **Sources:** meetings from `recent_transcribed_meeting` and `meeting_browse`; decisions from
 `item_interestingness` (with `event_decision`); topics from the meeting topic links; next week from `topic_upcoming`.
@@ -250,15 +280,22 @@ recent earlier week with a meeting.
 
 - `/this-week/<jurisdiction_id>` shows the latest edition.
 - `/this-week/<jurisdiction_id>/<week_start>` shows a given week, with previous and next links and the archive.
+- `/this-week/<jurisdiction_id>/archive` lists every past week, newest first (#4130), under its year and then its month (#4412).
 - The place page and the header's place picker link to "This week".
+- The account menu, signed in or out, links to "Past newsletters" (the archive of the reader's place) and to
+  "Newsletter and alerts" (Settings → Following, where the weekly email and topic alerts are switched on or off; signed
+  out, that page offers the sign-in buttons and returns the reader to it) (#4130, owner, December 16, 2026).
 
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
-`/this-week/<jurisdiction_id>`. The place page is the jurisdiction meetings page (`MeetingDocuments.tsx`); the picker
+`/this-week/<jurisdiction_id>`. The edition is the Our Town Weekly tab of the place's pages ([Your town pages](./your-town-pages.md)); the picker
 link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
 government's name.
 
 ### Place paper (launch, #3555, 2026-12-14)
+
+Replaced on 2026-12-16 (#4204): the town's front page, `/jurisdiction/:jurisdictionId`, now leads with the same edition as
+top stories and Coming up, and no page shows `PlacePaper.tsx`. See [Your town pages](./your-town-pages.md). The box as it was:
 
 The owner asked for "a super simple place summary in local newspaper format on launch", under each place. The place
 page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens with a small box,

@@ -68,7 +68,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | A county click does nothing; town rings can't be clicked | 5 | [#1707](https://github.com/getcommunityone/open-navigator/issues/1707) | Open |
 | A state's view: no loading state, the key under the fold, national numbers in the state's list | 5 | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | Built |
 | Small copy and layout faults | 5 | [#1709](https://github.com/getcommunityone/open-navigator/issues/1709) | Open |
-| "hates" on thin evidence | 5 | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | Built |
+| "hates" on thin evidence | 5 | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711), replaced by [#4419](https://github.com/getcommunityone/open-navigator/issues/4419) | Replaced: no strong verbs; see [Story captions](./story-captions.md) |
 | 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
 | In Safari's engine the square charts collapse into solid blocks on a phone | Found while checking #1700 | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | Built |
 | The Over time map is about 120px tall on a phone, and a site is a 2 to 4px dot | Found while checking #1699 | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | Built |
@@ -165,9 +165,9 @@ quotes have a start time. The served site shows them after the warehouse is next
 
 **Two parts built on December 3, 2026; the rest is open ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677)).**
 
-- **"hates" and "loves" only for a strong lean** ([#1711](https://github.com/getcommunityone/open-navigator/issues/1711)). The owner's decision after the fifth review: keep the
+- **"hates" and "loves" only for a strong lean** ([#1711](https://github.com/getcommunityone/open-navigator/issues/1711)). **Replaced on December 17, 2026 ([#4419](https://github.com/getcommunityone/open-navigator/issues/4419)): there are no strong verbs now. A lean title reads "In most meetings we've read in [place], residents who spoke …", and only when at least half of the scope's meetings on the topic are read and at least 60% of the meetings where residents spoke leaned one way. See [Story captions](./story-captions.md).** The owner's decision after the fifth review was to keep the
   strong verb, but only where the public spoke in at least 20 meetings at that scope and at least 70% of them leaned
-  one way; a smaller majority reads "mostly opposes" or "mostly supports". The country still reads "America hates data
+  one way (75% since December 17, 2026, [#4364](https://github.com/getcommunityone/open-navigator/issues/4364)); a smaller majority reads "mostly opposes" or "mostly supports". The country still reads "America hates data
   centers" (283 of 341 meetings); Texas reads "Texas mostly opposes data centers" (17 of 18). The numbers and the
   reason are in [Story captions](./story-captions.md).
 - **One number per count** ([#1705](https://github.com/getcommunityone/open-navigator/issues/1705)). The map's meeting total, "meetings read", the passage list's cap, ballots

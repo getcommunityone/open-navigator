@@ -3,13 +3,13 @@
 apiVersion: v1.0.0
 kind: DataProduct
 id: open-navigator-public-api
-name: Open Navigator public API
+name: CommunityOne Navigator public API
 version: 1.0.0
 status: active
 domain: civic
 description:
-  purpose: The tables the Open Navigator public API serves from the `public` schema, each described by an ODCS data contract.
-  usage: Read through the Open Navigator public API. Each output port is one table; its contractId names the ODCS contract in dbt_project/contracts/ that gives its columns, keys and quality rules.
+  purpose: The tables the CommunityOne Navigator public API serves from the `public` schema, each described by an ODCS data contract.
+  usage: Read through the CommunityOne Navigator public API. Each output port is one table; its contractId names the ODCS contract in dbt_project/contracts/ that gives its columns, keys and quality rules.
   limitations: 'Lists the served tables that have an enforced dbt contract; the others are listed in web_docs/docs/development/data-contracts.md. Structure only: no row counts, freshness or service levels.'
 tags:
 - open-navigator
@@ -105,6 +105,11 @@ outputPorts:
   contractId: open-navigator-public-jurisdiction_county_crosswalk
   type: table
   description: One row per city/town geoid mapping it to the 5-digit FIPS of its containing county (plus the county's name), consumed by the search county-broaden filter (resolve_county_crosswalk, api/routes/search_postgres.py).
+- name: jurisdiction_contact
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_contact
+  type: table
+  description: 'One row per jurisdiction (PK jurisdiction_id): the place''s general office (city hall) phone and email, copied from the state municipal leagues'' city directories (bronze_jurisdictions_municipalities_league).'
 - name: jurisdiction_document
   version: 1.0.0
   contractId: open-navigator-public-jurisdiction_document
@@ -250,11 +255,21 @@ outputPorts:
   contractId: open-navigator-public-topic_money_and_talk
   type: table
   description: Per (jurisdiction, canonical COFOG theme, month) rollup of the "talk" (decision_count) vs the "money" (spend_amount = SUM(ABS(net_dollar_impact))) signals, powering the topic money-vs-talk web feature.
+- name: place_money_and_talk
+  version: 1.0.0
+  contractId: open-navigator-public-place_money_and_talk
+  type: table
+  description: One government's budget by category beside how often its meetings decided on that category (#4226), for a town's Government tab.
 - name: civicsearch_topic
   version: 1.0.0
   contractId: open-navigator-public-civicsearch_topic
   type: table
   description: The CivicSearch policy-topic taxonomy CivicSearch uses to tag meeting transcript snippets.
+- name: place_nickname
+  version: 1.0.0
+  contractId: open-navigator-public-place_nickname
+  type: table
+  description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count
@@ -390,6 +405,61 @@ outputPorts:
   contractId: open-navigator-public-care_location
   type: table
   description: 'One row per place to get care with coordinates: HRSA health center sites (kind health_center) and HIFLD hospitals (kind hospital), each placed in its county where a Census county boundary contains it.'
+- name: fatal_crash
+  version: 1.0.0
+  contractId: open-navigator-public-fatal_crash
+  type: table
+  description: 'One row per deadly road crash with a location, from NHTSA''s Fatality Analysis Reporting System (FARS): where it was, the month and year, and how many people died.'
+- name: entertainment_location
+  version: 1.0.0
+  contractId: open-navigator-public-entertainment_location
+  type: table
+  description: One row per named music venue, arena or stadium, or park in OpenStreetMap that sits inside a U.S. county.
+- name: public_safety_station
+  version: 1.0.0
+  contractId: open-navigator-public-public_safety_station
+  type: table
+  description: One row per fire, EMS or police station in the USGS National Structures Dataset that sits inside a U.S. county.
+- name: facility_care_link
+  version: 1.0.0
+  contractId: open-navigator-public-facility_care_link
+  type: table
+  description: 'One row per facility and link_kind: the ways a hospital ER, urgent care or clinic publishes to check a wait or book a visit (its posted wait page, online check-in, public "find care / schedule" page, patient portal''s public page, official phone), each with the day a person last checked it by hand.'
+- name: hospital_ed_time
+  version: 1.0.0
+  contractId: open-navigator-public-hospital_ed_time
+  type: table
+  description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
+- name: hospital
+  version: 1.0.0
+  contractId: open-navigator-public-hospital
+  type: table
+  description: 'One row per Medicare-certified hospital (PK ccn, its CMS certification number), from CMS Care Compare''s Hospital General Information file (ingestion.cms.hospitals): name, address, county, phone, hospital type, ownership and whether it has emergency services, as CMS publishes them.'
+- name: place_law_area
+  version: 1.0.0
+  contractId: open-navigator-public-place_law_area
+  type: table
+  description: One row per area inside a place where the place's own law sets a rule for a topic.
+- name: council_district
+  version: 1.0.0
+  contractId: open-navigator-public-council_district
+  type: table
+  description: One row per council district of a city, from the city's own published map layer (the law_area_boundary_layer seed, boundary_kind = council_district).
+- name: legislative_district
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_district
+  type: table
+  description: One row per state senate (sldu), state house (sldl) and congressional (cd) district, from the U.S. Census Bureau cartographic boundary files (public domain), newest vintage.
+- name: legislative_district_member
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_district_member
+  type: table
+  description: One row per state senate or state house district and current legislator (Open States, via body_membership), matched by the district's name.
+- name: place_topic_contact
+  version: 1.0.0
+  contractId: open-navigator-public-place_topic_contact
+  type: table
+  description: 'One row per place and topic: the office phone or email the government''s own page gives for that topic.'
 - name: job_resource
   version: 1.0.0
   contractId: open-navigator-public-job_resource
@@ -400,6 +470,21 @@ outputPorts:
   contractId: open-navigator-public-public_service_link
   type: table
   description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+- name: zip_centroid
+  version: 1.0.0
+  contractId: open-navigator-public-zip_centroid
+  type: table
+  description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
+- name: zip_jurisdiction_overlap
+  version: 1.0.0
+  contractId: open-navigator-public-zip_jurisdiction_overlap
+  type: table
+  description: 'One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census 2020 blocks (public domain).'
+- name: census_block_group
+  version: 1.0.0
+  contractId: open-navigator-public-census_block_group
+  type: table
+  description: '#4216: the area a reader saves to follow their neighborhood, one row per Census block group (about 600 to 3,000 people), newest vintage, from the U.S. Census Bureau''s 1:500k boundary file (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
@@ -474,7 +559,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-recent_transcribed_meeting
   type: table
-  description: 'One row per video_id: a meeting from the last 180 days (and not later than today) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex) and has NOT been AI-analyzed (not in event_meeting).'
+  description: 'One row per video_id: a meeting from the last 180 days (and not later than today) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex), is not judged "not a meeting" in int_not_a_meeting_recording (recaps, ceremonies, school concerts and assemblies; #3009, #4565) and has NOT been AI-analyzed (not in event_meeting).'
 - name: mdm_organization_data_center
   version: 1.0.0
   contractId: open-navigator-public-mdm_organization_data_center
@@ -580,11 +665,21 @@ outputPorts:
   contractId: open-navigator-public-topic_legislation_category
   type: table
   description: The category vocabulary each curated topic's state bills use (#1274).
+- name: public_school
+  version: 1.0.0
+  contractId: open-navigator-public-public_school
+  type: table
+  description: One row per open public school in the NCES Common Core of Data directory (#4221), with its district, the city or town in its address, and its county.
 - name: topic_upcoming
   version: 1.0.0
   contractId: open-navigator-public-topic_upcoming
   type: table
   description: 'What is coming up on each curated topic (#1302): scheduled meetings and public hearings with a real date, each tied to the topic by evidence (an agenda that names it, a verified official hearing notice, or a scheduled meeting of a government whose recorded meeting discussed it in the two years before).'
+- name: upcoming_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-upcoming_meeting
+  type: table
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream.'
 - name: meeting_bill_link
   version: 1.0.0
   contractId: open-navigator-public-meeting_bill_link
@@ -615,6 +710,16 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: local_event
+  version: 1.0.0
+  contractId: open-navigator-public-local_event
+  type: table
+  description: 'Things to go to in a place (#4223, contract from #4329): shows at public venues and events nonprofits publish on their own sites, one row per host, date and title.'
+- name: organization_meeting_mention
+  version: 1.0.0
+  contractId: open-navigator-public-organization_meeting_mention
+  type: table
+  description: One row per meeting mention (event_person row) of an applicant or petitioner that names exactly one organization in mdm_organization (PK organization_meeting_mention_id).
 - name: conference
   version: 1.0.0
   contractId: open-navigator-public-conference
@@ -630,6 +735,11 @@ outputPorts:
   contractId: open-navigator-public-alpr_local_group
   type: table
   description: One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id = md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))).
+- name: place_photo
+  version: 1.0.0
+  contractId: open-navigator-public-place_photo
+  type: table
+  description: One row per jurisdiction with a freely licensed Wikimedia Commons photo (PK place_photo_id = 'place_photo:' || jurisdiction_id; FK jurisdiction_id -> jurisdictions).
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant
@@ -785,6 +895,11 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
+- name: recorded_meeting_quarter
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_quarter
+  type: table
+  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_quarter): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), grouped by calendar quarter (e.g. ''2026-Q1'').'
 - name: recorded_meeting_county
   version: 1.0.0
   contractId: open-navigator-public-recorded_meeting_county
@@ -800,6 +915,11 @@ outputPorts:
   contractId: open-navigator-public-local_legislation
   type: table
   description: Ordinances and resolutions passed by a city, county or other local body.
+- name: local_legislation_action
+  version: 1.0.0
+  contractId: open-navigator-public-local_legislation_action
+  type: table
+  description: 'Each time a local item came up at a meeting: introduced, first or second reading, adopted, failed, postponed, referred, with the tally.'
 - name: meeting_body_type
   version: 1.0.0
   contractId: open-navigator-public-meeting_body_type
@@ -810,6 +930,11 @@ outputPorts:
   contractId: open-navigator-public-topic_meeting_year
   type: table
   description: 'One row per (topic_id, state_code, jurisdiction_name, meeting_year): distinct recorded meetings that discussed a topic in civicsearch_topic, per government and calendar year.'
+- name: topic_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-topic_meeting
+  type: table
+  description: 'One row per (topic_id, meeting_key): the distinct recorded meetings topic_meeting_year counts, which now aggregates this model, so the rows for a topic and state add up to its meetings.'
 - name: topic_outcome_count
   version: 1.0.0
   contractId: open-navigator-public-topic_outcome_count
@@ -870,6 +995,11 @@ outputPorts:
   contractId: open-navigator-public-survey_area_estimate
   type: table
   description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+- name: survey_zcta_estimate
+  version: 1.0.0
+  contractId: open-navigator-public-survey_zcta_estimate
+  type: table
+  description: 'One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map''s county drill-in.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year

@@ -5,15 +5,15 @@ displayed_sidebar: developersSidebar
 
 # For Developers & Technical Users
 
-Welcome! This section contains **technical documentation** for developers, data scientists, and system administrators working with Open Navigator.
+Welcome! This section contains **technical documentation** for developers, data scientists, and system administrators working with CommunityOne Navigator.
 
 ## Platform Scale & Data Volume
 
-Open Navigator processes data at scale across the United States:
+CommunityOne Navigator processes data at scale across the United States:
 
 | Category | Count | Source |
 |----------|-------|--------|
-| **U.S. Local Governments (national total)** | About 91,000 | [Census of Governments, 2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html). Includes about 40,000 special districts, which Open Navigator does not include |
+| **U.S. Local Governments (national total)** | About 91,000 | [Census of Governments, 2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html). Includes about 40,000 special districts, which CommunityOne Navigator does not include |
 | **Counties** | 3,144 | All U.S. counties (FIPS coded) |
 | **Municipalities** | 19,500+ | Cities, towns, villages, boroughs |
 | **Townships** | 36,000+ | County subdivisions, census divisions |
@@ -135,7 +135,7 @@ cd web_docs && npm install && cd ..
 # Visit:
 # - Main App: http://localhost:5173
 # - API Docs: http://localhost:8001/docs
-# - This Site: http://localhost:3000
+# - This Site: http://localhost:3000 (press Start docs there first)
 ```
 
 **Windows (PowerShell)** — the `.sh` scripts are Unix-only (`start-all.sh` uses
@@ -149,7 +149,7 @@ cd open-navigator
 cd web_app; npm install; cd ..
 cd web_docs; npm install; cd ..
 
-.\start-all.ps1 # API (8001) + App (5173) + Docs (3000)
+.\start-all.ps1 # API (8001) + App (5173) + a Start docs page (3000)
 ```
 
 > **Don't use `uv sync` to install the backend** — the root `pyproject.toml` is a
@@ -163,7 +163,7 @@ cd web_docs; npm install; cd ..
 
 ```
 ┌─────────────────────────────────────────┐
-│ Open Navigator Platform │
+│ CommunityOne Navigator Platform │
 ├─────────────────────────────────────────┤
 │ │
 │ ┌──────────────┐ ┌──────────────┐ │
@@ -461,4 +461,4 @@ Adjust rate limits in `config/settings.py`.
 - **GitHub Issues**: [Report bugs or request features](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 - **Documentation**: Browse the sidebar
 - **API Docs**: http://localhost:8001/docs
-- **Email**: johnbowyer@communityone.com
+- **Email**: support@communityone.com

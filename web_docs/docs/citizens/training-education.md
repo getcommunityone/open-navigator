@@ -75,7 +75,7 @@ Nearly 50 million American adults struggle with literacy. It's never too late to
 
 ### Resources by Location
 
-Find ESL programs on Open Navigator:
+Find ESL programs on CommunityOne Navigator:
 1. Browse [Nonprofits & Churches](pathname:///)
 2. Filter by "ESL" or "English language"
 3. Enter your location
@@ -151,7 +151,7 @@ Find ESL programs on Open Navigator:
 2. Check **community college** continuing education
 3. Contact **workforce development boards**
 4. Explore **union apprenticeship programs**
-5. Search nonprofits on Open Navigator
+5. Search nonprofits on CommunityOne Navigator
 
 :::note[WIOA Funding]
 The Workforce Innovation and Opportunity Act (WIOA) provides free training for eligible adults. Contact your local American Job Center to see if you qualify.
@@ -403,7 +403,7 @@ If you receive SNAP benefits, you may qualify for free nutrition education class
 
 ## Finding Training Programs
 
-### Use Open Navigator
+### Use CommunityOne Navigator
 
 1. **Search Nonprofits**: Filter by "education" or "training"
 2. **Enter Your Location**: Find programs near you
@@ -468,7 +468,7 @@ Many adult education programs offer free childcare while you attend classes. Alw
 - **Contact your library**: Ask about adult education resources
 - **Visit community college**: Explore adult education options
 - **Check with nonprofits**: Many offer specialized training
-- **Use Open Navigator**: Browse education providers in your area
+- **Use CommunityOne Navigator**: Browse education providers in your area
 
 ---
 
@@ -484,4 +484,4 @@ Continue exploring resources for families:
 **Or take action now:**
 - [Find Programs](pathname:///) - Browse nonprofits offering training
 - [Dashboard](pathname:///docs/dashboard) - Set up your community profile
-- [Get Started](pathname:///docs/intro) - Learn how to use Open Navigator
+- [Get Started](pathname:///docs/intro) - Learn how to use CommunityOne Navigator

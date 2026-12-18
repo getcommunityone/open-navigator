@@ -1,0 +1,44 @@
+version: 2
+
+# University of Tennessee MTAS city directory (#2748). The bronze table is declared in _staging.yml.
+
+models:
+  - name: stg_mtas__city
+    description: >
+      One row per Tennessee city as MTAS publishes it: city hall address, ZIP, office hours, certified population,
+      county and grand division, with state_code + state and the name and county match keys. Reads an empty stand-in
+      until the first load creates bronze.bronze_mtas_city. Feeds jurisdiction_office.
+    columns:
+      - name: city
+        description: "City name as MTAS lists it (primary key)."
+        tests: [unique, not_null]
+      - name: state_code
+        description: "Always TN."
+        tests:
+          - accepted_values:
+              values: ['TN']
+      - name: grand_division
+        description: "Tennessee grand division the city is in: East, Middle or West."
+        tests:
+          - accepted_values:
+              values: ['East', 'Middle', 'West']
+      - name: address
+        description: "City hall mailing address as the city reported it to MTAS (not verified by MTAS); null when blank."
+      - name: zip
+        description: "ZIP code of the city hall address; null when blank."
+      - name: office_hours
+        description: "City hall office hours as listed; null when blank."
+      - name: population
+        description: "City population as MTAS lists it (the certified population)."
+      - name: county
+        description: "County the city is in, as listed; null when blank."
+      - name: source_url
+        description: "The MTAS directory page the row came from."
+      - name: fetched_at
+        description: "When the directory page was fetched."
+      - name: state
+        description: "Full state name (Tennessee)."
+      - name: name_key
+        description: "Normalised city name used to match jurisdictions (normalize_jurisdiction_label_for_match)."
+      - name: county_key
+        description: "Normalised county name, same rule as name_key."

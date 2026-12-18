@@ -1,33 +1,35 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { PlacePhoto } from '../api/placePhoto'
+import './PlacePhotoHeader.css'
 
 /**
- * A place page header with the town's own photo and its credit (#2327).
+ * A place page banner: the town's own photo with the masthead on it and the photo's credit (#2327, #4326).
  *
  * The photo is a freely licensed Wikimedia Commons file. Its credit line names the author and licence, says
- * "via Wikimedia Commons" and links to the file's Commons page. With no photo the header has a plain background:
- * a stock or invented image is never used (CLAUDE.md "No Fabricated Data").
+ * "via Wikimedia Commons" and links to the file's Commons page. With no photo, or one that fails to load, the banner is
+ * a plain gradient with no credit: a stock or invented image is never used (CLAUDE.md "No Fabricated Data").
  *
- * `children` is the card drawn over the photo (the place's name, date and key figures).
+ * `children` is the masthead at the bottom left: `place-banner__eyebrow`, `__name` and `__dateline`.
  */
 export interface PlacePhotoHeaderProps {
   placeName: string
-  photo: PlacePhoto | null
+  /** Undefined while the photo is being looked up: the banner keeps the photo's height, so the page doesn't jump. */
+  photo: PlacePhoto | null | undefined
   children?: ReactNode
 }
 
 export function PlacePhotoCredit({ photo }: { photo: PlacePhoto }) {
   const licence = photo.license_url ? (
-    <a href={photo.license_url} target="_blank" rel="noopener noreferrer" className="underline">
+    <a href={photo.license_url} target="_blank" rel="noopener noreferrer">
       {photo.license}
     </a>
   ) : (
     photo.license
   )
   return (
-    <p className="text-xs text-white/90" data-testid="place-photo-credit">
+    <p className="place-banner__credit" data-testid="place-photo-credit">
       Photo:{' '}
-      <a href={photo.commons_page_url} target="_blank" rel="noopener noreferrer" className="underline">
+      <a href={photo.commons_page_url} target="_blank" rel="noopener noreferrer">
         {photo.credit_author}
       </a>
       , {licence}, via Wikimedia Commons
@@ -36,25 +38,29 @@ export function PlacePhotoCredit({ photo }: { photo: PlacePhoto }) {
 }
 
 export default function PlacePhotoHeader({ placeName, photo, children }: PlacePhotoHeaderProps) {
-  if (!photo) {
-    return (
-      <header className="relative rounded-lg bg-slate-100 p-6 dark:bg-slate-800" data-testid="place-header-plain">
-        {children}
-      </header>
-    )
-  }
+  // The address that failed, not a flag, so another town's photo is still tried.
+  const [failed, setFailed] = useState<string | null>(null)
+  const shown = photo && photo.image_url !== failed ? photo : null
+
   return (
-    <header className="relative overflow-hidden rounded-lg" data-testid="place-header-photo">
-      <img
-        src={photo.image_url}
-        alt={`${placeName}, photo by ${photo.credit_author}`}
-        className="h-64 w-full object-cover"
-        loading="lazy"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
-      {children ? <div className="absolute left-4 top-4 right-4">{children}</div> : null}
-      <div className="absolute bottom-2 right-3 left-3 text-right">
-        <PlacePhotoCredit photo={photo} />
+    <header
+      className={shown || photo === undefined ? 'place-banner' : 'place-banner place-banner--plain'}
+      data-testid={shown ? 'place-header-photo' : 'place-header-plain'}
+    >
+      {shown && (
+        <>
+          <img
+            src={shown.image_url}
+            alt={`${placeName}, photo by ${shown.credit_author}`}
+            className="place-banner__photo"
+            onError={() => setFailed(shown.image_url)}
+          />
+          <div className="place-banner__scrim" aria-hidden="true" />
+        </>
+      )}
+      <div className="place-banner__overlay">
+        <div className="place-banner__text">{children}</div>
+        {shown && <PlacePhotoCredit photo={shown} />}
       </div>
     </header>
   )

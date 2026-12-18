@@ -911,7 +911,7 @@ export default function DataExplorerScorecardPage() {
               <p className="text-xs leading-snug text-slate-600">
                 {locationFips
                   ? scoreSub.level === 'state'
-                    ? 'ACS 5-year estimates for the whole state — same series as the Data Explorer map.'
+                    ? 'ACS 5-year estimates for the whole state — same series as the map.'
                     : scoreSub.level === 'county'
                       ? 'ACS 5-year estimates for this county — sub-state series from the same static bundle as the map.'
                       : 'ACS 5-year estimates for this place (city, town, or CDP) — sub-state series from the same bundle as the map.'
@@ -1021,7 +1021,7 @@ export default function DataExplorerScorecardPage() {
                   <ScorecardTrendArrowsHelpInline />
                   <Link
                     to={mapHref}
-                    title="Open in Data Explorer map"
+                    title="Open on the map"
                     className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-teal-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50/90"
                   >
                     Map
@@ -1040,7 +1040,7 @@ export default function DataExplorerScorecardPage() {
                         <ScorecardTrendArrowsHelpInline />
                         <Link
                           to={mapHref}
-                          title="Open in Data Explorer map"
+                          title="Open on the map"
                           className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-teal-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50/90"
                         >
                           Map
@@ -1056,7 +1056,7 @@ export default function DataExplorerScorecardPage() {
                         <ScorecardTrendArrowsHelpInline />
                         <Link
                           to={mapHref}
-                          title="Open in Data Explorer map"
+                          title="Open on the map"
                           className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-teal-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50/90"
                         >
                           Map
@@ -1093,7 +1093,7 @@ export default function DataExplorerScorecardPage() {
                         <ScorecardTrendArrowsHelpInline />
                         <Link
                           to={mapHref}
-                          title="Open in Data Explorer map"
+                          title="Open on the map"
                           className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-teal-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50/90"
                         >
                           Map

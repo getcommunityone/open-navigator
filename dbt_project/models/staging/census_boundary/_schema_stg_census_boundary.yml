@@ -4,21 +4,22 @@ models:
   - name: stg_census_boundary
     description: >
       Census cartographic boundary polygons (1:500k) for states, counties, places and county subdivisions
-      (towns, townships, census county divisions; #2753), newest vintage per
+      (towns, townships, census county divisions; #2753), and the state senate (sldu), state house (sldl) and
+      congressional (cd) districts (#4404), newest vintage per
       layer, as PostGIS MultiPolygon (SRID 4326). One row per (layer, geoid). For spatial joins
       (alpr_camera, #2229); not served.
     columns:
       - name: layer
-        description: "state, county, place or cousub (county subdivision)."
+        description: "state, county, place, cousub (county subdivision), sldu (state senate district), sldl (state house district) or cd (congressional district)."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['state', 'county', 'place', 'cousub']
+                values: ['state', 'county', 'place', 'cousub', 'sldu', 'sldl', 'cd']
       - name: vintage
         description: "Census vintage year of the file (integer)."
       - name: geoid
-        description: "Census GEOID: 2 digits (state), 5 (county), 7 (place) or 10 (cousub). Matches jurisdictions.geoid."
+        description: "Census GEOID: 2 digits (state), 5 (county), 7 (place) or 10 (cousub), which match jurisdictions.geoid; 5 (sldu, sldl: state FIPS and district code) or 4 (cd: state FIPS and district number)."
         tests:
           - not_null
       - name: name
@@ -28,6 +29,6 @@ models:
       - name: state_fips
         description: "2-digit state FIPS."
       - name: state_code
-        description: "2-letter state code (Census STUSPS)."
+        description: "2-letter state code (Census STUSPS; for cd, from the state layer by state FIPS)."
       - name: geom
         description: "Boundary, PostGIS MultiPolygon, SRID 4326 (stored from NAD83)."

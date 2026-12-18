@@ -24,6 +24,8 @@ export const ADMIN_GUIDE_BY_PATH: Readonly<Record<string, string>> = {
   '/admin/data-requests': '/development/data-requests',
   '/admin/website-lookup': '/data-sources/google-website-lookup',
   '/admin/news-refresh': '/development/news-paste-refresh',
+  '/admin/jurisdiction-quality': '/data-sources/jurisdiction-website-matching',
+  '/admin/story-quality': '/guides/data-stories',
 }
 
 /** Absolute Guide href for an admin pathname, or null when unmapped. */

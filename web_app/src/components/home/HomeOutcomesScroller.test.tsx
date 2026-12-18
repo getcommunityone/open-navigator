@@ -71,14 +71,21 @@ describe('Ballot measures card', () => {
     expect(c.num).toBe('0')
     expect(c.line).toBe('No statewide measures on data centers in Alabama.')
   })
-  it('says it could not load, and Loading before it answers', () => {
+  it('says it could not load; before it answers it says nothing, and never "—" (#3687)', () => {
     expect(strip({ ...AL, seed: { ballot: FAIL } })['Ballot measures ahead'].line).toBe(LOAD_ERR)
-    expect(strip({ ...AL })['Ballot measures ahead'].line).toBe('Loading…')
+    expect(strip({ ...AL })['Ballot measures ahead']).toMatchObject({ num: '', line: '' })
   })
-  it('at national scope says measures are by state', () => {
-    const c = strip({ topic: 'data-centers', stateCode: null, label: 'National' })['Ballot measures ahead']
-    expect(c.num).toBe('—')
-    expect(c.line).toMatch(/^Statewide measures are by state/)
+  it('at national scope says measures are by state, with no dash (release review 2026-12-18)', () => {
+    const s = strip({ topic: 'data-centers', stateCode: null, label: 'National' })
+    for (const k of ['Ballot measures ahead', 'Past ballot measures']) {
+      expect(s[k].num).toBe('')
+      expect(s[k].line).toMatch(/^Statewide measures are by state/)
+    }
+  })
+  it('a state where ballot measures are not published yet says they are not tracked', () => {
+    const s = strip({ ...AL, seed: { ballot: { available: false, total: 0, state: 'Alabama', states_with_measures: 0, measures: [] } } })
+    expect(s['Ballot measures ahead'].line).toBe('Not tracked for this topic yet.')
+    expect(s['Past ballot measures'].line).toBe('Not tracked for this topic yet.')
   })
 })
 
@@ -178,6 +185,25 @@ describe('HomeKpiRows (the drilled map card)', () => {
     for (const e of ['Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
   })
 
+  it('a row still loading is the kit\'s bar, marked busy; one with no number is "—" and is not (#3687)', () => {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <HomeKpiRows topic="data-centers" subject="data centers" stateCode={null} city={null} label="National" dataCenterStory />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const num = (row: string) => new RegExp(`data-kpi-eyebrow="${row}".*?<span class="home-kpi-num"([^>]*)>([^<]*)</span>`).exec(html)
+    expect(num('News')?.[1]).toContain('data-ld-inline')
+    expect(num('News')?.[1]).toContain('aria-busy="true"')
+    expect(num('News')?.[2]).toBe('')
+    // National ballot measures are by state: there is nothing on its way, and the row asks for a state (no dash).
+    expect(num('Ballot measures ahead')?.[1]).not.toContain('data-ld-inline')
+    expect(num('Ballot measures ahead')?.[2]).toBe('')
+    expect(html).toContain('Ballot measures ahead: pick a state')
+    expect(html).toContain('Past ballot measures: pick a state')
+  })
+
   it('the home text column draws every row as a grid; the drilled card keeps plain rows (#3089, #2630)', () => {
     const draw = (layout?: 'grid') =>
       renderToStaticMarkup(
@@ -218,8 +244,8 @@ describe('row links (#2594)', () => {
     const s = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null }, ballot: ballot(0, { passed: 0, failed: 0, upcoming: 0, result_not_loaded: 0 }) } })
     expect(s.News).toMatchObject({ tag: 'div', href: null })
     expect(s['Ballot measures ahead']).toMatchObject({ tag: 'div', href: null })
-    // Still loading: "—", not a link.
-    expect(strip({ ...AL })['Data center sites']).toMatchObject({ num: '—', tag: 'div' })
+    // Still loading: no number and no "—" (#3687), not a link.
+    expect(strip({ ...AL })['Data center sites']).toMatchObject({ num: '', tag: 'div' })
   })
   it('the Data Center Story has no ballot list: its ballot row is never a link', () => {
     expect(strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures ahead']).toMatchObject({ num: '1', tag: 'div' })

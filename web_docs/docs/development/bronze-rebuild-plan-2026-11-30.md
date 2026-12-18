@@ -277,8 +277,14 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
    data-source refresh in #1623), that bronze table becomes complete again and only then is its gold model rebuilt.
 4. Parcel `owner_name` stays unrestored (AGENTS.md privacy rules).
 
+**2026-12-18 (#4589):** `platform_meeting` is released from protection and rebuilt every night. Its one input,
+`bronze_platform_meeting`, is written by the platform readers and only grows: it held 398,272 rows against gold's 37,889
+that day. The list below is kept as written.
+
+**2026-12-16 (#237):** `ordinances`, `ordinance_amendments`, `stg_ordinances` and `stg_ordinance_amendments` were later removed from the project (`local_legislation` replaced them). The list below is kept as written.
+
 <details>
-<summary>The 315 protected models (do not rebuild until their bronze inputs are complete)</summary>
+<summary>The 316 protected models (do not rebuild until their bronze inputs are complete)</summary>
 
 - `area_concern`
 - `ballot_measures`
@@ -436,6 +442,7 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
 - `int_topic_organization__named_in_meeting`
 - `int_topic_organization__rule_match`
 - `int_transcript_keyword_cause`
+- `int_transcript_keyword_scan`
 - `int_transcript_keyword_topic`
 - `int_trending_causes_by_jurisdiction`
 - `int_trending_term__candidate`
@@ -473,7 +480,7 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
 - `mdm_bridge_event_source`
 - `mdm_bridge_org_address`
 - `mdm_bridge_org_jurisdiction`
-- `mdm_bridge_person_address`
+- `mdm_bridge_person_address` (retired #4190 — never rebuild; private owners must not link to home addresses)
 - `mdm_bridge_person_jurisdiction`
 - `mdm_bridge_person_organization`
 - `mdm_organization`

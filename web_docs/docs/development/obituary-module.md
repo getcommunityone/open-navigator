@@ -115,9 +115,63 @@ rejected notice is stored as `archived` with `reviewed_at` set and no `published
 rejection (never published) from a takedown (`removed_at` set) without a new status value. The reviewer is stored as
 `user:<id>`, not an email.
 
+### Removal requests and retention (#3243, second slice)
+
+- **`POST /api/obituaries/{id}/removal-request`** (public) takes `{email, reason}` and answers
+  `202 {status: "received"}`. It saves a row in `obituary_removal_request` (one row per request; PK `request_id`, FK
+  `obituary_id` → `obituary.id`; private `requester_email` and `reason`; `email_matches_submitter`; `status`
+  `open|archived|dismissed`; `resolved_at`, `resolved_by`, `created_at`). The answer is the same whether or not the
+  email matches the submitter's, so the route can't be used to test an email. An unknown id is a 404. The email and
+  reason are never logged or returned publicly. A repeat while the same email's request on that notice is still open
+  gets the same answer and saves nothing. Rate limit: 5 a minute per IP (the `/api/obituaries/` rule; the longer
+  submit rule still wins for the form).
+- **Admins:** `GET /api/admin/obituaries/removal-requests?status=open|archived|dismissed` (default `open`, oldest
+  first) lists each request with the notice's slug, name and status, and whether the email matched.
+  `POST /api/admin/obituaries/removal-requests/{request_id}/archive` takes the notice down (`archived`, `removed_at`)
+  and closes the request in one click; `/dismiss` closes it and leaves the notice. A closed request is a 409.
+- A request is honoured even when the email doesn't match, when the risk to the family is plausible (AGENTS.md,
+  "Correction and removal"); the match only helps the admin decide.
+- **Retention:** `python -m hosting.retention.obituary [--dry-run]` (`packages/hosting/src/hosting/retention/obituary.py`)
+  sets `obituary.submitter_email` and `obituary_removal_request.requester_email` to NULL, and the request's free-text
+  `reason` to empty, 90 days after `created_at`, and keeps the rest of each row. It is not scheduled yet: running it against Neon is the owner's step (see below).
+- The new table is a runtime table in the API database: it is on migration 119's list, so the read-only
+  `public_reader` role can't read it, and on `api/data_version.py`'s runtime list, so it never changes the data
+  version.
+
+**Decision (cloud worker 1, 2026-12-16):** removal requests get their own table rather than new columns on `obituary`,
+because the API creates tables with `create_all`, which adds a new table but never alters an existing one. The admin
+can also dismiss a request (spam), which leaves the notice as it is.
+
+### The form page (#3243, third slice)
+
+`/obituaries/submit` (`web_app/src/pages/ObituarySubmitPage.tsx`, checks in `web_app/src/api/obituarySubmit.ts`) posts
+to `POST /api/obituaries/submit`.
+
+**Closed for now (17 Dec 2026, #4255).** No page shows a published notice yet, so the form's page says notices aren't open
+instead of asking a family to write one nobody could read. The form, the API and the review queue are unchanged. The change
+that adds the directory (#3244) sets `NOTICES_CAN_BE_READ` to `true` in `ObituarySubmitPage.tsx` and links the form from it.
+
+- **Fields:** the name of the person who died, date of birth (optional), date of death, town and state (optional),
+  the notice (up to 20,000 characters), service details (date, time, place, address, an `https://` livestream link; all
+  optional, and left out of the request when empty), the licence (CC BY 4.0 by default, or CC0) and the submitter's
+  email.
+- **The rights checkbox** reads "I confirm I have the rights to this text and photo and agree to release it under a free,
+  open community license." The form won't send until it is ticked, and the API still refuses anything but `true`.
+- **The privacy note** comes first and says, in plain words: the person who died is named in full; living people's
+  names are shortened to a first name and an initial; children's and grandchildren's names, home addresses and health
+  details are left out; a moderator reads every notice first; a notice can be taken down, but copies others have
+  already taken can't be recalled; the email is never shown and is deleted after 90 days.
+- **Honeypot:** a `website` field, hidden from people and screen readers, sent as typed; the API drops a filled one.
+- **After sending** the page says the notice is waiting for review. A 429 reads "wait a minute", a 422 asks the person
+  to check the dates, the state and the email, and any other failure asks them to try again later.
+- The browser span `obituary.submit` carries no field of the form.
+
+**Decision (cloud worker 1, 2026-12-16):** the form checks the same rules as the API (dates, state, `https://`
+livestream, email shape, the rights box) before sending, so a person gets a message next to the field; the API stays
+the authority. The page isn't linked from navigation yet; the obituary pages will link it when they ship.
+
 ### Not built yet (#3243)
 
-- The form page at `/obituaries/submit`, with the rights checkbox and the plain-words privacy note.
 - The moderation screen. Admin pages now live in agile-navigator (AGENTS.md); its screen calls the routes above.
-- `POST /api/obituaries/{id}/removal-request` with `{email, reason}`, and a one-click archive for it.
-- Retention: clear `submitter_email` 90 days after submission.
+- A schedule for `hosting.retention.obituary` (a workflow like `contact-retention.yml`), which writes to the API
+  database, so the owner turns it on.

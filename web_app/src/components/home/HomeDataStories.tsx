@@ -1,6 +1,8 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
+import Bar from '../loading/Bar'
+import '../loading/loading.css'
 import { splitBasis } from '../../utils/basisLead'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,9 +13,9 @@ import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
-import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
+import { askedStory as askedStoryOf, homeDataCenterQueriesActive, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
@@ -98,24 +100,27 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // up to its state, a state with fewer to the country, and the subtitle says why. Title, counts, quotes and map follow it.
   const asked = { stateCode, stateName, city: stateCode ? city : null }
   const q = scopeQuery(asked)
-  const placeScope = useStoryScope('data-centers', CAPTION_COPY['data-centers']!.topic, stateCode, asked.city)
-  const scope = { ...placeScope.effective, stateCode: placeScope.effective.stateCode }
-  const label = storyScopeLabel(scope)
   const topicId = STORY.topicId
   const [sp, setSp] = useSearchParams()
-  // #2421: while another topic's card is shown, the data-centers map's reads sit idle (they would read that topic's
-  // `?proposition=`). #3077: the map reads the checked Claude meeting reads (useQuestionReads, below), never Jev's (#3044).
-  const otherStory = showsOtherStory(askedStoryOf(sp))
+  // #2421 / #3479: while another topic's card is shown, data-centers caption, map, quotes, timeline and question reads
+  // wait — only the shown topic's card fetches. #3077: the map reads checked Claude meeting reads, never Jev's (#3044).
+  const askedStoryParam = askedStoryOf(sp)
+  const dcActive = homeDataCenterQueriesActive(askedStoryParam)
+  const placeScope = useStoryScope('data-centers', CAPTION_COPY['data-centers']!.topic, stateCode, asked.city, dcActive)
+  const scope = { ...placeScope.effective, stateCode: placeScope.effective.stateCode }
+  const label = storyScopeLabel(scope)
   // The title (#1125): the caption picker over the caption facts for the scope used, shared with the story header.
   const dcFacts = useQuery({
     queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? ''],
     queryFn: () => fetchTopicCaptionFacts('data-centers', scope.stateCode, scope.city, { side: DEFAULT_SIDE }),
     // #3077: no Jev reading reaches the caption (#3044); it says what our own records show.
     select: withoutJevReadings,
+    enabled: dcActive,
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const pending = dcFacts.isPending
+  // Disabled queries stay pending with no data; only the data-centers card reads this flag (#3479).
+  const pending = dcActive && dcFacts.isPending
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
   // #2626: on a wide screen the map title says the shown state's count ("89 meetings where data centers came up · Alabama"), so
   // the hero line that says it again ("Alabama had 89 meetings on data centers.") is dropped there. A phone keeps it: its map
@@ -135,6 +140,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     const counts = splitBasis(basis).lead.match(/\d[\d,]*(?= meetings?)/g)
     return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
   }
+  const dcHero = heroCaption(pending, dcCaptionShown, scope)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
@@ -235,7 +241,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const national = useQuery({
     queryKey: ['home', 'story-map', 'meeting-mentions', 'quotes-per-state', 3],
     queryFn: () => fetchDataCenterMeetingMentions({ quotesPerState: 3 }),
-    enabled: !mapState,
+    enabled: dcActive && !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -244,7 +250,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     // Up to 3 quotes per state and side, named speakers ("Rob D.") first, so most states' cards can say who spoke.
     queryKey: ['home', 'story-map', 'positions', 'per-state', 3],
     queryFn: () => fetchDataCenterPositions({ limit: 10, perState: 3 }),
-    enabled: !mapState,
+    enabled: dcActive && !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -255,6 +261,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     // same entry the hero prefetch warms, and a much smaller payload than the 3-per-state read.
     queryKey: ['topic-story', topicId, 'states', 0],
     queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 0 }),
+    enabled: dcActive,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -310,9 +317,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }, [national.data, speakers.data, stateCode, scope.city, scope.stateCode])
   // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and its state's
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
-  const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
-  const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
-  const reads = useQuestionReads({ topic: otherStory ? '' : 'data-centers', subject: dcTopic, mapState: mapState ?? null, sp, setSp })
+  const dcYears = useInsightYears(dcActive ? 'data-centers' : undefined, scope.stateCode ?? undefined)
+  const dcHeatConcern = useInsightHeatConcern(dcActive ? 'data-centers' : undefined, scope.stateCode ?? undefined)
+  const reads = useQuestionReads({ topic: dcActive ? 'data-centers' : '', subject: dcTopic, mapState: mapState ?? null, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
@@ -330,10 +337,19 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }
   // #2857: every topic uses the compact KPI rows on a wide screen, as data centers does (#2712), so the hover card below them
   // stays in the first screen. The tall card grid pushed the playing video out of sight.
-  const factsColumn = <HomeKpiRows {...factsProps} layout="grid" />
+  // #3687: a drilled state has the rows from the first frame too, at the state's scope. Once the map draws the same rows in the
+  // card slot below (#2631), these give way to them (HomeOutcomesScroller.css), so one set shows.
+  const drilledElsewhere = mapState && mapState !== factsProps.stateCode
+  const factsColumn = (
+    <HomeKpiRows
+      {...factsProps}
+      {...(drilledElsewhere ? { stateCode: mapState, city: null, label: STATE_CODE_TO_NAME[mapState] ?? mapState } : {})}
+      layout="grid"
+    />
+  )
 
   return (
-    <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
+    <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
       <div className="home-stories-inner">
         <div id="home-story-panel">
         {resolving ? (
@@ -348,18 +364,25 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             textKey="data-centers"
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
-            {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
-            <h1 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
+            {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
+            <h2 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={heroTitleStyle(pending, phone ? 3 : 2)}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
-              <HomeStoryTitle caption={dcCaptionShown} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
-            </h1>
+              <HomeStoryTitle caption={dcHero} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
+            </h2>
             </>}
             rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
+            {/* #3687: its room is held (two lines, or one on a wide screen's national card), so the map under it on a phone doesn't drop. */}
+            {pending && (
+              <div className="home-story-subhead is-pending ld-in" data-loading="" style={{ minHeight: phone || scope.stateCode ? '2lh' : '1lh' }}>
+                <Bar width="92%" />
+                {(phone || scope.stateCode) && <Bar width="60%" />}
+              </div>
+            )}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
-              {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
+            <BasisLine pending={pending} text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
+              <CoverageLine scope={scope} className="home-story-coverage" />
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
             <div className="home-story-actions">
@@ -375,7 +398,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* #2712 (owner): on the national page the facts are compact rows, like the drilled card, so the map leads. */}
             {/* #3107: the map's meeting counts first, at the top of the panel, national and drilled alike. */}
             {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
-            {!phone && !mapState && <HomeKpiRows {...factsProps} layout="grid" />}
+            {!phone && factsColumn}
             <HomeStoryDrill
               slotRef={setCardSlot}
             />
@@ -391,7 +414,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 topicId={topicId}
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
+                bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
                 {...buildTopicMapProps({
                   slug: 'data-centers',
                   subject: dcTopic,
@@ -404,7 +427,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   cardSlot,
                   kpiSlot,
                   href: (code) => storyHref('data-centers', code, 'screen=overview'),
-                  strongVerbNote: strongVerbNote('data-centers'),
                   reads,
                   positions,
                   insightExtras: { years: dcYears, ...dcHeatConcern },

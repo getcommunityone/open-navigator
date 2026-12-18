@@ -1,5 +1,5 @@
 ---
-title: CommunityOne - Open Navigator
+title: CommunityOne Navigator
 emoji: 🏛️
 colorFrom: blue
 colorTo: green
@@ -15,7 +15,7 @@ tags:
   - open-data
 ---
 
-# 🏛️ CommunityOne - Open Navigator
+# 🏛️ CommunityOne Navigator
 
 **Track local governments across the U.S. Monitor 1.8M nonprofits. Amplify your voice.**
 
@@ -94,7 +94,7 @@ We welcome contributions! See CONTRIBUTING.md in the repository for guidelines.
 
 - **Issues**: [GitHub Issues](https://github.com/getcommunityone/open-navigator/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/getcommunityone/open-navigator/discussions)
-- **Email**: johnbowyer@communityone.com
+- **Email**: support@communityone.com
 
 ---
 

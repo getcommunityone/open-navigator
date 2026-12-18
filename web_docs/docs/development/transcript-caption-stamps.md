@@ -1,0 +1,70 @@
+---
+title: Caption stamps in transcripts
+description: LocalView transcripts carried a time stamp on every caption line, which split names and phrases in two. How the text is cleaned, and how rows built before the fix are rewritten.
+---
+
+# Caption stamps in transcripts
+
+LocalView's version 27 captions (#2500) put a time stamp at the start of every line of some transcripts:
+
+```text
+[0:04:18] sponsors approves a dental
+[0:04:20] provider service agreement between the
+```
+
+Our loader stored the text as it came, and everything that reads transcripts read the stamps as words. "Dental provider
+service agreement" matched nothing here. On December 17, 2026, 72,387 of 246,447 LocalView transcripts had stamps, and no
+other source did. In a sample of 284 of them, 22% of the uses of "public hearing" were missed (#4305).
+
+## The rule
+
+- **Bronze keeps the source text**, stamps included. They are the only timing these transcripts have.
+- **Everything after bronze reads clean text.** The dbt macro `strip_inline_timestamps()` and the Python helper
+  `core_lib.text.strip_inline_timestamps()` apply one rule, and a test keeps them the same. New code that reads
+  `bronze_event_youtube_transcript.raw_text` directly must use one of them.
+- Only a transcript that opens with stamps (in its first 256 characters) is touched. Ordinary times, such as
+  "7:30 p.m." or "[7:30 p.m.]", stay.
+- `llm.gemini.transcript_db` turns the stamps into timed segments, so a reading can cite the second.
+
+## Rewriting rows built before the fix
+
+`events_text_search` and `event_documents` are incremental, so old rows keep their stamps until they are read again. This is
+off by default. Prefer the package CLI, which counts remaining rows, runs **one** bounded batch, times it, and prints the
+big-jobs arithmetic (AGENTS.md) before anyone loops overnight:
+
+```bash
+# Remaining counts only (safe; no writes)
+python -m ingestion.youtube.strip_caption_stamps
+
+# One timed batch (default 200). Prints days left at that rate; exits 2 if the rest would take >3 days.
+python -m ingestion.youtube.strip_caption_stamps --apply --batch 200 --speaker-intros
+
+# Plan without running dbt (assumed seconds per batch)
+python -m ingestion.youtube.strip_caption_stamps --assume-seconds 120 --batch 2000
+```
+
+Or call dbt directly:
+
+```bash
+./scripts/dbt.sh run -s events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
+```
+
+**Measure, then multiply.** On 2026-12-17 the warehouse held 72,387 stamped LocalView transcripts. Time a small batch
+first (for example 50–200). If `remaining ÷ batch × seconds_per_batch` is more than three days, do not start a loop —
+cut the batch list, raise the batch only after timing holds, or report the sum. The CLI refuses `--apply` with
+`--assume-seconds` over that limit unless `--force`, and warns the same way after a timed batch.
+
+**Redo the speaker introductions for the same videos in the same sitting.** `bronze_meeting_speaker_intro` and
+`bronze_meeting_official_mention` store a character position in the text, and `meeting_passage_speaker` uses it to say who is
+speaking. Cleaning the text moves every position, so an old position could put a quote under the wrong speaker. Pass
+`--speaker-intros` on the CLI (or run `python -m ingestion.youtube.speaker_intros --video-id …` for the rewritten
+videos) before rebuilding `meeting_passage_speaker`. The extractor follows the text `event_documents` serves at that
+moment, stamps or not, so running it before a row is rewritten is safe too.
+
+`assert_event_documents_no_inline_timestamps` reports how many are left (warn until the count is 0).
+
+## What changes for readers
+
+More meetings match a name, a topic or a phrase, mostly in past years, because that is what LocalView covers. Counts for
+those years go up without anyone talking about a topic more, so comparisons stay on the share of recorded meetings
+([Trend measures](trend-measures.md)). Topic links change only when the topic tagger scans these transcripts again (#2620).

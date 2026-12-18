@@ -2762,9 +2762,9 @@ def worst_case_usd(
 
 
 OVER_PRICE_TIER = 4
-"""run_analyze's exit code when the Pass 2 prompt is over the 100,000-token price tier and nothing was sent (#3443)."""
-# A batch row in one of these is done: a rerun skips it. An over-tier meeting stays set aside until Pass 2 can split a
-# long transcript; it is never sent at the higher price.
+"""run_analyze's exit code when the Pass 2 prompt is over the 100,000-token price tier and cannot be chunked (#3443)."""
+# A batch row in one of these is done: a rerun skips it. Over-tier without a chunkable transcript stays set aside;
+# chunked Pass 2 (#3443) writes passed / failed_checks like a normal analyze.
 FINISHED_STATUSES = ("passed", "failed_checks", "analyze_over_tier")
 
 
@@ -2780,10 +2780,11 @@ def run_analyze(ns: argparse.Namespace) -> int:
     ``ns.spent_before_usd`` when the caller gives it (a batch's :func:`spent_on_disk`), else :func:`spent_on_disk` for
     this video, so standalone ``--cap-usd`` is the video's total, Gemini slices and earlier reports included.
 
-    Exit codes: 0 passed the checks; 1 paid, but the final answer failed the checks; 2 nothing was sent (no turns,
-    over the cap, or the API refused before any call); 3 an API error stopped the run after it began; 4 nothing was
-    sent because the prompt is over the 100,000-token price tier (a batch sets that meeting aside and goes on, #3443)
-    (the report says which attempts were paid)."""
+    When the full prompt is over the 100,000-token price tier, the transcript is read in consecutive turn windows
+    under the tier and the answers are merged (#3443). Exit codes: 0 passed the checks; 1 paid, but the final answer
+    failed the checks; 2 nothing was sent (no turns, over the cap, or the API refused before any call); 3 an API error
+    stopped the run after it began; 4 nothing was sent because the prompt is over the tier and cannot be chunked
+    (fixed instructions alone are over, or a single turn is) — a batch sets that meeting aside and goes on."""
     import anthropic
 
     from llm.claude import meeting_pass2 as p2
@@ -2820,8 +2821,20 @@ def run_analyze(ns: argparse.Namespace) -> int:
             max_prompt_tokens=PASS2_PRICE_TIER_TOKENS,
         )
     except ClaudePromptTooLongError as err:
-        logger.error("Not sent: {}", getattr(err, "message", err))
-        return OVER_PRICE_TIER
+        logger.warning(
+            "Full Pass 2 prompt is over the price tier ({}); reading the transcript in windows (#3443)",
+            getattr(err, "message", err),
+        )
+        return _run_analyze_chunked(
+            ns,
+            path=path,
+            turns=turns,
+            system=system,
+            prefix_chars=prefix_chars,
+            slugs=slugs,
+            client=client,
+            over_tier_message=str(getattr(err, "message", err)),
+        )
     except (ClaudeCountTokensError, anthropic.APIError) as err:
         logger.error("Not sent: {}", getattr(err, "message", err))
         return 2
@@ -2935,6 +2948,164 @@ def run_analyze(ns: argparse.Namespace) -> int:
         logger.warning("Pass 2 failed the checks: {}", reasons)
         return 1
     logger.success("Pass 2 passed on {} for ${}", final["model"], report["cost_usd"])
+    return 0
+
+
+def _run_analyze_chunked(
+    ns: argparse.Namespace,
+    *,
+    path: Path,
+    turns: list,
+    system: list[dict[str, Any]],
+    prefix_chars: int,
+    slugs: set[str],
+    client: Any,
+    over_tier_message: str,
+) -> int:
+    """Pass 2 in turn windows under the price tier, then one merged report (#3443)."""
+    from llm.claude import meeting_pass2 as p2
+    from llm.claude import pass2_chunking as chunking
+    from llm.claude.text_client import ClaudePromptTooLongError, guard_prompt_length
+
+    try:
+        windows = chunking.analyze_windows(
+            turns, system_chars=prefix_chars, limit=PASS2_PRICE_TIER_TOKENS
+        )
+    except ValueError as err:
+        logger.error("Not sent (cannot chunk): {} ({})", err, over_tier_message)
+        return OVER_PRICE_TIER
+    if len(windows) < 2:
+        logger.error("Not sent: prompt over the price tier and the transcript does not split ({})", over_tier_message)
+        return OVER_PRICE_TIER
+
+    prefix = prefix_chars // 2
+    spent_before = getattr(ns, "spent_before_usd", None)
+    if spent_before is None:
+        spent_before = spent_on_disk([ns.video_id])
+    spent_before = float(spent_before)
+    # Reserve worst case for every window on the default model (no per-window escalation in this path).
+    per_window = p2.estimate_usd(ns.model, PASS2_PRICE_TIER_TOKENS, cache_write_tokens=prefix)
+    worst = round(per_window * len(windows), 5)
+    logger.info(
+        "{} turns over the tier → {:,} windows under {:,} tokens; worst case ${:.4f} "
+        "(cap ${:.2f}, ${:.4f} already spent)",
+        len(turns),
+        len(windows),
+        PASS2_PRICE_TIER_TOKENS,
+        worst,
+        ns.cap_usd,
+        spent_before,
+    )
+    if spent_before + worst > ns.cap_usd:
+        logger.error("Worst-case chunked estimate plus what is already spent is over the cap; not sending")
+        return 2
+
+    out_dir = _cache_dir(ns.video_id)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    held: list[PendingRequests] = []
+    attempts: list[dict[str, Any]] = []
+    part_data: list[dict[str, Any]] = []
+    counter = __import__("anthropic").Anthropic(max_retries=2)
+
+    for i, window in enumerate(windows, start=1):
+        user_text = chunking.build_chunk_user(
+            place=ns.place,
+            state=ns.state,
+            meeting_date=ns.date,
+            window=window,
+            part=i,
+            parts=len(windows),
+        )
+        try:
+            tokens = guard_prompt_length(
+                counter,
+                model=ns.model,
+                system=system,
+                user_text=user_text,
+                max_prompt_tokens=PASS2_PRICE_TIER_TOKENS,
+            ) or 0
+        except ClaudePromptTooLongError as err:
+            logger.error("Window {} of {} is still over the tier: {}", i, len(windows), err)
+            return OVER_PRICE_TIER
+        reply = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-chunk{i}-{ns.model}-reply.txt"
+        pending = PendingRequests(
+            out_dir / f"{p2.PROMPT_VERSION}-{stamp}-chunk{i}-{ns.model}-pending.json",
+            p2.estimate_usd(ns.model, tokens, cache_write_tokens=prefix),
+        )
+        held.append(pending)
+        attempt = _claude_attempt(
+            client, ns.model, system, user_text, turns, slugs, ns, reply, tokens, pending, prefix
+        )
+        attempts.append(attempt)
+        if attempt.get("api_error"):
+            report = pass2_report(
+                ns.video_id, path, len(turns), tokens, attempts, getattr(ns, "transcript_source", "gemini")
+            )
+            report["chunked"] = {"chunks": len(windows), "stopped_at": i}
+            report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
+            report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+            for p in held:
+                p.clear()
+            ns.result = report
+            paid = any(a.get("cost_usd") for a in attempts)
+            logger.error("Stopped on an API error in window {}: {}", i, attempt["api_error"])
+            return 3 if paid else 2
+        if not attempt["check"].parsed:
+            logger.error("Window {} of {} returned no usable JSON: {}", i, len(windows), attempt["check"].parse_error)
+            # keep going when later windows can still add sides/items; empty part is skipped in the merge
+            continue
+        part_data.append(attempt["check"].data)
+
+    if not part_data:
+        logger.error("Not sent: every Pass 2 window failed to parse")
+        for p in held:
+            p.clear()
+        return OVER_PRICE_TIER
+
+    merged = chunking.merge_pass2_answers(part_data)
+    check = p2.check_answer(json.dumps(merged), turns, slugs)
+    # Attach the merged answer as the final attempt's check so the report carries sides/outcomes.
+    final_attempt = {
+        **attempts[-1],
+        "check": check,
+        "text": json.dumps(merged, ensure_ascii=False),
+        "reply_file": str(out_dir / f"{p2.PROMPT_VERSION}-{stamp}-merged-reply.txt"),
+        "model": ns.model,
+        "chunked": True,
+    }
+    Path(final_attempt["reply_file"]).write_text(final_attempt["text"], encoding="utf-8")
+    report_attempts = list(attempts) + [final_attempt]
+    prompt_tokens = sum(int(a.get("prompt_tokens") or 0) for a in attempts) or PASS2_PRICE_TIER_TOKENS
+    report = pass2_report(
+        ns.video_id,
+        path,
+        len(turns),
+        prompt_tokens,
+        report_attempts,
+        getattr(ns, "transcript_source", "gemini"),
+    )
+    report["chunked"] = merged.get("_chunked") or {"chunks": len(windows)}
+    report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
+    report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    for pending in held:
+        pending.clear()
+    ns.result = report
+    reasons = check.needs_escalation()
+    brief = {
+        "video_id": ns.video_id,
+        "turns": len(turns),
+        "chunks": len(windows),
+        "cost_usd": report.get("cost_usd"),
+        "model_used": report.get("model_used"),
+        "passed": not reasons,
+        "problems": reasons,
+        "report": str(report_path),
+    }
+    print(json.dumps(brief, indent=1, ensure_ascii=False))
+    if reasons:
+        logger.warning("Chunked Pass 2 failed the checks: {}", reasons)
+        return 1
+    logger.success("Chunked Pass 2 passed on {} windows for ${}", len(windows), report.get("cost_usd"))
     return 0
 
 

@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { colourWordsFor } from '../../utils/allQuestionsWords'
 import { useSearchParams } from 'react-router-dom'
-import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, RENTALS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, ENTERTAINMENT_SLUG, stationKindOf, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
 import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
+import MapCountyOpen from './MapCountyOpen'
+import { useMapCounty } from '../../hooks/useMapDrill'
 import StoryCountyMap from './StoryCountyMap'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { keepSameMap } from '../../utils/keepSameMap'
@@ -119,6 +121,8 @@ export default function TopicCountyMap({
   // is too thin to colour it. The map draws without them while they load or if they fail.
   // #2233: one layer at a time, the reader's choice carried in `?layer=` (replace, so Back leaves the page, not the layer).
   const [params, setParams] = useSearchParams()
+  // #4254: the county the reader opened is in the address too, so the link and Back both keep it.
+  const openCounty = useMapCounty(stateCode)
   const layer = parseLayer(params)
   const onLayer = (l: PickableLayer) =>
     setParams(
@@ -169,10 +173,10 @@ export default function TopicCountyMap({
     retry: 1,
   })
   // #2721: a first switch to the divergence compare keeps the drawn map (dimmed) while it loads, rather than a skeleton.
-  if (places.isPending || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  if (places.isPending || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
-  if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
+  if (places.isError) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
   if (!data || !data.available || data.by_place.length === 0) {
     // #2229: a camera topic still has its camera locations where no meeting can be placed on a county.
@@ -203,6 +207,7 @@ export default function TopicCountyMap({
   const refreshing = places.isPlaceholderData || (compare === 'divergence' && (divergence.isPlaceholderData || divergence.isPending))
   return (
     <div className="transition-opacity duration-200" style={{ opacity: refreshing ? 0.6 : 1 }} aria-busy={refreshing || undefined} data-map-refreshing={refreshing ? '' : undefined}>
+    <MapCountyOpen stateCode={stateCode} />
     <StoryCountyMap
       stateCode={stateCode}
       scopeCity={scopeCity}
@@ -219,6 +224,10 @@ export default function TopicCountyMap({
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}
       healthLayer={topicSlug === HEALTH_SLUG}
+      crashLayer={topicSlug === TRAFFIC_SLUG}
+      venueLayer={topicSlug === ENTERTAINMENT_SLUG}
+      stationKind={stationKindOf(topicSlug)}
+      rulesLayer={topicSlug === RENTALS_SLUG}
       locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : isJobs ? 'jobs' : null}
       positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null, colourWords: colourWordsFor(data.proposition, data.propositions) } : null}
       compareControl={speakerMode ? null : compareControl}
@@ -230,6 +239,8 @@ export default function TopicCountyMap({
       onDrill={onDrill}
       onDrillStart={onDrillStart}
       onTown={onTown}
+      county={openCounty.county}
+      onCounty={openCounty.open}
       meetingsTopic={onTown ? topicId : undefined}
       chrome={chrome}
       insightExtras={{ years, ...heatConcern }}

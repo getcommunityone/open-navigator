@@ -70,6 +70,8 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "user",  # last_login on every signed-in request (api/auth.py)
     "contact_oauth_state",
     "contact_submission",
+    "city_question_ask",  # #4059: no cached route reads either table
+    "city_question_reply",
     "social_follows",
     "user_locations",
     "user_lens_prefs",
@@ -86,10 +88,26 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     # texts (#3783): the phone routes write the reader's number; the text job writes each day's send
     "user_phone",
     "text_send",
+    # #4216: the block group a reader follows; written by /api/me/neighborhood, no cached route reads it
+    "user_neighborhood",
+    # #4251: pending email-only newsletter sign-ups; written by POST /api/newsletter/*, no cached route reads it
+    "newsletter_signup",
+    # #4284: mistakes readers report; written by POST /api/reports, no cached route reads it
+    "error_report",
     # obituaries (#3239): the admin partner route writes partners; no cached route reads either table yet (the public
     # obituary API, #3242, moves `obituary` to RUNTIME_WRITTEN_SERVED_TABLES if its route is cached)
     "obituary_partner",
+    # community site takedowns (#3912): written by POST /api/community-sites/{id}/takedown; /api/community-sites is not a
+    # cached prefix, so a takedown hides the page at once without touching the hash
+    "community_site_takedown",
+    # #3912: a government's claim on its community page; no cached route reads it
+    "community_site_claim",
+    # #3912: a government's own links and description; /api/community-sites is not a cached prefix, so an edit shows
+    # at once without touching the hash
+    "community_site_statement",
     "obituary",
+    # #3243: families' removal requests; admin-only, never on a cached route.
+    "obituary_removal_request",
     # raw SQL writes
     "stance_response",  # api/routes/stance.py; /api/stance is not cached
     "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached

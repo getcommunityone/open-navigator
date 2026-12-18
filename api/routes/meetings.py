@@ -153,7 +153,7 @@ async def get_meeting_transcript(
 
             span.set_attribute("meeting.found", True)
             segments = _coerce_segments(row["segments"])
-            # Private residents' full names -> "First L.", home addresses -> "[address]" (#1468).
+            # Private residents' full names -> "First L.", home addresses -> "(address removed)" (#1468, #4420).
             await ensure_officials()
             cleaned = default_redactor().redact_segments(
                 [c.text for c in segments],

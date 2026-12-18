@@ -1,7 +1,7 @@
 ---
 sidebar_label: release process
 title: Release process
-description: How Open Navigator numbers, tags, ships and patches releases, and how Jira releases tie to epics.
+description: How CommunityOne Navigator numbers, tags, ships and patches releases, and how Jira releases tie to epics.
 ---
 
 # Release process
@@ -156,11 +156,45 @@ GitHub Releases are the changelog. [Release history](release-history.md) points 
   - `tracker_sync.py release --version vX.Y.Z --released --github-url <GitHub Release URL> --apply` marks a version
     released and links its GitHub Release (agile-navigator #33).
 
+## Sign off locally before anything goes live
+
+Owner, 2026-12-17 (#4345): a release is signed off on a local copy, and other AI models review the site map and
+screenshots, before it goes to communityone.com. The steps, in order:
+
+1. **Pick the commit.** Use a commit on main whose required checks are green. The sign-off is for that commit only.
+2. **Run that commit locally** and make the review pack:
+
+   ```bash
+   node web_app/scripts/release-review-pack.mjs --base http://127.0.0.1:5173 --out <folder> --label v1.0.0-rc.1
+   ```
+
+   It opens the main pages signed out, on a desktop and a phone size, and writes `release-review.pdf` (labelled
+   screenshots), `images/`, `site-map.md`, `prompt.txt` and `checks.json`. It lists each page with a failed request, a
+   script error, a "not found" page or sideways scrolling, and exits with code 1 if there are any.
+3. **Fix or explain** every page it lists, then make the pack again.
+4. **Other AI models review it.** The owner gives at least two models from different companies the same three files
+   (`release-review.pdf`, `site-map.md`, `prompt.txt`) and pastes their answers back. An agent never uploads the pack.
+5. **Check each finding against the running site.** Models reading pictures make mistakes, so a finding counts once it is
+   seen on the site or in the data. Then:
+
+   | Finding | What happens |
+   |---|---|
+   | Blocker: wrong or misleading information, a broken or empty page, private information shown, a side taken, unreadable text | Fixed before the release, and steps 1 to 3 run again |
+   | Should fix | An issue, fixed now or in the next release, as the owner decides |
+   | Nice to have | Listed under Nits in the release issue |
+   | Wrong | Noted as wrong, with the reason |
+
+6. **The owner signs off** by name, in the release issue: the commit, the date, and any known problem they accept.
+
+Sign-off covers the website. The data copy and the deploy still wait for the owner's yes (below), and the data goes first
+when the new code needs tables the live database doesn't have.
+
 ## Release checklist
 
 These steps wait for the owner's yes: every deploy, every data copy, and publishing the GitHub Release and the Jira
 release for v1.0.0. After launch, one yes per release covers its deploy and its publish.
 
+0. **Sign off locally** (above).
 1. **Freeze:** pick a green main commit and run `python -m hosting.release freeze vX.Y.0-rc.N --commit <sha> --apply`.
    It tags the commit and cuts `release/vX.Y` from it. Deploy the candidate (owner yes) and run the smoke test.
 2. **Fixes after the freeze:** each fix merges to main first. Then

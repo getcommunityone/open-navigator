@@ -5,11 +5,11 @@ displayed_sidebar: policyMakersSidebar
 
 # For Policy Makers & Advocates
 
-Welcome! This section is designed for **policy makers, advocates, researchers, and community organizers** who want to use Open Navigator to drive change.
+Welcome! This section is designed for **policy makers, advocates, researchers, and community organizers** who want to use CommunityOne Navigator to drive change.
 
 ## Data at Your Fingertips
 
-Open Navigator gives you access to comprehensive accountability data across the entire United States:
+CommunityOne Navigator gives you access to comprehensive accountability data across the entire United States:
 
 <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '15px', margin: '20px 0'}}>
 
@@ -155,7 +155,7 @@ While cutting $150K from children's dental programs
 
 ### Step 1: Explore the Data
 
-Visit **http://localhost:5173** (Open Navigator application) to:
+Visit **http://localhost:5173** (CommunityOne Navigator application) to:
 - Search meetings by location, topic, and date
 - View the heatmap of advocacy opportunities
 - Look up nonprofit organizations in your area
@@ -171,7 +171,7 @@ Review the [Tuscaloosa case study](/docs/case-studies/tuscaloosa-complete) to se
 
 ### Step 4: Apply to Your Area
 
-Use the search and filter tools in Open Navigator to find:
+Use the search and filter tools in CommunityOne Navigator to find:
 - Upcoming votes and hearings
 - Budget discussions
 - Gaps between priorities and funding
@@ -221,11 +221,11 @@ All data comes from **100% free, public sources**:
 If you need help setting up or accessing data:
 - Visit the [Developer Documentation](/docs/quickstart)
 - File an issue on [GitHub](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
-- Contact: johnbowyer@communityone.com
+- Contact: support@communityone.com
 
 ## Next Steps
 
 1. **Explore the Application** - Visit http://localhost:5173
 2. **Learn the Framework** - Read [Budget-to-Minutes Analysis](/docs/guides/political-economy)
 3. **See Examples** - Review [case studies](/docs/case-studies/tuscaloosa-complete)
-4. **Start Your Research** - Search for your jurisdiction in Open Navigator
+4. **Start Your Research** - Search for your jurisdiction in CommunityOne Navigator

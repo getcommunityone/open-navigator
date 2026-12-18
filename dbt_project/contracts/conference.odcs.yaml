@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.conference`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.conference`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -46,24 +46,29 @@ schema:
     name: conference_name
     logicalType: string
     physicalType: text
+    description: The conference title as CoC Alliance lists it (the event's name).
     required: true
   - id: organizer_name
     name: organizer_name
     logicalType: string
     physicalType: text
+    description: The organizer as CoC Alliance lists it; null when none is given.
   - id: start_date
     name: start_date
     logicalType: date
     physicalType: date
+    description: First day of the conference edition, as listed.
     required: true
   - id: end_date
     name: end_date
     logicalType: date
     physicalType: date
+    description: Last day of the conference edition; the start date when the listing gives no end date.
   - id: venue_name
     name: venue_name
     logicalType: string
     physicalType: text
+    description: Venue part of the listed location (the text before the city in "Venue, City, ST"); null when the location has no venue or no state code.
   - id: city
     name: city
     logicalType: string
@@ -73,6 +78,7 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
+    description: '2-letter state code: the trailing code of the listed location; null when the location has none (e.g. a city not posted yet).'
   - id: state
     name: state
     logicalType: string
@@ -103,11 +109,13 @@ schema:
     name: source_url
     logicalType: string
     physicalType: text
+    description: The CoC Alliance page the listing was read from; credited on every row.
     required: true
   - id: source_name
     name: source_name
     logicalType: string
     physicalType: text
+    description: Always 'CoC Alliance', the list this row comes from.
     required: true
   - id: jurisdiction_id
     name: jurisdiction_id
@@ -121,11 +129,14 @@ schema:
     name: latitude
     logicalType: number
     physicalType: double precision
+    description: Latitude (WGS84 decimal degrees) of the matched city in our jurisdictions mart, not of the venue; null when jurisdiction_id is null.
   - id: longitude
     name: longitude
     logicalType: number
     physicalType: double precision
+    description: Longitude (WGS84 decimal degrees) of the matched city in our jurisdictions mart, not of the venue; null when jurisdiction_id is null.
   - id: scraped_at
     name: scraped_at
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: When the CoC Alliance page copy used for this row was scraped (newest scrape batch only).

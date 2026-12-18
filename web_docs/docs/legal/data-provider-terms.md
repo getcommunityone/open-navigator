@@ -8,12 +8,12 @@ sidebar_label: Data Provider Terms
 **Last Updated:** April 28, 2026
 
 :::info[Purpose]
-This document provides the complete terms of service, usage policies, and attribution requirements for all third-party data providers used by Open Navigator. **Users of our Service must comply with all applicable provider terms.**
+This document provides the complete terms of service, usage policies, and attribution requirements for all third-party data providers used by CommunityOne Navigator. **Users of our Service must comply with all applicable provider terms.**
 :::
 
 ## Overview
 
-Open Navigator aggregates data from multiple sources. Each source has its own terms of service, usage policies, and attribution requirements. This document consolidates all provider terms to help you stay compliant.
+CommunityOne Navigator aggregates data from multiple sources. Each source has its own terms of service, usage policies, and attribution requirements. This document consolidates all provider terms to help you stay compliant.
 
 ## U.S. Government Data Sources (Public Domain)
 
@@ -986,16 +986,17 @@ For bulk data access, API integration, or civic tech collaborations:
 **Organization:** Massachusetts Institute of Technology
 **Repository:** [GitHub - MEDSL](https://github.com/MEDSL/official-returns)
 **Website:** [MIT Election Lab](https://electionlab.mit.edu/data)
-**License:** Free for research and commercial use
+**Dataset we use:** [County Presidential Election Returns 2000-2024](https://doi.org/10.7910/DVN/VOQCHQ), Harvard Dataverse
+**License:** [CC0 1.0 Universal Public Domain Dedication](https://creativecommons.org/publicdomain/zero/1.0/) (checked 2026-12-16)
 
 **Usage Rights:**
 - Yes Free to use and redistribute
 - Yes Commercial and non-commercial use allowed
 
-**Attribution (Required):**
+**Attribution:** CC0 doesn't require it, but Harvard Dataverse's Community Norms and good scientific practice expect credit by
+citation. We always give the citation shown on the dataset page:
 ```
-Data source: MIT Election Data and Science Lab
-https://electionlab.mit.edu/data
+MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024", https://doi.org/10.7910/DVN/VOQCHQ, Harvard Dataverse, V20, UNF:6:xvsJJxrfXMIvzAuDYlfvVw== [fileUNF]
 ```
 
 ---
@@ -1028,7 +1029,7 @@ https://openelections.net/
 **API Documentation:** [Ballotpedia API](https://ballotpedia.org/API_documentation)
 **License:** **Paid service - requires commercial license**
 
-**Status:** Warning **NOT USED in Open Navigator**
+**Status:** Warning **NOT USED in CommunityOne Navigator**
 
 - Code in `discovery/ballotpedia_integration.py` is **reference only**
 - Web scraping may violate Ballotpedia terms of service
@@ -1167,7 +1168,7 @@ This document is updated regularly to reflect:
 :::warning[Legal Requirement]
 **Compliance with these terms is mandatory.** Violations may result in:
 - Loss of API access from providers
-- Termination of your use of Open Navigator
+- Termination of your use of CommunityOne Navigator
 - Legal action by data providers
 - Damage to the civic tech ecosystem
 

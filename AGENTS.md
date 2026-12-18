@@ -4,6 +4,54 @@ Rules for every coding agent working in this repository (Claude Code, Codex, Cur
 people too. `CLAUDE.md` imports this file. Read `CLAUDE.md` as well: it holds the architecture, data, UX,
 documentation and commit rules, and they apply to every agent.
 
+## Nonprofit and neutral: information and research only
+
+**CommunityOne is a 501(c)(3) nonprofit. Everything we publish is for information and research only. We take no position
+on legislation, ballot measures, candidates, parties or religion (owner, 2026-12-17, #4310).** This covers the site, the
+API, chat and MCP answers, alerts, newsletters, social posts, docs and AI prompts. The laws behind it, with sources:
+[Nonprofit law and neutrality](web_docs/docs/development/nonprofit-law-and-neutrality.md). When a rule and a task
+conflict, the rule wins: stop and ask the owner.
+
+- **Candidates: never.** Nothing for or against a candidate or party, and nothing that has that effect: no
+  endorsements, ratings, scorecards or "best match". The law bans this outright for a 501(c)(3). Show every candidate in
+  a race the same way, from the record.
+- **Legislation and ballot measures: show the record, never a side.** Say what a measure does, its status and what people
+  said for and against it, with sources. Never say it should pass or fail, and never ask readers to support or oppose it.
+  Contact tools (call, email, attend, comment) use the same neutral words for everyone and never fill in a position.
+- **Religion: every faith, and none, is treated alike.** Use "Places of worship" as the label for the group, not
+  "Churches". Never rank, rate or recommend one, never guess a faith from a name, and never tie a faith to a person
+  (see "Privacy and data ethics").
+- **A listing is not an endorsement.** This holds for nonprofits, places of worship, companies and advocacy groups. A list
+  of groups on one side of an issue says so, and shows the other side's groups the same way, or says we have none on
+  record.
+- **No church or political giving (owner, 2026-12-17, #4310).** No give link, button, total or request for a place of
+  worship or other religious organization, a candidate, a party, a PAC, a ballot measure campaign or an advocacy group
+  that isn't a 501(c)(3). If we can't tell what kind of organization it is, there is no give link. Changing this takes a
+  lawyer's written answer, recorded on the linked page, and then the owner's yes: we have to be 100% sure.
+- **Places of worship: what they do on our topics.** A page may show how a place of worship works on one of our topics (a
+  food pantry, a shelter, words from a public meeting) and link to its events about a topic. It never lists or promotes
+  worship services, religious classes or fundraisers, or an event for a candidate, party or ballot measure. If we can't
+  tell what an event is, leave it out. The same rules apply to every faith.
+- **Giving.** Offer a give link only for an organization matched to its own EIN on the current IRS list. We never hold
+  another organization's money. Places of worship don't have to file a yearly return with the IRS, so a missing one is
+  "not required to file", never a warning. A new way to give, or a new kind of recipient, waits for the owner's yes and a
+  written check of the state fundraising rules.
+- **Plain, measured words in our own voice (owner, 2026-12-17, #4493).** When we say what people or places think, we
+  never use strong, emotional or loaded words: not "hates", "loves", "slams", "fights", "furious", "backlash", "saying
+  no" or "being stopped", and no verdict for a whole place ("America wants…", "America opposes…"). Say what the record
+  shows and how much of it we have read: "In 70 of the 90 meetings we've read, residents who spoke opposed the cameras."
+  Neutral verbs only: spoke for, spoke against, asked for, voted, approved, denied, tabled, discussed. This covers
+  headlines, titles, labels, alerts, newsletters, chat and AI answers, prompts and API docs. A quote keeps the speaker's
+  own words, shown as a quote. Four AI reviewers scored our neutrality 3 of 10 on these words in release v1.0.0-rc.1.
+- **Say it on the page.** New or changed pages about legislation, ballot measures, candidates, places of worship or giving
+  to others show this line where a reader will see it, not only behind the ⓘ: "For information and research only.
+  CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion."
+  (owner, 2026-12-18, #4570: ballot measures and parties added; `NEUTRAL_LINE` in `web_app/src/utils/neutralLine.ts`
+  must match it word for word, and a test checks.)
+- **Not sure? Stop and ask the owner.** An agent doesn't decide that something is legal. The questions that need a lawyer
+  are listed on the linked page.
+- **Blocking in review.** A PR that breaks one of these rules is 🔴 Blocking (`.claude/review-rubric.md`).
+
 ## Issues first: log the work before you start
 
 Every change starts from a GitHub issue, and agents open it themselves. Don't wait to be asked.
@@ -108,6 +156,7 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 - **Branch:** `<type>/<issue>-<slug>`, for example `fix/71-ct-county-map`. The type is a Conventional Commit type
   (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`, `revert`), then the issue number, then
   a lowercase slug of at most 40 characters. Branches a tool names (`dependabot/*`, `renovate/*`) stay as they are.
+  Cursor cloud agents use `cursor/<type>-<issue>-<slug>-c8ad` (same type, issue and slug rules; #4451).
 - **Remove your linked worktree after its PR merges.** Confirm the PR merged and its head matches the worktree's
   HEAD. Check `git worktree list --porcelain` and run `git status --short --untracked-files=all --ignored` there.
   Keep it if anyone is using it, it is locked, it has unsaved edits or unmerged work, anyone needs untracked or
@@ -142,6 +191,13 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
   close yours and say so. Enforcing that the review file exists in CI is #648.
+- **Outside authors: only the owner merges (owner, 2026-12-18, #4510).** Four fork pull requests from people outside the
+  org were merged by the standing rule above (#942, #2590, #3582, #4343). No agent merges, approves or reviews into
+  `approve` a pull request whose author isn't the owner, an org member, a collaborator or a bot, and no agent adds the
+  `external-approved` label. The `Trusted author` check (`.github/workflows/author-trust.yml`) fails on such a PR
+  until the owner adds that label: treat it as blocking, like any required check. Leave the PR for the owner and say
+  so. Outside contributors join through DemocracyLab first (`CONTRIBUTING.md`, #4490). Details:
+  [Outside contributions](web_docs/docs/development/outside-contributions.md).
 - Everything in `CLAUDE.md`, "Branch & PR Workflow" still applies: never push to `main`, never force-push, required
   checks green before merge.
 
@@ -198,6 +254,25 @@ This repo is public. Private operations records and the pages that run on them d
 - **Private records stay out.** Data requests, API access requests, tech grants, keys and balances, and donations go
   in the `agile_navigator` database. They never go in this repo's issues, docs or files, and that includes their
   drafts and images.
+  **Exception (owner, 2026-12-17, #4308):** the README's Sponsors section may list support we have asked for, as waiting
+  or declined. Each line gives only the program, what we asked for and the month. List a request only when there is a
+  record that it was sent.
+
+## Google Drive: new folders under CommunityOne, confidential ones where they are
+
+Every new Drive folder this project makes or writes to goes inside `My Drive/CommunityOne/`, never at the top of My
+Drive, where the owner's personal folders are (owner, 2026-12-17, #622). This covers code, notebooks, `rclone` runs,
+one-off scripts, and folders an agent makes with the Drive connector (give `CommunityOne` as the parent).
+
+- **The confidential folders stay at the top of My Drive (owner, 2026-12-18, #4609).** `open-navigator-backups`,
+  `open-navigator-private`, `open-navigator-screenshots`, the data requests folder, "CommunityOne planning" and
+  `open-navigator`. Never move them into `CommunityOne`, never make a copy of them there, and never share them.
+
+- **Files for the owner** (workbooks, comparisons, exports) go in `CommunityOne/open-navigator/`, and pipeline results in
+  `CommunityOne/open-navigator/crawl/`. Never the Windows Downloads folder. Scratch files stay in a temporary folder.
+- **Never share `CommunityOne` itself.** A folder passes its sharing to everything inside it. Share one file or one
+  subfolder.
+- A test checks every path in the repository (`packages/core-lib/tests/test_drive_paths_under_communityone_622.py`).
 
 ## Privacy and data ethics
 
@@ -227,6 +302,11 @@ conflict, the rule wins: stop and ask the owner.
   grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is
   tied to a living person. The redaction runs in code before a notice is served; see
   [Obituary privacy](web_docs/docs/development/obituary-privacy.md).
+- **Officials' own published biographies (owner, 2026-12-17, #4403).** A biography an official published about
+  themselves on their government's own site may be shown as published, family mentions included: it is their own
+  public statement, not us enriching a private person. A biography that mentions family is flagged
+  (`biography_names_family`) for review, never hidden for that alone. Relatives named there are never linked, tagged,
+  searched or added to from anywhere else.
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
   stance and outcome. They may not infer a person's sensitive traits, motives or identity beyond the record. Speaker
   names stay "First L." in served data.
@@ -268,13 +348,17 @@ conflict, the rule wins: stop and ask the owner.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
-    CivicWeb, eScribe, PrimeGov, BoardDocs, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
+    CivicWeb, eScribe, PrimeGov, BoardDocs, PowerDMS, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
     Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
     robots.txt that disallows every crawler except named search engines (Granicus `Disallow: /` for
     `User-agent: *`) does not stop this read, and we still identify as `open-navigator` rather than as one of
     those search engines. A 403 or 429 still means stop or back off. This exception is only the official
     meeting archive. It does not cover American Sentiment, ProphecyGov, job boards, or any other host whose
     terms forbid competitors' use.
+    - **PowerDMS (owner, 2026-12-17, #538):** only agendas and minutes of public meetings, posted on a government's
+      public library without a login. Never its policies, forms, directories or anything behind a sign-in. Its API terms
+      restrict copying without the content owner's or the law's permission; the owner decided these are plainly public
+      records, and written approval is tracked in #4374. A no from the county or PowerDMS stops the read.
   - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
     its ordinances and resolutions, and its official zoning map. In the US, the text of law can't be copyrighted
     (*Georgia v. Public.Resource.Org*, 2020; *Veeck v. SBCCI*, 2002). Read it politely, from the government's own site
@@ -337,6 +421,37 @@ not seen the plan. Nothing of value was lost, but the same path could have delet
   that needs it removed goes to the owner first.
 - The owner's Claude Code guard hook blocks these commands on this machine. A block is not a puzzle to work around
   (another tool, a script, a wrapper): stop and ask.
+
+## The local docs site stays off until someone needs it
+
+The local docs site (Docusaurus, port 3000) held 6.2 GB of the owner's 23 GB machine on 2026-12-17, and backups and tests
+failed for lack of memory. So (owner, 2026-12-17, #4382):
+
+- **Off by default.** `./start-all.sh` starts the API and the web app. Port 3000 shows a small page with a **Start docs**
+  button, which starts the docs on demand.
+- **Agents don't start it to check their work.** Read the Markdown, or run `npm run build` in `web_docs` once, or let the
+  Documentation Build check in CI do it. If you do need the running site, stop it when you finish.
+
+How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
+
+## Big jobs: do the arithmetic first
+
+On 2026-12-16 an agent started a download that managed about 7 meetings an hour. We list about 498,000. It could never
+have finished, and the owner had to say so (#4198). Before you start, or propose, any job over more than a few hundred
+records (downloads, scrapes, model reads, backfills, rebuilds), free or paid:
+
+- **Measure, then multiply.** Run a few records and time them. Write down how many there are in all, how many an hour,
+  how many days that makes, and what it costs in money and disk. Say whether the count is the whole catalogue or a
+  slice of it, and how big the slice is.
+- **Don't start a job that can't finish.** If it would take more than 3 days, don't start it as it is. Cut the list,
+  find a faster way, or tell the owner the number of days and what you recommend instead.
+- **Cut the list for free first.** Use rules and data we already hold to drop what nobody needs, then the cheapest
+  model that has passed a check, and the slow or paid step last.
+- **Best first.** Run the records in order of worth, never in date or id order, so a job that stops early has done the
+  ones that matter.
+- **Check the speed again after the first hour.** If it is much slower than planned, or the host starts to refuse,
+  stop and say so with the new number of days.
+- **Lead with the sum.** The first thing the owner reads about a big job is the total, the speed and the finish date.
 
 ## GPU and paid compute
 

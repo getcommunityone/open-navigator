@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.legislative_item`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.legislative_item`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -46,6 +46,7 @@ schema:
     name: item_type
     logicalType: string
     physicalType: text
+    description: bill, resolution, ordinance or ballot_measure. A state bill whose OpenStates classification ends in 'resolution' is a resolution; local items keep local_legislation.item_type.
     required: true
     quality:
     - type: library
@@ -63,11 +64,13 @@ schema:
     name: item_subtype
     logicalType: string
     physicalType: text
+    description: 'Finer type, by item_type: bill -> bill, proposed_bill, constitutional_amendment; resolution -> simple, joint, concurrent (state) or resolution (local); ordinance -> ordinance, ordinance_amendment, rezoning; ballot_measure -> legislative_referendum, initiative, popular_referendum, other.'
     required: true
   - id: level
     name: level
     logicalType: string
     physicalType: text
+    description: state (bills and statewide ballot measures) or local (local_legislation).
     required: true
     quality:
     - type: library
@@ -91,22 +94,27 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: 'Full state name, from the state row in jurisdictions (local items: local_legislation.state).'
   - id: identifier
     name: identifier
     logicalType: string
     physicalType: text
+    description: 'The item''s number as its source writes it: the bill identifier (e.g. HB 1), the ballot label, or local_legislation.identifier (e.g. Ordinance 25-01).'
   - id: title
     name: title
     logicalType: string
     physicalType: text
+    description: 'Title from the source: bills.title, ballot_measure_result.measure_title, or local_legislation.title.'
   - id: summary
     name: summary
     logicalType: string
     physicalType: text
+    description: Plain summary; only ballot measures have one (ballot_measure_result.measure_summary), null for bills and local items.
   - id: status
     name: status
     logicalType: string
@@ -138,18 +146,22 @@ schema:
     name: introduced_date
     logicalType: date
     physicalType: date
+    description: Date first seen; only local items have it (earliest meeting it came up), null for bills and ballot measures.
   - id: final_action_date
     name: final_action_date
     logicalType: date
     physicalType: date
+    description: 'Date of the final action: a bill''s latest action date when its status is enacted, vetoed, failed or passed; a ballot measure''s election date once a result is loaded; local_legislation.final_action_date. Null otherwise.'
   - id: effective_date
     name: effective_date
     logicalType: date
     physicalType: date
+    description: Date the item takes effect. No source supplies it yet, so it is always null.
   - id: source
     name: source
     logicalType: string
     physicalType: text
+    description: 'Which detail table the row comes from: bills, ballot_measure_result or local_legislation.'
     required: true
     quality:
     - type: library
@@ -166,10 +178,12 @@ schema:
     name: source_url
     logicalType: string
     physicalType: text
+    description: 'Link to the item at its source: the ballot measure''s source page or local_legislation.source_url; null for bills.'
   - id: bill_uid
     name: bill_uid
     logicalType: string
     physicalType: text
+    description: FK to bills.bill_uid when source = bills; else null.
     relationships:
     - type: foreignKey
       to: bills.odcs.yaml#/schema/bills/properties/bill_uid
@@ -177,6 +191,7 @@ schema:
     name: local_legislation_id
     logicalType: string
     physicalType: text
+    description: FK to local_legislation.local_legislation_id when source = local_legislation; else null.
     relationships:
     - type: foreignKey
       to: local_legislation.odcs.yaml#/schema/local_legislation/properties/local_legislation_id
@@ -184,6 +199,7 @@ schema:
     name: ballot_measure_result_id
     logicalType: string
     physicalType: text
+    description: FK to ballot_measure_result.ballot_measure_result_id when source = ballot_measure_result; else null.
     relationships:
     - type: foreignKey
       to: ballot_measure_result.odcs.yaml#/schema/ballot_measure_result/properties/ballot_measure_result_id

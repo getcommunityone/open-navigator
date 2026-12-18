@@ -51,12 +51,14 @@ def _message(**overrides) -> OutgoingEmail:
     all_token = make_token(7, "all", None, secret=SECRET)
     base = OutgoingEmail(
         to="reader-7@example.test",
-        subject="This week in Testville",
+        subject="Our Town Weekly for Testville",
         text="Decisions made\n- One decision",
-        html="<html><body><h1>This week in Testville</h1></body></html>",
-        reason="You follow Testville on Open Navigator",
+        html="<html><body><h1>Our Town Weekly for Testville</h1></body></html>",
+        reason="You follow Testville on CommunityOne Navigator",
         stop_links=(
-            StopLink("This week in Testville", unsubscribe_page_url(SITE, place)),
+            StopLink(
+                "Our Town Weekly for Testville", unsubscribe_page_url(SITE, place)
+            ),
         ),
         stop_all_url=unsubscribe_page_url(SITE, all_token),
         one_click_url=one_click_url(SITE, all_token),
@@ -78,7 +80,7 @@ def test_the_fake_transport_gets_every_header_and_the_footer():
     assert mime["From"] == "CommunityOne Navigator <support@communityone.com>"
     assert mime["Reply-To"] == "support@communityone.com"
     assert mime["To"] == "reader-7@example.test"
-    assert mime["Subject"] == "This week in Testville"
+    assert mime["Subject"] == "Our Town Weekly for Testville"
     assert (
         mime["List-Unsubscribe"]
         == f"<{SITE}/api/unsubscribe?token={make_token(7, 'all', None, secret=SECRET)}>"
@@ -92,8 +94,8 @@ def test_the_fake_transport_gets_every_header_and_the_footer():
     text, html = _parts(mime)
     for body in (text, html):
         assert POSTAL in body
-        assert "You follow Testville on Open Navigator." in body
-        assert "Stop This week in Testville" in body
+        assert "You follow Testville on CommunityOne Navigator." in body
+        assert "Stop Our Town Weekly for Testville" in body
         assert STOP_ALL_LABEL in body
         assert f"{SITE}/unsubscribe?token=" in body
     # The footer sits inside the HTML body, before </body>.
@@ -116,7 +118,8 @@ def test_reply_to_follows_the_setting():
             {
                 "stop_links": (
                     StopLink(
-                        "This week in Testville", "https://x.example.test/no-token"
+                        "Our Town Weekly for Testville",
+                        "https://x.example.test/no-token",
                     ),
                 )
             },
@@ -176,7 +179,7 @@ def test_console_transport_logs_no_address_and_no_token(caplog):
     message = _message()
     result = send(message, settings=replace(SETTINGS, transport="console"))
     assert result.ok and result.transport == "console"
-    assert "This week in Testville" in caplog.text
+    assert "Our Town Weekly for Testville" in caplog.text
     assert "[recipient]" in caplog.text and "List-Unsubscribe" in caplog.text
     assert "@" not in caplog.text
     token = message.one_click_url.split("token=", 1)[1]
@@ -319,3 +322,34 @@ def test_list_unsubscribe_goes_out_as_a_plain_uri_on_the_wire():
     assert f"List-Unsubscribe: <{message.one_click_url}>" in headers
     assert "List-Unsubscribe-Post: List-Unsubscribe=One-Click" in headers
     assert "=?utf-8?" not in raw.split("\r\n\r\n", 1)[0]
+
+
+def test_port_465_uses_implicit_tls(monkeypatch):
+    """Port 465 opens TLS first and skips STARTTLS (587 is blocked on some networks, #4445)."""
+    calls: list[str] = []
+
+    class FakeSMTPSSL:
+        def __init__(self, host, port, timeout=None, context=None):
+            calls.append(f"connect-ssl {host}:{port}")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            calls.append("quit")
+
+        def login(self, user, password):
+            calls.append(f"login {user}")
+
+        def send_message(self, mime, from_addr, to_addrs):
+            calls.append(f"send {len(to_addrs)}")
+
+    def no_plain_smtp(*a, **k):
+        raise AssertionError("port 465 must not use plain SMTP + STARTTLS")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTPSSL)
+    monkeypatch.setattr(smtplib, "SMTP", no_plain_smtp)
+    transport = SmtpTransport("smtp.example.org", 465, "user", "not-a-real-secret")
+    result = send(_message(), settings=SETTINGS, transport=transport)
+    assert result.ok
+    assert calls == ["connect-ssl smtp.example.org:465", "login user", "send 1", "quit"]

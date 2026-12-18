@@ -33,13 +33,14 @@ out: the owner steps below come first.
 
 1. **One email a week per reader, not one per place.** It holds every place the reader gets, then their topic alerts.
 2. **On by default, said out loud.** Following a place turns its weekly email on. The follow button says so before the
-   click: "Follow · you'll get This week in [place] by email on Mondays". The reader can turn it off on the place page,
+   click: "Follow · you'll get Our Town Weekly for [place] by email on Mondays". The reader can turn it off on the place page,
    in Settings → Following, or from any email.
 3. **Follows made before this ships stay off.** Those readers never saw that line, and AGENTS.md says never email a
    person who hasn't asked. Settings → Following shows them the switch.
-4. **Signed-in readers only.** Sign-in addresses come from Google, Facebook, GitHub or Hugging Face, which have already
-   checked them (`user.is_verified`), so no extra confirmation email is needed. An email-only sign-up without an
-   account needs bot protection and double opt-in. It is a later issue, not this design.
+4. **Signed-in readers, or an email address confirmed by link (#4251).** Sign-in addresses come from Google, Facebook,
+   GitHub or Hugging Face, which have already checked them (`user.is_verified`), so no extra confirmation email is
+   needed. A reader with no account can type only an email address on a town page, its weekly edition or the edition
+   archive (see "Email-only sign-up" below). Nothing is sent until they press the link in one confirmation email.
 5. **Alerts go in the weekly email by default.** A reader who follows a topic gets "Your topics this week" in the Monday
    email. They may switch alerts to daily: one email on any day with a new match, and none on other days.
 6. **An alert is a confirmed agenda item only.** A row of `public.topic_upcoming` whose `match_basis` is `agenda_text`
@@ -51,6 +52,11 @@ out: the owner steps below come first.
    "Our users' data" (collect only what a feature needs; a looked-up address is used, not stored), and a followed place
    already covers the need. `POST /api/alerts/proximity` and the points it already stored are left as they are; nothing
    calls the route, and retiring it (and deleting those rows) is a separate owner call.
+   *Update (owner, 2026-12-16, #4216):* a reader can look up what is within a mile of a home address. The address is used
+   for that one answer and never stored. A neighborhood can be followed by its Census block group only, an area of
+   about 600 to 3,000 people, never by a point. Following shows it on `/near-home`; it sends no email or alert.
+   *Update (owner, 2026-12-17, #4340):* no page asks for a street address any more. The lookup takes the device's location
+   or a ZIP code, and only a location answer offers to follow the neighborhood.
 8. **Nothing new is written.** The email shows the same served fields as the web edition (#3555): the top decision's
    title word for word, up to 3 lines each of Decisions made, Meetings held and Coming up, each linked to its record.
    No AI text, no transcript passages, no speaker names.
@@ -74,8 +80,8 @@ Every message carries, and `send` refuses to build one without:
 
 - `From: CommunityOne Navigator <support@communityone.com>` (`EMAIL_FROM`) and `Reply-To` (`EMAIL_REPLY_TO`, default
   the same address);
-- a footer that says why the reader gets it ("You follow Tuscaloosa on Open Navigator"), the postal address
-  (`EMAIL_POSTAL_ADDRESS`), a link per place or topic to stop it, and "Stop all email from Open Navigator";
+- a footer that says why the reader gets it ("You follow Tuscaloosa on CommunityOne Navigator"), the postal address
+  (`EMAIL_POSTAL_ADDRESS`), a link per place or topic to stop it, and "Stop all email from CommunityOne Navigator";
 - `List-Unsubscribe: <https://…/api/unsubscribe?token=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
   (RFC 8058), which Gmail and Yahoo require of bulk senders. That token stops all email.
 
@@ -93,7 +99,7 @@ A token is an HMAC-SHA256 signature, made with `EMAIL_TOKEN_SECRET`, over the us
 `all`) and the place or topic key. It holds no email address and never expires: CAN-SPAM requires that an unsubscribe
 link work for at least 30 days, and a link that stops working is worse.
 
-- `GET /api/unsubscribe?token=` answers what the token would stop ("Stop This week in Tuscaloosa?") for the page
+- `GET /api/unsubscribe?token=` answers what the token would stop ("Stop Our Town Weekly for Tuscaloosa?") for the page
   `/unsubscribe?token=`, which has one button. Public, no sign-in, `Cache-Control: no-store`.
 - `POST /api/unsubscribe` with the token does it at once. Mail apps' one-click button calls this.
 - Stopping takes effect before the next send and is recorded in `email_unsubscribe_event`.
@@ -106,7 +112,7 @@ One migration, `packages/hosting/scripts/neon/migrations/120_email_and_alerts.sq
 | Table or column | What it holds |
 | --- | --- |
 | `social_follows.notify boolean NOT NULL DEFAULT false` and `notify_changed_at timestamptz` | For a place, it is in the weekly email. For a topic, it alerts. `CHECK (notify = false OR target_type IN ('place','topic'))`. |
-| `user_email_pref` | PK and FK `user_id` (ON DELETE CASCADE); `alert_frequency text NOT NULL DEFAULT 'weekly' CHECK (alert_frequency IN ('weekly','daily'))`; `all_off_at timestamptz` (stop all email); `updated_at`. |
+| `user_email_pref` | PK and FK `user_id` (ON DELETE CASCADE); `alert_frequency text NOT NULL DEFAULT 'weekly' CHECK (alert_frequency IN ('weekly','daily','site'))` (`site` since #4295); `all_off_at timestamptz` (stop all email); `updated_at`. |
 | `email_send` | PK `email_send_id`; FK `user_id` (CASCADE); `kind CHECK (kind IN ('weekly','alert_daily'))`; `period_key date` (the week's Monday, or the day); `status CHECK (status IN ('sent','failed'))`; `provider_message_id text`; `sent_at timestamptz`. `UNIQUE (user_id, kind, period_key)`. |
 | `alert_match` | PK `alert_match_id`; FK `user_id` (CASCADE); `topic_slug text`; `topic_upcoming_id text`; `jurisdiction_id text`; `item_date date`; `matched_at timestamptz`; FK `email_send_id` (nullable, SET NULL). `UNIQUE (user_id, topic_upcoming_id)`. |
 | `email_unsubscribe_event` | PK `email_unsubscribe_event_id`; FK `user_id` (CASCADE); `scope CHECK (scope IN ('place','topic','all'))`; `target_uid text`; `via CHECK (via IN ('link','one_click','settings'))`; `created_at`. |
@@ -127,10 +133,11 @@ All signed-in routes use `require_auth` and send `Cache-Control: no-store`; none
 - `PUT /api/follows/notify` `{target_type, target_uid, on}`: turns one place's weekly email, or one topic's alerts, on
   or off.
 - `GET` and `PUT /api/me/email-prefs` `{alert_frequency, all_off}`.
+- `GET /api/me/alerts` and `POST /api/me/alerts/read` (#4295): the reader's alerts on the website, and marking them read.
 - `GET` and `POST /api/unsubscribe` (public, above).
 
-GA gets `subscribe` with `content_type=weekly_email` or `topic_alert` after the server confirms, and `unsubscribe`
-with the same values. Neither carries an id or an address.
+GA gets `subscribe_town_newsletter` or `set_alert` (`content_type=topic`) after the server confirms, and `unsubscribe` with
+`content_type` = `weekly_email` or `topic_alert`. None carries an id or an address. Names changed in #4121.
 
 ## Jobs
 
@@ -183,13 +190,13 @@ Both run on GitHub Actions (free), never on paid compute.
   doesn't follow that target; turning it off records `email_unsubscribe_event` with `via='settings'` only when it
   changed something. All send `Cache-Control: no-store`; none is on the response cache allowlist. The follow routes now
   need migration 120 on the API database.
-- **Web.** The place follow button reads "Follow · you'll get This week in [place] by email on Mondays" before the
-  click (`FollowTargetButton.tsx`). Once followed, the place page shows the switch "This week in [place] by email on
+- **Web.** The place follow button reads "Follow · you'll get Our Town Weekly for [place] by email on Mondays" before the
+  click (`FollowTargetButton.tsx`). Once followed, the place page shows the switch "Our Town Weekly for [place] by email on
   Mondays: on/off" (`WeeklyEmailSwitch.tsx`), and Settings → Following shows the same switch for every followed place.
   The switch shows only the server's setting; while it is unknown, nothing is shown.
-- **GA.** A new place follow that the server says turned the email on fires `subscribe` twice: `content_type=place`
-  (as before) and `content_type=weekly_email` (no id). The switch fires `subscribe` or `unsubscribe` with
-  `content_type=weekly_email` when the server says it changed.
+- **GA.** A new place follow that the server says turned the email on fires `follow` (`content_type=place`) and
+  `subscribe_town_newsletter` (no id). The switch fires `subscribe_town_newsletter`, or `unsubscribe` with
+  `content_type=weekly_email`, when the server says it changed (#4121).
 - **Job** (`packages/core-lib/src/core_lib/notify/`): `weekly_email.py` (readers, the claim, pacing, the CLI),
   `editions.py` (the place paper's served fields) and `weekly_render.py` (HTML and plain text through
   `core_lib.email`). `--week` takes the Monday of the edition week and defaults to the last full week. Readers need a
@@ -234,8 +241,8 @@ Both run on GitHub Actions (free), never on paid compute.
   `email_subscription_daily_count` already counts `topic_alert` (topic follows with alerts on), with no identities.
 - **A topic follow turns its alerts on.** `POST /api/follows` for a topic stores `notify = true` and answers
   `topic_alerts`, read back from the row, as places do with `weekly_email`. A topic followed before this shipped stays
-  off. The button says so before the click: "Follow · you'll get an email when [topic] is on an agenda in a place you
-  follow". Once followed, the switch "Alerts for [topic] by email: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
+  off. The button says so before the click: "Follow · you'll get an alert when an agenda in a place you follow lists
+  [topic]" (#4566). Once followed, the switch "Alerts for [topic]: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
   the reader follows no place, "Follow a place to get alerts for this topic" links to the places list. The button sits
   in the Overview of every story page (`TopicStory.tsx`, `DataStory.tsx`), without a count.
 - **API.** One topic's alerts go on or off with `PUT /api/follows/notify` (built in #3577). The issue's
@@ -247,14 +254,13 @@ Both run on GitHub Actions (free), never on paid compute.
   setting as it was. Sign-in required, `Cache-Control: no-store`, never on the response cache allowlist. The web client
   sends the token to `/me` (`AUTH_PATH_PREFIXES`).
 - **Settings → Following** shows the email settings above the tabs (topic alerts "In my Monday email" or "In a separate
-  email on days with something new", and "Email from Open Navigator: on/off"), and a Topics tab with each followed
+  email on days with something new", and "Email from CommunityOne Navigator: on/off"), and a Topics tab with each followed
   topic's alerts switch.
 - **No place alerts.** The issue also named place alerts ("a new meeting record of the place"). This design gives a
   followed place its weekly email instead (Decisions 1 and 2), so there is no separate place alert and no GA
   `place_alert`.
-- **GA.** A new topic follow that the server says turned alerts on fires `subscribe` twice: `content_type=topic` (as
-  before) and `content_type=topic_alert` (no id). The topic switch fires `subscribe` or `unsubscribe` with
-  `topic_alert` when the server says it changed. Stopping all email in Settings fires `unsubscribe` with `all_email`.
+- **GA.** A new topic follow that the server says turned alerts on fires `follow` (`content_type=topic`) and
+  `set_alert` (`content_type=topic`, no id). The topic switch fires `set_alert`, or `unsubscribe` with `topic_alert`, when the server says it changed. Stopping all email in Settings fires `unsubscribe` with `all_email`.
 - **"Your topics this week"** in the Monday email (`alert_render.py`, `weekly_render.py`). For readers who keep alerts
   weekly: their matches no email has carried yet, still dated today or later, grouped by topic, up to 5 lines a topic
   soonest first, then "And N more on [topic]" linked to its story page. Only the listed lines are marked as sent; the
@@ -290,6 +296,29 @@ Both run on GitHub Actions (free), never on paid compute.
 - **Owner steps added by this build:** none beyond the ones above for the weekly email. Approve the daily schedule
   for `topic-alerts.yml` when the Monday one is approved.
 
+## Alerts on the website (#4295)
+
+A signed-in reader sees their topic alerts on the site, whatever they chose about email. The owner asked for alerts "just on
+the alerts in website" and "some sort of toast thing" (2026-12-16).
+
+- **What shows.** The same confirmed items as the emails, with the same rules (`core_lib.notify.site_alerts` calls
+  `topic_alerts.match`). One difference: a reader who stopped all email, or whose address isn't verified, still sees their
+  alerts here, because nothing is sent to anyone.
+- **No waiting for a job.** `GET /api/me/alerts` records the reader's new matches in `alert_match`, then lists every one
+  still to come, soonest first, with how many are new. Today is Hawaii's date, so tonight's meeting never drops off early.
+- **Read.** `alert_match.read_at` (migration 133) is set by `POST /api/me/alerts/read`, which the page calls when it shows
+  them. An item already emailed still counts as new on the site until the page is opened.
+- **`site` as a frequency.** "Only on this website, no email" in Settings → Following. The weekly and daily jobs pick
+  readers by their own frequency, so they skip `site`. A place's weekly email is a separate switch and keeps coming. The
+  view `email_subscription_daily_count` leaves these topic alerts out.
+- **On the page.** The header's bell (`AlertBell.tsx`) links to `/alerts` and shows how many are new. One message a visit
+  says so at the bottom of the screen. It leaves after ten seconds, or stays while the reader is on it, and never shows on a
+  story or on `/alerts`. Each alert has its agenda or notice, Add to calendar and Send to someone (`MeetingActions`).
+- **If the API can't answer** (migration 133 not applied, or the database is down) it says 503, the bell stays away, and
+  `/alerts` offers Try again. **Apply migration 133 before deploying this**, or no reader has alerts on the site.
+- **An email's stop link** for a topic turns that topic's alerts off everywhere, the website included.
+- **Not yet:** alerts on people, elections and single meetings (#2896).
+
 ## Texts (#3783, in progress)
 
 Readers will be able to get a text when something they follow is coming up. The owner chose Twilio, starting after the
@@ -320,7 +349,8 @@ January 1, 2027 launch ([Text and email providers](text-and-email-providers-deci
   `confirm_code_sent_at`, `confirm_attempts`); confirming clears them. Both tables are runtime-owned (never mirrored
   to Neon) and `public_reader` can't read them.
 - **Phone routes** (`api/routes/phone.py`, signed in, `Cache-Control: no-store`):
-  - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits}` (the last two digits only).
+  - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits, can_text}` (the last two digits only).
+    `can_text` is true only when `TEXT_TRANSPORT=twilio`, so Settings offers texts only where a code can arrive.
   - `PUT /api/me/phone` `{phone, consent_version}` stores the number unconfirmed and texts a 6-digit code (202). US
     numbers only, typed any common way (`core_lib.sms.normalize_us_phone`); anything else is 422. The same number,
     already confirmed, is 200 and texts nothing. A new code at most once a minute and 5 times a UTC day per account, whatever the number, so one account can't text many strangers (429 with `Retry-After`; counted in `codes_sent_on`, `codes_sent_count`). A number
@@ -359,7 +389,7 @@ show the state without sending the number back.
   - **What:** one confirmed item per text, by the email alerts' rule (`match_basis` `agenda_text` or
     `official_notice`, a topic followed with alerts on, in a followed place, dated today or later where the item is):
     the soonest match no text has carried. The text is the topic, the item's own title, the government, the date (and
-    time), the item's link, how many more are waiting, and "Reply STOP to end", for example `Open Navigator, Data
+    time), the item's link, how many more are waiting, and "Reply STOP to end", for example `CommunityOne Navigator, Data
     centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. https://… +1 more. Reply STOP to end`. Every word is
     copied from the `topic_upcoming` row or the topic's name. It aims at one SMS segment: curly quotes and accents are
     made plain so one character can't force a 70-character segment, then the time is dropped, then the title is
@@ -385,6 +415,29 @@ show the state without sending the number back.
     `tests/db/test_text_alerts_db_3783.py` (the job on Postgres with the fake transport: confirmed readers only, one a
     day, quiet hours, an unknown zone, the monthly limit and the left-out count, an unset limit, a failed text, a dry
     run that sends and writes nothing, no number or body in the logs).
+
+- **Settings → Following switch** (`web_app/src/components/settings/TextAlertsPanel.tsx`, `web_app/src/lib/phone.ts`),
+  below the Email panel:
+  - Off by default. Turning it on shows what the reader will get (one confirmed item a text, with its link, at most
+    one a day, 9:00 to 20:00 where the place is) and how to stop (reply STOP or turn it off; either deletes the number
+    at once; HELP for help), then asks for a US mobile number. The consent wording (version `TEXT_CONSENT_VERSION`,
+    `2026-12-17`, sent as `consent_version`) sits right above the "Agree and text me a code" button, with links to the
+    Terms of Service and Privacy Policy (#4290).
+  - Then the 6-digit code, naming only the number's last two digits, with "Send a new code" and "Remove this number".
+    No alert goes out until it is confirmed. Once confirmed, the switch is on and says which number ending texts go
+    to; turning it off calls `DELETE /api/me/phone`.
+  - The server's errors are said in plain words (wrong code with tries left, expired code, too many codes, a number
+    on another account, a failed send). The typed number is cleared once sent; nothing logs or tracks it or the code.
+  - Hidden while `GET /api/me/phone` loads or fails, and while `can_text` is false for a reader with no number.
+  - Tests: `web_app/src/components/settings/TextAlertsPanel.test.tsx`.
+- **Public page** `/text-alerts` (`web_app/src/pages/TextAlerts.tsx`, #4290): what the texts are, the four sign-up steps,
+  the consent wording and how to stop, readable without an account because the phone carriers review it. Each step is the
+  Settings view (`TextAlertsView`) drawn inert, so it can't send anything. The wording submitted to the carriers is in
+  [Text alerts carrier registration](text-alerts-carrier-registration.md).
+
+Decision (cloud worker 4, 2026-12-16): the Settings switch stays hidden until the API can really text
+(`TEXT_TRANSPORT=twilio`, the owner's Twilio step), so no reader is asked to wait for a code the console transport only
+logs. A reader who already has a number still sees it and can remove it.
 
 Decisions (2026-12-16, the job):
 
@@ -415,9 +468,61 @@ Not built yet: the Settings → Following switch.
 - No address in logs (`caplog` holds no `@`).
 - Account deletion removes every row above.
 
+## Email-only sign-up (#4251)
+
+How it works, in plain words. A reader who is not signed in types an email address on a town page and taps once. We
+store a pending row in `public.newsletter_signup` (migration 130) and send one email, "Confirm Our Town Weekly ·
+Tuscaloosa", with one link: `<site>/newsletter/confirm?token=...`. The token is random; only its SHA-256 is stored.
+Opening the link shows a page with a button. The page's button sends `POST /api/newsletter/confirm`; a GET (a mail
+scanner following the link) changes nothing. Pressing it finds the account with that address (any letter case) or makes
+one (verified, active, no sign-in provider, so a later Google or other sign-in with the same address joins the same
+account), turns on that one place's weekly email and deletes the pending row. It signs nobody in and shows no account
+data. A deactivated account is never turned back on (the link answers 410).
+
+- `GET /api/newsletter/status` answers `{available}`. True only when the transport is not `console` and
+  `EMAIL_TOKEN_SECRET`, `PUBLIC_SITE_URL`, `EMAIL_FROM` and `EMAIL_POSTAL_ADDRESS` are all set. When false the page keeps
+  the follow button and shows no form.
+- `POST /api/newsletter/subscribe` `{email, jurisdiction_id, consent_version, website}` always answers 202
+  `{"status":"check_email"}`: the same for a new address, one with an account, one already subscribed, one pending, and
+  a filled honeypot (`website`, which sends and stores nothing). 422 means malformed input, 404 a place we don't serve,
+  503 that real email can't be sent, 429 (with `Retry-After`) a limit. The mail goes after the response. An address
+  already subscribed to that place gets no mail; a pending one gets a new link at most 3 times in all, at least 10
+  minutes apart (each new link replaces the old one).
+- Limits, per API process: 10 an hour per IP (burst 5), 6 an hour per address (burst 6), 300 an hour overall (burst 300).
+  Every well-formed request counts, whatever it would have done, so a 429 never tells anyone whether an address has an
+  account.
+- Pending rows are deleted 7 days after their last confirmation email, on each subscribe call, and a link older than that
+  answers 410.
+- If the reader had earlier chosen "stop all email", confirming clears that, but their other places and topics are turned
+  off in the same step (an unsubscribe record is kept for each), so only the confirmed place mails again.
+- The confirmation email is a separate message type, `core_lib.email.ConfirmationEmail`. It has the same sender,
+  Reply-To and postal address checks, no stop links (there is no account yet) and the footer "If you didn't ask for this,
+  ignore this email and nothing more will come." `OutgoingEmail` and its checks are unchanged. Every weekly email after
+  that carries the usual stop links.
+- No address, token, or place with an address is logged or put in a span; spans carry an outcome word only. Account deletion
+  removes the address's pending row. The weekly job needs no change: a confirmed sign-up is an ordinary `social_follows`
+  row with `notify` on, which `READERS_SQL` already reads (test: `tests/test_newsletter_routes_4251.py`).
+
+Where the box shows (`web_app/src/components/NewsletterSignup.tsx`): at the end of a town's Front Page, Meetings and Show me
+my money pages (the "Get Our Town Weekly" button at the top of every town page opens it), on each weekly edition and its
+archive, and on the "What you can do" screen of a data story when the reader has picked a town. A signed-in reader gets the
+one-press follow there instead. A browser that has confirmed a place isn't asked about it again; it keeps the place id only.
+
+Roll back. Switch it off without touching data: set `NEWSLETTER_EMAIL_SIGNUP=off` on the API. The status route then answers
+`available: false`, the pages show the follow button as before, and subscribe answers 503. Never unset `EMAIL_TOKEN_SECRET`
+to do this: the stop links in emails already sent need it. To remove the
+table, drop `public.newsletter_signup` (pending sign-ups are lost; those readers sign up again). Confirmed
+subscriptions are `social_follows` rows and stay; a reader turns one off from any email or from Settings.
+
+What the owner must set on production. Apply migration 130 (the owner's call, never an agent). Set `EMAIL_TRANSPORT=smtp`
+with its `SMTP_*` values, `EMAIL_TOKEN_SECRET` (32 or more characters), `PUBLIC_SITE_URL`, `EMAIL_FROM` and
+`EMAIL_POSTAL_ADDRESS` (see "Owner steps before the first real email"). Until all are set the form never shows. The limits
+live in memory in each API process, so with several processes each keeps its own count.
+
+
 ## Not in this design
 
-- Email-only sign-up without an account.
+- Email-only sign-up with no confirmation step (it always needs the link, Decision 4).
 - Partner embeds and API keys (project 3).
 - AI-written top stories.
 - Bounce and complaint handling beyond Azure's own suppression list.

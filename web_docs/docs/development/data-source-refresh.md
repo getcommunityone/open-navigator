@@ -5,7 +5,7 @@ description: Re-download and reload a public data source from the batch-jobs pag
 
 # Data source refresh
 
-**Issue:** #1623 · **Status:** design approved 2026-12-02
+**Issues:** #1623 (refresh), #4089 (every source listed with its load dates) · **Status:** design approved 2026-12-02
 
 ## Why
 
@@ -26,7 +26,8 @@ Rejected: adding refresh steps to the YouTube pipeline (mixes unrelated jobs); a
 
 ### 1. Registry — `packages/ingestion/src/ingestion/sources/registry.yaml`
 
-One entry per source. The registry is the only thing to edit to add a source.
+One entry per source. The registry is the only thing to edit to add a source. A source with no `load_cmd` is listed with
+its row counts and load dates but can't be previewed or launched (#4089).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -34,10 +35,11 @@ One entry per source. The registry is the only thing to edit to add a source.
 | `label` | string | shown on the page |
 | `bronze_tables` | list of string | tables the load fills; their row counts are shown |
 | `download_cmd` | list of string | argv run first (python `-m` module form), or empty when the load fetches itself |
-| `load_cmd` | list of string | argv run after a successful download |
+| `load_cmd` | list of string | argv run after a successful download; leave it out for a source that is only listed |
 | `cost_class` | `free` \| `needs_vpn` \| `needs_key` \| `billed` | `billed` is never launchable from the page |
 | `expected_gb` | number | disk the refresh may write; checked against free space |
 | `docs_url` | string | where the source comes from |
+| `loaded_column` | string | optional: the column that says when the table was loaded, or `none` (see [Load dates](#load-dates)) |
 
 Initial entries:
 
@@ -59,16 +61,36 @@ automated downloader today (the legacy `scripts/` code only prints download inst
 
 ### 3. API — `api/routes/batch_job_sources.py`
 
-- `GET /api/batch-jobs/sources` returns each source with `rows` (live `count(*)` per bronze table, `null` when the table
-  is missing), `last_refresh_at`, `running`, and `blocked_reason`; plus `disk_free_gb` and `launch_enabled`.
+- `GET /api/batch-jobs/sources` returns each source with `rows` (row count per bronze table, `null` when the table is
+  missing), `loaded` (newest load date per bronze table, `YYYY-MM-DD` or `null`), `refreshable`, `last_refresh_at` (the
+  last run started from this page), `running`, and `blocked_reason`; plus `disk_free_gb`, `launch_enabled` and `pending`
+  (true while changed tables are being read again).
 - `POST /api/batch-jobs/sources/{key}/refresh?dry_run=true|false` returns the exact commands. With `dry_run=false` it
   starts a background job (status JSON + log under `data/cache/batch_jobs/sources/`), admin only.
 
 ### 4. Page — "Data sources" panel on `/admin/batch-jobs`
 
-One row per source: label, cost label, rows per table (or "—" when missing), last refreshed, **Preview** (dry run, shows
+One row per source: label, cost label, rows per table (or "—" when missing), last refreshed (the load date of each
+table, on the same line as its count), **Preview** (dry run, shows
 the commands) and **Refresh**. Refresh is disabled with the server's `blocked_reason` shown. Counts come only from the
-API; nothing is estimated.
+API; nothing is estimated. A source that is only listed has no cost label and no buttons.
+
+### Load dates
+
+"Last refreshed" is the newest load date in the table itself, so it is right however the load was started (this page, a
+command line or a nightly job).
+
+- **Which column:** the first of `LOADED_COLUMNS` (`registry.py`) the table has: `loaded_at`, `ingestion_date`,
+  `ingested_at`, `synced_at`, `fetched_at`, `last_seen_at`, `scraped_at`. `loaded_column` names another one. Dates that belong to
+  the record, such as `published_at` or `source_updated_at`, are never used: they don't say when we loaded it.
+- **"Not recorded"** means the table has no such column, or no date in it. "—" means we have no values for the table: it
+  is missing, or hasn't been read yet. `loaded_column: none` is for a source
+  whose tables don't date it. `openstates_monthly` restores a database, so the bills' load date isn't its own.
+- **Saved results:** a count and a date need a full read, and the largest table has 40 million rows. Each result is saved
+  in `data/cache/batch_jobs/source_table_stats.json` with the table's write counters. A table is read again only when
+  those change, and not for a while after its last read (a minute, or 100 times as long as the read took). So a table
+  that is being loaded can show a count a few minutes old. Reads run in the background; the page shows the
+  saved values and asks again every 15 seconds until they are done. The code is `api/batch_jobs/source_table_stats.py`.
 
 ## Safety rules (enforced on the server, not the page)
 
@@ -110,8 +132,11 @@ A source is one entry in `packages/ingestion/src/ingestion/sources/registry.yaml
    - `cost_class`: see below.
    - `expected_gb`: the disk the refresh may write. It is checked against free space before launch.
    - `docs_url`: where the data comes from.
+   - `loaded_column`: only when the load date isn't in one of the usual columns (see [Load dates](#load-dates)).
+
+   To list a source without a refresh button, give only `key`, `label` and `bronze_tables`.
 2. Pick the `cost_class` honestly:
-   - `free`: public files with no key, no VPN and no per-run charge (all three current sources).
+   - `free`: public files with no key, no VPN and no per-run charge (all of the launchable sources today).
    - `needs_vpn`: the download only works through a VPN.
    - `needs_key`: the download needs a secret or API key.
    - `billed`: the run costs money per use. A `billed` source can never be launched from the page.

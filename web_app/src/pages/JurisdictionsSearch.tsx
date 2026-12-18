@@ -10,11 +10,22 @@ import {
   MapPinIcon,
   ArrowLeftIcon
 } from '@heroicons/react/24/outline'
+import { townPath } from '../utils/townPaths'
 import JurisdictionDiscovery from '../components/JurisdictionDiscovery'
 import PlaceClusterMap from '../components/PlaceClusterMap'
 import StateSelect from '../components/StateSelect'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { PLAIN_NAMES } from '../utils/plainNames'
+import {
+  MIN_POPULATIONS,
+  NO_PLACES_FILTERS,
+  hasPlacesFilter,
+  pageWindow,
+  readPlacesFilters,
+  writePlacesFilters,
+  type PlacesFilters,
+} from '../lib/placesFilters'
 
 /** A single state group of real indexed places for the browse list. */
 interface PlaceGroup {
@@ -72,6 +83,9 @@ interface SearchResponse {
   filters: {
     state?: string
     jurisdiction_levels?: string[]
+    /** #2927: the county a district list is narrowed to, and its name from the matched districts. */
+    district_county?: string | null
+    district_county_name?: string | null
   }
 }
 
@@ -92,102 +106,63 @@ const JURISDICTION_LEVELS = [
   { id: 'village', label: 'Villages', icon: '🏡' },
 ] as const
 
+/** Says what a minimum population leaves out (#4145): `jurisdictions.population` is empty for every town. */
+const NO_POPULATION_NOTE = 'Towns and special districts have no population on record, so a minimum leaves them out.'
+
 export default function JurisdictionsSearch() {
   const [searchParams, setSearchParams] = useSearchParams()
-  useDocumentTitle('Places')
+  useDocumentTitle(PLAIN_NAMES.allPlaces)
   const navigate = useNavigate()
 
   // "Find a state" filter for the browse chip list (client-side only).
   const [stateFilter, setStateFilter] = useState('')
   const browseRef = useRef<HTMLDivElement>(null)
 
-  // Initialize state from URL params
-  const [query, setQuery] = useState(() => searchParams.get('q') || '')
-  const [activeQuery, setActiveQuery] = useState(() => searchParams.get('q') || '')
-  const [selectedLevels, setSelectedLevels] = useState<string[]>(() => {
-    const levelsParam = searchParams.get('levels')
-    if (levelsParam) {
-      return levelsParam.split(',').filter(l => 
-        JURISDICTION_LEVELS.some(jl => jl.id === l)
-      )
-    }
-    return []
-  })
-  const [selectedState, setSelectedState] = useState(() => searchParams.get('state') || '')
-  // `selectedCity` is the APPLIED city (drives the query/URL/chip); `cityDraft`
-  // is the textbox value, committed on Enter / Apply so we don't fire a search
-  // per keystroke.
-  const [selectedCity, setSelectedCity] = useState(() => searchParams.get('city') || '')
-  const [cityDraft, setCityDraft] = useState(() => searchParams.get('city') || '')
-  const [selectedCounty, setSelectedCounty] = useState(() => searchParams.get('county') || '')
-  const [selectedGeoid, setSelectedGeoid] = useState(() => searchParams.get('geoid') || '')
-  // #2873: Census special-district function code (e.g. '24' fire), only with the Special Districts level.
-  const [selectedFunction, setSelectedFunction] = useState(() => searchParams.get('function') || '')
-  const [currentPage, setCurrentPage] = useState(() => parseInt(searchParams.get('page') || '1'))
+  // #4145: the URL holds every filter (lib/placesFilters), so a change can't be undone by a copy of the old value.
+  const filters = readPlacesFilters(searchParams)
+  const {
+    q: activeQuery,
+    levels: selectedLevels,
+    state: selectedState,
+    city: selectedCity,
+    geoid: selectedGeoid,
+    districtFunction: selectedFunction,
+    districtCounty: selectedDistrictCounty,
+    minPopulation,
+    hasWebsite,
+    page: currentPage,
+  } = filters
+  /** Change filters: writes the URL and goes back to page 1. */
+  const applyFilters = (patch: Partial<PlacesFilters>) =>
+    setSearchParams(writePlacesFilters({ ...filters, page: 1, ...patch }))
+
+  // The text boxes' drafts: the search text is applied on Search, the city on Enter or Apply, so typing runs no search.
+  const [query, setQuery] = useState(activeQuery)
+  const [cityDraft, setCityDraft] = useState(selectedCity)
+  useEffect(() => setQuery(activeQuery), [activeQuery])
+  useEffect(() => setCityDraft(selectedCity), [selectedCity])
   const [showFilters, setShowFilters] = useState(false)
-  const [hasWebsite, setHasWebsite] = useState(false)
-  const [hasYouTube, setHasYouTube] = useState(false)
-  const [hasMeetingPlatform, setHasMeetingPlatform] = useState(false)
-  
+
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  // Initialize from URL parameters on mount
-  useEffect(() => {
-    const queryParam = searchParams.get('q')
-    const stateParam = searchParams.get('state')
-    const cityParam = searchParams.get('city')
-    const countyParam = searchParams.get('county')
-    const geoidParam = searchParams.get('geoid')
-    const levelsParam = searchParams.get('levels')
-    const pageParam = searchParams.get('page')
-    
-    if (queryParam) {
-      setQuery(queryParam)
-      setActiveQuery(queryParam)
-    }
-    if (stateParam) {
-      setSelectedState(stateParam)
-    }
-    if (cityParam) {
-      setSelectedCity(cityParam)
-      setCityDraft(cityParam)
-    }
-    if (countyParam) {
-      setSelectedCounty(countyParam)
-    }
-    if (geoidParam) {
-      setSelectedGeoid(geoidParam)
-    }
-    setSelectedFunction(searchParams.get('function') || '')
-    if (levelsParam) {
-      const levels = levelsParam.split(',').filter(l => 
-        JURISDICTION_LEVELS.some(jl => jl.id === l)
-      )
-      if (levels.length > 0) {
-        setSelectedLevels(levels)
-      }
-    }
-    if (pageParam) {
-      setCurrentPage(parseInt(pageParam))
-    }
-  }, [searchParams])
+  const anyFilter = hasPlacesFilter(filters)
 
   // Main search results
   const { data: searchResults, isLoading: isSearching, error } = useQuery<SearchResponse>({
-    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedCounty, selectedGeoid, selectedFunction, currentPage],
+    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedGeoid, selectedFunction, selectedDistrictCounty, minPopulation, hasWebsite, currentPage],
     queryFn: async () => {
       // Allow searching with query OR with filters (browse mode)
-      if (!activeQuery && !selectedState && !selectedCity && !selectedCounty && !selectedGeoid && !selectedLevels.length) {
+      if (!activeQuery && !anyFilter) {
         return null
       }
       
-      const params: any = {
+      const params: Record<string, string | number | boolean> = {
         types: 'jurisdictions',
         limit: 20,
         page: currentPage
       }
       
-      // Query is optional - can browse by state/level/city/county/geoid
+      // Query is optional - can browse by state/level/city/geoid
       if (activeQuery) {
         params.q = activeQuery
       }
@@ -203,11 +178,7 @@ export default function JurisdictionsSearch() {
       if (selectedGeoid) {
         params.geoid = selectedGeoid
       }
-      
-      if (selectedCounty) {
-        params.county = selectedCounty
-      }
-      
+
       if (selectedLevels.length > 0) {
         params.jurisdiction_levels = selectedLevels.join(',')
       }
@@ -215,17 +186,23 @@ export default function JurisdictionsSearch() {
       if (selectedFunction && selectedLevels.includes('special_district')) {
         params.district_function = selectedFunction
       }
-      
+
+      if (selectedDistrictCounty && selectedLevels.includes('special_district')) {
+        params.district_county = selectedDistrictCounty
+      }
+
+      if (minPopulation) params.min_population = minPopulation
+      if (hasWebsite) params.has_website = true
+
       const response = await api.get('/search/', { params })
       return response.data
     },
     // Enable if we have query OR filters (browse mode)
-    enabled: (activeQuery && activeQuery.length >= 2) || selectedState !== '' || selectedCity !== '' || selectedCounty !== '' || selectedGeoid !== '' || selectedLevels.length > 0
+    enabled: activeQuery.length >= 2 || anyFilter
   })
 
   // BROWSE MODE: shown only when there is no active query and no active filters.
-  const isBrowseMode =
-    !activeQuery && !selectedState && !selectedCity && !selectedCounty && !selectedGeoid && selectedLevels.length === 0
+  const isBrowseMode = !activeQuery && !anyFilter
 
   const { data: browseData, isLoading: isBrowseLoading } = useQuery<SearchResponse>({
     queryKey: ['jurisdictions-browse-places'],
@@ -276,87 +253,24 @@ export default function JurisdictionsSearch() {
 
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault()
-    // Allow search with query OR just filters (browse mode)
-    if (query.trim().length >= 2 || selectedState || selectedCity || selectedCounty || selectedGeoid || selectedLevels.length > 0) {
-      setActiveQuery(query)
-      setCurrentPage(1) // Reset to first page on new search
-      
-      // Update URL
-      const params: any = {}
-      if (query.trim()) params.q = query
-      if (selectedState) params.state = selectedState
-      if (selectedCity) params.city = selectedCity
-      if (selectedCounty) params.county = selectedCounty
-      if (selectedGeoid) params.geoid = selectedGeoid
-      if (selectedLevels.length > 0) {
-        params.levels = selectedLevels.join(',')
-      }
-      if (selectedFunction) params.function = selectedFunction
-      setSearchParams(params)
-    }
+    if (query.trim().length >= 2 || anyFilter) applyFilters({ q: query })
   }
 
   const handlePageChange = (newPage: number) => {
-    setCurrentPage(newPage)
-    
-    // Update URL — keep every active filter, not just state/levels.
-    const params: any = {}
-    if (activeQuery) params.q = activeQuery
-    if (selectedState) params.state = selectedState
-    if (selectedCity) params.city = selectedCity
-    if (selectedCounty) params.county = selectedCounty
-    if (selectedGeoid) params.geoid = selectedGeoid
-    if (selectedLevels.length > 0) {
-      params.levels = selectedLevels.join(',')
-    }
-    if (selectedFunction) params.function = selectedFunction
-    if (newPage > 1) params.page = newPage.toString()
-    setSearchParams(params)
-
+    applyFilters({ page: newPage })
     // Scroll to top
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const toggleLevel = (level: string) => {
-    const newLevels = selectedLevels.includes(level)
-      ? selectedLevels.filter(l => l !== level)
-      : [...selectedLevels, level]
-    
-    setSelectedLevels(newLevels)
-    setCurrentPage(1)
-    const keepFunction = newLevels.includes('special_district') ? selectedFunction : ''
-    if (!keepFunction) setSelectedFunction('')
-
-    // Update URL with all current filters (preserve city/county too).
-    const params: any = {}
-    if (activeQuery) params.q = activeQuery
-    if (selectedState) params.state = selectedState
-    if (selectedCity) params.city = selectedCity
-    if (selectedCounty) params.county = selectedCounty
-    if (selectedGeoid) params.geoid = selectedGeoid
-    if (newLevels.length > 0) {
-      params.levels = newLevels.join(',')
-    }
-    if (keepFunction) params.function = keepFunction
-    setSearchParams(params)
-  }
-
-  // #2873: pick a special-district function; '' clears it.
-  const chooseFunction = (code: string) => {
-    setSelectedFunction(code)
-    setCurrentPage(1)
-    const params: any = {}
-    if (activeQuery) params.q = activeQuery
-    if (selectedState) params.state = selectedState
-    if (selectedCity) params.city = selectedCity
-    if (selectedCounty) params.county = selectedCounty
-    if (selectedLevels.length > 0) params.levels = selectedLevels.join(',')
-    if (code) params.function = code
-    setSearchParams(params)
-  }
+  const toggleLevel = (level: string) =>
+    applyFilters({
+      levels: selectedLevels.includes(level) ? selectedLevels.filter((l) => l !== level) : [...selectedLevels, level],
+    })
 
   const districtsSelected = selectedLevels.includes('special_district')
-  const districtsOnly = districtsSelected && selectedLevels.length === 1
+  // The API returns districts only under a county filter (#2927), so the headline names districts then too.
+  const districtCountyActive = districtsSelected && !!selectedDistrictCounty
+  const districtsOnly = districtsSelected && (selectedLevels.length === 1 || districtCountyActive)
   // Real function list with district counts (public.special_districts), for the picker and the scope label.
   const { data: functionData } = useQuery<{ functions: DistrictFunction[] }>({
     queryKey: ['special-district-functions', selectedState],
@@ -374,13 +288,22 @@ export default function JurisdictionsSearch() {
   const districtNoun = selectedFunction
     ? `${(selectedFunctionName || 'special').toLowerCase()} districts`
     : 'special districts'
+  // The function counts are statewide, so a one-county list shows no total.
+  const districtCountyName = districtCountyActive
+    ? (searchResults?.filters?.district_county_name ?? null)
+    : null
   const districtCount =
-    !activeQuery && !selectedCity && functionData
+    !activeQuery && !selectedCity && !districtCountyActive && !hasWebsite && !minPopulation && functionData
       ? functionData.functions
           .filter((f) => !selectedFunction || f.code === selectedFunction)
           .reduce((n, f) => n + f.districts, 0)
       : null
-  const districtPlace = selectedState ? ` in ${STATE_CODE_TO_NAME[selectedState] ?? selectedState}` : ''
+  const stateName = selectedState ? (STATE_CODE_TO_NAME[selectedState] ?? selectedState) : ''
+  const districtPlace = districtCountyActive
+    ? ` in ${districtCountyName ?? 'the chosen county'}${stateName ? `, ${stateName}` : ''}`
+    : stateName
+      ? ` in ${stateName}`
+      : ''
   const districtHeadline =
     districtCount !== null
       ? `${districtCount.toLocaleString()} ${districtNoun}${districtPlace}`
@@ -403,13 +326,12 @@ export default function JurisdictionsSearch() {
   const activeFilterCount = [
     selectedState,
     selectedCity,
-    selectedCounty,
     selectedGeoid,
     selectedLevels.length > 0 ? 'levels' : null,
     selectedFunction && districtsSelected ? 'function' : null,
+    districtCountyActive ? 'district_county' : null,
+    minPopulation ? 'min_population' : null,
     hasWebsite ? 'website' : null,
-    hasYouTube ? 'youtube' : null,
-    hasMeetingPlatform ? 'platform' : null,
   ].filter(Boolean).length
 
   return (
@@ -430,7 +352,7 @@ export default function JurisdictionsSearch() {
 
         {/* Header card — title + search, matching Browse Topics/Causes style. */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Places</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{PLAIN_NAMES.allPlaces}</h1>
 
           {/* Search Bar + single Filters button on one row (matches the main
               Search page). All filter controls — levels, state, and the advanced
@@ -452,7 +374,7 @@ export default function JurisdictionsSearch() {
                     type="button"
                     onClick={() => {
                       setQuery('')
-                      setActiveQuery('')
+                      applyFilters({ q: '' })
                       searchInputRef.current?.focus()
                     }}
                     className="absolute right-4 top-3.5 text-gray-500 hover:text-gray-700"
@@ -490,17 +412,15 @@ export default function JurisdictionsSearch() {
           </div>
 
           {/* Active Filters Display */}
-          {(selectedState || selectedCity || selectedCounty || selectedGeoid || selectedLevels.length > 0) && (
+          {anyFilter && (
             <div className="mt-3 flex items-center gap-2 flex-wrap">
               <span className="text-sm text-gray-600">Active filters:</span>
               {selectedState && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
                   State: {selectedState}
                   <button
-                    onClick={() => {
-                      setSelectedState('')
-                      setTimeout(() => handleSearch(), 0)
-                    }}
+                    onClick={() => applyFilters({ state: '' })}
+                    aria-label="Remove the state filter"
                     className="hover:bg-blue-200 rounded-full p-0.5"
                   >
                     <XMarkIcon className="h-3 w-3" />
@@ -511,27 +431,9 @@ export default function JurisdictionsSearch() {
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm">
                   City: {selectedCity}
                   <button
-                    onClick={() => {
-                      setSelectedCity('')
-                      setCityDraft('')
-                      setSelectedGeoid('')
-                      setTimeout(() => handleSearch(), 0)
-                    }}
+                    onClick={() => applyFilters({ city: '', geoid: '' })}
+                    aria-label="Remove the city filter"
                     className="hover:bg-green-200 rounded-full p-0.5"
-                  >
-                    <XMarkIcon className="h-3 w-3" />
-                  </button>
-                </span>
-              )}
-              {selectedCounty && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm">
-                  County: {selectedCounty}
-                  <button
-                    onClick={() => {
-                      setSelectedCounty('')
-                      setTimeout(() => handleSearch(), 0)
-                    }}
-                    className="hover:bg-amber-200 rounded-full p-0.5"
                   >
                     <XMarkIcon className="h-3 w-3" />
                   </button>
@@ -541,11 +443,33 @@ export default function JurisdictionsSearch() {
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm">
                   {selectedLevels.length} Level{selectedLevels.length > 1 ? 's' : ''}
                   <button
-                    onClick={() => {
-                      setSelectedLevels([])
-                      setTimeout(() => handleSearch(), 0)
-                    }}
+                    onClick={() => applyFilters({ levels: [] })}
+                    aria-label="Remove the level filter"
                     className="hover:bg-purple-200 rounded-full p-0.5"
+                  >
+                    <XMarkIcon className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {minPopulation > 0 && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
+                  {minPopulation.toLocaleString()} or more people
+                  <button
+                    onClick={() => applyFilters({ minPopulation: 0 })}
+                    aria-label="Remove the population filter"
+                    className="hover:bg-blue-200 rounded-full p-0.5"
+                  >
+                    <XMarkIcon className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {hasWebsite && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
+                  Has a website
+                  <button
+                    onClick={() => applyFilters({ hasWebsite: false })}
+                    aria-label="Remove the website filter"
+                    className="hover:bg-blue-200 rounded-full p-0.5"
                   >
                     <XMarkIcon className="h-3 w-3" />
                   </button>
@@ -575,7 +499,7 @@ export default function JurisdictionsSearch() {
                     <h3 className="text-xl font-bold text-gray-900">Filters</h3>
                     <button
                       onClick={() => setShowFilters(false)}
-                      className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+                      className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-md transition-colors"
                     >
                       <XMarkIcon className="h-6 w-6" />
                     </button>
@@ -618,7 +542,7 @@ export default function JurisdictionsSearch() {
                         <select
                           id="district-function"
                           value={selectedFunction}
-                          onChange={(e) => chooseFunction(e.target.value)}
+                          onChange={(e) => applyFilters({ districtFunction: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 focus:outline-none text-sm"
                         >
                           <option value="">All functions</option>
@@ -638,11 +562,7 @@ export default function JurisdictionsSearch() {
                       </label>
                       <StateSelect
                         value={selectedState}
-                        onChange={(code) => {
-                          setSelectedState(code)
-                          setCurrentPage(1)
-                          setTimeout(() => handleSearch(), 0)
-                        }}
+                        onChange={(code) => applyFilters({ state: code })}
                       />
                     </div>
 
@@ -659,107 +579,46 @@ export default function JurisdictionsSearch() {
                         value={cityDraft}
                         onChange={(e) => setCityDraft(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            setSelectedCity(cityDraft.trim())
-                            setCurrentPage(1)
-                            setTimeout(() => handleSearch(), 0)
-                          }
+                          if (e.key === 'Enter') applyFilters({ city: cityDraft.trim() })
                         }}
                         placeholder="e.g. Tuscaloosa"
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900 bg-white"
                       />
                     </div>
 
-                    {/* Data Availability Filters */}
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
-                        Data Availability
-                      </label>
-                      <div className="space-y-3">
-                        <label className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={hasWebsite}
-                            onChange={(e) => {
-                              setHasWebsite(e.target.checked)
-                              setCurrentPage(1)
-                            }}
-                            className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                          />
-                          <div className="flex-1">
-                            <div className="text-sm font-medium text-gray-900">Has Official Website</div>
-                            <div className="text-xs text-gray-500">Show jurisdictions with .gov domains</div>
-                          </div>
-                        </label>
-                        
-                        <label className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={hasYouTube}
-                            onChange={(e) => {
-                              setHasYouTube(e.target.checked)
-                              setCurrentPage(1)
-                            }}
-                            className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                          />
-                          <div className="flex-1">
-                            <div className="text-sm font-medium text-gray-900">Has YouTube Channel</div>
-                            <div className="text-xs text-gray-500">Meeting recordings available</div>
-                          </div>
-                        </label>
-                        
-                        <label className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={hasMeetingPlatform}
-                            onChange={(e) => {
-                              setHasMeetingPlatform(e.target.checked)
-                              setCurrentPage(1)
-                            }}
-                            className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                          />
-                          <div className="flex-1">
-                            <div className="text-sm font-medium text-gray-900">Has Meeting Platform</div>
-                            <div className="text-xs text-gray-500">Legistar, Granicus, etc.</div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
+                    {/* #4145: only filters the search can apply. No served column says which places have a YouTube channel or a
+                        meeting platform, so there is no box for either. */}
+                    <label className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={hasWebsite}
+                        onChange={(e) => applyFilters({ hasWebsite: e.target.checked })}
+                        className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                      />
+                      <span className="text-sm font-medium text-gray-900">Has a website</span>
+                    </label>
 
-                    {/* Oral Health Focus States */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
-                        Quick Filters
-                      </label>
-                      <button
-                        onClick={() => {
-                          setSelectedState('')
-                          setSelectedLevels(['city'])
-                          setTimeout(() => handleSearch(), 0)
-                        }}
-                        className="w-full px-4 py-2.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors font-medium text-left"
-                      >
-                        🦷 Oral Health Focus States
-                        <div className="text-xs text-blue-600 mt-1">AL, GA, IN, MA, WA, WI cities</div>
-                      </button>
-                    </div>
-
-                    {/* Population Filter (Placeholder) */}
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Minimum Population
+                      <label htmlFor="places-min-population" className="block text-sm font-medium text-gray-700 mb-2">
+                        Minimum population
                       </label>
                       <select
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-gray-900 py-2.5"
-                        defaultValue="any"
+                        id="places-min-population"
+                        value={minPopulation || ''}
+                        onChange={(e) => applyFilters({ minPopulation: Number(e.target.value) })}
+                        aria-describedby="places-min-population-note"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900 bg-white"
                       >
-                        <option value="any">Any Size</option>
-                        <option value="10000">10,000+</option>
-                        <option value="50000">50,000+</option>
-                        <option value="100000">100,000+</option>
-                        <option value="500000">500,000+</option>
-                        <option value="1000000">1,000,000+</option>
+                        <option value="">Any size</option>
+                        {MIN_POPULATIONS.map((n) => (
+                          <option key={n} value={n}>
+                            {n.toLocaleString()} or more
+                          </option>
+                        ))}
                       </select>
+                      <p id="places-min-population-note" className="mt-1 text-xs text-gray-600">
+                        {NO_POPULATION_NOTE}
+                      </p>
                     </div>
                   </div>
 
@@ -767,17 +626,8 @@ export default function JurisdictionsSearch() {
                   <div className="mt-8 pt-6 border-t border-gray-200 space-y-3">
                     <button
                       onClick={() => {
-                        setSelectedState('')
-                        setSelectedCity('')
                         setCityDraft('')
-                        setSelectedCounty('')
-                        setSelectedGeoid('')
-                        setSelectedLevels([])
-                        setHasWebsite(false)
-                        setHasYouTube(false)
-                        setHasMeetingPlatform(false)
-                        setCurrentPage(1)
-                        setTimeout(() => handleSearch(), 0)
+                        applyFilters({ ...NO_PLACES_FILTERS, q: activeQuery })
                       }}
                       className="w-full px-4 py-2.5 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors font-medium"
                     >
@@ -785,10 +635,8 @@ export default function JurisdictionsSearch() {
                     </button>
                     <button
                       onClick={() => {
-                        setSelectedCity(cityDraft.trim())
-                        setCurrentPage(1)
                         setShowFilters(false)
-                        setTimeout(() => handleSearch(), 0)
+                        applyFilters({ city: cityDraft.trim() })
                       }}
                       className="w-full px-4 py-2.5 bg-primary-600 text-white rounded-md hover:bg-primary-700 transition-colors font-medium"
                     >
@@ -808,7 +656,14 @@ export default function JurisdictionsSearch() {
             The active state/city/level filters scope and zoom the map live. */}
         {/* #2934: districts have no coordinates, so a places map would contradict a districts-only list. */}
         {!districtsOnly && (
-          <PlaceClusterMap filterState={selectedState} filterCity={selectedCity} filterLevels={selectedLevels} />
+          <>
+            {(minPopulation > 0 || hasWebsite) && (
+              <p className="mb-2 text-sm text-gray-600" data-testid="map-not-narrowed">
+                The population and website filters narrow the list below, not this map.
+              </p>
+            )}
+            <PlaceClusterMap filterState={selectedState} filterCity={selectedCity} filterLevels={selectedLevels} />
+          </>
         )}
 
         {/* Places browse — state-grouped chips of real indexed places. Shown
@@ -818,7 +673,7 @@ export default function JurisdictionsSearch() {
           <div ref={browseRef} className="bg-white rounded-lg shadow-sm p-6 mb-6">
             {/* "Find a state" filter */}
             <div className="relative mb-6 max-w-md">
-              <MapPinIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+              <MapPinIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
               <input
                 type="text"
                 value={stateFilter}
@@ -829,7 +684,7 @@ export default function JurisdictionsSearch() {
               {stateFilter && (
                 <button
                   onClick={() => setStateFilter('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600"
                   aria-label="Clear state filter"
                 >
                   <XMarkIcon className="h-5 w-5" />
@@ -861,7 +716,7 @@ export default function JurisdictionsSearch() {
                       {group.places.map((place) => (
                         <Link
                           key={place.metadata!.geoid as string}
-                          to={`/jurisdiction/${encodeURIComponent(place.metadata!.geoid as string)}/meetings`}
+                          to={townPath(place.metadata!.geoid as string)}
                           className="inline-flex items-center px-3 py-1.5 rounded-full bg-primary-50 text-primary-700 text-sm font-medium border border-primary-100 hover:bg-primary-100 hover:border-primary-500 transition-colors"
                         >
                           {place.title}
@@ -907,7 +762,21 @@ export default function JurisdictionsSearch() {
                         </span>
                       )}
                     </h2>
-                  ) : (
+                  ) : null}
+                  {districtsOnly && districtCountyActive ? (
+                    // #2927: a one-county list (by the district's mailing address) can broaden to the whole state.
+                    <p className="text-sm text-gray-600 mt-1" data-testid="district-county-scope">
+                      Listed by the county of each district's mailing address.{' '}
+                      <button
+                        type="button"
+                        onClick={() => applyFilters({ districtCounty: '' })}
+                        className="text-primary-600 hover:text-primary-700 underline font-medium"
+                      >
+                        {stateName ? `All of ${stateName}` : 'All counties'}
+                      </button>
+                    </p>
+                  ) : null}
+                  {districtsOnly ? null : (
                     <>
                   <h2 className="text-xl font-semibold text-gray-900">
                     {searchResults.query ? (
@@ -943,6 +812,16 @@ export default function JurisdictionsSearch() {
                     </p>
                   )}
                     </>
+                  )}
+                  {minPopulation > 0 && (
+                    <p className="text-sm text-gray-600 mt-1" data-testid="min-population-scope">
+                      With {minPopulation.toLocaleString()} or more people. {NO_POPULATION_NOTE}
+                    </p>
+                  )}
+                  {hasWebsite && (
+                    <p className="text-sm text-gray-600 mt-1" data-testid="website-scope">
+                      With a website on record.
+                    </p>
                   )}
                 </div>
 
@@ -980,7 +859,7 @@ export default function JurisdictionsSearch() {
                 {/* No Results */}
                 {searchResults.total_results === 0 && (
                   <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-                    <MapPinIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+                    <MapPinIcon className="h-16 w-16 text-gray-500 mx-auto mb-4" />
                     <h3 className="text-xl font-semibold text-gray-900 mb-2">No jurisdictions found</h3>
                     <p className="text-gray-600">
                       Try adjusting your search terms or filters
@@ -997,15 +876,14 @@ export default function JurisdictionsSearch() {
                       className={`px-4 py-2 rounded-lg ${
                         searchResults.pagination.has_prev
                           ? 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
-                          : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : 'bg-gray-100 text-gray-600 cursor-not-allowed'
                       }`}
                     >
                       Previous
                     </button>
                     
                     <div className="flex items-center gap-2">
-                      {Array.from({ length: Math.min(5, searchResults.pagination.total_pages) }, (_, i) => {
-                        const pageNum = i + 1
+                      {pageWindow(currentPage, searchResults.pagination.total_pages).map((pageNum) => {
                         return (
                           <button
                             key={pageNum}
@@ -1028,7 +906,7 @@ export default function JurisdictionsSearch() {
                       className={`px-4 py-2 rounded-lg ${
                         searchResults.pagination.has_next
                           ? 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
-                          : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : 'bg-gray-100 text-gray-600 cursor-not-allowed'
                       }`}
                     >
                       Next

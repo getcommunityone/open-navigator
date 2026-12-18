@@ -14,6 +14,7 @@ SQL ``sum`` of the amounts the 990s report; when the table is missing both lists
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Path, Query
@@ -41,6 +42,8 @@ class OrganizationProfile(BaseModel):
     org_type: Optional[str] = None
     org_subtype: Optional[str] = None
     ein: Optional[str] = None
+    #: #4319: true only when a give link is allowed (``can_give``); false when we can't tell.
+    can_give: bool = False
     city: Optional[str] = None
     state_code: Optional[str] = None
     website_url: Optional[str] = None
@@ -59,8 +62,72 @@ class OrganizationProfile(BaseModel):
     mentions: List[CompanyMention] = []
 
 
+_RELIGIOUS_NAME = re.compile(
+    r"\b(church(es)?|iglesia|chapel|cathedral|basilica|parish|diocese|archdiocese|tabernacle|synagogue|congregation"
+    r"|chabad|temple|mosque|masjid|islamic|muslim|jewish|hebrew|hindu|buddhist|sikh|jain|gurdwara|gurudwara|mandir"
+    r"|monastery|convent|ministry|ministries|missionary|gospel|bible|christ|christian|catholic|lutheran|baptist"
+    r"|methodist|episcopal|presbyterian|pentecostal|evangelical|faith|salvation army|st\.? vincent de paul)\b",
+    re.I,
+)
+_POLITICAL_NAME = re.compile(
+    r"\b(pac|political action|republicans?|democrats?|democratic (party|club|committee)|libertarian party|green party"
+    r"|for (congress|senate|governor|mayor|president)|(yes|no|vote) on|campaign committee|ballot)\b",
+    re.I,
+)
+
+
+def can_give(name: str | None, ein: str | None, record: dict[str, Any] | None) -> bool:
+    """Whether a page may offer a way to give to this organization (AGENTS.md, "Nonprofit and neutral", #4319).
+
+    True only when the IRS record says it is a 501(c)(3), is not a church (foundation code 10) and is not
+    religion-related (NTEE X), and its name says neither religious nor political. Anything unknown is False: a missing
+    link costs little, a wrong one breaks the rule.
+    """
+    if not name or not record or not re.fullmatch(r"\d{9}", (ein or "").replace("-", "").strip()):
+        return False
+    subsection = str(record.get("subsection_code") or "").strip().lstrip("0")
+    foundation = str(record.get("foundation_code") or "").strip().lstrip("0")
+    ntee = str(record.get("ntee_code") or "").strip().upper()
+    if subsection != "3" or not foundation or foundation == "10" or not re.match(r"[A-WY]", ntee):
+        return False
+    return not (_RELIGIOUS_NAME.search(name) or _POLITICAL_NAME.search(name))
+
+
 async def _table_exists(conn: Any, name: str) -> bool:
     return bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", name))
+
+
+_EIN = re.compile(r"^\d{9}$")
+
+
+async def pages_for_eins(eins: List[str]) -> Dict[str, str]:
+    """The nonprofits among ``eins`` that have a page here, as EIN -> master_org_id (#4409).
+
+    A nonprofit's ``master_org_id`` is its 9-digit EIN, and the organization page reads ``mdm_organization`` by it, so a
+    match here is exactly a page that opens. A missing table, a failure or no match leaves the EIN out: the search then
+    shows no link, never one to a missing page.
+    """
+    wanted = sorted({e.replace("-", "").strip() for e in eins if e and _EIN.match(e.replace("-", "").strip())})
+    if not wanted:
+        return {}
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            if not await _table_exists(conn, "mdm_organization"):
+                return {}
+            rows = await conn.fetch(
+                "SELECT master_org_id FROM mdm_organization WHERE master_org_id = ANY($1::text[])", wanted
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("nonprofit page lookup failed ({})", type(exc).__name__)
+        return {}
+    return {r["master_org_id"]: r["master_org_id"] for r in rows}
+
+
+async def with_org_pages(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Each search result with ``master_org_id``: its page here, or null when we have none."""
+    pages = await pages_for_eins([str(r.get("ein") or "") for r in results])
+    return [{**r, "master_org_id": pages.get(str(r.get("ein") or "").replace("-", "").strip())} for r in results]
 
 
 @router.get("/{master_org_id}", response_model=OrganizationProfile)
@@ -83,6 +150,11 @@ async def organization_profile(
                 org_row = await conn.fetchrow(
                     "SELECT * FROM mdm_organization WHERE master_org_id = $1", master_org_id
                 ) if await _table_exists(conn, "mdm_organization") else None
+
+                irs_row = await conn.fetchrow(
+                    "SELECT subsection_code, foundation_code, ntee_code FROM mdm_organization_nonprofit "
+                    "WHERE master_org_id = $1", master_org_id
+                ) if org_row and await _table_exists(conn, "mdm_organization_nonprofit") else None
 
                 if not (str_row or dc_row or org_row):
                     raise HTTPException(status_code=404, detail="Organization not found.")
@@ -132,6 +204,7 @@ async def organization_profile(
             org_type=org.get("org_type") or ("company" if company else None),
             org_subtype=org.get("org_subtype"),
             ein=org.get("ein"),
+            can_give=not company and can_give(name, org.get("ein"), dict(irs_row) if irs_row else None),
             city=(org.get("city_norm") or None),
             state_code=org.get("state_code"),
             website_url=(company["website_url"] if company and company["website_url"] else org.get("website")),

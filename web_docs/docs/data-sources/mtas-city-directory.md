@@ -40,9 +40,27 @@ We didn't hold city hall addresses or office hours for Tennessee places before t
 - `--dry-run` parses and reports without writing.
 - If MTAS changes the export's columns, the loader refuses to load.
 
+## Matching to our jurisdictions
+
+`stg_mtas__city` (staging view) types the bronze rows and adds a name and county match key
+(`normalize_jurisdiction_label_for_match`: lower case, "St." as "Saint", a leading "City of" or trailing "town" or
+"county" dropped). Until the first load creates `bronze.bronze_mtas_city` it reads an empty stand-in, so a build never
+fails.
+
+`jurisdiction_office` (marts, `public`) has one row per jurisdiction: `jurisdiction_id` (PK, FK to `jurisdictions`),
+`state_code`, `state`, `office_address`, `office_zip`, `office_hours`, `source` (`mtas`), `source_url`,
+`source_fetched_at`, `source_name` (the place as MTAS writes it) and `match_basis`. Each MTAS row is matched to a
+Tennessee city row of `jurisdictions` on the name key:
+
+1. one candidate: that one (`name`);
+2. several, of which exactly one is a government: the government (`name_government`);
+3. several, of which exactly one is in MTAS's county (from `jurisdiction_county_crosswalk`): that one (`name_county`).
+
+Anything still ambiguous, every unmatched row, and a jurisdiction two MTAS rows match are left out, never guessed. A
+dbt unit test covers each rule and each way a row is left out.
+
 ## Still to do
 
-- Run the load on the local warehouse.
-- The dbt model (`jurisdiction_office`, one row per jurisdiction, PK and FK `jurisdiction_id`). It matches each row to
-  its Tennessee `jurisdictions` row by name and state, breaks ties by county, keeps unmatched rows out, and has tests.
-- The match rate, recorded here.
+- Run the load on the local warehouse, then the dbt rebuild (the owner's step).
+- The match rate (`select count(*) from jurisdiction_office` against MTAS's 345 rows), recorded here, with the
+  unmatched names.

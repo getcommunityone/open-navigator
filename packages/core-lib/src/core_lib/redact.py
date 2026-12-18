@@ -16,9 +16,11 @@ from loguru import logger
 
 MASK = "***"
 
-# Query-string and form parameters that carry a credential.
+# Query-string and form parameters that carry a credential, or a looked-up street address (#244: a reader's address
+# is used for the lookup, never logged).
 _PARAM = re.compile(
-    r"(?i)((?:^|[?&\s\"'(])(?:key|api_key|apikey|api-key|access_token|refresh_token|token|client_secret|password)=)"
+    r"(?i)((?:^|[?&\s\"'(])(?:key|api_key|apikey|api-key|access_token|refresh_token|token|client_secret|password"
+    r"|address)=)"
     r"[^&\s\"'<>)]+"
 )
 # Query parameters that carry where a reader is (#2375): a ZIP code, a point or an address. AGENTS.md "Our users' data":
@@ -26,6 +28,10 @@ _PARAM = re.compile(
 _LOCATION_PARAM = re.compile(
     r"(?i)((?:^|[?&])(?:zip|zip_code|zipcode|postal_code|lat|lon|lng|latitude|longitude|address)=)[^&\s\"'<>)]+"
 )
+# The geocoder takes a typed address as ``q=`` (#4258). Only under /geocode/: elsewhere ``q`` is an ordinary search.
+_GEOCODE_QUERY = re.compile(r"(?i)(/geocode/[a-z]+\?(?:[^\s\"'<>]*?&)?q=)[^&\s\"'<>)]+")
+# The ZIP lookup carries the reader's ZIP in its path (#2927).
+_LOCATION_PATH = re.compile(r"(?i)(/lookup/zip/)[^/?#\s\"'<>)]+")
 # "Authorization: Bearer abc", "x-api-key: abc", "Bearer abc".
 _HEADER = re.compile(r"(?i)\b((?:authorization|x-api-key|xi-api-key|api-key)\s*[:=]\s*(?:bearer\s+|token\s+)?)[^\s\"',;]+")
 _BEARER = re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{12,}")
@@ -42,8 +48,16 @@ _MIN_ENV_SECRET_LEN = 12
 
 
 def redact_locations(text: str) -> str:
-    """``text`` with reader-location query parameters (``zip=``, ``lat=``, ``lon=``, ``address=`` …) replaced by ``***``."""
-    return _LOCATION_PARAM.sub(lambda m: m.group(1) + MASK, text) if text else text
+    """``text`` with reader-location query parameters (``zip=``, ``lat=``, ``lon=``, ``address=`` …) replaced by ``***``.
+
+    The geocoder's ``q=`` is a typed address, so it is masked too; ``q=`` on any other path is kept. The ZIP lookup's ZIP
+    is part of its path.
+    """
+    if not text:
+        return text
+    out = _LOCATION_PARAM.sub(lambda m: m.group(1) + MASK, text)
+    out = _GEOCODE_QUERY.sub(lambda m: m.group(1) + MASK, out)
+    return _LOCATION_PATH.sub(lambda m: m.group(1) + MASK, out)
 
 
 def env_secret_values(env: Mapping[str, str] | None = None) -> list[str]:
@@ -60,6 +74,27 @@ def env_secret_values(env: Mapping[str, str] | None = None) -> list[str]:
     return sorted(values, key=len, reverse=True)
 
 
+# The last process environment seen and its secret values (#4513). Building the list reads every variable through a
+# regex; done for every log line it made the batch-jobs status call take 18 to 48 s. A copy of the environment is
+# about a hundredth of that, and comparing it says whether anything was added, removed or changed since. The list is
+# built from that same copy, so the two always agree, and a plain assignment stores them together (no lock: a lock held
+# across a fork would hang the child).
+_env_cache: tuple[dict, list[str]] | None = None
+
+
+def _process_env_secret_values() -> list[str]:
+    """``env_secret_values()`` for ``os.environ``, rebuilt only when the environment has changed."""
+    global _env_cache
+    raw = getattr(os.environ, "_data", None)
+    snapshot = dict(raw) if isinstance(raw, dict) else dict(os.environ)
+    cached = _env_cache
+    if cached is not None and cached[0] == snapshot:
+        return cached[1]
+    values = env_secret_values({os.fsdecode(k): os.fsdecode(v) for k, v in snapshot.items()})
+    _env_cache = (snapshot, values)
+    return values
+
+
 def redact_secrets(text: str, *, known_values: list[str] | None = None) -> str:
     """``text`` with credentials replaced by ``***``.
 
@@ -74,7 +109,7 @@ def redact_secrets(text: str, *, known_values: list[str] | None = None) -> str:
     out = _BEARER.sub(lambda m: m.group(1) + MASK, out)
     for shape in _SHAPES:
         out = shape.sub(MASK, out)
-    for value in env_secret_values() if known_values is None else known_values:
+    for value in _process_env_secret_values() if known_values is None else known_values:
         if value and value in out:
             out = out.replace(value, MASK)
     return out

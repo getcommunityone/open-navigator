@@ -5,7 +5,7 @@ sidebar_position: 11
 # Legal Documentation Summary
 
 **Created:** April 28, 2026
-**Purpose:** Comprehensive Terms of Service for Open Navigator
+**Purpose:** Comprehensive Terms of Service for CommunityOne Navigator
 
 ## What Was Created
 

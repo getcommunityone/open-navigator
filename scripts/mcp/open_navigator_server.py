@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Open Navigator MCP Server
+CommunityOne Navigator MCP Server
 ==========================
 
-Model Context Protocol (MCP) server for Open Navigator data sources.
+Model Context Protocol (MCP) server for CommunityOne Navigator data sources.
 
 Provides AI assistants access to:
 - 90,000+ U.S. jurisdictions (Census data)
@@ -514,7 +514,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
 async def main():
     """Run the MCP server"""
-    print("🚀 Starting Open Navigator MCP Server...")
+    print("🚀 Starting CommunityOne Navigator MCP Server...")
     print(f"   📊 HuggingFace Datasets: {'✅' if DATASETS_AVAILABLE else '❌'}")
     print(f"   🔍 Qdrant Vector Search: {'✅' if QDRANT_AVAILABLE and qdrant_client else '❌'}")
     print(f"   💾 PostgreSQL Analytics: {'✅' if POSTGRES_AVAILABLE and pg_conn else '❌'}")

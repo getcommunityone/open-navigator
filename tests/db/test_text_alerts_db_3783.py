@@ -254,7 +254,7 @@ def test_only_confirmed_readers_get_one_confirmed_item_with_its_link(dbs):
     ]  # never 2 (unconfirmed), 3 (no number), 7 (alerts off)
     body = bodies[_phone(1)]
     assert body == (
-        "Open Navigator, Data centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. "
+        "CommunityOne Navigator, Data centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. "
         "https://agenda.example.test/1 +1 more. Reply STOP to end"
     )
     assert all(t.segments == 1 for t in fake.sent)

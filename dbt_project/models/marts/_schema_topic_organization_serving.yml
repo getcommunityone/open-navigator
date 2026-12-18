@@ -43,7 +43,7 @@ models:
         constraints:
           - type: not_null
       - name: org_name
-        description: "Name."
+        description: "The organization's name, from topic_organization (mdm_organization)."
         data_type: text
         constraints:
           - type: not_null
@@ -56,7 +56,7 @@ models:
         constraints:
           - type: not_null
       - name: match_method
-        description: "Strongest tie."
+        description: "The strongest tie between the organization and the topic: named_in_meeting | keyword_in_mission | keyword_in_name | ntee_code."
         data_type: text
         constraints:
           - type: not_null
@@ -92,6 +92,13 @@ models:
       - name: website_url
         description: "Website from the 990 e-file."
         data_type: text
+      - name: ein
+        description: "#2364: the organization's IRS EIN, 9 digits, from topic_organization (mdm_organization_nonprofit); null when it has none or it isn't 9 digits. Used for the Every.org give link."
+        data_type: text
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "is null or ein ~ '^[0-9]{9}$'"
       - name: built_at
         description: "Build time."
         data_type: timestamp with time zone
@@ -135,7 +142,7 @@ models:
         constraints:
           - type: not_null
       - name: match_method
-        description: "Method."
+        description: "How the counted organizations are tied to the topic: named_in_meeting | keyword_in_mission | keyword_in_name | ntee_code (the strongest tie per organization, from topic_organization)."
         data_type: text
         constraints:
           - type: not_null

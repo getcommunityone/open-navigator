@@ -3,8 +3,8 @@
 
 Returns Sankey-flow data for three lenses, ALL traced to the warehouse (no
 fabricated numbers, per CLAUDE.md):
-  - spending : real money-flagged decisions (public.item_interestingness,
-               net_dollar_impact), jurisdiction -> decision.
+  - spending : approved public-money decisions only (#4217; denied / private /
+               duplicate subjects left out), jurisdiction -> decision.
   - grants   : real 990 Schedule I grant flows (public.grant), grantor -> grantee.
   - economy  : a real decomposition of nonprofit sector revenue into its 990
                components (contributions / program-service / other) — an honest
@@ -16,24 +16,32 @@ is a chart magnitude, not a bare number rendered to the user.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import asyncpg
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from api.routes.search_postgres import get_db_pool, normalize_state_input
+from api.place_scope import (
+    COUNTY_OF_SQL,
+    clean_place_id,
+    place_by_id,
+    shares_city_name,
+)
 from api.routes.local_finance import (
     _CITY_SQL,
     _COUNTY_SQL,
+    _FINANCE_COLS,
     _SCHOOL_SQL,
     _STATE_SQL,
     _fetch_categories,
     _strip_county,
 )
+from api.routes.search_postgres import get_db_pool, normalize_state_input
 
 router = APIRouter(prefix="/api/money-flow", tags=["money-flow"])
 tracer = trace.get_tracer(__name__)
@@ -125,6 +133,9 @@ class FlowNode(BaseModel):
     # side of the Sankey is clickable (a grantor node drills to that grantor's
     # grants just as a grantee node drills to the grantee's). None = not clickable.
     url: Optional[str] = None
+    # The node's own total, when more than one link feeds it (#4204): a category several governments pay for. None = the
+    # one feeding link's label is the total.
+    value_label: Optional[str] = None
 
 
 class FlowLink(BaseModel):
@@ -143,6 +154,8 @@ class FlowLens(BaseModel):
     # grants / nonprofit list behind the summed total). None = not clickable.
     head_url: Optional[str] = None
     count_label: str = ""
+    # How the headline figure was worked out, in plain sentences, for the ⓘ beside it (#4485). None = no ⓘ.
+    how_calculated: Optional[str] = None
     nodes: List[FlowNode] = []
     links: List[FlowLink] = []
     placeholder: bool = True
@@ -156,41 +169,129 @@ class MoneyFlowResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Per-lens builders (each defensive: failure -> placeholder, never a 500)
 # ---------------------------------------------------------------------------
+# Public-spending lens (#4217): only approved public money, never denied /
+# withdrawn / presented / discussed, never a developer's private project cost,
+# and at most one row per subject_key so a funding agreement and a bond for the
+# same road are not added together.
+#
+# Outcome polarity mirrors dbt `civic_outcome_polarity` = 1 (interestingness.sql).
+# Public-money EXISTS mirrors the amount_type vocabulary in prompts/policy_analysis.md
+# and drops Estimate/Bid plus developer/private/applicant funding sources.
+
+_OUTCOME_APPROVED_RE = (
+    r"(approv|adopt|pass|authoriz|award|grant|ratif|confirm|accept)"
+)
+_OUTCOME_NOT_RECOMMEND_RE = r"recommend"
+# #4485: a negated or refused approval is not an approval ("disapproved", "not accepted", "failed to pass").
+_OUTCOME_NEGATED_RE = (
+    r"(disapprov|unapprov|\bnot\s+(be\s+|been\s+)?(approv|adopt|pass|accept|authoriz|award|ratif|confirm)|n't\s+(approv|adopt|pass|accept)|"
+    r"\bno\s+(formal\s+)?(action|vote)|den(y|ied)|reject|fail|defeat|\btable|defer|withdr[ae]w|postpon|veto)"
+)
+# amount_type values that are government money going out (not a private bid/estimate). #4485: revenue coming in
+# (fee, fine, tax, levy) is not spending, so it is left out.
+_PUBLIC_AMOUNT_TYPE_RE = (
+    r"(appropriat|expenditure|contract|grant|loan|bond|"
+    r"reimburs|budget|capital|personnel)"
+)
+# #4485: "capital investment" and "investment value" are a company's own money in a tax abatement, and an assessed
+# value or revenue is not money spent, so these amount types are left out even when "capital" or "budget" matches.
+_NOT_SPENDING_AMOUNT_TYPE_RE = r"(investment|abatement|incentive|valuation|value|revenue|savings|request|application|estimat|projected|potential)"
+# An item described as a proposal, a scenario, an estimate or a request, or one the reading itself calls hyperbole, is
+# not money the decision approved.
+_NOT_APPROVED_ITEM_RE = (
+    r"(propos|scenario|estimat|projected|potential|request|application|hyperbole|criticiz|savings|shortfall|if approved)"
+)
+# Postgres POSIX regex (not Python): plain alternation; "private" also catches
+# "privately funded" / "private party", which is what we want to leave out.
+_PRIVATE_FUNDING_RE = r"(developer|private|applicant|property owner|owner.?funded)"
+
+
+def outcome_is_approved(outcome: Any) -> bool:
+    """True when the decision's outcome is an approval (dbt civic_outcome_polarity = 1)."""
+    text = (str(outcome) if outcome is not None else "").strip().lower()
+    if not text:
+        return False
+    if re.search(_OUTCOME_NOT_RECOMMEND_RE, text) or re.search(_OUTCOME_NEGATED_RE, text):
+        return False
+    return bool(re.search(_OUTCOME_APPROVED_RE, text))
+
+
+def dedupe_spending_by_subject(rows: list[Any]) -> list[Any]:
+    """Keep the largest public amount per subject_key (or per decision when no key)."""
+    best: dict[str, Any] = {}
+    order: list[str] = []
+    for r in rows:
+        key = (str(r["subject_key"]).strip() if r.get("subject_key") else "") or str(
+            r["event_decision_id"]
+        )
+        amount = abs(float(r["public_spend_amount"] or 0))
+        if key not in best:
+            best[key] = r
+            order.append(key)
+        elif amount > abs(float(best[key]["public_spend_amount"] or 0)):
+            best[key] = r
+    return [best[k] for k in order]
+
+
 # Decision-grain spending. The text filter ($3) and date window ($4) are NULL-able
 # so the default homepage view (no query, 'auto'/'all' window) keeps the original
-# "top 6 biggest decisions" behaviour; a search query or a WHEN selection narrows it.
-_SPENDING_SQL = """
-    SELECT event_decision_id, title, net_dollar_impact, outcome, occurred_at,
-           votes_yes, votes_no, total_votes, jurisdiction_id
-    FROM item_interestingness
-    WHERE net_dollar_impact IS NOT NULL AND net_dollar_impact <> 0
-      AND ($1::text IS NULL OR state_code = $1)
-      AND ($2::text IS NULL OR jurisdiction_name ILIKE $2)
-      AND ($3::text IS NULL OR title ILIKE $3)
-      AND ($4::int  IS NULL OR (occurred_at IS NOT NULL
-                                AND occurred_at >= (now() - make_interval(days => $4))))
-    ORDER BY abs(net_dollar_impact) DESC
-    LIMIT $5
+# "top N biggest decisions" behaviour; a search query or a WHEN selection narrows it.
+# LIMIT is an over-fetch so Python can drop non-approved / private rows and dedupe
+# subjects without under-filling the Sankey.
+# #4485: the amount shown is the largest of the decision's own public money items (government money going out, not
+# developer or private funding), never the decision-level net_dollar_impact, which can mix in a private project's cost.
+# The largest item, not the sum, so an appropriation and the contract it pays for are not added together.
+_SPENDING_SQL = f"""
+    WITH cand AS (
+        SELECT event_decision_id, title, net_dollar_impact, outcome, occurred_at,
+               votes_yes, votes_no, total_votes, jurisdiction_id, subject_key
+        FROM item_interestingness
+        WHERE net_dollar_impact IS NOT NULL AND net_dollar_impact <> 0
+          AND ($1::text IS NULL OR state_code = $1)
+          AND ($2::text IS NULL OR jurisdiction_name ILIKE $2)
+          AND ($3::text IS NULL OR title ILIKE $3)
+          AND ($4::int  IS NULL OR (occurred_at IS NOT NULL
+                                    AND occurred_at >= (now() - make_interval(days => $4))))
+          AND ($6::text IS NULL OR jurisdiction_id = $6)
+        ORDER BY abs(net_dollar_impact) DESC
+        LIMIT $5
+    ),
+    pub AS (
+        -- Only the candidates' own items are looked up, in one join (#4485).
+        SELECT c.event_decision_id, max(f.amount) AS public_spend_amount
+        FROM cand c
+        JOIN event_decision d ON d.event_decision_id = c.event_decision_id
+        CROSS JOIN LATERAL jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(d.financial_item_refs) = 'array'
+                 THEN d.financial_item_refs ELSE '[]'::jsonb END
+        ) AS refs(fin_ref)
+        JOIN event_financial_item f
+          ON f.analysis_id = d.analysis_id
+         AND f.financial_item_id = refs.fin_ref
+        WHERE f.amount IS NOT NULL AND f.amount > 0
+          AND lower(trim(coalesce(f.amount_type, ''))) ~ '{_PUBLIC_AMOUNT_TYPE_RE}'
+          AND lower(trim(coalesce(f.amount_type, ''))) !~ '{_NOT_SPENDING_AMOUNT_TYPE_RE}'
+          AND lower(coalesce(f.funding_source, '')) !~ '{_PRIVATE_FUNDING_RE}'
+          AND lower(coalesce(f.event_description, '')) !~ '{_NOT_APPROVED_ITEM_RE}'
+        GROUP BY c.event_decision_id
+    )
+    SELECT cand.*, pub.public_spend_amount
+    FROM cand LEFT JOIN pub ON pub.event_decision_id = cand.event_decision_id
+    ORDER BY abs(cand.net_dollar_impact) DESC
 """
 
-# Contract / financial-item grain — a DIFFERENT table & grain from the decisions
-# above. Only searched when there is a query (many carry extraction-noise mega-
-# amounts, so they must not pollute the default top-by-size view). amount > 0 drops
-# zero-value "agreement" placeholders. item_date is the award/payment/effective date
-# (NULL until the analysis prompt populates it) — the window filter is NULL-tolerant
-# so undated contracts are never silently hidden.
-_CONTRACTS_SQL = """
-    SELECT event_financial_item_id, event_description, amount, amount_type,
-           funding_source, item_date, item_date_type
-    FROM event_financial_item
-    WHERE amount IS NOT NULL AND amount > 0
-      AND event_description ILIKE $1
-      AND ($2::text IS NULL OR state_code = $2)
-      AND ($3::text IS NULL OR jurisdiction_name ILIKE $3)
-      AND ($4::int  IS NULL OR item_date IS NULL OR item_date >= (current_date - $4::int))
-    ORDER BY amount DESC
-    LIMIT 10
-"""
+
+#: The ⓘ beside the spending headline (#4485): what is added up, and what is left out.
+SPENDING_HOW_CALCULATED = (
+    "This adds up the {n} largest approved decisions in meeting records we have read, one per subject. "
+    "Each decision counts only its largest item of government money going out (an appropriation, contract, grant, loan, "
+    "bond, budget or capital item), as read from the meeting. "
+    "Developer and other private money, a company's own investment in a tax break, fees, fines and taxes coming in, "
+    "items described as proposals, scenarios, estimates or requests, "
+    "and decisions that were denied, withdrawn, tabled or only discussed are left out. "
+    "It is not the government's whole budget, and amounts come from AI reading of meetings, so check the decision "
+    "before quoting it."
+)
 
 
 async def _spending(
@@ -201,23 +302,39 @@ async def _spending(
     scope_label: str,
     q: Optional[str] = None,
     window: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> FlowLens:
     lens = FlowLens(accent=_ACCENT["spending"])
     q_like = _like(q)
-    city_like = f"%{city}%" if city else None
+    # #4204: one government is matched by its id, never by part of its name.
+    city_like = f"%{city}%" if city and not jurisdiction_id else None
     limit = 10 if q_like else 6
+    # Over-fetch so approved/public filters and subject dedupe still fill the lens (#4217).
+    fetch_limit = max(limit * 20, 120)
     days = _window_days(window)
     try:
-        rows = await conn.fetch(_SPENDING_SQL, state_code, city_like, q_like, days, limit)
+        rows = await conn.fetch(
+            _SPENDING_SQL, state_code, city_like, q_like, days, fetch_limit, jurisdiction_id
+        )
     except Exception as exc:  # noqa: BLE001
         logger.warning("money-flow spending failed: {}", exc)
         return lens
 
+    # #4217/#4485: approved outcomes only, counted only for their own public money items, one row per subject.
+    kept: List[Any] = []
+    for r in rows:
+        if not outcome_is_approved(r["outcome"]):
+            continue
+        if not r["public_spend_amount"] or float(r["public_spend_amount"]) <= 0:
+            continue
+        kept.append(r)
+    kept = dedupe_spending_by_subject(kept)
+
     # A uniform item shape so decisions and contracts can be ranked together by
     # dollar magnitude before the Sankey is built.
     items: List[Dict[str, Any]] = []
-    juris_ids = {r["jurisdiction_id"] for r in rows if r["jurisdiction_id"]}
-    for r in rows:
+    juris_ids = {r["jurisdiction_id"] for r in kept if r["jurisdiction_id"]}
+    for r in kept:
         sub_parts = []
         if r["outcome"]:
             sub_parts.append(r["outcome"])
@@ -226,39 +343,12 @@ async def _spending(
         if (r["total_votes"] or 0) > 0:
             sub_parts.append(f"{r['votes_yes']}–{r['votes_no']}")
         items.append({
-            "amount": abs(float(r["net_dollar_impact"])),
+            "amount": abs(float(r["public_spend_amount"])),
             "title": r["title"] or "Untitled decision",
             "subtitle": " · ".join(sub_parts) or None,
             "url": f"/decisions/{r['event_decision_id']}",
             "source_label": "decision",
         })
-
-    # Only fold in contracts/financial line-items when the user is searching, so a
-    # specific item (e.g. a small water-plant contract) becomes reachable without
-    # swamping the default view with noise-prone mega-amounts.
-    if q_like:
-        try:
-            crows = await conn.fetch(_CONTRACTS_SQL, q_like, state_code, city_like, days)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("money-flow contracts failed: {}", exc)
-            crows = []
-        # Contracts have no reliable decision link, so they drill to the scoped
-        # decisions map (honest broad target) rather than a fabricated decision page.
-        c_url = f"/decisions-map?state={quote(state_code)}" if state_code else "/decisions-map"
-        for r in crows:
-            sub_bits = [(r["amount_type"] or "").strip()]
-            if r["item_date"]:
-                # e.g. "award 2026-02-14" — label by what the date represents when known.
-                sub_bits.append(f"{(r['item_date_type'] or 'dated').strip()} {r['item_date'].isoformat()}")
-            sub_bits.append((r["funding_source"] or "").strip())
-            sub = " · ".join(p for p in sub_bits if p)
-            items.append({
-                "amount": abs(float(r["amount"])),
-                "title": r["event_description"] or "Financial item",
-                "subtitle": sub or None,
-                "url": c_url,
-                "source_label": r["amount_type"] or "contract",
-            })
 
     if not items:
         return lens
@@ -278,11 +368,8 @@ async def _spending(
     nodes = [FlowNode(name=_trunc(src, 24), url=src_url)]
     links: List[FlowLink] = []
     total = 0.0
-    n_contracts = 0
     for it in items:
         total += it["amount"]
-        if it["source_label"] != "decision":
-            n_contracts += 1
         nodes.append(FlowNode(name=_trunc(it["title"], 40), url=it["url"]))
         links.append(FlowLink(
             source=0, target=len(nodes) - 1, value=it["amount"], value_label=money_fmt(it["amount"]),
@@ -293,13 +380,11 @@ async def _spending(
         ))
     lens.nodes, lens.links, lens.placeholder = nodes, links, False
     lens.head_amount = money_fmt(total)
-    lens.head_label = "in tracked spending" + ("" if n_contracts else " decisions")
+    # #4217/#4485: the total is approved public money only (denied / private / duplicate subjects / revenue left out).
+    lens.head_label = "in approved public spending decisions"
     lens.head_url = f"/decisions-map?state={quote(state_code)}" if state_code else "/decisions-map"
-    n_dec = len(links) - n_contracts
-    count = f"{n_dec} decisions" if n_dec else ""
-    if n_contracts:
-        count = f"{count} · {n_contracts} contracts" if count else f"{n_contracts} contracts"
-    lens.count_label = count
+    lens.count_label = f"{len(links)} decision" + ("" if len(links) == 1 else "s")
+    lens.how_calculated = SPENDING_HOW_CALCULATED.format(n=len(links))
     return lens
 
 
@@ -407,9 +492,16 @@ def _economy_scope_keys(state_code: Optional[str], city: Optional[str]) -> List[
     return keys
 
 
-async def _economy(conn, *, state_code: Optional[str], city: Optional[str], scope_label: str) -> FlowLens:
+async def _economy(
+    conn, *, state_code: Optional[str], city: Optional[str], scope_label: str, own_grain_only: bool = False
+) -> FlowLens:
+    """``own_grain_only`` (a page about one town, #4204) never falls back to the state or the nation."""
     lens = FlowLens(accent=_ACCENT["economy"])
     candidates = _economy_scope_keys(state_code, city)
+    if own_grain_only:
+        candidates = [k for k in candidates if k.startswith("city:")]
+        if not candidates:
+            return lens
     try:
         rows = await _fetch_served(conn, "nonprofit_sector_revenue", _ECONOMY_SQL, candidates)
     except Exception as exc:  # noqa: BLE001
@@ -476,32 +568,52 @@ def _whole_dollars(value: float) -> str:
     return f"${round(value):,}"
 
 
+_OWN_BUDGET_SQL = f"""
+    SELECT {_FINANCE_COLS}
+    FROM jurisdiction_finance
+    WHERE jurisdiction_id = $1 AND gov_type IN ('city', 'county')
+    ORDER BY fiscal_year DESC
+    LIMIT 1
+"""
+
+
 async def _government(
-    conn, *, state_code: Optional[str], city: Optional[str], county: Optional[str]
+    conn, *, state_code: Optional[str], city: Optional[str], county: Optional[str], own_place_id: Optional[str] = None
 ) -> FlowLens:
+    """
+    ``own_place_id`` (a page about one government, #4204): its budget is matched by id, since the name match would take a
+    city's for a town of the same name, and nothing is shown unless that government has its own.
+    """
     lens = FlowLens(accent=_GOV_ACCENT)
     if not state_code:
         return lens
 
     try:
-        city_row = await conn.fetchrow(_CITY_SQL, state_code, city) if city else None
-        county_row = (
-            await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county))
+        # The shared local_finance queries take a fiscal year last; None is the newest year on file (#4204).
+        own = await conn.fetchrow(_OWN_BUDGET_SQL, own_place_id) if own_place_id else None
+        if own_place_id and own is None:
+            return lens
+        if own and city:
+            city_row = own
+        else:
+            city_row = await conn.fetchrow(_CITY_SQL, state_code, city, None) if city else None
+        county_row = own if own and not city else (
+            await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county), None)
             if county
             else None
         )
-        state_row = await conn.fetchrow(_STATE_SQL, state_code)
+        state_row = await conn.fetchrow(_STATE_SQL, state_code, None)
 
         # School district: the city school district for a city resident, else the
         # county school district. Borrow the city/county population for per-capita.
         school_row = None
         school_pop: Optional[int] = None
         if city:
-            school_row = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{city} City")
+            school_row = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{city} City", None)
             school_pop = city_row["population"] if city_row else None
         if school_row is None and county:
             school_row = await conn.fetchrow(
-                _SCHOOL_SQL, state_code, f"{_strip_county(county)} County"
+                _SCHOOL_SQL, state_code, f"{_strip_county(county)} County", None
             )
             school_pop = county_row["population"] if county_row else None
 
@@ -577,6 +689,10 @@ async def _government(
     if not links:
         return lens
 
+    # A category's label is what every government spends on it together, not the first one's share (#4204).
+    for index in cat_node.values():
+        nodes[index].value_label = _whole_dollars(sum(link.value for link in links if link.target == index)) + "/yr"
+
     lens.nodes = nodes
     lens.links = links
     lens.placeholder = False
@@ -593,8 +709,17 @@ async def get_money_flow(
     county: Optional[str] = Query(None, description="County name (for the government-budget lens)"),
     q: Optional[str] = Query(None, description="Free-text filter on spending/contract/grant descriptions"),
     window: Optional[str] = Query(None, description="Date window: month|quarter|year|fiveyear|all|auto"),
+    jurisdiction_id: Optional[str] = Query(
+        None,
+        description="One government, by its exact id (#4204); state, city and county then come from it. Grants carry a "
+        "state, not a town, so that lens is empty; the nonprofit lens shows only a city's own figure.",
+    ),
 ) -> MoneyFlowResponse:
     state_code = normalize_state_input(state)
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
     if state_code and city:
         scope_label = f"{city}, {state_code}"
     elif city:
@@ -612,14 +737,49 @@ async def get_money_flow(
         span.set_attribute("money_flow.window", window or "")
         pool = await get_db_pool()
         async with pool.acquire() as conn:
+            if place_id:
+                place = await place_by_id(conn, place_id)
+                if place is None:
+                    raise HTTPException(status_code=404, detail="No place matches")
+                place_id, state_code = place["jurisdiction_id"], place["state_code"]
+                is_county = place["jurisdiction_type"] == "county"
+                is_city = place["jurisdiction_type"] in ("city", "town")
+                # Nonprofits are kept by city name: under a shared name they are the city's, not the town's.
+                nonprofit_city = None if await shares_city_name(conn, place) else place["name"]
+                city = place["name"] if is_city else None
+                county = place["name"] if is_county else None
+                if is_city:
+                    county = place["county_name"]
+                    if not county and place["geoid"]:
+                        counties = await _fetch_served(
+                            conn, "jurisdiction_county_crosswalk", COUNTY_OF_SQL, place["geoid"]
+                        )
+                        county = counties[0]["county_name"] if counties and len(counties) == 1 else None
+                location_label = scope_label = ", ".join(v for v in (place["name"], state_code) if v)
             spending = await _spending(
-                conn, state_code=state_code, city=city, scope_label=scope_label, q=q, window=window
+                conn,
+                state_code=state_code,
+                city=city,
+                scope_label=scope_label,
+                q=q,
+                window=window,
+                jurisdiction_id=place_id,
             )
-            grants = await _grants(conn, state_code=state_code, q=q)
-            economy = await _economy(conn, state_code=state_code, city=city, scope_label=scope_label)
-            government = await _government(
-                conn, state_code=state_code, city=city, county=county
+            # A grant row names a state, never a town: nothing to show for one place (#4204).
+            grants = FlowLens(accent=_ACCENT["grants"]) if place_id else await _grants(conn, state_code=state_code, q=q)
+            economy = await _economy(
+                conn,
+                state_code=state_code,
+                city=nonprofit_city if place_id and is_city else city,
+                scope_label=scope_label,
+                own_grain_only=bool(place_id),
             )
+            if place_id and not (is_city or is_county):
+                government = FlowLens(accent=_GOV_ACCENT)
+            else:
+                government = await _government(
+                    conn, state_code=state_code, city=city, county=county, own_place_id=place_id
+                )
 
     return MoneyFlowResponse(
         location_label=location_label,

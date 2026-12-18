@@ -1,6 +1,6 @@
 # Wikidata Data Scripts
 
-Scripts for querying Wikidata (WDQS), enriching Open Navigator bronze tables, and validating YouTube channels.
+Scripts for querying Wikidata (WDQS), enriching CommunityOne Navigator bronze tables, and validating YouTube channels.
 
 > ## DECOMPOSED (2026-05): `load_jurisdictions_wikidata.py` no longer runs here
 >

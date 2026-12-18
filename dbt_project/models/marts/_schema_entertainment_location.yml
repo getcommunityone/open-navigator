@@ -1,0 +1,106 @@
+version: 2
+
+# #3978: the Entertainment map's "Venues and parks" layer. Published to public by publish_public_serving.
+# Docs: web_docs/docs/development/entertainment-locations-layer.md
+
+models:
+  - name: entertainment_location
+    description: >
+      One row per named music venue, arena or stadium, or park in OpenStreetMap that sits inside a U.S. county. Mapped by
+      volunteers: a count is what is mapped, not what exists. ODbL, credit "© OpenStreetMap contributors".
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'entertainment', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [entertainment_location_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [venue_id]
+        to: ref('public_venue')
+        to_columns: [venue_id]
+    columns:
+      - name: entertainment_location_id
+        description: "'osm:<node, way or relation>/<id>'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: name
+        description: "The place's name as mapped."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: location_kind
+        description: "music_venue (a concert hall, music venue or amphitheater), arena_or_stadium, or park."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['music_venue', 'arena_or_stadium', 'park']
+      - name: latitude
+        description: "WGS84 latitude of the point, or of the outline's centroid."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: longitude
+        description: "WGS84 longitude of the point, or of the outline's centroid."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions: the city or town the place is in, else its county."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: county_jurisdiction_id
+        description: "FK -> jurisdictions: the county the place is in."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: state_code
+        description: "Two-letter state or territory code of the county."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "State or territory name."
+        data_type: text
+      - name: source_url
+        description: "The place's page on openstreetmap.org."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: loaded_at
+        description: "When the extract was loaded."
+        data_type: timestamptz
+      - name: venue_id
+        description: >
+          FK -> public_venue (#4135): the venue named in our meetings with the same normalized name in the place's town or
+          county, kept only when the match is one to one. Null when there is no clear match.
+        data_type: text
+        tests:
+          - unique
+          - relationships:
+              to: ref('public_venue')
+              field: venue_id
+      - name: venue_meeting_count
+        description: >
+          Distinct meetings that name the matched venue (public_venue.meeting_count). A size, not a trend. Null when the
+          place has no venue match or the venue is named in no meeting (a curated seed venue): never 0.
+        data_type: integer

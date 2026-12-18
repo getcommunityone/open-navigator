@@ -22,24 +22,108 @@ models:
     description: "Cleaned policy questions (one row per minted question)."
     columns:
       - name: question_id
+        description: "Primary key: md5 of the theme and the canonical text."
         tests: [unique, not_null]
+      - name: canonical_text
+        description: "The policy question in neutral words, written by the labeller or, without a model, the most central real headline."
+      - name: topic_code
+        description: "Comparative Agendas Project topic code the labeller gave; null when none."
+      - name: primary_theme
+        description: "Theme bucket the question was clustered in."
+      - name: cofog_code
+        description: "UN COFOG (classification of government functions) code of the theme."
+      - name: scope
+        description: "local or state; 'local' when not given."
+      - name: status
+        description: "Status of the question; 'active' when not given."
+      - name: first_seen
+        description: "Earliest extraction time among the decisions in the question's cluster."
+      - name: member_count
+        description: "Number of decisions or bills clustered into the question; 0 when not given."
+      - name: aliases
+        description: "Other search terms for the question (brand or everyday names); empty array when none."
+      - name: model_name
+        description: "Labeller model tag that named the question."
   - name: stg_canonical_argument
     description: "Cleaned canonical arguments (key points) per question."
     columns:
       - name: argument_id
+        description: "Primary key of the canonical argument (key point)."
         tests: [unique, not_null]
+      - name: question_id
+        description: "Policy question (stg_policy_question) the argument belongs to."
+      - name: stance
+        description: "pro or con, relative to approving or enacting the question (lower-cased)."
+      - name: label
+        description: "Key point in at most ten words."
+      - name: summary
+        description: "Key point in one sentence."
+      - name: source_role
+        description: "Who usually makes the argument: staff, applicant, resident, official or legislative_staff (lower-cased)."
+      - name: frame_id
+        description: "Policy frame (Boydstun frames, for example economic); 'other' when blank."
+      - name: member_count
+        description: "Number of argument snippets clustered into the key point; 0 when not given."
+      - name: model_name
+        description: "Labeller model tag that wrote the key point."
   - name: stg_question_instance
     description: "Decisions/bills mapped to a question, with normalized outcome."
     columns:
       - name: instance_id
+        description: "Primary key: md5 of source type, source id and question id."
         tests: [unique, not_null]
+      - name: question_id
+        description: "Policy question (stg_policy_question) the decision or bill is mapped to."
+      - name: source_type
+        description: "local_decision (a meeting decision) or state_bill."
+      - name: source_id
+        description: "Id of the decision (event_decision_id) or bill in its source."
+      - name: state_code
+        description: "2-letter state code."
+      - name: jurisdiction_name
+        description: "Display name of the government; an id-shaped value is resolved to its name through int_jurisdictions, otherwise null."
+      - name: city
+        description: "City, when known."
+      - name: outcome_raw
+        description: "Outcome as the source gave it (decision outcome or bill status)."
+      - name: occurred_at
+        description: >
+          When the decision was made or the bill was last acted on (#4191): meeting
+          date for local decisions when event_meeting has one; otherwise the
+          bronze/seed timestamp (bills keep latest action date).
+      - name: session
+        description: "Legislative session for a bill; null for local decisions."
+      - name: assign_score
+        description: "How closely the item matched the question (cosine similarity to the question centroid; 1.0 for curated rows)."
+      - name: outcome_normalized
+        description: "Outcome mapped from outcome_raw. Local decisions: approved, denied, deferred, moratorium or other. State bills: enacted, vetoed, failed, carried_over, died_in_committee or pending."
   - name: stg_instance_argument
     description: "Bridge: each instance to the canonical arguments it expressed."
     columns:
       - name: instance_argument_id
+        description: "Primary key: md5 of instance_id and argument_id."
         tests: [unique, not_null]
+      - name: instance_id
+        description: "Question instance (stg_question_instance) that expressed the argument."
+      - name: argument_id
+        description: "Canonical argument (stg_canonical_argument) it expressed."
+      - name: verbatim_excerpt
+        description: "The raw argument snippet, up to 600 characters."
+      - name: source_view
+        description: "Which view of the decision the snippet came from (dominant or counter)."
+      - name: match_score
+        description: "Cosine similarity of the snippet to the key point (higher is closer); the best match per instance and argument is kept."
   - name: stg_question_relation
     description: "Cross-level relations between policy questions (preempts/implements/related)."
     columns:
       - name: relation_id
+        description: "Primary key: md5 of the two question ids and the relation type."
         tests: [unique, not_null]
+      - name: from_question_id
+        description: "The state-level question (stg_policy_question)."
+      - name: to_question_id
+        description: "The local-level question it relates to."
+      - name: relation_type
+        description: "preempts (the state bills limit local authority), implements (they enable local action) or related (topic overlap only)."
+      - name: evidence
+        description: "How the link was found: the similarity score, any matched keyword and a snippet of the local question."

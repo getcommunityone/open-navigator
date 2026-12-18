@@ -5,7 +5,12 @@
  */
 import type { GoverningBody } from './governingBodies'
 
-export type IneligibleReason = 'not_a_census_place' | 'statistical_subdivision' | 'consolidated_city' | 'has_website'
+export type IneligibleReason =
+  | 'not_a_census_place'
+  | 'statistical_subdivision'
+  | 'consolidated_city'
+  | 'inactive_census_place'
+  | 'has_website'
 
 export interface SitePlace {
   jurisdiction_id: string
@@ -44,6 +49,20 @@ export interface SiteSource {
   updated_at: string | null
 }
 
+/** One of the government's own links (#3912). */
+export interface StatementLink {
+  label: string
+  url: string
+}
+
+/** "From [government]" (#3912): the government's own words, written under a verified claim, shown apart from the record. */
+export interface GovernmentStatement {
+  government_name: string
+  description: string | null
+  links: StatementLink[]
+  updated_at: string | null
+}
+
 export interface CommunitySite {
   place: SitePlace
   kind: 'community' | 'government'
@@ -53,6 +72,8 @@ export interface CommunitySite {
   bodies: GoverningBody[]
   recent_meetings: SiteMeeting[]
   sources: SiteSource[]
+  /** Null (or absent) unless a verified claimant wrote it. */
+  from_government?: GovernmentStatement | null
 }
 
 export const NOT_OFFICIAL = 'This is not an official government website.'
@@ -80,6 +101,9 @@ export function ineligibleLine(site: Pick<CommunitySite, 'ineligible_reason' | '
       return `${name} is part of a merged city and county government, which has its own page.`
     case 'statistical_subdivision':
       return `${name} is an area the Census draws for counting, not a town, so we don't host a page for it.`
+    case 'inactive_census_place':
+      // #3911: Census FUNCSTAT I (inactive) or F (fictitious).
+      return `The Census lists ${name} as inactive or as a placeholder, not a community, so we don't host a page for it.`
     default:
       return `We host pages only for Census places, towns, townships and counties. ${name} is not one of them.`
   }
@@ -88,4 +112,9 @@ export function ineligibleLine(site: Pick<CommunitySite, 'ineligible_reason' | '
 /** The body whose members answer "who represents you": the primary body, else none. */
 export function primaryBody(bodies: GoverningBody[]): GoverningBody | null {
   return bodies.find((b) => b.is_primary) ?? null
+}
+
+/** The heading of the government's own section: "From Testville". */
+export function fromGovernmentHeading(st: Pick<GovernmentStatement, 'government_name'>): string {
+  return `From ${st.government_name}`
 }

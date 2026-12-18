@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel, defaultTab, tabNoun } from './searchTabState'
+
+const TABS = [
+  { key: 'decisions', label: 'Decisions' },
+  { key: 'meetings', label: 'Meetings' },
+  { key: 'legislation', label: 'Legislation' },
+  { key: 'bills', label: 'Bills' },
+  { key: 'news', label: 'News' },
+] as const
+
+describe('buildResultTabs (#4162)', () => {
+  it('keeps the tab of a type asked for whose count is missing, with no number', () => {
+    const { tabs, counts } = buildResultTabs(TABS, ['decisions', 'meetings', 'bills'], { decisions: 4, bills: 2 })
+    expect(tabs.map((t) => t.key)).toEqual(['decisions', 'meetings', 'legislation', 'bills'])
+    expect(counts.meetings).toBeNull()
+    expect(formatTabCount(counts.meetings)).toBe('—')
+    expect(formatTabCount(counts.decisions)).toBe('4')
+  })
+
+  it('still hides a type whose count is 0', () => {
+    const { tabs, counts } = buildResultTabs(TABS, ['decisions', 'bills'], { decisions: 4, bills: 0 })
+    expect(tabs.map((t) => t.key)).toEqual(['decisions', 'legislation'])
+    expect(counts.bills).toBeUndefined()
+  })
+
+  it('never shows a tab for a type that was not asked for', () => {
+    const { tabs } = buildResultTabs(TABS, ['decisions'], { decisions: 1 })
+    expect(tabs.map((t) => t.key)).toEqual(['decisions', 'legislation'])
+  })
+
+  it('shows only Legislation before the counts arrive', () => {
+    const { tabs } = buildResultTabs(TABS, ['decisions'], undefined, false)
+    expect(tabs.map((t) => t.key)).toEqual(['legislation'])
+  })
+})
+
+describe('hasUncountedType (#4162)', () => {
+  it('is true when a type asked for has no count, so a zero total is not "no results"', () => {
+    expect(hasUncountedType(['meetings', 'bills'], { bills: 0 })).toBe(true)
+    expect(hasUncountedType(['meetings', 'bills'], { meetings: 0, bills: 0 })).toBe(false)
+    expect(hasUncountedType(['legislation'], {})).toBe(false)
+  })
+})
+
+describe('resultListState (#4162)', () => {
+  it('says a timed-out list took too long, never "no results"', () => {
+    expect(resultListState({ total_results: 0, timed_out_types: ['meetings'] }, 'meetings')).toBe('timed_out')
+    // Even when the count came back, a list that timed out has no rows to show.
+    expect(resultListState({ total_results: 119197, timed_out_types: ['meetings'] }, 'meetings')).toBe('timed_out')
+  })
+
+  it('says no results only when the list finished with none', () => {
+    expect(resultListState({ total_results: 0, timed_out_types: [] }, 'meetings')).toBe('empty')
+    expect(resultListState({ total_results: 0 }, 'meetings')).toBe('empty')
+    expect(resultListState({ total_results: 0, timed_out_types: ['bills'] }, 'meetings')).toBe('empty')
+    expect(resultListState({ total_results: 5, timed_out_types: [] }, 'meetings')).toBe('results')
+  })
+})
+
+describe('totalLabel', () => {
+  const passages = ['transcript passage', 'transcript passages'] as const
+  it('never calls an unfinished count 0 results', () => {
+    expect([totalLabel(0, true), totalLabel(1200, true), totalLabel(1200, false), totalLabel(1, false)]).toEqual([
+      'Results',
+      'At least 1,200 results',
+      '1,200 results',
+      '1 result',
+    ])
+  })
+
+  it('names the active tab, never a total across types (#4567)', () => {
+    expect([
+      totalLabel(1, false, passages),
+      totalLabel(1200, false, passages),
+      totalLabel(1200, true, passages),
+      totalLabel(0, true, passages),
+    ]).toEqual(['1 transcript passage', '1,200 transcript passages', 'At least 1,200 transcript passages', 'Results'])
+    expect(tabNoun('decisions')).toEqual(['decision', 'decisions'])
+    expect(tabNoun('documents')).toEqual(['transcript passage', 'transcript passages'])
+    expect(tabNoun('something_new')).toEqual(['result', 'results'])
+  })
+})
+
+describe('defaultTab (#4567)', () => {
+  const keys = ['decisions', 'organizations', 'meetings', 'documents']
+  it('opens on the first tab in display order with results, not the largest', () => {
+    expect(defaultTab(keys, { decisions: 43, documents: 124105, meetings: 122026 })).toBe('decisions')
+  })
+
+  it('skips a tab with no results or no count', () => {
+    expect(defaultTab(keys, { decisions: 0, organizations: null, meetings: 5, documents: 9 })).toBe('meetings')
+  })
+
+  it('falls back to the first tab when nothing is counted', () => {
+    expect(defaultTab(keys, {})).toBe('decisions')
+    expect(defaultTab([], {})).toBe('')
+  })
+})

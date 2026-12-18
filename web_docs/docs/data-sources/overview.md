@@ -4,7 +4,7 @@ displayed_sidebar: policyMakersSidebar
 
 # Data Sources Overview
 
-This document covers the **official, free, public datasets** used by Open Navigator.
+This document covers the **official, free, public datasets** used by CommunityOne Navigator.
 
 :::tip[ Full Citations & Academic References]
 For complete citations, licenses, and attribution for all data sources, see:
@@ -14,11 +14,11 @@ For complete citations, licenses, and attribution for all data sources, see:
 
 ## Data Scale & Coverage
 
-Open Navigator provides comprehensive coverage across the United States:
+CommunityOne Navigator provides comprehensive coverage across the United States:
 
 | Data Type | Count | Coverage |
 |-----------|-------|----------|
-| **U.S. Local Governments (national total)** | About 91,000 | Census Bureau, 2025. Open Navigator does not include special districts (about 40%) |
+| **U.S. Local Governments (national total)** | About 91,000 | Census Bureau, 2025. CommunityOne Navigator does not include special districts (about 40%) |
 | **Counties** | 3,144 | 100% of U.S. counties |
 | **Municipalities** | 19,500+ | Cities, towns, villages |
 | **Townships** | 36,000+ | County subdivisions |
@@ -34,7 +34,7 @@ Open Navigator provides comprehensive coverage across the United States:
 
 ## Data Source Categories
 
-Open Navigator integrates data from six main categories:
+CommunityOne Navigator integrates data from six main categories:
 
 1. **[Government Jurisdictions](#government-jurisdiction-data)** - Cities, counties, school districts (this page)
 2. **[Nonprofit Organizations](./nonprofit-sources.md)** - IRS Form 990s, charity ratings, transparency data
@@ -91,7 +91,7 @@ domains_df = await gsa.download_domain_list()
  - 19,491 municipalities (cities/towns)
  - 16,214 townships
  - 12,546 independent school districts
- - 39,555 special districts (not included in Open Navigator)
+ - 39,555 special districts (not included in CommunityOne Navigator)
 - FIPS codes (standardized IDs)
 - Population data
 - Geographic hierarchy (state, county, place)

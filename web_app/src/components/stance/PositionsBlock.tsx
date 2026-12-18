@@ -35,6 +35,7 @@ const toPassage = (q: PositionQuote): Passage => ({
   videoUrl: q.video_url,
   startSeconds: q.start_seconds,
   about: q.decision_headline,
+  commentId: q.public_comment_id || null,
 })
 
 /**
@@ -62,7 +63,7 @@ export default function PositionsBlock({ data, status, scope, labelledBy, quotes
   if (status === 'loading') {
     return (
       <p className="folio-muted" role="status">
-        Loading who spoke up…
+        Loading public comments…
       </p>
     )
   }

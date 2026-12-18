@@ -164,7 +164,7 @@ describe('GA subscribe', () => {
   it('fires once the server confirms a new follow', () => {
     reportSubscribe(state(true), 'AL')
     expect(ga.events).toEqual([
-      { name: 'subscribe', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
+      { name: 'follow', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
     ])
   })
 
@@ -183,6 +183,14 @@ describe('People Finder (#3569)', () => {
     expect(toPeople([a, b]).map((p) => p.id)).toEqual(['ocd-membership/a', 'ocd-membership/b'])
     expect(toPeople([b, a]).map((p) => p.id)).toEqual(['ocd-membership/b', 'ocd-membership/a'])
     expect(toPeople([a])[0]!.stateCode).toBe('AL')
+  })
+
+  it('shows the government or body each official serves, not the state (#4353)', () => {
+    const at = (jurisdiction?: string) =>
+      toPeople([{ metadata: { id: 'a', name: 'Ann A.', state: 'Alabama', jurisdiction } }])[0]!.organization
+    expect(at('Auburn Government')).toBe('Auburn')
+    expect(at('Office of the Governor')).toBe('Office of the Governor')
+    expect(at()).toBe('Alabama')
   })
 
   it('leaves out a result with no id rather than inventing one', () => {

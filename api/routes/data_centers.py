@@ -26,14 +26,17 @@ from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, model_validator
 
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from api.speaker_hide import without_hidden_speakers
 from core_lib.text import normalize_place_name, place_name_sql
 
+from api.routes import speaker_claims
 from api.routes.decision_people import DecisionPeople, DecisionPerson
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import (
@@ -788,6 +791,7 @@ class AreaConcern(BaseModel):
     concern_rank: int
     is_dominant: bool
     jurisdiction_name: str | None = None
+    first_meeting_on: date | None = Field(None, description="Earliest meeting with this concern in scope (#4566).")
     last_meeting_on: date | None = None
     jurisdictions: list[str] = Field(
         ...,
@@ -816,7 +820,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
     """
     national_sql = (
         "SELECT concern, mention_count, objection_count, share, concern_rank, is_dominant, "
-        "jurisdiction_name, last_meeting_on, ARRAY[]::text[] AS jurisdictions "
+        "jurisdiction_name, first_meeting_on, last_meeting_on, ARRAY[]::text[] AS jurisdictions "
         "FROM area_concern WHERE area_level = 'national' "
         "ORDER BY concern_rank, concern"
     )
@@ -831,13 +835,14 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
         where.append(place_match("jurisdiction_name", scope.city, params))
     area_sql = (
         "WITH scoped AS ("
-        "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, last_meeting_on"
+        "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, first_meeting_on, last_meeting_on"
         f"  FROM area_concern WHERE {' AND '.join(where)}"
         "), scope_objections AS ("
         "  SELECT coalesce(sum(objection_count), 0)::int AS n"
         "  FROM (SELECT DISTINCT state_code, jurisdiction_name, objection_count FROM scoped) AS towns"
         "), by_concern AS ("
-        "  SELECT concern, sum(mention_count)::int AS mention_count, max(last_meeting_on) AS last_meeting_on,"
+        "  SELECT concern, sum(mention_count)::int AS mention_count, min(first_meeting_on) AS first_meeting_on,"
+        "    max(last_meeting_on) AS last_meeting_on,"
         "    coalesce(array_agg(DISTINCT jurisdiction_name ORDER BY jurisdiction_name)"
         "      FILTER (WHERE jurisdiction_name IS NOT NULL), ARRAY[]::text[]) AS jurisdictions"
         "  FROM scoped GROUP BY concern"
@@ -850,7 +855,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
         "SELECT concern, mention_count, objection_count, share, concern_rank, "
         "(concern_rank = 1 AND mention_count >= 3) AS is_dominant, "
         "CASE WHEN cardinality(jurisdictions) = 1 THEN jurisdictions[1] END AS jurisdiction_name, "
-        "last_meeting_on, jurisdictions "
+        "first_meeting_on, last_meeting_on, jurisdictions "
         "FROM ranked ORDER BY concern_rank, concern"
     )
     return area_sql, params, national_sql
@@ -1446,7 +1451,8 @@ name, whose whole verbatim quote (20+ characters) is inside the passage's excerp
 words that show it come from the same row; `stances` > 1 (the one speaker's matched comments disagree) serves neither."""
 
 MENTION_INTRO_SPEAKER_SQL = (
-    "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role "
+    "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role, "
+    "s.meeting_passage_speaker_id, s.meeting_speaker_intro_id "
     "FROM meeting_passage_speaker s "
     "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL "
     f"{TIER_FILTER}"
@@ -1515,8 +1521,11 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
     unnamed = [m for m in mention_ids if str(m) not in speakers]
     if unnamed:
         try:
-            for r in await fetch_tier_aware(conn, MENTION_INTRO_SPEAKER_SQL, unnamed, what="data-centers mention cards"):
-                intro_speakers[str(r["data_center_meeting_mention_id"])] = dict(r)
+            intro_rows = await fetch_tier_aware(
+                conn, MENTION_INTRO_SPEAKER_SQL, unnamed, what="data-centers mention cards"
+            )
+            for r in await without_hidden_speakers(conn, intro_rows):
+                intro_speakers[str(r["data_center_meeting_mention_id"])] = r
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("data-centers: meeting_passage_speaker unavailable for mention cards ({}); speakers null", e)
     for r in rows:
@@ -1703,7 +1712,7 @@ async def list_data_center_meeting_mentions(
                         conn,
                         DATA_CENTER_TOPIC_ID,
                         [(r.get("video_id"), r.get("state_code"), r.get("meeting_date")) for r in item_rows],
-                        title_stance="against",  # "America hates data centers."
+                        title_stance="against",  # a title that says residents spoke against data centers
                     )
                     for r in item_rows:
                         r["related_bills"] = bills.get(str(r.get("video_id")), [])
@@ -2921,6 +2930,11 @@ async def data_center_positions(
                     )
                     sides[side].append(PositionQuote(**row))
                 scope_source = "caption_shape"
+        # #1064: an approved hide shows "A resident", an approved remove drops the quote (the recording stays).
+        claim_actions = await run_in_threadpool(
+            speaker_claims.approved_hide_remove, [q.public_comment_id for v in sides.values() for q in v]
+        )
+        sides = {k: speaker_claims.apply_speaker_claims(v, claim_actions) for k, v in sides.items()}
         by_state, national_source = merge_caption_speakers_by_state(
             merge_lean_by_state(state_rows, state_lean), cap_state_rows
         )

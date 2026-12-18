@@ -2,7 +2,7 @@
 PostgreSQL-based search functions
 Uses indexed search tables for fast queries (10-100x faster than parquet)
 """
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional, List, Sequence, Tuple
 from urllib.parse import quote
 from loguru import logger
 import asyncio
@@ -10,10 +10,10 @@ import asyncpg
 import json
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
-from api.database import DATA_SEARCH_PATH
+from api.database import create_serving_pool
 from api.topic_readings import youtube_watch_url
 
 # Database configuration
@@ -153,9 +153,16 @@ MEETING_RESULT_CAP = 25
 # shows a page, so the most-recent pool yields exactly the displayed rows.
 MEETING_CANDIDATE_POOL = 400
 
+# Meeting documents (agendas, minutes) get the same treatment: rank the newest matches, highlight one page (#4140).
+MEETING_DOC_CANDIDATE_POOL = 200
+MEETING_DOC_SNIPPET_CHARS = 50_000
+
 # Connection pools (created on first request)
 _db_pool = None  # Production database pool (Neon)
 _db_pool_lock: asyncio.Lock | None = None
+
+# Does event_documents have the stored content_tsv here? None until has_stored_transcript_tsv has looked.
+_stored_transcript_tsv: Optional[bool] = None
 
 
 def _parse_speaker_slugs(value: Any) -> List[str]:
@@ -270,6 +277,8 @@ _MEETING_DOC_TSV = (
     "to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
     "|| ' ' || coalesce(body_name, ''))"
 )
+# Ranking reads only the opening of each candidate's text; matching and the total use all of it (#4140).
+_MEETING_DOC_RANK_TSV = _MEETING_DOC_TSV.replace("coalesce(content, '')", "left(coalesce(content, ''), 20000)")
 
 async def detect_place_in_query(query: Optional[str]) -> tuple:
     """Detect a "<city> <state>" place inside a free-text search query.
@@ -365,9 +374,8 @@ async def get_db_pool():
 
             from api import db_activity
 
-            _db_pool = await asyncpg.create_pool(
+            _db_pool = await create_serving_pool(
                 DATABASE_URL, min_size=2, max_size=20,
-                server_settings={"search_path": DATA_SEARCH_PATH},
                 # Each query's outcome is noted so /api/ready needn't wake the database to probe it (#3539).
                 init=db_activity.init_connection,
             )
@@ -438,6 +446,228 @@ async def resolve_county_name(county_fips: Optional[str]) -> Optional[str]:
     return county_name
 
 
+def _jurisdiction_branches(
+    query: Optional[str],
+    state: Optional[str],
+    city: Optional[str],
+    jurisdiction_levels: Optional[List[str]],
+    geoid: Optional[str],
+    district_functions: Optional[List[str]],
+    district_county_id: Optional[str],
+    min_population: Optional[int],
+    has_website: bool,
+    with_nicknames: bool = False,
+) -> Tuple[List[str], List[Any]]:
+    """The SELECTs (places, special districts) a jurisdictions search reads, and their parameters.
+
+    The result list and its count (#4145) are both built from this, so they can't disagree. No SELECT means no match.
+    ``with_nicknames`` (#4425): words also match a place's Wikidata nicknames (``place_nickname.nicknames``); the row's
+    ``matched_nickname`` names the one that matched, and its score is the better of the name's and the nickname's.
+    Only when ``place_nickname`` is served (see ``place_nicknames_served``).
+    """
+    # Map frontend level IDs to database types
+    level_mapping = {
+        'city': 'city',
+        'county': 'county',
+        'town': 'town',
+        'village': 'village',
+        'school_district': 'school_district',
+        'special_district': 'special_district',
+        'state': 'state'
+    }
+
+    # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
+    functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
+    district_county = (district_county_id or '').strip()
+    levels = set(jurisdiction_levels or [])
+    include_districts = bool(functions) or bool(district_county) or 'special_district' in levels
+    include_places = (
+        not functions and not district_county and (not levels or bool(levels - {'special_district'}))
+    )
+    if geoid and geoid.strip():
+        include_districts = False  # a GEOID names a Census place; districts have none
+    if min_population:
+        include_districts = False  # districts have no population on record (#4145)
+    if not include_places and not include_districts:
+        return [], []
+
+    # Build SQL query
+    where_clauses = []
+    params = []
+    param_idx = 1
+    has_query = query and query.strip()
+
+    # Text search filter first (if present) - must be $1 for score calculation
+    score_param_idx = None
+    if has_query:
+        # Use search_text field which includes name + state + type for better matching
+        name_match = f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})"
+        if with_nicknames:
+            name_match = (
+                # The ids are worked out once (an uncorrelated ARRAY), so the name's text index still serves the
+                # name side and the primary key the nickname side.
+                f"({name_match} OR jurisdiction_id = ANY(ARRAY(SELECT pn.jurisdiction_id FROM place_nickname pn, "
+                f"unnest(pn.nicknames) nick WHERE to_tsvector('english', nick) @@ plainto_tsquery('english', ${param_idx}))))"
+            )
+        where_clauses.append(name_match)
+        params.append(query)
+        score_param_idx = param_idx
+        param_idx += 1
+
+    # State filter
+    state_param_idx = city_param_idx = None
+    if state:
+        where_clauses.append(f"state_code = ${param_idx}")
+        params.append(state.upper())
+        state_param_idx = param_idx
+        param_idx += 1
+
+    # City filter
+    if city:
+        where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
+        params.append(f"%{city}%")
+        city_param_idx = param_idx
+        param_idx += 1
+
+    # Exact GEOID filter (homepage Browse places deep links).
+    if geoid and geoid.strip() and include_places:
+        where_clauses.append(f"geoid = ${param_idx}")
+        params.append(geoid.strip())
+        param_idx += 1
+
+    # Jurisdiction level filter
+    if jurisdiction_levels and include_places:
+        db_types = [level_mapping.get(level) for level in jurisdiction_levels
+                    if level_mapping.get(level) and level != 'special_district']
+        if db_types:
+            placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
+            # Filter on the canonical jurisdiction_type column (the mart exposes
+            # the API-level values city/county/town/.../state under that name).
+            where_clauses.append(f"jurisdiction_type IN ({placeholders})")
+            params.extend(db_types)
+            param_idx += len(db_types)
+
+    # Minimum population and website (#4145). A place with no population on record is left out, never guessed in.
+    if min_population:
+        where_clauses.append(f"population >= ${param_idx}")
+        params.append(int(min_population))
+        param_idx += 1
+    if has_website:
+        where_clauses.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+
+    # Build final WHERE clause
+    where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
+
+    # #2873: special districts come from their own table, with the same text, state and city filters.
+
+    d_where = []
+    if has_query:
+        d_where.append(
+            f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
+        )
+    if state:
+        d_where.append(f"state_code = ${state_param_idx}")
+    if city:
+        d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
+    if functions:
+        d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
+        params.append(functions)
+        param_idx += 1
+    if district_county:
+        d_where.append(f"county_jurisdiction_id = ${param_idx}")
+        params.append(district_county)
+        param_idx += 1
+    if has_website:
+        d_where.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+    d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
+
+    nickname_col = "NULL::text as matched_nickname"
+    if has_query:
+        select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
+        if with_nicknames:
+            nick_hit = (
+                f"FROM place_nickname pn, unnest(pn.nicknames) nick WHERE pn.jurisdiction_id = jurisdictions.jurisdiction_id "
+                f"AND to_tsvector('english', nick) @@ plainto_tsquery('english', ${score_param_idx})"
+            )
+            select_score = (
+                f"GREATEST(ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), "
+                f"plainto_tsquery('english', ${score_param_idx})), COALESCE((SELECT max(ts_rank(to_tsvector('english', nick), "
+                f"plainto_tsquery('english', ${score_param_idx}))) {nick_hit}), 0)) as score"
+            )
+            nickname_col = f"(SELECT min(nick) {nick_hit}) as matched_nickname"
+        d_score = (
+            f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
+        )
+    else:
+        select_score = "1.0 as score"
+        d_score = "1.0 as score"
+
+    branches = []
+    if include_places:
+        branches.append(f"""
+            SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
+                   county_name as county, geoid, population, latitude, longitude, website_url,
+                   jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
+                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}, {nickname_col}
+            FROM jurisdictions
+            WHERE {where_sql}""")
+    if include_districts:
+        # Tracked districts (#2874) first among equal scores.
+        branches.append(f"""
+            SELECT name, 'special_district' as type, state_code, state_name as state,
+                   county_name as county, NULL::text as geoid, NULL::bigint as population,
+                   NULL::double precision as latitude, NULL::double precision as longitude, website_url,
+                   jurisdiction_id, district_function_code, district_function,
+                   is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score},
+                   NULL::text as matched_nickname
+            FROM special_districts
+            WHERE {d_where_sql}""")
+    if not branches:
+        return [], []
+    return branches, params
+
+
+# ``at`` is None until the first live check (#4471). Do not use 0.0: on a young
+# process ``time.monotonic() < 300`` would skip the query forever.
+_NICKNAMES_SERVED: Dict[str, Any] = {"ok": False, "at": None}
+
+
+async def place_nicknames_served(pool: Any) -> bool:
+    """Whether ``place_nickname`` is in the serving schema (#4425), checked at most every 5 minutes.
+
+    A database that hasn't published it yet must still answer place searches, by name only.
+    A never-checked cache (``at is None``) always runs ``to_regclass`` (#4471).
+    """
+    import time
+
+    now = time.monotonic()
+    if _NICKNAMES_SERVED["ok"]:
+        return True
+    at = _NICKNAMES_SERVED["at"]
+    if at is not None and now - at < 300:
+        return False
+    _NICKNAMES_SERVED["at"] = now
+    try:
+        async with pool.acquire() as conn:
+            _NICKNAMES_SERVED["ok"] = bool(await conn.fetchval("SELECT to_regclass('place_nickname') IS NOT NULL"))
+    except Exception as e:  # noqa: BLE001 - an unanswered check means search by name only
+        logger.warning(f"place_nickname check failed, searching places by name only: {e}")
+        _NICKNAMES_SERVED["ok"] = False
+    return bool(_NICKNAMES_SERVED["ok"])
+
+
+async def _jurisdiction_branches_served(pool: Any, query: Optional[str], *args: Any) -> Tuple[List[str], List[Any]]:
+    """``_jurisdiction_branches`` with nicknames when they can matter (#4425): words, a places branch, and a served
+    ``place_nickname``. A districts-only search, or one with no words, never asks whether the table is there."""
+    branches, params = _jurisdiction_branches(query, *args)
+    has_places = any("FROM jurisdictions" in b for b in branches)
+    if query and query.strip() and has_places and await place_nicknames_served(pool):
+        return _jurisdiction_branches(query, *args, with_nicknames=True)
+    return branches, params
+
+
 async def search_jurisdictions_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -447,9 +677,15 @@ async def search_jurisdictions_pg(
     limit: int = 10,
     offset: int = 0,
     district_functions: Optional[List[str]] = None,
+    district_county_id: Optional[str] = None,
+    min_population: Optional[int] = None,
+    has_website: bool = False,
 ) -> List[SearchResult]:
     """
     Search jurisdictions using PostgreSQL full-text search
+
+    ``district_county_id`` (#2927) narrows to special districts listed in that county (``county_jurisdiction_id``,
+    the county of the district's mailing address), so it returns districts only, like a function filter.
 
     Special districts (#2873) live in public.special_districts, not jurisdictions, until #2880. They are read
     when the 'special_district' level is selected or a district function filter is given (district_functions =
@@ -462,6 +698,9 @@ async def search_jurisdictions_pg(
         jurisdiction_levels: Filter by types (city, county, town, school_district, etc.)
         limit: Max results
         offset: Pagination offset
+        min_population: Keep places with at least this many people (#4145). Places with no population on record, which
+            include every town and special district, are left out.
+        has_website: Keep places with a website on record (#4145)
     
     Returns:
         List of SearchResult objects
@@ -471,132 +710,18 @@ async def search_jurisdictions_pg(
     
     try:
         pool = await get_db_pool()
-        
-        # Map frontend level IDs to database types
-        level_mapping = {
-            'city': 'city',
-            'county': 'county',
-            'town': 'town',
-            'village': 'village',
-            'school_district': 'school_district',
-            'special_district': 'special_district',
-            'state': 'state'
-        }
-        
-        # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
-        functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
-        levels = set(jurisdiction_levels or [])
-        include_districts = bool(functions) or 'special_district' in levels
-        include_places = not functions and (not levels or bool(levels - {'special_district'}))
-        if geoid and geoid.strip():
-            include_districts = False  # a GEOID names a Census place; districts have none
-        if not include_places and not include_districts:
-            return []
 
-        # Build SQL query
-        where_clauses = []
-        params = []
-        param_idx = 1
-        has_query = query and query.strip()
-        
-        # Text search filter first (if present) - must be $1 for score calculation
-        score_param_idx = None
-        if has_query:
-            # Use search_text field which includes name + state + type for better matching
-            where_clauses.append(f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})")
-            params.append(query)
-            score_param_idx = param_idx
-            param_idx += 1
-        
-        # State filter
-        state_param_idx = city_param_idx = None
-        if state:
-            where_clauses.append(f"state_code = ${param_idx}")
-            params.append(state.upper())
-            state_param_idx = param_idx
-            param_idx += 1
-        
-        # City filter
-        if city:
-            where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
-            params.append(f"%{city}%")
-            city_param_idx = param_idx
-            param_idx += 1
-
-        # Exact GEOID filter (homepage Browse places deep links).
-        if geoid and geoid.strip() and include_places:
-            where_clauses.append(f"geoid = ${param_idx}")
-            params.append(geoid.strip())
-            param_idx += 1
-        
-        # Jurisdiction level filter
-        if jurisdiction_levels and include_places:
-            db_types = [level_mapping.get(level) for level in jurisdiction_levels
-                        if level_mapping.get(level) and level != 'special_district']
-            if db_types:
-                placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
-                # Filter on the canonical jurisdiction_type column (the mart exposes
-                # the API-level values city/county/town/.../state under that name).
-                where_clauses.append(f"jurisdiction_type IN ({placeholders})")
-                params.extend(db_types)
-                param_idx += len(db_types)
-        
-        # Build final WHERE clause
-        where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-
-        # #2873: special districts come from their own table, with the same text, state and city filters.
-
-        d_where = []
-        if has_query:
-            d_where.append(
-                f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-                f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
-            )
-        if state:
-            d_where.append(f"state_code = ${state_param_idx}")
-        if city:
-            d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
-        if functions:
-            d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
-            params.append(functions)
-            param_idx += 1
-        d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
-
-        if has_query:
-            select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
-            d_score = (
-                f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-                f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
-            )
-        else:
-            select_score = "1.0 as score"
-            d_score = "1.0 as score"
-
-        branches = []
-        if include_places:
-            branches.append(f"""
-                SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
-                       county_name as county, geoid, population, latitude, longitude, website_url,
-                       jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
-                       NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
-                FROM jurisdictions
-                WHERE {where_sql}""")
-        if include_districts:
-            # Tracked districts (#2874) first among equal scores.
-            branches.append(f"""
-                SELECT name, 'special_district' as type, state_code, state_name as state,
-                       county_name as county, NULL::text as geoid, NULL::bigint as population,
-                       NULL::double precision as latitude, NULL::double precision as longitude, website_url,
-                       jurisdiction_id, district_function_code, district_function,
-                       is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
-                FROM special_districts
-                WHERE {d_where_sql}""")
+        branches, params = await _jurisdiction_branches_served(
+            pool, query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
+            min_population, has_website,
+        )
         if not branches:
             return []
+        param_idx = len(params) + 1
 
         sql = f"""
             SELECT * FROM ({" UNION ALL ".join(branches)}) r
-            ORDER BY score DESC, tracked_rank, name ASC
+            ORDER BY score DESC, tracked_rank, name ASC, jurisdiction_id  -- the id keeps pages from repeating a name
             LIMIT ${param_idx}
             OFFSET ${param_idx + 1}
         """
@@ -619,12 +744,13 @@ async def search_jurisdictions_pg(
                     result_type='jurisdiction',
                     title=row['name'],
                     subtitle=f"{jurisdiction_label}",
-                    description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else ""),
+                    description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else "")
+                    + (f" • Also called {row['matched_nickname']}" if row.get('matched_nickname') else ""),
                     # A district has no page yet (#2880): link its own website, or nothing.
-                    # A place with a geoid opens its place page (#646, the route Places' chips use); without one,
+                    # A place with a geoid opens its front page (#646, #4324, as Places' chips do); without one,
                     # the Places browser searched for its name. /jurisdictions/{geoid} has no route.
                     url=(row['website_url'] if is_district
-                         else f"/jurisdiction/{quote(str(row['geoid']), safe='')}/meetings" if row['geoid']
+                         else f"/jurisdiction/{quote(str(row['geoid']), safe='')}" if row['geoid']
                          else f"/jurisdictions?q={quote(str(row['name'] or ''), safe='')}"),
                     score=float(row.get('score', 1.0)) if query else 1.0,
                     metadata={
@@ -639,6 +765,8 @@ async def search_jurisdictions_pg(
                         'district_function_code': row['district_function_code'],
                         'district_function': row['district_function'],
                         'is_tracked': row['is_tracked'],
+                        # #4425: the Wikidata nickname the words matched, when they matched one.
+                        'nickname': row.get('matched_nickname'),
                     }
                 ))
             
@@ -648,6 +776,29 @@ async def search_jurisdictions_pg(
     except Exception as e:
         logger.error(f"PostgreSQL jurisdictions search error: {e}")
         return []
+
+
+async def count_jurisdictions_pg(
+    query: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    jurisdiction_levels: Optional[List[str]] = None,
+    geoid: Optional[str] = None,
+    district_functions: Optional[List[str]] = None,
+    district_county_id: Optional[str] = None,
+    min_population: Optional[int] = None,
+    has_website: bool = False,
+) -> int:
+    """How many rows ``search_jurisdictions_pg`` matches with the same filters (#4145). Raises when the query fails."""
+    pool = await get_db_pool()
+    branches, params = await _jurisdiction_branches_served(
+        pool, query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions,
+        district_county_id, min_population, has_website,
+    )
+    if not branches:
+        return 0
+    async with pool.acquire() as conn:
+        return int(await conn.fetchval(f"SELECT count(*) FROM ({' UNION ALL '.join(branches)}) r", *params) or 0)
 
 
 async def search_persons_pg(
@@ -1582,6 +1733,53 @@ def date_sort_direction(sort: Optional[str]) -> Optional[str]:
     return None
 
 
+# A search's date range (#4268): first day, last day, both included, either left open.
+DateRange = Tuple[Optional[date], Optional[date]]
+
+# event_meeting keeps its date as text, and some rows say 'unknown': only a real ISO date counts.
+MEETING_DAY = "(CASE WHEN {m}.meeting_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN left({m}.meeting_date, 10) END)"
+# A decision's day, as its result shows it: the event's date, else the meeting's.
+DECISION_DAY = (
+    "(CASE WHEN COALESCE(NULLIF({m}.event_date, ''), NULLIF({m}.meeting_date, '')) "
+    "~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' "
+    "THEN left(COALESCE(NULLIF({m}.event_date, ''), NULLIF({m}.meeting_date, '')), 10) END)"
+)
+
+
+def date_range_where(
+    col: str, dates: Optional[DateRange], params: List[Any], *, iso_text: bool = False
+) -> List[str]:
+    """The WHERE clauses that keep ``col`` inside ``dates`` (#4268). Adds its values to ``params``; none without a range.
+
+    A row with no date never matches. ``iso_text`` is for a column that holds 'YYYY-MM-DD' as text, which sorts as dates do.
+    """
+    out: List[str] = []
+    for op, day in zip((">=", "<="), dates or ()):
+        if day is not None:
+            params.append(day.isoformat() if iso_text else day)
+            out.append(f"{col} {op} ${len(params)}::{'text' if iso_text else 'date'}")
+    return out
+
+
+def text_day(col: str, has_match: bool) -> str:
+    """The date column of a table of long texts, as a date range compares it (#4268).
+
+    With words to match, ``+ 0`` keeps Postgres off the date index. It would otherwise take the state's rows in the range
+    and parse each whole transcript for the words (58 s for "zoning" in Texas, against 0.5 s through the text index).
+    """
+    return f"({col} + 0)" if has_match else col
+
+
+def decision_date_exists(dates: Optional[DateRange], params: List[Any], event_col: str) -> List[str]:
+    """Keeps a decision, or a bill named at a meeting, by the date of its meeting (``event_col`` is its c1_event_id)."""
+    inner = date_range_where(DECISION_DAY.format(m="dm_day"), dates, params, iso_text=True)
+    if not inner:
+        return []
+    return [
+        f"EXISTS (SELECT 1 FROM event_meeting dm_day WHERE dm_day.c1_event_id = {event_col} AND {' AND '.join(inner)})"
+    ]
+
+
 def meeting_body_exists(video_col: str, body_idx: int) -> str:
     """EXISTS predicate: the meeting keyed by ``video_col`` was held by the body type in ``$body_idx`` (#2822).
 
@@ -1617,7 +1815,16 @@ def not_copy_of_sql(video_col: str, main_table: str) -> str:
 
     ``main_table`` is ``event_meeting`` (the analysed meeting is listed instead) or ``event_documents`` (the main
     copy's transcript is listed instead). Probes the map and the table's ``video_id`` index, Open Publica rows only.
+
+    Copies of analysed meetings are few (161 on 2026-12-16), so they are looked up once for the whole query (#4140):
+    probing per row scanned ``event_meeting`` 1,549 times for "data centers".
     """
+    if main_table == "event_meeting":
+        return (
+            f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR {video_col} NOT IN (SELECT k.source_id "
+            "FROM meeting_source_map k JOIN event_meeting mk ON mk.video_id = k.meeting_key "
+            "WHERE k.meeting_key <> k.source_id))"
+        )
     return (
         f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR NOT EXISTS (SELECT 1 FROM meeting_source_map k "
         f"JOIN {main_table} mk ON mk.video_id = k.meeting_key "
@@ -1649,6 +1856,46 @@ async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[st
     return {r["video_id"]: {"body_type": r["body_type"], "body_type_label": r["body_type_label"]} for r in rows}
 
 
+def is_phrase_query(q: str | None) -> bool:
+    """A search with words in double quotes (#4366): those words must appear together, in order."""
+    return bool(q) and '"' in q
+
+
+def text_tsquery(q: str | None, idx: int) -> str:
+    """The tsquery for the reader's words at ``$idx`` (#4366).
+
+    Words in double quotes (``"delta dental"``) are a phrase: ``websearch_to_tsquery`` matches them whole and in order,
+    so "CareJourney" doesn't match "care journey". Without quotes nothing changes: ``plainto_tsquery``, every word, any
+    order (and "or" or a leading "-" keep no special meaning).
+    """
+    fn = "websearch_to_tsquery" if is_phrase_query(q) else "plainto_tsquery"
+    return f"{fn}('english', ${idx})"
+
+
+def like_pattern(q: str) -> str:
+    """``%q%`` for the ILIKE legs, without the quote marks, which no title holds (#4366)."""
+    return f"%{q.replace(chr(34), '').strip()}%"
+
+
+def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int], phrase: bool = False) -> str:
+    """FROM item ``ed``: the transcripts that match the query in their title or their text (#4140).
+
+    The two conditions are looked up apart, never written as one ``OR``. The title's trigram index only narrows to
+    pages, so an ``OR`` makes Postgres re-check both conditions on those pages, which parses whole transcripts. A
+    transcript that matches both ways comes back twice: callers count or keep distinct meetings. Without a query it is
+    the plain table.
+    """
+    if not (like_idx and fts_idx):
+        return "event_documents ed"
+    return (
+        f"(SELECT * FROM event_documents t WHERE t.event_title ILIKE ${like_idx} "
+        "UNION ALL "
+        "SELECT * FROM event_documents b "
+        f"WHERE to_tsvector('english', b.content) @@ "
+        f"{'websearch_to_tsquery' if phrase else 'plainto_tsquery'}('english', ${fts_idx})) ed"
+    )
+
+
 def meeting_passage_where(
     *,
     match_sql: Optional[str],
@@ -1657,6 +1904,7 @@ def meeting_passage_where(
     use_county: bool,
     county_names_lower_idx: Optional[int],
     body_idx: Optional[int] = None,
+    date_where: Sequence[str] = (),
 ) -> Optional[str]:
     """WHERE for the meeting-passage leg of meeting search (#1007), or None when it doesn't apply.
 
@@ -1679,6 +1927,7 @@ def meeting_passage_where(
         where.append(f"lower(dm.jurisdiction_name) = lower(${city_idx})")
     if body_idx:
         where.append(meeting_body_exists("dm.video_id", body_idx))
+    where.extend(date_where)
     where.append("NOT EXISTS (SELECT 1 FROM event_meeting em3 WHERE em3.video_id = dm.video_id)")
     where.append("NOT EXISTS (SELECT 1 FROM event_documents ed3 WHERE ed3.video_id = dm.video_id)")
     return " AND ".join(where)
@@ -1694,6 +1943,7 @@ async def search_events_pg(
     county_fips: Optional[str] = None,
     sort: Optional[str] = None,
     body_type: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Search meetings using PostgreSQL.
@@ -1751,7 +2001,7 @@ async def search_events_pg(
 
         q_like_idx = q_fts_idx = None
         if has_query:
-            params.append(f"%{q}%")
+            params.append(like_pattern(q))
             q_like_idx = len(params)   # %q% for ILIKE (both legs)
             params.append(q)
             q_fts_idx = len(params)    # raw q for plainto_tsquery (both legs)
@@ -1806,7 +2056,7 @@ async def search_events_pg(
                 f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
                 f"OR EXISTS (SELECT 1 FROM event_decision d "
                 f"WHERE d.c1_event_id = em.c1_event_id "
-                f"AND d.search_tsv @@ plainto_tsquery('english', ${q_fts_idx})))"
+                f"AND d.search_tsv @@ {text_tsquery(q, q_fts_idx)}))"
             )
         if state_idx:
             em_where.append(f"em.state_code = ${state_idx}")
@@ -1838,6 +2088,7 @@ async def search_events_pg(
             )
         if body_idx:
             em_where.append(meeting_body_exists("em.video_id", body_idx))
+        em_where.extend(date_range_where(MEETING_DAY.format(m="em"), dates, params, iso_text=True))
         em_where_sql = " AND ".join(em_where) if em_where else "TRUE"
 
         # ---- Unanalyzed leg (every meeting-video not already analyzed) --------
@@ -1850,17 +2101,9 @@ async def search_events_pg(
         # all of them except those already in event_meeting (the NOT EXISTS
         # dedup below). Previously gated on event_id IS NULL, which hid ~99k
         # videos linked to an event but not AI-analyzed.
+        # The query itself (title or transcript text) is matched in the FROM item, transcript_rows_sql: the serving
+        # copy has no stored content_tsv, so the text is matched on to_tsvector('english', content), which has an index.
         ed_where: List[str] = []
-        if has_query:
-            # Body match is the whole point: surface transcript-BODY hits, not
-            # just title hits. The serving copy drops the materialized content_tsv
-            # column, so match on the EXPRESSION to_tsvector('english', content),
-            # which is backed by event_documents_content_fts_idx (an expression
-            # GIN index) — the planner index-matches it identically.
-            ed_where.append(
-                f"(ed.event_title ILIKE ${q_like_idx} "
-                f"OR to_tsvector('english', ed.content) @@ plainto_tsquery('english', ${q_fts_idx}))"
-            )
         if state_idx:
             ed_where.append(f"ed.state_code = ${state_idx}")
         if use_county:
@@ -1880,6 +2123,7 @@ async def search_events_pg(
             ed_where.append(f"to_tsvector('english', ed.content) @@ to_tsquery('english', ${topic_idx})")
         if body_idx:
             ed_where.append(meeting_body_exists("ed.video_id", body_idx))
+        ed_where.extend(date_range_where(text_day("ed.event_date", bool(has_query or topic_idx)), dates, params))
         # Dedup: never show a transcript whose video is already an analyzed meeting.
         ed_where.append(
             "NOT EXISTS (SELECT 1 FROM event_meeting em2 WHERE em2.video_id = ed.video_id)"
@@ -1893,6 +2137,9 @@ async def search_events_pg(
         # cast to text — no regex guard needed. The id tiebreaker keeps OFFSET
         # paging stable when rows share a date (or are undated).
         em_iso = "(CASE WHEN em.meeting_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN em.meeting_date END)"
+
+        # Bound here, before LIMIT, and only when the passage leg runs: Postgres can't type a value no clause uses.
+        dm_dates = date_range_where("dm.meeting_date", dates, params) if (has_query or topic_idx) else []
 
         # LIMIT/OFFSET apply to the MERGED set so single-type browse paging is
         # correct. Registered AFTER all WHERE params so the $n indices above hold.
@@ -1910,7 +2157,9 @@ async def search_events_pg(
         # Size the unanalyzed-leg candidate pool to at least cover the requested
         # page (offset + capped rows) so paging never runs short, but never scan
         # the whole match set. Inlined as an int literal (never user input).
-        meeting_pool_size = max(MEETING_CANDIDATE_POOL, safe_offset + capped_limit)
+        # Doubled for a query: a transcript matching in title and text is in the pool twice.
+        meeting_pool_size = max(MEETING_CANDIDATE_POOL, safe_offset + capped_limit) * (2 if has_query else 1)
+        ed_rows = transcript_rows_sql(q_like_idx, q_fts_idx, is_phrase_query(q))
 
         # Aligned projection across both legs. `is_analyzed` drives the primary
         # sort; `row_id` is the per-leg stable tiebreaker. Snippet/detoast is
@@ -1924,7 +2173,7 @@ async def search_events_pg(
         # else the named-topic OR-tsquery. None for a plain (unfiltered) browse.
         _match_q = None
         if has_query:
-            _match_q = f"plainto_tsquery('english', ${q_fts_idx})"
+            _match_q = text_tsquery(q, q_fts_idx)
         elif topic_idx:
             _match_q = f"to_tsquery('english', ${topic_idx})"
 
@@ -1935,6 +2184,7 @@ async def search_events_pg(
             use_county=use_county,
             county_names_lower_idx=county_names_lower_idx,
             body_idx=body_idx,
+            date_where=dm_dates,
         )
         # Passage leg snippet: the meeting's matching passages, tags stripped, headlined on the match query.
         _dm_snippet = (
@@ -2091,7 +2341,7 @@ async def search_events_pg(
                             ed.jurisdiction_type, ed.state_code, ed.state, ed.city,
                             ed.event_date, ed.video_id, ed.video_url,
                             {ed_key} AS meeting_key
-                        FROM event_documents ed
+                        FROM {ed_rows}
                         WHERE {ed_where_k}
                         ORDER BY ed.event_date DESC NULLS LAST, ed.event_document_id DESC
                         LIMIT {meeting_pool_size}
@@ -2221,7 +2471,8 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
     """Map a misspelled document query to its nearest real corpus spelling.
 
     Splits the raw query into alphabetic terms and, for each term that is NOT
-    already a known corpus lexeme, finds the closest lexeme in
+    already a known corpus lexeme (the list holds stems, so "centers" is known
+    by "center"; #4179), finds the closest lexeme in
     public.event_document_lexicon by trigram similarity (pg_trgm `%` operator +
     its GIN index, so this is an indexed lookup, not a scan). Returns the
     rebuilt query string only if at least one term was actually corrected,
@@ -2244,11 +2495,10 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
             term_l = term.lower()
             row = await conn.fetchrow(
                 """
-                SELECT word, (word = $1) AS exact
+                SELECT word, (word = $1 OR word = ANY(ts_lexize('english_stem', $1))) AS exact
                 FROM event_document_lexicon
-                WHERE word % $1
-                  AND left(word, 1) = left($1, 1)
-                ORDER BY (word = $1) DESC, similarity(word, $1) DESC, document_count DESC
+                WHERE (word % $1 AND left(word, 1) = left($1, 1)) OR word = ANY(ts_lexize('english_stem', $1))
+                ORDER BY exact DESC, similarity(word, $1) DESC, document_count DESC
                 LIMIT 1
                 """,
                 term_l,
@@ -2260,10 +2510,50 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
                 corrected.append(row["word"])
                 changed = True
     except Exception as e:  # lexicon missing / pg_trgm absent — skip correction
-        logger.debug(f"document query correction skipped: {e}")
+        logger.warning("Spelling correction is off, the word list can't be read: {}", type(e).__name__)
         return None
 
     return " ".join(corrected) if changed else None
+
+
+async def has_stored_transcript_tsv(conn: Any) -> bool:
+    """Whether ``event_documents`` carries the stored ``content_tsv`` here (looked up once per process).
+
+    The local warehouse has it; the production copy drops it to save space. Ranking the 400 candidates from it gives
+    the same order in 0.3 s as parsing their text does in 11 s (#4140).
+    """
+    global _stored_transcript_tsv
+    if _stored_transcript_tsv is None:
+        try:
+            _stored_transcript_tsv = bool(
+                await conn.fetchval(
+                    "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('event_documents') "
+                    "AND attname = 'content_tsv' AND NOT attisdropped)"
+                )
+            )
+        except Exception as e:  # noqa: BLE001 - ranking from the text always works
+            logger.warning("content_tsv lookup skipped: {}", type(e).__name__)
+            return False
+    return _stored_transcript_tsv
+
+
+async def suggest_corrected_query(raw: str | None) -> str | None:
+    """The nearest real spelling of a whole search query, or None (#4141).
+
+    Wraps `_suggest_corrected_query` with its own pooled connection, under the same transaction-scoped
+    `enable_seqscan = off` the documents leg uses, so unified search can correct a no-match query for every type.
+    Best-effort: any error (no pool, no lexicon) yields None and the search answers as typed.
+    """
+    if not raw or not raw.strip():
+        return None
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn, conn.transaction():
+            await conn.execute("SET LOCAL enable_seqscan = off")
+            return await _suggest_corrected_query(conn, raw)
+    except Exception as e:  # noqa: BLE001 — best-effort; the search answers as typed
+        logger.debug(f"search query correction skipped: {e}")
+        return None
 
 
 async def search_documents_pg(
@@ -2274,6 +2564,7 @@ async def search_documents_pg(
     offset: int = 0,
     county_fips: Optional[str] = None,
     sort: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Full-text search over event documents (meeting transcripts) using PostgreSQL.
@@ -2330,6 +2621,9 @@ async def search_documents_pg(
             params.append(city.strip())
             param_idx += 1
 
+        where_clauses.extend(date_range_where(text_day("event_date", bool(query and query.strip())), dates, params))
+        param_idx = len(params) + 1
+
         # Full-text body search over the transcript body. The serving copy drops
         # the materialized content_tsv column, so the MATCH is on the EXPRESSION
         # to_tsvector('english', content), backed by the expression GIN index
@@ -2339,19 +2633,19 @@ async def search_documents_pg(
         # match set. ts_headline reads raw `content` for the LIMIT window only.
         if query and query.strip():
             where_clauses.append(
-                f"to_tsvector('english', content) @@ plainto_tsquery('english', ${param_idx})"
+                f"to_tsvector('english', content) @@ {text_tsquery(query, param_idx)}"
             )
             params.append(query)
             q_idx = param_idx
             param_idx += 1
 
             order_by = (
-                f"ts_rank(to_tsvector('english', content), "
-                f"plainto_tsquery('english', ${q_idx})) DESC, event_date DESC NULLS LAST"
+                f"ts_rank(__RANK_TSV__, "
+                f"{text_tsquery(query, q_idx)}) DESC, event_date DESC NULLS LAST"
             )
             # Highlighted snippet around the matching passage
             snippet_sql = (
-                f"ts_headline('english', content, plainto_tsquery('english', ${q_idx}), "
+                f"ts_headline('english', content, {text_tsquery(query, q_idx)}, "
                 f"'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>')"
             )
         else:
@@ -2384,7 +2678,7 @@ async def search_documents_pg(
             pool_size = max(DOCUMENT_CANDIDATE_POOL, safe_offset + capped_limit)
             sql = f"""
                 WITH candidates AS (
-                    SELECT {select_cols}, content
+                    SELECT {select_cols}, content__STORED_TSV__
                     FROM event_documents
                     WHERE __WHERE__
                     ORDER BY event_date {_tx_dir} NULLS LAST, event_document_id {_tx_dir}
@@ -2425,6 +2719,17 @@ async def search_documents_pg(
         plain_sql = sql.replace("__WHERE__", where_sql)
 
         async with pool.acquire() as conn:
+            stored_tsv = bool(query and query.strip()) and await has_stored_transcript_tsv(conn)
+            keyed_sql, plain_sql = (
+                s.replace("__STORED_TSV__", ", content_tsv" if stored_tsv else "").replace(
+                    "__RANK_TSV__",
+                    "coalesce(content_tsv, to_tsvector('english', content))"
+                    if stored_tsv
+                    else "to_tsvector('english', content)",
+                )
+                for s in (keyed_sql, plain_sql)
+            )
+
             # The planner under-costs the content detoast and prefers a seq
             # scan over the GIN index; for the bounded candidate pool the index
             # is ~60x faster, so force it for this single-table query only
@@ -2480,8 +2785,9 @@ async def search_documents_pg(
                 # source video. Most orphan transcripts carry only a YouTube
                 # video_id (video_url is null), so synthesize the watch URL from
                 # it — otherwise the card has nothing to link to.
-                if row['event_id'] is not None:
-                    url = f"/documents?meeting_id={row['event_id']}"
+                if row['event_id'] is not None and row['video_id']:
+                    # #4211: the old /documents page is gone; this page holds the video, summary and transcript.
+                    url = f"/meetings/video/{quote(str(row['video_id']), safe=':')}"
                 elif row['video_url']:
                     url = row['video_url']
                 else:
@@ -2546,18 +2852,19 @@ async def search_meeting_documents_pg(
     limit: int = 10,
     offset: int = 0,
     sort: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """Full-text search over official meeting documents (agenda / minutes /
     attachments) backed by public.event_meeting_document.
 
-    Mirrors search_documents_pg but over the (tiny, ~2,900-row) meeting-document
-    mart: no two-phase candidate pool / SET LOCAL needed. Matches the STORED
-    content_tsv (GIN-indexed) which covers extracted PDF text plus title/body
-    metadata. The mart has no city/jurisdiction_name column, so the display name
+    Mirrors search_documents_pg: the newest MEETING_DOC_CANDIDATE_POOL matches are picked from the index first, then
+    ranked on their opening text, then the page is highlighted (#4140). Matching covers the served text plus
+    title/body; ensure_search_indexes indexes that expression. The total still counts every match
+    (search.count_meeting_documents). The mart has no city/jurisdiction_name column, so the display name
     and the optional city filter are derived from the jurisdiction_id slug.
 
     Args:
-        query: Search text (matched against content_tsv)
+        query: Search text (matched against the served text, title and body)
         state: Filter by state code ('AL') or full name ('Alabama')
         city: Filter by city name (matched against the jurisdiction_id slug)
         document_type: One of 'agenda' | 'minutes' | 'attachment' (whitelisted)
@@ -2600,22 +2907,29 @@ async def search_meeting_documents_pg(
             params.append(city.strip())
             param_idx += 1
 
+        where_clauses.extend(date_range_where(text_day("doc_date", bool(query and query.strip())), dates, params))
+        param_idx = len(params) + 1
+
         if query and query.strip():
             where_clauses.append(
-                f"{_MEETING_DOC_TSV} @@ plainto_tsquery('english', ${param_idx})"
+                f"{_MEETING_DOC_TSV} @@ {text_tsquery(query, param_idx)}"
             )
             params.append(query)
             q_idx = param_idx
             param_idx += 1
 
             order_by = (
-                f"ts_rank({_MEETING_DOC_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
+                f"ts_rank({_MEETING_DOC_RANK_TSV}, {text_tsquery(query, q_idx)}) DESC, "
                 "doc_date DESC NULLS LAST"
             )
+            _opening = f"left(coalesce(content, meeting_title, ''), {MEETING_DOC_SNIPPET_CHARS})"
+            _tsq = text_tsquery(query, q_idx)
+            _hl = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
+            # Some documents run to 3 million characters: highlight the opening when the match is in it.
             snippet_sql = (
-                "ts_headline('english', coalesce(content, meeting_title, ''), "
-                f"plainto_tsquery('english', ${q_idx}), "
-                "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>')"
+                f"CASE WHEN to_tsvector('english', {_opening}) @@ {_tsq} "
+                f"THEN ts_headline('english', {_opening}, {_tsq}, {_hl}) "
+                f"ELSE ts_headline('english', coalesce(content, meeting_title, ''), {_tsq}, {_hl}) END"
             )
         else:
             order_by = "doc_date DESC NULLS LAST, event_meeting_document_id"
@@ -2627,7 +2941,7 @@ async def search_meeting_documents_pg(
             order_by = f"doc_date {_doc_dir} NULLS LAST, event_meeting_document_id"
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-        capped_limit = min(limit, 50)
+        capped_limit = min(limit, DOCUMENT_RESULT_CAP)
         safe_offset = max(offset, 0)
 
         select_cols = (
@@ -2636,13 +2950,37 @@ async def search_meeting_documents_pg(
             "state_code, state, word_count"
         )
 
-        sql = f"""
-            SELECT {select_cols}, {snippet_sql} AS snippet
-            FROM event_meeting_document
-            WHERE {where_sql}
-            ORDER BY {order_by}
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        """
+        if query and query.strip():
+            # Ids first: sorting every match with its text would read every match's text.
+            pool_size = max(MEETING_DOC_CANDIDATE_POOL, safe_offset + capped_limit)
+            sql = f"""
+                WITH pool AS MATERIALIZED (
+                    SELECT event_meeting_document_id
+                    FROM event_meeting_document
+                    WHERE {where_sql}
+                    ORDER BY doc_date {_doc_dir or 'DESC'} NULLS LAST, event_meeting_document_id
+                    LIMIT {pool_size}
+                ),
+                candidates AS MATERIALIZED (
+                    SELECT {select_cols}, content
+                    FROM pool JOIN event_meeting_document USING (event_meeting_document_id)
+                ),
+                page AS MATERIALIZED (
+                    SELECT *, row_number() OVER (ORDER BY {order_by}, event_meeting_document_id) AS page_rank
+                    FROM candidates
+                    ORDER BY page_rank
+                    LIMIT ${param_idx} OFFSET ${param_idx + 1}
+                )
+                SELECT {select_cols}, {snippet_sql} AS snippet FROM page ORDER BY page_rank
+            """
+        else:
+            sql = f"""
+                SELECT {select_cols}, {snippet_sql} AS snippet
+                FROM event_meeting_document
+                WHERE {where_sql}
+                ORDER BY {order_by}
+                LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            """
         params.append(capped_limit)
         params.append(safe_offset)
 
@@ -2694,7 +3032,8 @@ async def search_bills_pg(
     session: Optional[str] = None,
     city: Optional[str] = None,
     limit: int = 10,
-    offset: int = 0
+    offset: int = 0,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Search legislation referenced in meetings, backed by the public.event_bill mart
@@ -2740,6 +3079,9 @@ async def search_bills_pg(
             )
             params.append(city.strip())
             param_idx += 1
+
+        where_clauses.extend(decision_date_exists(dates, params, "event_bill.c1_event_id"))
+        param_idx = len(params) + 1
 
         # Text search across title + official number (the only text event_bill carries)
         if query and query.strip():
@@ -2859,6 +3201,9 @@ async def search_bills_pg(
                     if state:
                         leg_params.append(state.upper())
                         leg_state = " AND state_code = $2"
+                    leg_state += "".join(
+                        f" AND {c}" for c in date_range_where("latest_action_date", dates, leg_params)
+                    )
                     leg_params.append(limit)
                     leg_sql = f"""
                         SELECT identifier, title, session_name, state_code, year
@@ -2912,6 +3257,21 @@ async def search_bills_pg(
     except Exception as e:
         logger.error(f"PostgreSQL bills search error: {e}")
         return []
+
+
+# A topic's decision, when we hold it: the two share an id, and the meeting must match too (#4282). Expects the topic
+# row as ``t``.
+TOPIC_HAS_DECISION_SQL = (
+    "EXISTS (SELECT 1 FROM event_decision d"
+    " WHERE d.event_decision_id = t.event_topic_id AND d.analysis_id = t.analysis_id)"
+)
+
+
+def topic_page_url(event_topic_id: str, event_meeting_id: Optional[int], has_decision: bool) -> Optional[str]:
+    """The page a meeting topic opens: its decision, else its meeting. A topic has no page of its own (#4282)."""
+    if has_decision:
+        return f"/decisions/{event_topic_id}"
+    return f"/meetings/{event_meeting_id}" if event_meeting_id is not None else None
 
 
 async def search_topics_pg(
@@ -2997,6 +3357,7 @@ async def search_topics_pg(
         where_sql = " AND ".join(where_conditions) if where_conditions else "TRUE"
 
         sql = f"""
+            WITH page AS MATERIALIZED (
             SELECT
                 event_topic_id,
                 analysis_id,
@@ -3014,6 +3375,10 @@ async def search_topics_pg(
             WHERE {where_sql}
             ORDER BY {order_by}, event_topic_id DESC
             LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            )
+            SELECT t.*, {TOPIC_HAS_DECISION_SQL} AS has_decision
+            FROM page t
+            ORDER BY {order_by}, event_topic_id DESC
         """
         params.append(limit)
         params.append(max(offset, 0))
@@ -3046,7 +3411,7 @@ async def search_topics_pg(
                     title=title,
                     subtitle=subtitle,
                     description=description,
-                    url=f"/topics/{row['event_topic_id']}",
+                    url=topic_page_url(row['event_topic_id'], row['analysis_id'], row['has_decision']),
                     score=1.0,
                     metadata={
                         'id': row['event_topic_id'],
@@ -3082,6 +3447,7 @@ async def search_decisions_pg(
     question_id: Optional[str] = None,
     topic_tsquery: Optional[str] = None,
     county_fips: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Search governance decisions, backed by the public.event_decision mart
@@ -3138,6 +3504,9 @@ async def search_decisions_pg(
             )
             params.append(city.strip())
             param_idx += 1
+
+        where_conditions.extend(decision_date_exists(dates, params, "d.c1_event_id"))
+        param_idx = len(params) + 1
 
         has_query = bool(query and query.strip())
         rank_idx = None
@@ -3963,6 +4332,7 @@ async def news_matches(
     query: Optional[str] = None,
     state: Optional[str] = None,
     city: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[dict]:
     """News stories in scope that pass the serving-time name gate, best match first.
 
@@ -3991,6 +4361,8 @@ async def news_matches(
         where.append(f"s.state_code = {_p(state.upper())}")
     if city and city.strip():
         where.append(f"(j.name IS NOT NULL AND {place_name_sql('j.name', _p(normalize_place_name(city.strip())) + '::text')})")
+    # The day as the result shows it (UTC).
+    where.extend(date_range_where("(s.story_at AT TIME ZONE 'UTC')::date", dates, params))
     if has_query:
         qi = _p(query.strip())
         where.append(f"to_tsvector('english', s.title) @@ plainto_tsquery('english', {qi}::text)")
@@ -4033,6 +4405,7 @@ async def search_news_pg(
     city: Optional[str] = None,
     limit: int = 10,
     offset: int = 0,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """News stories as search results (``result_type='news'``). See ``news_matches`` for scope and gates.
 
@@ -4040,7 +4413,7 @@ async def search_news_pg(
     text query it is the plain headline. ``url`` is the publisher's link (external).
     """
     try:
-        rows = await news_matches(query, state, city)
+        rows = await news_matches(query, state, city, dates)
     except Exception as e:
         logger.error(f"PostgreSQL news search error: {e}")
         return []
@@ -4072,4 +4445,190 @@ async def search_news_pg(
             },
         ))
     logger.info(f"PostgreSQL news search: {len(results)} results")
+    return results
+
+
+NEWSLETTER_CANDIDATE_CAP = 300
+# The text the GIN index on weekly_edition_item covers (#4415). Keep it byte for byte the same as the index in
+# weekly_edition_item.sql, or Postgres reads every line instead.
+NEWSLETTER_LINE_TSV = "to_tsvector('english', coalesce(i.title, '') || ' ' || coalesce(i.summary, ''))"
+
+
+def newsletter_matches_sql(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: DateRange | None = None,
+    count_only: bool = False,
+    cap: int = NEWSLETTER_CANDIDATE_CAP,
+) -> tuple[str, list[Any]]:
+    """The SQL and its values for past Our Town Weekly editions in scope (#4415), best match first.
+
+    With words: one row per (place, week) whose own lines match, from ``public.weekly_edition_item`` through its text
+    index. A line counts only in the edition of the place it comes from (``from_jurisdiction_id = jurisdiction_id``), so
+    a city's line isn't found twice, once more in its county's roll-up. ``snippet`` is the best line (title and summary)
+    with the words in ``<mark>``. With no words: the newest editions in scope that had a meeting. ``state`` and ``city``
+    scope through ``jurisdictions``; ``dates`` keep ``week_start``. ``count_only`` gives one row, ``n``: every edition
+    in scope, with no cap. ``cap`` is how many editions the list returns, best first.
+    """
+    from core_lib.text import normalize_place_name, place_name_sql
+
+    state = normalize_state_input(state)
+    params: list[Any] = []
+
+    def _p(value: Any) -> str:
+        params.append(value)
+        return f"${len(params)}"
+
+    has_query = bool(query and query.strip())
+    scope: list[str] = []
+    if state:
+        scope.append(f"j.state_code = {_p(state.upper())}")
+    if city and city.strip():
+        scope.append(f"{place_name_sql('j.name', _p(normalize_place_name(city.strip())) + '::text')}")
+    if has_query:
+        qi = _p(query.strip())
+        tsq = f"plainto_tsquery('english', {qi}::text)"
+        where = [
+            f"{NEWSLETTER_LINE_TSV} @@ {tsq}",
+            "i.from_jurisdiction_id = i.jurisdiction_id",
+            *date_range_where(text_day("i.week_start", True), dates, params),
+            *scope,
+        ]
+        if count_only:
+            return f"""
+                SELECT count(*) AS n FROM (
+                    SELECT 1 FROM weekly_edition_item i
+                    JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
+                    WHERE {" AND ".join(where)}
+                    GROUP BY i.jurisdiction_id, i.week_start
+                ) x
+            """, params
+        cap_p = _p(max(int(cap), 1))
+        sql = f"""
+            WITH hit AS (
+                SELECT i.jurisdiction_id, i.week_start,
+                       rtrim(coalesce(i.title, ''), '. ') || CASE WHEN i.summary IS NULL THEN '' ELSE '. ' || i.summary END AS line,
+                       ts_rank({NEWSLETTER_LINE_TSV}, {tsq}) AS rank
+                FROM weekly_edition_item i
+                JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
+                WHERE {" AND ".join(where)}
+            ), best AS (
+                SELECT jurisdiction_id, week_start, count(*) AS matching_lines, max(rank) AS rank,
+                       (array_agg(line ORDER BY rank DESC, line))[1] AS line
+                FROM hit
+                GROUP BY jurisdiction_id, week_start
+                ORDER BY max(rank) DESC, week_start DESC, jurisdiction_id
+                LIMIT {cap_p}::int
+            )
+            SELECT b.jurisdiction_id, b.week_start, b.matching_lines, e.display_name, j.name AS jurisdiction_name,
+                   j.state_code,
+                   ts_headline('english', b.line, {tsq},
+                               'MaxFragments=1, MinWords=5, MaxWords=40, StartSel=<mark>, StopSel=</mark>') AS snippet
+            FROM best b
+            JOIN weekly_edition e ON e.jurisdiction_id = b.jurisdiction_id AND e.week_start = b.week_start
+            JOIN jurisdictions j ON j.jurisdiction_id = b.jurisdiction_id
+            ORDER BY b.rank DESC, b.week_start DESC, b.jurisdiction_id
+        """
+    else:
+        where = ["NOT e.is_quiet", *date_range_where("e.week_start", dates, params), *scope]
+        if count_only:
+            return f"""
+                SELECT count(*) AS n FROM weekly_edition e
+                JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
+                WHERE {" AND ".join(where)}
+            """, params
+        cap_p = _p(max(int(cap), 1))
+        sql = f"""
+            SELECT e.jurisdiction_id, e.week_start, NULL::bigint AS matching_lines, e.display_name,
+                   j.name AS jurisdiction_name, j.state_code, NULL::text AS snippet
+            FROM weekly_edition e
+            JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
+            WHERE {" AND ".join(where)}
+            ORDER BY e.week_start DESC, e.jurisdiction_id
+            LIMIT {cap_p}::int
+        """
+    return sql, params
+
+
+async def newsletter_matches(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: DateRange | None = None,
+    cap: int = NEWSLETTER_CANDIDATE_CAP,
+) -> list[dict]:
+    """Past editions in scope (see ``newsletter_matches_sql``); empty when the edition tables aren't built."""
+    sql, params = newsletter_matches_sql(query, state, city, dates, cap=cap)
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
+    except asyncpg.exceptions.UndefinedTableError as e:
+        logger.warning(f"public.weekly_edition_item not found, skipping newsletter search: {e}")
+        return []
+    return [dict(r) for r in rows]
+
+
+async def count_newsletter_matches(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: DateRange | None = None,
+) -> int:
+    """How many past editions are in scope (#4415), with no cap; 0 when the edition tables aren't built."""
+    sql, params = newsletter_matches_sql(query, state, city, dates, count_only=True)
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            return int(await conn.fetchval(sql, *params) or 0)
+    except asyncpg.exceptions.UndefinedTableError as e:
+        logger.warning(f"public.weekly_edition not found, skipping newsletter count: {e}")
+        return 0
+
+
+def newsletter_result(r: dict) -> "SearchResult":
+    """One past edition as a search result (#4415). The link is the edition's own page."""
+    week = r["week_start"]
+    week_str = week.isoformat() if hasattr(week, "isoformat") else str(week)
+    place = r.get("display_name") or r.get("jurisdiction_name") or ""
+    lines = r.get("matching_lines")
+    subtitle = " • ".join(
+        p for p in (f"{lines:,} matching {'line' if lines == 1 else 'lines'}" if lines else None, place) if p
+    )
+    return SearchResult(
+        result_type="newsletter",
+        title=f"Our Town Weekly · {place.split(',')[0]} · week of {f'{week:%b} {week.day}, {week.year}' if hasattr(week, 'day') else week_str}",
+        subtitle=subtitle,
+        description=r.get("snippet") or "",
+        url=f"/this-week/{quote(r['jurisdiction_id'], safe='')}/{week_str}",
+        score=1.0,
+        metadata={
+            "jurisdiction_id": r["jurisdiction_id"],
+            "week_start": week_str,
+            "date": week_str,
+            "state_code": r.get("state_code"),
+            "jurisdiction": place or None,
+            "matching_lines": lines,
+        },
+    )
+
+
+async def search_newsletters_pg(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    limit: int = 10,
+    offset: int = 0,
+    dates: DateRange | None = None,
+) -> list[SearchResult]:
+    """Past Our Town Weekly editions as search results (``result_type='newsletter'``, #4415)."""
+    try:
+        # Enough rows for the page asked for, so every page the count promises has its editions.
+        rows = await newsletter_matches(query, state, city, dates, cap=max(offset, 0) + max(limit, 0))
+    except Exception as e:  # noqa: BLE001 - one search leg failing must not fail the whole search
+        logger.error(f"PostgreSQL newsletter search error: {e}")
+        return []
+    results = [newsletter_result(r) for r in rows[max(offset, 0): max(offset, 0) + limit]]
+    logger.info(f"PostgreSQL newsletter search: {len(results)} results")
     return results

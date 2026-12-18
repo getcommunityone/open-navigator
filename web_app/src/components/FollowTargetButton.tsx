@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 /**
  * Follow button for a place, a local leader or a topic (#3569), on the place page, the person page and People Finder.
  *
@@ -9,7 +10,7 @@
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
  * - A place (#3577): before the click the button says the follow brings the weekly email ("Follow · you'll get This
  *   week in [place] by email on Mondays"); once followed, the weekly email switch shows beside it (`emailSwitch`).
- * - A topic (#3578): the same, for its alerts ("Follow · you'll get an email when [topic] is on an agenda in a place you
+ * - A topic (#3578): the same, for its alerts ("Follow · you'll get an alert when [topic] is on an agenda in a place you
  *   follow"); once followed, the alerts switch, and "Follow a place…" when the reader follows no place.
  */
 import { useState } from 'react'
@@ -17,6 +18,8 @@ import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import { topicPhrase } from '../utils/rankings'
+import { newsletterFor } from '../utils/newsletter'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
 import TopicAlertSwitch from './TopicAlertSwitch'
 
@@ -46,18 +49,23 @@ export interface FollowTargetButtonProps {
   /** A place or a topic: show the email line before following and the switch after (#3577, #3578). Lists that show
    * their own switch turn it off. */
   emailSwitch?: boolean
+  /** Outlined instead of filled before following: another action on the page leads (#4252). */
+  quiet?: boolean
+  /** The word before following, in place of "Follow" ("Get Our Town Weekly", where following is how the email comes). */
+  label?: string
 }
 
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function weeklyEmailPromise(name?: string | null): string {
-  return `you'll get This week in ${name || 'this place'} by email on Mondays`
+  return `you'll get ${newsletterFor(name)} by email on Mondays`
 }
 
 /** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function topicAlertPromise(name?: string | null): string {
-  return `you'll get an email when ${name || 'this topic'} is on an agenda in a place you follow`
+  // #4566: the topic reads mid-sentence in lower case ("data centers", "ICE detainers" keeps its capitals).
+  return `you'll get an alert when an agenda in a place you follow lists ${name ? topicPhrase(name) : 'this topic'}`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -73,18 +81,22 @@ export function SignInToFollow({
   login,
   returnTo,
   verb = 'follow',
+  providers = SIGN_IN_PROVIDERS,
 }: {
   who: string
   login: (provider: string, returnTo?: string) => void
   returnTo: string
-  /** What signing in lets the reader do: follow (the default) or save a favorite place (#2895). */
-  verb?: 'follow' | 'save'
+  /** What signing in lets the reader do: follow (the default), save a favorite place (#2895) or see alerts (#4295). */
+  verb?: 'follow' | 'save' | 'see'
+  /** #4086: the sign-in methods set up on this site, from the caller's `useOfferedProviders` (a plain function stays
+   *  hook-free so it can be rendered on its own). */
+  providers?: readonly { id: string; name: string }[]
 }) {
   return (
     <div role="dialog" aria-label={`Sign in to ${verb}`} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
       <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}. You&apos;ll come back to this page.</p>
       <div className="flex flex-wrap gap-2">
-        {SIGN_IN_PROVIDERS.map((p) => (
+        {providers.map((p) => (
           <button
             key={p.id}
             type="button"
@@ -113,7 +125,11 @@ export default function FollowTargetButton({
   compact = false,
   following: knownFollowing,
   emailSwitch = true,
+  quiet = false,
+  label,
 }: FollowTargetButtonProps) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const [prompt, setPrompt] = useState(false)
   const [hover, setHover] = useState(false)
@@ -140,14 +156,16 @@ export default function FollowTargetButton({
   const alerts = targetType === 'topic' && emailSwitch
   const promise = weekly ? weeklyEmailPromise(name) : alerts ? topicAlertPromise(name) : null
   const promiseId = `follow-email-${targetType}-${targetId}`
-  const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
+  const word = following ? (hover ? 'Unfollow' : 'Following') : (label ?? 'Follow')
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
   const size = compact ? 'px-4 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
   const tone = following
     ? hover
       ? 'bg-red-50 border-red-300 text-red-700'
       : 'bg-white border-gray-300 text-gray-700'
-    : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
+    : quiet
+      ? 'bg-white border-[#354F52] text-[#354F52] hover:bg-gray-50'
+      : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
 
   return (
     <div className="inline-flex flex-col items-start gap-2">
@@ -157,7 +175,7 @@ export default function FollowTargetButton({
           onClick={onClick}
           disabled={authLoading || f.busy}
           aria-pressed={isAuthenticated ? following : undefined}
-          aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
+          aria-label={following ? `Unfollow${who}` : label ? `${label} · ${name || `this ${NOUN[targetType]}`}` : `Follow${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
           aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}
@@ -191,7 +209,7 @@ export default function FollowTargetButton({
           That didn&apos;t save. Please try again.
         </p>
       )}
-      {prompt && !isAuthenticated && <SignInToFollow who={who} login={login} returnTo={window.location.href} />}
+      {prompt && !isAuthenticated && <SignInToFollow who={who} login={login} returnTo={window.location.href} providers={offeredProviders} />}
     </div>
   )
 }

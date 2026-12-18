@@ -46,6 +46,12 @@ from api.privacy_redaction import (
 from api.routes.decision_people import DecisionPeople
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import get_db_pool
+from api.speaker_hide import (
+    blank_hidden_speaker,
+    hidden_passage_speaker_ids,
+    passage_speaker_keys,
+    without_hidden_speakers,
+)
 from api.student_events import not_student_event
 from api.topic_readings import NeutralMode, TopicSide
 from api.topic_registry import TOPIC_GROUPS, resolve_slug, topic_status
@@ -83,13 +89,34 @@ class TopicSummary(BaseModel):
 # $2 = optional 2-letter state code. $3 = optional city, normalized (core_lib.text.normalize_place_name) and
 # compared whole to the normalized jurisdiction name (#1171); $4 = the bare city, to prefer an exact name match. When $3 is set, meeting_count and the existence
 # filter come from browse_entity_place_transcript_count (city grain, #590).
-# Otherwise: browse_transcript_count (national) or browse_entity_state_… ($2).
+# Otherwise (#4567) meeting_count is the dated meetings with a state in topic_meeting_year (national, or $2's state):
+# the same count caption-facts and the topic maps use, so a topic shows one number everywhere. It is summed in one
+# grouped pass (tmy), never a per-topic correlated subquery (7.6 s live: the view has no topic_id index). The browse
+# marts (browse_transcript_count, browse_entity_state_…) are only the fallback for themes with no topic_meeting_year
+# rows. The city branch stays on the place mart: it picks one exact place (#1026).
 def _city_param(city: Optional[str]) -> Optional[str]:
     """The bound value for a city scope: the normalized place name, or None when blank (#1171)."""
     return (normalize_place_name(city) or None) if city else None
 
 
-_TOPICS_SQL = """
+_TMY_CTE = """
+    WITH tmy AS (
+        SELECT m.topic_id, sum(m.meetings)::int AS meetings
+        FROM topic_meeting_year m
+        WHERE m.state_code IS NOT NULL
+          AND $3::text IS NULL
+          AND ($2::text IS NULL OR m.state_code = $2::text)
+        GROUP BY m.topic_id
+    )"""
+# When topic_meeting_year can't be read, every count comes from the browse marts, as before #4567 (the topic maps fall
+# back the same way, _fetch_topic_state_counts). Same parameters, so the caller binds both alike.
+_NO_TMY_CTE = """
+    WITH tmy AS (
+        SELECT NULL::int AS topic_id, NULL::int AS meetings
+        WHERE $3::text IS NULL AND $2::text IS NULL AND false
+    )"""
+
+_TOPICS_BODY = """
     SELECT t.topic_id, t.name, t.query_id, t.keyword_stats, t.transcript_occurrences,
            -- Defensive read: works before the `source` column reaches Neon.
            to_jsonb(t) ->> 'source' AS source,
@@ -104,15 +131,16 @@ _TOPICS_SQL = """
                     ORDER BY (lower(p.jurisdiction_name) = lower($4::text)) DESC, p.transcript_count DESC
                     LIMIT 1
                 )
-                WHEN $2::text IS NULL THEN (
+                WHEN $2::text IS NULL THEN COALESCE(tmy.meetings, (
                     SELECT n.transcript_count FROM browse_transcript_count n
                     WHERE n.entity_type = 'topic' AND n.entity_id = t.topic_id::text
-                ) ELSE (
+                )) ELSE COALESCE(tmy.meetings, (
                     SELECT s.transcript_count FROM browse_entity_state_transcript_count s
                     WHERE s.entity_type = 'topic' AND s.entity_id = t.topic_id::text
                       AND s.state_code = $2::text
-                ) END AS meeting_count
+                )) END AS meeting_count
     FROM civicsearch_topic t
+    LEFT JOIN tmy ON tmy.topic_id = t.topic_id
     WHERE ($1::text IS NULL OR t.name ILIKE $1)
       AND ($2::text IS NULL OR $3::text IS NOT NULL OR EXISTS (
             SELECT 1 FROM browse_entity_state_transcript_count b
@@ -129,6 +157,8 @@ _TOPICS_SQL = """
       ))
     ORDER BY t.transcript_occurrences DESC NULLS LAST, t.name ASC
 """
+_TOPICS_SQL = _TMY_CTE + _TOPICS_BODY
+_TOPICS_SQL_BROWSE_ONLY = _NO_TMY_CTE + _TOPICS_BODY
 
 
 def _parse_keywords(raw) -> List[str]:
@@ -183,10 +213,15 @@ async def list_topics(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                args = (like, state_code, city_like, (city or '').strip() if city_like else None)
                 with tracer.start_as_current_span("topics-query"):
-                    rows = await conn.fetch(
-                        _TOPICS_SQL, like, state_code, city_like, (city or '').strip() if city_like else None
-                    )
+                    try:
+                        rows = await conn.fetch(_TOPICS_SQL, *args)
+                    except asyncpg.exceptions.PostgresError as e:
+                        # A database without topic_meeting_year still lists topics, on the browse-mart counts.
+                        logger.warning("topics list: topic_meeting_year unavailable ({}); falling back", e)
+                        span.set_attribute("topics.fallback", "browse_marts")
+                        rows = await conn.fetch(_TOPICS_SQL_BROWSE_ONLY, *args)
         except Exception as exc:  # noqa: BLE001
             logger.exception("topics list failed")
             span.record_exception(exc)
@@ -230,6 +265,7 @@ _DETAIL_SQL = """
     SELECT t.topic_id, t.name, t.query_id, to_jsonb(t) ->> 'source' AS source
     FROM civicsearch_topic t
     WHERE t.query_id = $1::text OR t.topic_id::text = $1::text
+    ORDER BY t.topic_id DESC  -- a curated topic (id >= 100000) before the old theme that shares its slug (#4361)
     LIMIT 1
 """
 
@@ -325,6 +361,9 @@ class TopicMeeting(HeadlineFields):
     # 'openpublica:<id>' and its video_url is the openpublica.com citation page, so the card plays this recording and
     # still links the citation. None when the video_id is a YouTube id or Open Publica gives no YouTube recording.
     youtube_id: Optional[str] = None
+    # A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when
+    # the meeting has none; the map popup then shows no image box (never a stand-in).
+    thumbnail_url: Optional[str] = None
 
 
 class TopicSaidCounts(BaseModel):
@@ -449,32 +488,39 @@ _SAID_CTE_TMPL = f"""
     ),
 @@LEAN@@    spk AS (
         SELECT DISTINCT ON (s.topic_transcript_link_id)
-               s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+               s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+               s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
         FROM meeting_passage_speaker s
         WHERE s.topic_transcript_link_id IN (SELECT topic_transcript_link_id FROM scoped)
           AND s.speaker_display_name IS NOT NULL {TIER_FILTER}
         ORDER BY s.topic_transcript_link_id, s.meeting_passage_speaker_id
+    ),
+    -- The scope's meetings that aren't school-board meetings, filtered once (#4526). Joined to meeting_comment directly,
+    -- the planner expected one comment row and re-ran both regexes over every link once per comment: 5 M checks, 30 s.
+    com_scope AS MATERIALIZED (
+        SELECT sc.video_id FROM scoped sc
+        WHERE coalesce(sc.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
+          AND coalesce(sc.event_title, '') !~* '{_SCHOOL_TITLE_RE}'
     ),
     com AS (
         SELECT c.video_id,
                count(DISTINCT c.speaker_key)::int AS commenter_count,
                (array_agg({_SPEAKER_LABEL_SQL} ORDER BY c.comment_index, c.speaker_display_name))[1:12] AS commenters
         FROM meeting_comment c
-        JOIN scoped sc ON sc.video_id = c.video_id
+        JOIN com_scope sc ON sc.video_id = c.video_id
         LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
         WHERE $1 = ANY(c.topic_ids)
           AND c.is_public_comment
           AND NOT coalesce(c.possible_minor, false)
           AND c.speaker_display_name IS NOT NULL
           AND coalesce(j.jurisdiction_type, '') <> 'school_district'
-          AND coalesce(sc.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
           AND coalesce(c.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
-          AND coalesce(sc.event_title, '') !~* '{_SCHOOL_TITLE_RE}'
         GROUP BY c.video_id
     ),
     said AS (
         SELECT sc.*, lean.public_stance, lean.public_position, lean.vote,
                spk.speaker_kind, spk.speaker_display_name, spk.speaker_role,
+               spk.meeting_passage_speaker_id, spk.meeting_speaker_intro_id,
                coalesce(com.commenter_count, 0) AS commenter_count, com.commenters,
                (spk.speaker_display_name IS NOT NULL OR coalesce(com.commenter_count, 0) > 0) AS has_person,
                CASE
@@ -506,17 +552,24 @@ _LEAN_V1_CTE = """    lean AS (
                END AS vote
         FROM topic_meeting_lean t
         WHERE t.topic_id = $1 AND t.video_id IN (SELECT video_id FROM scoped)
+          AND t.meeting_date IS NOT NULL
+          AND t.meeting_date <= current_date
     ),
 """
 
 
 def _lean_v4_cte(side: TopicSide, proposition: str) -> str:
     """The meeting's stance for ``side`` from the v4 readings (#2016, api/topic_readings.py) in place of the
-    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL."""
-    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition))},
+    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL.
+
+    #2625: push ``r.video_id IN (SELECT video_id FROM scoped)`` into ``v4_axis`` so single-place
+    lookups use the ``proposition_meeting_reading(video_id)`` index instead of aggregating every
+    meeting nationwide before filtering.
+    """
+    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition), extra_where="AND r.video_id IN (SELECT video_id FROM scoped)")},
     lean AS (
         SELECT s.video_id, s.stance AS public_stance, NULL::text AS public_position, NULL::text AS vote
-        FROM v4_stance s WHERE s.video_id IN (SELECT video_id FROM scoped)
+        FROM v4_stance s
     ),
 """
 
@@ -615,6 +668,28 @@ async def openpublica_recordings(conn: Any, video_ids: List[str]) -> dict[str, s
         logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica recordings", e)
         return {}
     return {str(r["video_id"]): str(r["youtube_id"]) for r in rows if _YOUTUBE_ID.fullmatch(str(r["youtube_id"]))}
+
+
+_OPENPUBLICA_THUMBNAIL_SQL = """
+    SELECT 'openpublica:' || o.meeting_id AS video_id, o.thumbnail_url
+    FROM meeting_openpublica o
+    WHERE o.meeting_id = ANY($1::text[]) AND o.video_id IS NULL AND o.thumbnail_url IS NOT NULL
+"""
+
+
+async def openpublica_thumbnails(conn: Any, video_ids: List[str]) -> dict[str, str]:
+    """video_id ('openpublica:<id>') -> the https thumbnail of an Open Publica meeting whose recording is not on YouTube
+    (#3500). {} when none has one, or without meeting_openpublica. YouTube recordings are not listed: the page builds
+    their still from the id."""
+    ids = list(dict.fromkeys(v[len(_OPENPUBLICA_PREFIX):] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)))
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(_OPENPUBLICA_THUMBNAIL_SQL, ids)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica thumbnails", e)
+        return {}
+    return {str(r["video_id"]): str(r["thumbnail_url"]) for r in rows if str(r["thumbnail_url"]).startswith("https://")}
 
 
 def with_recordings(items: List[TopicMeeting], recordings: dict[str, str]) -> List[TopicMeeting]:
@@ -825,7 +900,14 @@ async def list_topic_meetings(
                             logger.warning("topic meetings: serving copy lacks speaker_key ({}); counting by name", e)
                             counts_row, said_rows = await read_said(True)
                     urls = await said_meeting_urls(conn, [r["video_id"] for r in said_rows])
-                    items = [said_meeting({**dict(r), "meeting_url": urls.get(r["video_id"])}) for r in said_rows]
+                    said_dicts = [dict(r) for r in said_rows]
+                    hidden = await hidden_passage_speaker_ids(
+                        conn, [key for row in said_dicts for key in passage_speaker_keys(row)]
+                    )
+                    items = [
+                        said_meeting({**blank_hidden_speaker(row, hidden), "meeting_url": urls.get(row["video_id"])})
+                        for row in said_dicts
+                    ]
                     with_recordings(items, await openpublica_recordings(conn, [i.video_id for i in items]))
                     counts = said_counts(counts_row) if offset == 0 else None
                     span.set_attribute("topics.meetings_with_person", sum(1 for i in items if i.speaker_display_name or i.commenters))
@@ -1120,7 +1202,8 @@ _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
 
 
 _PASSAGE_SPEAKER_SQL = f"""
-    SELECT s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    SELECT s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+           s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
       {TIER_FILTER}
@@ -1152,7 +1235,8 @@ async def _passage_speakers(conn: Any, link_ids: List[str]) -> dict[str, dict[st
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic states: meeting_passage_speaker unavailable ({}); speakers null", e)
         return {}
-    return {str(r["topic_transcript_link_id"]): dict(r) for r in rows}
+    kept = await without_hidden_speakers(conn, rows)
+    return {str(r["topic_transcript_link_id"]): r for r in kept}
 
 
 # Up to `quotes_per_state` distinct real public meetings per state (#1357): one passage per video, stance meetings first,
@@ -1322,6 +1406,8 @@ _TOPIC_LEAN_BY_STATE_SQL = """
            count(*) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_meetings
     FROM topic_meeting_lean l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL
+      AND l.meeting_date IS NOT NULL
+      AND l.meeting_date <= current_date
       AND ($2::text IS NULL OR l.state_code = $2::text)
     GROUP BY l.state_code
 """
@@ -2256,6 +2342,7 @@ async def topic_states(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
                 )
                 recordings = await openpublica_recordings(conn, [r["video_id"] for r in newest])
+                thumbnails = await openpublica_thumbnails(conn, [r["video_id"] for r in newest])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic states failed")
             span.record_exception(exc)
@@ -2287,6 +2374,7 @@ async def topic_states(
                     n_keyword_hits=r["n_keyword_hits"] or 0,
                     start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
                     youtube_id=recordings.get(r["video_id"]),
+                    thumbnail_url=thumbnails.get(r["video_id"]),
                     speaker_display_name=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[0],
                     speaker_role=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[1],
                     public_stance=r["public_stance"],
@@ -2617,13 +2705,15 @@ def youtube_id_from_url(url: Optional[str], video_id: Optional[str] = None) -> O
 
 # Who said each listed passage (#2450): the same self-introduction attribution the story maps' hover cards use (#1231).
 _DC_PASSAGE_SPEAKER_SQL = f"""
-    SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+           s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
       {TIER_FILTER}
 """
 _TOPIC_PASSAGE_SPEAKER_SQL = f"""
-    SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+           s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
       {TIER_FILTER}
@@ -2643,7 +2733,8 @@ async def place_meeting_speakers(conn: Any, rows: List[Any], is_dc: bool) -> dic
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic meetings by place: meeting_passage_speaker unavailable ({}); speakers null", e)
         return {}
-    return {str(r["passage_id"]): dict(r) for r in found}
+    kept = await without_hidden_speakers(conn, found)
+    return {str(r["passage_id"]): r for r in kept}
 
 
 def shape_place_meeting(

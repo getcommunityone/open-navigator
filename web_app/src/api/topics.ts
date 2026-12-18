@@ -106,6 +106,8 @@ export interface TopicMeeting extends HeadlineFields {
   /** The recording's YouTube id when `video_id` is not one (#2725): an Open Publica transcript ('openpublica:<id>') whose
    *  recording is on YouTube. `video_url` stays the openpublica.com citation page. Null otherwise. */
   youtube_id?: string | null
+  /** #3500: https still of a recording not on YouTube (Open Publica's thumbnail); null/absent: no image box. */
+  thumbnail_url?: string | null
   /** Who said the passage, from their self-introduction in the recording (#1231): an official's name, a resident's
    *  "First L.", or null (unknown, or withheld for a student, a minor or a school board resident). /states only. */
   speaker_display_name?: string | null
@@ -623,6 +625,8 @@ export interface TopicCaptionFacts {
   topic_id: number
   scope: { level: string; state_code: string | null; state: string | null; city: string | null }
   meetings: number | null
+  /** #1292: true when `meetings` is the nation's or a state's topic_meeting_year count, which `/counted-meetings` lists. */
+  meetings_listed?: boolean
   /** #1776: the phrases a transcript must use for its meeting to count (curated topics, not data centers); else null. */
   phrases?: string[] | null
   /** Meetings per state for the whole country, largest first (never narrowed by the scope). */

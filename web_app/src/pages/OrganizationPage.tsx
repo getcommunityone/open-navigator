@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import OrganizationFunding from '../components/OrganizationFunding'
+import RecordActions from '../components/actions/RecordActions'
 import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 
@@ -27,6 +28,8 @@ interface Profile {
   org_type: string | null
   org_subtype: string | null
   ein: string | null
+  /** #4319: whether a give link is allowed. Missing on an older API, which means no. */
+  can_give?: boolean
   city: string | null
   state_code: string | null
   website_url: string | null
@@ -226,6 +229,10 @@ export default function OrganizationPage() {
       )}
 
       <OrganizationFunding masterOrgId={o.master_org_id} isCompany={o.company_roles.length > 0 || o.org_type === 'company'} />
+
+      {/* #4210: give to the nonprofit through Every.org, only with a 9-digit EIN, while giving is switched on,
+          and never to a religious or political organization, or one whose kind we can't tell (#4319). */}
+      <RecordActions kind="organization" canGive={o.can_give === true} ein={o.ein} orgName={o.name} stateCode={o.state_code} isCompany={o.company_roles.length > 0 || o.org_type === 'company'} />
     </div>
   )
 }

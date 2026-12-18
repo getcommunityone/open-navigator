@@ -21,7 +21,7 @@ export interface TopicStoryDef {
 /**
  * Hand-written copy for topics that have it; any other curated topic gets a plain lede from its name. It lives in
  * data/seo/story-copy.json so the server's page meta (api/seo.py) names stories the same way (#1430). "Guns" is shown as
- * "Gun control" (#1237), the question the AI reading asks; the curated_topics seed and /api/topics keep "Guns".
+ * "Firearms" (#1237, #4567), a name neither side of the question uses; the curated_topics seed and /api/topics keep "Guns".
  */
 const TOPIC_COPY: Record<string, Partial<Pick<TopicStoryDef, 'title' | 'subject' | 'lede' | 'companiesPath'>>> = STORY_COPY.topics
 

@@ -56,10 +56,13 @@ models:
           - accepted_values:
               values: ['approved', 'failed', 'postponed', 'referred']
       - name: yes_count
+        description: "Votes for, from a tally written in the bullet (\"(7-0)\", \"passed 5-1\"); only when the two counts add up to 2-25. Null when no tally is written."
         data_type: integer
       - name: no_count
+        description: "Votes against, from the same written tally as yes_count. Null when no tally is written."
         data_type: integer
       - name: is_unanimous
+        description: "True when the bullet says unanimous or unanimously. False does not mean the vote was split."
         data_type: boolean
       - name: members_opposed
         description: "Names written as opposed / dissenting / voting no (officials), as a JSON array."
@@ -104,6 +107,7 @@ models:
           - type: not_null
         tests: [unique, not_null]
       - name: meeting_id
+        description: "Open Publica meeting id. FK to meeting_openpublica."
         data_type: text
         constraints:
           - type: not_null
@@ -113,6 +117,7 @@ models:
               to: ref('meeting_openpublica')
               field: meeting_id
       - name: comment_index
+        description: "The bullet's order in the meeting summary's Public Comments & Testimony section (1-based). Gaps are bullets with no row."
         data_type: integer
       - name: speaker_display
         description: "Speaker as served: an official's name, or a private resident's \"First L.\". Null when the bullet names a topic, not a person."
@@ -124,6 +129,7 @@ models:
         description: "The role names a public office or government staff."
         data_type: boolean
       - name: item_key
+        description: "Normalized item or ordinance number found in the bullet (e.g. 2026-39, 25-117), read the same way as in openpublica_meeting_vote; used to link the comment to a vote. Null when none."
         data_type: text
       - name: side
         description: "for, against, concerns_only, asked_question (Jev only, #2991), no_position (Jev only) or unclear."
@@ -207,6 +213,9 @@ unit_tests:
           - {openpublica_meeting_comment_id: c12, meeting_id: m1, comment_index: 12, speaker_name: 'Rosa Diaz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns and asked who will pay for the new water line.'}
           - {openpublica_meeting_comment_id: c13, meeting_id: m1, comment_index: 13, speaker_name: 'Sam Ortiz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns about parking downtown.'}
           - {openpublica_meeting_comment_id: c14, meeting_id: m1, comment_index: 14, speaker_name: 'Lee Park', speaker_role: null, is_official: false, is_person: true, comment_text: 'Talked about the library hours.'}
+          - {openpublica_meeting_comment_id: c15, meeting_id: m1, comment_index: 15, speaker_name: 'Kim Reyes', speaker_role: null, is_official: false, is_person: true, comment_text: 'Called for a ceasefire.'}
+          - {openpublica_meeting_comment_id: c16, meeting_id: m1, comment_index: 16, speaker_name: 'Ann Cole', speaker_role: null, is_official: false, is_person: true, comment_text: 'Asked the city to pause every data center.'}
+          - {openpublica_meeting_comment_id: c17, meeting_id: m1, comment_index: 17, speaker_name: 'Joe Beck', speaker_role: null, is_official: false, is_person: true, comment_text: 'Urged a yes vote on the measure to ban data centers.'}
       - input: source('bronze', 'bronze_openpublica_comment_jev')
         format: sql
         rows: |
@@ -216,6 +225,13 @@ unit_tests:
           union all select 'c12', 'asked_question', 0.9, '{}'::jsonb
           union all select 'c13', 'for', 0.95, '{}'::jsonb
           union all select 'c14', 'asked_question', 0.85, '{}'::jsonb
+          union all select 'c15', 'for', 0.95, '{}'::jsonb
+          union all select 'c16', 'against', 0.95, '{}'::jsonb
+          union all select 'c17', 'for', 0.95, '{}'::jsonb
+      # #2887: c3 shares words with a vote in its meeting; c15 has nothing to be for or against
+      - input: ref('int_openpublica_comment__vote_candidate')
+        rows:
+          - {openpublica_meeting_comment_id: c3, openpublica_meeting_vote_id: v41, meeting_id: m1}
       - input: ref('openpublica_meeting_vote')
         rows:
           - {openpublica_meeting_vote_id: v41, meeting_id: m1, item_key: '2026-41'}
@@ -235,3 +251,9 @@ unit_tests:
         - {openpublica_meeting_comment_id: c12, speaker_display: 'Rosa D.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
         - {openpublica_meeting_comment_id: c13, speaker_display: 'Sam O.', item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
         - {openpublica_meeting_comment_id: c14, speaker_display: 'Lee P.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        # #2887: Jev's "for" on a general comment with no item and no candidate vote takes no side
+        - {openpublica_meeting_comment_id: c15, speaker_display: 'Kim R.', item_key: null, side: no_position, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        # #2887: a comment that names a data center names what it opposes, so it keeps "against"; a "for" there is
+        # wrong too often (a yes on a ban reads as "for"), so it takes no side
+        - {openpublica_meeting_comment_id: c16, speaker_display: 'Ann C.', item_key: null, side: against, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c17, speaker_display: 'Joe B.', item_key: null, side: no_position, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}

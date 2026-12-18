@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext, type LocationData } from '../contexts/LocationContext'
 import { placePickRemounts, searchAfterPick } from '../utils/headerPlace'
+import { townPickPath } from '../utils/townPaths'
 import { markPlacePicked } from './useStickyPlace'
 
 /** Fired on a place pick (#1191); the home page resets its City / State / National level on it. */
@@ -25,6 +26,14 @@ export function usePlacePick(): (loc: LocationData) => void {
       markPlacePicked()
       // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves the picked ?state= into the path.
       const here = queryFormLocation(routerLocation.pathname, routerLocation.search)
+      // #4561: on a town's page the pick opens the picked town, on the same tab. The page reads only its id, so a
+      // ?state=&city= in its address would leave the reader on the old town under the new town's name.
+      const townPage = townPickPath(here.pathname, loc)
+      if (townPage) {
+        navigate(townPage, { state: { [PLACE_PICK_STATE]: Date.now() } })
+        window.dispatchEvent(new CustomEvent(PLACE_PICKED_EVENT, { detail: loc }))
+        return
+      }
       const before = here.search
       const next = searchAfterPick(here.pathname, before, loc)
       if (next.toString() !== before.toString()) {

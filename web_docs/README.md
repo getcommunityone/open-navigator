@@ -1,6 +1,6 @@
-# Open Navigator - Documentation Site
+# CommunityOne Navigator - Documentation Site
 
-This directory contains the **Docusaurus documentation website** for the Open Navigator project.
+This directory contains the **Docusaurus documentation website** for the CommunityOne Navigator project.
 
 ## Quick Start
 
@@ -35,10 +35,10 @@ npm run clear          # Clear Docusaurus cache
 
 ## Integration with Main Project
 
-The documentation site is part of the larger Open Navigator project:
+The documentation site is part of the larger CommunityOne Navigator project:
 
 - **Documentation**: `http://localhost:3000` (this site)
-- **Open Navigator**: React app at `frontend/` (separate Vite app)
+- **CommunityOne Navigator**: React app at `frontend/` (separate Vite app)
 - **API**: FastAPI backend at `api/`
 
 The `/dashboard` page in this site redirects users to the React application.

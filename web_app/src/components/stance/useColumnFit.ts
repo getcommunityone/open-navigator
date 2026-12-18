@@ -4,10 +4,55 @@ import { useEffect, useState, type RefObject } from 'react'
 const WIDE = '(min-width: 768px)'
 /** The class on a block folded behind "More on this screen" (the phone fit uses `fit-hidden`; the two never meet). */
 export const FOLDED = 'fit-folded'
-/** What stays whatever the height: the eyebrow card, the headline with its line, the nav row, the broaden control, the summary. */
-const KEPT = '.stance-card, .stance-head, .stance-nav, .stance-broaden, .story-summary, .stance-screen-more, .stance-left-more, .stance-lede--more, .stance-vote .stance-qblock, [data-fit-keep]'
+/** What stays whatever the height: the eyebrow card, the headline with its line, the nav row, the broaden control, the summary.
+ *  The "More below" line stays too: folding it would hide the cue and feed the column's own observer (#4084). */
+const KEPT = '.stance-card, .stance-head, .stance-nav, .stance-broaden, .story-summary, .stance-screen-more, .stance-left-more, .stance-more-below, .stance-lede--more, .stance-vote .stance-qblock, [data-fit-keep]'
 /** A unit is not taken apart below this: a line of text, a control, a list row. */
 const WHOLE = 'section, .stance-qblock, p, li, button, a, svg, canvas, table, figure, h1, h2, h3, h4, h5, h6'
+const MORE_BELOW = 'stance-more-below'
+
+type ColumnNode = { nodeType: number; classList?: { contains(name: string): boolean } }
+type ColumnMutation = { addedNodes: ArrayLike<ColumnNode>; removedNodes: ArrayLike<ColumnNode> }
+
+function isMoreBelowLine(node: ColumnNode): boolean {
+  return node.nodeType === 1 && node.classList?.contains(MORE_BELOW) === true
+}
+
+function mutationIsOnlyMoreBelow(record: ColumnMutation): boolean {
+  const nodes = Array.from(record.addedNodes).concat(Array.from(record.removedNodes))
+  return nodes.length > 0 && nodes.every(isMoreBelowLine)
+}
+
+/**
+ * Run `check` for a column mutation, except when the only change is the "More below" line appearing or
+ * disappearing. That line is rendered inside the column it describes, so checking it again loops (#4084).
+ */
+export function noteColumnMutation(records: ReadonlyArray<ColumnMutation>, check: () => void): void {
+  if (records.length === 0 || records.some((record) => !mutationIsOnlyMoreBelow(record))) check()
+}
+
+/**
+ * Whether a column still has content below the fold (#1678). `lineBox` is the "More below" line's own height
+ * (and the gap above it), so the line showing cannot flip this answer (#4084).
+ */
+export function contentStillBelow(scrollHeight: number, clientHeight: number, scrollTop: number, lineBox: number): boolean {
+  const height = scrollHeight - (lineBox > 0 ? lineBox : 0)
+  return height > clientHeight + 8 && scrollTop + clientHeight < height - 8
+}
+
+const HEADING = 'h1, h2, h3, h4, h5, h6'
+const shownNow = (el: HTMLElement) => !el.classList.contains(FOLDED) && el.getBoundingClientRect().height > 0
+
+/**
+ * A wrapper left with nothing showing goes too: no empty box with its padding or heading. A heading is not content, so
+ * "Across the U.S." over folded points folds with them (#4503). Lists first, then the box around them.
+ */
+export function foldEmptyWrappers(left: HTMLElement, isShown: (el: HTMLElement) => boolean = shownNow): void {
+  for (const w of [...left.querySelectorAll<HTMLElement>('.stance-title-across, ol')].reverse()) {
+    const rows = [...w.children].filter((c): c is HTMLElement => c.nodeType === 1 && !c.matches(HEADING))
+    if (rows.length > 0 && rows.every((r) => !isShown(r))) w.classList.add(FOLDED)
+  }
+}
 
 /**
  * Fit a story screen's text column to a short desktop window (#1940, owner screenshot 5 Dec 2026: the Overview's column
@@ -67,11 +112,7 @@ export function useColumnFit(leftRef: RefObject<HTMLElement | null>, active: boo
             any = true
           }
         }
-        // A wrapper left with nothing showing goes too: no empty box with its padding or heading.
-        for (const w of [...left.querySelectorAll<HTMLElement>('.stance-title-across, ol')].reverse()) {
-          const rows = [...w.children].filter(isEl)
-          if (rows.length > 0 && rows.every((r) => r.classList.contains(FOLDED) || r.getBoundingClientRect().height === 0)) w.classList.add(FOLDED)
-        }
+        foldEmptyWrappers(left)
       }
       btn?.style.removeProperty('display')
       setHasMore(any)
@@ -84,7 +125,7 @@ export function useColumnFit(leftRef: RefObject<HTMLElement | null>, active: boo
     const grid = section.querySelector('.stance-grid')
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null
     if (grid) ro?.observe(grid)
-    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedule) : null
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver((records) => noteColumnMutation(records, schedule)) : null
     mo?.observe(left, { childList: true, subtree: true, characterData: true })
     window.addEventListener('resize', schedule)
     mq.addEventListener?.('change', schedule)

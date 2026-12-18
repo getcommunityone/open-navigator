@@ -67,13 +67,16 @@ models:
               arguments:
                 values: ['meeting_video', 'meeting', 'name_match']
       - name: jurisdiction_name
+        description: "Place name as the decision's event record gives it (civic_event.jurisdiction_name via event_decision)."
         data_type: text
       - name: state_code
         description: "State of the resolved government (#3472); else the decision's own state_code, then its meeting's."
         data_type: text
       - name: state
+        description: "Full state name for state_code."
         data_type: text
       - name: city
+        description: "City as the decision's event record gives it (civic_event.city via event_decision); null when none."
         data_type: text
       - name: size_tier
         description: "Population quartile (1-4); 0 when population unresolved."
@@ -89,19 +92,25 @@ models:
         description: "Upcoming-item date; always NULL today (no source). Drives the forward 'soon' lens when populated."
         data_type: date
       - name: subject_id
+        description: "The AI analysis's subject identifier for the decision (event_decision.subject_id); unique only within one meeting's analysis."
         data_type: text
       - name: subject_key
         description: "Best-effort cross-session subject key (normalized subject_id or headline) for novelty/surprise."
         data_type: text
       - name: title
+        description: "The decision's AI-written headline (event_decision.headline)."
         data_type: text
       - name: summary
+        description: "The decision's AI-written statement of what was decided (event_decision.decision_statement)."
         data_type: text
       - name: primary_theme
+        description: "The decision's policy theme label from the AI analysis (event_decision.primary_theme), e.g. 'Zoning and Land Use'."
         data_type: text
       - name: cofog_code
+        description: "COFOG government-function code for primary_theme from seed policy_theme_cofog (e.g. COFOG-06); null when the theme isn't in the seed."
         data_type: text
       - name: outcome
+        description: "The decision's outcome as the AI analysis wrote it (event_decision.outcome), e.g. approved, denied, tabled."
         data_type: text
       - name: conflict
         description: "Component [0,1]: vote closeness / competing views. Lens: contested."
@@ -150,16 +159,22 @@ models:
           - type: not_null
         tests: *component_range
       - name: votes_yes
+        description: "Yes votes from the decision's vote_tally; null when the tally has no whole-number yes count."
         data_type: integer
       - name: votes_no
+        description: "No votes from the decision's vote_tally; null when the tally has no whole-number no count."
         data_type: integer
       - name: total_votes
+        description: "votes_yes + votes_no, nulls counted as 0 (abstentions are never in the source); 0 when no tally."
         data_type: integer
       - name: competing_views_count
+        description: "Number of counter views plus additional views in the decision's competing_views; 0 when none."
         data_type: integer
       - name: has_competing_views
+        description: "True when competing_views_count > 0."
         data_type: boolean
       - name: public_comment_speaker_count
+        description: "Distinct public-comment speakers extracted for the decision's meeting (bronze_public_participation_from_ai); 0 when none were extracted."
         data_type: integer
       - name: net_dollar_impact
         description: >
@@ -172,13 +187,16 @@ models:
         description: "1-based ordinal of this subject's appearances for the body (recency order)."
         data_type: integer
       - name: is_reversal
+        description: "True when this subject came up before in the same state and the outcome flipped direction (approve vs reject) from the previous appearance."
         data_type: boolean
       - name: is_revisit
+        description: "True when this subject came up before in the same state (appearance_idx > 1)."
         data_type: boolean
       - name: primary_latitude
         description: "Primary geocoded point latitude (exposed for downstream/per-request proximity only)."
         data_type: double precision
       - name: primary_longitude
+        description: "Primary geocoded point longitude (exposed for downstream/per-request proximity only)."
         data_type: double precision
       - name: time_decay
         description: "pow(0.5, age_days / half_life_days); 1.0 for forward items."

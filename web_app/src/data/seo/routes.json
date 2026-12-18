@@ -52,8 +52,8 @@
     },
     {
       "path": "/policy-questions",
-      "title": "Policy questions",
-      "description": "The policy questions that keep coming up in local government meetings, with the decisions that answered them.",
+      "title": "Issues being decided",
+      "description": "The questions local governments keep deciding in their meetings, with the decisions that answered them.",
       "sitemap": true,
       "changefreq": "weekly",
       "priority": "0.7"
@@ -62,6 +62,14 @@
       "path": "/search",
       "title": "Search",
       "description": "Search local government meetings, decisions, officials, places and nonprofits in one place.",
+      "sitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.8"
+    },
+    {
+      "path": "/your-town",
+      "title": "Your town",
+      "description": "Your town's front page: its latest meetings, who governs it, where its money goes and where to get help.",
       "sitemap": true,
       "changefreq": "weekly",
       "priority": "0.8"
@@ -116,7 +124,7 @@
     },
     {
       "path": "/data-explorer/map/us/2024/median_household_income",
-      "title": "Data Explorer",
+      "title": "Explore community data",
       "description": "Map census measures such as median household income for every state, county and place in the U.S.",
       "sitemap": true,
       "changefreq": "monthly",
@@ -124,7 +132,7 @@
     },
     {
       "path": "/data-explorer/scorecard",
-      "title": "Data Explorer scorecard",
+      "title": "Community data scorecard",
       "description": "A scorecard of census measures for a state or place, side by side with the nation.",
       "sitemap": true,
       "changefreq": "monthly",
@@ -141,7 +149,7 @@
     {
       "path": "/opensource",
       "title": "Open source",
-      "description": "CommunityOne Navigator is open source under Apache 2.0: the code, the data pipeline and how to contribute.",
+      "description": "CommunityOne Navigator is open source under the MIT license: the code, the data pipeline and how to contribute.",
       "sitemap": true,
       "changefreq": "monthly",
       "priority": "0.4"
@@ -153,6 +161,100 @@
       "sitemap": true,
       "changefreq": "yearly",
       "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works",
+      "title": "How it works",
+      "description": "How to use CommunityOne, where our information comes from, how we count, how we use AI, and the standards we hold ourselves to.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/how-it-works/data-stories",
+      "title": "How to use Data stories",
+      "description": "See what people said for and against an issue, place by place, then go to the meeting itself.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/your-town",
+      "title": "How to use Your town",
+      "description": "One place for a town’s meetings, government, money and help, with a weekly newsletter.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/search",
+      "title": "How to search public records",
+      "description": "Find a meeting, a decision, a bill, a nonprofit or an official in one search box.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/sources",
+      "title": "Where our information comes from",
+      "description": "Public records: meetings, documents, bills, budgets and nonprofit filings.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/counting",
+      "title": "How we count and classify decisions",
+      "description": "What “for” and “against” mean, when we call a place divided, and when we say nothing.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/ai",
+      "title": "How we use AI",
+      "description": "AI reads the long meetings. Decisions and quotes link back to the record, so you can check them.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/editorial-standards",
+      "title": "Editorial standards",
+      "description": "The rules we hold ourselves to when we say something about a place or a person.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/coverage",
+      "title": "What we cover and what we don’t",
+      "description": "We don’t have every meeting. Here is what’s missing and how to read a gap.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/how-it-works/questions",
+      "title": "Frequently asked questions",
+      "description": "Is it free, do I need an account, and why is my town missing something?",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.4"
+    },
+    {
+      "path": "/corrections",
+      "title": "Corrections and removals",
+      "description": "How anyone shown on CommunityOne asks us to correct, hide or remove how we show them: quoted residents, public officials and anything else.",
+      "sitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.3"
+    },
+    {
+      "path": "/text-alerts",
+      "title": "Text alerts",
+      "description": "What CommunityOne Navigator text alerts are, how often they come, how to sign up and how to stop them.",
+      "sitemap": false
     },
     {
       "path": "/chat",
@@ -167,33 +269,9 @@
       "sitemap": false
     },
     {
-      "path": "/documents",
-      "title": "Documents",
-      "description": "Meeting minutes, agendas and other local government documents.",
-      "sitemap": false
-    },
-    {
-      "path": "/opportunities",
-      "title": "Policy opportunities",
-      "description": "Policy opportunities found in local government meetings.",
-      "sitemap": false
-    },
-    {
       "path": "/policy-map",
       "title": "Policy map",
       "description": "A map of legislative and policy activity.",
-      "sitemap": false
-    },
-    {
-      "path": "/heatmap",
-      "title": "Heatmap",
-      "description": "Where policy activity is concentrated across the U.S.",
-      "sitemap": false
-    },
-    {
-      "path": "/support",
-      "title": "Contact",
-      "description": "Get in touch with CommunityOne.",
       "sitemap": false
     },
     {
@@ -213,29 +291,9 @@
       "title": "Advocacy topics",
       "description": "Advocacy topics tracked across local governments.",
       "sitemap": false
-    },
-    {
-      "path": "/fact-checking",
-      "title": "Fact checking",
-      "description": "Check claims against public records.",
-      "sitemap": false
-    },
-    {
-      "path": "/nonprofits-hf",
-      "title": "Nonprofits (dataset)",
-      "description": "Nonprofit organizations from the published dataset.",
-      "sitemap": false
     }
   ],
   "private": [
-    {
-      "prefix": "/dashboard",
-      "title": "Dashboard"
-    },
-    {
-      "prefix": "/analytics",
-      "title": "Analytics"
-    },
     {
       "prefix": "/profile",
       "title": "My profile"
@@ -243,6 +301,10 @@
     {
       "prefix": "/settings",
       "title": "Settings"
+    },
+    {
+      "prefix": "/alerts",
+      "title": "Your alerts"
     },
     {
       "prefix": "/feed-setup",
@@ -259,22 +321,6 @@
     {
       "prefix": "/build",
       "title": "Build"
-    },
-    {
-      "prefix": "/debate-grader",
-      "title": "Debate grader"
-    },
-    {
-      "prefix": "/services",
-      "title": "Services"
-    },
-    {
-      "prefix": "/home-original",
-      "title": "Previous home page"
-    },
-    {
-      "prefix": "/data-explorer/jurisdiction-quality",
-      "title": "Jurisdiction mapping quality"
     }
   ],
   "sameAs": [

@@ -47,8 +47,10 @@ models:
         description: "Slug of the place this meeting was harvested under (location sweep)."
         data_type: text
       - name: place_lat
+        description: "Latitude of the centroid of the place the meeting was harvested under (decimal degrees)."
         data_type: double precision
       - name: place_lon
+        description: "Longitude of the centroid of the place the meeting was harvested under (decimal degrees)."
         data_type: double precision
       - name: matched_keywords
         description: "JSONB array of search keywords that surfaced this meeting."
@@ -66,8 +68,10 @@ models:
         description: "Count of distinct topic ids on this meeting."
         data_type: integer
       - name: scraped_at
+        description: "When the ingestion run fetched this meeting from CivicSearch."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         data_type: timestamp with time zone
 
   - name: stg_civicsearch__snippet
@@ -90,7 +94,9 @@ models:
         tests:
           - not_null
       - name: location_query_id
+        description: "CivicSearch slug for the meeting's place, copied from the meeting row."
       - name: meeting_date
+        description: "Meeting date as reported by CivicSearch, copied from the meeting row."
       - name: snippet_text_marked
         description: "Snippet text with the original <mark>…</mark> highlight tags."
       - name: snippet_text
@@ -100,6 +106,7 @@ models:
       - name: topic_id
         description: "CivicSearch policy-topic id, or NULL when none."
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:

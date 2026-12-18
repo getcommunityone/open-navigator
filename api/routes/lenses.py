@@ -31,8 +31,14 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from api.meeting_type import meeting_type_label
+from api.place_scope import clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+
+
+# #4440: the threshold flags compare every contract with one default $50,000 limit (dbt var civic_approval_limit), not
+# each government's own limit, so they are not served. #4442 brings them back with each town's real limit and source.
+SERVE_THRESHOLD_FLAGS = False
 
 router = APIRouter(prefix="/api/lenses", tags=["lenses"])
 
@@ -293,9 +299,9 @@ def stats_contested(row: Any) -> List[LensStat]:
     if (row["total_votes"] or 0) > 0:
         stats.append(LensStat(value=f"{row['votes_yes']}–{row['votes_no']}", label="Vote"))
     if (row["competing_views_count"] or 0) > 0:
-        stats.append(LensStat(value=str(row["competing_views_count"]), label="Opposing views", tone="amber"))
+        stats.append(LensStat(value=str(row["competing_views_count"]), label="Views raised", tone="amber"))
     if row["net_dollar_impact"]:  # skip None and exact 0 (no "$0" noise)
-        stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Impact", tone="green"))
+        stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Dollar amount", tone="green"))
     return stats[:3]
 
 
@@ -403,33 +409,47 @@ def _build_flag_card(row: Any) -> LensCard:
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=None,
-        badge="Raised Eyebrows",
+        badge="Near a $50,000 amount",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
     )
 
 
-def _build_gap_flag_card(row: Any) -> LensCard:
+def _first_detail(items: List[Any]) -> Optional[str]:
+    """The first non-empty `detail` text in a gap list, stripped, or None."""
+    for item in items:
+        if isinstance(item, dict):
+            detail = str(item.get("detail") or "").strip()
+            if detail:
+                return detail
+    return None
+
+
+def _build_gap_flag_card(row: Any) -> Optional[LensCard]:
     """
-    Build a Raised-Eyebrows card from a cached minutes-vs-AI-summary gap analysis
-    (public.meeting_document_gap_cache). Surfaces where the OFFICIAL agenda/minutes
-    don't line up with the AI recap — an "unverified anomaly, look closer" signal,
-    exactly the framing of this lens. Links to the side-by-side compare page.
+    Build a closer-look card from a cached comparison of the official agenda/minutes with OUR AI summary of the
+    recording (public.meeting_document_gap_cache). It is a difference between two records, one of them ours, never a
+    finding about anyone (#4440, #4567). The card carries the first detail as its evidence; a row with no detail builds
+    no card (None). Links to the side-by-side compare page, which already serves the same details.
     """
     gap = _parse_json(row["gap_json"]) or {}
-    # The editorially interesting signal: what was discussed (in the video recap)
-    # that the OFFICIAL record left out — possible selective recording / bias.
+    # What the video recap holds that the official minutes don't, and corrections to our summary (#4440: a difference
+    # in the record, never presented as a finding about anyone).
     omissions = gap.get("minutes_omissions") or []
     corrections = gap.get("corrections") or []
     doc_type = (row["document_type"] or "document").lower()
     body = row["body_name"] or row["jurisdiction_name"] or "Meeting"
 
+    detail = _first_detail(omissions) or _first_detail(corrections)
+    if not detail:
+        return None
+
     stats: List[LensStat] = []
     if omissions:
-        stats.append(LensStat(value=str(len(omissions)), label="Left out of record", tone="amber"))
+        stats.append(LensStat(value=str(len(omissions)), label="In our video summary, not the minutes", tone="amber"))
     if corrections:
-        stats.append(LensStat(value=str(len(corrections)), label="AI facts corrected", tone="blue"))
+        stats.append(LensStat(value=str(len(corrections)), label="Fixes to our summary", tone="blue"))
 
     # Drill down to the side-by-side compare view for this meeting + document.
     # jurisdictionId in that route is the Census geoid (how the page is reached
@@ -444,11 +464,13 @@ def _build_gap_flag_card(row: Any) -> LensCard:
         url = None
 
     return LensCard(
-        headline=f"What the official {doc_type} left out — {body}",
+        headline=f"The {doc_type} compared with our video summary — {body}",
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=_iso_date(row["doc_date"] or row["meeting_date"]),
-        badge="Raised Eyebrows",
+        badge="Minutes compared",
+        # Plain text; the frontend renders it React-escaped (highlightSnippet).
+        description=f"Our AI comparison: {detail}",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -460,10 +482,10 @@ def _build_gap_flag_card(row: Any) -> LensCard:
 # handled out of band (item_flags empty; buried always 0 today) so they are not in
 # this list.
 _LENS_QUERY_DEFS = [
-    ("contested", "Contested",
+    ("contested", "Disputed decisions",
      "conflict > 0",
      "conflict DESC, interestingness_score DESC"),
-    ("money", "Money Moves",
+    ("money", "Government spending",
      "(money > 0 OR net_dollar_impact > 0)",
      "money DESC, interestingness_score DESC"),
     ("next", "Watch Next",
@@ -483,6 +505,7 @@ def _build_scope(
     city: Optional[str],
     window_days: Optional[int],
     q: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> tuple[str, List[Any]]:
     """
     Build the shared scope predicate (state / city / window / free-text) and its
@@ -502,6 +525,13 @@ def _build_scope(
     clauses: List[str] = []
     params: List[Any] = []
     idx = 1
+
+    if jurisdiction_id:
+        # #4204: one government, by id; its state and city are already decided by it.
+        clauses.append(f"jurisdiction_id = ${idx}")
+        params.append(jurisdiction_id)
+        idx += 1
+        state_code = city = None
 
     if state_code:
         clauses.append(f"state_code = ${idx}")
@@ -541,6 +571,7 @@ async def _resolve_auto_window(
     city: Optional[str],
     min_items: int,
     q: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> str:
     """
     Pick the narrowest window whose total decisions in scope reaches `min_items`.
@@ -555,7 +586,7 @@ async def _resolve_auto_window(
     naturally widens to the grain that actually contains matches (a rare term falls
     through to "all" rather than resolving to an empty recent window).
     """
-    loc_sql, loc_params = _build_scope(state_code, city, None, q)
+    loc_sql, loc_params = _build_scope(state_code, city, None, q, jurisdiction_id)
     sql = f"""
         SELECT
             COUNT(*) FILTER (WHERE occurred_at >= current_date - 31)   AS w_month,
@@ -606,6 +637,9 @@ async def get_lenses(
                     "(title / summary / jurisdiction / outcome / theme / city). "
                     "Filters real rows only — lenses with no match come back empty.",
     ),
+    jurisdiction_id: Optional[str] = Query(
+        None, description="One government, by its exact id (#4204); state and city are then ignored.",
+    ),
 ) -> LensesResponse:
     """
     Homepage Story-Lenses, scoped by state / city / time window.
@@ -632,8 +666,16 @@ async def get_lenses(
         )
     state_code = normalize_state_input(state)
     q = q.strip() if q and q.strip() else None
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    place_label: Optional[str] = None
+    if place_id:
+        state_code = city = None
 
     with tracer.start_as_current_span("lenses") as span:
+        span.set_attribute("lenses.jurisdiction_id", place_id or "")
         span.set_attribute("lenses.state_code", state_code or "")
         span.set_attribute("lenses.city", city or "")
         span.set_attribute("lenses.window_requested", requested_window)
@@ -643,15 +685,20 @@ async def get_lenses(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                if place_id:
+                    place = await place_by_id(conn, place_id)
+                    if place is not None:
+                        place_id = place["jurisdiction_id"]
+                        place_label = ", ".join(v for v in (place["name"], place["state_code"]) if v)
                 # Resolve 'auto' to a concrete grain before building any scope.
                 if requested_window == "auto":
-                    window = await _resolve_auto_window(conn, state_code, city, min_items, q)
+                    window = await _resolve_auto_window(conn, state_code, city, min_items, q, place_id)
                 else:
                     window = requested_window
                 window_days = _WINDOW_DAYS[window]
                 span.set_attribute("lenses.window", window)
 
-                scope_sql, scope_params = _build_scope(state_code, city, window_days, q)
+                scope_sql, scope_params = _build_scope(state_code, city, window_days, q, place_id)
                 # The LIMIT placeholder is one past the scope params (same per lens).
                 limit_idx = len(scope_params) + 1
 
@@ -708,6 +755,10 @@ async def get_lenses(
                     flag_clauses: List[str] = []
                     flag_params: List[Any] = []
                     fidx = 1
+                    if place_id:
+                        flag_clauses.append(f"fi.analysis_id IN ({place_meeting_ids_sql(f'${fidx}')})")
+                        flag_params.append(place_id)
+                        fidx += 1
                     if state_code:
                         flag_clauses.append(f"fi.state_code = ${fidx}")
                         flag_params.append(state_code)
@@ -747,7 +798,9 @@ async def get_lenses(
                     # not be built in every warehouse. If it's absent, degrade the
                     # flags lens to an honest empty placeholder rather than 500-ing
                     # the whole feed.
-                    if await conn.fetchval("SELECT to_regclass('public.item_flags')"):
+                    # #4440: item_flags measures every contract against one default $50,000 limit, not the town's own, so
+                    # "just under the approval limit" isn't a fact we hold. Not served until real limits exist (#4442).
+                    if SERVE_THRESHOLD_FLAGS and await conn.fetchval("SELECT to_regclass('public.item_flags')"):
                         flag_rows = await conn.fetch(
                             flag_sql, *flag_params, limit_per_lens
                         )
@@ -762,6 +815,10 @@ async def get_lenses(
                     gap_clauses: List[str] = []
                     gap_params: List[Any] = []
                     gidx = 1
+                    if place_id:
+                        gap_clauses.append(f"m.event_meeting_id IN ({place_meeting_ids_sql(f'${gidx}')})")
+                        gap_params.append(place_id)
+                        gidx += 1
                     if state_code:
                         gap_clauses.append(f"m.state_code = ${gidx}")
                         gap_params.append(state_code)
@@ -814,10 +871,10 @@ async def get_lenses(
                         gap_rows = []
 
                     flag_cards = [_build_flag_card(r) for r in flag_rows]
-                    flag_cards += [_build_gap_flag_card(r) for r in gap_rows]
+                    flag_cards += [c for c in (_build_gap_flag_card(r) for r in gap_rows) if c is not None]
                     flags_lens = Lens(
                         id="flags",
-                        label="Raised Eyebrows",
+                        label="Minutes compared with our video summary",
                         placeholder=len(flag_cards) == 0,
                         cards=flag_cards,
                     )
@@ -848,7 +905,7 @@ async def get_lenses(
             ActivityCount(
                 icon="\U0001F525",  # 🔥
                 value=str(int(agg["contested_count"])),
-                label="contested decisions",
+                label="disputed decisions",
                 query="contested",
             ),
             ActivityCount(
@@ -872,7 +929,9 @@ async def get_lenses(
         ]
 
         # location_label for the UI header.
-        if city and city.strip() and state_code:
+        if place_id:
+            location_label = place_label or place_id
+        elif city and city.strip() and state_code:
             location_label = f"{city.strip()}, {state_code}"
         elif state_code:
             location_label = state_code

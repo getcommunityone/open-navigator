@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.event_financial_item`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.event_financial_item`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -69,6 +69,7 @@ schema:
     name: legacy_event_id
     logicalType: integer
     physicalType: integer
+    description: Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id).
   - id: c1_event_id
     name: c1_event_id
     logicalType: string
@@ -78,22 +79,27 @@ schema:
     name: state_code
     logicalType: string
     physicalType: varchar(2)
+    description: Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name derived from state_code (state_code_to_name macro).
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: varchar(200)
+    description: Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name.
   - id: jurisdiction_type
     name: jurisdiction_type
     logicalType: string
     physicalType: varchar(50)
+    description: Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type.
   - id: city
     name: city
     logicalType: string
     physicalType: varchar(100)
+    description: City of the meeting, from civic_event.city.
   - id: financial_item_id
     name: financial_item_id
     logicalType: string
@@ -103,26 +109,32 @@ schema:
     name: event_description
     logicalType: string
     physicalType: text
+    description: Short headline from the AI describing what the money is for.
   - id: amount
     name: amount
     logicalType: number
     physicalType: numeric
+    description: Dollar amount the AI read from the meeting, in plain units of currency (cents kept). Null when no single figure was stated or the text could not be parsed as a number (parse_money_amount macro).
   - id: amount_type
     name: amount_type
     logicalType: string
     physicalType: text
+    description: Kind of amount as the AI labelled it. Free text.
   - id: currency
     name: currency
     logicalType: string
     physicalType: text
+    description: Currency code of amount; 'USD' unless the AI stated another.
   - id: funding_source
     name: funding_source
     logicalType: string
     physicalType: text
+    description: Where the money comes from, as said in the meeting. Null when not stated.
   - id: source_ai_model
     name: source_ai_model
     logicalType: string
     physicalType: varchar(100)
+    description: Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model).
   - id: extracted_at
     name: extracted_at
     logicalType: timestamp
@@ -141,7 +153,9 @@ schema:
     name: item_date
     logicalType: date
     physicalType: date
+    description: Date the money is tied to (award, payment, effective date and so on), only when the AI wrote a strict YYYY-MM-DD date; otherwise null.
   - id: item_date_type
     name: item_date_type
     logicalType: string
     physicalType: text
+    description: What item_date stands for, as the AI labelled it (for example award, contract, payment, due, effective, budget_year). Null when item_date is null.

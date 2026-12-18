@@ -17,12 +17,20 @@ models:
         description: "Primary key: md5 of source_kind, source_id and jurisdiction_id."
         data_tests: [unique, not_null]
       - name: source_kind
+        description: >
+          What the record is: meeting (a recorded meeting), decision (a scored decision), topic (a topic that came up
+          in the government's recorded meetings that week) or upcoming (an agenda item, hearing or meeting still to
+          come).
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['meeting', 'decision', 'topic', 'upcoming']
       - name: source_id
+        description: >
+          The record's id within its kind. meeting: meeting_key. decision: item_interestingness.event_decision_id.
+          topic: topic_transcript_link_id of the week's link with the most keyword hits. upcoming:
+          topic_upcoming.item_key.
         data_tests: [not_null]
       - name: jurisdiction_id
         description: "The government the record belongs to. FK -> jurisdictions."
@@ -35,17 +43,85 @@ models:
       - name: week_start
         description: "Monday of the record's week (for upcoming items, the week before the item's week)."
         data_tests: [not_null]
+      - name: meeting_key
+        description: >
+          The recorded meeting the record belongs to (int_weekly_edition__meeting.meeting_key). Set for meeting and
+          topic rows, and for decision rows whose meeting is a recorded meeting; null for upcoming rows.
+      - name: title
+        description: >
+          The line's title. meeting: the recent-meeting title (recent_transcribed_meeting), else the recording's own
+          title, else the analysed meeting's body name. decision: the analysis's title. topic: the topic's name
+          (civicsearch_topic.name). upcoming: the agenda title, with a leaked agenda-list column header removed.
+      - name: summary
+        description: >
+          decision: the analysis's own summary (item_interestingness.summary). Null for meeting, topic and upcoming
+          rows: no transcript passage is served (#3555).
+      - name: source_url
+        description: >
+          The link the line points to. meeting and decision: the meeting's recording. topic: the recording of the
+          link with the most keyword hits. upcoming: the agenda, meeting page or notice (topic_upcoming.source_url).
+          Null when there is no link; the row still counts, but weekly_edition_item gives it no line.
+      - name: start_seconds
+        description: >
+          topic only: where in the recording the best link's passage starts, in whole seconds (rounded down). Null
+          for other kinds.
+      - name: occurred_on
+        description: >
+          The record's date. meeting and topic: the meeting date. decision: item_interestingness.occurred_at.
+          upcoming: the item's date (topic_upcoming.item_date).
+      - name: body_name
+        description: >
+          The meeting body (for example a city council) from the newest event_meeting analysis. Set for meeting and
+          decision rows only; null when unknown.
+      - name: outcome
+        description: "decision only: the outcome the analysis recorded (item_interestingness.outcome); null otherwise."
+      - name: votes_yes
+        description: "decision only: number of yes votes, where the analysis has them (item_interestingness.votes_yes)."
+      - name: votes_no
+        description: "decision only: number of no votes, where the analysis has them (item_interestingness.votes_no)."
+      - name: decision_count
+        description: >
+          meeting only: number of scored decisions (item_interestingness rows) in the meeting's analysis; 0 when
+          analysed with none, null when the meeting has no analysis yet (what "still being analysed" counts).
+      - name: meeting_count
+        description: >
+          topic only: number of distinct recorded meetings of the government that week the topic came up in. A plain
+          count, never a trend.
+      - name: decision_rank
+        description: >
+          decision only: rank among the government's decisions that week, 1 = most noteworthy (highest
+          interestingness_score, ties by event_decision_id).
+      - name: sort_score
+        description: >
+          Score lines are ordered by. decision: interestingness_score (0 to 100). topic: meeting_count. Null for
+          meeting and upcoming rows.
+      - name: start_time
+        description: >
+          upcoming only: the agenda item's posted start time (topic_upcoming.item_time), trimmed; null when the
+          agenda posted none. Null for meeting, decision and topic rows.
+      - name: location
+        description: >
+          upcoming only: the agenda item's posted room or place (topic_upcoming.location), trimmed; null when the
+          agenda posted none. Null for meeting, decision and topic rows.
 
   - name: int_weekly_edition__member
-    description: "Whose lines go into whose edition: each place holds itself; a county holds itself and its places."
+    description: >
+      Whose lines go into whose edition: each place holds itself; a county holds itself and its places. One row per
+      (edition_jurisdiction_id, member_jurisdiction_id): a self row for every city, town, school district and county
+      in jurisdictions, plus a row for every place place_county links to a county (a place in two counties is a
+      member of both).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [edition_jurisdiction_id, member_jurisdiction_id]
     columns:
       - name: edition_jurisdiction_id
+        description: "The edition's government (jurisdictions.jurisdiction_id): a city, town, school district or county."
         data_tests: [not_null]
       - name: member_jurisdiction_id
+        description: >
+          A government whose lines go into that edition: the edition's own government, or a place that place_county
+          links to the county.
         data_tests: [not_null]
 
   - name: int_weekly_edition__spine
@@ -60,14 +136,19 @@ models:
             combination_of_columns: [jurisdiction_id, week_start]
     columns:
       - name: jurisdiction_id
+        description: "The edition's government (jurisdictions.jurisdiction_id): a city, town, school district or county."
         data_tests: [not_null]
       - name: week_start
+        description: "Monday of the edition's week, up to the last full week (weekly_edition_last_week())."
         data_tests: [not_null]
       - name: edition_kind
+        description: "county_rollup for a county (its own lines and its places' lines); place for every other government."
         data_tests:
           - accepted_values:
               arguments:
                 values: ['place', 'county_rollup']
+      - name: display_name
+        description: "Name shown for the edition: the government's display name (else its name), a comma, then its state name."
 
   - name: int_weekly_edition__meeting
     description: >
@@ -77,9 +158,17 @@ models:
       - name: meeting_key
         description: "Primary key: meeting_source_map.meeting_key (the meeting's main copy id)."
         data_tests: [unique, not_null]
+      - name: video_id
+        description: >
+          The copy the row came from (int_recorded_meeting.video_id): the main copy when it is recorded, else the
+          first other copy by id. A YouTube id, '<platform>:<uid>' or 'openpublica:<meeting_id>'.
       - name: meeting_date
+        description: >
+          The meeting's date: meeting_source_map.meeting_date, else the copy's own date. Never in the future and never
+          before var edition_earliest_week (default 2006-01-02).
         data_tests: [not_null]
       - name: week_start
+        description: "Monday of the meeting's week."
         data_tests: [not_null]
       - name: jurisdiction_id
         description: "FK -> jurisdictions; null when the place doesn't resolve (no edition for it)."
@@ -88,6 +177,13 @@ models:
               arguments:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
+      - name: title
+        description: "The recording's own title (int_recorded_meeting.title)."
+      - name: video_url
+        description: >
+          The recording's link: the longest transcript's video_url (event_documents), else the YouTube catalog's,
+          first for the main copy and then for the row's copy; else a YouTube watch URL built from an 11-character
+          YouTube id. Null when none is found.
 
   - name: int_weekly_edition__meeting_copy
     description: "Every id a recorded meeting goes by (its key, its copies). One row per copy_id."
@@ -96,6 +192,9 @@ models:
         description: "Primary key: a meeting_key or a copy's source id."
         data_tests: [unique, not_null]
       - name: meeting_key
+        description: >
+          The recorded meeting this id belongs to. When two meetings share an id, the meeting whose own key it is,
+          else the lowest key.
         data_tests:
           - not_null
           - relationships:

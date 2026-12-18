@@ -11,6 +11,10 @@ routes.
 - The unincorporated part of a ZIP (``layer='place'`` with a county's id) is named "<County> (unincorporated)", so a
   question reads "Tuscaloosa" or "Tuscaloosa County (unincorporated)".
 - A row whose jurisdiction has no name in ``jurisdictions`` is left out rather than shown under a made-up name.
+- When the ZIP has no special district boundary rows, ``special_districts`` counts the districts listed for each of
+  its counties in ``special_districts`` (by the county of the district's mailing address), so the site can link
+  "Special districts in <County> (N)" without calling them the reader's own districts. A county with none is left
+  out; a database without ``special_districts`` gives an empty list.
 - Privacy (AGENTS.md): the ZIP is used, never stored, logged or put on a trace span.
 """
 
@@ -36,10 +40,24 @@ ZIP_OVERLAP_SQL = """
            o.jurisdiction_id,
            COALESCE(NULLIF(j.display_name, ''), NULLIF(j.name, '')) AS name,
            j.jurisdiction_type,
+           j.state_code,
            o.population_share
     FROM zip_jurisdiction_overlap o
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = o.jurisdiction_id
     WHERE o.zcta = $1
+"""
+
+# Districts listed in a county (by mailing address, not service area), for the "Special districts in <County>" link.
+SPECIAL_DISTRICT_COUNT_SQL = """
+    SELECT d.county_jurisdiction_id,
+           max(d.county_name) AS county_name,
+           max(d.state_code) AS state_code,
+           count(*)::int AS count
+    FROM special_districts d
+    WHERE d.county_jurisdiction_id = ANY($1::text[])
+    GROUP BY d.county_jurisdiction_id
+    HAVING count(*) > 0
+    ORDER BY max(d.county_name)
 """
 
 
@@ -47,17 +65,29 @@ class ResolvedPlace(BaseModel):
     layer: str
     jurisdiction_id: str
     name: str
+    state_code: str | None = None
 
 
 class ZipChoice(BaseModel):
     jurisdiction_id: str
     name: str
+    state_code: str | None = None
+    label: str  # the name as a button shows it: "Ypsilanti charter township", "Monroe (town)"
     population_share: float
 
 
 class ZipQuestion(BaseModel):
     layer: str
     choices: list[ZipChoice]
+
+
+class SpecialDistrictCount(BaseModel):
+    """Districts listed in one of the ZIP's counties; a link to browse them, not the reader's own districts."""
+
+    county_jurisdiction_id: str
+    county_name: str
+    state_code: str
+    count: int
 
 
 class ZipLookupResponse(BaseModel):
@@ -67,6 +97,7 @@ class ZipLookupResponse(BaseModel):
     )
     resolved: list[ResolvedPlace] = []
     questions: list[ZipQuestion] = []
+    special_districts: list[SpecialDistrictCount] = []
 
 
 async def _fetch_overlap(zcta: str) -> list[Any] | None:
@@ -85,11 +116,48 @@ async def _fetch_overlap(zcta: str) -> list[Any] | None:
             return None
 
 
+async def _fetch_district_counts(county_ids: list[str]) -> list[SpecialDistrictCount]:
+    """Per-county district counts; empty when ``special_districts`` isn't published here."""
+    if not county_ids:
+        return []
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        try:
+            rows = await conn.fetch(SPECIAL_DISTRICT_COUNT_SQL, county_ids)
+        except (
+            asyncpg.exceptions.UndefinedTableError,
+            asyncpg.exceptions.UndefinedColumnError,
+        ) as e:
+            logger.warning("special_districts not available: {}", type(e).__name__)
+            return []
+    return [
+        SpecialDistrictCount(**dict(r))
+        for r in rows
+        if r["county_jurisdiction_id"] and r["county_name"] and r["state_code"] and r["count"]
+    ]
+
+
+# Where the Census calls the governing county subdivisions townships. In the other states it gives us, they are towns.
+_TOWNSHIP_STATES = frozenset({"MI", "MN", "NJ", "PA"})
+_SAYS_ITS_KIND = ("town", "township", "plantation")
+
+
 def _with_label(r: Any) -> dict[str, Any]:
-    """The row as a dict; the unincorporated part of a ZIP (layer place, a county's id) is named as such."""
+    """The row as a dict, with the name a reader would use and, for a town, a label that tells it from a city.
+
+    - The unincorporated part of a ZIP (layer place, a county's id) is named as such.
+    - "Nashville (Metro Nashville and Davidson County)" is "Nashville".
+    - A town or township often shares its name with the city or village inside it, so its label says what it is.
+    """
     d = dict(r)
-    if d.get("layer") == "place" and d.get("jurisdiction_type") == "county":
+    if d.get("layer") != "place":
+        return d
+    if d.get("jurisdiction_type") == "county":
         d["name"] = f"{d['name']} (unincorporated)"
+        return d
+    d["name"] = str(d["name"]).split(" (", 1)[0]
+    if d.get("jurisdiction_type") == "town" and not d["name"].lower().endswith(_SAYS_ITS_KIND):
+        d["label"] = f"{d['name']} township" if d.get("state_code") in _TOWNSHIP_STATES else f"{d['name']} (town)"
     return d
 
 
@@ -125,4 +193,14 @@ async def lookup_zip(
         body = resolve_zip(z, named)
         span.set_attribute("zip_lookup.resolved", len(body["resolved"]))
         span.set_attribute("zip_lookup.questions", len(body["questions"]))
-        return ZipLookupResponse(**body)
+        # No district boundaries for this ZIP: count the districts listed in its counties instead (#2927).
+        districts: list[SpecialDistrictCount] = []
+        if not any(str(r["layer"]).startswith("special_district") for r in named):
+            county_ids = sorted({r["jurisdiction_id"] for r in named if r["layer"] == "county"})
+            try:
+                districts = await _fetch_district_counts(county_ids)
+            except Exception as e:  # noqa: BLE001 - the link is extra; the lookup still answers
+                span.record_exception(e)
+                logger.error("special district count failed: {}", type(e).__name__)
+        span.set_attribute("zip_lookup.special_district_counties", len(districts))
+        return ZipLookupResponse(**body, special_districts=districts)

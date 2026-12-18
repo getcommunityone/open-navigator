@@ -164,7 +164,7 @@ INSERT INTO policy_topics VALUES (
 
 ---
 
-## Use Cases for Open Navigator
+## Use Cases for CommunityOne Navigator
 
 ### 1. **Define Advocacy Topics with Scientific Precision**
 
@@ -190,7 +190,7 @@ INSERT INTO policy_topics VALUES (
 # National baseline from Roper iPoll
 national_support = 67.0 # % who favor fluoridation (Gallup 2015)
 
-# Local meeting sentiment from Open Navigator AI
+# Local meeting sentiment from CommunityOne Navigator AI
 local_meeting_sentiment = analyze_meeting_minutes(
  jurisdiction='ocd-division/country:us/state:nc/place:cary',
  topic='fluoridation'
@@ -513,7 +513,7 @@ Very important: 58%, Somewhat important: 31%, Not important: 11%
 }
 ```
 
-**Step 4:** Use in Open Navigator:
+**Step 4:** Use in CommunityOne Navigator:
 - Match meeting minutes mentioning "dental screenings"
 - Alert advocates when school boards discuss this
 - Show "72% national support" to strengthen advocacy

@@ -1,7 +1,7 @@
 ---
 sidebar_label: release history
 title: Release History
-description: Where Open Navigator's releases are listed, and how each one is tied to a Postgres backup.
+description: Where CommunityOne Navigator's releases are listed, and how each one is tied to a Postgres backup.
 ---
 
 # Release History
@@ -28,8 +28,8 @@ Start guide for the `make backup` / `make restore` workflow.
 - `make backup` / `make restore` write version-stamped `pg_dump` snapshots
   (`<db>_<version>_<date>_<sha>.dump`) to a Google Drive for Desktop folder via a WSL symlink
   (`open-navigator-backups` → `I:\My Drive\open-navigator-backups`), which Drive syncs
-  off-machine automatically. Shared folder:
-  [open-navigator-backups on Google Drive](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing).
+  off-machine automatically. The folder is private to the owner; see
+  [how to share one file](../quickstart.md#share-a-snapshot-with-a-collaborator).
 - Versioned warehouse snapshots land under `releases/` and `snapshots/` once `make backup` runs with the
   [local Drive symlink](../quickstart.md#google-drive-folder-one-time-setup) in place.
 - Check free space on C: before a backup: the WSL disk grows on C:.

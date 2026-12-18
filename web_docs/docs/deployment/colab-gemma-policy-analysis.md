@@ -68,7 +68,7 @@ rather than cutting the transcript (the Gemini pipeline doesn't chunk either).
 
 Either:
 
-- **Drive:** upload the folder to `MyDrive/open-navigator/crawl/policy_export/<date>/` (the notebook mounts Drive
+- **Drive:** upload the folder to `MyDrive/CommunityOne/open-navigator/crawl/policy_export/<date>/` (the notebook mounts Drive
   when there are no Databricks secrets), or
 - **Landing volume:**
   `databricks fs cp -r data/cache/colab_gemma_export/<date> dbfs:/Volumes/open_navigator/open_navigator_landing/crawl/policy_export/<date>`.

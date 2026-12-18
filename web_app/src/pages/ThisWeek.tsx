@@ -1,17 +1,23 @@
+import NewsletterSignup from '../components/NewsletterSignup'
 import { Fragment } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } from '../api/editions'
 import { highlightSnippet } from '../lib/highlight'
+import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
+import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { townPath } from '../utils/townPaths'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
 /**
- * "This week in <place>" (#3514; design: web_docs/docs/development/weekly-edition-design.md).
+ * Our Town Weekly, "Our Town Weekly · <place>" (#4213; #3514, design: web_docs/docs/development/weekly-edition-design.md).
  *
  *   /this-week/:jurisdictionId              the latest edition
  *   /this-week/:jurisdictionId/:weekStart   one week, with previous and next links and the archive
- *   /this-week?state=&city=                 the header's saved place (it has no id): resolved, then redirected
+ *   /this-week/:jurisdictionId/archive      every past week, newest first (#4130)
+ *   /this-week?state=&city=                 the header's saved place (it has no id): resolved, then redirected; with
+ *                                           &view=archive, to its archive
  *
  * Reads GET /api/editions and GET /api/editions/{jurisdiction_id}/{week_start}. Every line is copied from a record and
  * links to it; a missing piece is said to be missing ("No agenda posted yet"), never filled in. The page title names
@@ -32,13 +38,36 @@ function parseIsoDate(iso: string): Date {
 
 /** "7–13 December 2026"; "30 November – 6 December 2026"; "29 December 2025 – 4 January 2026". */
 export function weekLabel(weekStart: string): string {
-  const a = parseIsoDate(weekStart)
-  const b = new Date(a.getTime() + 6 * 86400000)
+  return rangeLabel(weekStart, isoDay(new Date(parseIsoDate(weekStart).getTime() + 6 * 86400000)))
+}
+
+/** "18–20 December 2026"; "30 November – 6 December 2026": a range of days, written the way weekLabel writes a week. */
+export function rangeLabel(from: string, to: string): string {
+  const a = parseIsoDate(from)
+  const b = parseIsoDate(to)
   const [ad, am, ay] = [a.getUTCDate(), a.getUTCMonth(), a.getUTCFullYear()]
   const [bd, bm, by] = [b.getUTCDate(), b.getUTCMonth(), b.getUTCFullYear()]
   if (ay !== by) return `${ad} ${MONTHS[am]} ${ay} – ${bd} ${MONTHS[bm]} ${by}`
   if (am !== bm) return `${ad} ${MONTHS[am]} – ${bd} ${MONTHS[bm]} ${by}`
+  if (ad === bd) return `${ad} ${MONTHS[am]} ${ay}`
   return `${ad}–${bd} ${MONTHS[am]} ${ay}`
+}
+
+function isoDay(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * The title of an edition's Coming up section (#4441, release review 2026-12-18): the week after the edition's week,
+ * starting from the reader's today when part of it has passed ("Coming up 18–20 December 2026"). Once the whole week
+ * has passed only undated lines can be left, so it reads plain "Coming up".
+ */
+export function comingUpTitle(weekStart: string, today: string): string {
+  const start = new Date(parseIsoDate(weekStart).getTime() + 7 * 86400000)
+  const end = new Date(start.getTime() + 6 * 86400000)
+  const from = today > isoDay(start) ? today : isoDay(start)
+  if (from > isoDay(end)) return 'Coming up'
+  return `Coming up ${rangeLabel(from, isoDay(end))}`
 }
 
 /** "3 December 2026" */
@@ -136,7 +165,7 @@ function UpcomingLine({ line }: { line: EditionLine }) {
         {line.title ?? 'Agenda item'}
       </a>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
     </li>
   )
 }
@@ -198,35 +227,48 @@ function Section({
   )
 }
 
-function Archive({ jurisdictionId, editions, current }: { jurisdictionId: string; editions: EditionSummary[]; current: string }) {
-  if (editions.length === 0) return null
-  const years: { year: string; weeks: EditionSummary[] }[] = []
+/** Past editions by year, then by month (#4412), in the order given (newest first). The month is the one its week starts in. */
+export function groupArchive(editions: EditionSummary[]): { year: string; months: { month: string; weeks: EditionSummary[] }[] }[] {
+  const years: { year: string; months: { month: string; weeks: EditionSummary[] }[] }[] = []
   for (const e of editions) {
     const y = e.week_start.slice(0, 4)
-    const last = years[years.length - 1]
-    if (last && last.year === y) last.weeks.push(e)
-    else years.push({ year: y, weeks: [e] })
+    const m = MONTHS[Number(e.week_start.slice(5, 7)) - 1] ?? e.week_start.slice(5, 7)
+    let year = years[years.length - 1]
+    if (!year || year.year !== y) years.push((year = { year: y, months: [] }))
+    const month = year.months[year.months.length - 1]
+    if (month && month.month === m) month.weeks.push(e)
+    else year.months.push({ month: m, weeks: [e] })
   }
+  return years
+}
+
+function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }: { jurisdictionId: string; editions: EditionSummary[]; current?: string | null; title?: string }) {
+  if (editions.length === 0) return null
   return (
     <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid="archive">
-      <h2 className="mb-2 text-xl font-bold text-gray-900">Archive</h2>
-      {years.map(({ year, weeks }) => (
-        <details key={year} open={year === current.slice(0, 4)} className="mb-2">
+      <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
+      {groupArchive(editions).map(({ year, months }) => (
+        <details key={year} open={year === (current ?? editions[0]!.week_start).slice(0, 4)} className="mb-2">
           <summary className="cursor-pointer font-semibold text-gray-700">{year}</summary>
-          <ul className="mt-1 grid gap-1 sm:grid-cols-2">
-            {weeks.map((w) => (
-              <li key={w.week_start} className="text-sm">
-                {w.week_start === current ? (
-                  <span className="font-semibold text-gray-900">{weekLabel(w.week_start)}</span>
-                ) : (
-                  <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}/${w.week_start}`} className="text-[#1d6b5f] hover:underline">
-                    {weekLabel(w.week_start)}
-                  </Link>
-                )}{' '}
-                <span className="text-gray-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
-              </li>
-            ))}
-          </ul>
+          {months.map(({ month, weeks }) => (
+            <div key={month} className="mt-2">
+              <h3 className="text-sm font-semibold text-gray-600">{month}</h3>
+              <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                {weeks.map((w) => (
+                  <li key={w.week_start} className="text-sm">
+                    {w.week_start === current ? (
+                      <span className="font-semibold text-gray-900">{weekLabel(w.week_start)}</span>
+                    ) : (
+                      <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}/${w.week_start}`} className="text-[#1d6b5f] hover:underline">
+                        {weekLabel(w.week_start)}
+                      </Link>
+                    )}{' '}
+                    <span className="text-gray-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </details>
       ))}
     </section>
@@ -251,7 +293,24 @@ function Message({ children, testId }: { children: React.ReactNode; testId?: str
   )
 }
 
-export function EditionView({ edition, archive }: { edition: EditionDetail; archive: EditionSummary[] }) {
+/** Get this town's weekly email, on the edition itself and on its archive (#4251). */
+function GetByEmail({ jurisdictionId, place }: { jurisdictionId: string; place: string }) {
+  return (
+    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" aria-labelledby="get-by-email" data-testid="get-by-email">
+      <h2 id="get-by-email" className="mb-3 text-lg font-bold text-gray-900">Get {NEWSLETTER_NAME} · {place} every Monday</h2>
+      <NewsletterSignup jurisdictionId={jurisdictionId} placeName={place} showEditionLink={false} />
+    </section>
+  )
+}
+
+/** The reader's own calendar date as YYYY-MM-DD (local, not UTC), so "today" matches their wall clock (#4441). */
+function localToday(): string {
+  const n = new Date()
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`
+}
+
+export function EditionView({ edition, archive, today }: { edition: EditionDetail; archive: EditionSummary[]; today?: string }) {
   const id = edition.jurisdiction_id
   const rollup = edition.edition_kind === 'county_rollup'
   const label = weekLabel(edition.week_start)
@@ -259,6 +318,22 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   const shortPlace = place.split(',')[0] ?? place
   const s = edition.sections
   const section = (key: EditionSectionKey) => s[key] ?? []
+  // "Coming up" names the dates it covers and drops days that have passed since the edition was published (#4441).
+  const readerToday = today ?? localToday()
+  const nextWeekAll = section('next_week')
+  const nextWeekLines = nextWeekAll.filter((l) => !l.occurred_on || l.occurred_on >= readerToday)
+  const nextWeekTitle = comingUpTitle(edition.week_start, readerToday)
+  // Every line has passed: point to the town's Meetings tab, which lists the meetings ahead, instead of an empty section.
+  const allPassed = nextWeekAll.length > 0 && nextWeekLines.length === 0
+  const comingUp = allPassed ? (
+    <p className="mb-6 text-sm" data-testid="next_week-later">
+      <Link to={townPath(id, 'meetings')} className="text-[#1d6b5f] hover:underline">
+        See the next meetings in {shortPlace}
+      </Link>
+    </p>
+  ) : (
+    <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+  )
   const topicLines = section('topics').length
   const topicNote =
     edition.topic_count > topicLines
@@ -268,12 +343,9 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   return (
     <Shell>
       <header className="mb-6">
-        <p className="text-sm font-medium text-gray-500">
-          {rollup ? 'County edition: the county and every place in it' : 'Weekly edition'}
-        </p>
-        <h1 className="text-3xl font-bold text-gray-900">
-          This week in {place} · {label}
-        </h1>
+        <h1 className="text-3xl font-bold text-gray-900">{newsletterTitle(place)}</h1>
+        <p className="mt-1 text-lg text-gray-700" data-testid="edition-week">{label}</p>
+        {rollup && <p className="text-sm font-medium text-gray-500">County edition: the county and every place in it</p>}
         {edition.is_quiet ? (
           <p className="mt-2 text-gray-700" data-testid="quiet">
             No meetings were recorded in {shortPlace} this week.
@@ -309,7 +381,7 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
 
       {edition.is_quiet ? (
         <>
-          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          {comingUp}
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
           {edition.last_meeting_week_start && (
             <p className="mb-6 text-sm" data-testid="last-meeting-week">
@@ -323,13 +395,64 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
         <>
           <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
-          <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
-          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
+          <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />
+          {comingUp}
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
         </>
       )}
 
+      {/* #4251: the reader has just read one, so this is where to ask. */}
+      <GetByEmail jurisdictionId={id} place={shortPlace} />
       <Archive jurisdictionId={id} editions={archive} current={edition.week_start} />
+    </Shell>
+  )
+}
+
+/** Opens the header's place picker. */
+function PickPlaceButton({ label }: { label: string }) {
+  return (
+    <button
+      type="button"
+      className="mt-4 rounded-full bg-[#1d6b5f] px-5 py-2 font-semibold text-white hover:bg-[#17564c]"
+      onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
+    >
+      {label}
+    </button>
+  )
+}
+
+/** Every past newsletter of one place, newest first (#4130, owner: "an archive of past weekly newsletters"). */
+function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
+  const list = useQuery({
+    queryKey: ['editions', 'list', jurisdictionId],
+    queryFn: () => fetchEditionList({ jurisdictionId }),
+  })
+  const place = list.data?.display_name
+  useDocumentTitle(place ? `Past newsletters · ${place}` : 'Past newsletters')
+  if (list.isError) return <Message>We couldn't load the past newsletters. Please try again.</Message>
+  if (!list.data) return <Message>Loading…</Message>
+  if (list.data.editions.length === 0) {
+    return (
+      <Message testId="empty">
+        <p>No {NEWSLETTER_NAME} for {place ?? 'this place'} yet.</p>
+        <PickPlaceButton label="Pick another place" />
+      </Message>
+    )
+  }
+  return (
+    <Shell>
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold text-gray-900">Past newsletters · {place ?? 'this place'}</h1>
+        <p className="mt-2 text-gray-700">Newest first.</p>
+        <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Newsletter">
+          <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
+            Read the latest
+          </Link>
+        </nav>
+      </header>
+      <GetByEmail jurisdictionId={jurisdictionId} place={(place ?? 'this place').split(',')[0] ?? 'this place'} />
+      <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
     </Shell>
   )
 }
@@ -339,27 +462,34 @@ function ResolveSavedPlace() {
   const state = (params.get('state') ?? '').trim().toUpperCase()
   const city = (params.get('city') ?? '').trim()
   const ok = state.length === 2 && city.length > 0
+  const archive = params.get('view') === 'archive'
   const { data, isLoading, isError } = useQuery({
     queryKey: ['editions', 'resolve', state, city],
     queryFn: () => fetchEditionList({ state, city }),
     enabled: ok,
   })
-  useDocumentTitle(ok ? `This week in ${city}, ${state}` : 'This week')
-  if (!ok) return <Message testId="empty">Pick a place to see its weekly edition.</Message>
+  useDocumentTitle(newsletterTitle(ok ? `${city}, ${state}` : null))
+  if (!ok) {
+    return (
+      <Message testId="empty">
+        <p>Pick a place to {archive ? 'see its past newsletters' : `read ${NEWSLETTER_NAME}`}.</p>
+        <PickPlaceButton label="Pick a place" />
+      </Message>
+    )
+  }
   if (isLoading) return <Message>Loading…</Message>
   if (isError) return <Message>We couldn't load this place's editions. Please try again.</Message>
-  if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}`} replace />
+  if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}${archive ? '/archive' : ''}`} replace />
   return (
     <Message testId="empty">
-      No weekly edition for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
+      No {NEWSLETTER_NAME} for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
     </Message>
   )
 }
 
 /** The title names the place and the week shown (web_app/CLAUDE.md: the label matches the scope). */
 export function editionTitle(place: string | null | undefined, weekStart: string | null | undefined): string {
-  if (!place) return 'This week'
-  return weekStart ? `This week in ${place} · ${weekLabel(weekStart)}` : `This week in ${place}`
+  return place && weekStart ? `${newsletterTitle(place)} · ${weekLabel(weekStart)}` : newsletterTitle(place)
 }
 
 function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; weekStart?: string }) {
@@ -383,7 +513,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
   if (list.data && list.data.editions.length === 0) {
     return (
       <Message testId="empty">
-        No weekly edition for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
+        No {NEWSLETTER_NAME} for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
       </Message>
     )
   }
@@ -403,5 +533,6 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
 
 export default function ThisWeek() {
   const { jurisdictionId, weekStart } = useParams<{ jurisdictionId?: string; weekStart?: string }>()
+  if (jurisdictionId && weekStart === 'archive') return <PastNewsletters jurisdictionId={jurisdictionId} />
   return jurisdictionId ? <PlaceEditions jurisdictionId={jurisdictionId} weekStart={weekStart} /> : <ResolveSavedPlace />
 }

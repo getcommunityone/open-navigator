@@ -11,7 +11,7 @@ displayed_sidebar: gettingStartedSidebar
 >
 > CommunityOne changes that. One platform connects residents, leaders, and funders to what's really happening on the ground — so no community has to fight just to be seen.
 
-**Open Navigator** is the open-source engine powering CommunityOne — an AI platform that analyzes municipal meeting minutes, budgets, and nonprofit data to surface opportunities for advocacy and community impact.
+**CommunityOne Navigator** is the open-source engine powering CommunityOne — an AI platform that analyzes municipal meeting minutes, budgets, and nonprofit data to surface opportunities for advocacy and community impact.
 
 :::note[ Developers — start here]
 Want to run the platform locally? Head straight to the **[Developer Quick Start Guide](/docs/quickstart)**. It walks you through cloning the repo, installing the three services (app, docs, API), configuring `.env`, and restoring a warehouse snapshot so the app shows real data.
@@ -70,7 +70,7 @@ All data is **100% free and public** - no subscriptions or API fees required.
 
 ## Top 5 Use Cases
 
-These are the most useful ways to use Open Navigator. Each one says what you would look at and where it is in the app;
+These are the most useful ways to use CommunityOne Navigator. Each one says what you would look at and where it is in the app;
 the figures come from the record you open, never from this page.
 
 ### 1. Hold Governments Accountable
@@ -78,14 +78,14 @@ the figures come from the record you open, never from this page.
 **The Problem:** Cities and school boards name priorities in meetings that their budgets don't fund.
 
 **The Solution:** Put how often a topic is discussed next to how much money it moves. **Money and talk**
-(`/money-and-talk`) pairs the decisions on a theme with the spending tied to them, and each decision links to the
-meeting and the passage it came from.
+on a town's Government tab sets each subject's share of the town's budget beside its share of the decisions its
+meetings made.
 
 ### 2. Find Policy Windows for Advocacy
 
 **The Problem:** Advocates miss the moments when a government is about to decide.
 
-**The Solution:** The **Watch Next** lens on the home page lists upcoming votes, and **Policy questions**
+**The Solution:** The **Watch Next** lens on the home page lists upcoming votes, and **Issues being decided**
 (`/policy-questions`) shows where the same question has come up in other places and how it was decided there.
 
 ### 3. Understand Nonprofits in Your Area
@@ -102,13 +102,13 @@ shows any meeting where the organization was named, with the passage.
 
 **The Solution:** Each decision page lists the speakers and, where they were extracted, the arguments made, quoted
 from the transcript, and the
-**Contested** lens finds split votes and heated debate.
+**Disputed decisions** lens finds split votes and differing views raised.
 
 ### 5. Compare Spending Across Places
 
 **The Problem:** Residents can't easily tell how their government's spending compares with similar places.
 
-**The Solution:** **Show me my money** (on the home page) breaks down what your layers of government spend per
+**The Solution:** **Where your taxes go** (on the home page) breaks down what your layers of government spend per
 resident, from Census finance data, and the **Census map** (`/census-map`) compares places on Census figures, so you can
 ask why yours differs.
 
@@ -122,7 +122,7 @@ These use cases are powered by a comprehensive data model with 40+ entities incl
 
 ## What Data We Integrate
 
-Open Navigator combines multiple free, public data sources:
+CommunityOne Navigator combines multiple free, public data sources:
 
 - ** Meeting Minutes**: transcripts and videos from municipal meetings
 - ** Video Channels**: state legislature and local government YouTube channels

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build + stage the Open Navigator web app for Databricks Apps, then validate the
+# Build + stage the CommunityOne Navigator web app for Databricks Apps, then validate the
 # bundle. Does NOT deploy unless --deploy is passed (deploy needs explicit user
 # consent). Mirrors the HuggingFace Dockerfile's build, adapted to a SINGLE
 # process with no nginx (FastAPI serves the SPA + docs directly).
@@ -68,7 +68,8 @@ fi
 #    node_modules / .git / caches are excluded; >10 MB files are stripped after.
 # --------------------------------------------------------------------------
 log "Staging source trees into $HERE"
-RSYNC_EXCL=(--exclude '__pycache__' --exclude '*.pyc' --exclude '.git')
+# The website quality file is for admins only (#4146); an old copy can still be in web_app/public/data or api/static/data.
+RSYNC_EXCL=(--exclude '__pycache__' --exclude '*.pyc' --exclude '.git' --exclude 'jurisdiction_mapping_quality.json')
 
 stage() {  # stage <relpath>
   local rel="$1"

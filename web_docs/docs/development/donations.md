@@ -10,23 +10,62 @@ sidebar_label: Donations
 that prompted it. The reader chooses who receives it: CommunityOne, or the nonprofit the action is about. Every.org
 processes the payment. We never touch card data or hold funds.
 
+**Decision (owner, 16 December 2026, #4224):** the last step, whenever a reader gets something useful, is a $1 a year gift to
+CommunityOne, with the reason. It goes through our own Zeffy form. Every.org refuses less than $10. The form opens with $1,
+and Zeffy suggested a 17 cent tip for itself, which the reader can change. Zeffy says it charges nonprofits no fee. Gifts to
+another nonprofit stay on Every.org.
+
+**Only in states where we may ask (owner, 17 December 2026, #4339).** Our own ask shows only on pages about Alabama, Idaho, Iowa,
+Missouri, Nebraska, South Dakota or Texas. A reader whose saved town is in any other state never sees it, and a page with no state never shows it.
+The Donate card on the About page shows only to a reader whose saved town is in one of them. The list is `ASK_STATES` in
+`web_app/src/utils/givingStates.ts`. Why these states, and how to add one:
+[Where we may ask for gifts](./nonprofit-law-and-neutrality.md#where-we-may-ask-for-gifts).
+
 ## What the reader sees
 
-After a key event fires (a meeting added to a calendar, a meeting sent to someone, an official called or emailed), one line
-appears under the action:
+After a key event fires (a meeting added to a calendar, a meeting sent to someone, an official called or emailed), a small
+card appears under the action:
 
-> Done. If this helped, you can **support CommunityOne ↗** through Every.org, which handles the payment.
+> **Did this help?** We're a small nonprofit. $1 a year helps keep local meetings free and searchable for everyone.
+> It repeats every year until you stop it.
+> **Give $1 a year ↗** · **Use PayPal ↗** · Not now
 
-It is hidden until the owner sets CommunityOne's Every.org page (`EVERYORG_COMMUNITYONE_SLUG`).
+A town's Money tab ends with the same card, asking "Was this useful?" instead. The Community tab has no ask: it is where
+a reader looks for shelter, food or care (#4288).
 
-"Give to &lt;organization&gt;" (#2364) joins the line when the action's organization has an Every.org slug or a verified
-9-digit EIN: "Done. If this helped, you can **give to River Trust ↗** or **support CommunityOne ↗** through Every.org".
+It shows at most once per visit (one browser tab, `sessionStorage` key `give_ask_seen`) and never before the action.
+"Not now" closes it and keeps it away for 90 days on that device; a press on either give button, for a year (`localStorage`
+key `give_ask_quiet_until`). The card still quiets on the press (we may not have the webhook yet for that session); a
+completed gift is also counted server-side as `donation_completed`. The card gives no figure for our costs or for what
+others gave. Code: `DollarAsk.tsx`; the form's address is `ZEFFY_FORM_URL` there, and the PayPal button's is
+`PAYPAL_DONATE_URL`.
+
+**PayPal is the second choice, not the first.** Since 18 December 2026 (#4622) it opens CommunityOne's
+[PayPal Giving Fund page](https://www.paypal.com/us/fundraiser/charity/5964215), not our own hosted Donate button. The gift is
+made to PayPal Giving Fund, a charity of its own, which passes it to us, typically within 15 to 45 days. The page offers $25,
+$50, $100 and $200, and Other takes $1: the owner chose Other, entered $1 and reached payment on 18 December 2026,
+stopping before paying (#4625).
+
+A completed Zeffy gift is reported as `donation_completed` with `method` `zeffy` (#4234), once per gift, through the same
+Measurement Protocol path as Every.org. A Giving Fund gift is paid to PayPal Giving Fund, not to our PayPal account, so our
+PayPal webhook (below) never sees it and it isn't counted. Opening the form is still `donate_start`.
+
+"Give to &lt;organization&gt;" (#2364) joins the card when the action's organization has an Every.org slug or a verified
+9-digit EIN: "You can also **give to River Trust ↗** through Every.org, which handles the payment."
 `GiveLine` takes it as the `nonprofit` prop (`{ein, everyorgSlug, name}`); the slug wins over the EIN, and a record with
-neither, a malformed EIN or no name shows only the CommunityOne link, so a link never pays the wrong organization. It
-waits for the same owner switch as the CommunityOne link. Its click is `donate_start` with `method` `nonprofit`.
-Still to come: the API serving `ein` and `everyorg_slug` on organization records, and the action cards passing them in. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
+neither, a malformed EIN or no name shows no such link, so a link never pays the wrong organization. It is hidden until
+the owner turns Every.org on (`EVERYORG_COMMUNITYONE_SLUG`). Its click is `donate_start` with `method` `nonprofit`.
+`GET /api/topics/{topic}/organizations` items now carry `ein`: only a 9-digit IRS EIN from `topic_organization_serving`, else
+null (#2364, 16 Dec 2026, after the next dbt rebuild and Neon sync; an older serving copy without the column is read
+without it). `everyorg_slug` is on the items too but is always null: no source we hold carries an Every.org slug. Still
+to come: `ein` on upcoming items with `host_master_org_id`, and the action cards passing it into `GiveLine`. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
 
 Code: `web_app/src/components/actions/GiveLine.tsx`, `web_app/src/utils/donateLink.ts`, `api/routes/donations.py`.
+
+**Never to a religious or political organization (owner, 17 December 2026, #4319).** The organization page offers a give link
+only when `GET /api/organizations/{id}` says `can_give`: a 501(c)(3) that the IRS doesn't class as a church or
+religion-related, whose name says neither religious nor political. Anything unknown is no. Code: `can_give` in
+`api/routes/organizations.py`. Why: [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md).
 
 ## The link
 
@@ -41,11 +80,29 @@ Every.org's documented donate link: `https://www.every.org/<slug-or-EIN>?…#don
 `ga_client_id` is the anonymous id from the `_ga` cookie, so the completed donation lands on the GA session whose action
 prompted it.
 
-## The webhook
+## The webhooks
 
 `POST /api/donations/everyorg-webhook?secret=<EVERYORG_WEBHOOK_SECRET>`. The request Every.org sends carries no token of
 its own, and the `webhook_token` is public because it sits in every link. So the URL registered with Every.org holds a
 secret only we and Every.org know. A request without it gets 401, and every request gets 503 while the secret is unset.
+
+`POST /api/donations/zeffy-webhook?secret=<ZEFFY_WEBHOOK_SECRET>` and
+`POST /api/donations/paypal-webhook?secret=<PAYPAL_WEBHOOK_SECRET>` use the same secret check and the same
+`ON CONFLICT (donation_action_id) DO NOTHING` dedupe. Zeffy rows use `zeffy:<payment id>` as the primary key; PayPal
+rows use `paypal:<capture id>`. Neither route reads or stores donor name, email or address. GA `method` is `zeffy` or
+`paypal`.
+
+**What each route proves before it counts a gift (#4484):**
+
+| Route | Who sent it | Counted only when | Ignored (200, nothing stored or reported) |
+| --- | --- | --- | --- |
+| PayPal | The URL secret, then PayPal's own signature, checked by PayPal's verify-webhook-signature API. 503 until `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID` are set; 401 when PayPal says it didn't send the event; 502 when PayPal can't be asked. | The event is `PAYMENT.CAPTURE.COMPLETED` (resource `status` `COMPLETED`) or `PAYMENT.SALE.COMPLETED` (resource `state` `completed`). | Any other event: pending, denied, refunded or reversed. |
+| Zeffy | The URL secret only: we have no signature to check on Zeffy's notifications. | The body has no status, or a completed one (`succeeded`, `completed`, `paid`, `captured`). | A body whose status is anything else (refunded, pending, failed), or whose `type` or `event` names a refund, dispute or chargeback. |
+| Every.org | The URL secret only. | Every.org sends one call per completed donation. | — |
+
+A Zeffy or PayPal gift must be in US dollars, a finite amount above zero and at most $10,000 (`MAX_GIFT_USD`); anything
+else gets 422. An Every.org amount must be a finite number above zero. A refund doesn't remove a gift already counted:
+the refund event is ignored, so a refunded gift stays in `donation_action` and in GA until someone removes it by hand.
 
 Each completed donation becomes one row in `public.donation_action`:
 
@@ -87,6 +144,13 @@ See [Analytics events and conversions](./analytics-events.md) and
    `https://www.communityone.com/api/donations/everyorg-webhook?secret=<a long random value>`. Set that value as
    `EVERYORG_WEBHOOK_SECRET`, and the webhook's token as `EVERYORG_WEBHOOK_TOKEN`. Ask Every.org to exclude donor info
    from the webhook too.
-3. In GA, go to **Admin → Data streams → Web → Measurement Protocol API secrets**, create a secret, set it as
-   `GA_MEASUREMENT_API_SECRET`, and mark `donation_completed` as a key event once it first arrives.
-4. Test with `staging.every.org` links and Every.org's test card before going live.
+3. In GA, go to **Admin → Data streams → Web → Measurement Protocol API secrets**, create a secret, and set it as
+   `GA_MEASUREMENT_API_SECRET`. `donation_completed` is already marked as a key event (#4101).
+4. Point Zeffy's and PayPal's completed-payment webhooks at
+   `https://www.communityone.com/api/donations/zeffy-webhook?secret=…` and
+   `…/paypal-webhook?secret=…`, and set `ZEFFY_WEBHOOK_SECRET` / `PAYPAL_WEBHOOK_SECRET` to those values (#4234).
+   For PayPal, also create a REST app in the PayPal developer dashboard, subscribe its webhook to
+   `PAYMENT.CAPTURE.COMPLETED` and `PAYMENT.SALE.COMPLETED`, and set `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and
+   `PAYPAL_WEBHOOK_ID` (the webhook's id) where the API runs (#4484). For PayPal's sandbox, also set
+   `PAYPAL_API_BASE=https://api-m.sandbox.paypal.com`. Until those are set, PayPal's calls get 503 and no PayPal gift is counted.
+5. Test with `staging.every.org` links and Every.org's test card before going live.

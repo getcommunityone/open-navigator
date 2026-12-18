@@ -39,14 +39,19 @@ models:
         tests:
           - not_null
       - name: jurisdiction_id
+        description: "Ballotpedia jurisdiction id from the raw measure JSON, cut to 255 characters. NULL when the source gives none."
         data_type: varchar(255)
       - name: jurisdiction_name
+        description: "Name of the place that votes on the measure (raw jurisdiction or jurisdiction_name), cut to 255 characters."
         data_type: varchar(255)
       - name: jurisdiction_type
+        description: "Kind of place (for example state, county or city) as the source labels it, cut to 100 characters."
         data_type: varchar(100)
       - name: scope
+        description: "Measure scope from the source, for example 'state'. A value other than 'state' marks a sub-state measure, which drives ocd_match_pending."
         data_type: varchar(50)
       - name: election_date
+        description: "Election date as text, copied from the source without parsing (up to 50 characters)."
         data_type: varchar(50)
       - name: election_year
         description: "4-digit election year; filtered to (2025, 2026)."
@@ -59,36 +64,50 @@ models:
               arguments:
                 values: ['2025', '2026']
       - name: measure_number
+        description: "Ballot number or label of the measure (raw measure_number or number), cut to 255 characters."
         data_type: varchar(255)
       - name: measure_title
+        description: "Measure title: the first non-empty of measure_title, measure_name or title, cut to 1000 characters."
         data_type: varchar(1000)
         constraints:
           - type: not_null
         tests:
           - not_null
       - name: full_text
+        description: "Full text of the measure as the source gives it. NULL when missing."
         data_type: text
       - name: summary_text
+        description: "Short summary of the measure (raw summary_text or measure_summary), cut to 4000 characters."
         data_type: varchar(4000)
       - name: measure_type
+        description: "Type of measure as Ballotpedia labels it (raw measure_type or type), cut to 255 characters."
         data_type: varchar(255)
       - name: subject_areas
+        description: "Subject areas the source tags the measure with, as one text value (up to 1000 characters)."
         data_type: varchar(1000)
       - name: yes_votes
+        description: "Count of yes votes: the explicit yes_votes field, else the first number in a \"N yes ... N no\" outcome text. NULL when unknown."
         data_type: bigint
       - name: no_votes
+        description: "Count of no votes: the explicit no_votes field, else the second number in a \"N yes ... N no\" outcome text. NULL when unknown."
         data_type: bigint
       - name: passed
+        description: "TRUE when the measure passed, FALSE when it failed: the explicit passed flag, else a reading of the outcome text. NULL when unclear."
         data_type: boolean
       - name: source_url
+        description: "URL of the page the measure was collected from."
         data_type: varchar(1000)
       - name: measure_page_url
+        description: "URL of the measure's own Ballotpedia page (raw measure_url or measure_page_url)."
         data_type: varchar(1000)
       - name: source_json_path
+        description: "Path of the cached JSON snapshot the row came from."
         data_type: text
       - name: source_ingested_at
+        description: "When the raw row was loaded into the bronze table (loaded_at)."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
         # Same Postgres current_timestamp -> timestamptz alignment as staging.
         data_type: timestamp with time zone
         constraints:

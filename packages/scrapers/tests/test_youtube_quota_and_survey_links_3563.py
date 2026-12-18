@@ -450,7 +450,7 @@ def test_discover_defaults_recheck_60_days_and_loads_5_videos_from_30_days(monke
     seen: list[list[str]] = []
     csv_path = tmp_path / "c.csv"
     csv_path.write_text("jurisdiction_id\n")
-    monkeypatch.setattr(lmc.subprocess, "run", lambda argv, cwd=None: seen.append(argv) or type("R", (), {"returncode": 0})())
+    monkeypatch.setattr(lmc.subprocess, "run", lambda argv, cwd=None, check=False: seen.append(argv) or type("R", (), {"returncode": 0})())
     assert lmc.load_candidates_for_state(csv_path, "AL", python="py") == 0
     argv = seen[0]
     assert argv[argv.index("--max-videos") + 1] == "5"
@@ -476,7 +476,8 @@ def test_missing_sql_launch_filters():
     from scrapers.youtube import load_missing_county_channels as lmc
 
     plain = lmc.missing_jurisdictions_sql(entity="counties", with_cohort=False, recheck_after_days=60)
-    assert "public.jurisdictions" not in plain
+    # public.jurisdictions is joined for the population order (#4586), but no launch filter applies.
+    assert "launch_pop" not in plain and "p.population DESC NULLS LAST" in plain
     only = lmc.missing_jurisdictions_sql(entity="municipalities", with_cohort=False, recheck_after_days=60, launch="only")
     assert "LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id" in only
     assert "AND (COALESCE(p.is_government, false) AND (p.jurisdiction_type = 'county'" in only

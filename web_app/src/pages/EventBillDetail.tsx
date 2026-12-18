@@ -1,3 +1,5 @@
+import { localRecordType } from '../utils/localRecordType'
+import RecordActions from '../components/actions/RecordActions'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -8,6 +10,7 @@ import {
   MapPinIcon,
   CalendarIcon,
 } from '@heroicons/react/24/outline'
+import { formatDateOnly } from '../lib/dates'
 
 interface BillReferenceDetail {
   event_bill_id: string
@@ -56,7 +59,7 @@ export default function EventBillDetail() {
           <div className="flex justify-center items-center h-96">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading legislation details...</p>
+              <p className="text-gray-600">Loading the record...</p>
             </div>
           </div>
         </div>
@@ -68,13 +71,13 @@ export default function EventBillDetail() {
     const errorMessage =
       (error as any)?.response?.data?.detail ||
       (error as any)?.message ||
-      'Unable to load legislation details'
+      'Unable to load this record'
     return (
       <div className="min-h-screen page-bg py-8">
         <div className="max-w-4xl mx-auto px-4">
           <div className="bg-red-50 border border-red-200 rounded-lg p-8 text-center">
             <div className="text-red-600 text-5xl mb-4">⚠️</div>
-            <h3 className="text-lg font-semibold text-red-900 mb-2">Legislation not found</h3>
+            <h3 className="text-lg font-semibold text-red-900 mb-2">Record not found</h3>
             <p className="text-red-700 mb-4">{errorMessage}</p>
             <Link
               to="/search"
@@ -110,7 +113,7 @@ export default function EventBillDetail() {
           <div className="flex items-center gap-2 flex-wrap mb-3">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium bg-indigo-100 text-indigo-800">
               <DocumentTextIcon className="h-4 w-4" />
-              {bill.leg_type || 'Legislation'}
+              {localRecordType(bill.leg_type)}
             </span>
             {bill.official_number && (
               <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800">
@@ -128,7 +131,7 @@ export default function EventBillDetail() {
             )}
           </div>
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            {bill.title || 'Untitled legislation'}
+            {bill.title || 'Untitled record'}
           </h1>
           {location && (
             <div className="flex items-center gap-1 text-sm text-gray-600">
@@ -155,9 +158,9 @@ export default function EventBillDetail() {
             </h2>
             <div className="text-sm text-gray-700">
               {bill.meeting_name && <span className="font-medium">{bill.meeting_name}</span>}
-              {bill.meeting_name && bill.meeting_date && <span className="text-gray-400"> • </span>}
+              {bill.meeting_name && bill.meeting_date && <span className="text-gray-500"> • </span>}
               {bill.meeting_date && (
-                <span>{new Date(bill.meeting_date).toLocaleDateString()}</span>
+                <span>{formatDateOnly(bill.meeting_date)}</span>
               )}
             </div>
           </div>
@@ -168,7 +171,7 @@ export default function EventBillDetail() {
           <MeetingPlayer
             videoId={bill.meeting_video_id}
             caption={[bill.meeting_name, bill.meeting_date
-              ? new Date(bill.meeting_date).toLocaleDateString()
+              ? formatDateOnly(bill.meeting_date)
               : null]
               .filter(Boolean)
               .join(' • ') || undefined}
@@ -178,13 +181,16 @@ export default function EventBillDetail() {
           />
         )}
 
+        {/* #4252: a local meeting took this up, so a local official is the one to contact. */}
+        <div className="mb-6"><RecordActions kind="ordinance" placeName={bill.jurisdiction_name} stateCode={bill.state_code} /></div>
+
         {/* Provenance */}
         <div className="bg-white rounded-lg shadow-sm p-6 text-xs text-gray-500 space-y-1">
-          {bill.source_ai_model && <div>Extracted by {bill.source_ai_model}</div>}
-          {bill.extracted_at && (
-            <div>Extracted {new Date(bill.extracted_at).toLocaleDateString()}</div>
-          )}
-          {bill.c1_event_id && <div>Event: {bill.c1_event_id}</div>}
+          {/* #4427: plain words for readers; the model name and the internal event id stay in the API. */}
+          <div>
+            Read from this meeting's record by AI{bill.extracted_at ? ` on ${formatDateOnly(bill.extracted_at)}` : ''}. Check
+            the recording before you rely on it.
+          </div>
         </div>
       </div>
     </div>

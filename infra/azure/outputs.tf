@@ -42,6 +42,11 @@ output "services" {
     email_sender_address                     = module.services.email_sender_address
     email_smtp_client_id                     = module.services.email_smtp_client_id
     email_smtp_username                      = module.services.email_smtp_username
+    agilenav_url                             = module.services.agilenav_url
+    agilenav_auth_client_id                  = module.services.agilenav_auth_client_id
     dev_site_url                             = module.services.dev_site_url
+    dev_site_ship_client_id                  = module.services.dev_site_ship_client_id
+    tenant_id                                = module.services.tenant_id
+    subscription_id                          = module.services.subscription_id
   }
 }

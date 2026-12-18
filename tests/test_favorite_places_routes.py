@@ -16,13 +16,13 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from api.auth import get_current_user
 from api.database import get_db
-from api.models import Base, User, UserLocation
+from api.models import Base, NewsletterSignup, User, UserLocation
 from api.routes import data_deletion, favorite_places
 from api.routes.favorite_places import LIMIT_MESSAGE, MAX_FAVORITE_PLACES
 
@@ -32,25 +32,38 @@ JURISDICTIONS = [(f"place_{i}__01{i:05d}", f"Place {i}", "AL", "Alabama") for i 
 @pytest.fixture()
 def session():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[User.__table__, UserLocation.__table__])
+    # SQLite has no split_part; this is Postgres's, for the positive part numbers the query uses.
+    event.listen(
+        engine,
+        "connect",
+        lambda c, _: c.create_function(
+            "split_part", 3, lambda t, sep, n: None if t is None else (t.split(sep) + [""] * n)[n - 1]
+        ),
+    )
+    Base.metadata.create_all(engine, tables=[User.__table__, UserLocation.__table__, NewsletterSignup.__table__])
     db = sessionmaker(bind=engine)()
     db.execute(
         text(
             "create table jurisdictions (jurisdiction_id text primary key, name text, display_name text, "
-            "state_code text, state_name text, jurisdiction_type text, population integer)"
+            "state_code text, state_name text, jurisdiction_type text, population integer, is_government boolean)"
         )
     )
     for jid, name, sc, st in JURISDICTIONS:
         db.execute(
-            text("insert into jurisdictions values (:j, :n, null, :sc, :st, 'city', 1000)"),
+            text("insert into jurisdictions values (:j, :n, null, :sc, :st, 'city', 1000, true)"),
             {"j": jid, "n": name, "sc": sc, "st": st},
         )
     # Two governments named Tuscaloosa: the county and the city. A saved "Tuscaloosa, AL" is the city.
     db.execute(
         text(
             "insert into jurisdictions values "
-            "('tuscaloosa_county__01125', 'Tuscaloosa', 'Tuscaloosa County', 'AL', 'Alabama', 'county', 230000), "
-            "('tuscaloosa_city__0177256', 'Tuscaloosa', null, 'AL', 'Alabama', 'city', 110000)"
+            "('tuscaloosa_county__01125', 'Tuscaloosa', 'Tuscaloosa County', 'AL', 'Alabama', 'county', 230000, true), "
+            "('tuscaloosa_city__0177256', 'Tuscaloosa', null, 'AL', 'Alabama', 'city', 110000, true), "
+            # A village the Census lists as a place, and the town that governs it.
+            "('twin_village__2500001', 'Twinton', 'Twinton', 'MA', 'Massachusetts', 'city', 9000, false), "
+            "('twin_town__2500100002', 'Twinton', 'Twinton', 'MA', 'Massachusetts', 'town', 34000, true), "
+            "('metro__4700001', 'Metroville-Test metropolitan government (balance)', "
+            "'Metroville (Metro Metroville and Test County)', 'TN', 'Tennessee', 'city', 600000, true)"
         )
     )
     db.add_all(
@@ -226,3 +239,35 @@ def test_the_plain_name_is_stored_not_the_display_name(session):
     app = _app(session)
     r = _call(app, "POST", "/api/me/places", json={"jurisdiction_id": "tuscaloosa_county__01125"})
     assert r.json()["name"] == "Tuscaloosa"
+
+
+def test_account_deletion_removes_a_pending_newsletter_signup(session, monkeypatch):
+    # #4251: the address's pending email-only sign-up goes with the account; another address's stays.
+    from datetime import UTC, datetime
+
+    monkeypatch.setenv("FACEBOOK_APP_SECRET", "test-secret")
+    now = datetime.now(UTC)
+    for n, email in enumerate(("reader-2@example.test", "someone-else@example.test")):
+        session.add(
+            NewsletterSignup(
+                email=email, jurisdiction_id="p", token_hash=f"h{n}", consent_version="v",
+                consented_at=now, confirm_sent_at=now,
+            )
+        )
+    session.commit()
+    r = _call(
+        _app(session),
+        "POST",
+        "/api/data-deletion/facebook",
+        data={"signed_request": _signed({"algorithm": "HMAC-SHA256", "user_id": "fb2"}, "test-secret")},
+    )
+    assert r.status_code == 200
+    session.expire_all()
+    assert [s.email for s in session.query(NewsletterSignup)] == ["someone-else@example.test"]
+
+
+def test_a_saved_name_finds_the_place_that_governs(session) -> None:
+    assert favorite_places.resolve_city(session, "AL", "tuscaloosa") == "tuscaloosa_city__0177256"
+    assert favorite_places.resolve_city(session, "MA", "Twinton") == "twin_town__2500100002"
+    assert favorite_places.resolve_city(session, "TN", "Metroville") == "metro__4700001"
+    assert favorite_places.resolve_city(session, "TN", "Nowhere") is None

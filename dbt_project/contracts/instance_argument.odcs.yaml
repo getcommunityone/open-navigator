@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.instance_argument`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.instance_argument`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -75,6 +75,7 @@ schema:
     name: verbatim_excerpt
     logicalType: string
     physicalType: text
+    description: The argument snippet from this decision that was clustered into the canonical argument, as the AI analysis wrote it (problem diagnosis, causal story or proposed remedy), cut to 600 characters. When several snippets from one instance fall in the same argument, the closest match is kept. Built by llm.policy_questions.cluster_arguments.
   - id: source_view
     name: source_view
     logicalType: string
@@ -84,3 +85,4 @@ schema:
     name: match_score
     logicalType: number
     physicalType: double precision
+    description: Cosine similarity between this snippet's embedding and the canonical argument's cluster centroid (higher is closer, at most 1). The best score among the instance's snippets in that cluster.

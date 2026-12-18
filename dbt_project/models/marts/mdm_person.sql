@@ -21,8 +21,9 @@
     Grain TODAY is the source occurrence (PK person_uid), filtered to real people
     (entity_type = 'person' and the is_probable_person quality flag), so org-shaped
     owner/contributor names and UI-chrome strings stay out. This mirrors the grain
-    of the existing person bridges (mdm_bridge_person_address, mdm_person_source_link),
-    which key on the same person_uid.
+    of the existing person bridge (mdm_person_source_link), which keys on the same
+    person_uid. There is no person<->address bridge: linking private parcel owners
+    to home addresses is forbidden (#4190).
 
     Golden-record dedup (one row per RESOLVED person) lands later the same way it
     did for organizations: insert an int_persons__clustered model between
@@ -30,8 +31,8 @@
     master_person_id. Until that exists there is no person cluster to survivor-pick
     from, so we serve the conformed occurrences directly.
 
-    Serve person search/browse from here; tie to addresses via
-    mdm_bridge_person_address and to the source page via mdm_person_source_link.
+    Serve person search/browse from here; tie to the source page via
+    mdm_person_source_link.
 */
 
 -- person_uid (md5 of source_system|source_pk) is not unique in the pool: one

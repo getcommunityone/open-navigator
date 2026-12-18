@@ -343,7 +343,7 @@ Your testimony becomes part of the official meeting record. Avoid sharing sensit
 
 ### Find Contact Information
 
-**Use Open Navigator:**
+**Use CommunityOne Navigator:**
 1. Go to [Elected Officials](pathname:///)
 2. Enter your address
 3. See all your representatives

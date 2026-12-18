@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.canonical_argument`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.canonical_argument`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -65,10 +65,12 @@ schema:
     name: label
     logicalType: string
     physicalType: text
+    description: 'Short name of the key point (up to 120 characters): written by the LLM labeler from the cluster''s example snippets, or, without the LLM, the first ten words of the snippet nearest the cluster centre.'
   - id: summary
     name: summary
     logicalType: string
     physicalType: text
+    description: 'One- or two-sentence summary of the key point (up to 400 characters): from the LLM labeler, or, without the LLM, the nearest snippet''s own text.'
   - id: source_role
     name: source_role
     logicalType: string
@@ -88,7 +90,9 @@ schema:
     name: member_count
     logicalType: integer
     physicalType: integer
+    description: Number of argument snippets (from the member decisions' competing_views) clustered into this key point; 0 when missing in bronze.
   - id: model_name
     name: model_name
     logicalType: string
     physicalType: text
+    description: The LLM model that labelled the key point, or 'heuristic' when it was labelled without an LLM (llm.policy_questions.cluster_arguments).

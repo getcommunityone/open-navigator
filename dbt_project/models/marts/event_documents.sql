@@ -59,10 +59,12 @@
         ] if target.name != 'neon' else []
       )
     ),
-    pre_hook=["{{ swap_guard() }}", "set local work_mem = '128MB'", "set local jit = off", "set local statement_timeout = '4h'"],
+    pre_hook=["{{ swap_guard() }}", "set local work_mem = '128MB'", "set local jit = off", "set local statement_timeout = '4h'"]
+             + (["{{ guard_keys_snapshot('video_id') }}"] if target.name != 'neon' else []),
     post_hook=(
       ["{{ swap_guard_check() }}"]
       + (["{{ event_documents_sync() }}"] if target.name != 'neon' else [])
+      + (["{{ guard_no_lost_keys('video_id', excused=guard_excused_transcripts(), snapshot=true) }}"] if target.name != 'neon' else [])
       + ([{'sql': "{{ event_documents_analyze() }}", 'transaction': false}] if target.name != 'neon' else [])
     )
   )
@@ -145,6 +147,21 @@ WITH cand AS MATERIALIZED (
                       WHERE 'openpublica:' || s.meeting_id = t.video_id AND s.segment_count > 0)
         ORDER BY t.video_id
         LIMIT {{ segments_batch }}
+    )
+{%- endif %}
+{%- set strip_batch = var('strip_timestamps_batch', 0) | int %}
+{%- if strip_batch > 0 %}
+    -- #4305: rows built while LocalView's caption stamps were still in the text, N per run (off by default), once
+    -- events_text_search holds the clean text.
+    OR m.video_id IN (
+        SELECT t.video_id
+        FROM {{ this }} t
+        JOIN {{ ref('events_text_search') }} e ON e.video_id = t.video_id
+        WHERE t.document_source = 'localview'
+          AND {{ has_inline_timestamps('t.content') }}
+          AND NOT {{ has_inline_timestamps('e.raw_text') }}
+        ORDER BY t.video_id
+        LIMIT {{ strip_batch }}
     )
 {%- endif %}
 ),

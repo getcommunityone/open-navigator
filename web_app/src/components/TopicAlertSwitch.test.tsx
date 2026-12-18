@@ -74,12 +74,14 @@ describe('the topic follow button says it before the click', () => {
   it('Follow, then the alerts line, tied to the button', () => {
     const html = render(<FollowTargetButton targetType="topic" targetId="data-centers" name="Data centers" />)
     expect(html).toContain('>Follow<')
-    expect(html).toContain('· you&#x27;ll get an email when Data centers is on an agenda in a place you follow')
+    expect(html).toContain('· you&#x27;ll get an alert when an agenda in a place you follow lists data centers')
     expect(html).toContain('aria-describedby="follow-email-topic-data-centers"')
   })
 
   it('names the topic, or says "this topic" without a name', () => {
-    expect(topicAlertPromise(null)).toBe("you'll get an email when this topic is on an agenda in a place you follow")
+    expect(topicAlertPromise(null)).toBe("you'll get an alert when an agenda in a place you follow lists this topic")
+    // #4566: mid-sentence in lower case, keeping a name's own capitals.
+    expect(topicAlertPromise('ICE detainers')).toBe("you'll get an alert when an agenda in a place you follow lists ICE detainers")
   })
 
   it('once followed: the switch with the server setting, and no promise', () => {
@@ -91,7 +93,7 @@ describe('the topic follow button says it before the click', () => {
     })
     expect(html).toContain('>Following<')
     expect(html).not.toContain('you&#x27;ll get')
-    expect(html).toContain('Alerts for Data centers by email: <strong>on</strong>')
+    expect(html).toContain('Alerts for Data centers: <strong>on</strong>')
     expect(html).not.toContain(FOLLOW_A_PLACE)
   })
 })
@@ -117,7 +119,7 @@ describe('the topic alerts switch', () => {
   })
 
   it('labels the switch with the topic', () => {
-    expect(topicAlertLabel('Data centers')).toBe('Alerts for Data centers by email')
+    expect(topicAlertLabel('Data centers')).toBe('Alerts for Data centers')
   })
 })
 
@@ -145,7 +147,7 @@ describe('the email settings panel', () => {
     expect(radioChecked(html, 'weekly')).toBe(true)
     expect(radioChecked(html, 'daily')).toBe(false)
     expect(html).toContain('In a separate email on days with something new')
-    expect(html).toContain('Email from Open Navigator: <strong>on</strong>')
+    expect(html).toContain('Email from CommunityOne Navigator: <strong>on</strong>')
   })
 
   it('all email off: the choice is disabled and the reader is told their settings are kept', () => {
@@ -176,9 +178,9 @@ describe('GA', () => {
     reportSubscribe({ ...state, created: false })
     reportSubscribe({ ...state, target_id: 'housing', topic_alerts: false })
     expect(ga.events).toEqual([
-      { name: 'subscribe', params: { content_type: 'topic', item_id: 'data-centers' } },
-      { name: 'subscribe', params: { content_type: 'topic_alert' } },
-      { name: 'subscribe', params: { content_type: 'topic', item_id: 'housing' } },
+      { name: 'follow', params: { content_type: 'topic', item_id: 'data-centers' } },
+      { name: 'set_alert', params: { content_type: 'topic' } },
+      { name: 'follow', params: { content_type: 'topic', item_id: 'housing' } },
     ])
   })
 

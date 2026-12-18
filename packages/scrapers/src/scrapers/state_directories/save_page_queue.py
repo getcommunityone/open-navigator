@@ -7,22 +7,28 @@ queue, so the person always knows what is next and what was done:
 
 - :func:`tasks_from_cache` builds one task per state-directory page whose latest record in
   ``data/cache/state_directories/<ST>/index.jsonl`` is ``error``, ``robots`` or ``blocked``.
+- :func:`league_tasks_from_cache` adds a ``league`` task per league directory page that refused us: the league homepage
+  when ``data/cache/leagueofcities/<ST>/cities.json`` records ``homepage_http_<status>``, and every page its
+  ``pages_index.json`` marks ``fetch_failed``.
 - :func:`submit` files a pasted page through :func:`import_saved.import_html`, which refuses a page that is itself a
-  bot check, and counts the links on it. :func:`skip` and :func:`reopen` move a task between ``todo`` and ``skipped``.
+  bot check (a ``league`` task goes to ``leagueofcities/<ST>/saved_pages/`` instead), and counts the links on it. :func:`skip` and :func:`reopen` move a task between ``todo`` and ``skipped``.
   ``done`` is final.
 - :class:`TaskStore` keeps the tasks in ``bronze.bronze_saved_page_task`` (one row per URL). It creates the table if
   missing and never drops or deletes. The pasted HTML goes to the cache file, not the table.
 
-    python -m scrapers.state_directories.save_page_queue build      # add tasks from the cache
+    python -m scrapers.state_directories.save_page_queue build      # add tasks from both caches
+    python -m scrapers.state_directories.save_page_queue build --kind league
     python -m scrapers.state_directories.save_page_queue progress   # done / skipped / to do
 
-The page that walks a person through the queue is a later slice of #2767; league directory pages join the queue then.
+The "Save a page" view on /admin/website-lookup walks a person through the queue (``api/routes/save_page_queue.py``).
+The league downloader reads ``saved_pages/`` (:func:`league_saved_pages`) before it fetches a page.
 Docs: ``web_docs/docs/data-sources/google-website-lookup.md`` ("Save a page").
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
@@ -32,7 +38,7 @@ from typing import Literal
 
 from loguru import logger
 
-from scrapers.state_directories.crawl import CACHE_DIR, is_bot_check, load_index
+from scrapers.state_directories.crawl import CACHE_DIR, ROOT, is_bot_check, load_index, url_key
 from scrapers.state_directories.import_saved import import_html
 from scrapers.state_directories.parse import extract_links
 
@@ -41,6 +47,10 @@ TaskStatus = Literal["todo", "done", "skipped"]
 
 #: Latest cache statuses that mean the crawler couldn't read the page and a person may save it.
 NEEDS_SAVE = ("error", "robots", "blocked")
+#: The league-of-cities cache (``scrapers.leagueofcities.download_league_city_directories``): ``<ST>/cities.json`` and
+#: ``<ST>/pages_index.json`` per state. A saved league page goes to ``<ST>/saved_pages/`` beside them (#2767).
+LEAGUE_CACHE_DIR = ROOT / "data" / "cache" / "leagueofcities"
+LEAGUE_SAVED_DIR = "saved_pages"
 #: The longest page a person may paste (a directory page is rarely over 2 MB).
 MAX_PASTE_CHARS = 5_000_000
 
@@ -92,8 +102,110 @@ def tasks_from_cache(cache_dir: Path = CACHE_DIR, states: Iterable[str] | None =
     return tasks
 
 
+def _read_json(path: Path) -> dict:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def league_saved_pages(state_dir: Path) -> dict[str, Path]:
+    """Pages a person saved for this state's league: URL → the saved HTML file (``saved_pages/index.jsonl``).
+
+    The last line for a URL wins. A line whose file is missing, or that names a file outside ``saved_pages/``, is
+    left out.
+    """
+    saved_dir = state_dir / LEAGUE_SAVED_DIR
+    index = saved_dir / "index.jsonl"
+    pages: dict[str, Path] = {}
+    if not index.is_file():
+        return pages
+    for line in index.read_text(encoding="utf-8").splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict) or not rec.get("url"):
+            continue
+        url = str(rec["url"])
+        name = Path(str(rec.get("file") or f"{url_key(url)}.html")).name
+        path = saved_dir / name
+        if path.is_file():
+            pages[url] = path
+    return pages
+
+
+def league_saved_urls(state_dir: Path) -> set[str]:
+    """URLs a person already saved for this state's league (``saved_pages/index.jsonl``)."""
+    return set(league_saved_pages(state_dir))
+
+
+def _http_reason(status: object) -> str:
+    return f"http {status}" if status not in (None, "", 0, "0") else "no response"
+
+
+def league_tasks_from_cache(
+    league_dir: Path = LEAGUE_CACHE_DIR, states: Iterable[str] | None = None
+) -> list[SavedPageTask]:
+    """One ``todo`` ``league`` task per league directory page that refused us (#2767).
+
+    From each state's last league run: the league homepage when ``cities.json`` records ``homepage_http_<status>``,
+    and every page in ``pages_index.json`` marked ``fetch_failed`` (a 403, 429 or dropped connection). A page a person
+    already saved (``saved_pages/index.jsonl``) drops out. Ordered by state, then URL.
+    """
+    wanted = {s.strip().upper() for s in states} if states else None
+    tasks: list[SavedPageTask] = []
+    if not league_dir.is_dir():
+        return tasks
+    for state_dir in sorted(p for p in league_dir.iterdir() if p.is_dir() and len(p.name) == 2):
+        st = state_dir.name.upper()
+        if wanted is not None and st not in wanted:
+            continue
+        saved = league_saved_urls(state_dir)
+        found: dict[str, str] = {}
+        cities = _read_json(state_dir / "cities.json")
+        base = str(cities.get("league_base_url") or "").strip()
+        for err in cities.get("extraction_errors") or []:
+            err = str(err)
+            if base and err.startswith("homepage_http_"):
+                found.setdefault(base, f"league homepage: {_http_reason(err.removeprefix('homepage_http_'))}")
+        for page in _read_json(state_dir / "pages_index.json").get("pages") or []:
+            if not isinstance(page, dict) or page.get("error") != "fetch_failed":
+                continue
+            url = str(page.get("url") or "").strip()
+            if url:
+                found.setdefault(url, f"league page: {_http_reason(page.get('http_status'))}")
+        for url in sorted(found):
+            if url.startswith(("http://", "https://")) and url not in saved:
+                tasks.append(SavedPageTask(url=url, state_code=st, kind="league", reason=found[url]))
+    return tasks
+
+
+def import_league_html(
+    state: str, url: str, html: str, *, league_dir: Path = LEAGUE_CACHE_DIR, saved_at: datetime
+) -> Path:
+    """File a saved league page as ``<ST>/saved_pages/<url key>.html`` and record it in ``saved_pages/index.jsonl``."""
+    if is_bot_check(html):
+        raise BotCheckPage(f"{url} is a bot-check page, not the directory")
+    saved_dir = league_dir / state.strip().upper() / LEAGUE_SAVED_DIR
+    saved_dir.mkdir(parents=True, exist_ok=True)
+    dest = saved_dir / f"{url_key(url)}.html"
+    dest.write_text(html, encoding="utf-8")
+    record = {"url": url, "status": 200, "fetched_at": saved_at.isoformat(), "file": dest.name,
+              "source": "saved_by_owner"}  # fmt: skip
+    with (saved_dir / "index.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record) + "\n")
+    return dest
+
+
 def submit(
-    task: SavedPageTask, html: str, *, cache_dir: Path = CACHE_DIR, now: datetime | None = None
+    task: SavedPageTask,
+    html: str,
+    *,
+    cache_dir: Path = CACHE_DIR,
+    league_dir: Path = LEAGUE_CACHE_DIR,
+    now: datetime | None = None,
 ) -> SavedPageTask:
     """File the pasted page as the cached copy of the task's URL and mark the task done.
 
@@ -110,7 +222,10 @@ def submit(
     if is_bot_check(page):
         raise BotCheckPage("this is the bot-check page, not the directory: open the page and wait until it loads")
     when = now or datetime.now(UTC)
-    dest = import_html(task.state_code, task.url, page, cache_dir=cache_dir, saved_at=when)
+    if task.kind == "league":
+        dest = import_league_html(task.state_code, task.url, page, league_dir=league_dir, saved_at=when)
+    else:
+        dest = import_html(task.state_code, task.url, page, cache_dir=cache_dir, saved_at=when)
     links = extract_links(page, task.url)
     logger.info("{}: saved {} ({} links)", task.state_code, task.url, len(links))
     return replace(task, status="done", saved_path=str(dest), links_found=len(links), submitted_at=when)
@@ -248,13 +363,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dsn", default=None, help="default: OPEN_NAVIGATOR_DATABASE_URL")
     ap.add_argument("--state", action="append", help="limit build to these states (repeatable)")
     ap.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
+    ap.add_argument("--league-dir", type=Path, default=LEAGUE_CACHE_DIR, help="league-of-cities cache (#2767)")
+    ap.add_argument(
+        "--kind", choices=("all", "state_directory", "league"), default="all", help="which tasks to build"
+    )
     args = ap.parse_args(argv)
     conn = psycopg2.connect(args.dsn or os.environ["OPEN_NAVIGATOR_DATABASE_URL"])
     try:
         store = TaskStore(conn)
         store.ensure()
         if args.command == "build":
-            tasks = tasks_from_cache(args.cache_dir, args.state)
+            tasks = []
+            if args.kind in ("all", "state_directory"):
+                tasks += tasks_from_cache(args.cache_dir, args.state)
+            if args.kind in ("all", "league"):
+                tasks += league_tasks_from_cache(args.league_dir, args.state)
             added = store.add(tasks)
             logger.success("{} pages need saving; {} new tasks queued", len(tasks), added)
         p = store.progress()

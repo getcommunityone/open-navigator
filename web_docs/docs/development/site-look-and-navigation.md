@@ -15,41 +15,29 @@ inconsistent (25 Nov 2026). Measured in a browser, they were three different sit
 | Search | Inter | Inter | dark slate square (Tailwind `primary`) |
 | Data Stories | Geist | Geist / Geist Mono | teal `#0f766e` square |
 
-## Decision: every main tab is a home section
+## Decision: every main link opens its own page
 
-The header's main tabs are **Data Stories**, **Places**, **Search** and **How It Works**
-([#1191](https://github.com/getcommunityone/open-navigator/issues/1191) added Places and moved **Impact** to the footer's
-Site links, which still scroll to `#impact`). Data Stories, Search and How It Works scroll to a section of the home page;
-Places opens `/jurisdictions`. A detail page opens only from an action inside its section. The full header, phone layout,
-place control and page titles are described in [Site navigation](../guides/site-navigation.md).
+Since 16 December 2026 ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header's links are
+**Your Town** (`/your-town`), **Data Stories** (`/stories`) and **Search** (`/search`), and each opens a page. This replaces
+the rule of "every main tab is a home section" (#1191): home had grown to one page of nine sections, and a reader who pressed
+Search landed part-way down it. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
+bar and the place control: [Site navigation](../guides/site-navigation.md).
 
-| Tab | Home section | Detail pages it opens |
-| --- | --- | --- |
-| Data Stories | `#data-stories` (the story card, its real counts) | `/stories/data-centers`, the challenge, `/stories` (All data stories) |
-| Places | none: opens `/jurisdictions` (with the carried `?state=&city=`) | `/jurisdiction/:id/meetings` |
-| Search | `#search` (the hero search) | `/search` from a search, a trending question or a browse pill |
-| How It Works | `#how-it-works` | the steps' own links |
+Home answers three things, in this order: what the site is for, your town, and the story map.
 
-- **The place travels with the tab.** On a scoped page (`?state=&city=`), a tab goes to `/?state=…&city=…#section`. The
-  whole home page takes that place (its scope label, the hero search, the tiles and the Data stories section) ahead of
-  the saved location, without overwriting it. Picking a new place on the home page clears the carried one.
-- **On the home page**, the tab for the section crossing the middle of the screen is highlighted (scroll-spy). Between
-  sections none is.
-- **On a detail page**, the tab it belongs to stays highlighted: `/search` → Search; `/stories*` and `/challenge*` →
-  Data Stories; `/jurisdictions*` and `/jurisdiction/*` → Places (`utils/navActive.ts`). Clicking Data Stories or Search goes
-  back to its home section.
+- **The place travels with the link.** On a scoped page (`?state=&city=`), a link carries that place. Home takes it ahead of
+  the saved location, without overwriting it.
+- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/search` → Search; `/stories*` and
+  `/challenge*` → Data Stories; `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town. Nothing lights up while the
+  reader scrolls home.
 - **A topic button in the header row** (Data centers, Jobs and workforce, …) switches the home story in place and
-  scrolls back to the top, where its headline and map are (#2687). The scroll is instant when the reader prefers reduced
-  motion. The button doesn't carry the current section hash.
-- **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections above load their data, and
-  stops as soon as the reader scrolls, clicks, presses a key or navigates.
+  scrolls to its headline and map (#2687). The scroll is instant when the reader prefers reduced motion.
+- **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections load their data, and
+  stops as soon as the reader scrolls, clicks, presses a key or navigates. A hash for a section that moved opens its new page.
 - **The home Data stories section follows the home page's place** (`?state=&city=`). Its label, its counts and its links
   all carry that place (CLAUDE.md, scope label rule).
 - **Its counts are real.** They come from the same endpoints and `storyStats` as the hub, and the section says so while
   they load or when they can't.
-
-Why: one place to start from, and the home page is that place. The tabs read as a table of contents for it, so the
-reader always knows where a detail page came from.
 
 ## Decision: one type system, one teal, one primary button
 
@@ -148,6 +136,10 @@ strip) now draw two groups, "So far" first, directly under the meeting counts, t
   counted); News; Data center sites or Cameras.
 - A count the API doesn't serve (no bill status, no ballot counts) shows "—", never a guess. Rows link where they linked
   before. Helpers: `pastBills`, `pastMeasures`, `upcomingMeasures` in `web_app/src/utils/homeOutcomes.ts`.
+- On the national map the two ballot rows have no figure, because the measures are by state: they read "Ballot measures
+  ahead: pick a state" and "Past ballot measures: pick a state", with no "—" (release review v1.0.0-rc.1, 2026-12-18).
+  A state whose ballot measures aren't published yet reads "No ballot measures ahead tracked yet". Loading and a failed
+  load keep their own states.
 
 ## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
 
@@ -165,6 +157,19 @@ headline, scope line, numbers card and map all say Alabama. Drilling into a stat
 the page's own state keeps it. "← United States map" and the browser's Back end the drill, and the place the page had before
 (the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
 `?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
+
+### The county in the address (#4254)
+
+Opening a county on a state's map, on the home cards or on a topic story, puts its 5-digit census code in the address:
+`?map_state=AL&county=01125`. Loading that address opens the same county: it is outlined, named in the bar above the map
+("Tuscaloosa County · Show all of Alabama") and its figures show. On the home page the link lands on the map, not on the top of
+the page. The first county is a history push, so Back closes it; moving to another county replaces it, so Back never steps through
+each one. Another state, or the country, drops the county. A code that isn't a county of the state shown is dropped from the
+address and the state shows. The rules are in `utils/mapDrill.ts` (`mapCounty`, `withMapCounty`), `useMapCounty` and
+`MapCountyOpen`. The Data Explorer already used the same `county` name.
+
+The home page's Show me my money pop-up links to the town's own page, `/jurisdiction/:id/money`. Only the town is in that
+address, never an address, home value or income the reader entered.
 Story pages keep their own scope: their maps may show another state without changing the story's place.
 
 ## Decision (9 Dec 2026, #2975): the county quote card stays put, steps through quotes and turns the sound on
@@ -279,8 +284,12 @@ capture a thumbnail from each video and intelligently indicate if there is a pla
   one frame per recording, once, as `open-navigator`, one recording at a time with a pause between, stopping the run on a
   403, 429, login wall or bot check. YouTube links and web pages (players, not media files) are skipped. Frames go to
   `data/cache/meeting_thumbnails/<meeting_id>.jpg` and `bronze.bronze_meeting_thumbnail` (meeting_id primary key,
-  source_url, frame_path, captured_at). The dbt column `thumbnail_url` on the served meeting row and the popup's use of it
-  are the next slices of #3500.
+  source_url, frame_path, captured_at). The popup's still for a non-YouTube meeting is `thumbnail_url` from
+  `meeting_openpublica` (Open Publica's own thumbnail, https only), carried by `GET /api/topics/{id}/states` on each
+  `newest` row and passed to the card as `thumbnailUrl` by `StoryStatesMap.tsx`; a YouTube recording keeps its id-built
+  still, and a meeting with neither shows no image box. Still open on #3500: serving the captured frames
+  (`bronze.bronze_meeting_thumbnail`) as a dbt column on the served meeting rows (a dbt rebuild PR), choosing which
+  recordings to feed the command, and the first run on a real host.
 - **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
   (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
   drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it
@@ -304,8 +313,9 @@ readings (`useQuestionReads`, which asks the state's read first and then the nat
 though the state and county shapes were in the browser a second or two before.
 
 - **Shapes first.** `MapSkeleton` (`web_app/src/components/stance/MapSkeleton.tsx`) draws the static shapes as soon as they
-  load: every state on the national map, or the drilled state's county lines (`stateCode`). They are the plain no-data
-  colour, breathing gently (still under reduced motion). The shading fills in when the readings arrive.
+  load: every state on the national map, or the drilled state's county lines (`stateCode`). They are the loading
+  kit's grey with its one slow sweep (none under reduced motion); see [Loading states](loading-states.md) (#3687). The
+  shading fills in when the readings arrive.
 - **No numbers while loading.** The box holds no count, caption, legend or card. A placeholder never carries a figure.
 - **One plain line.** After 2.5 s: "Loading Georgia's meetings…" (the national map: "Loading the meetings…"). A failure
   says "The map could not be loaded right now." with Try again, over the outline.
@@ -382,7 +392,7 @@ Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
   the screen edge.
 - **One solid button.** The drill bar and the Summary and Transcript buttons are outlined; Watch video is the one solid
   button, so the quote leads the card.
-- **The reading sentence agrees.** "The 5 states we read were divided …", and the sides' key labels read lower case and
+- **The reading sentence agrees.** "In the 40 meetings we read in 5 states, residents who spoke were divided …" (#4566; was "The 5 states we read were divided …"), and the sides' key labels read lower case and
   plural after a count ("7 meetings against the project, 2 want the project").
 
 ## Decision (14 Dec 2026, #3521): on a phone the Question picker has its own row
@@ -417,3 +427,34 @@ one spoke against the question, and the whole national map drew empty.
   clears the parameter. The parameter stays in the URL otherwise, so it applies again on a topic or place where it
   matches (the scope rule: a filter is never dropped silently).
 - Where at least one person spoke on that side, the filter works as before.
+
+## Decision (16 Dec 2026, #4238): the docs header matches the site's
+
+- The name is **CommunityOne**, with **Navigator** on the second line. The site's header moves to the same name in
+  [#4244](https://github.com/getcommunityone/open-navigator/issues/4244). "Open the site" links back.
+- It runs the full width of the page, so the logo sits over the left menu and the search box over the right edge.
+- Its left links are for readers: **Docs, Citizens, Policy, Data**. The Developers and Operations pages are for our own
+  team. They are linked from the footer, at the same addresses, until they move to the private agile-navigator repository
+  (its issue #41).
+
+## Decision (18 Dec 2026, #4568): Close, Next and sideways strips never hide what they sit over
+
+From the release review of v1.0.0-rc.1:
+
+- **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a sub-page
+  (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`, `/where-towns-stand`, `/decision-stance`).
+  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, and the pages reached from the site menu or the
+  footer (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`, `/your-town`, `/alerts`,
+  `/policy-questions`, `/decisions-map`, `/how-it-works`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
+  `/explore`, `/developers`, `/data-explorer`). Those hubs have no Close. The header menu links only `/search`,
+  `/chat` and the stories; `/browse-topics`, `/jurisdictions` and `/nonprofits` are footer links. A story keeps its
+  own Close (`showsPageClose`).
+- **Close never covers the footer.** On a page with Close, the footer ends with 72 px of room (a rule in `index.css`), so
+  at the end of the page Close sits over blank space, never over the footer's words (the EIN line). Close is not hidden
+  there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
+- **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
+  for the fixed Next, with or without reduced motion (#1678).
+- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts and a
+  town's tabs scroll sideways on a phone with no scrollbar. The edge where more is hidden fades
+  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
+  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.

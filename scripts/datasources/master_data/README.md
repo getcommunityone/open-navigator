@@ -6,7 +6,7 @@ This directory contains scripts for implementing a comprehensive Master Data Man
 
 ## Problem Statement
 
-Open Navigator has multiple jurisdiction/organization tables with overlapping data but poor linkage:
+CommunityOne Navigator has multiple jurisdiction/organization tables with overlapping data but poor linkage:
 
 | Table | Records | Key Fields | Primary Use |
 |-------|---------|------------|-------------|

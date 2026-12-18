@@ -32,28 +32,37 @@ models:
         tests:
           - not_null
       - name: jurisdiction_id
+        description: "Jurisdiction id the source row gives, if any (raw; resolved downstream)."
         data_type: varchar(255)
       - name: jurisdiction_name
+        description: "Jurisdiction name from the source (jurisdiction or jurisdiction_name field)."
         data_type: varchar(255)
       - name: jurisdiction_type
+        description: "Jurisdiction type text from the source, if any."
         data_type: varchar(100)
       - name: scope
         description: "Measure scope (e.g. 'state'); drives OCD resolution downstream."
         data_type: varchar(50)
       - name: election_date
+        description: "Election date as the source text gives it (not parsed to a date)."
         data_type: varchar(50)
       - name: election_year
         description: "4-digit year from explicit year/election_year alias, else parsed from the title."
         data_type: varchar(4)
       - name: measure_number
+        description: "The measure's ballot number or label (measure_number or number field)."
         data_type: varchar(255)
       - name: full_text
+        description: "Full text of the measure, when the source includes it."
         data_type: text
       - name: summary_text
+        description: "Summary of the measure (summary_text or measure_summary field), cut to 4,000 characters."
         data_type: varchar(4000)
       - name: measure_type
+        description: "Kind of measure as the source words it (measure_type or type field), for example an initiative or a legislative referral."
         data_type: varchar(255)
       - name: subject_areas
+        description: "Subject areas text from the source, if any."
         data_type: varchar(1000)
       - name: yes_votes
         description: "Explicit yes_votes, else group 1 of the yes/no outcome regex (digits only)."
@@ -65,8 +74,10 @@ models:
         description: "Explicit passed flag, else outcome-text classification (true/false/null)."
         data_type: boolean
       - name: source_url
+        description: "Page the row was collected from."
         data_type: varchar(1000)
       - name: measure_page_url
+        description: "Ballotpedia page for the measure (measure_url or measure_page_url field)."
         data_type: varchar(1000)
       - name: state_raw
         description: "Raw state alias (state_code OR state) — a 2-letter code or a state name; resolved downstream."
@@ -81,6 +92,7 @@ models:
         description: "loaded_at from the bronze landing table."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         # `current_timestamp` in Postgres returns `timestamp with time zone`;
         # the contract has to match or dbt aborts the view creation.
         data_type: timestamp with time zone

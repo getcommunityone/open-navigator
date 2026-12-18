@@ -15,6 +15,10 @@ export interface BodyMember {
   end_date: string | null
   is_current: boolean
   source: string
+  /** On the official's own government site, when we hold one (#4398). */
+  photo_url?: string | null
+  /** The start of their published biography, when we hold one. */
+  biography?: string | null
 }
 
 export interface RecentSpeaker {
@@ -47,7 +51,7 @@ export interface JurisdictionBodies {
   state: string | null
   /** #2762: the town, township or county that governs a place with no government of its own; null for a government. */
   governing_jurisdiction_id?: string | null
-  governing_basis?: 'town_or_township' | 'county' | 'consolidated_city' | string | null
+  governing_basis?: 'town_or_township' | 'county' | 'consolidated_city' | 'same_area_city' | 'none' | string | null
   governing_name?: string | null
   bodies: GoverningBody[]
 }
@@ -67,6 +71,19 @@ export function governedBy(
       lead: `${data.jurisdiction_name} is governed by `,
       headline: `${data.jurisdiction_name} is governed by ${name}.`,
       how: `${data.jurisdiction_name} and ${name} are one merged city-county government. Its meetings are filed under ${name}.`,
+      governingId: id,
+      governingName: name,
+    }
+  }
+  if (data.governing_basis === 'same_area_city') {
+    // #2763: a county with no government of its own whose area is one city or town (Virginia's independent cities,
+    // Nantucket County).
+    return {
+      lead: `${data.jurisdiction_name} is governed by `,
+      headline: `${data.jurisdiction_name} is governed by ${name}.`,
+      how:
+        `The Census Bureau lists ${data.jurisdiction_name} as a county with no government of its own. ` +
+        `It covers the same area as ${name}, which governs it, so its meetings are filed under ${name}.`,
       governingId: id,
       governingName: name,
     }
@@ -176,6 +193,9 @@ export function memberCountLabel(n: number): string {
   return `${n.toLocaleString()} ${n === 1 ? 'person' : 'people'}`
 }
 
+/** Meetings asked for on a board's page: the most GET /api/bodies/{id} allows. Asking for more is refused (422). */
+export const BODY_MEETINGS_LIMIT = 25
+
 /** A date from the API ('2026-11-17') as "Nov 17, 2026", without a timezone shift. */
 export function formatDay(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -229,3 +249,70 @@ export function officialsHeard(bodies: GoverningBody[], limit = 8): HeardOfficia
 export function listedBodies(bodies: GoverningBody[]): GoverningBody[] {
   return bodies.filter((b) => b.meeting_count > 0 || b.member_count > 0)
 }
+
+/** One card per current member of the place's main body (#4398), with the place's other bodies they sit on. */
+export interface MemberCard {
+  key: string
+  person_id: string | null
+  name: string
+  line: string
+  photo_url: string | null
+  biography: string | null
+  otherBodies: string[]
+}
+
+export function memberCards(bodies: GoverningBody[]): MemberCard[] {
+  const main = bodies.find((b) => b.is_primary)
+  if (!main) return []
+  const cards: MemberCard[] = []
+  const seen = new Map<string, MemberCard>()
+  // A person with two roles shows each role once and their district once:
+  // "President Pro Tempore · City Councilor · District 2", not the district twice.
+  const parts = new Map<string, { roles: string[]; districts: string[] }>()
+  const lineOf = (p: { roles: string[]; districts: string[] }) => [...p.roles, ...p.districts].join(' · ')
+  for (const m of main.members.filter((x) => x.is_current)) {
+    const key = m.person_id ?? m.member_name
+    const role = roleLabel(m.role, m.role_title)
+    const p = parts.get(key) ?? { roles: [], districts: [] }
+    if (!p.roles.includes(role)) p.roles.push(role)
+    if (m.district && !p.districts.includes(m.district)) p.districts.push(m.district)
+    parts.set(key, p)
+    const line = lineOf(p)
+    const have = seen.get(key)
+    if (have) {
+      have.line = line
+      have.photo_url ??= m.photo_url ?? null
+      have.biography ??= m.biography ?? null
+      continue
+    }
+    const card: MemberCard = {
+      key,
+      person_id: m.person_id,
+      name: m.member_name,
+      line,
+      photo_url: m.photo_url ?? null,
+      biography: m.biography ?? null,
+      otherBodies: [],
+    }
+    seen.set(key, card)
+    cards.push(card)
+  }
+  for (const b of bodies) {
+    if (b === main) continue
+    for (const m of b.members) {
+      const card = m.is_current ? seen.get(m.person_id ?? m.member_name) : undefined
+      if (card && !card.otherBodies.includes(b.body_name)) card.otherBodies.push(b.body_name)
+    }
+  }
+  return cards
+}
+
+/** "Lee Busby" → "LB"; for a card with no photo. */
+export const initials = (name: string) =>
+  name
+    .replace(/,.*$/, '')
+    .split(/\s+/)
+    .filter((w) => /^[A-Za-z]/.test(w))
+    .map((w) => w[0]!.toUpperCase())
+    .filter((_, i, a) => i === 0 || i === a.length - 1)
+    .join('')

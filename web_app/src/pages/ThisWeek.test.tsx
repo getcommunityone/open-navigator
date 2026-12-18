@@ -2,9 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { editionTitle, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
+import ThisWeek, { comingUpTitle, EditionView, editionTitle, groupArchive, groupByGovernment, lineHref, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
 const SHERBORN = 'sherborn_2501761380'
@@ -28,6 +29,8 @@ function line(section: string, kind: EditionLine['source_kind'], rank: number, o
     votes_no: null,
     decision_count: null,
     meeting_count: null,
+    start_time: null,
+    location: null,
     ...over,
   }
 }
@@ -83,6 +86,7 @@ function render(path: string, id: string, listData: EditionList, editions: Editi
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/this-week" element={<ThisWeek />} />
           <Route path="/this-week/:jurisdictionId" element={<ThisWeek />} />
           <Route path="/this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
         </Routes>
@@ -98,8 +102,8 @@ describe('weekLabel (#3514)', () => {
     expect(weekLabel('2025-12-29')).toBe('29 December 2025 – 4 January 2026')
   })
   it('puts the place and the week in the title', () => {
-    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('This week in Sherborn, Massachusetts · 7–13 December 2026')
-    expect(editionTitle(null, null)).toBe('This week')
+    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('Our Town Weekly · Sherborn, Massachusetts · 7–13 December 2026')
+    expect(editionTitle(null, null)).toBe('Our Town Weekly')
   })
   it('links a YouTube recording at its moment, other links as they are', () => {
     expect(lineHref({ source_url: 'https://www.youtube.com/watch?v=abcdefghijk', start_seconds: 95 })).toBe(
@@ -124,7 +128,8 @@ describe('This week page (#3514)', () => {
       },
     })
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
-    expect(html).toContain('This week in Sherborn, Massachusetts · 30 November – 6 December 2026')
+    expect(html).toContain('Our Town Weekly · Sherborn, Massachusetts</h1>')
+    expect(html).toContain('30 November – 6 December 2026')
     expect(html).toContain('2 meetings recorded · 1 decision found')
     expect(html).toContain('1 meeting is still being analysed')
     expect(html).toContain('Budget adopted')
@@ -159,7 +164,8 @@ describe('This week page (#3514)', () => {
     })
     const html = render(`/this-week/${SHERBORN}/2026-11-23`, SHERBORN, list([e]), [e])
     expect(html).toContain('No meetings were recorded in Sherborn this week.')
-    expect(html).toContain('Coming up next week')
+    // Read after the following week has passed, the section has no dates left to name (release review 2026-12-18).
+    expect(html).toMatch(/Coming up( 30 November – 6 December 2026)?</)
     expect(html).toContain('No agenda posted yet.')
     expect(html).toContain(`/this-week/${SHERBORN}/2026-11-09`)
     expect(html).not.toContain('Meetings held')
@@ -229,5 +235,127 @@ describe('This week page (#3514)', () => {
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
     expect(html).toContain('data-testid="topics-note"')
     expect(html).toContain('The 10 most-discussed of 23 topics that came up.')
+  })
+})
+
+describe('past newsletters (#4130)', () => {
+  it('lists every week, newest first, each linking to its paper', () => {
+    const html = render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([edition(), edition({ week_start: '2026-11-23' })]))
+    expect(html).toContain('Past newsletters · Sherborn, Massachusetts')
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(-1)
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-23`)).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`))
+    expect(html).toContain('Get Our Town Weekly · Sherborn every Monday') // #4251: asked for here, not through Settings
+  })
+  it('groups the weeks by month inside each year, newest first (#4412)', () => {
+    const weeks = ['2026-12-07', '2026-11-30', '2026-11-23', '2025-12-29'].map((w) => edition({ week_start: w }))
+    expect(groupArchive(weeks).map((y) => [y.year, y.months.map((m) => [m.month, m.weeks.map((w) => w.week_start)])])).toEqual([
+      ['2026', [['December', ['2026-12-07']], ['November', ['2026-11-30', '2026-11-23']]]],
+      ['2025', [['December', ['2025-12-29']]]],
+    ])
+    const html = render(`/this-week/${SHERBORN}/archive`, SHERBORN, list(weeks.slice(0, 3)))
+    expect(html.indexOf('>December</h3>')).toBeGreaterThan(-1)
+    expect(html.indexOf('>November</h3>')).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-12-07`))
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(html.indexOf('>November</h3>'))
+  })
+  it('says so when the place has none, and asks for a place when none is chosen', () => {
+    expect(render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([], { display_name: 'Sherborn, Massachusetts' }))).toContain(
+      'No Our Town Weekly for Sherborn, Massachusetts yet.',
+    )
+    expect(render('/this-week?view=archive', SHERBORN, list([]))).toContain('Pick a place to see its past newsletters.')
+  })
+})
+
+describe('Coming up names its dates and skips days that have passed (#4441)', () => {
+  const view = (e: EditionDetail, today: string) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <EditionView edition={e} archive={[]} today={today} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const upcoming = (rank: number, occurred_on: string | null, title: string) =>
+    line('next_week', 'upcoming', rank, { title, occurred_on, source_url: 'https://example.gov/agenda.pdf' })
+
+  it('titles the section with the dates of the following week', () => {
+    const html = view(edition({ week_start: '2026-12-07' }), '2026-12-10')
+    expect(html).toContain('Coming up 14–20 December 2026')
+    expect(html).not.toContain('next week')
+  })
+  it('names a week that crosses months', () => {
+    const html = view(edition({ week_start: '2026-11-23' }), '2026-11-25')
+    expect(html).toContain('Coming up 30 November – 6 December 2026')
+  })
+  it('hides a line that has passed and keeps one that has not', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: {
+        decisions: [],
+        meetings: [],
+        topics: [],
+        next_week: [upcoming(1, '2026-12-15', 'Past Board'), upcoming(2, '2026-12-18', 'Future Board'), upcoming(3, null, 'Undated Board')],
+        analysed_since: [],
+      },
+    })
+    const html = view(e, '2026-12-17')
+    expect(html).not.toContain('Past Board')
+    expect(html).toContain('Future Board')
+    expect(html).toContain('Undated Board')
+  })
+  it('links to the town\'s Meetings tab instead of an empty section when every line has passed (release review 2026-12-18)', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: { decisions: [], meetings: [], topics: [], next_week: [upcoming(1, '2026-12-15', 'Past Board')], analysed_since: [] },
+    })
+    const html = view(e, '2026-12-17')
+    expect(html).not.toContain('These meetings have now been held.')
+    expect(html).not.toContain('data-testid="next_week"')
+    expect(html).not.toContain('No agenda posted yet.')
+    expect(html).toContain(`href="/jurisdiction/${SHERBORN}/meetings"`)
+    expect(html).toContain('See the next meetings in Sherborn')
+    expect(html).toContain('data-testid="next_week-later"')
+  })
+  it('dates the section from the reader\'s day once part of the week has passed', () => {
+    expect(comingUpTitle('2026-12-07', '2026-12-18')).toBe('Coming up 18–20 December 2026')
+    expect(comingUpTitle('2026-12-07', '2026-12-10')).toBe('Coming up 14–20 December 2026')
+    expect(comingUpTitle('2026-12-07', '2026-12-20')).toBe('Coming up 20 December 2026')
+    expect(comingUpTitle('2026-12-07', '2026-12-21')).toBe('Coming up')
+    expect(comingUpTitle('2026-11-23', '2026-12-01')).toBe('Coming up 1–6 December 2026')
+    expect(rangeLabel('2026-12-29', '2027-01-03')).toBe('29 December 2026 – 3 January 2027')
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: { decisions: [], meetings: [], topics: [], next_week: [upcoming(1, '2026-12-19', 'Future Board')], analysed_since: [] },
+    })
+    expect(view(e, '2026-12-18')).toContain('Coming up 18–20 December 2026')
+  })
+  it('shows the posted start time and room on a Coming up line (#4577)', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: {
+        decisions: [],
+        meetings: [],
+        topics: [],
+        next_week: [line('next_week', 'upcoming', 1, {
+          title: 'Council',
+          occurred_on: '2026-12-18',
+          source_url: 'https://example.gov/agenda.pdf',
+          start_time: '5:30 PM',
+          location: 'Council Chamber',
+        })],
+        analysed_since: [],
+      },
+    })
+    expect(view(e, '2026-12-18')).toContain('5:30 PM · Council Chamber')
+  })
+  it('hides an empty topics section; the counts line already says what was recorded', () => {
+    const html = view(edition({ week_start: '2026-12-07' }), '2026-12-10')
+    expect(html).not.toContain('No topics found')
+    expect(html).not.toContain('What came up')
+    expect(html).toContain('data-testid="counts"')
+  })
+  it('still says no agenda is posted when there were no lines', () => {
+    const html = view(edition({ week_start: '2026-12-07' }), '2026-12-17')
+    expect(html).toContain('No agenda posted yet.')
+    expect(html).not.toContain('These meetings have now been held.')
   })
 })

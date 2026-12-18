@@ -12,7 +12,7 @@ import { DEFAULT_SIDE } from './readingKey'
 import { topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
-import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -138,14 +138,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         textKey={def.slug}
         head={<>
         <StepUpScopeLine resolved={placeScope.resolved} />
-        <h1
+        <h2
           id="home-story-dc"
           className="font-display home-story-headline"
           aria-busy={facts.isPending || undefined}
           style={heroTitleStyle(facts.isPending)}
         >
           <HomeStoryTitle caption={shown} topic={topicNoun} scope={scope} onPlaceApply={onPlaceApply} topicControl={topicControl} />
-        </h1>
+        </h2>
         </>}
         rest={<>
         {/* A broader scope's title (#1222): the line under it names the place in scope (as its control); else the lede. */}
@@ -157,10 +157,10 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           subhead={
             placeScope.resolved.heroLine ??
             placeScope.resolved.reason ??
-            (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
+            (caption.kind === 'wider_position' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
-        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} foldLead={!phone} />
+        <BasisLine pending={facts.isPending} text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} foldLead={!phone} />
         <div className="home-story-actions">
           <Link
             to={href}
@@ -172,7 +172,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         </div>
         {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
         {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
-        {!phone && !mapState && whatNext}
+        {!phone && whatNext}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
         map={
@@ -185,7 +185,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             topicId={def.topicId}
             mapState={mapState ?? null}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
             {...buildTopicMapProps({
               slug: def.slug,
               subject: topicNoun.toLowerCase(),
@@ -197,7 +197,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               cardSlot,
               kpiSlot,
               href: (code) => storyHref(def.slug, code, 'screen=overview'),
-              strongVerbNote: strongVerbNote(def.slug),
               reads,
               positions,
               insightExtras: { years: natYears, ...natHeatConcern },

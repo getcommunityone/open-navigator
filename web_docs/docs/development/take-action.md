@@ -6,7 +6,8 @@ sidebar_label: Take action
 
 # Take action
 
-The site's goal is the 24 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+The site's goal is the key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346). The event names
+below are action codes: Google Analytics receives them as `take_action` or `share_action`, with the code in `content_type` (#4121).
 Every action has two versions: one the reader takes for themselves, and the same action sent to someone they're helping,
 such as a parent, a partner or a neighbour. This page defines each action, its wording and the event it fires.
 
@@ -91,14 +92,19 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   city or town whose name is the city as given or `<city> city|town|village`, and answers `null` when the place has no
   row, when two places share the name in the state, or while the relation isn't published. When no official has a
   direct line, the list shows "Call [city] city hall" and "Email [city] city hall" with the source link
-  (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. Still to come: the
-  `jurisdiction_contact` mart from the state municipal leagues' city hall phones and emails, and league mayors in
+  (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. The
+  `jurisdiction_contact` mart (dbt, `models/marts/jurisdiction_contact.sql`) has one row per `jurisdiction_id`
+  (primary key, foreign key to `jurisdictions`) with `phone`, `email`, `source_url`, `source_name`, `as_of` (a date),
+  `state_code` and `state`. It is built from the state municipal leagues' city directories
+  (`bronze_jurisdictions_municipalities_league`) and has no row when a place lists neither a phone nor an email. A league
+  row is matched to a municipality or township by census GEOID, else by exact normalized name inside the state. A name
+  shared by two places in a state, or two league rows for one place, yields no row. Still to come: league mayors in
   `contact_official`.
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 
 ## Help listings: Call and Send to someone (#2367)
 
-Each listing under "Get help here" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
+Each listing under "Find local help" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
 `HelpActions.tsx`, with words from `utils/helpScripts.ts`.
 
 | Control | What it does | Event |
@@ -130,6 +136,13 @@ The Access to health care story's "What you can do" screen ends with **Book a he
 - **No guessing.** An invalid ZIP asks for 5 digits. A ZIP the gazetteer doesn't list shows the route's note. Until
   `public.zip_centroid` is published the route answers `available: false` and the section says searching by ZIP isn't
   available yet, with 211 as the way to find care. The site never says a visit is booked.
+
+## The $1 a year ask, after the action (#4224)
+
+Once a meeting action or a call or email to an official succeeds, one small card asks "Did this help?" and offers **Give $1 a
+year**, **Use PayPal** and **Not now**. It never shows before the action, and at most once per visit. A
+"Not now" is kept for 90 days. The wording, the two
+payment pages and what isn't counted yet are in [Donations](./donations.md).
 
 ## Add to your phone (#2367)
 

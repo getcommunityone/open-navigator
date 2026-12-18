@@ -30,6 +30,7 @@ import { parseTrendSort, type TrendChipSort } from '../utils/trendingTerms'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import '../styles/folio.css'
 import '../components/stance/storyCharts.css'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
@@ -144,7 +145,7 @@ export default function BrowseAllTopics() {
         </Link>
         {' · '}
         <Link to={`/where-towns-stand${stateParam ? `?state=${encodeURIComponent(stateParam)}` : ''}`} className="font-medium text-primary-700 hover:underline">
-          Where towns stand
+          {PLAIN_NAMES.compare}
         </Link>
       </div>
       <section className="folio" style={HOUSE_STYLE} aria-labelledby="all-topics-title">
@@ -293,15 +294,15 @@ export default function BrowseAllTopics() {
           {rankedTopicsShown.length > 0 && (
             <div className="sc-note" data-testid="where-towns-stand-summary" style={{ maxWidth: 'none' }}>
               {/* The rankings are national (each ranked place against similar-sized places), whatever this page's scope. */}
-              <p className="sc-h">Where towns stand · National</p>
+              <p className="sc-h">{PLAIN_NAMES.compare} · National</p>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                 {rankedTopicsShown.map((t) => {
                   const lean =
                     t.places_leaning_against > t.places_leaning_for
-                      ? `${t.places_leaning_against} of ${t.places_ranked} ranked places leaned against`
+                      ? `In ${t.places_leaning_against} of ${t.places_ranked} ranked places, most speakers spoke against it`
                       : t.places_leaning_for > t.places_leaning_against
-                        ? `${t.places_leaning_for} of ${t.places_ranked} ranked places leaned for`
-                        : `${t.places_ranked} ranked places were split`
+                        ? `In ${t.places_leaning_for} of ${t.places_ranked} ranked places, most speakers spoke for it`
+                        : `Of ${t.places_ranked} ranked places, as many had most speakers against it as for it`
                   return (
                     <li key={t.slug} style={{ padding: '2px 0' }}>
                       <Link to={`/where-towns-stand?${new URLSearchParams({ topic: t.slug, ...(stateParam ? { state: stateParam } : {}) })}`}>

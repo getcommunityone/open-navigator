@@ -57,34 +57,71 @@ dbt can't run in CI here, so the models were built against a throwaway Postgres 
 
 ## Detail API (CORE-1.1.3)
 
-`GET /api/ordinances/{ordinance_uid}` (`api/routes/ordinances.py`, 2026-12-16) serves one ordinance:
+**2026-12-16, moved to `local_legislation` (#237, owner decision).** The one legislative item model (#2829,
+[legislative-item-model.md](legislative-item-model.md)) replaces `ordinances` and `ordinance_amendments`, which were
+never filled. They are not published, and the detail API and page read `local_legislation` instead.
 
-- **`ordinance`:** identifier, title, `status` (the vocabulary above, or `null`), `status_raw`, `full_text`,
-  `source_url`, and `introduced_date` and `final_action_date` as ISO dates.
-- **`amendments`:** each with its own `source_url`, oldest first; an undated amendment comes last.
+`GET /api/ordinances/{local_legislation_id}` (`api/routes/ordinances.py`) serves one item whose `item_type` is
+`ordinance` (an amendment is an ordinance with `item_subtype = ordinance_amendment`). A resolution or an unknown id is a
+404.
 
-Blank text or titles come back `null`, never as an empty string. While `ordinances` isn't in the `public` schema the
-route answers 200 with `available: false` and `ordinance: null`. An unknown uid is a 404 and a database error is a 503.
-Tests: `tests/test_api_ordinance_detail_237.py`.
+- **`ordinance`:** `local_legislation_id`, `item_subtype`, `jurisdiction_id`, `jurisdiction_name`, `state_code`,
+  `identifier`, `title`, `status` (the shared list: introduced, pending, passed, enacted, failed, vetoed, or `null` when
+  the actions don't say), `status_raw` (the source's own words), `source_url` (the meeting record; only `http(s)`), and
+  `introduced_date` and `final_action_date` as ISO dates.
+- **`actions`:** from `local_legislation_action`, oldest first: `meeting_date`, `action` (introduced, first_reading,
+  second_reading, adopted, failed, postponed, referred, other), `yes_count` and `no_count` when recorded, `action_text`,
+  `source`, and the meeting it came from (`meeting_id` for Open Publica, `event_meeting_id` for our own meetings).
+- **`actions_available`:** `false` when `local_legislation` is served but `local_legislation_action` isn't published
+  yet (#4113 adds it to `publish_public_serving`). The actions are then unknown, not none, and the page says so.
+- **No full text.** The model holds none, so none is served.
 
-Still to come: adding both marts to `publish_public_serving` (a dbt change).
+Blank text comes back `null`, never an empty string. While `local_legislation` isn't in `public` the route answers 200
+with `available: false`. A database error is a 503. Tests: `tests/test_api_ordinance_detail_237.py`.
 
 ## Detail page (CORE-1.1.3)
 
-`/ordinances/:ordinanceUid` (`web_app/src/pages/OrdinanceDetail.tsx`, client `web_app/src/api/ordinances.ts`) shows one
-ordinance:
+`/ordinances/:ordinanceUid` (`web_app/src/pages/OrdinanceDetail.tsx`, client `web_app/src/api/ordinances.ts`). The
+parameter keeps its name; its value is now the `local_legislation_id`.
 
-- **Heading:** identifier and title. **Status** in plain words (introduced, pending, passed, enacted, failed, vetoed).
-  When `status` is null the page shows `status_raw` labelled as the source's wording, never a guess.
-- **Body:** introduced and final-action dates, the full text (preformatted), a link to the source document, and the
-  amendments list, each with its own source link.
+- **Heading:** identifier and title, then the government ("An amendment to an ordinance · Testville, AL" for an
+  amendment). **Status** in plain words; when it is null the page shows `status_raw` labelled as the source's wording,
+  never a guess.
+- **Body:** introduced and final-action dates; a link to the meeting record; "We don't hold the text of this ordinance
+  yet"; and **What happened**, each action in plain words with its tally only where one was recorded ("Adopted, 5 to
+  0"), the date, the source's words quoted, and **Open the meeting** (our analysed meeting, else its Open Publica
+  meeting page). If the actions aren't published yet it says so instead of "No actions on record".
 - **States:** loading; `available: false` shows "Ordinance records aren't published yet"; a 404 shows "Ordinance not
-  found"; any other error shows a plain error line. A missing date or text reads "Not reported" or "isn't available".
+  found"; any other error shows a plain error line.
 
 Tests: `web_app/src/pages/OrdinanceDetail.test.tsx`.
+
+**Still to do (#237):** remove `ordinances`, `ordinance_amendments`, their staging models, bronze sources and the
+`ordinance_status_map` seed (a dbt delete, held for the owner's merge); amendments listed under the ordinance they
+amend once `local_legislation` carries that link; the ordinance text, once a source gives it.
 
 ## When to revisit
 
 - When the ingest (CORE-1.1.2) lands the pilot councils' ordinances. Add their status labels to the seed, deciding
   "adopted" and "passed" per jurisdiction.
 - If a source publishes a status the five words can't express.
+
+## Retired (2026-12-16, #237)
+
+The owner decided that `local_legislation` (#2829) replaces `ordinances` and `ordinance_amendments`. Neither was ever
+filled or published. This change removes from the dbt project:
+
+- the marts `ordinances` and `ordinance_amendments` (`dbt_project/models/marts/`), with their schema file;
+- the staging models `stg_ordinances` and `stg_ordinance_amendments`;
+- the bronze sources `bronze_ordinances` and `bronze_ordinance_amendments` (never created: their loader was not
+  built), and the `ordinance_status_map` seed (the shared status list in `legislative_item_status_map` replaces it);
+- their `protected_after_drop` tags. The 2026-11-30 plan's list of 315 stays as it was written, and the tag test leaves
+  these four out by name.
+
+It also adds `local_legislation_action` to `publish_public_serving` (filtered to the published states through
+`local_legislation`), so the detail page can show what happened to an ordinance; until then the API reports
+`actions_available: false`.
+
+No other model refers to them. The relations already built in a warehouse (`gold.ordinances`,
+`gold.ordinance_amendments`, the two staging views and the seed table) are not dropped by removing the models. The owner
+drops them by hand when convenient; they are empty. The CORE-1.1.1 contract above is kept for the record.

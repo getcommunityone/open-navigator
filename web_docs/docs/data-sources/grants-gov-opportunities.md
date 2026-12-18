@@ -1,7 +1,7 @@
 ---
 title: Grants.gov funding opportunities
 sidebar_label: Grants.gov opportunities
-description: How Open Navigator loads open federal funding opportunities from Grants.gov, tags each with the eligibility and funding-category codes it matches, and flags rows that are no longer open.
+description: How CommunityOne Navigator loads open federal funding opportunities from Grants.gov, tags each with the eligibility and funding-category codes it matches, and flags rows that are no longer open.
 ---
 
 # Grants.gov funding opportunities

@@ -1,3 +1,4 @@
+import { PLAIN_NAMES } from '../utils/plainNames'
 import { Link } from 'react-router-dom';
 import { HomeIcon, MagnifyingGlassIcon, DocumentTextIcon, MapIcon } from '@heroicons/react/24/outline';
 
@@ -44,7 +45,7 @@ export default function NotFound() {
               to="/"
               className="flex items-center p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
             >
-              <HomeIcon className="h-6 w-6 text-gray-400 group-hover:text-blue-600 mr-3" />
+              <HomeIcon className="h-6 w-6 text-gray-500 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
                 <div className="font-semibold text-gray-900 group-hover:text-blue-600">Home</div>
                 <div className="text-sm text-gray-500">Return to homepage</div>
@@ -55,7 +56,7 @@ export default function NotFound() {
               to="/search"
               className="flex items-center p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
             >
-              <MagnifyingGlassIcon className="h-6 w-6 text-gray-400 group-hover:text-blue-600 mr-3" />
+              <MagnifyingGlassIcon className="h-6 w-6 text-gray-500 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
                 <div className="font-semibold text-gray-900 group-hover:text-blue-600">Search</div>
                 <div className="text-sm text-gray-500">Find what you need</div>
@@ -66,7 +67,7 @@ export default function NotFound() {
               to="/explore"
               className="flex items-center p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
             >
-              <MapIcon className="h-6 w-6 text-gray-400 group-hover:text-blue-600 mr-3" />
+              <MapIcon className="h-6 w-6 text-gray-500 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
                 <div className="font-semibold text-gray-900 group-hover:text-blue-600">Take action</div>
                 <div className="text-sm text-gray-500">Learn, decide, and act</div>
@@ -74,13 +75,13 @@ export default function NotFound() {
             </Link>
 
             <Link
-              to="/dashboard"
+              to="/data-explorer"
               className="flex items-center p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
             >
-              <DocumentTextIcon className="h-6 w-6 text-gray-400 group-hover:text-blue-600 mr-3" />
+              <DocumentTextIcon className="h-6 w-6 text-gray-500 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
-                <div className="font-semibold text-gray-900 group-hover:text-blue-600">Dashboard</div>
-                <div className="text-sm text-gray-500">View your data</div>
+                <div className="font-semibold text-gray-900 group-hover:text-blue-600">{PLAIN_NAMES.explore}</div>
+                <div className="text-sm text-gray-500">Explore the numbers</div>
               </div>
             </Link>
           </div>
@@ -98,7 +99,7 @@ export default function NotFound() {
             </a>{' '}
             or{' '}
             <Link
-              to="/support"
+              to="/chat"
               className="text-blue-600 hover:text-blue-800 font-semibold"
             >
               contact support

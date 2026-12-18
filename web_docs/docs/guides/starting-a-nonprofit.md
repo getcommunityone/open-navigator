@@ -96,7 +96,7 @@ These steps we haven't done or confirmed yet. Each points to who to ask:
 
 | Item | Why it matters | Who | Status |
 |---|---|---|---|
-| Charitable solicitation registration | Many states require charities that ask the public for donations to register before soliciting | Alabama Attorney General (charities) | *to verify* |
+| Charitable solicitation registration | Many states require charities that ask the public for donations to register before soliciting | Alabama Attorney General: register, or file for an exemption [online](https://ago.igovsolution.net/online/Initialapplication/AGO_ExemptCharity.aspx), with no notary, if you take in $25,000 or less a year and pay nobody to raise money ([steps](../development/nonprofit-law-and-neutrality.md#where-we-may-ask-for-gifts)) | exemption approved 2026-12-18 (one-time, no annual filings) |
 | State sales tax exemption | Being 501(c)(3) doesn't automatically exempt purchases from Alabama sales tax | Alabama Department of Revenue, Sales & Use ("Exempt Entities") | *to verify* |
 | Business privilege tax | Applies to entities organized in Alabama; check whether and how it applies to a nonprofit | Alabama Department of Revenue | *to verify* |
 | City or county business license | Some cities require one even for nonprofits | Your city and county | not done |

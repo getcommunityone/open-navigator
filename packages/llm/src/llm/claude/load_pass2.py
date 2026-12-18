@@ -14,10 +14,17 @@ served); the JSON extraction, the privacy filter and the place join are in dbt (
 Only reports whose checks passed are loaded unless ``--include-failed`` is given. A rerun is idempotent: the same
 report upserts onto its key.
 
+``--pass1-unread`` (#3973) also loads the turns of meetings that have a finished Pass 1 transcript but no Pass 2 report
+loaded yet, so the free daily Gemini pass reaches the speaker-labelled transcript count without a paid Claude read. It
+takes the transcript Pass 2 would read (the newest ``transcribe-*-snapped.txt``, ``audio_extract._latest_transcript``)
+and numbers its turns the same way, so a later read upserts onto the same rows. Nothing unread is served: the marts
+(``meeting_reading_turn`` and the rest) join turns only to a meeting's latest passed read.
+
 Usage::
 
     python -m llm.claude.load_pass2 --dry-run
     python -m llm.claude.load_pass2 --dir data/cache/gemini_audio
+    python -m llm.claude.load_pass2 --pass1-unread      # also unread Pass 1 transcripts' turns
 """
 
 from __future__ import annotations
@@ -36,6 +43,8 @@ REPORT_TABLE = "bronze.bronze_meeting_pass2"
 TURN_TABLE = "bronze.bronze_meeting_pass2_turn"
 DEFAULT_DIR = Path("data/cache/gemini_audio")
 REPORT_GLOB = "*/pass2-*-report.json"
+#: The caption-timed Pass 1 transcript that Pass 2 reads (the newest one per meeting).
+PASS1_GLOB = "transcribe-*-snapped.txt"
 _STAMP = re.compile(r"-(\d{8}T\d{6}Z)-report\.json$")
 
 CREATE_SQL = f"""
@@ -62,9 +71,11 @@ CREATE TABLE IF NOT EXISTS {TURN_TABLE} (
     speaker_name    text,
     start_seconds   integer     NOT NULL,
     turn_text       text,
+    speaker_meeting_label text,
     loaded_at       timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (video_id, transcript_id, turn_id)
-)
+);
+ALTER TABLE {TURN_TABLE} ADD COLUMN IF NOT EXISTS speaker_meeting_label text
 """
 
 REPORT_COLS = (
@@ -88,6 +99,7 @@ TURN_COLS = (
     "speaker_name",
     "start_seconds",
     "turn_text",
+    "speaker_meeting_label",
 )
 
 
@@ -128,12 +140,25 @@ def report_row(path: Path, report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def meeting_labels(transcript_text: str) -> dict[str, str]:
+    """Slice label → meeting-wide label for one transcript (#3396), by names heard and roles, never voice.
+
+    Worked out from the transcript's own text, not read from ``<stem>.speakers.json``: Pass 2 reads the caption-timed
+    copy (``<stem>-snapped.txt``) while that file sits beside the original, and older transcripts have none.
+    """
+    from llm.gemini.speaker_stitch import stitch_lines
+
+    return stitch_lines(transcript_text.splitlines())
+
+
 def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
     """The turns of one stored transcript, numbered exactly as Pass 2 numbered them."""
     from llm.claude.meeting_pass2 import number_turns
     from llm.gemini.audio_extract import parse_turns
 
-    turns = number_turns(parse_turns(transcript_file.read_text(encoding="utf-8")))
+    text = transcript_file.read_text(encoding="utf-8")
+    turns = number_turns(parse_turns(text))
+    labels = meeting_labels(text)
     return [
         {
             "video_id": video_id,
@@ -145,6 +170,7 @@ def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
             "speaker_name": None if t.name in ("", "-") else t.name,
             "start_seconds": t.t0_sec,
             "turn_text": t.text,
+            "speaker_meeting_label": labels.get(t.speaker) if t.speaker else None,
         }
         for t in turns
     ]
@@ -175,6 +201,44 @@ def collect(
             else:
                 problems.append(f"{path.name}: transcript {tfile.name} not found")
     return reports, [r for rows in turns.values() for r in rows], problems
+
+
+def pass1_transcript(video_dir: Path) -> Path | None:
+    """The transcript Pass 2 would read for this meeting: the newest ``transcribe-*-snapped.txt``, else none."""
+    files = sorted(video_dir.glob(PASS1_GLOB))
+    return files[-1] if files else None
+
+
+def collect_unread(
+    directory: Path, read_videos: Iterable[str]
+) -> tuple[list[dict[str, Any]], int, list[str]]:
+    """Turn rows of meetings with a finished Pass 1 transcript and no loaded read, how many meetings they cover, and
+    the transcripts that couldn't be read.
+
+    A meeting whose only report failed its checks counts as unread unless ``--include-failed`` loaded that report.
+    """
+    skip = set(read_videos)
+    rows: list[dict[str, Any]] = []
+    problems: list[str] = []
+    meetings = 0
+    if not directory.is_dir():
+        return rows, meetings, problems
+    for video_dir in sorted(p for p in directory.iterdir() if p.is_dir()):
+        video_id = video_dir.name
+        if video_id in skip:
+            continue
+        tfile = pass1_transcript(video_dir)
+        if tfile is None:
+            continue
+        try:
+            got = turn_rows(video_id, tfile)
+        except (ValueError, OSError) as exc:
+            problems.append(f"{video_id}/{tfile.name}: {exc}")
+            continue
+        if got:
+            rows.extend(got)
+            meetings += 1
+    return rows, meetings, problems
 
 
 def database_url() -> str:
@@ -218,6 +282,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="also load reports whose checks failed",
     )
     p.add_argument(
+        "--pass1-unread",
+        action="store_true",
+        help="also load the turns of finished Pass 1 transcripts with no Pass 2 report loaded (#3973)",
+    )
+    p.add_argument(
         "--dry-run", action="store_true", help="read and count; write nothing"
     )
     p.add_argument(
@@ -239,7 +308,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         len(turns),
         args.dir,
     )
-    if args.dry_run or not reports:
+    if args.pass1_unread:
+        unread, n_unread, unread_problems = collect_unread(Path(args.dir), videos)
+        for msg in unread_problems:
+            logger.warning("{}", msg)
+        problems = problems + unread_problems
+        turns = turns + unread
+        logger.info("{:,} turns from {:,} unread Pass 1 transcripts", len(unread), n_unread)
+    if args.dry_run or not (reports or turns):
         logger.info("nothing written" + (" (dry run)" if args.dry_run else ""))
         return 0
     n_reports, n_turns = write(reports, turns, args.database_url or database_url())

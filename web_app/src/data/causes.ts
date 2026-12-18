@@ -7,7 +7,6 @@ export type CauseDef = {
   label: string
   desc: string
   tag: string
-  hot?: boolean
   /** In-app path or absolute URL */
   to: string
 }
@@ -18,8 +17,7 @@ export const CAUSES: CauseDef[] = [
     iconKey: 'roads',
     label: 'Roads & Infrastructure',
     desc: 'Potholes, broken lights, sidewalks, flooding',
-    tag: 'Most reported',
-    hot: true,
+    tag: 'Infrastructure',
     to: '/search?q=roads+infrastructure+potholes',
   },
   {
@@ -44,7 +42,7 @@ export const CAUSES: CauseDef[] = [
     label: 'Family & Parenting',
     desc: 'Parenting skills, childcare, family services',
     tag: 'Services',
-    to: '/services',
+    to: '/explore#explore-find-help',
   },
   {
     id: 'health',
@@ -60,6 +58,6 @@ export const CAUSES: CauseDef[] = [
     label: 'Something Else',
     desc: "Describe your issue — we'll find where it belongs",
     tag: 'Free text',
-    to: '/opportunities?type=feedback',
+    to: '/search',
   },
 ]

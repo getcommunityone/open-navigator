@@ -37,6 +37,15 @@ The prod API reads ``public`` while this runs, so each object is loaded into a
 (drop the old view/table CASCADE → rename staging into place). The "missing
 table" window is just the rename txn, not the whole COPY.
 
+Comments kept through the swap (#4205)
+--------------------------------------
+The swap drops the old table, and with it its ``COMMENT ON TABLE`` / ``COLUMN``.
+After each swap the table and column descriptions from dbt's
+``dbt_project/target/manifest.json`` are written again, so people, SQL tools and
+models reading the served database can see what a field means. A missing or
+unreadable manifest only warns; it never fails the publish. ``--no-comments``
+skips the step.
+
 Target
 ------
 Defaults to **prod** (``NEON_DATABASE_URL``) because this is the prod-deploy
@@ -48,17 +57,22 @@ Usage::
     python -m hosting.neon.sync_public_to_neon --target dev     # -> dev Neon public
     python -m hosting.neon.sync_public_to_neon --dry-run        # list what would copy
     python -m hosting.neon.sync_public_to_neon --only event jurisdictions  # subset
+    python -m hosting.neon.sync_public_to_neon --target lakebase --no-comments  # skip the comments step
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
+import json
 import os
+import re
 import socket
 import sys
 import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -103,6 +117,9 @@ RUNTIME_OWNED = frozenset(
         "job_application_link",
         # contact-form senders' names/emails, kept privately for follow-up (#448)
         "contact_submission",
+        # ask the city: dates asked, and readers' unchecked replies (#4059: written by the app)
+        "city_question_ask",
+        "city_question_reply",
         # "Where Do You Stand?" answers, written by the running prod app; a deploy must never overwrite them (#851)
         "stance_response",
         # the story's before and after question (#915), written the same way; it was left unclassified until #1775
@@ -122,9 +139,23 @@ RUNTIME_OWNED = frozenset(
         # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
         "user_phone",
         "text_send",
+        # the neighborhood a reader follows (#4216: written by the app)
+        "user_neighborhood",
+        # pending email-only sign-ups for Our Town Weekly, with the reader's address (#4251: written by the app)
+        "newsletter_signup",
+        # mistakes readers report, in their own words (#4284: written by the app)
+        "error_report",
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
+        # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
+        "community_site_claim",
+        # a government's own links and description on its page, written under a verified claim (#3912: by the app)
+        "community_site_statement",
+        # takedown requests for a hosted community page (#3912), and requests to remove an obituary (#3239): sent by people,
+        # written by the app
+        "community_site_takedown",
+        "obituary_removal_request",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",
@@ -166,6 +197,14 @@ NON_SERVING = frozenset(
         "meeting_reading_vote",
         "topic_place_reading",
         "topic_question",
+        # built from those reads, so held back with them (#4337)
+        "data_center_place_reading",
+        "meeting_reading_side_reason",
+        "topic_meeting_reading",
+        "topic_place_reason",
+        "topic_place_reason_person",
+        "topic_question_contest",
+        "topic_question_reason",
         "grant",
         "mdm_organization",
         "mdm_organization_nonprofit",
@@ -205,6 +244,15 @@ NON_SERVING = frozenset(
         "ballot_measure_data_center",
         "data_center_community_action",
         "data_center_community_action_source",
+        # --- classified in #4337 (2026-12-17): no API route reads these yet ---
+        "hospital_ed_time",
+        "hospital",  # #2623: no API route reads it yet
+        "jurisdiction_meeting_source",
+        "jurisdiction_meeting_source_history",
+        "organization_meeting_mention",
+        # groups on one side of the license-plate camera debate (#2235): held until the story is checked against the
+        # neutrality rule in AGENTS.md (#4310). /api/topics reads it, and the live site has never had it.
+        "alpr_local_group",
     }
 )
 
@@ -290,6 +338,7 @@ CIVIC_SERVING = frozenset(
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
         "topic_money_and_talk",
+        "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",
         # decision detail + arguments
         "decision_speakers",
@@ -355,6 +404,8 @@ CIVIC_SERVING = frozenset(
         # Recorded meetings per place and year (#1140, #1194): the story timelines and dumbbell need it to tell a real
         # zero year from a year with no recordings; small (~1 MB, one row per jurisdiction and year)
         "recorded_meeting_year",
+        # Recorded meetings per place and quarter (#1262): quarterly denominator for /api/data-centers/comment-metrics; small
+        "recorded_meeting_quarter",
         # Recorded coverage per county (#1918): the county map's "no recordings from here yet"; tiny, one row per county
         "recorded_meeting_county",
         # Trending terms in meeting speech (#1399): only the served top rows per scope (~2 MB) and their evidence
@@ -423,9 +474,12 @@ LAKEBASE_SERVING = frozenset(
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
+        "public_school",  # a town's Schools tab (#4221)
         "topic_place_meeting",
         "topic_place_ranking",
         "topic_upcoming",
+        "upcoming_meeting",  # a place's Coming up list: every posted meeting (#4571)
+        "local_event",  # the Events tab and /events (#4223)
         "topic_organization_serving",
         "topic_organization_count",
         "topic_legislation_bill",
@@ -442,9 +496,57 @@ LAKEBASE_SERVING = frozenset(
         # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
         "homeless_resource",
         "public_service_link",
+        # ZIP centroids for /api/health-centers/nearby (#2375): one small row per ZCTA, ~33k rows, a few MB.
+        "zip_centroid",
+        # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
+        "zip_jurisdiction_overlap",
+        # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
+        "census_block_group",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
+        # search: the words of every transcript (295k rows, 27 MB), so a typo can be corrected (#4179)
+        "event_document_lexicon",
+        # --- classified in #4337 (2026-12-17): read by the API since the 2026-12-07 copy, sizes measured that day ---
+        # meetings: the body that held each one (/api/meetings fails without it) and which recordings are the same meeting
+        "meeting_body_type",  # ~74 MB
+        "meeting_source_map",  # ~89 MB
+        "openpublica_meeting_vote",  # ~68 MB
+        # topics: every counted meeting, outcomes, comments by place and the Open Publica summary links
+        "topic_meeting",  # ~486 MB
+        "topic_outcome_count",
+        "topic_place_comment",
+        "topic_summary_link",
+        # Our Town Weekly: the editions and their items (#3576)
+        "weekly_edition",  # ~61 MB
+        "weekly_edition_item",  # ~1.1 GB, the largest table served
+        # bills, ballot measures and local laws in one list, local laws with their actions, and areas a local law covers
+        "legislative_item",  # ~607 MB
+        "local_legislation",
+        "local_legislation_action",
+        "place_law_area",
+        "council_district",  # a city's council districts from its own map (#4218), a few hundred KB
+        "legislative_district", "legislative_district_member",  # state and U.S. House districts and their members (#4404), under 2 MB
+        # offices' own contact details (never a private person's), the town photo and special districts
+        "jurisdiction_contact",
+        "place_topic_contact",
+        "place_photo",
+        "place_nickname",  # the approved Wikidata nickname, "Around [nickname]" (#4212)
+        "special_districts",
+        # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
+        "care_location",
+        "facility_care_link",
+        "job_resource",
+        "entertainment_location",
+        "public_safety_station",
+        "fatal_crash",
+        "data_center_site_structure",
+        "data_center_openpublica_comment",
+        # published survey estimates per area, and grants that help patients pay
+        "survey_area_estimate",
+        "survey_zcta_estimate",
+        "survey_measure",
+        "patient_assistance_grant",
     }
 )
 
@@ -518,6 +620,117 @@ def dbt_run_models(path: str) -> set:
     return names
 
 
+# --- Table and column comments kept through the swap (#4205) -------------------
+#
+# dbt holds a description for every model and column (#4185). The swap drops the
+# old table and its comments, so after each swap we write them again from the dbt
+# manifest. A served ``public.<name>`` is a copy of ``gold.<name>``
+# (publish_public_serving), so a public model's docs win and the gold model of the
+# same name is used when no public model has that name.
+
+DEFAULT_MANIFEST = Path(__file__).resolve().parents[5] / "dbt_project" / "target" / "manifest.json"
+
+# relation name -> (table description, {column name: description})
+ModelDocs = dict[str, tuple[str, dict[str, str]]]
+
+
+def load_model_docs(path: Path = DEFAULT_MANIFEST) -> ModelDocs:
+    """Descriptions for the served ``public`` relations, by name, from a dbt ``manifest.json``.
+
+    A ``public`` model's own docs come first; otherwise the ``gold`` model of the same
+    name, which the served copy is made from.
+
+    A missing or unreadable manifest warns and returns ``{}``: comments are a help to
+    readers, never a reason to fail a publish.
+    """
+    try:
+        with open(path) as fh:
+            manifest = json.load(fh)
+    except FileNotFoundError:
+        logger.warning("⚠️  No dbt manifest at {}: table and column comments are not re-applied", path)
+        return {}
+    except (OSError, ValueError) as exc:
+        logger.warning("⚠️  Could not read dbt manifest {} ({}): comments are not re-applied", path, exc)
+        return {}
+    try:
+        return _docs_from_manifest(manifest)
+    except (AttributeError, TypeError, KeyError) as exc:  # a manifest of an unexpected shape
+        logger.warning("⚠️  dbt manifest {} has an unexpected shape ({}): comments are not re-applied", path, exc)
+        return {}
+
+
+def _docs_from_manifest(manifest: dict) -> ModelDocs:
+    by_schema: dict[str, ModelDocs] = {"public": {}, "gold": {}}
+    for node in (manifest.get("nodes") or {}).values():
+        if node.get("resource_type") != "model" or node.get("schema") not in by_schema:
+            continue
+        name = node.get("alias") or node.get("name")
+        if not name:
+            continue
+        columns = {}
+        for key, col in (node.get("columns") or {}).items():
+            desc = (col.get("description") or "").strip()
+            if desc:
+                columns[col.get("name") or key] = desc
+        by_schema[node["schema"]][name] = ((node.get("description") or "").strip(), columns)
+    return {**by_schema["gold"], **by_schema["public"]}
+
+
+def quote_ident(name: str) -> str:
+    """A Postgres identifier in double quotes, inner double quotes doubled."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def comment_statements(
+    name: str, table_description: str, column_descriptions: dict[str, str], existing_columns: list[str]
+) -> list[tuple[str, tuple[str]]]:
+    """``(sql, params)`` pairs that set the comments on ``public.<name>``.
+
+    Names are quoted as identifiers; each description is passed as a parameter, so
+    quotes in it can't break the statement. Columns the table doesn't have, and empty
+    descriptions, are left out.
+    """
+    rel = f"public.{quote_ident(name)}"
+    stmts: list[tuple[str, tuple[str]]] = []
+    if table_description:
+        stmts.append((f"COMMENT ON TABLE {rel} IS %s", (table_description,)))
+    have = set(existing_columns)
+    lower = {c.lower(): c for c in existing_columns}
+    for col, desc in column_descriptions.items():
+        target = col if col in have else lower.get(col.lower())
+        if desc and target:
+            stmts.append((f"COMMENT ON COLUMN {rel}.{quote_ident(target)} IS %s", (desc,)))
+    return stmts
+
+
+def apply_comments(conn, name: str, docs: ModelDocs, existing_columns: list[str]) -> int:
+    """Set ``public.<name>``'s table and column comments from ``docs`` and commit. Returns how many.
+
+    Never raises: a failure is rolled back and logged as a warning, because the swap
+    it follows has already committed and must stand.
+    """
+    entry = docs.get(name)
+    if not entry:
+        return 0
+    stmts = comment_statements(name, entry[0], entry[1], existing_columns)
+    if not stmts:
+        return 0
+    try:
+        with conn.cursor() as cur:
+            for stmt, params in stmts:
+                cur.execute(stmt, params)
+        conn.commit()
+    except Exception as exc:  # noqa: BLE001 — comments must never fail the publish
+        try:
+            conn.rollback()
+        except Exception as rb_exc:  # noqa: BLE001 — a dead connection has nothing to roll back
+            logger.debug("   rollback after a failed comment: {}", rb_exc)
+        logger.warning("⚠️  {} — comments not set: {}", name, exc)
+        return 0
+    logger.debug("   📝 {} — {} comment(s) set", name, len(stmts))
+    return len(stmts)
+
+
 # --- Keys and indexes kept through the swap (#2412) -----------------------------
 #
 # The staging table is created from column types only, and the old table is removed
@@ -570,6 +783,95 @@ def _target_keys(cur, name: str) -> List[str]:
     cur.execute(_INDEXES_SQL, {"t": t})
     index_defs = [r[0] for r in cur.fetchall()]
     return restore_statements(name, constraints, index_defs)
+
+
+# --- The warehouse's keys and indexes on a served copy (#4337) -------------------
+#
+# `_target_keys` keeps what the target already had, so a table published for the first time
+# arrived with no primary key and no index, and every request scanned it. The warehouse table
+# (``gold.<name>``) has both, so after the swap the ones the target lacks are built from it.
+
+_GOLD_PRIMARY_KEY_SQL = """
+    SELECT pg_get_constraintdef(c.oid)
+    FROM pg_constraint c
+    WHERE c.conrelid = to_regclass(%(t)s) AND c.contype = 'p'
+"""
+_GOLD_INDEXES_SQL = """
+    SELECT pg_get_indexdef(i.indexrelid)
+    FROM pg_index i
+    WHERE i.indrelid = to_regclass(%(t)s) AND i.indisvalid AND NOT i.indisprimary
+    ORDER BY 1
+"""
+_INDEX_DEF = re.compile(r"^CREATE (?P<unique>UNIQUE )?INDEX .+? ON (?:ONLY )?\S+ (?P<body>USING .+)$", re.DOTALL)
+
+
+def warehouse_key_statements(
+    name: str,
+    gold_primary_key: str | None,
+    gold_index_defs: list[str],
+    target_has_primary_key: bool,
+    target_index_defs: list[str],
+) -> list[str]:
+    """DDL for the warehouse's primary key and indexes that ``public.<name>`` lacks on the target.
+
+    Two indexes are the same when everything after the table name matches, whatever they are called: dbt names
+    an index by a hash, or after its temporary table. The name given here comes from the definition, so it is the
+    same on every publish.
+    """
+
+    def body(index_def: str) -> str | None:
+        m = _INDEX_DEF.match(index_def)
+        return f"{m['unique'] or ''}{m['body']}" if m else None
+
+    table = f"public.{quote_ident(name)}"
+    stmts = []
+    if gold_primary_key and not target_has_primary_key:
+        stmts.append(f"ALTER TABLE {table} ADD {gold_primary_key}")
+    have = {body(d) for d in target_index_defs}
+    for index_def in gold_index_defs:
+        key = body(index_def)
+        if key is None or key in have:
+            continue
+        have.add(key)
+        unique = "UNIQUE " if key.startswith("UNIQUE ") else ""
+        digest = hashlib.sha256(key.encode()).hexdigest()[:10]
+        index_name = quote_ident(f"{name[:46]}_{digest}_idx")
+        stmts.append(f"CREATE {unique}INDEX IF NOT EXISTS {index_name} ON {table} {key.removeprefix('UNIQUE ')}")
+    return stmts
+
+
+def add_warehouse_keys(local_conn, target_conn, name: str) -> int:
+    """Build ``gold.<name>``'s primary key and indexes on the target's ``public.<name>``. Returns how many were built.
+
+    Each runs in its own transaction. One that can't be built (a column the served copy leaves out, an extension the
+    target doesn't have) is a warning, never a failed publish: the table is already swapped in and right.
+    """
+    gold = {"t": f"gold.{quote_ident(name)}"}
+    with local_conn.cursor() as cur:
+        cur.execute(_GOLD_PRIMARY_KEY_SQL, gold)
+        row = cur.fetchone()
+        cur.execute(_GOLD_INDEXES_SQL, gold)
+        gold_indexes = [r[0] for r in cur.fetchall()]
+    target = {"t": f"public.{quote_ident(name)}"}
+    with target_conn.cursor() as cur:
+        cur.execute(_GOLD_PRIMARY_KEY_SQL, target)
+        has_primary_key = cur.fetchone() is not None
+        cur.execute(_GOLD_INDEXES_SQL, target)
+        target_indexes = [r[0] for r in cur.fetchall()]
+    target_conn.commit()
+    built = 0
+    for ddl in warehouse_key_statements(name, row[0] if row else None, gold_indexes, has_primary_key, target_indexes):
+        try:
+            with target_conn.cursor() as cur:
+                cur.execute(ddl)
+            target_conn.commit()
+            built += 1
+        except psycopg2.Error as exc:
+            if getattr(target_conn, "closed", 0):
+                raise  # the connection is gone: main() says so and stops
+            target_conn.rollback()
+            logger.warning("⚠️  {} — not built: {} ({})", name, ddl, str(exc).strip().splitlines()[0])
+    return built
 
 
 def _same_database(url_a: str, url_b: str) -> bool:
@@ -708,12 +1010,18 @@ def _column_defs(local_conn, name: str) -> List[Tuple[str, str]]:
 
 
 def _copy_one(
-    local_conn, neon_conn, name: str, max_shrink: float = DEFAULT_MAX_SHRINK, allow_shrink: bool = False
+    local_conn,
+    neon_conn,
+    name: str,
+    max_shrink: float = DEFAULT_MAX_SHRINK,
+    allow_shrink: bool = False,
+    docs: ModelDocs | None = None,
 ) -> int:
     """Mirror one local public object into the target as a table. Returns rows.
 
     Raises ShrinkRefused (staging removed, target untouched) when the copy is much smaller
-    than what the target serves now, unless ``allow_shrink``.
+    than what the target serves now, unless ``allow_shrink``. After the swap the table and
+    column comments in ``docs`` are set again (#4205).
     """
     cols = _column_defs(local_conn, name)
     if not cols:
@@ -772,6 +1080,8 @@ def _copy_one(
             logger.debug("   🔑 {} — {} key/index statement(s) re-created", name, len(keys))
     neon_conn.commit()
     buf.close()
+    if docs:
+        apply_comments(neon_conn, name, docs, [c for c, _ in cols])
     for ddl in TARGET_INDEXES.get(name, []):
         with neon_conn.cursor() as cur:
             cur.execute(ddl)
@@ -843,9 +1153,17 @@ TARGET_INDEXES: Dict[str, List[str]] = {
         "USING gin ((to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
         "|| ' ' || coalesce(body_name, ''))))"
     ],
+    # Meeting search matches passages on this expression (meeting_passage_where, #4140).
+    "data_center_meeting_mention": [
+        "CREATE INDEX IF NOT EXISTS dc_meeting_mention_evidence_fts_idx ON public.data_center_meeting_mention "
+        "USING gin (to_tsvector('english', evidence))"
+    ],
 }
 # Bytes those indexes add (measured locally), counted in the size projection.
-TARGET_INDEX_BYTES: Dict[str, int] = {"event_meeting_document": 9 * 1024 * 1024}
+TARGET_INDEX_BYTES: Dict[str, int] = {
+    "event_meeting_document": 9 * 1024 * 1024,
+    "data_center_meeting_mention": 5 * 1024 * 1024,
+}
 
 
 def _local_object_bytes(local_conn, name: str) -> int:
@@ -944,6 +1262,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         help=(
             "API base URL to notify via POST /api/admin/cache-version after a lakebase publish "
             "(default API_BASE_URL; requires API_CACHE_ADMIN_SECRET, #3551)."
+        ),
+    )
+    parser.add_argument(
+        "--no-comments",
+        action="store_true",
+        help=(
+            "Don't re-apply the dbt table and column descriptions as comments after each swap "
+            "(default: read them from dbt_project/target/manifest.json, #4205)."
         ),
     )
     args = parser.parse_args(argv)
@@ -1083,6 +1409,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         neon_conn.close()
         return 4  # distinct exit code: over the size budget
 
+    docs: ModelDocs = {} if args.no_comments else load_model_docs()
+    if docs:
+        logger.info("📝 Re-applying comments from the dbt manifest ({} documented relation(s))", len(docs))
+
     ok, failed, refused = 0, 0, 0
     t_run = time.perf_counter()
     try:
@@ -1090,7 +1420,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             logger.info("▶️  [{}/{}] {} — copying…", i, len(objects), name)
             t0 = time.perf_counter()
             try:
-                rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink)
+                rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink, docs)
+                if args.target not in NEON_TARGETS:  # Neon's size budget has no room for them
+                    built = add_warehouse_keys(local_conn, neon_conn, name)
+                    if built:
+                        logger.info("   🔑 {} — {} warehouse key(s) and index(es) built", name, built)
                 logger.success(
                     "✅ [{}/{}] {} — {:,} rows in {:.1f}s",
                     i, len(objects), name, rows, time.perf_counter() - t0,

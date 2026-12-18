@@ -1182,24 +1182,14 @@ a.stance-dot {
 .stance-story .stance-headline[data-loading] {
   min-height: 2.24em;
 }
+/* #3687: the loading kit's grey, and still: the map beside it carries the one motion. */
 .stance-headline-skel {
   display: block;
   height: 2.24em;
   border-radius: 8px;
   background:
-    linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
-    linear-gradient(#efedea, #efedea) 0 1.26em / 64% 0.84em no-repeat;
-  animation: stance-headline-skel 1.6s ease-in-out infinite;
-}
-@keyframes stance-headline-skel {
-  50% {
-    opacity: 0.55;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .stance-headline-skel {
-    animation: none;
-  }
+    linear-gradient(#d6d3d1, #d6d3d1) 0 0.14em / 92% 0.84em no-repeat,
+    linear-gradient(#d6d3d1, #d6d3d1) 0 1.26em / 64% 0.84em no-repeat;
 }
 .stance-story .stance-head:has(.stance-headline[data-loading]) .stance-lede {
   min-height: 2.9em;
@@ -1212,9 +1202,9 @@ a.stance-dot {
   }
   .stance-headline-skel {
     background:
-      linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
-      linear-gradient(#efedea, #efedea) 0 1.26em / 78% 0.84em no-repeat,
-      linear-gradient(#efedea, #efedea) 0 2.38em / 52% 0.84em no-repeat;
+      linear-gradient(#d6d3d1, #d6d3d1) 0 0.14em / 92% 0.84em no-repeat,
+      linear-gradient(#d6d3d1, #d6d3d1) 0 1.26em / 78% 0.84em no-repeat,
+      linear-gradient(#d6d3d1, #d6d3d1) 0 2.38em / 52% 0.84em no-repeat;
   }
 }
 .stance-game[data-mode='pinned'] .stance-hbars li {
@@ -2026,6 +2016,33 @@ select.stance-blank {
   color: var(--ink-2);
 }
 
+/* #4256: the story's shortcuts, one row above the segments; on a narrow phone it scrolls sideways inside itself. */
+.stance-top:has(.story-shortcuts) { flex-wrap: wrap; }
+.story-shortcuts { flex: 0 0 100%; order: 19; min-width: 0; }
+.story-shortcuts ul { display: flex; gap: 4px 18px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.story-shortcuts ul::-webkit-scrollbar { display: none; }
+.story-shortcuts li { flex: 0 0 auto; }
+.folio .story-shortcuts button {
+  appearance: none; min-height: 44px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; color: #0f766e;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.folio .story-shortcuts button[aria-current] { color: var(--ink, #1c1917); text-decoration-thickness: 3px; }
+.folio .story-shortcuts button:focus-visible { outline: 3px solid #0f766e; outline-offset: -3px; }
+@media (min-width: 768px) {
+  /* A thin row under a mouse, so the map and the text keep their height. */
+  .story-shortcuts { margin: -8px 0 -6px; }
+  .folio .story-shortcuts button { min-height: 28px; }
+}
+@media (max-width: 767px) {
+  /* The whole width of the bar: Share and Close sit higher, beside the title, clear of the row. */
+  .stance-story .story-shortcuts { flex-basis: calc(100% + 100px); margin-right: -100px; }
+  .story-shortcuts ul { gap: 4px 12px; }
+  .folio .story-shortcuts button { font-size: 13.5px; }
+  .folio .stance-top:has(.story-shortcuts) .story-close,
+  .folio .stance-top:has(.story-shortcuts) .story-share { top: calc(50% - 22px); }
+}
+
 /* --- The hub card: care-first hook + subtle Start pulse (#950 / #954 / #962) ----------------------------------------- */
 .stories-actions {
   align-items: center;
@@ -2479,8 +2496,9 @@ html.stance-snap {
     grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
     gap: 36px;
   }
+  /* #4568: the fixed Next sits in the bottom padding, as on a pinned screen (#1678), so it never covers the screen's last lines. */
   .stance-story[data-fade] .stance-act {
-    padding: 16px 48px 0 28px;
+    padding: 16px 48px calc(88px + env(safe-area-inset-bottom)) 28px;
   }
 }
 .stance-story[data-fade] .stance-word {
@@ -3854,6 +3872,11 @@ html.stance-snap .stance-intro {
   .stance-story .stance-map-fit {
     --map-chrome: 330px;
   }
+  /* #3687: the phone's one-column story aligns its items to the start, so a map still loading shrank to its line of text. */
+  .stance-story .stance-grid > .stance-right,
+  .stance-story .stance-head:has(.stance-headline[data-loading]) {
+    align-self: stretch;
+  }
 }
 @media (max-width: 767px) {
   /* Phones: the site header, the story bar and the bottom bar leave less room; the title and picker row get compact. */
@@ -4128,6 +4151,27 @@ html.stance-snap .stance-intro {
   .stance-panel--glance .stance-right p:not(.stance-nodata) {
     display: none;
   }
+  /* The rules map (#4050) has no fuller version to wait for, so its count, key and notes show here. The map takes the room
+     they leave, and the column scrolls when they need more. */
+  .stance-story .stance-panel--glance .stance-right:has(.stance-map--rules) {
+    overflow-y: auto;
+  }
+  .stance-panel--glance .stance-right .stance-map--rules p:not([hidden]) {
+    display: block;
+  }
+  .stance-panel--glance .stance-map--rules > .chart-frame {
+    display: flex;
+    flex-direction: column;
+    min-height: 100cqh;
+  }
+  .stance-panel--glance .stance-map--rules [data-rules-map] {
+    flex: 1 0 300px;
+    height: auto !important;
+  }
+  .stance-panel--glance .stance-map--rules [data-rule-everywhere],
+  .stance-panel--glance .stance-map--rules .chart-frame-source {
+    order: 1;
+  }
   .stance-panel--glance .stance-right svg {
     max-width: 100%;
     max-height: 100cqh;
@@ -4163,13 +4207,6 @@ html.stance-snap .stance-intro {
   right: calc(10px + env(safe-area-inset-right));
   min-width: 44px;
   min-height: 44px;
-}
-
-/* #1564: while the story learns which level it speaks for (a town may step up to its state), one quiet map placeholder. */
-.stance-story-loading {
-  max-width: 960px;
-  margin: 96px auto 0;
-  padding: 0 24px;
 }
 
 /* #1675: "Who spoke up" lists the public and officials as two labelled groups. */
@@ -4375,13 +4412,12 @@ svg[data-hero-zoom] { animation: none !important; }
 .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 0 1 20rem; width: 20rem; max-width: calc(100% - 4.75rem - 8px); min-width: 0; }
 .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: wrap; row-gap: 6px; }
 .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 8px; }
-/* #2497: on a phone the neutral checkbox sits on the Compare row, so the select shrinks to fit and "(no side)" is dropped. */
+/* #2497: on a phone the neutral checkbox sits on the Compare row, so the select shrinks to fit. */
 @media (max-width: 480px) {
   .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: nowrap; }
   .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 1 1 0; width: auto; max-width: none; }
   .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 0; flex: 0 0 auto; white-space: nowrap; }
   .home-story-map .topic-compare-menu > label:last-child { flex-basis: auto; }
-  .home-story-map .compare-neutral-aside { display: none; }
   /* #2497: tighter phone rows (re-layout only). */
   .home-story-map .topic-reading-controls { gap: 2px; }
   .home-story-map .topic-reading-controls .folio-select { padding-top: 3px; padding-bottom: 3px; }

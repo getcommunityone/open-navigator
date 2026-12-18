@@ -19,7 +19,9 @@
       feedam : Feed America's open HSDS food directory, CC BY 4.0 (stg_hsds__service_location, #2309):
              food pantries, food banks, soup kitchens, fridges, emergency food, delivered meals,
              and SNAP/WIC/state benefit offices (tag benefits_help). School and summer meal
-             sites and FQHCs are left out.
+             sites and FQHCs are left out. Its catch-all 'food-pantries' category also holds hospices, dialysis
+             centers, apartment blocks and supermarkets, so a listing in that category alone is kept only with a page
+             of its own or a name that says food (macro name_says_food, #4281). Bronze keeps every listing.
       ws   : WomenShelters.org listings (stg_womenshelters__listing, #2288): no street, no coordinates;
              placed by city name. Every row counts as a shelter that serves women.
       gov  : government open-data shelter layers, a city, county or state agency's own ArcGIS layer
@@ -40,7 +42,9 @@
 
     Placement: point-in-polygon on Census 1:500k boundaries (as alpr_camera). A row without
     coordinates is placed in the city of its name in its state when exactly one city has that
-    name (placed_by = 'city_name'). jurisdiction_id is
+    name (placed_by = 'city_name'). A Feed America point shared with another street number is the middle of the ZIP code
+    (#4281): it places the row in its city and county (placed_by = 'zip_center') but is never served as its coordinates, so
+    nothing gives a distance to it. A Census-geocoded point for the address is used in its place. jurisdiction_id is
     the city when the point is in one, else the county; null when the source gave no coordinates.
 
     Domestic violence shelters keep their location confidential for residents' safety. For a
@@ -126,7 +130,9 @@ feedam as (
         end                                                as resource_type,
         array_to_string(taxonomy_term_ids, ' ')            as source_category,
         description,
-        address, city, state_code, zip, phone, website_url, latitude, longitude,
+        address, city, state_code, zip, phone, website_url,
+        case when not is_shared_point then latitude end    as latitude,
+        case when not is_shared_point then longitude end   as longitude,
         false as flag_men, false as flag_women, false as flag_family, false as flag_youth,
         false as flag_veterans, false as flag_domestic_violence, false as flag_transitional,
         false as flag_emergency, false as flag_day_shelter,
@@ -152,6 +158,14 @@ feedam as (
       and taxonomy_term_ids && array['food-pantries', 'mobile-food-pantries', 'food-banks', 'soup-kitchens',
           'community-fridges', 'emergency-food', 'home-delivered-meals', 'snap-enrollment',
           'snap-application-assistance', 'state-assistance-offices', 'wic-offices']
+      -- The catch-all category on its own is no evidence of food (#4281).
+      and (
+          website_url is not null
+          or taxonomy_term_ids && array['mobile-food-pantries', 'food-banks', 'soup-kitchens', 'community-fridges',
+              'emergency-food', 'home-delivered-meals', 'snap-enrollment', 'snap-application-assistance',
+              'state-assistance-offices', 'wic-offices']
+          or {{ name_says_food('name') }}
+      )
 ),
 
 gov as (
@@ -265,16 +279,26 @@ faith as (
     ) }}
 ),
 
+worship as (
+    {{ place_of_worship_flag('unioned') }}
+),
+
 tagged as (
     select
         u.*,
         coalesce(u.name, '') || ' ' || coalesce(u.description, '') as txt,
         -- #2678: a Census-geocoded point for a street address the source gave without coordinates.
         g.latitude  as geo_latitude,
-        g.longitude as geo_longitude
+        g.longitude as geo_longitude,
+        -- #4281: the middle of the ZIP code, for placing the row in its city and county only.
+        area.latitude  as area_latitude,
+        area.longitude as area_longitude
     from unioned as u
     left join {{ source('bronze', 'bronze_homeless_resource_geocode') }} as g
         on g.resource_id = u.resource_id and g.match_status = 'match'
+    left join {{ ref('stg_hsds__service_location') }} as area
+        on u.source = 'feedam' and area.source = 'feedam' and area.is_shared_point
+       and area.service_id = u.source_record_id
 ),
 
 tags as (
@@ -304,7 +328,9 @@ pt as materialized (
         case when tg.latitude is not null and tg.longitude is not null
             then ST_SetSRID(ST_MakePoint(tg.longitude, tg.latitude), 4326)
              when tg.geo_latitude is not null and tg.geo_longitude is not null and not tg.location_withheld
-            then ST_SetSRID(ST_MakePoint(tg.geo_longitude, tg.geo_latitude), 4326) end as geom_pt
+            then ST_SetSRID(ST_MakePoint(tg.geo_longitude, tg.geo_latitude), 4326)
+             when tg.area_latitude is not null and tg.area_longitude is not null
+            then ST_SetSRID(ST_MakePoint(tg.area_longitude, tg.area_latitude), 4326) end as geom_pt
     from tags as tg
 ),
 
@@ -370,6 +396,8 @@ select
     fb.is_faith_based::boolean                                 as is_faith_based,
     fb.faith_affiliation::text                                 as faith_affiliation,
     fb.faith_basis::text                                       as faith_basis,
+    -- #4319: a health center site (HRSA) is run by the health center, whatever building or street it is named for.
+    case when p.source <> 'hrsa' then pw.is_place_of_worship end::boolean as is_place_of_worship,
     array_remove(array[
         case when p.is_shelter then 'shelter' end,
         case when p.is_food_pantry then 'food_pantry' end,
@@ -395,7 +423,9 @@ select
     coalesce(pl.name, cn.name)::text                           as place_name,
     coalesce(pj.jurisdiction_id, cn.jurisdiction_id)::text     as place_jurisdiction_id,
     coalesce(pj.jurisdiction_id, cj.jurisdiction_id, cn.jurisdiction_id)::text as jurisdiction_id,
-    case when p.geom_pt is not null then 'point'
+    case when p.geom_pt is not null and p.latitude is null and p.area_latitude is not null
+              and (p.geo_latitude is null or p.location_withheld) then 'zip_center'
+         when p.geom_pt is not null then 'point'
          when cn.jurisdiction_id is not null then 'city_name' end::text as placed_by,
     p.source_url::text                                         as source_url,
     p.attribution::text                                        as attribution,
@@ -403,6 +433,7 @@ select
     p.last_seen_at::timestamptz                                as last_seen_at
 from pt as p
 left join faith as fb on fb.resource_id = p.resource_id
+left join worship as pw on pw.resource_id = p.resource_id
 left join in_county as co on co.resource_id = p.resource_id
 left join county_j as cj on cj.geoid = co.geoid
 left join in_place as pl on pl.resource_id = p.resource_id

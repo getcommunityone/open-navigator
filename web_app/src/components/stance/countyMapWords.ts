@@ -35,8 +35,6 @@ export const RING_LABEL = 'Circle: a city or town with meetings (bigger = more m
 export const STATE_GRID_CAPTION_SPEAKERS = "squares fill each state's shape; colour bands show the share of speakers on each side"
 export const STATE_GRID_CAPTION_MEETINGS = "squares fill each state's shape; colour bands show the share of meetings leaning each way"
 
-export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
-
 /** #1693: the county map can't yet tell a county we record from one we don't, so its empty color says so, not "calm". */
 export const COVERAGE_NOTE =
   'A county with no color may be one where this never came up, or one we have no recordings from. We can’t yet tell them apart by county.'
@@ -45,7 +43,7 @@ export const COMMENT_NOTE =
   'How to read the colors: each public comment is sorted by its words, such as “support” or “oppose”. A comment can be about a project, a limit on data centers or another proposal, so a color shows the comment’s tone, not a count of who is for or against data centers.'
 /** Added where software's reading of a meeting colors or outlines a county. */
 export const READING_NOTE =
-  'Software also read each meeting’s transcript. The map shows two of its findings only: the public was mostly against, or officials sided against the public.'
+  'Software also read each meeting’s transcript. The map shows two of its findings only: the public was mostly against, or officials were for it and most public speakers against.'
 
 /**
  * A place's public comments in one sentence, naming only what was found, so no 0 is stated: "5 public comments: 2 with

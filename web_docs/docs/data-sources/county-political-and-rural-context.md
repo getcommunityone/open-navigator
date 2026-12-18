@@ -15,6 +15,15 @@ published; the split itself is built in dbt.
   ([doi:10.7910/DVN/VOQCHQ](https://doi.org/10.7910/DVN/VOQCHQ)). One CSV with one row per county, candidate and vote
   mode: `year, state, state_po, county_name, county_fips, office, candidate, party, candidatevotes, totalvotes,
   version, mode`.
+- **License:** [CC0 1.0 Universal Public Domain Dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+  Harvard Dataverse's Community Norms ask for credit by citation, so we use the citation on the dataset page (version 20,
+  checked 2026-12-16):
+
+  > MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024",
+  > https://doi.org/10.7910/DVN/VOQCHQ, Harvard Dataverse, V20, UNF:6:xvsJJxrfXMIvzAuDYlfvVw== [fileUNF]
+
+  `county_political_context.election_citation` carries it, and any page, chart or API response that shows the vote
+  columns shows it. When a newer version of the file is loaded, update the citation in the model and here.
 - **Loader:** `python -m ingestion.elections.county_president [--years 2024] [--csv <file>] [--dry-run]` reads the
   copy a person downloaded to `data/cache/elections/countypres_2000-2024.csv`.
 - **Bronze:** `bronze.bronze_mit_county_president`, one row per source row of the chosen years, with `source_url` and
@@ -38,10 +47,31 @@ published; the split itself is built in dbt.
 
 Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
 
+## Staging and the county mart (built, waiting for the owner's dbt rebuild)
+
+- `stg_mit__county_president`: one row per year, county FIPS, candidate and party. `year` is an integer. Where a county
+  and candidate have a `TOTAL` row it is used; otherwise the vote modes are summed. Rows without a 5-digit county FIPS
+  are dropped, and so are summary rows with no party (`TOTAL VOTES CAST`, `UNDERVOTES`), which would count votes twice.
+  `party_group` is `DEMOCRAT`, `REPUBLICAN` or `OTHER`. Three kinds of codes are put right (checked in version 20):
+  - **Alaska** reports by state house district, and three district codes are also borough codes (02020 is District 20 and
+    Anchorage). Every district row is dropped, so Alaska has no county results.
+  - **Kansas City, Missouri** is reported apart from the rest of Jackson County, so its votes are added to Jackson County.
+  - **Oglala Lakota County, South Dakota** gets its current code, 46102 (the file has 46113).
+- `stg_usda__rucc`: one row per county FIPS, `rucc_2023` as an integer, and `rural_urban`: `urban` for codes 1 to 3
+  (metro) and `rural` for 4 to 9 (nonmetro).
+- `county_political_context`: one row per county FIPS that matches a county in `jurisdictions`. Its primary key is
+  `county_fips`, and `jurisdiction_id` is a unique foreign key to `jurisdictions`.
+  - Columns: `state_code`, `state`, `total_votes_2024`, `dem_share`, `rep_share` (0 to 1, of all presidential votes
+    in the county), `margin_pts` and `rucc_2023`, `rural_urban`, with both source URLs and `election_citation`.
+  - `margin_pts` is (`rep_share` − `dem_share`) × 100, so a positive number is a Republican lead. "Heavily" red or blue
+    is 15 points or more either way (epic #1232).
+  - A county with a result but no code, or a code but no result, keeps the missing columns null.
+- Data center comments reach the mart through their jurisdiction's county: a county comment by its own
+  `jurisdiction_id`, and a city or town comment through `jurisdiction_county_crosswalk.county_fips`.
+
 ## Still to build
 
-- Download both files and run the loaders on the warehouse machine.
-- Staging: years and codes as integers; vote modes summed.
-- The `county_political_context` mart, one row per county FIPS (PK `county_fips`): `state_code`, `state`, `dem_share`,
-  `rep_share`, `margin_pts`, `rucc_2023`, `rural_urban` (RUCC 1 to 3 metro, 4 to 9 nonmetro), with the FK from data
-  center comments through the jurisdiction's county.
+- Connecticut's results are by its eight old counties, and `jurisdictions` holds its nine planning regions, so
+  Connecticut has no results here until the two are matched.
+- Carry `county_fips` onto data center comments (or a bridge) and declare the foreign key, then count the red vs blue
+  and rural vs urban splits.

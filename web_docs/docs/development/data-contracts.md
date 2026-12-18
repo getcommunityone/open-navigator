@@ -52,6 +52,7 @@ them from Neon sync in the meantime.
 | `meeting_document` | not a dbt model: a Python loader (`packages/llm/src/llm/gemini/meeting_document_enrichment.py`) writes it |
 | `civic_jurisdiction` | no dbt model in `dbt_project/models` (loaded via hosting/neon migrate) |
 | `grants_workforce_keyword` | a dbt seed (one row per keyword, primary key `keyword`), not a model; the `/api/funding/grants` workforce match reads it (#2835) |
+| `event_document_lexicon` | no enforced contract on the model yet; one row per word in our transcripts (primary key `word`), read by search to correct a misspelled query (#4179) |
 
 ### Foreign keys left out
 
@@ -77,12 +78,16 @@ one is left out but isn't listed here.
 | `meeting_passage_speaker.meeting_speaker_intro_id` | `meeting_speaker_intro.meeting_speaker_intro_id` | never on purpose: `meeting_speaker_intro` keeps every introduction, including suppressed ones, and stays in gold; the served row already carries the display form (#1231) |
 | `topic_upcoming.platform_meeting_id` | `platform_meeting.platform_meeting_id` | `platform_meeting` (unserved) is published with a contract (#1302) |
 | `topic_upcoming.data_center_hearing_id` | `data_center_hearing.data_center_hearing_id` | never on purpose: as above, only verified hearings reach `topic_upcoming` and `data_center_hearing` stays in gold (#1302) |
+| `upcoming_meeting.platform_meeting_id` | `platform_meeting.platform_meeting_id` | `platform_meeting` (unserved) is published with a contract (#4571) |
 | `meeting_body.platform_meeting_id` | `platform_meeting.platform_meeting_id` | `platform_meeting` (unserved) is published with a contract (#1445) |
 | `body_membership.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445) |
+| `legislative_district_member.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445); the member table names each seat holder (#4404) |
 | `news_story.news_item_id` | `news_item.news_item_id` | `news_item` (gold only until its own serving step) is published with a contract (#1834) |
 | `news_story.topic_slug` | `curated_topics.query_id` | never on purpose: `curated_topics` is a seed, kept in gold (#1834) |
 | `news_story.paste_story_id` | `stg_news_paste_story.paste_story_id` | never on purpose: `stg_news_paste_story` is a staging view of pasted Google News stories, which Postgres can't reference; checked by a dbt relationships test instead (#3199) |
+| `organization_meeting_mention.event_person_id` | `event_person.event_person_id` | never as a constraint: `event_person` is partitioned and keyed with `extracted_at`, so Postgres can't reference `event_person_id` alone; checked by a dbt relationships test instead (#1063) |
 | `meeting_headline.video_id` | `event_youtube_with_jurisdiction.video_id` | `event_youtube_with_jurisdiction` is a view, which Postgres can't reference; checked by a dbt relationships test instead (#1846) |
+| `entertainment_location.venue_id` | `public_venue.venue_id` | `public_venue` is built in gold but not published to `public`; enforced in gold and checked by a dbt relationships test (#4135) |
 | `meeting_openpublica.government_id` | `openpublica_jurisdiction_crosswalk.government_id` | never on purpose: the crosswalk is matching machinery and stays in gold; the served row already carries `jurisdiction_id` (#2190) |
 
 ## What a contract holds
@@ -178,7 +183,7 @@ to a catalog.
 
 ## Later: Ontos and DQX
 
-Both are Databricks Labs projects, which Databricks provides for exploration without formal support. Open Navigator
+Both are Databricks Labs projects, which Databricks provides for exploration without formal support. CommunityOne Navigator
 runs on Postgres, so neither is in use, and nothing here depends on them.
 
 - **[Ontos](https://github.com/databrickslabs/ontos)** ("a business catalog for Unity Catalog") reads ODCS v3.1.0 and

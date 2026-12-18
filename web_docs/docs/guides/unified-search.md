@@ -20,16 +20,14 @@ LinkedIn-style search across contacts, meetings, organizations, and causes.
 The search works like LinkedIn:
 1. **Type in the search box** - Get instant suggestions
 2. **See all results** - Grouped by People, Meetings, Organizations, Causes
-3. **Filter by type** - Click badges to show only specific content
-4. **Filter by location** - Narrow results to specific states
+3. **Pick a kind of result** - They are listed under plain headings, such as Meetings and decisions, or Laws
+4. **Filter** - Every filter in use is a chip you can take off, and the page's address holds them all. How it works:
+   [Search keeps its filters](./site-navigation.md#search-keeps-its-filters)
 
 ## Using the Search
 
 ### From the Header
-Every page (except home) has a search bar in the header:
-- Type your query
-- Press Enter
-- Get comprehensive results
+**Search** in the header, and in the bar at the bottom of a phone screen, opens `/search` in the place the header names.
 
 ### Direct Access
 Visit `/search` to access the full search experience.
@@ -69,7 +67,13 @@ GET /api/search?q=dental&types=meetings,organizations&state=AL
 
 **Parameters:**
 - `q` (optional): Search query; omit to browse by filters
-- `types` (optional): Comma-separated types: `leaders`, `meetings`, `documents` (meeting videos), `meeting_documents`, `decisions`, `bills`, `topics`, `questions`, `causes`, `organizations`, `jurisdictions` (places), `grants`, `grant_opportunities`, `news`
+- `types` (optional): Comma-separated types: `leaders`, `meetings`, `documents` (meeting videos), `meeting_documents`, `decisions`, `bills`, `topics`, `questions`, `causes`, `organizations`, `jurisdictions` (places), `grants`, `grant_opportunities`, `news`, `newsletters`
+- `date_from` / `date_to` (optional, `YYYY-MM-DD`, both included, #4268): keep records dated in the range, in the rows and in
+  `type_totals`. The types with a date are `meetings`, `decisions`, `documents`, `meeting_documents`, `bills`, `news` and `newsletters` (by week); the
+  others are dropped while a range is set, and a record with no date never matches. A decision, or a bill named at a
+  meeting, takes its meeting's date; a state bill takes its latest action's. An end before its start is a 422. With words
+  to match, the range is kept off the date index on purpose (`text_day` in `search_postgres.py`): using it made "zoning" in
+  Texas take 58 seconds in place of about 2.
 - `state` (optional): 2-letter state code; `city` / `county_fips` / `jurisdiction_id` narrow further
 - `ntee_code` (optional): Filter organizations by NTEE code prefix
 - `org_type` (optional): Comma-separated organization sub-types, OR'd together; applies to `organizations` (see below). An unknown value returns 400.
@@ -77,9 +81,15 @@ GET /api/search?q=dental&types=meetings,organizations&state=AL
 - `counts_only` (optional, default false, #1225): skip every row search and its snippets, and return `type_totals` holding only the types a count query counted (`results` stays empty). A type with no count query in that call (`jurisdictions`, or `leaders`, `persons` and `grants` with no query or place) is left out, so its picker row shows no badge rather than a total from a capped row fetch. A count that times out (`SUBSEARCH_TIMEOUT_S`) is left out too. The home **Search in** picker uses it for both its counts calls.
 - `limit` (optional): Max results per type (default: 20)
 
+**Changed 17 Dec 2026 (#4162):** the response has a new field, `timed_out_types` (a list of type keys, empty when none). It names each requested type whose list query timed out (`SUBSEARCH_TIMEOUT_S`, default 10 s), so its rows are missing rather than none; a list that failed for another reason is not named. A timed-out count is still left out of `type_totals` (unavailable, never 0). The search page keeps the tab of a type it asked for whose count didn't come back, shows "—" in place of its number, and, when that tab's list timed out, says "This search took too long" with a **Try again** button instead of "No results found". A count of 0 still hides the tab.
+
+**Changed 16 Dec 2026 (#4141):** a misspelled query is corrected for every type, not only transcripts. When `q` matches nothing as typed in any requested type (first page only, and no leg failed or timed out), the search maps each word to its nearest real spelling in `public.event_document_lexicon` (the same trigram lookup the transcripts leg already used) and runs once more under that spelling. If the corrected search finds anything, the response is that search, with `query` and top-level `corrected_query` set to the spelling searched and `corrected_from` to the words typed; otherwise both are `null` and the answer is the typed query's. A query with any match as typed is never changed, and a corrected query is never corrected again. The correction fields are written on a copy of the cached answer, so a later search for the corrected spelling is not marked as corrected (#4184). `counts_only` calls do the same, so the **Search in** picker's counts use the spelling the results use. The search page says "Showing results for “walt maddox”. Nothing matched “walt madddox”." under the results heading. Transcripts found only under the transcripts leg's own correction don't count as matches for the typed words.
+
 **Changed 13 Dec 2026 (#3271):** a meeting is listed once, not once per copy. `public.meeting_source_map` gives every copy of a meeting (a YouTube video, a platform's captions, an Open Publica meeting `openpublica:<id>`) one `meeting_key` (#3218). `meetings` keeps one result per key, the main copy (YouTube or platform) first, so an Open Publica copy shows only when its main copy doesn't match; an Open Publica copy of an analysed meeting is left out, and `type_totals.meetings` counts keys. `documents` leaves out an Open Publica copy whose main copy has a transcript (that transcript is listed), and `type_totals.documents` counts the same rows. Only Open Publica rows look up the map (one primary-key probe each). If `meeting_source_map` is not published, search lists and counts every copy as before rather than failing. There is no new response field.
 
 **Changed 5 Dec 2026 (#1941):** `news` is a result type. It reads only `public.news_story` (local-government headlines that already passed the name gate, #1838) and the same serving-time name gate as `/api/news` runs again, so a headline naming a private person is never returned. The title is full-text matched (`plainto_tsquery`), and `description` is the headline with the matched words in `<mark>…</mark>` (`ts_headline`), which the card renders with `highlightSnippet`. A result carries `url` (the publisher's link, opens in a new tab), `metadata.source` (publisher), `metadata.date`, `metadata.state_code` and `metadata.jurisdiction`. `state` filters on `state_code`; `city` matches the place name through `jurisdiction_id`; `county_fips` is not applied (news is held at state and place grain). `type_totals.news` counts the same gated rows the list returns. With no `q` the list is newest first and carries the plain headline. Podcasts are not searchable yet (a follow-up once episodes are served in `public`, #1830).
+
+**Changed 17 Dec 2026 (#4415):** `newsletters` is a result type: past Our Town Weekly editions. One result per place and week whose own lines (`public.weekly_edition_item`, title and summary) match `q`, best match first, then newest. A line counts only in the edition of the place it comes from, so a city's line isn't found again in its county's roll-up. `description` is the best line with the words in `<mark>…</mark>`, `subtitle` says how many lines matched, and `url` is the edition's own page, `/this-week/<jurisdiction_id>/<week_start>`. `state` and `city` scope through `jurisdictions`; `date_from` and `date_to` keep `week_start`. With no `q` the list is the newest editions that had a meeting. `type_totals.newsletters` counts every edition in scope, with no cap, and a later page asks for enough editions to fill it. The match uses the GIN index on `to_tsvector('english', coalesce(title, '') || ' ' || coalesce(summary, ''))` (0.3 s for a state, 0.5 s nationwide on 2.67 million lines; 6.4 s without it); the query and the index must keep that expression the same, and a test checks it.
 
 
 ### Organization sub-types (`org_type`)
@@ -308,7 +318,6 @@ Potential improvements:
 - Full-text search with Elasticsearch
 - Fuzzy matching for typos
 - Geographic proximity scoring
-- Date range filters for meetings
 - Revenue/budget filters for orgs
 - Search history/recent searches
 - Save searches

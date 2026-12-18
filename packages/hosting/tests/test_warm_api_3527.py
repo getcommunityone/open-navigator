@@ -2,7 +2,16 @@
 
 import urllib.error
 
+import pytest
 from hosting import warm_api
+
+
+@pytest.fixture(autouse=True)
+def _own_stamp_file(tmp_path, monkeypatch):
+    """#4183: `main()` against localhost writes the API's stamp file; keep it in tmp_path, never the real one, and
+    never post to a real API."""
+    monkeypatch.setenv("API_DATA_VERSION_FILE", str(tmp_path / "data_version.txt"))
+    monkeypatch.delenv("API_CACHE_ADMIN_SECRET", raising=False)
 
 
 def test_paths_cover_every_tier1_topic_by_slug_and_id():

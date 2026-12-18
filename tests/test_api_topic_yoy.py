@@ -206,6 +206,11 @@ _DB = {
 
 @pytest.mark.parametrize("state", [None, "GA"])
 def test_live_numbers_match_marts(monkeypatch, state: str | None) -> None:
+    """#2926: each topic's year counts equal its own ``topic_meeting_year`` rows.
+
+    Distinct videos in ``topic_transcript_link`` or ``data_center_meeting_mention`` are a different count.
+    A curated topic and a CivicSearch theme can share a slug, so the check is per ``topic_id``.
+    """
     yb = date.today().year
     ya = yb - 1
 
@@ -222,48 +227,52 @@ def test_live_numbers_match_marts(monkeypatch, state: str | None) -> None:
                         "SELECT coalesce(sum(recorded_meetings) FILTER (WHERE meeting_year = $1), 0)::int AS a,"
                         " coalesce(sum(recorded_meetings) FILTER (WHERE meeting_year = $2), 0)::int AS b"
                         " FROM recorded_meeting_year WHERE ($3::text IS NULL OR state_code = $3)", ya, yb, state)
-                    guns = await c.fetchrow(
-                        "SELECT count(DISTINCT video_id) FILTER (WHERE extract(year FROM event_date)::int = $1)::int AS a,"
-                        " count(DISTINCT video_id) FILTER (WHERE extract(year FROM event_date)::int = $2)::int AS b"
-                        " FROM topic_transcript_link l JOIN civicsearch_topic c ON c.topic_id = l.topic_id"
-                        " WHERE c.query_id = 'guns' AND l.event_date <= current_date"
-                        " AND ($3::text IS NULL OR l.state_code = $3)", ya, yb, state)
-                    dc = await c.fetchrow(
-                        "SELECT count(DISTINCT video_id) FILTER (WHERE extract(year FROM meeting_date)::int = $1)::int AS a,"
-                        " count(DISTINCT video_id) FILTER (WHERE extract(year FROM meeting_date)::int = $2)::int AS b"
-                        " FROM data_center_meeting_mention WHERE meeting_date <= current_date"
-                        " AND ($3::text IS NULL OR state_code = $3)", ya, yb, state)
-                    housing = await c.fetchrow(
-                        "SELECT coalesce(sum(meetings) FILTER (WHERE meeting_year = $1), 0)::int AS a,"
-                        " coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS b"
-                        " FROM topic_meeting_year m JOIN civicsearch_topic c ON c.topic_id = m.topic_id"
-                        " WHERE c.query_id = 'affordable-housing'"
-                        " AND ($3::text IS NULL OR m.state_code = $3)", ya, yb, state)
                 except asyncpg.exceptions.UndefinedTableError:
                     return None
 
-            async def get_pool():
-                return pool
+                async def mart_for(topic_id: int):
+                    return await c.fetchrow(
+                        "SELECT coalesce(sum(meetings) FILTER (WHERE meeting_year = $1), 0)::int AS a,"
+                        " coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS b"
+                        " FROM topic_meeting_year m"
+                        " WHERE m.topic_id = $4"
+                        " AND ($3::text IS NULL OR m.state_code = $3)",
+                        ya, yb, state, topic_id,
+                    )
 
-            r = _get_async(monkeypatch, get_pool, {"state": state} if state else None)
-            return rec, guns, dc, housing, await r
+                async def get_pool():
+                    return pool
+
+                body = await _get_async(monkeypatch, get_pool, {"state": state} if state else None)
+                assert body["recorded_a"] == rec["a"] and body["recorded_b"] == rec["b"]
+
+                def rows(slug: str, source: str | None = None) -> list[dict]:
+                    return [
+                        t for t in body["topics"]
+                        if t["slug"] == slug and (source is None or t["source"] == source)
+                    ]
+
+                guns_rows = rows("guns")
+                dc_rows = rows("data-centers")
+                housing_rows = rows("affordable-housing")
+                # Theme 83 merged into the curated topic (#1851) and is not a row of its own.
+                assert len(guns_rows) == 1 and len(dc_rows) == 1 and len(housing_rows) == 1
+                guns = guns_rows[0]
+                housing = housing_rows[0]
+                assert guns["source"] == "curated" and guns["has_story"] is True
+                assert dc_rows[0]["has_story"] is True
+                assert housing["source"] == "curated" and int(housing["topic_id"]) != 83
+                for topic in guns_rows + dc_rows + housing_rows:
+                    mart = await mart_for(int(topic["topic_id"]))
+                    assert (topic["meetings_a"], topic["meetings_b"]) == (mart["a"], mart["b"]), topic["slug"]
+                if rec["b"]:
+                    assert guns["share_b"] == pytest.approx(guns["meetings_b"] / rec["b"], abs=1e-6)
+                return "ok"
         finally:
             await pool.close()
 
-    out = asyncio.run(run())
-    if out is None:
+    if asyncio.run(run()) is None:
         pytest.skip("local warehouse not reachable")
-    rec, guns, dc, housing, body = out
-    assert body["recorded_a"] == rec["a"] and body["recorded_b"] == rec["b"]
-    by = {t["slug"]: t for t in body["topics"]}
-    assert (by["guns"]["meetings_a"], by["guns"]["meetings_b"]) == (guns["a"], guns["b"])
-    assert by["guns"]["source"] == "curated" and by["guns"]["has_story"] is True
-    assert (by["data-centers"]["meetings_a"], by["data-centers"]["meetings_b"]) == (dc["a"], dc["b"])
-    assert by["data-centers"]["has_story"] is True
-    assert (by["affordable-housing"]["meetings_a"], by["affordable-housing"]["meetings_b"]) == (housing["a"], housing["b"])
-    assert by["affordable-housing"]["source"] == "civicsearch" and by["affordable-housing"]["has_story"] is False
-    if rec["b"]:
-        assert by["guns"]["share_b"] == pytest.approx(guns["b"] / rec["b"], abs=1e-6)
 
 
 async def _get_async(monkeypatch, pool_factory, params):
@@ -336,3 +345,69 @@ def test_merged_and_retired_themes_never_appear(monkeypatch) -> None:
     r = _get(monkeypatch, pool)
     assert r.status_code == 200
     assert [t["slug"] for t in r.json()["topics"]] == ["parks-funding"]
+
+
+# --- mentions per meeting (#2559): the share's minimums, "not comparable" otherwise ------------------------------------
+
+
+def _with_mentions(row: dict, ta: int | None, ca: int, tb: int | None, cb: int) -> dict:
+    return {**row, "mentions_total_a": ta, "counted_a": ca, "mentions_total_b": tb, "counted_b": cb}
+
+
+def test_mentions_per_meeting_is_total_over_counted_meetings() -> None:
+    row = _with_mentions(_row(100002, "guns", 40, 60, 1000, 1200), 100, 40, 270, 60)
+    t = ty.shape([row], build_scope(None, None), 2025, 2026).topics[0]
+    assert t.comparable is True
+    assert t.mentions_per_meeting_a == 2.5 and t.mentions_per_meeting_b == 4.5
+
+
+def test_mentions_per_meeting_is_null_where_the_share_is_not_comparable() -> None:
+    # 12 recorded meetings: under the 20 minimum, so neither the share nor the average is shown.
+    row = _with_mentions(_row(100005, "guns", 6, 7, 12, 15), 30, 6, 40, 7)
+    t = ty.shape([row], build_scope(None, None), 2025, 2026).topics[0]
+    assert t.comparable is False
+    assert t.mentions_per_meeting_a is None and t.mentions_per_meeting_b is None
+
+
+def test_mentions_per_meeting_needs_three_counted_meetings_and_never_reads_a_backlog_as_zero() -> None:
+    row = _with_mentions(_row(100002, "guns", 40, 60, 1000, 1200), 5, 2, None, 0)
+    t = ty.shape([row], build_scope(None, None), 2025, 2026).topics[0]
+    assert t.comparable is True
+    assert t.mentions_per_meeting_a is None  # 2 counted meetings: noise
+    assert t.mentions_per_meeting_b is None  # none counted yet: not zero
+
+
+def test_mentions_per_meeting_helper_minimums() -> None:
+    from api.routes.topic_timeline import mentions_per_meeting as mpm
+
+    assert mpm(90, 30, 30, 100) == 3.0
+    assert mpm(90, 30, 30, 19) is None  # fewer than 20 recorded meetings
+    assert mpm(6, 2, 2, 100) is None  # fewer than 3 topic meetings
+    assert mpm(9, 3, 3, 100) == 3.0
+    assert mpm(0, 5, 5, 100) == 0.0  # counted, none found: a real zero, not a missing value
+    assert mpm(90, 30, 30, None) is None
+    assert mpm(90, 31, 30, 100) is None  # counted above topic meetings: broken join
+    assert mpm(None, 3, 3, 100) is None
+
+
+def test_missing_mentions_columns_degrade_to_null_not_503(monkeypatch) -> None:
+    """#2559: the API may deploy before topic_meeting_year is rebuilt: retry the old SQL, mentions null."""
+
+    class _OldMartConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            self.calls.append((sql, params))
+            if "mentions_total" in sql:
+                raise asyncpg.exceptions.UndefinedColumnError('column "mentions_total" does not exist')
+            return self.rows
+
+    conn = _OldMartConn([_row(100002, "guns", 40, 60, 1000, 1200)])
+
+    async def pool():
+        return _Pool(conn)
+
+    r = _get(monkeypatch, pool)
+    assert r.status_code == 200
+    t = r.json()["topics"][0]
+    assert t["comparable"] is True and t["share_b"] == round(60 / 1200, 6)
+    assert t["mentions_per_meeting_a"] is None and t["mentions_per_meeting_b"] is None
+    assert "mentions_total" not in ty.yoy_sql(build_scope(None, None), 2025, 2026, None, with_mentions=False)[0]

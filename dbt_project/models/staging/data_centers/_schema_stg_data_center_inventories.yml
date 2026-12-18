@@ -33,6 +33,50 @@ models:
         description: "The record's page on the registry."
       - name: is_listed
         description: "The newest load still lists the record."
+      - name: facility_name
+        description: "Facility name as the registry gives it."
+      - name: operator
+        description: "Company that operates the facility, per the registry."
+      - name: company
+        description: "Company the registry ties to the facility (owner or developer), as given."
+      - name: community_reception
+        description: "The registry's note on how the local community received the project, as given."
+      - name: source_confidence
+        description: "The registry's own confidence label for the record, as given."
+      - name: city
+        description: "City, as the registry gives it."
+      - name: county
+        description: "County name, as the registry gives it."
+      - name: latitude
+        description: "Latitude in decimal degrees; null when the registry value is not a clean number."
+      - name: longitude
+        description: "Longitude in decimal degrees; null when the registry value is not a clean number."
+      - name: coordinate_precision
+        description: "How precise the registry says the coordinates are, as given."
+      - name: capacity_mw_planned
+        description: "Planned power capacity in megawatts; null when not a clean number."
+      - name: capacity_mw_operational
+        description: "Operating power capacity in megawatts; null when not a clean number."
+      - name: announced_on
+        description: "Announcement date, only when the registry gives a full YYYY-MM-DD date; otherwise null."
+      - name: announced_year
+        description: "Year the project was announced, from a day, month or year-only date (#1348)."
+      - name: announced_precision
+        description: "How precise the announced date is: day, month or year; null when there is no date."
+      - name: record_updated_on
+        description: "When the registry last updated the record; null when not a clean date."
+      - name: source_count
+        description: "How many sources the registry says back the record (it gives no source links)."
+      - name: record_origin
+        description: "Where the registry says the record came from, as given."
+      - name: feed_url
+        description: "The registry feed URL the record was loaded from."
+      - name: attribution
+        description: "CC BY 4.0 credit line to show with the record (Compute Atlas and SueDataCenters.org)."
+      - name: first_seen_on
+        description: "Date our loader first saw the record."
+      - name: last_seen_on
+        description: "Date our loader last saw the record."
 
   - name: stg_data_center_public_record
     description: >
@@ -45,6 +89,44 @@ models:
       - name: source_url
         description: "The government document the record rests on."
         tests: [not_null]
+      - name: facility_id
+        description: "The Public Evidence Project's own facility id, when present; not a US Data Center Registry id."
+      - name: state_code
+        description: "2-letter state code."
+      - name: locality
+        description: "City or county the record is about, as given."
+      - name: category
+        description: "Record category code, as given (for example a permit, docket, filing or incentive)."
+      - name: category_label
+        description: "Readable label of the category, as given."
+      - name: title
+        description: "Record title, as given."
+      - name: record_status
+        description: "Status of the record as the project gives it."
+      - name: record_date_text
+        description: "Record date as text, not parsed."
+      - name: summary
+        description: "The project's own summary of the record."
+      - name: boundary
+        description: "The project's own note on what the record does and does not show."
+      - name: source_label
+        description: "Name of the government document the record rests on."
+      - name: source_publisher
+        description: "Government body that published that document."
+      - name: verified_on_text
+        description: "When the project says it verified the record, as text."
+      - name: latitude
+        description: "Latitude in decimal degrees; null when not a clean number."
+      - name: longitude
+        description: "Longitude in decimal degrees; null when not a clean number."
+      - name: record_url
+        description: "The record's page on publicevidence.org."
+      - name: attribution
+        description: "CC BY 4.0 credit line to show (the Public Evidence Project, Compute Atlas upstream)."
+      - name: first_seen_on
+        description: "Date our loader first saw the record."
+      - name: last_seen_on
+        description: "Date our loader last saw the record."
 
   - name: stg_data_center_state_count
     description: >
@@ -55,3 +137,29 @@ models:
       - name: state_count_id
         description: "The repo's figure id. Primary key."
         tests: [unique, not_null]
+      - name: state_code
+        description: "2-letter state code."
+      - name: geography
+        description: "Geography the figure covers, as the repo gives it."
+      - name: metric
+        description: "What the figure measures (for example a count of data centers), as given."
+      - name: value
+        description: "The figure as a number; null when the source value is not a clean number."
+      - name: unit
+        description: "Unit of the value, as given."
+      - name: figure_status
+        description: "Status the repo gives the figure, as given."
+      - name: as_of_on
+        description: "Date the figure is as of; null when not a clean date."
+      - name: publisher
+        description: "Original publisher of the figure (for example a research center or directory)."
+      - name: source_title
+        description: "Title of the publisher's source."
+      - name: source_url
+        description: "Link to the publisher's source."
+      - name: notes
+        description: "Notes from the repo about the figure."
+      - name: attribution
+        description: "Credit line for the repo (CC BY 4.0)."
+      - name: last_seen_on
+        description: "Date our loader last saw the figure."

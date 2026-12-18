@@ -58,9 +58,40 @@ hospital (CMS certification number, `facility_id`) x `measure_id` x `end_date` (
   date here. The title check stops a wrong id.
 - A hospital whose score isn't a number ("Not Available") keeps its row with `minutes` null; the mart drops it, so the
   site says nothing for that hospital, never 0.
-- Still to do: the first load (owner's machine), the `hospital_ed_time` mart (PK `ccn`, `measure_id`, `period_end`;
-  matched to `care_location` until `hospital` exists, match rate reported), the Care Locations card line with the
-  period and the 911 note, and the API fields `ed_median_minutes`, `ed_period_start`, `ed_period_end`.
+
+#### The mart (#3136, second slice, 2026-12-16)
+
+`stg_cms__timely_care` cleans the bronze rows (CCN trimmed and upper-cased), and `hospital_ed_time` (gold, published to
+`public`) keeps one row per hospital x measure x period: PK (`ccn`, `measure_id`, `period_end`), with
+`period_start`, `hospital_name`, `address`, `city`, `state_code`, `state` (from the jurisdictions mart), `zip_code`,
+`minutes`, `sample`, `footnote`, `dataset_id`, `source_url` and `fetched_at`.
+
+- Only reported figures: a "Not Available" row (null `minutes`) is left out, so a hospital without a figure has no row.
+- `care_location_id` (FK → `care_location`) links the row to the Care Locations layer's hospital point (#3128): same
+  state and 5-digit ZIP, and the same normalized street address (`normalize_address`) or name (`normalize_org_name`),
+  with exactly one point matching; otherwise null. Once the `hospital` mart (#2623) exists, `ccn` becomes a foreign key
+  to it. The match rate is reported after the first build.
+- Contract: `dbt_project/contracts/hospital_ed_time.odcs.yaml`.
+
+#### Loaded and matched (2026-12-18, local warehouse)
+
+The first load is in: 9,310 bronze rows. `hospital_ed_time` holds 4,077 OP_18b rows and 3,023 OP_18c rows, one period
+(2025-01-01 to 2025-12-31). 3,288 of the OP_18b rows (81%) match a `care_location` hospital point, one row per point.
+
+#### The API (#3136, third slice)
+
+`GET /api/health/center-clusters` (`api/routes/health_center_points.py`, see
+[Care locations layer](./health-care-layer.md)) puts OP_18b on hospital points:
+
+- Each hospital point gains `ed_median_minutes`, `ed_period_start` and `ed_period_end` (ISO dates), from its latest
+  OP_18b row. A hospital with no matched row keeps nulls, never 0. Health centers and clusters never carry them.
+- The response gains `ed_attribution` ("CMS Care Compare, Timely and Effective Care (OP-18b)") and `ed_source_url` (the
+  file the row came from), set only when at least one point carries a figure.
+- The times are a second, small query over the visible hospital points. If `hospital_ed_time` isn't published on a
+  server, the hospitals still draw, without times.
+
+The Care Locations map draws the card line (#4548): the 911 line first, then "Typical ER visit: N minutes (median,
+Jan–Dec 2025)" with an ⓘ and the CMS credit. See [Care locations layer](./health-care-layer.md).
 
 ---
 
@@ -78,7 +109,7 @@ hospital (CMS certification number, `facility_id`) x `measure_id` x `end_date` (
 **Request text for the owner to send (do not send automatically):** "CommunityOne is a nonprofit civic data platform.
 We show local health care options for residents. May we display your current ER and urgent care wait times on our
 site, with attribution and a direct link to your page? We would use an API or data feed you provide, subject to
-your terms. Contact: johnbowyer@communityone.com."
+your terms. Contact: support@communityone.com."
 
 ---
 

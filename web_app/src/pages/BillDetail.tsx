@@ -1,8 +1,10 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { DiscussedAtMeetings } from '../components/bills/MeetingBillLinks'
 import { ArrowLeftIcon, CalendarIcon, DocumentTextIcon, BuildingLibraryIcon } from '@heroicons/react/24/outline'
+import { formatDateOnly } from '../lib/dates'
 
 interface BillDetail {
   bill_id: string
@@ -150,7 +152,7 @@ export default function BillDetail() {
                   <span>{bill.session_name}</span>
                 </div>
                 {bill.classification && bill.classification.length > 0 && (
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-500">•</span>
                 )}
                 {bill.classification && bill.classification.length > 0 && (
                   <span>{bill.classification.join(', ')}</span>
@@ -170,7 +172,7 @@ export default function BillDetail() {
             {bill.first_action_date && (
               <div className="flex gap-4">
                 <div className="text-sm text-gray-600 w-32">
-                  {new Date(bill.first_action_date).toLocaleDateString()}
+                  {formatDateOnly(bill.first_action_date)}
                 </div>
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-900">First Action</div>
@@ -180,7 +182,7 @@ export default function BillDetail() {
             {bill.latest_action_date && (
               <div className="flex gap-4">
                 <div className="text-sm text-gray-600 w-32">
-                  {new Date(bill.latest_action_date).toLocaleDateString()}
+                  {formatDateOnly(bill.latest_action_date)}
                 </div>
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-900">Latest Action</div>
@@ -224,7 +226,7 @@ export default function BillDetail() {
               {bill.actions.map((action, idx) => (
                 <div key={idx} className="flex gap-4 border-l-2 border-gray-200 pl-4">
                   <div className="text-sm text-gray-600 w-32">
-                    {new Date(action.date).toLocaleDateString()}
+                    {formatDateOnly(action.date)}
                   </div>
                   <div className="flex-1">
                     <div className="text-sm text-gray-900">{action.description}</div>
@@ -239,6 +241,9 @@ export default function BillDetail() {
             </div>
           </div>
         )}
+
+        {/* #4252: state legislators vote on it, so they are the ones to contact. */}
+        <div className="mb-6"><RecordActions kind="bill" stateCode={bill.state} /></div>
 
         {/* Source Links */}
         <div className="bg-white rounded-lg shadow-sm p-6">

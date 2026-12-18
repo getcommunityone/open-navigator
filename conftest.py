@@ -49,3 +49,38 @@ def _fresh_batch_jobs_runtime_cache():
     _reset_batch_jobs_runtime_cache()
     yield
     _reset_batch_jobs_runtime_cache()
+
+
+@_pytest.fixture(autouse=True)
+def _fresh_search_cache():
+    """Each test starts with an empty /api/search cache (#4139), so one test's mocked answer never serves the next."""
+    mod = sys.modules.get("api.search_cache")
+    if mod is not None:
+        mod.clear_search_cache()
+    yield
+    mod = sys.modules.get("api.search_cache")
+    if mod is not None:
+        mod.clear_search_cache()
+
+
+_DB_TRACERS = (
+    ("opentelemetry.instrumentation.asyncpg", "AsyncPGInstrumentor"),
+    ("opentelemetry.instrumentation.psycopg2", "Psycopg2Instrumentor"),
+    ("opentelemetry.instrumentation.sqlalchemy", "SQLAlchemyInstrumentor"),
+)
+
+
+def pytest_runtest_setup(item):
+    """Each test starts with database tracing off (#4176). Importing ``api.main`` with
+    ``OTEL_INSTRUMENT_DATABASES=1`` (or calling ``instrument_databases``) can leave drivers
+    instrumented for the rest of the run, and the tracing hook then crashed Python in unrelated
+    tests by using an OpenTelemetry context that had already been freed. Production defaults
+    those drivers off (#4357). The tests that check tracing turn it on themselves
+    (tests/test_telemetry_db.py)."""
+    for module_name, class_name in _DB_TRACERS:
+        module = sys.modules.get(module_name)
+        if module is None:
+            continue
+        instrumentor = getattr(module, class_name)()
+        if instrumentor.is_instrumented_by_opentelemetry:
+            instrumentor.uninstrument()

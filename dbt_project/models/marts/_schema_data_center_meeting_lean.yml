@@ -180,18 +180,21 @@ unit_tests:
         format: sql
         rows: |
           select null::text as openpublica_meeting_vote_id, null::text as outcome_text where false
+      - input: ref('int_openpublica_comment__data_center_side')
+        rows: []
       - input: ref('openpublica_meeting_comment')
         format: sql
         rows: |
           select 'm-against'::text as meeting_id, 'against'::text as side, false as is_official,
-                 'Ana T. opposed the data center.'::text as comment_text, null::text as openpublica_meeting_vote_id
-          union all select 'm-against', 'against', false, 'Bo C. said no to the data centers.', null
-          union all select 'm-against', 'for', false, 'Cy D. supported the data center.', null
-          union all select 'm-against', 'for', false, 'Di E. supported the parking lot.', null
-          union all select 'm-official-only', 'against', true, 'Councilmember opposed the data center.', null
-          union all select 'm-tie', 'against', false, 'Ed F. opposed the data center.', null
-          union all select 'm-tie', 'for', false, 'Flo G. supported the data center.', null
-          union all select 'm-on-youtube', 'against', false, 'Gus H. opposed the data center.', null
+                 'Ana T. opposed the data center.'::text as comment_text, null::text as openpublica_meeting_vote_id,
+                 'c1'::text as openpublica_meeting_comment_id
+          union all select 'm-against', 'against', false, 'Bo C. said no to the data centers.', null, 'c2'
+          union all select 'm-against', 'for', false, 'Cy D. supported the data center.', null, 'c3'
+          union all select 'm-against', 'for', false, 'Di E. supported the parking lot.', null, 'c4'
+          union all select 'm-official-only', 'against', true, 'Councilmember opposed the data center.', null, 'c5'
+          union all select 'm-tie', 'against', false, 'Ed F. opposed the data center.', null, 'c6'
+          union all select 'm-tie', 'for', false, 'Flo G. supported the data center.', null, 'c7'
+          union all select 'm-on-youtube', 'against', false, 'Gus H. opposed the data center.', null, 'c8'
     expect:
       rows:
         - {video_id: ytvid1, public_lean: mostly_supported, reading_source: jev, public_against: false}

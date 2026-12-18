@@ -8,13 +8,9 @@ import {
   DocumentTextIcon,
   MapIcon,
   ChartBarIcon,
-  MicrophoneIcon,
   BellAlertIcon,
   CalendarIcon,
-  AcademicCapIcon,
-  CheckBadgeIcon,
   PhoneIcon,
-  ChatBubbleLeftRightIcon,
   HeartIcon,
   CodeBracketIcon,
   RocketLaunchIcon,
@@ -104,18 +100,17 @@ const phaseLearnCards: ExploreCard[] = [
     description:
       'Start with the record: agendas, votes, deferrals, and who said what in public meetings across jurisdictions.',
     icon: DocumentTextIcon,
-    path: '/documents',
+    path: '/search?types=meeting_documents',
     color: '#354F52',
     liveStat: { key: 'events', noun: 'meetings' },
   },
   {
-    title: 'Budget Analysis',
-    description:
-      'Follow the money — compare budgets to meeting rhetoric so you know what is funded versus what is only talked about.',
+    title: 'Money and talk',
+    description: "Each subject's share of your town's spending, next to its share of the decisions in its meetings.",
     icon: ChartBarIcon,
-    path: '/analytics',
+    path: '/money-and-talk',
     color: '#52796F',
-    stats: 'Rhetoric vs. reality',
+    stats: 'Shares, from public records',
   },
   {
     title: 'Policy Map',
@@ -125,15 +120,6 @@ const phaseLearnCards: ExploreCard[] = [
     path: '/policy-map',
     color: '#84A98C',
     liveStat: { key: 'bills', noun: 'bills' },
-  },
-  {
-    title: 'Fact-Checking',
-    description:
-      'Stress-test claims from meetings and campaigns against trusted fact-check sources before you repeat them.',
-    icon: MicrophoneIcon,
-    path: '/fact-checking',
-    color: '#CAD2C5',
-    stats: 'Verify, then share',
   },
   {
     title: 'ACS map & scorecard',
@@ -148,9 +134,8 @@ const phaseLearnCards: ExploreCard[] = [
 
 const phaseDecideCards: ExploreCard[] = [
   {
-    title: 'Nonprofits & Churches',
-    description:
-      'Find partners already doing the work — financials and program footprints help you choose who to support or cite.',
+    title: 'Nonprofits',
+    description: 'See groups already working on an issue: their filings and programs, from the public record.',
     icon: BuildingOfficeIcon,
     path: '/nonprofits',
     color: '#354F52',
@@ -170,7 +155,7 @@ const phaseDecideCards: ExploreCard[] = [
     description:
       'Map funding streams and outcomes so proposals, testimony, or coalition asks are grounded in how money flows.',
     icon: BriefcaseIcon,
-    path: '/analytics',
+    path: '/search?types=grants',
     color: '#84A98C',
     stats: 'Funding intelligence',
   },
@@ -195,36 +180,12 @@ const phaseActCards: ExploreCard[] = [
     stats: 'Show up',
   },
   {
-    title: 'Training & Services',
-    description: 'Use programs and workshops to build skills (and connect neighbors) after you have identified gaps.',
-    icon: AcademicCapIcon,
-    path: '/services',
-    color: '#52796F',
-    stats: 'Learn & grow',
-  },
-  {
-    title: 'Voter Registration',
-    description: 'Channel insight into ballots — registration, polling places, and election context for your area.',
-    icon: CheckBadgeIcon,
-    path: '/analytics?topic=elections',
-    color: '#84A98C',
-    stats: 'Vote informed',
-  },
-  {
     title: 'Contact Your Representatives',
     description: 'Turn research into outreach — direct lines for councils, legislatures, and school boards.',
     icon: PhoneIcon,
     path: '/people?view=contact',
     color: '#CAD2C5',
     stats: 'Make the call',
-  },
-  {
-    title: 'Submit Feedback',
-    description: 'Use formal comment windows and public feedback routes so your position is on the record.',
-    icon: ChatBubbleLeftRightIcon,
-    path: '/opportunities?type=feedback',
-    color: '#52796F',
-    stats: 'Official input',
   },
   {
     title: 'Community Resources',
@@ -237,15 +198,6 @@ const phaseActCards: ExploreCard[] = [
 ]
 
 const phaseBuildCards: ExploreCard[] = [
-  {
-    title: 'Jurisdiction Data Quality',
-    description:
-      'County (NACo), city (USCM / mayors-style directories), and school district (NCES) website mapping rates — plus dbt gold tables for LLM exports.',
-    icon: ChartBarIcon,
-    path: '/data-explorer/jurisdiction-quality',
-    color: '#1d7874',
-    stats: 'Coverage & sources',
-  },
   {
     title: 'Explore data',
     description:
@@ -278,17 +230,17 @@ const trackDecisionsCards: ExploreCard[] = [
     title: 'Vote Tracker',
     description: 'See how officials voted on the issues that matter to you — meeting pages and roll calls in one place.',
     icon: DocumentTextIcon,
-    path: '/documents',
+    path: '/search?types=decisions',
     color: '#354F52',
     stats: 'Real-time',
   },
   {
-    title: 'Budget Watch',
-    description: 'Flag when line items shift year over year so rhetoric can be checked against appropriations.',
+    title: 'Money and talk',
+    description: "Each subject's share of your town's spending, next to its share of the decisions in its meetings.",
     icon: ChartBarIcon,
-    path: '/analytics',
+    path: '/money-and-talk',
     color: '#52796F',
-    stats: 'Analysis',
+    stats: 'Your town',
   },
   {
     title: 'Upcoming Meetings',
@@ -330,17 +282,9 @@ const findHelpCards: ExploreCard[] = [
     title: 'Grants & Funding',
     description: 'Federal, state, and foundation opportunities grounded in your topic and geography.',
     icon: BriefcaseIcon,
-    path: '/opportunities',
+    path: '/search?types=grants',
     color: '#84A98C',
     stats: 'Federal, state & foundation',
-  },
-  {
-    title: 'Community Services',
-    description: 'Government services, hotlines, and local resources when someone needs direct help.',
-    icon: PhoneIcon,
-    path: '/services',
-    color: '#CAD2C5',
-    stats: 'Services',
   },
 ]
 
@@ -418,7 +362,7 @@ export const PLAN_PATH_BRANCH_OPTIONS: {
 }[] = [
   {
     branch: 'personal',
-    title: 'Personal Path',
+    title: 'Get help for me',
     subtitle: 'I need help — find services and information for me',
     tag: 'For me',
     cards: findHelpCards,
@@ -426,7 +370,7 @@ export const PLAN_PATH_BRANCH_OPTIONS: {
   },
   {
     branch: 'macro',
-    title: 'Macro Path',
+    title: 'Change something in my community',
     subtitle: 'I want to create change in my community',
     tag: 'For my community',
     cards: phaseLearnCards,
@@ -434,7 +378,7 @@ export const PLAN_PATH_BRANCH_OPTIONS: {
   },
   {
     branch: 'professional',
-    title: 'Professional Path',
+    title: 'Tools for my work',
     subtitle: 'I work in government or the nonprofit sector and need institutional tools',
     tag: 'For my role',
     cards: planProfessionalPathCards,
@@ -453,7 +397,7 @@ export const PLAN_IDENTIFY_ALLIES_BY_BRANCH: Record<
     gridClass: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6',
   },
   macro: {
-    subtitle: 'Find officials, nonprofits, and neighbors fighting for your cause',
+    subtitle: 'Find officials, nonprofits and neighbors working on the same issue',
     cards: planMacroAlliesCards,
     gridClass: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6',
   },

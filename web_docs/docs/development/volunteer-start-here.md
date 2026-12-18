@@ -8,7 +8,7 @@ title: Volunteer start here
 **Issue:** [#3033](https://github.com/getcommunityone/open-navigator/issues/3033)  
 **Status:** current guide (2026-12-14)
 
-Welcome to CommunityOne Open Navigator. This page tells volunteer programmers how
+Welcome to CommunityOne Navigator. This page tells volunteer programmers how
 to set up, pick an issue, run a spot-check, and open a pull request safely — without
 touching production data or running paid AI jobs.
 
@@ -44,7 +44,7 @@ cd open-navigator
 |---|---|---|
 | API (FastAPI) | 8001 | http://localhost:8001 |
 | Web app (React + Vite) | 5173 | http://localhost:5173 |
-| Docs (Docusaurus) | 3000 | http://localhost:3000 |
+| Docs (Docusaurus) | 3000 | http://localhost:3000 (off until you press Start docs) |
 
 ### Test database — never point at the live one
 

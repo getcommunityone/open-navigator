@@ -37,9 +37,12 @@ must never be shown as a first name. The rules and their tests are in
 
 ## Pipeline
 
-1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--video-id X]`
+1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--openpublica] [--video-id X]`
    reads `bronze.bronze_event_youtube_transcript.raw_text`. That text is `event_documents.content`, and for timed rows
-   it is exactly the `segments` joined by spaces. The extractor writes `bronze.bronze_meeting_speaker_intro`, one row
+   it is exactly the `segments` joined by spaces. With `--openpublica`, or whenever `--story-passages` is set (#3064),
+   it also reads `bronze.bronze_openpublica_transcript` and stores rows under
+   `video_id = 'openpublica:' || meeting_id`, matching home and data-center quote cards that already use that key.
+   The extractor writes `bronze.bronze_meeting_speaker_intro`, one row
    per introduction, PK `(video_id, char_offset, pattern_id)`, with:
    - the character offset of the introduction;
    - seconds, when the transcript is timed;
@@ -93,7 +96,13 @@ This follows [Privacy and data ethics](privacy-and-data-ethics.md) and
 - No name is served for a speaker who says they are a student or under 18. No resident is named at a school board
   meeting. The minor check is conservative: "a senior at", "high school" and "my daughter's elementary" all suppress.
 - No sensitive trait is attached to a name. The role is "Resident", an official's title, or nothing.
-- The "Is this you?" hide and remove requests (#1064) will need to suppress these names too, once that store exists.
+- A hide or remove on this name ([#1281](https://github.com/getcommunityone/open-navigator/issues/1281)) clears
+  `speaker_display_name` and `speaker_role`. The request is a `speaker_claim` row whose `comment_source` is
+  `passage_speaker` and whose `public_comment_id` is the `meeting_passage_speaker_id` or the
+  `meeting_speaker_intro_id`. Pending and approved both clear the name; a rejected request does not. The quote stays.
+  The card then has no name. `GET /api/topics/{id}/states`, `GET /api/data-centers/meeting-mentions`, the meetings
+  list for a place, and "What was said" all read that store. A database without `speaker_claim` still serves the
+  mart's name.
 
 ## Two people with the same name (#3002)
 

@@ -1,6 +1,6 @@
 # General Examples & Demos
 
-This directory contains general demonstration scripts and case studies that showcase the Open Navigator platform's capabilities.
+This directory contains general demonstration scripts and case studies that showcase the CommunityOne Navigator platform's capabilities.
 
 ## Demo Scripts
 

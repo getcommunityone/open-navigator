@@ -7,6 +7,10 @@ import { DEFAULT_HELP_TAG, fetchHelpResources, helpParams, parseHelpTag, pinnabl
 
 const get = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/api', () => ({ default: { get } }))
+// #4118: HelpMap loads leaflet, which reads `window` as the module loads. This file
+// renders with renderToStaticMarkup, so that lazy import can finish where there is no
+// window and fail the run after the tests have passed. The mock never loads leaflet.
+vi.mock('./HelpMap', () => ({ default: () => null }))
 
 const row = (o: Partial<HelpResource> = {}): HelpResource => ({
   resource_id: 'r1', name: 'Hope House', resource_type: 'shelter', service_tags: ['shelter'], address: '1 Main St', city: 'Tuscaloosa',
@@ -18,8 +22,11 @@ const view = (data: Parameters<typeof GetHelpView>[0]['data'], tag: Parameters<t
   renderToStaticMarkup(<GetHelpView placeName="Tuscaloosa" tag={tag} onTag={() => {}} data={data} loading={false} failed={false} />)
 
 describe('Get help here (#2314)', () => {
-  it('lists each row with name, tel link, website, city, credit, and the tag it matched', () => {
+  it('lists each row with name, tel link, website, city, credit, and the tag it matched', async () => {
     const html = view({ available: true, total: 1, items: [row()], note: null })
+    // The pin count is on the section, not the map. The map import must settle as the mock (#4118).
+    const map = await import('./HelpMap')
+    expect(map.default({ items: [row()], scopeLabel: 'Shelter · Tuscaloosa' })).toBeNull()
     expect(html).toContain('Hope House')
     expect(html).toContain('href="tel:2055550100"')
     expect(html).toContain('href="https://hope.example.org"')
@@ -51,7 +58,7 @@ describe('Get help here (#2314)', () => {
 
   it('names the place and the active tag in the title', () => {
     const html = view({ available: true, total: 1, items: [row({ service_tags: ['food_pantry'] })], note: null }, 'food_pantry')
-    expect(html).toContain('Get help here · Food · Tuscaloosa')
+    expect(html).toContain('Find local help · Food · Tuscaloosa')
     expect(html).toContain('Matched: Food')
   })
 

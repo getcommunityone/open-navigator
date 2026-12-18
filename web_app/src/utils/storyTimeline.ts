@@ -231,10 +231,11 @@ export function sortDumbbell(rows: PeriodRow[], by: DumbbellSort): PeriodRow[] {
   return [...rows].sort((a, b) => v(b) - v(a) || a.label.localeCompare(b.label))
 }
 
-/** Change in percentage points, signed with a true minus: "+3.2 pp", "−1.0 pp". */
+/** Change in percentage points, in plain words (#4566, no "pp"): "up 3.2 points", "down 1.0 points", "no change". */
 export function ppLabel(earlier: number, later: number): string {
   const d = Math.round((later - earlier) * 1000) / 10
-  return `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pp`
+  if (d === 0) return 'no change'
+  return `${d > 0 ? 'up' : 'down'} ${Math.abs(d).toFixed(1)} points`
 }
 
 export const pctLabel = (share: number) => `${(Math.round(share * 1000) / 10).toFixed(1)}%`

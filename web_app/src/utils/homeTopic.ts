@@ -15,6 +15,14 @@ export function showsOtherStory(asked: string): boolean {
   return asked !== '' && asked !== DEFAULT_STORY
 }
 
+/**
+ * #3479: whether the home page should fetch data-centers map, caption, timeline and quote paths. When another topic is
+ * shown, those requests wait (the card for that topic fetches its own paths). The topics that are not shown wait.
+ */
+export function homeDataCenterQueriesActive(asked: string): boolean {
+  return !showsOtherStory(asked)
+}
+
 /** The params with the story set: the default story carries no param, and the legacy `story` is dropped. */
 export function withStory(prev: URLSearchParams, slug: string): URLSearchParams {
   const n = new URLSearchParams(prev)
@@ -34,10 +42,17 @@ export function tabKeyTarget(key: string, current: number, n: number): number | 
   return null
 }
 
+/** Pages whose subject is topics; elsewhere the row of topic chips is not drawn (#4138). */
+export function showsTopicRow(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  return path === '/' || ['/stories', '/challenge', '/browse-topics'].some((p) => path === p || path.startsWith(`${p}/`))
+}
+
 /**
  * #2687 (owner, 8 Dec 2026): a header topic pill switches the home story in place (#1536, `preventScrollReset`), so a
- * reader scrolled down would see nothing change. The click takes them back to the top, where the headline and map are.
+ * reader somewhere else on the page would see nothing change. The click takes them to the headline and map, which are
+ * under the town box since #4138.
  */
-export function scrollToTopForTopic(win: { scrollTo: (options: ScrollToOptions) => void }, reducedMotion: boolean): void {
-  win.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+export function scrollToStoryForTopic(doc: Pick<Document, 'getElementById'>, reducedMotion: boolean): void {
+  doc.getElementById('data-stories')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
 }

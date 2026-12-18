@@ -1,9 +1,12 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { fetchTrendingCauses, type CauseItem } from '../api/trending'
 import DecisionCardList from '../components/DecisionCardList'
+import { decisionListTitle } from '../utils/decisionSort'
+import type { DecisionSort } from '../api/decisions'
 
 export default function BrowseCauses() {
   // Picking a cause SCOPES the decision cards shown below — it no longer drills
@@ -108,16 +111,15 @@ export default function BrowseCauses() {
   const countBadge = (n: number, on: boolean) => (
     <span
       className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-        on ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+        on ? 'bg-black/20 text-white' : 'bg-gray-100 text-gray-600'
       }`}
     >
       {n.toLocaleString()}
     </span>
   )
 
-  const listTitle = selectedCause
-    ? `Decisions on ${selectedCause.name}${placeLabel ? ` in ${placeLabel}` : ''}`
-    : `Most contested decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+  // The heading follows the list's sort: Most disputed lists only disputed decisions (#4567).
+  const listTitle = (sort: DecisionSort) => decisionListTitle(sort, selectedCause?.name ?? null, placeLabel ?? '')
 
   return (
     <div className="min-h-screen page-bg py-5">
@@ -134,7 +136,7 @@ export default function BrowseCauses() {
         {/* Header — title only; the cause pills below scope the cards, and
             the search lives in the card list (one search bar, Search-page style). */}
         <h1 className="text-3xl font-bold text-gray-900 mb-4">
-          Browse Causes{placeLabel ? <span className="text-gray-400 font-normal"> · {placeLabel}</span> : null}
+          Browse Causes{placeLabel ? <span className="text-gray-500 font-normal"> · {placeLabel}</span> : null}
         </h1>
 
         {/* Place scope — default to the city we arrived with, with a one-click
@@ -173,9 +175,9 @@ export default function BrowseCauses() {
         ) : (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {isLoading ? (
-              <span className="px-2 py-1.5 text-sm text-gray-400">Loading causes…</span>
+              <span className="px-2 py-1.5 text-sm text-gray-500">Loading causes…</span>
             ) : causes.length === 0 ? (
-              <span className="px-2 py-1.5 text-sm text-gray-400">
+              <span className="px-2 py-1.5 text-sm text-gray-500">
                 No causes discussed{placeLabel ? ` in ${placeLabel}` : ''} yet.
               </span>
             ) : (
@@ -233,6 +235,8 @@ export default function BrowseCauses() {
             </label>
           }
         />
+        {/* #4252: a cause leads to nonprofits working on it. */}
+        {selectedCause && <RecordActions kind="cause" causeName={selectedCause.name} />}
       </div>
     </div>
   )

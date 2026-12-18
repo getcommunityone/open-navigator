@@ -1,6 +1,6 @@
 """Weekly editions (#3514): ``GET /api/editions`` and ``GET /api/editions/{jurisdiction_id}/{week_start}``.
 
-"This week in <place>", one edition per government per week, read from the served dbt models ``weekly_edition`` and
+Our Town Weekly (#4213), one edition per government per week, read from the served dbt models ``weekly_edition`` and
 ``weekly_edition_item`` (#3511; design: web_docs/docs/development/weekly-edition-design.md). Every line is copied from a
 record and links to it; nothing here writes text or fills a gap. A place with no editions answers 200 with an empty list
 and a ``reason``; an unknown week answers 404 (CLAUDE.md, No Fabricated Data). ``week_start`` is always an ISO date
@@ -72,6 +72,11 @@ class EditionLine(BaseModel):
     votes_no: int | None = None
     decision_count: int | None = Field(None, description="Meeting lines: decisions found; null while still being analysed.")
     meeting_count: int | None = Field(None, description="Topic lines: meetings that week it came up in.")
+    start_time: str | None = Field(None, description="Upcoming lines: the posted start time; null when none was posted.")
+    location: str | None = Field(None, description="Upcoming lines: the posted room or place; null when none was posted.")
+    subject: str | None = Field(
+        None, description="Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing."
+    )
 
 
 class EditionSections(BaseModel):
@@ -164,8 +169,9 @@ LINES_SQL = (
     "SELECT i.weekly_edition_item_id, i.section, i.rank_in_section, i.from_jurisdiction_id, "
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, i.title, i.summary, i.source_kind, "
     "i.source_id, i.source_url, i.start_seconds, i.occurred_on, i.body_name, i.outcome, i.votes_yes, i.votes_no, "
-    "i.decision_count, i.meeting_count "
+    "i.decision_count, i.meeting_count, i.start_time, i.location, d.primary_theme AS subject "
     "FROM weekly_edition_item i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
+    "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
     "WHERE i.jurisdiction_id = $1 AND i.week_start = $2 ORDER BY i.section, i.rank_in_section"
 )
 

@@ -17,7 +17,7 @@ describe('community pages say who governs them (#2762)', () => {
   it('says the community is part of its county, in plain words, with a link to its page', () => {
     const html = renderToStaticMarkup(<MemoryRouter><GoverningNote data={community} /></MemoryRouter>)
     expect(html).toContain('Arlington is part of ')
-    expect(html).toContain('href="/jurisdiction/arlington_county_51013/meetings"')
+    expect(html).toContain('href="/jurisdiction/arlington_county_51013"')
     expect(html).toContain('Arlington County</a>.')
   })
 
@@ -40,5 +40,16 @@ describe('community pages say who governs them (#2762)', () => {
 
   it('a town or township reads as such behind the ⓘ', () => {
     expect(governedBy({ ...community, governing_basis: 'town_or_township', governing_name: 'Hempstead' })!.how).toContain('the town or township')
+  })
+
+  it('says a county with no government is governed by the city with the same area (#2763)', () => {
+    const g = governedBy({ ...community, jurisdiction_name: 'Manassas', governing_basis: 'same_area_city', governing_name: 'Manassas city' })!
+    expect(g.headline).toBe('Manassas is governed by Manassas city.')
+    expect(g.how).toContain('same area')
+    expect(g.how).not.toContain('the county that holds')
+  })
+
+  it('says nothing for a county governed by its towns and the state (basis none, no target)', () => {
+    expect(governedBy({ ...community, jurisdiction_name: 'Franklin County', governing_jurisdiction_id: null, governing_basis: 'none', governing_name: null })).toBeNull()
   })
 })

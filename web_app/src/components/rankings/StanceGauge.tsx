@@ -34,7 +34,7 @@ export default function StanceGauge({ topicName, places, medianLabel = 'National
   const height = laneCount * LANE_PX + HIT
   const medianX = s.medianShrunk == null ? null : Math.min(1, Math.max(0, 1 - s.medianShrunk))
   const hasOfficials = places.some((p) => p.officials_side != null)
-  const title = takeaway(topicName, s.ranked, s.against, s.for)
+  const title = takeaway(topicName, s.ranked, s.against, s.for, s.speakers)
 
   return (
     <figure className="m-0 w-full min-w-0" data-testid="stance-gauge" aria-label={title}>

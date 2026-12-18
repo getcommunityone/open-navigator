@@ -6,10 +6,15 @@ import { describe, expect, it } from 'vitest'
 const SRC = join(__dirname, '..')
 
 const EXCLUDED = [
-  'pages/design-lab/', // out of scope (#2456)
   // Temporary allowlist: QuoteCard is being reworked and will drop its caps (#2450).
   'components/stance/QuoteCard.tsx',
   'components/stance/QuoteCard.css',
+  // The owner's brief sets the one small "Our Town" label over the town's name in capitals (#4326).
+  'components/PlacePhotoHeader.css',
+  // The owner's mock-up sets the event date block and kind badges in capitals (#4387).
+  'components/place/LocalEventList.css',
+  // The owner's card design sets the small subject label over a story's headline in capitals (#4369).
+  'components/place/StoryCard.css',
 ]
 
 function walk(dir: string, out: string[] = []): string[] {

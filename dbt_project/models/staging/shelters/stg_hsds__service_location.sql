@@ -14,6 +14,9 @@
 
     taxonomy_term_ids are the feed's own categories for the service (attributes with
     link_entity = 'service'). Coordinates at 0,0 or outside -90..90 / -180..180 are null.
+
+    is_shared_point (#4281): another listing of the feed sits on exactly this point with a different street number, so the
+    point stands for an area (Feed America uses the middle of the ZIP code), not for the address.
 */
 
 with rec as (
@@ -69,8 +72,9 @@ coords as (
         case when btrim(l.r ->> 'latitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (l.r ->> 'latitude')::double precision end  as lat,
         case when btrim(l.r ->> 'longitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (l.r ->> 'longitude')::double precision end as lon
     from locations as l
-)
+),
 
+listed as (
 select
     s.source,
     s.service_id,
@@ -99,3 +103,19 @@ left join coords as c on c.source = s.source and c.location_id = sal.location_id
 left join phones as p on p.source = s.source and p.service_id = s.service_id
 left join terms as t on t.source = s.source and t.service_id = s.service_id
 where coalesce(nullif(btrim(s.r ->> 'status'), ''), 'active') = 'active'
+),
+
+shared_points as (
+    select source, latitude, longitude
+    from listed
+    where latitude is not null and longitude is not null
+    group by source, latitude, longitude
+    having count(distinct substring(address from '^[0-9]+')) > 1
+)
+
+select
+    listed.*,
+    (sp.source is not null) as is_shared_point
+from listed
+left join shared_points as sp
+    on sp.source = listed.source and sp.latitude = listed.latitude and sp.longitude = listed.longitude

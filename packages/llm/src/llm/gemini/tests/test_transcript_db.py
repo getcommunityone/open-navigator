@@ -74,3 +74,15 @@ def test_normalize_yt_shape():
         "transcript_source",
     }
     assert yt["is_auto_generated"] is True
+
+
+def test_localview_stamps_become_segments_and_leave_the_text():
+    yt = normalize_transcript_row(
+        {"video_id": "v", "raw_text": "[0:04:18] approves a dental\n[0:04:20] provider agreement"}
+    )
+    assert yt["raw_text"] == "approves a dental provider agreement"
+    assert [(s["start"], s["text"]) for s in yt["segments"]] == [
+        (258.0, "approves a dental"),
+        (260.0, "provider agreement"),
+    ]
+    assert yt["transcript_source"].endswith("(raw_text stamps)")

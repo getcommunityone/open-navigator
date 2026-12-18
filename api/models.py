@@ -194,7 +194,7 @@ class SocialFollow(Base):
 # ============================================================================
 # FEED PERSONALIZATION MODELS
 # ============================================================================
-# Operational user-preference tables for the feed-setup screen. Like User /
+# Operational user-preference tables, first made for the old feed-setup screen. Like User /
 # SocialFollow these are ORM-managed public-schema tables (NOT dbt marts),
 # auto-created by Base.metadata.create_all in api/database.py at startup. All
 # three cascade-delete with their owning user.
@@ -379,6 +379,77 @@ class PersonClaim(Base):
         return f"<PersonClaim {self.person_claim_id} {self.person_id} {self.status}>"
 
 
+class CommunitySiteClaim(Base):
+    """A signed-in user's claim on a government's hosted community page (#3912).
+
+    Grain: one row per (jurisdiction_id, user_id). ``jurisdiction_id`` is carried as text, not a FK, because
+    ``public.jurisdictions`` is a view in the default serving mode (the same reason as ``community_site_takedown``).
+    App-owned like ``person_claim``: created by ``Base.metadata.create_all``. ``status`` is 'verified' only when the
+    user's sign-in email hashes to the ``email_sha256`` of a current official of that government
+    (``verified_via='official_email'``, ``person_id`` that official); otherwise 'pending' for manual review.
+    Neither the email nor any hash is stored here.
+    """
+
+    __tablename__ = "community_site_claim"
+    __table_args__ = (
+        UniqueConstraint("jurisdiction_id", "user_id", name="uq_community_site_claim_place_user"),
+        CheckConstraint(
+            "status IN ('pending', 'verified', 'rejected')", name="ck_community_site_claim_status"
+        ),
+    )
+
+    community_site_claim_id = Column(Integer, primary_key=True)
+    jurisdiction_id = Column(Text, nullable=False, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_community_site_claim_user"),
+        nullable=False,
+        index=True,
+    )
+    status = Column(String(10), nullable=False, default="pending")
+    verified_via = Column(String(32), nullable=True)
+    # The matching official (``person_government.person_id``), text with no FK: dbt rebuilds that relation.
+    person_id = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<CommunitySiteClaim {self.community_site_claim_id} {self.jurisdiction_id} {self.status}>"
+
+
+class CommunitySiteStatement(Base):
+    """A government's own links and short description on its hosted community page (#3912).
+
+    Grain: one row per ``jurisdiction_id`` (the government). Written only by a user whose ``community_site_claim`` for
+    that place is 'verified'; shown on the page as "From [government]", apart from the record, never over it. The GET
+    route shows it only while the claim it was written under is still verified, so rejecting a claim hides it.
+    ``jurisdiction_id`` is text with no FK, as on the claim and takedown tables (``public.jurisdictions`` is a view).
+    ``links`` is a JSON list of ``{"label", "url"}`` (at most 5, https only). No email or name is stored.
+    """
+
+    __tablename__ = "community_site_statement"
+
+    community_site_statement_id = Column(Integer, primary_key=True)
+    jurisdiction_id = Column(Text, nullable=False, unique=True)
+    community_site_claim_id = Column(
+        Integer,
+        ForeignKey(
+            "community_site_claim.community_site_claim_id",
+            ondelete="CASCADE",
+            name="fk_community_site_statement_claim",
+        ),
+        nullable=False,
+        index=True,
+    )
+    description = Column(Text, nullable=True)
+    links = Column(JSON, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<CommunitySiteStatement {self.community_site_statement_id} {self.jurisdiction_id}>"
+
+
 class PersonProfileEdit(Base):
     """A proposed profile edit or feedback note from a claimant (#1062).
 
@@ -425,8 +496,9 @@ class SpeakerClaim(Base):
     Grain: one row per request. ``public_comment_id`` is ``public.public_comment.public_comment_id`` carried as text,
     not a FK, because dbt drops and rebuilds that relation (the same reason as ``person_claim.person_id``).
     ``requested_action`` is claim (add a full name or organization), correct (fix the attribution), hide (show "A
-    resident"), remove (drop the quote; the recording link stays) or feedback. Every row starts ``pending`` for manual
-    review during the pilot; serving marts honour an approved hide or remove (a later slice). Nothing is enriched:
+    resident"), remove (drop the quote; the recording link stays) or feedback. Every row starts ``pending``. A
+    ``passage_speaker`` hide or remove (the id is a ``meeting_passage_speaker_id`` or ``meeting_speaker_intro_id``)
+    clears that name at once, pending or approved (#1281). Comment hides still wait for approval. Nothing is enriched:
     ``display_name``, ``gist`` and ``note`` hold only what the person typed, and the row is theirs to delete. App-owned
     like ``user``: created by ``Base.metadata.create_all``.
     """
@@ -441,18 +513,26 @@ class SpeakerClaim(Base):
             "status IN ('pending', 'approved', 'rejected')", name="ck_speaker_claim_status"
         ),
         CheckConstraint(
-            "comment_source IN ('public_comment', 'meeting_comment')", name="ck_speaker_claim_comment_source"
+            "comment_source IN ('public_comment', 'meeting_comment', 'passage_speaker')",
+            name="ck_speaker_claim_comment_source",
+        ),
+        # Migration 132 (#4294): only a hide or remove may outlive the account that asked for it.
+        CheckConstraint(
+            "user_id IS NOT NULL OR requested_action IN ('hide', 'remove')",
+            name="ck_speaker_claim_user_or_hidden",
         ),
         Index("ix_speaker_claim_comment_user", "public_comment_id", "user_id"),
     )
 
     speaker_claim_id = Column(Integer, primary_key=True)
     public_comment_id = Column(Text, nullable=False, index=True)
-    # Which served relation the id is from: public.public_comment, or public.meeting_comment (the id the data center
-    # quotes carry as data_center_comment_id).
+    # Which served relation the id is from: public.public_comment, public.meeting_comment (the id the data center
+    # quotes carry as data_center_comment_id), or passage_speaker (meeting_passage_speaker_id or
+    # meeting_speaker_intro_id, #1281).
     comment_source = Column(String(16), nullable=False)
+    # Null once the account is deleted: a hide or remove stays in force without the person (api/account_deletion.py).
     user_id = Column(
-        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=False, index=True
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=True, index=True
     )
     requested_action = Column(String(10), nullable=False)
     status = Column(String(10), nullable=False, default="pending", server_default=text("'pending'"))
@@ -483,7 +563,7 @@ class UserEmailPref(Base):
     __tablename__ = "user_email_pref"
     __table_args__ = (
         CheckConstraint(
-            "alert_frequency IN ('weekly', 'daily')", name="ck_user_email_pref_alert_frequency"
+            "alert_frequency IN ('weekly', 'daily', 'site')", name="ck_user_email_pref_alert_frequency"
         ),
     )
 
@@ -557,6 +637,7 @@ class AlertMatch(Base):
         ForeignKey("email_send.email_send_id", ondelete="SET NULL", name="fk_alert_match_email_send"),
         nullable=True,
     )
+    read_at = Column(DateTime(timezone=True), nullable=True)  # when the reader saw it on the alerts page (#4295)
 
     def __repr__(self):
         return f"<AlertMatch {self.alert_match_id} {self.topic_slug}>"
@@ -735,3 +816,187 @@ class Obituary(Base):
 
     def __repr__(self):
         return f"<Obituary {self.slug} {self.status}>"
+
+
+class ObituaryRemovalRequest(Base):
+    """A family's request to take a notice down (#3243).
+
+    Grain: one row per request. ``requester_email`` and ``reason`` are private: shown to admins only, never served, and
+    the email is cleared by retention after 90 days (``hosting.retention.obituary``). ``email_matches_submitter`` says
+    whether the email equals the notice's submitter email when the request arrived; a request is honoured without it
+    when the risk is plausible (AGENTS.md, "Correction and removal"). ``status`` is ``open`` until an admin archives
+    the notice (``archived``) or dismisses the request (``dismissed``).
+    """
+
+    __tablename__ = "obituary_removal_request"
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'archived', 'dismissed')", name="ck_obituary_removal_request_status"),
+        Index("ix_obituary_removal_request_status", "status", "created_at"),
+    )
+
+    request_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    obituary_id = Column(Uuid, ForeignKey("obituary.id", ondelete="CASCADE"), nullable=False, index=True)
+    requester_email = Column(Text, nullable=True)  # private; nullable so retention can clear it
+    reason = Column(Text, nullable=False)  # private
+    email_matches_submitter = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    status = Column(Text, nullable=False, default="open", server_default=text("'open'"))
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_by = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<ObituaryRemovalRequest {self.request_id} {self.status}>"
+
+
+# ============================================================================
+# ASK THE CITY (#4059)
+# ============================================================================
+# App-owned like contact_submission: created by Base.metadata.create_all, never copied by the serving sync. Neither table
+# holds who asked or who replied. Design: web_docs/docs/development/ask-the-city.md.
+
+
+class CityQuestionAsk(Base):
+    """When readers last opened a question for a place, so one city isn't asked again and again.
+
+    Grain: one row per place, topic and question. A date and a count only.
+    """
+
+    __tablename__ = "city_question_ask"
+
+    jurisdiction_id = Column(Text, primary_key=True)
+    topic_slug = Column(Text, primary_key=True)
+    question_key = Column(Text, primary_key=True)
+    last_asked_on = Column(Date, nullable=False)
+    ask_count = Column(Integer, nullable=False, default=1, server_default=text("1"))
+
+
+class CityQuestionReply(Base):
+    """A reply a reader got from a government, kept for the review queue (#4060) and never served.
+
+    Grain: one row per reply sent in. Emails and phone numbers are removed from ``reply_text`` before it is stored.
+    """
+
+    __tablename__ = "city_question_reply"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'owner', 'confirmed', 'rejected')", name="ck_city_question_reply_status"),
+        Index("ix_city_question_reply_place", "jurisdiction_id", "topic_slug", "status"),
+    )
+
+    city_question_reply_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    jurisdiction_id = Column(Text, nullable=False)
+    topic_slug = Column(Text, nullable=False)
+    question_key = Column(Text, nullable=False)
+    reply_text = Column(Text, nullable=False)
+    source_url = Column(Text, nullable=True)
+    replied_on = Column(Date, nullable=True)
+    status = Column(Text, nullable=False, default="pending", server_default=text("'pending'"))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    # Set by the review queue (#4060): who decided ("page_check", "agent" or "owner"), why, and when.
+    reviewed_by = Column(Text, nullable=True)
+    review_reason = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class UserNeighborhood(Base):
+    """The one Census block group a reader follows (#4216, migration 134): about 600 to 3,000 people, never an address.
+
+    Its own table, not ``social_follows``: follows are counted in public, this never is. Stopping clears both columns.
+    ``block_group_geoid`` is a text key into the dbt-built ``census_block_group`` view, which can't carry a foreign key;
+    the API checks it before saving. Never log ``block_group_geoid``.
+    """
+
+    __tablename__ = "user_neighborhood"
+    __table_args__ = (
+        CheckConstraint("length(block_group_geoid) = 12", name="ck_user_neighborhood_geoid"),
+        CheckConstraint("(block_group_geoid IS NULL) = (followed_at IS NULL)", name="ck_user_neighborhood_both"),
+    )
+
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_user_neighborhood_user"), primary_key=True
+    )
+    block_group_geoid = Column(Text, nullable=True)
+    followed_at = Column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self):
+        # Never the area.
+        return f"<UserNeighborhood user:{self.user_id}>"
+
+
+class NewsletterSignup(Base):
+    """A pending email-only sign-up for one place's Our Town Weekly (#4251, migration 130).
+
+    Grain: one row per (email, place) that has been asked to confirm and hasn't. Confirming (POST /api/newsletter/confirm)
+    makes or finds the account, turns that place's weekly email on in ``social_follows`` and deletes this row; unconfirmed
+    rows are deleted after 7 days. ``email`` is lower-case. Only the SHA-256 of the confirm token is stored. There is no
+    foreign key on ``jurisdiction_id``: like ``social_follows.target_uid`` and ``city_question_*`` it is a text key into
+    the dbt-built ``jurisdictions`` mart, which has no enforced key. Never log ``email`` or the token.
+    """
+
+    __tablename__ = "newsletter_signup"
+    __table_args__ = (
+        UniqueConstraint("email", "jurisdiction_id", name="uq_newsletter_signup_email_place"),
+        UniqueConstraint("token_hash", name="uq_newsletter_signup_token_hash"),
+        CheckConstraint("send_count >= 0", name="ck_newsletter_signup_send_count"),
+        Index("ix_newsletter_signup_confirm_sent_at", "confirm_sent_at"),
+    )
+
+    newsletter_signup_id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    email = Column(Text, nullable=False)
+    jurisdiction_id = Column(Text, nullable=False)
+    token_hash = Column(Text, nullable=False)
+    consent_version = Column(Text, nullable=False)
+    consented_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    confirm_sent_at = Column(DateTime(timezone=True), nullable=False)
+    send_count = Column(SmallInteger, nullable=False, default=1, server_default=text("1"))
+
+    def __repr__(self):
+        return f"<NewsletterSignup {self.newsletter_signup_id} sent:{self.send_count}>"
+
+
+class ErrorReport(Base):
+    """A mistake a reader reported on a page, a record or a chat answer (#4284, migration 131). Never served.
+
+    Grain: one row per distinct report still waiting; the same report sent again adds to ``report_count``. Nothing about
+    who sent it is kept, and emails and phone numbers are removed from the typed text before it is stored. There is no
+    foreign key on ``record_id``: like ``city_question_*`` it is a text key into dbt-built views, which have no enforced
+    key. The ``chat_*`` columns are filled only for ``record_type = 'chat_answer'``: an answer is kept nowhere else.
+    """
+
+    __tablename__ = "error_report"
+    __table_args__ = (
+        CheckConstraint(
+            "record_type IN ('meeting_summary', 'transcript', 'decision', 'meeting', 'chat_answer', 'page')",
+            name="ck_error_report_record_type",
+        ),
+        CheckConstraint(
+            "kind IN ('wrong_fact', 'wrong_place', 'wrong_person', 'wrong_date', 'out_of_date', 'missing', "
+            "'not_in_sources', 'privacy', 'other')",
+            name="ck_error_report_kind",
+        ),
+        CheckConstraint("status IN ('new', 'confirmed', 'fixed', 'rejected', 'duplicate')", name="ck_error_report_status"),
+        CheckConstraint("report_count >= 1", name="ck_error_report_count"),
+        CheckConstraint("(record_type = 'chat_answer') = (chat_answer IS NOT NULL)", name="ck_error_report_chat"),
+        Index("ix_error_report_status_created", "status", "created_at"),
+        Index("ix_error_report_record", "record_type", "record_id"),
+    )
+
+    error_report_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    record_type = Column(Text, nullable=False)
+    record_id = Column(Text, nullable=True)
+    kind = Column(Text, nullable=False)
+    page_path = Column(Text, nullable=False)
+    state_code = Column(Text, nullable=True)
+    place = Column(Text, nullable=True)
+    note = Column(Text, nullable=True)
+    chat_question = Column(Text, nullable=True)
+    chat_answer = Column(Text, nullable=True)
+    chat_sources = Column(JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True)
+    chat_model = Column(Text, nullable=True)
+    chat_prompt_version = Column(Text, nullable=True)
+    status = Column(Text, nullable=False, default="new", server_default=text("'new'"))
+    report_count = Column(Integer, nullable=False, default=1, server_default=text("1"))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    last_reported_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    review_note = Column(Text, nullable=True)

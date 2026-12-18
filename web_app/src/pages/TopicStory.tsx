@@ -15,7 +15,6 @@ import {
   HATES_MIN_MEETINGS,
   captionSubhead,
   pickCaption,
-  strongVerbNote,
   positionCounts,
   whoOf,
   withTopicBlank,
@@ -45,7 +44,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
-import MapSkeleton from '../components/stance/MapSkeleton'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import ReadingScope from '../components/stance/ReadingScope'
 import { DEFAULT_SIDE } from '../components/home/readingKey'
 import { useTopicReading } from '../hooks/useTopicReading'
@@ -53,10 +52,10 @@ import SurveyMap from '../components/stance/SurveyMap'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
-import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG } from '../components/stance/mapLayer'
+import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, stationKindOf } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
 import TimelineChart, { useScopeCityLabel } from '../components/stance/TimelineChart'
@@ -70,6 +69,7 @@ import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransitio
 import ScopeBar from '../components/stance/ScopeBar'
 import ScopeNote from '../components/stance/ScopeNote'
 import { StoryBottomBar } from '../components/stance/StoryProgress'
+import StoryShortcuts, { useStoryEvents } from '../components/stance/StoryShortcuts'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import TopicPositionsBreakdown from '../components/stance/TopicPositionsBreakdown'
@@ -87,7 +87,7 @@ import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
 import MovingPanel from '../components/stance/MovingPanel'
 import { useTopicConferences } from '../hooks/useTopicConferences'
 import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
-import LocalGroupsPanel from '../components/stance/LocalGroupsPanel'
+import LocalGroupsPanel, { LOCAL_GROUPS_SIDE_NOTE } from '../components/stance/LocalGroupsPanel'
 import { useTopicLocalGroups } from '../hooks/useTopicLocalGroups'
 import { LOCAL_GROUPS_TOPIC, localGroupsAvailability } from '../utils/topicLocalGroups'
 import { useTopicMoving } from '../hooks/useTopicMoving'
@@ -209,10 +209,8 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
     const raw = (sp.get('state') ?? '').trim().toUpperCase()
     const where = STATE_CODES.includes(raw) ? (STATE_CODE_TO_NAME[raw] ?? raw) : 'the United States'
     return (
-      <div className="folio stance-game stance-story" aria-busy="true">
-        <div className="stance-story-loading">
-          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
-        </div>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what={`the story for ${where}`} />
       </div>
     )
   }
@@ -228,8 +226,8 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   }
   if (!def && topicStories.pending) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16" aria-busy="true">
-        <p className="text-stone-500">Loading the story…</p>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what="the story" />
       </div>
     )
   }
@@ -266,10 +264,8 @@ function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<
     const stateDisplay = askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : null
     const where = askedCity && stateDisplay ? `${askedCity}, ${stateDisplay}` : (stateDisplay ?? 'the United States')
     return (
-      <div className="folio stance-game stance-story" aria-busy="true">
-        <div className="stance-story-loading">
-          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
-        </div>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what={`the story for ${where}`} />
       </div>
     )
   }
@@ -323,6 +319,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           n.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           n.delete(MAP_STATE_PARAM)
+          n.delete(MAP_COUNTY_PARAM)
           return n
         },
         { replace: true },
@@ -495,6 +492,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     dialogOpen: placeOpen,
     reduced,
   })
+  useStoryEvents(def.slug, screens[active]?.id)
   const boxFlight = useBoxFlight()
   useStoryBoxTransition(rootRef, active, reduced)
   useIdleNudge({ rootRef, screen: `[data-panel="${active}"]`, resetKey: active, entranceMs: NUDGE_ENTRANCE_MS })
@@ -549,6 +547,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       jobLayer={def.slug === JOBS_SLUG}
       cameraLayer={def.slug === 'license-plate-readers'}
       healthLayer={def.slug === HEALTH_SLUG}
+      crashLayer={def.slug === TRAFFIC_SLUG}
+      venueLayer={def.slug === ENTERTAINMENT_SLUG}
+      stationKind={stationKindOf(def.slug)}
       byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={stateCode}
@@ -566,7 +567,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       stanceLoading={reading.loading}
       stanceUnit="meetings"
       positions={words}
-      strongVerbNote={strongVerbNote(def.slug)}
     />
   )
 
@@ -720,7 +720,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       case 'groups':
         return {
           headline: 'Local groups organizing against Flock cameras',
-          context: `Independent groups that organize against Flock cameras, listed by DeFlock. Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
+          context: `Independent groups that organize against Flock cameras, listed by DeFlock. ${LOCAL_GROUPS_SIDE_NOTE} Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
           right: <LocalGroupsPanel topic={def.slug} stateCode={stateCode} city={groupsCity} />,
         }
       case 'nonprofits':
@@ -813,7 +813,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           context: positionsContext(screen),
           right: counts ? (
             <>
-              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" who={who} />
+              <TopicPositionsBreakdown
+                counts={counts}
+                words={words}
+                scopeLabel={label}
+                labelledBy="story-h-positions"
+                who={who}
+                drill={{ topic: def.slug, side, proposition: propositionParam ?? null, scope: { stateCode: stateCode ?? undefined, city } }}
+              />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
               <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>
@@ -1118,6 +1125,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         stateName={stateName}
         city={city}
         current={screens[active]?.eyebrow ?? ''}
+        shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}

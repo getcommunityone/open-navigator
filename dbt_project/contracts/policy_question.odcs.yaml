@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.policy_question`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.policy_question`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -61,6 +61,7 @@ schema:
     name: cofog_code
     logicalType: string
     physicalType: text
+    description: UN COFOG code for primary_theme (e.g. COFOG-01), from the theme-to-COFOG map in llm.gemini.policy_themes; null when the theme has none.
   - id: scope
     name: scope
     logicalType: string
@@ -71,50 +72,62 @@ schema:
     name: status
     logicalType: string
     physicalType: text
+    description: 'Registry status. Always ''active'' today: the clustering pipeline and the curated seed both write ''active''.'
   - id: first_seen
     name: first_seen
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: Earliest date among the question's member items when it was clustered (decision extraction time, or a bill's latest action date); a fixed date for curated questions.
   - id: member_count
     name: member_count
     logicalType: integer
     physicalType: integer
+    description: Number of decisions or bills in the question's cluster when it was minted; for a curated question, its number of attached instances.
   - id: instances_total
     name: instances_total
     logicalType: integer
     physicalType: integer
+    description: Linked instances (local decisions plus state bills) in question_instance; 0 when none.
   - id: decisions_total
     name: decisions_total
     logicalType: integer
     physicalType: integer
+    description: Of instances_total, the local decisions.
   - id: bills_total
     name: bills_total
     logicalType: integer
     physicalType: integer
+    description: Of instances_total, the state bills.
   - id: jurisdictions_total
     name: jurisdictions_total
     logicalType: integer
     physicalType: integer
+    description: Distinct places (state code plus jurisdiction name) with at least one instance.
   - id: jurisdictions_approved
     name: jurisdictions_approved
     logicalType: integer
     physicalType: integer
+    description: Of jurisdictions_total, places with at least one instance in the approved outcome family (approved decision or enacted bill).
   - id: states_total
     name: states_total
     logicalType: integer
     physicalType: integer
+    description: Distinct states with at least one instance.
   - id: approved_count
     name: approved_count
     logicalType: integer
     physicalType: integer
+    description: 'Instances in the approved family: approved decisions and enacted bills.'
   - id: denied_count
     name: denied_count
     logicalType: integer
     physicalType: integer
+    description: 'Instances in the denied family: denied decisions, and bills that failed or died in committee.'
   - id: deferred_count
     name: deferred_count
     logicalType: integer
     physicalType: integer
+    description: 'Instances in the deferred family: deferred decisions and carried-over bills.'
   - id: moratorium_count
     name: moratorium_count
     logicalType: integer
@@ -125,10 +138,12 @@ schema:
     name: other_count
     logicalType: integer
     physicalType: integer
+    description: 'Instances in the other family: other decisions and pending bills.'
   - id: model_name
     name: model_name
     logicalType: string
     physicalType: text
+    description: Model that labeled the question (the LLM name, or 'heuristic' when no LLM was used); 'curated' for hand-authored featured questions.
   - id: is_featured
     name: is_featured
     logicalType: boolean

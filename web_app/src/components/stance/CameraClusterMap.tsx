@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, useMap, useMapEvents } from 'react-leaflet'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -10,7 +10,9 @@ import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { CAMERA_COLOR } from './cameraColor'
 import { countyBubbleTitle, fitOf, isStreetLevel, showCountyBubbles, type Fit } from './cameraDrill'
 import { cameraPinHtml } from './cameraPin'
-import { mergeClose, paddedBbox } from './clusterMapMath'
+import AreaBasemap from './AreaBasemap'
+import type { StreetFocus } from './pointLayers'
+import { STREET_MAP_ZOOM, mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, toBounds } from './clusterMap'
 import { PIN_H, PIN_W } from './siteStreet'
 
@@ -32,6 +34,8 @@ export { countLabel } from './clusterMapMath'
  * Every number is a count of cameras DeFlock mapped on OpenStreetMap; nothing is invented. Lazy-loaded with its frame.
  */
 
+const CREDIT = 'cameras: <a href="https://deflock.org/">DeFlock</a> (ODbL)'
+
 const pinIcon = () =>
   L.divIcon({ className: 'camera-pin-icon', html: cameraPinHtml(CAMERA_COLOR), iconSize: [PIN_W, PIN_H], iconAnchor: [PIN_W / 2, PIN_H - 1], popupAnchor: [0, -PIN_H] })
 const CONE_STYLE = { color: CAMERA_COLOR, weight: 1.5, opacity: 0.9, fillColor: CAMERA_COLOR, fillOpacity: 0.35, interactive: false } as const
@@ -50,7 +54,7 @@ function ServerClusters({ stateCode, bounds, onData }: { stateCode: string | nul
   const [view, setView] = useState(() => viewOf(map))
   useMapEvents({ moveend: () => setView(viewOf(map)) })
   // #3492: the state's opening zoom; at it or wider the map shows the county bubbles.
-  const stateZoom = useMemo(() => (stateCode ? Math.floor(map.getBoundsZoom(bounds)) : null), [map, stateCode, bounds])
+  const stateZoom = useMemo(() => (stateCode ? Math.min(STREET_MAP_ZOOM - 1, Math.floor(map.getBoundsZoom(bounds))) : null), [map, stateCode, bounds])
   const counties = useQuery({
     queryKey: ['alpr-cameras', 'counties', stateCode],
     queryFn: () => fetchAlprCameraCounties(stateCode!),
@@ -176,7 +180,7 @@ function useStateBounds(stateCode: string | null) {
   return { bounds, pending: !!stateCode && q.isPending, error: !!stateCode && q.isError, empty: !!stateCode && !!q.data && !bounds, refetch: q.refetch }
 }
 
-export default function CameraClusterMap({ stateCode = null, scopeLabel }: { stateCode?: string | null; scopeLabel: string }) {
+export default function CameraClusterMap({ stateCode = null, scopeLabel, onStreet, focus = null, height = BOX.height }: { stateCode?: string | null; scopeLabel: string; /** #3978: open on this spot (a mark clicked on the state's shapes) instead of the whole state. */ focus?: StreetFocus | null; height?: string; onStreet?: (street: boolean) => void }) {
   const sb = useStateBounds(stateCode)
   const [data, setData] = useState<{ d: AlprCameraClusters | undefined; failed: boolean }>({ d: undefined, failed: false })
   const onData = useMemo(() => (d: AlprCameraClusters | undefined, failed: boolean) => setData({ d, failed }), [])
@@ -193,14 +197,11 @@ export default function CameraClusterMap({ stateCode = null, scopeLabel }: { sta
   const d = data.d
   const unavailable = !!d && !d.available
   return (
-    <div style={{ ...BOX, position: 'relative' }} className="camera-map" data-camera-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of license plate reader cameras, ${scopeLabel}`}>
-      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · cameras: <a href="https://deflock.org/">DeFlock</a> (ODbL)'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+    <div style={{ ...BOX, height, position: 'relative' }} className="camera-map" data-camera-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of license plate reader cameras, ${scopeLabel}`}>
+      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: '#ffffff' }}>
+        <AreaBasemap stateCode={stateCode} credit={CREDIT} onStreet={onStreet} />
         <ServerClusters stateCode={stateCode} bounds={sb.bounds} onData={onData} />
-        <FitAndFloor bounds={sb.bounds} slack={stateCode ? 1 : 0} />
+        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} focus={focus} />
       </MapContainer>
       {(!d || data.failed || unavailable) && (
         <div className="camera-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-camera-status={data.failed ? 'error' : unavailable ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>

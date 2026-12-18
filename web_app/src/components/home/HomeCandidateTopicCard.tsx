@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
-import { strongVerbNote } from '../../utils/storyCaption'
 import PlaceControl from '../stance/PlaceControl'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -135,7 +134,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         textKey={topic.slug}
         head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
-        <h1 id="home-story-dc" className="font-display home-story-headline">
+        <h2 id="home-story-dc" className="font-display home-story-headline">
           {none ? (
             <>No recorded meeting in {placeBlank} has discussed {topicWord} in {yearLabel}.</>
           ) : (
@@ -143,7 +142,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               {topicWord} came up in {fmt(topic.meetings_b)} {topic.meetings_b === 1 ? 'meeting' : 'meetings'} in {placeBlank}, {yearLabel}.
             </>
           )}
-        </h1>
+        </h2>
         </>}
         rest={<>
         <p className="home-story-subhead">{subhead}</p>
@@ -173,7 +172,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             topicId={topic.topic_id}
             mapState={mapState}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
             {...buildTopicMapProps({
               slug: topic.slug,
               subject,
@@ -185,7 +184,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               cardSlot,
               kpiSlot,
               href: where,
-              strongVerbNote: strongVerbNote(topic.slug),
               // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.
               reads,
               rows: { city: stateCode && stateCode === mapState ? city ?? null : null },

@@ -27,10 +27,16 @@ import {
   type StageReportRow,
 } from '../api/batchJobs'
 import DeploymentPanel from '../components/DeploymentPanel'
+import LoadError from '../components/loading/LoadError'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import TableSkeleton from '../components/loading/TableSkeleton'
+import { STAGE_COLS, STAGE_HEADS, STAGE_LABEL, STAGE_LIST } from '../components/batch/stageTable'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
 import BudgetPanel from '../components/batch/BudgetPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
+import { DiscoverPaceDetails } from '../components/batch/DiscoverPaceDetails'
+import { discoverPaceLabel, latestIso } from '../components/batch/discoverPaceLogic'
 import {
   MAX_DAYS,
   MAX_VIDEOS_PER_PLACE,
@@ -43,6 +49,8 @@ import {
   plainLogLine,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
+import { batchRowsStale } from '../lib/pipelineHeader'
+import { discoverSplit } from '../lib/discoverSplit'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
 import { savedSummaryNote } from '../lib/savedSummaryNote'
 import { LinkifiedText } from '../utils/linkifiedText'
@@ -355,12 +363,15 @@ function FailedVideosPanel({
   rows,
   scopeLabel,
   subtitle,
+  loading = false,
   onClose,
   onSelectJurisdiction,
 }: {
   rows: FailedVideoRow[]
   scopeLabel: string
   subtitle?: string
+  /** No rows yet because they are still on their way: no count and no "none" sentence until they are in (#3687). */
+  loading?: boolean
   onClose: () => void
   onSelectJurisdiction?: (batchId: string, jurisdictionId: string) => void
 }) {
@@ -370,8 +381,9 @@ function FailedVideosPanel({
         <div>
           <h3 className="text-sm font-semibold text-red-900">Failed videos</h3>
           <p className="text-xs text-red-800/80">
-            {scopeLabel} · {rows.length} video{rows.length === 1 ? '' : 's'}
-            {subtitle ? ` · ${subtitle}` : ''}
+            {scopeLabel}
+            {loading ? '' : ` · ${rows.length} video${rows.length === 1 ? '' : 's'}`}
+            {!loading && subtitle ? ` · ${subtitle}` : ''}
           </p>
         </div>
         <button
@@ -383,7 +395,9 @@ function FailedVideosPanel({
         </button>
       </div>
       <div className="overflow-auto max-h-[min(420px,55vh)]">
-        {rows.length === 0 ? (
+        {loading ? (
+          <PanelSkeleton what="the failed videos" minHeight={120} className="border-0" />
+        ) : rows.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-slate-500">
             No per-video failure log yet. Failures are recorded when backfill runs with{' '}
             <code className="rounded bg-slate-100 px-1">--batch-id</code>.
@@ -1244,9 +1258,12 @@ export default function BatchJobStatusPage() {
   )
 
   const stopLaunch = useCallback(
-    async (step?: string) => {
+    async (step?: string, outside = false) => {
       const label = step ? `the '${step}' run` : 'all running jobs'
-      if (!window.confirm(`Stop ${label}? In-flight work checkpoints and the process exits.`)) {
+      const what = outside
+        ? `${label}? It was started outside this page. What it has saved is kept, and the next run carries on from there.`
+        : `${label}? In-flight work checkpoints and the process exits.`
+      if (!window.confirm(`Stop ${what}`)) {
         return
       }
       setStopping(true)
@@ -1642,25 +1659,33 @@ export default function BatchJobStatusPage() {
   }
 
   return (
-    <div className="min-h-0 w-full space-y-4">
+    <div className="min-h-0 w-full space-y-4" aria-busy={isFetching || undefined}>
       <JobTypeTabs active={jobType} onChange={setJobType} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-600">
-          Live from <code>bronze.youtube_batch_job_runs</code> via{' '}
-          <code>GET /api/batch-jobs/stream</code>
+        {/* #3687: said only once it is true; the line's height is held so nothing moves. */}
+        <p className="min-h-[1.25rem] text-xs text-slate-600">
           {streamLive && (
-            <span className="ml-2 inline-flex items-center gap-1 text-emerald-700">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-              connected
-            </span>
+            <>
+              Live from <code>bronze.youtube_batch_job_runs</code> via{' '}
+              <code>GET /api/batch-jobs/stream</code>
+              <span className="ml-2 inline-flex items-center gap-1 text-emerald-700">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                connected
+              </span>
+            </>
           )}
         </p>
       </div>
 
       {isPending && !data && (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Loading batch summary…
-        </div>
+        <TableSkeleton
+          what="the batch jobs"
+          className="shadow-sm [--ld-radius:12px]"
+          gridClass={STAGE_COLS}
+          rowHeight={63}
+          rowNames={STAGE_LIST.map((s, i) => `${i + 1} · ${STAGE_LABEL[s]}`)}
+          columns={STAGE_HEADS}
+        />
       )}
 
       {data?.from_saved ? (
@@ -1673,26 +1698,14 @@ export default function BatchJobStatusPage() {
 
       {isError && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Could not load batch jobs: {batchJobsFetchErrorMessage(error)}
+          <LoadError what="the batch jobs" onRetry={() => void refetch()} />
           <p className="mt-2 text-xs text-red-700">
-            Start or restart the API:{' '}
+            {batchJobsFetchErrorMessage(error)} Start or restart the API:{' '}
             <code className="rounded bg-red-100 px-1">
               uvicorn api.main:app --reload --port 8001
             </code>
             . Apply migration 073 if needed. Batch runs sync from{' '}
             <code>run_priority_states_last_n.sh</code>.
-            {!streamLive && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => refetch()}
-                >
-                  Retry load
-                </button>
-              </>
-            )}
           </p>
         </div>
       )}
@@ -1748,33 +1761,14 @@ export default function BatchJobStatusPage() {
               else next.delete('state')
               setSearchParams(next, { replace: true })
             }
-            const stageList: PipelineStage[] = [
-              'discover',
-              'videos',
-              'transcripts',
-              'transcripts_diarized',
-              'analyses_light',
-              'reports_light',
-              'analyses_full',
-              'reports_full',
-            ]
-            const stageLabel: Record<string, string> = {
-              discover: 'Discover',
-              videos: 'Videos',
-              transcripts: 'Transcripts',
-              transcripts_diarized: 'Speaker-labelled transcripts (Gemini)',
-              analyses_light: 'Analysis light',
-              reports_light: 'Reports light',
-              analyses_full: 'Analysis full',
-              reports_full: 'Reports full',
-            }
-            // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts).
+            // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts; #4557: special districts).
             const entityShort: Record<string, string> = {
               counties: 'Co',
               cities: 'City',
               municipalities: 'City',
               townships: 'Twp',
               school_districts: 'SD',
+              special_districts: 'Sp',
               openpublica: 'OP',
             }
             const entityLabel: Record<string, string> = {
@@ -1783,6 +1777,7 @@ export default function BatchJobStatusPage() {
               municipalities: 'Cities',
               townships: 'Towns and townships',
               school_districts: 'School districts',
+              special_districts: 'Special districts (searched last)',
               openpublica: 'Open Publica places (no channel needed)',
             }
             // Count-only lines (#3005): where Transcripts come from, and which reading Analysis light counts.
@@ -1846,12 +1841,12 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'active governments, or places with a website or known channel — non-government places left out',
+                sub: 'counties, cities, towns, school districts and special districts (searched last). Counts a place once we hold a meeting video or know its channel',
                 pill: true,
                 drill: openDiscoverMisses,
-                failTitle: 'Governments with no YouTube channel found yet — tap to see which',
+                failTitle: 'Governments with no meeting video or channel yet — tap to see which',
                 inRunAll: true,
-                notFailed: 'no channel yet',
+                notFailed: 'no video yet',
               },
               {
                 n: 1,
@@ -1926,9 +1921,6 @@ export default function BatchJobStatusPage() {
                 inRunAll: false,
               },
             ]
-            // Fixed-width Failed/Run columns so the progress column lines up across rows.
-            const cols =
-              'grid grid-cols-[1.4fr_0.8fr_minmax(0,1.7fr)_4.5rem_6.5rem] items-center gap-3'
             const ls = launchStatus
             // Until the status answers once, say so instead of hiding every
             // Run/Stop button with no word (#3695).
@@ -1988,6 +1980,8 @@ export default function BatchJobStatusPage() {
                 ...stalledSteps,
               ]).map((s) => s.step),
             )
+            const discoverStep = ls?.launch_steps?.find((s) => s.step === 'discover')
+            const discoverNote = discoverStep?.note
             const runningStages = new Set<PipelineStage>()
             outsideSteps.forEach((s) =>
               (stepStages[s] ?? []).forEach((g) => runningStages.add(g)),
@@ -2021,10 +2015,10 @@ export default function BatchJobStatusPage() {
             /** Which launch step a stage's ■ Stop should target. */
             const stopStepForStage = (stage: PipelineStage): string | null => {
               const step = stageStep[stage]
-              if (runningSteps.has(step) || stalledSteps.has(step)) return step
+              if (runningSteps.has(step) || stalledSteps.has(step) || outsideSteps.has(step)) return step
               if (
                 stage === 'transcripts' &&
-                (runningSteps.has('backfill') || stalledSteps.has('backfill'))
+                (runningSteps.has('backfill') || stalledSteps.has('backfill') || outsideSteps.has('backfill'))
               ) {
                 return 'backfill'
               }
@@ -2043,7 +2037,7 @@ export default function BatchJobStatusPage() {
               return null
             }
             // Header "last activity" = freshest stage stamp (parsed time, not string).
-            const freshestIso = stageList
+            const freshestIso = STAGE_LIST
               .map((s) => rowFor(scope, s)?.last_at || '')
               .filter(Boolean)
               .reduce<(string | null)>((best, iso) => {
@@ -2055,10 +2049,8 @@ export default function BatchJobStatusPage() {
                 return b >= a ? iso : best
               }, null)
             const freshestAgo = agoFromIso(freshestIso ?? undefined)
-            // Mirrors the API stall window (_LAUNCH_STALL_SECONDS /
-            // BATCH_JOB_INACTIVITY_SECONDS, default 3600s). Warn earlier via
+            // A job is called stalled after STALL_SECONDS (lib/pipelineHeader). Warn earlier via
             // launchStatus.warning / vpn_down (#750, default 15m).
-            const STALL_SECONDS = 3600
             const freshestAgeSecs =
               freshestIso && Number.isFinite(Date.parse(freshestIso))
                 ? Math.max(0, Math.floor((agoClockMs - Date.parse(freshestIso)) / 1000))
@@ -2067,20 +2059,22 @@ export default function BatchJobStatusPage() {
             // skipping already-done work, so totals.running alone overstates
             // liveness. Count row-running as live only with recent recorded
             // progress; otherwise it's a stalled run the reaper hasn't swept yet.
-            const rowsStale =
-              data.totals.running > 0 &&
-              runningSteps.size === 0 &&
-              freshestAgeSecs != null &&
-              freshestAgeSecs > STALL_SECONDS
-            const liveRunningRows = data.totals.running > 0 && !rowsStale
+            const rowsStale = batchRowsStale({
+              runningRows: data.totals.running,
+              liveSteps: runningSteps.size + outsideSteps.size,
+              fromSaved: !!data.from_saved,
+              secondsSinceActivity: freshestAgeSecs,
+            })
+            const liveRunningRows = data.totals.running > 0 && !rowsStale && !data.from_saved
             // Gate on live rows (not raw totals.running) so a phantom/stale
             // status=running batch after Stop all does not pin Run all (#742).
             const canRunAll =
               !!ls?.enabled &&
               !launching &&
               !pipelineBusy &&
-              !liveRunningRows
-            const isActive = liveRunningRows || runningSteps.size > 0
+              !liveRunningRows &&
+              !(data.from_saved && data.totals.running > 0)
+            const isActive = liveRunningRows || runningSteps.size > 0 || outsideSteps.size > 0
             const anyStalled = stalledSteps.size > 0 || rowsStale
             const launchWarning = (
               ls?.warning ||
@@ -2102,7 +2096,11 @@ export default function BatchJobStatusPage() {
                       : 'Running'
                     : anyStalled
                       ? 'Stalled'
-                      : 'Idle'
+                      : data.from_saved
+                        ? data.update_failed
+                          ? "Couldn't check"
+                          : 'Checking…'
+                        : 'Idle'
             const statusDot = billingExhausted || vpnDown
               ? 'bg-rose-500'
               : isActive
@@ -2182,17 +2180,19 @@ export default function BatchJobStatusPage() {
                       }`}
                     />
                     <span className="font-semibold text-slate-800">{statusText}</span>
-                    {freshestAgo ? (
+                    {freshestAgo && !data.from_saved ? (
                       <span className="text-slate-500">· last activity {freshestAgo}</span>
                     ) : null}
                     <span className="text-slate-500">
-                      {runningSteps.size > 0
-                        ? `· running ${[...runningSteps].join(', ')}`
+                      {runningSteps.size + outsideSteps.size > 0
+                        ? `· running ${[...runningSteps, ...outsideSteps].join(', ')}`
                         : rowsStale
                           ? `· ${formatCompactNumber(data.totals.running)} running, no progress >1h — likely stalled`
                           : stalledSteps.size > 0
                             ? `· ${[...stalledSteps].join(', ')} timed out (no activity 1h)`
-                            : `· ${formatCompactNumber(data.totals.running)} running`}
+                            : data.from_saved
+                              ? null
+                              : `· ${formatCompactNumber(data.totals.running)} running`}
                     </span>
                     {scope !== 'ALL' ? (
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
@@ -2329,13 +2329,13 @@ export default function BatchJobStatusPage() {
                   </div>
                 ) : null}
                 <div
-                  className={`${cols} px-4 py-2 text-[10px] font-semibold text-slate-400`}
+                  className={`${STAGE_COLS} px-4 py-2 text-[10px] font-semibold text-slate-400`}
                 >
-                  <div>Stage</div>
-                  <div>Last activity</div>
-                  <div>Progress</div>
-                  <div className="text-right">Failed</div>
-                  <div className="text-right">Run</div>
+                  {STAGE_HEADS.map((h) => (
+                    <div key={h.head} className={h.align === 'right' ? 'text-right' : undefined}>
+                      {h.head}
+                    </div>
+                  ))}
                 </div>
                 {defs.map((st, idx) => {
                   const r = rowFor(scope, st.stage)
@@ -2343,8 +2343,13 @@ export default function BatchJobStatusPage() {
                   const total = r?.total ?? 0
                   const failed = r?.failed ?? 0
                   const pct = total ? (done / total) * 100 : 0
-                  const ago = agoFromIso(r?.last_at)
                   const running = runningStages.has(st.stage)
+                  // #4593: a running Discover's Last activity also follows its log, so the column moves even while the
+                  // page shows a saved copy (from_saved) or the searches are used up and no search stamp lands.
+                  const discoverLogAt =
+                    st.stage === 'discover' && running && discoverStep?.state === 'running' ? discoverStep.last_at : ''
+                  const activityIso = latestIso(data.from_saved ? '' : r?.last_at, discoverLogAt)
+                  const ago = agoFromIso(activityIso || undefined)
                   const stopStep = stopStepForStage(st.stage)
                   const expanded = expandedStage === st.stage
                   const tm = data.stage_report?.timing?.[st.stage]
@@ -2378,7 +2383,7 @@ export default function BatchJobStatusPage() {
                       : null
                   return (
                     <Fragment key={st.stage}>
-                    <div className={`${cols} border-t border-slate-100 px-4 py-3`}>
+                    <div className={`${STAGE_COLS} border-t border-slate-100 px-4 py-3`}>
                       <button
                         type="button"
                         onClick={() =>
@@ -2389,7 +2394,7 @@ export default function BatchJobStatusPage() {
                       >
                         <div className="flex items-center gap-1 text-sm font-semibold text-slate-800">
                           <span className="text-slate-400">{expanded ? '▾' : '▸'}</span>
-                          {idx + 1} · {stageLabel[st.stage]}
+                          {idx + 1} · {STAGE_LABEL[st.stage]}
                         </div>
                         {st.sub ? (
                           <div className="mt-0.5 flex items-center gap-1 text-[11px] text-amber-600">
@@ -2420,7 +2425,7 @@ export default function BatchJobStatusPage() {
                         ) : null}
                         {outsideSteps.has(stageStep[st.stage] ?? '') ? (
                           <div className="mt-0.5 text-[11px] text-slate-500">
-                            Running, started outside this page. Stop it where it was started.
+                            Running, started outside this page.
                           </div>
                         ) : null}
                       </button>
@@ -2448,7 +2453,16 @@ export default function BatchJobStatusPage() {
                             {formatCompactNumber(done)}
                           </span>{' '}
                           / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
-                          {running && stagePaceLabel(done, total, effectiveSecs) ? (
+                          {running && st.stage === 'discover' && r && discoverPaceLabel(r) ? (
+                            <span
+                              className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
+                              data-testid="stage-pace-discover"
+                              title={r.eta_note || "This run's pace and estimated finish (expand the row for the details)"}
+                            >
+                              · {discoverPaceLabel(r)}
+                            </span>
+                          ) : null}
+                          {running && st.stage !== 'discover' && stagePaceLabel(done, total, effectiveSecs) ? (
                             <span
                               className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
                               data-testid={`stage-pace-${st.stage}`}
@@ -2466,6 +2480,16 @@ export default function BatchJobStatusPage() {
                         <div className="mt-1.5">
                           <ProgressBar pct={pct} />
                         </div>
+                        {st.stage === 'discover' && r ? (
+                          <div className="mt-1 text-xs tabular-nums text-slate-700" data-testid="discover-split">
+                            {discoverSplit(r)}
+                          </div>
+                        ) : null}
+                        {st.stage === 'discover' && discoverNote ? (
+                          <div className="mt-0.5 text-[11px] text-amber-700" data-testid="discover-note">
+                            {discoverNote}
+                          </div>
+                        ) : null}
                         {(r?.breakdown?.length ?? 0) > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
                             {r!.breakdown!.map((b) =>
@@ -2482,7 +2506,7 @@ export default function BatchJobStatusPage() {
                               ) : (
                               <span
                                 key={b.entity}
-                                title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a channel`}
+                                title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a video or channel`}
                               >
                                 <span className="font-medium text-slate-600">
                                   {entityLabel[b.entity] ?? b.entity}
@@ -2551,7 +2575,7 @@ export default function BatchJobStatusPage() {
                           <button
                             type="button"
                             disabled={stopping}
-                            onClick={() => void stopLaunch(stopStep)}
+                            onClick={() => void stopLaunch(stopStep, outsideSteps.has(stopStep))}
                             title={`Stop ${stopStep} (auto-resume off for this step)`}
                             className="whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                           >
@@ -2635,6 +2659,14 @@ export default function BatchJobStatusPage() {
                     {expanded ? (
                       <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-600">
                         <div className="flex flex-wrap gap-x-6 gap-y-1">
+                          {st.stage === 'discover' ? (
+                            <DiscoverPaceDetails
+                              row={r ?? {}}
+                              step={discoverStep?.state === 'running' ? discoverStep : undefined}
+                              ago={agoFromIso}
+                            />
+                          ) : (
+                          <>
                           <span>
                             avg <b className="text-slate-800">{fmtSecs(avgSecs)}</b>/file
                             {effectiveSecs ? ` · ${Math.round(3600 / effectiveSecs)}/hr` : ''}
@@ -2663,6 +2695,8 @@ export default function BatchJobStatusPage() {
                             </b>
                             {tm?.last_at ? ` · ${agoFromIso(tm.last_at) ?? ''}` : ''}
                           </span>
+                          </>
+                          )}
                           {running &&
                           expandedOwnsFullRunLog &&
                           displayLog?.current ? (
@@ -2793,9 +2827,9 @@ export default function BatchJobStatusPage() {
                       <thead>
                         <tr className="text-[10px] text-slate-400">
                           <th className="px-4 py-2 text-left font-semibold">State</th>
-                          {stageList.map((s) => (
+                          {STAGE_LIST.map((s) => (
                             <th key={s} className="px-3 py-2 text-right font-semibold">
-                              {stageLabel[s]}
+                              {STAGE_LABEL[s]}
                             </th>
                           ))}
                         </tr>
@@ -2810,7 +2844,7 @@ export default function BatchJobStatusPage() {
                             }`}
                           >
                             <td className="px-4 py-2 font-semibold text-slate-800">{stCode}</td>
-                            {stageList.map((s) => {
+                            {STAGE_LIST.map((s) => {
                               const r = rowFor(stCode, s)
                               const done = r?.done ?? 0
                               const total = r?.total ?? 0
@@ -2827,7 +2861,7 @@ export default function BatchJobStatusPage() {
                                         <div
                                           key={b.entity}
                                           className="text-[10px] text-slate-400"
-                                          title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a channel`}
+                                          title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a video or channel`}
                                         >
                                           <span className="text-slate-500">
                                             {entityShort[b.entity] ?? b.entity}
@@ -3116,11 +3150,8 @@ export default function BatchJobStatusPage() {
             <FailedVideosPanel
               rows={allFailedVideoRows}
               scopeLabel={failedScopeLabel}
-              subtitle={
-                failedVideosFetching
-                  ? 'loading…'
-                  : failedVideosSubtitle
-              }
+              subtitle={failedVideosSubtitle}
+              loading={failedVideosFetching && allFailedVideoRows.length === 0}
               onClose={() => setShowFailedVideos(false)}
               onSelectJurisdiction={(bid, jid) => {
                 setShowFailedVideos(true, { batchId: bid, jurisdictionId: jid })
@@ -3129,13 +3160,6 @@ export default function BatchJobStatusPage() {
           )}
 
           <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(220px,280px)_1fr]">
-            {videosLoading || stateJurisdictionsFetching ? (
-              <p className="text-xs text-slate-500 lg:col-span-2">
-                {videosLoading
-                  ? 'Loading per-video details…'
-                  : 'Loading jurisdictions for selected state…'}
-              </p>
-            ) : null}
             <aside className="rounded-lg border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-100 px-3 py-2 text-sm font-semibold text-slate-800">
                 Batches
@@ -3215,6 +3239,12 @@ export default function BatchJobStatusPage() {
                   Select a batch
                 </div>
               )}
+              {/* #3687: below the panel, so it pushes nothing down; a refetch keeps what is already shown. */}
+              {videosLoading || (stateJurisdictionsFetching && !stateJurisdictions) ? (
+                <div className="mt-4">
+                  <PanelSkeleton what={videosLoading ? 'the video details' : 'the places in this state'} minHeight={110} />
+                </div>
+              ) : null}
             </section>
           </div>
         </>

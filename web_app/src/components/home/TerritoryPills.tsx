@@ -52,7 +52,8 @@ export default function TerritoryPills({ pills, onPick, current = null }: Props)
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="DC and US territories" data-territory-pills="">
       {pills.map((p) => {
-        const label = `${p.name}: ${p.meetings === 1 ? '1 meeting' : `${fmt(p.meetings)} meetings`}`
+        // The name starts with the letters on the pill, so a voice-control user can say what they see (WCAG 2.5.3).
+        const label = `${p.code}, ${p.name}: ${p.meetings === 1 ? '1 meeting' : `${fmt(p.meetings)} meetings`}`
         const isCurrent = current === p.code
         if (p.meetings <= 0) {
           return (

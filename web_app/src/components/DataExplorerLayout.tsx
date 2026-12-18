@@ -1,12 +1,11 @@
 import { MATRIX_TAB_LABEL } from '../utils/matrixSuggest'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  DATA_EXPLORER_JURISDICTION_QUALITY,
   DATA_EXPLORER_MAP_BASE,
   DATA_EXPLORER_MATRIX,
   DATA_EXPLORER_SCORECARD,
-  DATA_EXPLORER_STORY_QUALITY,
 } from '../utils/dataExplorerPaths'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 function tabCls({ isActive }: { isActive: boolean }) {
   return [
@@ -20,8 +19,6 @@ function tabCls({ isActive }: { isActive: boolean }) {
 export default function DataExplorerLayout() {
   const { pathname } = useLocation()
   const onScorecard = pathname.startsWith(DATA_EXPLORER_SCORECARD)
-  const onJurisdictionQuality =
-    pathname === DATA_EXPLORER_JURISDICTION_QUALITY || pathname.startsWith(`${DATA_EXPLORER_JURISDICTION_QUALITY}/`)
 
   return (
     <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 flex-col page-bg">
@@ -29,14 +26,13 @@ export default function DataExplorerLayout() {
         {/* One row (owner, 2026-12-04): the title and the tabs side by side, the description for screen readers only, so the
             header does not take the top of the screen and push the map down. */}
         <header className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-300/80 bg-white px-2 py-1 shadow-sm sm:px-3">
-          <h1 className="sr-only sm:not-sr-only shrink-0 text-base font-semibold leading-tight text-slate-900">Data explorer</h1>
+          <h1 className="sr-only sm:not-sr-only shrink-0 text-base font-semibold leading-tight text-slate-900">{PLAIN_NAMES.explore}</h1>
           <p className="sr-only">
-            American Community Survey (ACS) 5-year estimates — map and scorecard — plus jurisdiction website mapping
-            coverage (counties, cities, school districts) from directory seeds and dbt marts.
+            American Community Survey (ACS) 5-year estimates: a map, a comparison of states and a scorecard.
           </p>
           <nav
             className="-mx-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-            aria-label="Data explorer views"
+            aria-label="Community data views"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             <NavLink
@@ -57,26 +53,10 @@ export default function DataExplorerLayout() {
             >
               Scorecard
             </NavLink>
-            <NavLink
-              to={DATA_EXPLORER_JURISDICTION_QUALITY}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Data quality
-            </NavLink>
-            <NavLink
-              to={DATA_EXPLORER_STORY_QUALITY}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Story quality
-            </NavLink>
           </nav>
-          {(onScorecard || onJurisdictionQuality) && (
+          {onScorecard && (
             <p className="mt-0.5 text-[10px] leading-snug text-slate-600 sm:text-[11px]" aria-live="polite">
-              {onScorecard
-                ? 'Trend windows follow the vintage list in the published bundle (1-, 3-, and 5-year lookbacks when years exist).'
-                : 'Mapping rates use NACo, USCM, NCES directory, GSA .gov, Wikidata, and overrides — snapshot from `web_app/public/data/jurisdiction_mapping_quality.json`.'}
+              Trend windows follow the vintage list in the published bundle (1-, 3-, and 5-year lookbacks when years exist).
             </p>
           )}
         </header>

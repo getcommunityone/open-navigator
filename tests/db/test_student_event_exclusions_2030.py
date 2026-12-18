@@ -3,7 +3,7 @@
 Executes real SQL on throwaway Postgres (``seeded_db``) for:
 1. ``api.routes.topic_outcomes._examples_sql`` (generic topic + data-centers, actions + public)
 2. ``api.routes.topic_timeline.milestones_sql`` (generic topic + data-centers)
-3. Rendered dbt SQL for ``topic_meeting_year.sql``, ``topic_place_meeting.sql``, and
+3. Rendered dbt SQL for ``topic_meeting.sql`` / ``topic_meeting_year.sql``, ``topic_place_meeting.sql``, and
    ``int_browse_entity_transcripts.sql`` anti-joining ``student_event_video``.
 """
 
@@ -23,6 +23,8 @@ from api.routes import topic_timeline as tt
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOPIC_MEETING_YEAR_SQL = REPO_ROOT / "dbt_project/models/marts/topic_meeting_year.sql"
+# #1292: topic_meeting_year aggregates topic_meeting, which holds the per-meeting rows and the exclusions.
+TOPIC_MEETING_SQL = REPO_ROOT / "dbt_project/models/marts/topic_meeting.sql"
 TOPIC_PLACE_MEETING_SQL = REPO_ROOT / "dbt_project/models/marts/topic_place_meeting.sql"
 BROWSE_BRIDGE_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_browse_entity_transcripts.sql"
 
@@ -173,6 +175,7 @@ def test_outcome_and_timeline_lists_exclude_student_event_videos(seeded_db: str)
 @pytest.mark.db
 def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
     """Rendered dbt SQL for topic_meeting_year, topic_place_meeting, and browse bridge excludes student_event_video."""
+    tm_sql = _render(TOPIC_MEETING_SQL)
     tmy_sql = _render(TOPIC_MEETING_YEAR_SQL)
     tpm_sql = _render(TOPIC_PLACE_MEETING_SQL)
     browse_sql = _render(BROWSE_BRIDGE_SQL)
@@ -262,7 +265,16 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
                 "('atlanta_1304000','GA','Georgia','Atlanta','Atlanta','city','1304000',33.75,-84.39)"
             )
 
+            # #2559: topic_meeting_year joins the per-meeting mention counts; none counted here, so its mentions are null.
+            cur.execute(
+                "CREATE TEMP TABLE tmp_int_transcript_keyword_topic_mentions "
+                "(video_id text, topic_id text, n_mentions integer)"
+            )
+
             # 1. topic_meeting_year: both DC and generic topics count only v_real (1 each, not 2).
+            cur.execute(f"CREATE TEMP TABLE tmp_topic_meeting AS {tm_sql}")
+            cur.execute("SELECT topic_id, video_id FROM tmp_topic_meeting ORDER BY topic_id")
+            assert cur.fetchall() == [(100001, "v_real"), (100002, "v_real")]
             cur.execute(f"CREATE TEMP TABLE tmp_tmy AS {tmy_sql}")
             cur.execute("SELECT topic_id, meetings FROM tmp_tmy ORDER BY topic_id")
             assert cur.fetchall() == [(100001, 1), (100002, 1)]
@@ -286,6 +298,8 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
                 "INSERT INTO tmp_meeting_source_map VALUES "
                 "('openpublica:op_student','v_student','2026-05-01','GA','Georgia','Atlanta')"
             )
+            cur.execute("DROP TABLE tmp_topic_meeting")
+            cur.execute(f"CREATE TEMP TABLE tmp_topic_meeting AS {tm_sql}")
             cur.execute(f"CREATE TEMP TABLE tmp_tmy_copy AS {tmy_sql}")
             cur.execute("SELECT topic_id, meetings FROM tmp_tmy_copy WHERE topic_id = 100001")
             assert cur.fetchall() == [(100001, 1)]

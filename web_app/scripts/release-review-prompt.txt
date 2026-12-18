@@ -1,0 +1,33 @@
+You are reviewing a website before it goes live. Release: {{LABEL}}.
+
+What it is: CommunityOne Navigator, a free website from a 501(c)(3) nonprofit. It helps people in the United States see
+what their local governments are deciding: meetings, votes, bills, spending and officials. Readers are ordinary
+residents, many on a phone, with no background in government.
+
+What you have:
+- release-review.pdf: screenshots of the main pages. Each PDF page shows one web page, on a desktop (left) and a phone
+  (right).
+- site-map.md: the planned site. Only judge items marked as built as missing or broken.
+
+You can only see pictures. Don't guess what happens on a click, and don't assume a number is wrong. If you can't tell,
+say so.
+
+Answer these, for the site as a whole:
+1. In the first 5 seconds on the home page, what would a resident think this site does? Is that right?
+2. Can a resident get from the home page to their own town, and to one thing they can do? Name the step where they'd get
+   stuck.
+3. Does the site map make sense? Name sections that overlap, are named unclearly, or are hard to find.
+4. Does any page take a side on a bill, ballot measure, candidate, party or religion? The site must not. Quote the words.
+5. Does any claim look unsupported, or any wording confuse an ordinary reader? Quote the words.
+
+Then list every problem in a table with these columns:
+| PDF page number | Desktop, phone or both | What is wrong | Why it matters to a resident | Severity | Smallest fix |
+
+Use these severities:
+- BLOCKER: wrong or misleading information, a broken or empty page, private information shown, a side taken, or text that
+  can't be read.
+- SHOULD FIX: a resident would be confused or give up.
+- NICE TO HAVE: polish.
+
+Finish with one line: "SHIP", "SHIP AFTER BLOCKERS" or "DON'T SHIP", and one sentence saying why.
+Be specific and critical. Don't praise, and don't suggest new features.

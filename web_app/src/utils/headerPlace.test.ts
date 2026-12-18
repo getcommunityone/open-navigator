@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, thisWeekHref } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -109,5 +109,53 @@ describe('thisWeekHref (#3514)', () => {
     expect(thisWeekHref({ kind: 'national' })).toBeNull()
     expect(thisWeekHref({ kind: 'town', place: null })).toBeNull()
     expect(thisWeekHref({ kind: 'scoped', place: { stateCode: 'AL', city: null } })).toBeNull()
+  })
+})
+
+describe('newsletterArchiveHref (#4130)', () => {
+  it("opens the place's past newsletters, or asks for a place", () => {
+    expect(newsletterArchiveHref({ kind: 'scoped', place: { stateCode: 'AL', city: 'Tuscaloosa' } })).toBe('/this-week?state=AL&city=Tuscaloosa&view=archive')
+    expect(newsletterArchiveHref({ kind: 'scoped', place: { stateCode: 'AL', city: '' } })).toBe('/this-week?view=archive')
+  })
+})
+
+describe('where the header’s Search starts (#4267)', () => {
+  const saved = { state: 'AL', city: 'Tuscaloosa' }
+  const start = (path: string, search = '') => searchStartQuery(headerPlaceState(path, new URLSearchParams(search), saved))
+
+  it('starts in the town the header names', () => {
+    expect(start('/')).toBe('?state=AL&city=Tuscaloosa')
+    expect(start('/stories', 'state=GA')).toBe('?state=GA')
+  })
+
+  it('starts nationwide where the header says National', () => {
+    expect(start('/stories')).toBe('')
+    expect(start('/', 'scope=national')).toBe('')
+  })
+})
+
+describe('a page about one place names it (release review 2026-12-18)', () => {
+  const sp = (q: string) => new URLSearchParams(q)
+  const tuscaloosa = { stateCode: 'AL', city: 'Tuscaloosa' }
+  it('a town page names its town, with nothing saved', () => {
+    const s = headerPlaceState('/jurisdiction/tuscaloosa_0177256', sp(''), null, tuscaloosa)
+    expect(s).toEqual({ kind: 'scoped', place: tuscaloosa })
+    expect(headerPlaceLabel(s.kind === 'scoped' ? s.place : null)).toBe('Tuscaloosa, AL')
+  })
+  it('the page\'s town wins over a different saved town', () => {
+    expect(headerPlaceState('/this-week/tuscaloosa_0177256', sp(''), { state: 'MA', city: 'Boston' }, tuscaloosa)).toEqual({ kind: 'scoped', place: tuscaloosa })
+  })
+  it('without a page place nothing changes', () => {
+    expect(headerPlaceState('/jurisdiction/tuscaloosa_0177256', sp(''), null)).toEqual({ kind: 'town', place: null })
+    expect(headerPlaceState('/jurisdiction/tuscaloosa_0177256', sp(''), { state: 'MA', city: 'Boston' }, null)).toEqual({
+      kind: 'town',
+      place: { stateCode: 'MA', city: 'Boston' },
+    })
+  })
+  it('reads the place from the town lookup; a state names no city, and no valid state is no place', () => {
+    expect(pagePlaceOf({ state_code: 'al', name: 'Tuscaloosa', jurisdiction_type: 'city' })).toEqual(tuscaloosa)
+    expect(pagePlaceOf({ state_code: 'AL', name: 'Alabama', jurisdiction_type: 'state' })).toEqual({ stateCode: 'AL', city: null })
+    expect(pagePlaceOf({ state_code: null, name: 'Nowhere' })).toBeNull()
+    expect(pagePlaceOf(undefined)).toBeNull()
   })
 })

@@ -1,0 +1,61 @@
+// #4400: a town's next meetings. Test-only meetings: nothing here is served.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { asUpcomingItem, type UpcomingMeeting } from '../../api/townUpcomingMeetings'
+import { bodyLine, meetingDay, NONE_ON_RECORD, TownComingUpList } from './TownComingUp'
+
+const PLACE = { name: 'Testville', state: 'Alabama', state_code: 'AL' }
+const m = (over: Partial<UpcomingMeeting> = {}): UpcomingMeeting => ({
+  upcoming_meeting_id: 'a'.repeat(32), date: '2031-04-01', time: '6:00 PM', body_name: 'City Council', title: 'City Council Meeting',
+  location: 'Test Hall', source_url: 'https://example.gov/cal', tentative: false, canceled: false, ...over,
+}) // prettier-ignore
+
+const html = (items: UpcomingMeeting[], total = items.length) =>
+  renderToStaticMarkup(<TownComingUpList items={items} total={total} place={PLACE} />)
+
+describe('TownComingUpList', () => {
+  it('lists each meeting with its day, time, notice link and Add to calendar', () => {
+    const out = html([m()])
+    expect(out).toContain('Tue, Apr 1 · 6:00 PM')
+    expect(out).toContain('City Council Meeting')
+    expect(out).toContain('href="https://example.gov/cal"')
+    expect(out).toContain('Add to calendar')
+  })
+
+  it('says "Time not posted" when the notice gives no time, as the front page does (release review 2026-12-18)', () => {
+    expect(html([m({ time: null })])).toContain('Tue, Apr 1 · Time not posted')
+    expect(html([m({ time: null, tentative: true })])).toContain('Tue, Apr 1 · date expected, not yet posted')
+  })
+
+  it('marks a canceled meeting and offers no calendar entry for it', () => {
+    const out = html([m({ title: 'CANCELED - City Council Meeting', canceled: true })])
+    expect(out).toContain('Canceled')
+    expect(out).not.toContain('Add to calendar')
+  })
+
+  it('says plainly when none is on record, and never lists a made-up one', () => {
+    const out = html([])
+    expect(out).toContain(NONE_ON_RECORD('Testville'))
+    expect(out).not.toContain('<li')
+  })
+
+  it('says how many more are on record', () => {
+    expect(html([m()], 104)).toContain('The next 1 of 104 meetings on our records.')
+    expect(html([m()], 1)).not.toContain('meetings on our records.')
+  })
+
+  it('shows a body only when the title leaves it out, and never "General"', () => {
+    expect(bodyLine({ body_name: 'City Council', title: 'City Council Meeting' })).toBeNull()
+    expect(bodyLine({ body_name: 'Board of Appeals', title: 'Hearing 12/17' })).toBe('Board of Appeals')
+    expect(bodyLine({ body_name: 'General', title: 'One Time Event' })).toBeNull()
+  })
+
+  it('reads the date as a calendar day, with no time zone shift', () => {
+    expect(meetingDay('2031-01-01')).toBe('Wed, Jan 1')
+  })
+
+  it('builds the calendar entry from the meeting and its place', () => {
+    const item = asUpcomingItem(m(), PLACE)
+    expect(item).toMatchObject({ upcoming_id: 'a'.repeat(32), kind: 'meeting', date: '2031-04-01', state_code: 'AL', jurisdiction_name: 'Testville' })
+  })
+})

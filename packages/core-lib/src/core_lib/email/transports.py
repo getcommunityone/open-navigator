@@ -37,6 +37,9 @@ def safe_headers(mime: EmailMessage) -> dict[str, str]:
     return out
 
 
+SMTPS_PORT = 465  # implicit TLS; any other port uses STARTTLS
+
+
 class Transport(Protocol):
     name: str
 
@@ -115,6 +118,14 @@ class SmtpTransport:
 
     def deliver(self, mime: EmailMessage, envelope_from: str, to: str) -> str | None:
         context = ssl.create_default_context()
+        if self.port == SMTPS_PORT:
+            # Port 465 is TLS from the first byte (some networks block 587, #4445).
+            with smtplib.SMTP_SSL(
+                self.host, self.port, timeout=self.timeout, context=context
+            ) as smtp:
+                smtp.login(self.user, self._password)
+                smtp.send_message(mime, from_addr=envelope_from, to_addrs=[to])
+            return str(mime["Message-ID"] or "") or None
         with smtplib.SMTP(self.host, self.port, timeout=self.timeout) as smtp:
             smtp.ehlo()
             smtp.starttls(context=context)

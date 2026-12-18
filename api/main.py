@@ -56,7 +56,7 @@ logger.add(
 
 # Uvicorn's access log quotes each path with its query string: blank credentials such as the unsubscribe ?token=
 # before the line is written (#3576).
-from core_lib.redact import install_access_log_redaction
+from core_lib.redact import install_access_log_redaction, redact_locations
 
 install_access_log_redaction()
 
@@ -160,13 +160,13 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/trending",
         "/api/trends",
         "/api/rankings",
-        "/api/news",
         "/api/lenses",
         "/api/money-flow",
         "/api/short-term-rentals",
         # #3540, audit plan 3a: every route under each prefix reads only served marts and is the same for every
         # visitor until the next publish (each checked by a second reader). A trailing slash keeps a prefix off a
-        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*.
+        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*
+        # (admins only, #4146: never cached here).
         "/api/legislation",
         "/api/benchmark/",
         "/api/editions",
@@ -182,18 +182,20 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/event-bill/",
         "/api/job-resources/",
         "/api/jurisdiction/",
+        "/api/places/",
         "/api/meeting/by-video/",
         "/api/meetings/bodies",
         "/api/alpr-cameras/states",
         "/api/alpr-cameras/counties",
         "/api/health/center-",
         "/api/openpublica/meetings/by-video/",
-        "/api/jurisdiction-mapping/unmapped",
-        "/api/jurisdiction-mapping/missing-youtube-channel",
     ),
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
     exact=(
+        # Exact, not a prefix (#4251): "/api/news" as a prefix also caught /api/newsletter, whose status depends on
+        # this server's email settings.
+        "/api/news",
         "/api/policy-question/",
         "/api/stats",
         "/api/homeless-resources/shelter-points",
@@ -227,8 +229,20 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/contact/submit": "10/minute burst 3",
         # #3243: family obituary form; a person sends one notice.
         "/api/obituaries/submit": "5/minute burst 2",
+        # #3243: a family's removal request (POST /api/obituaries/{id}/removal-request); the longer submit rule wins there.
+        "/api/obituaries/": "5/minute burst 2",
+        # #244: every address lookup (and #245's officials, which runs it) calls the Census Geocoder once; a resident
+        # looks up an address or two. Answers are never cached: the address must not be kept.
+        "/api/governing-body": "20/minute burst 5",
+        # #4216: the same Census lookup, then our records around it. Never cached either.
+        "/api/near-home": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
+        # #4059: a reader asks one city and sends one reply.
+        "/api/city-questions/asked": "10/minute burst 5",
+        "/api/city-questions/replies": "5/minute burst 2",
+        # #4284: a reader reports one mistake, or a few on one visit.
+        "/api/reports": "3/minute burst 5",
         # #3242: the free public obituary API and its RSS feed, open to any site.
         "/api/v1/public/obituaries": "100/minute burst 100",
         "/obituaries/feed.xml": "100/minute burst 100",
@@ -252,8 +266,13 @@ from api.routes.public_obituaries import PUBLIC_PREFIXES
 
 app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
+
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Request logging middleware
@@ -261,6 +280,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 async def log_requests(request: Request, call_next):
     """Log all API requests with timing and response info"""
     start_time = time.time()
+    path = redact_locations(request.url.path)  # the ZIP lookup's ZIP is never logged (#2927)
     
     # The caller's real IP (behind nginx, from X-Forwarded-For sent by a trusted proxy), as the rate limiter sees it.
     client_host = resolve_client_ip(request.scope, rate_limit_config.trusted_proxies)
@@ -270,7 +290,7 @@ async def log_requests(request: Request, call_next):
         client_host = "-"
     
     # Log incoming request
-    logger.info(f"➡️  {request.method} {request.url.path} - Client: {client_host}")
+    logger.info(f"➡️  {request.method} {path} - Client: {client_host}")
     
     # Process request
     try:
@@ -285,20 +305,20 @@ async def log_requests(request: Request, call_next):
         # Log response with appropriate emoji based on status
         if response.status_code < 400:
             logger.info(
-                f"✅ {request.method} {request.url.path} - "
+                f"✅ {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms - "
                 f"Size: {response_size} bytes"
             )
         elif response.status_code < 500:
             logger.warning(
-                f"⚠️  {request.method} {request.url.path} - "
+                f"⚠️  {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms"
             )
         else:
             logger.error(
-                f"❌ {request.method} {request.url.path} - "
+                f"❌ {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms"
             )
@@ -320,13 +340,13 @@ async def log_requests(request: Request, call_next):
             and await request.is_disconnected()
         ):
             logger.info(
-                f"🚫 {request.method} {request.url.path} - "
+                f"🚫 {request.method} {path} - "
                 f"Client disconnected - Duration: {duration_ms:.2f}ms"
             )
             return Response(status_code=499)
 
         logger.error(
-            f"💥 {request.method} {request.url.path} - "
+            f"💥 {request.method} {path} - "
             f"Error: {str(e)} - "
             f"Duration: {duration_ms:.2f}ms"
         )
@@ -338,8 +358,8 @@ if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
     # Serve the whole public /data tree the way Vite does in dev. Besides the
     # census-map marts this covers the per-state ZCTA (ZIP) tiles under
-    # /data/zctas (the lowest drilldown tier) and the jurisdiction-quality
-    # snapshot — mounting only /data/census-map left those paths 404ing.
+    # /data/zctas (the lowest drilldown tier) — mounting only /data/census-map
+    # left those paths 404ing.
     data_dir = Path(static_dir) / "data"
     if data_dir.is_dir():
         app.mount("/data", CachedStaticFiles(directory=data_dir), name="public_data")
@@ -442,7 +462,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(500)
 async def internal_server_error_handler(request: Request, exc: Exception):
     """Handle internal server errors with a generic message (hide details from users)."""
-    logger.error(f"Internal server error on {request.url.path}: {exc}")
+    logger.error(f"Internal server error on {redact_locations(request.url.path)}: {exc}")  # no ZIP (#4312)
     return error_response(
         request,
         status_code=500,
@@ -458,7 +478,10 @@ from api.routes import social as social_routes
 from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import email_prefs as email_prefs_routes
+from api.routes import my_neighborhood as my_neighborhood_routes
+from api.routes import site_alerts as site_alerts_routes
 from api.routes import phone as phone_routes
+from api.routes import account as account_routes
 from api.routes import favorite_places as favorite_places_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
@@ -468,8 +491,11 @@ from api.routes import documents as documents_routes
 from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
+from api.routes import council_districts as council_districts_routes
 from api.routes import community_sites as community_sites_routes
+from api.routes import community_site_claims as community_site_claims_routes
 from api.routes import event_bills as event_bills_routes
+from api.routes import event_topics as event_topics_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
 # Use Neon database for fast stats queries (500x faster than parquet)
@@ -487,7 +513,6 @@ from api.routes import batch_jobs as batch_jobs_routes
 from api.routes import batch_job_sources as batch_job_sources_routes
 from api.routes import deployments as deployments_routes
 from api.routes import locations as locations_routes
-from api.routes import addresses as addresses_routes
 from api.routes import geocode as geocode_routes
 from api.routes import cpi as cpi_routes
 from api.routes import grants as grants_routes
@@ -517,7 +542,11 @@ from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
+from api.routes import city_questions as city_questions_routes  # #4059
+from api.routes import reports as reports_routes  # #4284
 from api.routes import topic_caption_facts as topic_caption_facts_routes
+from api.routes import topic_reading_meetings as topic_reading_meetings_routes
+from api.routes import topic_counted_meetings as topic_counted_meetings_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
 from api.routes import grandkid_outlook as grandkid_outlook_routes
@@ -543,7 +572,15 @@ app.include_router(follows_routes.router, prefix="/api")
 app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
+app.include_router(site_alerts_routes.router, prefix="/api")
+# #4216: the neighborhood a signed-in reader follows; never cached (no-store, not on the allowlist above).
+app.include_router(my_neighborhood_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+app.include_router(account_routes.router, prefix="/api")  # #4294: a reader deletes their own account
+# #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
+from api.routes import newsletter as newsletter_routes
+
+app.include_router(newsletter_routes.router, prefix="/api")
 from api.routes import twilio_incoming as twilio_incoming_routes
 
 app.include_router(twilio_incoming_routes.router, prefix="/api")
@@ -559,9 +596,12 @@ app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
+app.include_router(council_districts_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
+app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
+app.include_router(event_topics_routes.router, prefix="/api")  # #4282
 app.include_router(meetings_routes.router, prefix="/api")
 app.include_router(meeting_comparison_routes.router, prefix="/api")
 app.include_router(stats_routes.router, prefix="/api", tags=["stats"])
@@ -577,7 +617,6 @@ app.include_router(batch_job_sources_routes.router, prefix="/api")  # before bat
 app.include_router(batch_jobs_routes.router, prefix="/api")
 app.include_router(deployments_routes.router, prefix="/api")
 app.include_router(locations_routes.router, prefix="/api")
-app.include_router(addresses_routes.router, prefix="/api")
 app.include_router(geocode_routes.router, prefix="/api")
 app.include_router(cpi_routes.router, prefix="/api", tags=["cpi"])
 app.include_router(grants_routes.router, prefix="/api")
@@ -624,8 +663,12 @@ app.include_router(topic_outcomes_routes.router)
 app.include_router(meeting_bill_links_routes.router)
 app.include_router(meeting_calendar_routes.router)
 app.include_router(conversion_events_routes.router)
+app.include_router(city_questions_routes.router)
+app.include_router(reports_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
+app.include_router(topic_reading_meetings_routes.router)
+app.include_router(topic_counted_meetings_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
 app.include_router(organizations_routes.router)
 # Prefix ("/api/money-and-talk") baked into the router — include with NO extra prefix.
@@ -660,6 +703,11 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 # Data center sites over time and recording coverage (#1348).
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
+from api.routes import places as places_routes  # Your town pages (#4204)
+from api.routes import local_events as local_events_routes  # the Events tab and /events (#4223)
+from api.routes import place_schools as place_schools_routes  # a town's schools and older recordings (#4221)
+from api.routes import place_public_safety as place_public_safety_routes  # a town's stations (#4225)
+from api.routes import town_upcoming_meetings as town_upcoming_meetings_routes  # a town's next meetings (#4400)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -672,6 +720,14 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Fire, EMS and police stations on the Fire and EMS and Police staffing maps, grouped on the server (#4220).
+from api.routes import public_safety_station_points as public_safety_station_points_routes
+
+app.include_router(public_safety_station_points_routes.router, prefix="/api")
+# Venues and parks on the Entertainment map, grouped on the server (#3978).
+from api.routes import entertainment_locations as entertainment_locations_routes
+
+app.include_router(entertainment_locations_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 
@@ -680,6 +736,14 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# State senate, state house and U.S. House district for a point; the point is used once and never kept (#4404)
+from api.routes import legislative_districts as legislative_districts_routes
+
+app.include_router(legislative_districts_routes.router, prefix="/api")
+# What our records hold within a mile of a home; the address is used once and never kept (#4216)
+from api.routes import near_home as near_home_routes
+
+app.include_router(near_home_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 
@@ -692,6 +756,10 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Deadly road crashes on the Traffic safety map (#4022).
+from api.routes import deadly_crash_points as deadly_crash_points_routes
+
+app.include_router(deadly_crash_points_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
@@ -725,6 +793,11 @@ app.include_router(recorded_coverage_routes.router, prefix="/api")
 from api.routes import version as version_routes
 
 app.include_router(version_routes.router, prefix="/api")
+app.include_router(places_routes.router, prefix="/api")  # #4204
+app.include_router(local_events_routes.router, prefix="/api")  # #4223
+app.include_router(place_schools_routes.router, prefix="/api")  # #4221
+app.include_router(place_public_safety_routes.router, prefix="/api")  # #4225
+app.include_router(town_upcoming_meetings_routes.router, prefix="/api")  # #4400
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
@@ -759,6 +832,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# The "Save a page" queue on the same admin page (#2767).
+from api.routes import save_page_queue as save_page_queue_routes
+
+app.include_router(save_page_queue_routes.router, prefix="/api")
 # Save public Facebook meetings one video at a time (#3473).
 from api.routes import facebook_meetings as facebook_meetings_routes
 
@@ -1640,7 +1717,12 @@ async def search_nonprofits(
                     filtered_results.append(org)
             
             results = filtered_results
-        
+
+        # #4409: say which results have a page here, where the record and the give button are.
+        from api.routes.organizations import with_org_pages
+
+        results = await with_org_pages(results)
+
         return {
             "location": location,
             "keyword": keyword,

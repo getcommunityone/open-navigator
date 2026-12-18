@@ -6,19 +6,19 @@ sidebar_label: Terms of Service
 # Terms of Service
 
 **Effective Date:** April 28, 2026
-**Last Updated:** December 14, 2026
+**Last Updated:** December 17, 2026
 
 :::info[Important Legal Agreement]
-By accessing or using Open Navigator ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not use the Service.
+By accessing or using CommunityOne Navigator ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not use the Service.
 :::
 
 ## 1. Acceptance of Terms
 
-These Terms of Service ("Terms") govern your access to and use of Open Navigator, a civic engagement platform operated by CommunityOne ("we," "us," or "our"). By accessing or using the Service, you agree to comply with these Terms and all applicable laws and regulations.
+These Terms of Service ("Terms") govern your access to and use of CommunityOne Navigator, a civic engagement platform operated by CommunityOne ("we," "us," or "our"). By accessing or using the Service, you agree to comply with these Terms and all applicable laws and regulations.
 
 ## 2. Description of Service
 
-Open Navigator provides access to aggregated public data from government sources, nonprofit organizations, and civic engagement platforms to support informed democratic participation. The Service includes:
+CommunityOne Navigator provides access to aggregated public data from government sources, nonprofit organizations, and civic engagement platforms to support informed democratic participation. The Service includes:
 
 - Public meeting data and transcripts
 - Nonprofit organization information
@@ -26,6 +26,23 @@ Open Navigator provides access to aggregated public data from government sources
 - Election and ballot measure information
 - Fact-checking resources
 - Legislative tracking
+
+### 2.1 Text Alerts
+
+CommunityOne Navigator text alerts are optional. If you turn them on, we text you when a public meeting or hearing is
+coming up on a topic you follow, in a place you follow.
+
+- **How to sign up:** turn on Text alerts in Settings → Following, enter your US mobile number, agree to get texts, and
+  enter the code we text you. [See each step](https://www.communityone.com/text-alerts). Agreeing is not a condition of
+  using the Service.
+- **How often:** up to 1 alert a day, plus a code each time you ask for one.
+- **Cost:** we don't charge for texts. Message and data rates may apply.
+- **To stop:** reply STOP to any text, or turn texts off in Settings → Following.
+- **For help:** reply HELP, or email support@communityone.com.
+- **Delivery:** phone companies are not liable for delayed or undelivered texts. Check the official notice before you
+  rely on a date or time.
+- **Privacy:** we don't share mobile numbers or text message consent with third parties or affiliates for marketing or
+  promotional purposes. See our [Privacy Policy](./privacy-policy.md).
 
 ## 3. Data Sources & Third-Party Terms
 
@@ -354,13 +371,13 @@ These Terms, together with our [Privacy Policy](./privacy-policy.md) and [Data P
 
 For questions about these Terms of Service:
 
-- **Email:** johnbowyer@communityone.com
+- **Email:** support@communityone.com
 - **GitHub Issues:** [Report issues](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 - **Mail:** 5617 Lakeridge Court, Tuscaloosa, AL 35406
 
 ## 18. Acknowledgments
 
-Open Navigator is built on publicly available data from:
+CommunityOne Navigator is built on publicly available data from:
 
 - U.S. Government agencies (IRS, Census Bureau, NCES, FEC)
 - ProPublica, Inc.

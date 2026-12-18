@@ -52,7 +52,10 @@ Output: path `/jurisdictions` plus only the params that are non-empty. The input
 (`JurisdictionsSearch.tsx`, `searchParams.get('levels')`), and it drops any value that isn't one of its own level ids,
 so a mismatched name or value silently loses the filter. Does not
 invent a city or level. Scope on Places must match these params (site-wide
-scope-label rule).
+scope-label rule). Places does not read `?county=` (#4151): the search API ignores
+that name, so a county chip would claim a filter the list does not apply. A county
+government is still a level (`levels=county`). A special-district list narrowed to
+one county still uses `district_county`.
 
 ### Banner
 
@@ -105,3 +108,23 @@ Places scope UI the same way a user who typed those filters would see them
   `/jurisdiction/{geoid}/meetings`, the route the Places chips use. A place without a geoid opens the Places browser
   searched for its name (`/jurisdictions?q=<name>`). A special district still links its own website (#2880). Test:
   `tests/test_api_jurisdiction_hit_url_646.py`.
+
+## Places filters (2026-12-16, #4145)
+
+The URL holds every Places filter (`web_app/src/lib/placesFilters.ts`). The chips, the list, the total and the page number
+all read it, so they can't disagree. Two filters were added to `/jurisdictions` and to `GET /api/search/`, where they apply
+to jurisdictions only:
+
+| Parameter | Places reads | What it keeps |
+|---|---|---|
+| `min_population` | 10000, 50000, 100000, 500000 or 1000000; anything else is ignored | Places with at least that many people. A place with no population on record is left out. Towns and special districts have none, and the page says so. |
+| `has_website` | `true` | Places and special districts with a `website_url` on record |
+
+- **The total is a real count.** A search for jurisdictions alone counts every match (`count_jurisdictions_pg`), built from
+  the same conditions as the list, and keeps the count for an hour. Before, the total was the number of rows on the page, so
+  the page buttons never showed. A mixed search doesn't run the extra count.
+- **The map isn't narrowed** by these two filters, and the page says so when one is on.
+- **There is no YouTube or meeting platform filter.** No served column on a place says whether it has either.
+
+Tests: `tests/test_api_places_filters_4145.py`, `web_app/src/lib/placesFilters.test.ts`,
+`web_app/src/pages/JurisdictionsSearchFilters.test.tsx`.

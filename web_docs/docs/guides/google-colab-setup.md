@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # Google Colab Setup Guide
 
-Run Open Navigator data processing workflows in Google Colab with GPU/TPU acceleration and Google Drive storage.
+Run CommunityOne Navigator data processing workflows in Google Colab with GPU/TPU acceleration and Google Drive storage.
 
 ## When to Use Google Colab
 
@@ -48,8 +48,9 @@ drive.mount('/content/drive')
 ### Step 3: Clone Repository
 
 ```python
-# Navigate to Google Drive
-%cd /content/drive/MyDrive/
+# Work inside the CommunityOne folder, not at the top of Drive
+!mkdir -p /content/drive/MyDrive/CommunityOne
+%cd /content/drive/MyDrive/CommunityOne
 
 # Clone repository (only needed first time)
 # Skip git hooks to avoid permission issues on Google Drive
@@ -70,7 +71,7 @@ drive.mount('/content/drive')
 **Subsequent runs:**
 ```python
 # Just navigate to existing directory
-%cd /content/drive/MyDrive/open-navigator
+%cd /content/drive/MyDrive/CommunityOne/open-navigator
 
 # Pull latest changes (skip hooks)
 !git config core.hooksPath /dev/null
@@ -136,7 +137,7 @@ from google.colab import files
 uploaded = files.upload()
 
 # Move to project root
-!mv .env /content/drive/MyDrive/open-navigator/
+!mv .env /content/drive/MyDrive/CommunityOne/open-navigator/
 ```
 
 ## Common Workflows
@@ -144,7 +145,7 @@ uploaded = files.upload()
 ### Load YouTube Videos to Bronze
 
 ```python
-%cd /content/drive/MyDrive/open-navigator
+%cd /content/drive/MyDrive/CommunityOne/open-navigator
 
 # Load recent videos (last 180 days)
 !python packages/scrapers/src/scrapers/youtube/load_youtube_events_to_postgres.py \
@@ -157,7 +158,7 @@ uploaded = files.upload()
 ### Process with Gemini AI
 
 ```python
-%cd /content/drive/MyDrive/open-navigator
+%cd /content/drive/MyDrive/CommunityOne/open-navigator
 
 # Analyze meetings with Gemini (uses GPU if available)
 !python scripts/datasources/gemini/load_meeting_transcripts.py \
@@ -168,7 +169,7 @@ uploaded = files.upload()
 ### Run dbt Models
 
 ```python
-%cd /content/drive/MyDrive/open-navigator/dbt_project
+%cd /content/drive/MyDrive/CommunityOne/open-navigator/dbt_project
 
 # Install dbt if needed
 !pip install -q dbt-postgres
@@ -226,7 +227,7 @@ youtube_audio/
 
 ```python
 # Create output directory in Drive
-!mkdir -p /content/drive/MyDrive/open-navigator-exports
+!mkdir -p /content/drive/MyDrive/CommunityOne/open-navigator-exports
 
 # Export query results
 import pandas as pd
@@ -240,8 +241,8 @@ df = pd.read_sql("""
 """, engine)
 
 # Save to Drive
-df.to_parquet('/content/drive/MyDrive/open-navigator-exports/youtube_2026.parquet')
-df.to_csv('/content/drive/MyDrive/open-navigator-exports/youtube_2026.csv', index=False)
+df.to_parquet('/content/drive/MyDrive/CommunityOne/open-navigator-exports/youtube_2026.parquet')
+df.to_csv('/content/drive/MyDrive/CommunityOne/open-navigator-exports/youtube_2026.csv', index=False)
 
 print(f"Yes Exported {len(df):,} rows to Google Drive")
 ```
@@ -307,7 +308,7 @@ for i in tqdm(range(100), desc="Processing"):
 **Recommended folder structure:**
 
 ```
-MyDrive/
+MyDrive/CommunityOne/
 ├── open-navigator/ # Git repository
 │ ├── scripts/
 │ ├── dbt_project/
@@ -321,8 +322,8 @@ MyDrive/
 
 **Create structure:**
 ```python
-!mkdir -p /content/drive/MyDrive/open-navigator-exports
-!mkdir -p /content/drive/MyDrive/open-navigator-cache
+!mkdir -p /content/drive/MyDrive/CommunityOne/open-navigator-exports
+!mkdir -p /content/drive/MyDrive/CommunityOne/open-navigator-cache
 ```
 
 ## Security Best Practices
@@ -366,7 +367,7 @@ fatal: cannot exec '/content/drive/MyDrive/.../open-navigator/.git/hooks/post-ch
 
 **Fix:**
 ```python
-%cd /content/drive/MyDrive/open-navigator
+%cd /content/drive/MyDrive/CommunityOne/open-navigator
 
 # Disable git hooks (they don't work on Google Drive FUSE filesystem)
 !git config core.hooksPath /dev/null
@@ -398,7 +399,7 @@ Encountered 20 file(s) that should have been pointers, but weren't:
 !apt-get install -y git-lfs
 
 # Initialize Git LFS for this repository
-%cd /content/drive/MyDrive/open-navigator
+%cd /content/drive/MyDrive/CommunityOne/open-navigator
 !git lfs install
 
 # Pull actual files (replaces text pointers with real binary files)
@@ -464,7 +465,7 @@ gc.collect()
 
 ```python
 # ========================================
-# Open Navigator - Google Colab Workflow
+# CommunityOne Navigator - Google Colab Workflow
 # ========================================
 
 # 1. Mount Google Drive
@@ -472,7 +473,7 @@ from google.colab import drive
 drive.mount('/content/drive')
 
 # 2. Navigate to project
-%cd /content/drive/MyDrive/open-navigator
+%cd /content/drive/MyDrive/CommunityOne/open-navigator
 
 # 3. Pull latest code (if repo exists)
 !git pull origin main

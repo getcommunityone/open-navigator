@@ -25,7 +25,7 @@ const PLACE: UnsubscribeInfo = {
   scope: 'place',
   target_id: 'test_place_al',
   label: 'Testville',
-  what: 'This week in Testville',
+  what: 'Our Town Weekly for Testville',
   stopped: false,
 }
 
@@ -51,7 +51,7 @@ describe('Unsubscribe page (#3576)', () => {
 
   it('shows what the link stops and one button', () => {
     const html = render(`/unsubscribe?token=${TOKEN}`, (qc) => qc.setQueryData(['unsubscribe', TOKEN], PLACE))
-    expect(html).toContain('Stop This week in Testville?')
+    expect(html).toContain('Stop Our Town Weekly for Testville?')
     expect(html.match(/<button/g)).toHaveLength(1)
     expect(html).toContain('Unsubscribe')
   })
@@ -60,7 +60,7 @@ describe('Unsubscribe page (#3576)', () => {
     const html = render({ pathname: '/unsubscribe', state: { unsubscribeToken: TOKEN } }, (qc) =>
       qc.setQueryData(['unsubscribe', TOKEN], PLACE),
     )
-    expect(html).toContain('Stop This week in Testville?')
+    expect(html).toContain('Stop Our Town Weekly for Testville?')
     expect(unsubscribeToken(new URLSearchParams(`token=${TOKEN}`), null)).toBe(TOKEN)
     expect(unsubscribeToken(new URLSearchParams(''), { unsubscribeToken: TOKEN })).toBe(TOKEN)
     expect(unsubscribeToken(new URLSearchParams(''), null)).toBe('')
@@ -70,7 +70,7 @@ describe('Unsubscribe page (#3576)', () => {
     const html = render(`/unsubscribe?token=${TOKEN}`, (qc) =>
       qc.setQueryData(['unsubscribe', TOKEN], { ...PLACE, stopped: true }),
     )
-    expect(html).toContain("You won&#x27;t get This week in Testville any more.")
+    expect(html).toContain("You won&#x27;t get Our Town Weekly for Testville any more.")
     expect(html).not.toContain('<button')
   })
 
@@ -91,7 +91,7 @@ describe('Unsubscribe page (#3576)', () => {
       </MemoryRouter>,
     )
     expect(html).toContain('unsubscribed')
-    expect(html).toContain("You won&#x27;t get This week in Testville any more.")
+    expect(html).toContain("You won&#x27;t get Our Town Weekly for Testville any more.")
   })
 
   it('picks the screen from the check and the button', () => {

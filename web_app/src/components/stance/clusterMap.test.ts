@@ -61,7 +61,15 @@ describe('story point map helpers (#2279)', () => {
 describe('paddedBbox (#2308)', () => {
   it('pads the view by half its size each way and rounds to 2 decimals', () => {
     expect(paddedBbox({ west: -100, south: 30, east: -90, north: 40 })).toEqual([-105, 25, -85, 45])
-    expect(paddedBbox({ west: -87.5691, south: 33.2011, east: -87.5, north: 33.25 })).toEqual([-87.6, 33.18, -87.47, 33.27])
+    expect(paddedBbox({ west: -87.5691, south: 33.2011, east: -87.5, north: 33.25 })).toEqual([-87.61, 33.17, -87.46, 33.28])
+  })
+  it('always holds the whole view, also at street level where the view is narrower than the rounding (#4022)', () => {
+    const view = { west: -84.3862, south: 33.7471, east: -84.3843, north: 33.7484 }
+    const [w, s, e, n] = paddedBbox(view)
+    expect(w).toBeLessThanOrEqual(view.west)
+    expect(s).toBeLessThanOrEqual(view.south)
+    expect(e).toBeGreaterThanOrEqual(view.east)
+    expect(n).toBeGreaterThanOrEqual(view.north)
   })
   it('clamps to the range the server accepts', () => {
     expect(paddedBbox({ west: -179, south: -80, east: 179, north: 84 })).toEqual([-180, -85, 180, 85])

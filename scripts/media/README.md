@@ -165,7 +165,7 @@ The generator uses AI to create professional, accessible color schemes:
 
 1. **High Contrast**: Ensures text readability (WCAG AA compliant)
 2. **Thematic Relevance**: Colors match topic context
-3. **Brand Consistency**: Works with Open Navigator's primary colors
+3. **Brand Consistency**: Works with CommunityOne Navigator's primary colors
 4. **Professional Look**: News/media-appropriate palettes
 
 ## 📝 Notes

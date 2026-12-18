@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.meeting_policy_question_jev`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.meeting_policy_question_jev`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -55,6 +55,7 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
+    description: The meeting's video id, as screened by Jev (stg_jev__transcript_screen).
     required: true
   - id: outcome_topic
     name: outcome_topic
@@ -110,30 +111,37 @@ schema:
     name: meeting_title
     logicalType: string
     physicalType: text
+    description: The meeting's title, from event_documents; null when the meeting isn't there.
   - id: meeting_date
     name: meeting_date
     logicalType: date
     physicalType: date
+    description: The meeting's date, from event_documents; null when unknown.
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of the government holding the meeting, from event_documents.
   - id: city
     name: city
     logicalType: string
     physicalType: text
+    description: City of the meeting, from event_documents.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code, from event_documents.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name, from event_documents.
   - id: video_url
     name: video_url
     logicalType: string
     physicalType: text
+    description: 'Link to the recording: event_documents'' video_url, else the YouTube watch link built from video_id.'
   - id: question_version
     name: question_version
     logicalType: string
@@ -143,3 +151,4 @@ schema:
     name: screened_at
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: When Jev screened the transcript for the reading kept here (bronze_transcript_screen_jev).

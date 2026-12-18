@@ -3,7 +3,7 @@ description: Run the meeting crawl, dbt rebuild and Neon publish on this machine
 argument-hint: "[skip-youtube | publish-only] (default: everything)"
 ---
 
-Run Open Navigator's crawl, rebuild and publish **on this machine**, then report. This is meant for a Claude Code
+Run CommunityOne Navigator's crawl, rebuild and publish **on this machine**, then report. This is meant for a Claude Code
 session started in WSL from the repo root, often driven from the owner's phone through Remote Control
 (`claude remote-control --name "open-navigator WSL"`; see `web_docs/docs/development/nightly-crawl.md`). Argument:
 `$ARGUMENTS`.
@@ -199,6 +199,22 @@ The first dry run says how many rows the catalog moved; the second command repai
 If it doesn't, report the count and stop before step 4. Run only this named operation, never a model build here.
 Report the number of rows repaired.
 
+## 3e. Government catalog month counts (#4332)
+
+After the catalog and attribution repair, check that no government channel lost videos in a past calendar month
+(Tuscaloosa Jul–Oct 2026 emptied twice while newer months stayed; the 45-day freshness test only watches the newest
+video):
+
+```bash
+.venv/bin/python -m scrapers.youtube.check_channel_catalog_months --fail
+```
+
+It compares `bronze.bronze_event_youtube` month counts to `data/cache/youtube_catalog_month_counts.json` and names
+each channel and month that went down. Exit 1: report every drop, open or update a `bug` issue, and still go on with
+the rebuild — a drop is a data loss to investigate, not a reason to skip publishing what remains. The first night
+only writes the baseline snapshot (no drops). Also run the dbt hole test when step 4's freshness tests run:
+`assert_government_channel_catalog_month_holes` (warn) lists mid-catalog zero months.
+
 ## 3c. For/against readings of new meetings (v4, #1987)
 
 ```bash
@@ -246,14 +262,65 @@ This step never stops the crawl.
 
 ## 4. Rebuild
 
+Do **not** use `dbt build --select +meeting_browse …`. The leading `+` rebuilds every ancestor, including the 315
+models tagged `protected_after_drop` since the November 30, 2026 bronze drop (#1825). Use the `nightly_safe`
+selector and the guard instead (`web_docs/docs/development/nightly-rebuild-guard.md`).
+
 ```bash
-cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select +meeting_browse +event_decision +event_meeting_document \
-  +job_claim +data_center_site +data_center_agenda_item +area_concern
+# Fresh manifest so the tag and selector are current
+cd dbt_project && .venv_dbt/bin/dbt parse && \
+  .venv_dbt/bin/dbt ls --selector nightly_safe --resource-type model --output name > /tmp/nightly_safe_models.txt
+cd ..
+
+# Fail (exit 3) if any listed model is protected; exit 2 if the list or manifest is unusable
+.venv/bin/python -m hosting.nightly_guard check-selection \
+  --manifest dbt_project/target/manifest.json --models-file /tmp/nightly_safe_models.txt
+
+# Gold row counts before the build (local warehouse only; never Neon)
+.venv/bin/python -m hosting.nightly_guard counts \
+  --manifest dbt_project/target/manifest.json --models-file /tmp/nightly_safe_models.txt \
+  --out /tmp/nightly_counts_before.json
+
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --selector nightly_safe
+cd ..
+
+.venv/bin/python -m hosting.nightly_guard counts \
+  --manifest dbt_project/target/manifest.json --models-file /tmp/nightly_safe_models.txt \
+  --out /tmp/nightly_counts_after.json
+.venv/bin/python -m hosting.nightly_guard compare \
+  /tmp/nightly_counts_before.json /tmp/nightly_counts_after.json --max-shrink 0.10
 ```
 
-If a model or an error-severity test fails, **stop before publishing**. Report the failing node and its error line,
-and open a `bug` issue (AGENTS.md) unless tonight's data obviously caused it. Warn-severity tests are fine; give
-their count.
+If `check-selection` exits 2 or 3, or `compare` exits 4, **stop before publishing** (do not run step 5). Report the
+exit code and the printed model or table names. If a model or an error-severity test fails during the build, **stop
+before publishing**. Report the failing node and its error line, and open a `bug` issue (AGENTS.md) unless tonight's
+data obviously caused it. Warn-severity tests are fine; give their count.
+
+`nightly_safe` rebuilds only unprotected inputs of the seven end models (the ends themselves are protected). The
+`tag:serving` build later in this step refreshes the served models tagged `serving`, but not the seven ends or their
+protected inputs (#4487; see `web_docs/docs/development/nightly-rebuild-guard.md`). The meeting list is the exception:
+the `nightly_meetings` build below moves `meeting_browse`, `event_decision` and the tables under them forward (#4523).
+
+Then the meeting list and the tables under it, by name (#4523). They are tagged `protected_after_drop`, so
+`nightly_safe` skips them, and from late November the live meeting list stopped getting new meetings. The
+`nightly_meetings` selector rebuilds just these eight. Each one carries a check inside its own transaction: the meeting
+list and the two transcript tables roll back if they would lose any meeting or video they already had, other than
+ones removed for a recorded reason such as a junk channel (`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
+(`guard_no_shrink`). Record the list's size and newest date before and after:
+
+```bash
+cd dbt_project
+.venv_dbt/bin/dbt show --inline "select count(*) as meetings, max(meeting_date) as newest from {{ ref('meeting_browse') }}" --limit 1
+../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --selector nightly_meetings
+.venv_dbt/bin/dbt show --inline "select count(*) as meetings, max(meeting_date) as newest from {{ ref('meeting_browse') }}" --limit 1
+cd ..
+```
+
+Report both lines (meetings and newest date, before and after). If a guard raises (`guard_no_lost_keys` or
+`guard_no_shrink` in the error), **stop before publishing**: the table it names kept its old rows, and the owner
+decides whether the removal is real (only then re-run with `--vars '{allow_lost_rows: [<model>]}'` naming the
+table, or `--vars '{allow_shrink: true}'`). Any other failure is handled like the rebuild above. Do not add these models to
+`nightly_safe`, and do not select their parents: the other inputs are views or protected tables left as they are.
 
 Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until
 2026-12-10 they ran only by hand, and the served links fell 897,514 behind the topic tagger. Both are incremental
@@ -262,7 +329,7 @@ Then the topic links, in this order and in one run (#3050). The selector above d
 
 ```bash
 cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_topic_keyword_hash int_transcript_keyword_topic \
-  topic_transcript_link
+  int_transcript_keyword_scan topic_transcript_link
 ```
 
 A failure here is handled like the rebuild above: stop before publishing, report the node and its error line.
@@ -352,6 +419,15 @@ cd dbt_project && .venv_dbt/bin/dbt run-operation recut_start_seconds
 Report how many links got a start time. If it fails on a lock, report it and go on: the next night picks them up as
 long as the gap is under 36 hours (`--args '{since_hours: 72}'` catches up after a missed night).
 
+Then copy the dbt descriptions onto the rebuilt tables as database comments (#4205, #4240). A rebuild replaces the
+tables, which drops their comments. It writes only comments, never data, and builds no model:
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt run-operation apply_column_comments
+```
+
+Report its last line (the comments set and skipped). If it fails, report it and go on: it doesn't block publishing.
+
 Then check freshness (see `web_docs/docs/development/data-freshness.md`):
 
 ```bash
@@ -369,6 +445,13 @@ python -m hosting.warm_api
 ```
 
 ## 5. Publish to Neon (production stays on Neon; the free tier caps the project at 512 MB)
+
+**Owner gate (#1825).** Do **not** start this step until the owner says to publish in this session (for example
+"publish" or "run step 5"). Until the bronze recovery is done, a rebuild that touched gold must not land on Neon
+without that word. If they have not said so, stop after step 4, report that publish is waiting on their word, and
+leave Neon alone.
+
+Also stop here if step 4's `check-selection` or `compare` failed.
 
 1. `.venv/bin/python -m hosting.neon.sync_event_documents_to_neon --dry-run`. Run the real incremental load (no
    flags) only if the reported size keeps Neon at or under 480 MB; otherwise skip it and report the sizes.

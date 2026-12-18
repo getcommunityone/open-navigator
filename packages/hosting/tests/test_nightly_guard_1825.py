@@ -70,6 +70,24 @@ def test_check_selection_exit_codes(tmp_path):
     assert ng.main(["check-selection", "--manifest", str(mf), "--select", "+not_a_model"]) == ng.EXIT_CANNOT_CHECK
 
 
+def test_models_file_checks_the_expanded_list_without_upstream(tmp_path):
+    """#1825: ``dbt ls --selector nightly_safe`` drops protected ancestors; check that exact list."""
+    mf = _write(tmp_path, "manifest.json", _manifest())
+    safe = _write(tmp_path, "safe.txt", "meeting_browse\nint_meeting\nstg_meetings\n")
+    assert ng.main(["check-selection", "--manifest", str(mf), "--models-file", str(safe)]) == ng.EXIT_OK
+    # bills is protected; listing it alone fails even without walking to it from event_decision
+    bad = _write(tmp_path, "bad.txt", "bills\n")
+    assert ng.main(["check-selection", "--manifest", str(mf), "--models-file", str(bad)]) == ng.EXIT_PROTECTED
+    assert ng.main(["check-selection", "--manifest", str(mf)]) == ng.EXIT_CANNOT_CHECK
+    both = ["check-selection", "--manifest", str(mf), "--select", "+meeting_browse", "--models-file", str(safe)]
+    assert ng.main(both) == ng.EXIT_CANNOT_CHECK
+
+
+def test_counted_tables_for_names_skips_views_and_non_gold():
+    tables = ng.counted_tables_for_names(_manifest(), ["meeting_browse", "stg_meetings", "job_claim", "bills"])
+    assert tables == ["gold.bills", "gold.meeting_browse"]
+
+
 def test_no_protected_list_is_never_called_safe(tmp_path):
     untagged = _manifest()
     for n in untagged["nodes"].values():

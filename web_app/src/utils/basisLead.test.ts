@@ -10,7 +10,7 @@ describe('splitBasis', () => {
     expect(b.rest).toBe('Of 71 meetings read so far (of 98 where it came up) in Alabama, the public spoke in 8. In 63 it didn\'t speak on it.')
   })
   it('does not cut inside a number or an abbreviation', () => {
-    expect(splitBasis('U.S. officials sided against the public in 23 meetings. More text.').lead).toBe('U.S. officials sided against the public in 23 meetings.')
+    expect(splitBasis('In 23 meetings, U.S. officials were for it and most public speakers against. More text.').lead).toBe('In 23 meetings, U.S. officials were for it and most public speakers against.')
     expect(splitBasis('It rose 2.5 times. Then fell.').lead).toBe('It rose 2.5 times.')
   })
   it('is the whole text with one sentence, and empty for none', () => {

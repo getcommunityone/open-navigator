@@ -2,7 +2,7 @@
  * Following lists (Leaders / Charities / Tags) — used under Settings → Person (#674).
  * Moved from Profile so following is managed in Settings tabs.
  * Email (#3578): the reader's email settings sit above the tabs, and followed topics have their own tab, each with its
- * alerts switch.
+ * alerts switch. Texts (#3783) sit below email, off by default.
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -21,6 +21,7 @@ import FollowTargetButton from '../FollowTargetButton'
 import WeeklyEmailSwitch from '../WeeklyEmailSwitch'
 import TopicAlertSwitch, { FollowAPlaceHint } from '../TopicAlertSwitch'
 import EmailPrefsPanel from './EmailPrefsPanel'
+import TextAlertsPanel from './TextAlertsPanel'
 import { fetchMyFollows, followKeys, type FollowItem } from '../../lib/follows'
 
 interface Organization {
@@ -93,6 +94,7 @@ export default function SettingsFollowing() {
       </p>
 
       <EmailPrefsPanel />
+      <TextAlertsPanel />
 
       <Tab.Group selectedIndex={selectedTab} onChange={setSelectedTab}>
         <Tab.List className="flex gap-1 border-b border-gray-200 mb-4 overflow-x-auto">
@@ -234,7 +236,7 @@ export default function SettingsFollowing() {
                         {tag.label || tag.tag_id}
                       </h3>
                       {tag.breadcrumb && (
-                        <p className="text-xs text-gray-400">{tag.breadcrumb}</p>
+                        <p className="text-xs text-gray-500">{tag.breadcrumb}</p>
                       )}
                     </div>
                     <FollowButton

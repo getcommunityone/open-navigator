@@ -12,13 +12,72 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 
 | Row | Counts | Last activity |
 |---|---|---|
-| **1 · Discover** | Governments with a YouTube channel out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072)). Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url` or a known channel — leaving out Census-designated places and statistical townships with no government. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
+| **1 · Discover** | Governments we hold a meeting video for, or whose channel we know, out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072), [#4228](https://github.com/getcommunityone/open-navigator/issues/4228)). The line under the bar splits the total into three: with a video or channel, searched with nothing found, and not searched yet. Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url`, a known channel or a video, leaving out Census-designated places and statistical townships with no government. The rest show as "no video yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, a finished search, or a website check (`site_checked_at`, [#4593](https://github.com/getcommunityone/open-navigator/issues/4593)); while Discover runs, also its log |
 | **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
 | **5 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
 | **6 · Reports light** | Lite Part 2 stamps out of lite Part 1 stamps | A Part 2 stamp |
 | **7, 8 · Full** | Deep Part 1 and Part 2 stamps | A full stamp |
+
+## Discover: why it sat at 3%, and the three counts
+
+Until #4228 the row counted only places with a channel saved on their scraped row or in `int_events_channels`. A
+Discover run loads a place's videos without writing that channel, and `int_events_channels` changes only when dbt
+builds it, so the row stayed at 1,593 of 52,565 for a week while videos for about 1,050 more places were loaded.
+
+- **With a video or channel:** a known channel, or a meeting video in the tables the loaders write
+  (`api/batch_jobs/held_places.py`): YouTube, Open Publica, hand-saved recordings, and platform meetings that have a
+  video link. It moves as soon as a video is loaded. LocalView isn't in the list: its rows carry no place.
+- **Searched, nothing found:** a finished search is stamped (`channel_checked_at`) and we hold neither.
+- **Not searched yet:** no stamp. A place whose search was skipped because the daily YouTube searches ran out stays
+  here, and so does one that only had its likely handles guessed in May 2026. A run starts with these places.
+
+The list behind "no video yet" uses the same tests, so its total and its "Never searched" count match the row.
+
+When a running Discover has used up the day's YouTube searches, the row says so (`launch_steps[].note`). The run keeps
+reading government websites, and searches start again by themselves after midnight Pacific time.
+
+Local warehouse, 2026-12-16: 5,026 of 52,831 places with a video or channel, 2,309 searched with nothing found, 45,496
+not searched yet. Many videos come from few places, which is how we hold hundreds of thousands of videos for 1 place in
+10. The Census counts about 91,000 local governments; about 39,300 are special districts, which this row leaves out.
+
+## Discover: pace and ETA
+
+([#4593](https://github.com/getcommunityone/open-navigator/issues/4593)) The Discover row has its own pace and ETA,
+like the transcripts row, but counted in places, not files:
+
+- **Places left** is the row's "not searched yet" count for the scope shown.
+- **The pace** is places whose search finished (`channel_checked_at`) in the last 24 hours (`searched_24h`). The
+  YouTube API allows only so many searches a day, so the window is a whole day: one quota allowance, not the burst
+  just after midnight.
+- **When today's searches are used up**, the pace stays the last 24 hours, and only the note changes: it says searches
+  resume after midnight Pacific. Today's count since midnight Pacific (`searched_today`) is not the day's allowance. A
+  run keeps stamping places whose own website gives the channel after the quota runs out, and the 24-hour window
+  always holds today's, so today's count can only understate the pace.
+- **A state's ETA** assumes the run comes back to that state, because the run works one state at a time; its note
+  says so.
+- **No pace, no ETA.** With no search in the window, the row shows "—" and says why. It never shows a made-up time.
+- **Long ETAs in plain words:** minutes and hours under 2 days, then whole days ("3 days"), then "over a year".
+- **Expanded row:** seconds per place and the last place finished, from the tail of the running
+  `launch_discover_*.log` (the gap between "Discovering YouTube channels for ..." lines; pauses of an hour or more
+  are left out). This counts every place the run works through, searched or skipped for quota, so it is the run's
+  speed, while the ETA counts only finished searches.
+
+The API fills `searched_24h`, `searched_today`, `rate_per_hour`, `eta_hours`, `eta_basis` (`last_24h`, `done` or
+empty) and `eta_note` on each Discover row (`api/batch_jobs/discover_eta.py`), and `seconds_per_place`,
+`last_place` and `last_place_at` on the running Discover step of `GET /api/batch-jobs/launch`. The page words them in
+`web_app/src/components/batch/discoverPaceLogic.ts`.
+
+Why Last activity lagged: Discover's clock read only `discovered_at` and `channel_checked_at`. With the day's
+searches used up, a run still checks each place's website but stamps only `site_checked_at` (the search wasn't done),
+so the clock stopped until the next channel was loaded. It now reads `site_checked_at` too, and while Discover runs
+the column also follows its log, so it moves even when the page shows its saved copy.
+
+Local warehouse, 2026-12-18 10:58 CST, national, with the day's searches used up at 08:03 CST: 84,415 places not
+searched yet, 216 searched in the last 24 hours (131 since midnight Pacific; stamps kept landing after the quota ran
+out, 7 in the 09:00 hour and 5 in the 10:00 hour). At the last 24 hours' rate that is about 9,379 hours, or 391 days:
+"over a year".
 
 ## Speaker-labelled transcripts
 
@@ -87,6 +146,7 @@ While a stage runs, its row shows the run's pace and estimated finish next to th
 A slow run (Discover took 35 hours for 1,713 places) is visible without expanding the row. The pace is the same live
 seconds-per-file the expanded row uses, so it turns amber and slows every tick once the stage is stalled. A stage with no
 pace yet shows none. Code: `stagePaceLabel` in `web_app/src/lib/batchStagePace.ts`, tested in `batchStagePace.test.ts`.
+Discover shows places searched a day and its own ETA instead (see [Discover: pace and ETA](#discover-pace-and-eta)).
 
 ## Times and zones
 
@@ -111,17 +171,37 @@ that, they went out with no zone, and an Eastern browser read every stamp as an 
 Pacific and is lost if unused. The daily run is meant to start at **00:30 America/Los_Angeles**, after the reset.
 Putting it on this machine's scheduler is the owner's step; nothing starts it yet.
 
-- One worker per working key tagged `GEMINI_KEY_TIER_n=free`. An untagged key counts as paid and is never used, and
+- One meeting at a time, on one key at a time (owner, 2026-12-16): each key tagged `GEMINI_KEY_TIER_n=free`, in number
+  order, is used until its daily quota is gone, and only then does the next one start. An untagged key counts as paid and is never used, and
   the run refuses to start with a paid key. It never calls Claude, and every call is billed 0.
 - Order: unread 2026 data-center meetings first, those with public-comment wording ahead of the rest, then other
   meetings by side-or-vote score.
-- A key answering HTTP 402 is set aside and named in the report, and its meeting goes to another free key. A worker
-  stops on its daily quota or after three failures in a row; the next day's run carries on.
+- A key answering HTTP 402 is set aside and named in the report, and its meeting is the next key's first. A key
+  stops only on its daily quota or a 402. When every key has stopped, the next day's run carries on.
+- Three failures in a row don't end the run: it pauses 15 minutes and goes on with the same key (owner, 2026-12-15). Google answers
+  "unavailable" for long spells at night.
+- Each meeting runs in its own process and is ended after 45 minutes, or the meeting's length if longer, so a hung
+  network lookup can't hold the run for hours. A time-out or a crash counts as "unavailable".
+- An "unavailable" meeting goes to the back of the queue and is tried again later in the run, three tries in all.
+  A refused meeting isn't tried again; the report lists both.
 
 ```bash
 python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order
 python -m llm.gemini.free_daily --meetings meetings.json             # the run
 ```
 
-Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`. Loading the
-unread Pass 1 turns without a Pass 2 report is a later slice.
+Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`.
+
+**Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
+
+```bash
+python -m llm.claude.load_pass2 --pass1-unread --dry-run   # counts the turns of unread Pass 1 transcripts
+python -m llm.claude.load_pass2 --pass1-unread             # loads them with any new Pass 2 reads
+```
+
+For a meeting with no Pass 2 report loaded, it takes the transcript Pass 2 would read (the newest
+`transcribe-*-snapped.txt`) and numbers its turns the same way (T1, T2 ...), into `bronze.bronze_meeting_pass2_turn`.
+A meeting whose compare step hasn't written a snapped copy is left out until it does. A later read of the same
+transcript upserts onto the same rows. Row 4, "Speaker-labelled transcripts (Gemini)", counts these meetings, but
+nothing unread is served: `meeting_reading_turn` and the other marts join turns only to a meeting's latest passed
+read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.py`.

@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 from hosting.azure import dev_site
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -95,6 +96,52 @@ def test_no_secret_value_is_in_a_command_line():
         assert value not in typed
 
 
+def _built(tmp_path: Path, monkeypatch) -> tuple[list[list[str]], dict[str, str]]:
+    """Run ``build`` on a small checkout and return its commands and the files it would send."""
+    root = tmp_path / "checkout"
+    maps = root / "web_app" / "public" / "data" / "census-map"
+    maps.mkdir(parents=True)
+    (maps / "us.json").write_text("{}")
+    (root / "cookies.txt").write_text("private")
+    (root / "Dockerfile.huggingface").write_text("FROM scratch")
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.test"]
+    for step in (["init", "-q"], ["add", "Dockerfile.huggingface"], ["commit", "-q", "--no-verify", "-m", "one"]):
+        subprocess.run([*git, *step], check=True, capture_output=True)
+    monkeypatch.setattr(dev_site.Path, "home", lambda: tmp_path)
+    calls, sent = [], {}
+
+    def fake(args, *, cwd=None, **_):
+        if args[0] != "az":
+            return dev_site.run(args)
+        calls.append(args)
+        sent.update({str(f.relative_to(cwd)): f.read_text() for f in cwd.rglob("*") if f.is_file()})
+        return ""
+
+    calls.append([dev_site.build(root, fake)])
+    return calls, sent
+
+
+def test_the_registry_builds_the_image_from_the_source(tmp_path, monkeypatch):
+    """#4011: the finished image is too big to send from the owner's machine."""
+    (command, (tag,)), sent = _built(tmp_path, monkeypatch)
+    assert command[:5] == ["az", "acr", "run", "-r", dev_site.REGISTRY]
+    steps = yaml.safe_load(sent[dev_site.BUILD_FILE])["steps"]
+    assert "DOCKER_BUILDKIT=1" in steps[0]["env"] and "-f Dockerfile.huggingface" in steps[0]["build"]
+    assert steps[1]["push"] == [f"{{{{.Run.Registry}}}}/open-navigator:{t}" for t in (tag, "dev")]
+    assert all(image in steps[0]["build"] for image in steps[1]["push"])
+
+
+def test_only_committed_files_and_the_maps_are_sent(tmp_path, monkeypatch):
+    _, sent = _built(tmp_path, monkeypatch)
+    assert set(sent) == {"Dockerfile.huggingface", "web_app/public/data/census-map/us.json", dev_site.BUILD_FILE}
+
+
+def test_the_site_changes_only_after_its_image_is_built():
+    steps = (ROOT / "Makefile").read_text().split("\ndeploy-dev-site:\n")[1].split("\n\n")[0]
+    order = ["prepare", "dev_site_pull", "$(DEV_SITE) build", "_azure_cli_tf,apply)", "ship"]
+    assert [steps.index(s) for s in order] == sorted(steps.index(s) for s in order)
+
+
 def test_nothing_is_deleted_or_reset():
     source = Path(dev_site.__file__).read_text()
     for verb in ("delete-", "reset-branch", '"delete"', '"purge"'):
@@ -111,6 +158,14 @@ def test_the_app_stops_when_idle_and_no_probe_touches_the_database():
 def test_names_match_the_terraform():
     assert f'"{dev_site.APP}"' in TF
     assert f'"{dev_site.REGISTRY}"' in (ROOT / "infra" / "azure" / "services" / "main.tf").read_text()
+
+
+def test_the_script_and_the_terraform_name_the_same_secrets():
+    """#4086: every Key Vault secret the script writes is one the Container App reads, under the same setting, and back."""
+    block = TF[TF.index("dev_site_secrets = {") : TF.index("}", TF.index("dev_site_secrets = {"))]
+    in_tf = dict(re.findall(r'"([a-z0-9-]+)"\s*=\s*"([A-Z0-9_]+)"', block))
+    written = {**dev_site.COPIED_SECRETS, dev_site.DATABASE_SECRET: "NEON_DATABASE_URL", dev_site.SIGNING_SECRET: "JWT_SECRET_KEY"}
+    assert in_tf == written
 
 
 def _run_noindex(tmp_path: Path, value: str) -> tuple[str, str]:

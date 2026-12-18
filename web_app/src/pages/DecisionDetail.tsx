@@ -18,10 +18,15 @@ import {
   DocumentIcon,
   BuildingOffice2Icon,
 } from '@heroicons/react/24/outline'
+import DecisionPublicComment from '../components/DecisionPublicComment'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
+import RecordActions from '../components/actions/RecordActions'
+import ReportMistake from '../components/ReportMistake'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
+import { formatDateOnly } from '../lib/dates'
+import { viewKicker, viewPrevailed, viewsEyebrow } from '../utils/decisionViews'
 
 // Agenda / minutes (and any future) document attached to the meeting. `url` is an
 // absolute external PDF link that opens in a new tab. `body_name` is a terse
@@ -248,6 +253,8 @@ function ViewColumn({
   unanimous = false,
   deferred = false,
   aligned = false,
+  first = false,
+  prevailed = false,
 }: {
   side: 'prevailing' | 'other'
   view: Record<string, unknown>
@@ -264,19 +271,14 @@ function ViewColumn({
   // much text each contains. Always emits all three subfield slots so the row
   // count matches across both cards.
   aligned?: boolean
+  // `first` = the left card; `prevailed` = that card's view carried a recorded vote (#4421, utils/decisionViews).
+  first?: boolean
+  prevailed?: boolean
 }) {
   const isPrev = side === 'prevailing'
-  const accent = isPrev ? '#1d6b5f' : '#e0603a'
+  const accent = isPrev ? '#1d6b5f' : '#b8431f'
   const tint = isPrev ? '#e7f2ef' : '#fdeee7'
-  const kicker = deferred && (isPrev || solo)
-    ? 'Why it was deferred'
-    : solo
-    ? unanimous
-      ? 'Unanimous'
-      : 'The prevailing view'
-    : isPrev
-      ? 'The prevailing view'
-      : 'The other side'
+  const kicker = viewKicker({ first: first || solo, solo, prevailed, unanimous, deferred })
   const label = typeof view?.view_label === 'string' ? view.view_label : null
   // Who argued this side (populated by the extraction's `held_by` person_ids).
   const heldBy = Array.isArray(view?.held_by)
@@ -302,7 +304,7 @@ function ViewColumn({
         {has && (
           <>
             <div className="text-[13px] font-semibold text-[#16201d]">
-              {l} <span className="font-normal text-[#9bb8b8]">· {hint}</span>
+              {l} <span className="font-normal text-[#4f6f6f]">· {hint}</span>
             </div>
             <p
               className={`mt-1.5 whitespace-pre-line text-[14px] leading-relaxed ${
@@ -342,7 +344,7 @@ function ViewColumn({
       )}
       {heldBy.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-[11px] font-semibold text-[#9bb8b8]">Argued by</span>
+          <span className="text-[11px] font-semibold text-[#4f6f6f]">Argued by</span>
           {heldBy.map((sp, i) => (
             <span key={i} className="inline-flex items-center gap-1.5">
               <Avatar speaker={sp} size={26} />
@@ -353,7 +355,7 @@ function ViewColumn({
       )}
       {heldByOrgs.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span className="text-[11px] font-semibold text-[#9bb8b8]">Backed by</span>
+          <span className="text-[11px] font-semibold text-[#4f6f6f]">Backed by</span>
           {heldByOrgs.map((org, i) => (
             <span
               key={i}
@@ -385,6 +387,27 @@ function ViewColumn({
 const DEFERRAL_RE = /(defer|tabl|postpon|continu|\bhold\b|remand|recess)/i
 function isDeferralOutcome(outcome?: string | null): boolean {
   return DEFERRAL_RE.test(outcome || '')
+}
+
+// An item the body only discussed or heard (no vote or action), e.g.
+// "Discussion and Information Gathering" or "Information Received". The page
+// then says "What was discussed", not "The decision" (release review rc.1).
+const NO_ACTION_RE =
+  /(discuss|informat|presentation|\breview|public (comment|testimony)|no action|update|briefing|received)/i
+const ACTION_RE =
+  /(approv|adopt|pass|den(y|ied)|reject|fail|tabl|defer|postpon|continu|authoriz|award|grant|veto|withdr)/i
+// eslint-disable-next-line react-refresh/only-export-components
+export function isNoActionOutcome(outcome?: string | null): boolean {
+  const o = (outcome || '').trim()
+  return !!o && NO_ACTION_RE.test(o) && !ACTION_RE.test(o)
+}
+
+// The hero chip always names what it shows, and says so when no outcome was
+// recorded rather than drawing nothing (release review rc.1).
+// eslint-disable-next-line react-refresh/only-export-components
+export function outcomeChipLabel(outcome?: string | null): string {
+  const o = (outcome || '').trim()
+  return o ? `Outcome: ${o}` : 'Outcome: not recorded'
 }
 
 // Banner that frames a delay as an accountable decision (not a non-event).
@@ -523,7 +546,7 @@ function DecisionThread({ id }: { id: string }) {
                     )}
                     {it.counter_labels.map((c, j) => (
                       <div key={j}>
-                        <span className="font-semibold text-[#e0603a]">Against: </span>
+                        <span className="font-semibold text-[#b8431f]">Against: </span>
                         <span className="text-[#56635e]">{c}</span>
                       </div>
                     ))}
@@ -542,10 +565,17 @@ function CompetingViews({
   data,
   unanimous = false,
   deferred = false,
+  outcome = null,
+  yes = 0,
+  no = 0,
 }: {
   data: unknown
   unanimous?: boolean
   deferred?: boolean
+  // The decision's outcome and recorded vote: "The prevailing view" needs both (#4421).
+  outcome?: string | null
+  yes?: number
+  no?: number
 }) {
   const fallback = (value: unknown) => (
     <Section title="Where they disagreed" icon={<UsersIcon className="h-5 w-5" />}>
@@ -573,7 +603,7 @@ function CompetingViews({
   if (!dominant && counters.length === 0) return fallback(data)
 
   // Left column = the prevailing view (or the first stated view if there's no
-  // explicit dominant); remaining views stack on the right as "the other side".
+  // explicit dominant); remaining views stack on the right as other views (#4421 names them).
   const leftView = dominant ?? counters[0]
   const rightViews = dominant ? counters : counters.slice(1)
   // No opposing view was captured -> nothing to contrast, so render the one view
@@ -584,11 +614,8 @@ function CompetingViews({
   // Exactly one opposing view -> render the pair as an aligned subgrid so the
   // matching subfields line up across the two cards.
   const aligned = rightViews.length === 1
-  const eyebrow = single
-    ? unanimous
-      ? 'Unanimous'
-      : 'The prevailing view'
-    : 'Where they disagreed'
+  const prevailed = Boolean(dominant) && viewPrevailed(outcome, yes, no, dominant?.proposed_remedy)
+  const eyebrow = viewsEyebrow({ single, prevailed, unanimous })
 
   // When the body voted unanimously yet the discussion still recorded an opposing
   // view, make that tension explicit instead of leaving the reader to connect the
@@ -667,14 +694,16 @@ function CompetingViews({
           unanimous={unanimous}
           deferred={deferred}
           aligned={aligned}
+          first
+          prevailed={prevailed}
         />
         {aligned ? (
-          <ViewColumn side="other" view={rightViews[0]} aligned />
+          <ViewColumn side="other" view={rightViews[0]} aligned prevailed={prevailed} />
         ) : (
           rightViews.length > 0 && (
             <div className="space-y-4">
               {rightViews.map((c, i) => (
-                <ViewColumn key={i} side="other" view={c} />
+                <ViewColumn key={i} side="other" view={c} prevailed={prevailed} />
               ))}
             </div>
           )
@@ -688,7 +717,7 @@ function CompetingViews({
           </svg>
           Summarized from the meeting transcript
         </span>
-        <Link to="/documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
+        <Link to="/search?types=meeting_documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
           Read the discussion →
         </Link>
       </div>
@@ -843,7 +872,7 @@ function HumanElement({ data }: { data: unknown }) {
           <div className="text-[12.5px] font-semibold text-[#16201d]">How the room felt</div>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {sup && <ToneSide label="Supporters" accent="#1d6b5f" side={sup} />}
-            {opp && <ToneSide label="Opponents" accent="#e0603a" side={opp} />}
+            {opp && <ToneSide label="Opponents" accent="#b8431f" side={opp} />}
           </div>
         </div>
       )}
@@ -898,11 +927,11 @@ function byTheNumbersText(s: string | null): string {
 // The committee/council decision itself, styled to sit inline within Key
 // Takeaways directly under "Why it matters" (neutral slate accent so it reads
 // as the factual outcome, distinct from the green "why it matters" callout).
-function DecisionBlock({ statement }: { statement: string }) {
+function DecisionBlock({ statement, label = 'The decision' }: { statement: string; label?: string }) {
   return (
     <div className="mt-4 rounded-xl border-l-4 border-[#94a3a0] bg-[#f3f6f5] px-4 py-3.5">
       <div className="mb-1 text-[11px] font-semibold text-[#56635e]">
-        The decision
+        {label}
       </div>
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#16201d]">{statement}</p>
     </div>
@@ -923,9 +952,12 @@ function SBSection({ label, body }: { label: string; body: string }) {
 function SmartBrevityBody({
   sb,
   afterWhyItMatters,
+  asOf,
 }: {
   sb: Record<string, unknown>
   afterWhyItMatters?: React.ReactNode
+  /** The meeting date: "what's next" was written then, so it is labelled as of that day. */
+  asOf?: string | null
 }) {
   const str = (k: string) =>
     typeof sb[k] === 'string' && (sb[k] as string).trim() ? (sb[k] as string).trim() : null
@@ -936,7 +968,7 @@ function SmartBrevityBody({
     ['The big picture', str('big_picture')],
     ['The case for', str('for_it_summary')],
     ['The case against', str('against_it_summary')],
-    ["What's next", str('whats_next')],
+    [asOf ? `What was expected next, as of ${asOf}` : "What's next", str('whats_next')],
   ]
   const [why, big, ...restSections] = sections
 
@@ -997,15 +1029,15 @@ function VoteResult({ votes }: { votes: [string, number][] }) {
       </div>
       <div className="flex items-end gap-2" style={CV_SERIF}>
         <span className="text-4xl font-semibold text-emerald-600">{yes}</span>
-        <span className="pb-1 text-sm text-gray-400">Yes</span>
+        <span className="pb-1 text-sm text-gray-500">Yes</span>
         <span className="px-1 pb-1 text-gray-300">·</span>
         <span className="text-4xl font-semibold text-rose-500">{no}</span>
-        <span className="pb-1 text-sm text-gray-400">No</span>
+        <span className="pb-1 text-sm text-gray-500">No</span>
         {others.map(([l, c]) => (
           <span key={l} className="flex items-end gap-2">
             <span className="px-1 pb-1 text-gray-300">·</span>
-            <span className="text-4xl font-semibold text-gray-400">{c}</span>
-            <span className="pb-1 text-sm text-gray-400 capitalize">{l}</span>
+            <span className="text-4xl font-semibold text-gray-500">{c}</span>
+            <span className="pb-1 text-sm text-gray-500 capitalize">{l}</span>
           </span>
         ))}
       </div>
@@ -1070,7 +1102,7 @@ function RelatedDecisions({ id }: { id: string }) {
               <div className="line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-[#1d6b5f]" style={CV_SERIF}>
                 {it.headline || 'Decision'}
               </div>
-              <div className="mt-1 text-[12px] text-gray-400">
+              <div className="mt-1 text-[12px] text-gray-500">
                 {[it.jurisdiction_name, expandStateName(it.state_code)].filter(Boolean).join(', ')}
                 {it.outcome ? ` · ${it.outcome}` : ''}
               </div>
@@ -1112,7 +1144,7 @@ function WatchAndVerify({
       <summary className="flex cursor-pointer list-none items-center gap-2 p-6 text-lg font-bold text-gray-900">
         <FilmIcon className="h-5 w-5 text-[#1d6b5f]" />
         Watch &amp; verify
-        <span className="text-sm font-normal text-gray-400">full recording + transcript</span>
+        <span className="text-sm font-normal text-gray-500">full recording + transcript</span>
       </summary>
       {open && (
         <div className="px-2 pb-2 sm:px-4 sm:pb-4">
@@ -1287,7 +1319,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
                 <details className="mt-3 group">
                   <summary className="cursor-pointer text-[13px] font-semibold text-[#16201d]">
                     {items.length} agenda items
-                    <span className="font-normal text-[#9bb8b8]"> · click to expand</span>
+                    <span className="font-normal text-[#4f6f6f]"> · click to expand</span>
                   </summary>
                   <ol className="mt-2 space-y-1.5">
                     {items.map((it, j) => (
@@ -1319,7 +1351,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
                         {m.moved_by ? <span className="text-[#5f6b66]"> — moved by {m.moved_by}{m.seconded_by ? `, 2nd ${m.seconded_by}` : ''}</span> : null}
                       </li>
                     ))}
-                    {motions.length > 8 && <li className="text-[#9bb8b8]">…and {motions.length - 8} more</li>}
+                    {motions.length > 8 && <li className="text-[#4f6f6f]">…and {motions.length - 8} more</li>}
                   </ul>
                 </div>
               )}
@@ -1427,9 +1459,15 @@ export default function DecisionDetail() {
     .filter(([k]) => /\b(no|nay|against|oppose)/i.test(k))
     .reduce((s, [, v]) => s + v, 0)
   const unanimousVote = yesVotes > 0 && noVotes === 0
+  // Discussion-only items say "What was discussed", not "The decision".
+  const noAction = isNoActionOutcome(decision.outcome)
+  const decisionLabel = noAction ? 'What was discussed' : 'The decision'
+  const whatsNextAsOf = decision.meeting_date
+    ? formatDateOnly(decision.meeting_date, { month: 'long', day: 'numeric', year: 'numeric' })
+    : null
   const videoCaption = [
     decision.meeting_name,
-    decision.meeting_date ? new Date(decision.meeting_date).toLocaleDateString() : null,
+    decision.meeting_date ? formatDateOnly(decision.meeting_date) : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -1460,15 +1498,14 @@ export default function DecisionDetail() {
                 {decision.primary_theme}
               </span>
             )}
-            {decision.outcome && (
-              <span
-                className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${outcomePill(
-                  decision.outcome,
-                )}`}
-              >
-                {decision.outcome}
-              </span>
-            )}
+            <span
+              data-testid="outcome-chip"
+              className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${outcomePill(
+                decision.outcome,
+              )}`}
+            >
+              {outcomeChipLabel(decision.outcome)}
+            </span>
           </div>
           <h1
             className="text-[2rem] font-semibold leading-tight tracking-tight text-[#0f2b2b] sm:text-[2.2rem]"
@@ -1479,20 +1516,20 @@ export default function DecisionDetail() {
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
             {location && (
               <span className="flex items-center gap-1.5">
-                <MapPinIcon className="h-4 w-4 text-[#9bb8b8]" />
+                <MapPinIcon className="h-4 w-4 text-[#4f6f6f]" />
                 {location}
               </span>
             )}
             {decision.meeting_name && (
               <span className="flex items-center gap-1.5">
-                <UsersIcon className="h-4 w-4 text-[#9bb8b8]" />
+                <UsersIcon className="h-4 w-4 text-[#4f6f6f]" />
                 {decision.meeting_name}
               </span>
             )}
             {decision.meeting_date && (
               <span className="flex items-center gap-1.5">
-                <CalendarIcon className="h-4 w-4 text-[#9bb8b8]" />
-                {new Date(decision.meeting_date).toLocaleDateString()}
+                <CalendarIcon className="h-4 w-4 text-[#4f6f6f]" />
+                {formatDateOnly(decision.meeting_date)}
               </span>
             )}
             {decision.meeting_type && (
@@ -1504,6 +1541,34 @@ export default function DecisionDetail() {
             <MeetingDocuments decision={decision} />
           </div>
         </header>
+
+        {/* Provenance / attribution — first, so every AI section below reads as
+            an AI summary of the transcript (release review rc.1). */}
+        <div className="mb-6 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4" data-testid="ai-notice">
+          <div className="flex items-start gap-2.5">
+            <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1d6b5f]" />
+            <div className="text-[12px] leading-relaxed text-gray-500">
+              <span className="text-gray-500">Written by an AI from the meeting transcript</span>
+              {decision.source_ai_model && <> — {decision.source_ai_model}</>}
+              {decision.extracted_at && (
+                <>, {new Date(decision.extracted_at).toLocaleDateString()}</>
+              )}
+              . Verify against the recording.
+              {decision.c1_event_id && (
+                <div className="mt-1">Event: {decision.c1_event_id}</div>
+              )}
+              <ReportMistake
+                about={{
+                  recordType: 'decision',
+                  recordId: decision.event_decision_id,
+                  stateCode: decision.state_code,
+                  place: decision.jurisdiction_name,
+                }}
+              />
+            </div>
+          </div>
+          <AnalysisProvenance provenance={decision.provenance} />
+        </div>
 
         {/* Deferral accountability: a delay is a decision — call it out up front. */}
         {isDeferralOutcome(decision.outcome) && <DeferralNotice outcome={decision.outcome} />}
@@ -1519,16 +1584,17 @@ export default function DecisionDetail() {
           <Section title="Key Takeaways" icon={<SparklesIcon className="h-5 w-5 text-[#1d6b5f]" />}>
             <SmartBrevityBody
               sb={decision.smart_brevity as Record<string, unknown>}
+              asOf={whatsNextAsOf}
               afterWhyItMatters={
                 decision.decision_statement ? (
-                  <DecisionBlock statement={decision.decision_statement} />
+                  <DecisionBlock statement={decision.decision_statement} label={decisionLabel} />
                 ) : null
               }
             />
           </Section>
         ) : (
           decision.decision_statement && (
-            <Section title="Decision">
+            <Section title={noAction ? 'What was discussed' : 'Decision'}>
               <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-line">
                 {decision.decision_statement}
               </p>
@@ -1547,8 +1613,14 @@ export default function DecisionDetail() {
             data={decision.competing_views}
             unanimous={unanimousVote}
             deferred={isDeferralOutcome(decision.outcome)}
+            outcome={decision.outcome}
+            yes={yesVotes}
+            no={noVotes}
           />
         )}
+
+        {/* Public comment by stance (#854): one diverging bar, or "No public comment recorded" */}
+        <DecisionPublicComment id={decision.event_decision_id} place={location || undefined} stateCode={decision.state_code} />
 
         {/* Official record — parsed agenda/minutes (item numbers, motions, votes) */}
         <MeetingRecordCard record={decision.meeting_record} />
@@ -1578,24 +1650,15 @@ export default function DecisionDetail() {
           />
         )}
 
-        {/* Provenance / attribution */}
-        <div className="mt-2 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4">
-          <div className="flex items-start gap-2.5">
-            <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1d6b5f]" />
-            <div className="text-[12px] leading-relaxed text-gray-400">
-              <span className="text-gray-500">AI-extracted summary</span>
-              {decision.source_ai_model && <> — {decision.source_ai_model}</>}
-              {decision.extracted_at && (
-                <>, {new Date(decision.extracted_at).toLocaleDateString()}</>
-              )}
-              , from the meeting transcript. Verify against the recording.
-              {decision.c1_event_id && (
-                <div className="mt-1">Event: {decision.c1_event_id}</div>
-              )}
-            </div>
-          </div>
-          <AnalysisProvenance provenance={decision.provenance} />
-        </div>
+        {/* #4210: contact an official of the place. The decision response has no jurisdiction_id, so no follow-place. */}
+        <RecordActions
+          kind="decision"
+          placeName={decision.jurisdiction_name}
+          jurisdictionType={decision.jurisdiction_type}
+          stateCode={decision.state_code}
+          city={decision.city}
+        />
+
       </div>
     </div>
     </DocumentViewerProvider>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchAlprCameraStates } from '../../api/alprCameras'
@@ -9,11 +9,13 @@ import { ballotCardLine, newsCardLine, newsNotTracked, locationKind, locationCar
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, BALLOT_NEEDS_STATE, ballotNeedsState, type OutcomeCard } from '../../utils/homeOutcomes'
 import { CalendarClock, Cctv, Building2, Gavel, Newspaper, ScrollText, Vote, type LucideIcon } from 'lucide-react'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { useHoverPlace } from './homePlaceHover'
+import { useScrollEdges } from '../../hooks/useScrollEdges'
+import '../loading/loading.css'
 import './HomeOutcomesScroller.css'
 
 interface Props {
@@ -35,6 +37,9 @@ interface Props {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** #3687: a number on its way is the loading kit's inline bar, drawn on the number's own span (loading.css). */
+const pendingNum = (c: OutcomeCard) => (c.pending ? { 'aria-busy': true, 'data-ld-inline': '', 'data-loading': '' } : {})
 
 /** #2594: the locations row turns on the home map's own locations layer (`?layer=sites` or `cameras`, which the map reads). */
 function useShowLocations() {
@@ -125,8 +130,9 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       key: 'upcoming',
       eyebrow: 'Coming up',
       value: upcoming.isPending || upcoming.isError || upcomingOff ? null : (u?.total ?? 0),
+      pending: upcoming.isPending,
       line: upcoming.isPending
-        ? 'Loading…'
+        ? ''
         : upcoming.isError
           ? 'Could not be loaded right now. Try again below.'
           : upcomingOff
@@ -140,8 +146,9 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       key: 'votes',
       eyebrow: 'Votes',
       value: outcomes.isPending || outcomes.isError || !acted?.available ? null : acted.count,
+      pending: outcomes.isPending,
       line: outcomes.isPending
-        ? 'Loading…'
+        ? ''
         : actedOff
           ? NOT_TRACKED
           : outcomes.isError || !acted?.available
@@ -156,8 +163,9 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       key: 'bills',
       eyebrow: 'State bills pending',
       value: upcoming.isPending || upcoming.isError || billsOff ? null : (bills ?? 0),
+      pending: upcoming.isPending,
       line: upcoming.isPending
-        ? 'Loading…'
+        ? ''
         : upcoming.isError
           ? 'Could not be loaded right now. Try again below.'
           : billsOff
@@ -176,8 +184,9 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       display: billsDone.display ?? undefined,
       passed: billsDone.passed,
       failed: billsDone.failed,
+      pending: outcomes.isPending,
       line: outcomes.isPending
-        ? 'Loading\u2026'
+        ? ''
         : outcomes.isError
           ? 'Could not be loaded right now. Try again below.'
           : billsStep && !billsStep.available
@@ -192,19 +201,22 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       key: 'ballot',
       eyebrow: 'Ballot measures ahead',
       value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballotAhead,
+      pending: Boolean(stateCode) && ballot.isPending,
       line: !stateCode
-        ? 'Statewide measures are by state. Pick a state to see them.'
+        ? BALLOT_NEEDS_STATE
         : ballot.isPending
-          ? 'Loading\u2026'
+          ? ''
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : !ballot.data.available || ballot.data.total <= 0
-              ? ballotCardLine(ballot.data, subject, label)
-              : ballotAhead == null
-                ? 'Election dates are not available here yet.'
-                : ballotAhead === 0
-                  ? 'None still ahead; the ones already decided are listed above.'
-                  : `${fmt(ballotAhead)} on the ballot next.`,
+            : !ballot.data.available
+              ? NOT_TRACKED
+              : ballot.data.total <= 0
+                ? ballotCardLine(ballot.data, subject, label)
+                : ballotAhead == null
+                  ? 'Election dates are not available here yet.'
+                  : ballotAhead === 0
+                    ? 'None still ahead; the ones already decided are listed above.'
+                    : `${fmt(ballotAhead)} on the ballot next.`,
       screen: 'ballot',
       group: 'next',
     },
@@ -216,15 +228,18 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       display: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? undefined : (ballotDone.display ?? undefined),
       passed: ballotDone.passed,
       failed: ballotDone.failed,
+      pending: Boolean(stateCode) && ballot.isPending,
       line: !stateCode
-        ? 'Statewide measures are by state. Pick a state to see them.'
+        ? BALLOT_NEEDS_STATE
         : ballot.isPending
-          ? 'Loading\u2026'
+          ? ''
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : ballotDone.value == null
-              ? 'Results are not available here yet.'
-              : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
+            : !ballot.data.available
+              ? NOT_TRACKED
+              : ballotDone.value == null
+                ? 'Results are not available here yet.'
+                : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
       screen: 'ballot',
       group: 'past',
     },
@@ -233,7 +248,8 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       eyebrow: 'News',
       // #2674: a topic news isn't tagged for shows no number, not a 0 that reads as "no news exists".
       value: news.isPending || news.isError || newsNotTracked(news.data) ? null : news.data.total,
-      line: news.isPending ? 'Loading…' : news.isError ? 'Could not be loaded right now. Try again below.' : newsCardLine(news.data, subject, label),
+      pending: news.isPending,
+      line: news.isPending ? '' : news.isError ? 'Could not be loaded right now. Try again below.' : newsCardLine(news.data, subject, label),
       screen: 'news',
       group: 'past',
     },
@@ -244,14 +260,14 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
     const eyebrow = kind === 'cameras' ? 'Cameras' : 'Data center sites'
     let value: number | null = null
     let line = ''
-    if (q.isPending) line = 'Loading…'
+    if (q.isPending) line = ''
     else if (q.isError) line = 'Could not be loaded right now. Try again below.'
     else {
       const r = kind === 'cameras' ? locationCardLine('cameras', cameras.data, stateCode, city, label) : locationCardLine('sites', sites.data, stateCode, city, label)
       value = r.value
       line = r.line
     }
-    cards.push({ key: 'locations', eyebrow, value, line, screen: 'locations', group: 'past' })
+    cards.push({ key: 'locations', eyebrow, value, pending: q.isPending, line, screen: 'locations', group: 'past' })
   }
 
   // A county: the rows have no county figure (its meetings are the count at the top of the panel, #3107).
@@ -260,6 +276,7 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
     for (const c of cards) {
       c.value = null
       c.display = undefined
+      c.pending = false
       c.line = none
       c.plain = true
     }
@@ -284,12 +301,18 @@ export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
   const { next, past, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
+  // #4568: on a phone each row scrolls sideways; the cut-off edge fades so the next card reads as "more this way".
+  const nextRow = useRef<HTMLOListElement>(null)
+  const pastRow = useRef<HTMLOListElement>(null)
+  useScrollEdges(nextRow)
+  useScrollEdges(pastRow)
   const renderCard = (c: OutcomeCard) => {
     const body = (
       <>
         <span className="home-outcome-eyebrow">{c.eyebrow}</span>
-        <span className="home-outcome-num" aria-busy={c.value == null || undefined}>
-          {c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
+        {/* #3687: still loading is a bar (the span stays empty); "—" means there is no number. */}
+        <span className="home-outcome-num" {...pendingNum(c)}>
+          {c.pending || ballotNeedsState(c) ? '' : c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
         </span>
         <span className="home-outcome-line">{c.line}</span>
       </>
@@ -317,12 +340,12 @@ export default function HomeOutcomesScroller(props: Props) {
       <p id="home-outcomes-h" className="home-outcomes-h">
         What happens next · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">{next.map(renderCard)}</ol>
+      <ol ref={nextRow} className="home-outcomes-list">{next.map(renderCard)}</ol>
       {/* #3316: what already happened sits in its own group; only what is still ahead is "What happens next". */}
       <p className="home-outcomes-h">
         So far · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">{past.map(renderCard)}</ol>
+      <ol ref={pastRow} className="home-outcomes-list">{past.map(renderCard)}</ol>
       {failed && (
         <p className="home-outcomes-h" role="alert">
           Some of these could not be loaded.{' '}
@@ -362,7 +385,7 @@ export function HomeKpiRows(props: Props) {
     const body = (
       <>
         <Icon aria-hidden="true" className="home-kpi-icon" strokeWidth={1.75} />
-        <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{reading.num}</span>
+        <span className="home-kpi-num" {...pendingNum(c)}>{c.pending ? '' : reading.num}</span>
         <span className="home-kpi-text">
           <span className="home-kpi-eyebrow">{reading.label}</span>
         </span>
@@ -372,16 +395,16 @@ export function HomeKpiRows(props: Props) {
     // #2594: the sites row switches the map beside it to its locations layer (no page change); a 0 or "—" row is plain text.
     if (rowIsLink(c) && c.screen === 'locations')
       return (
-        <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" data-kpi-eyebrow={c.eyebrow} title={c.line} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
+        <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" data-kpi-eyebrow={c.eyebrow} title={c.line || undefined} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
           {body}
         </button>
       )
     return href ? (
-      <Link key={c.key} to={href} className="home-kpi-row" data-kpi-eyebrow={c.eyebrow} title={c.line}>
+      <Link key={c.key} to={href} className="home-kpi-row" data-kpi-eyebrow={c.eyebrow} title={c.line || undefined}>
         {body}
       </Link>
     ) : (
-      <div key={c.key} className="home-kpi-row is-plain" data-kpi-eyebrow={c.eyebrow} title={c.line}>
+      <div key={c.key} className="home-kpi-row is-plain" data-kpi-eyebrow={c.eyebrow} title={c.line || undefined}>
         {body}
       </div>
     )

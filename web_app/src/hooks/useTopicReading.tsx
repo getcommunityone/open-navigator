@@ -219,7 +219,7 @@ export function useTopicReading({
       {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}
       {!askedParam && defaultQ.data?.default_reason === 'fallback_p1' && defaultQ.data.contested === false ? (
         <span className="text-xs text-stone-600" data-testid="nothing-contested">
-          Nothing contested here yet
+          Nothing disputed here yet
         </span>
       ) : null}
     </div>

@@ -7,33 +7,24 @@ import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
 import ScrollToTop from './components/ScrollToTop'
-import Home from './pages/Home'
 import HomeV9 from './pages/HomeV9'
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
 import BrowseCauses from './pages/BrowseCauses'
 import DataCenters from './pages/DataCenters'
-import MoneyTalk from './pages/MoneyTalk'
-import Dashboard from './pages/Dashboard'
-import Analytics from './pages/Analytics'
-import Heatmap from './pages/Heatmap'
-import Documents from './pages/Documents'
-import Opportunities from './pages/Opportunities'
 import Nonprofits from './pages/Nonprofits'
 import Efile990Viewer from './pages/Efile990Viewer'
-import NonprofitsHF from './pages/NonprofitsHF'
 import Settings from './pages/Settings'
 import PeopleFinder from './pages/PeopleFinder'
 import PersonDetail from './pages/PersonDetail'
-import DebateFinder from './pages/DebateGrader'
+import KeepQueryRedirect from './components/KeepQueryRedirect'
+import { OLD_PAGE_REDIRECTS } from './data/oldPageRedirects'
+import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
 import Profile from './pages/Profile'
-import FeedSetup from './pages/FeedSetup'
 import Explore from './pages/Explore'
 import Events from './pages/Events'
-import Services from './pages/Services'
 import Developers from './pages/Developers'
-import Support from './pages/Support'
 import JurisdictionMappingQualityPage from './pages/JurisdictionMappingQualityPage'
 import StoryQualityPage from './pages/StoryQualityPage'
 import LighthouseReportPage from './pages/LighthouseReportPage'
@@ -50,13 +41,16 @@ import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
 import About from './pages/About'
+import Corrections from './pages/Corrections'
+import TextAlerts from './pages/TextAlerts'
 import AdvocacyTopics from './pages/AdvocacyTopics'
-import FactChecking from './pages/FactChecking'
 import UnifiedSearch from './pages/UnifiedSearch'
 import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import NearHomePage from './pages/NearHomePage'
+import WhoGovernsPage from './pages/WhoGovernsPage'
 import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
@@ -66,16 +60,39 @@ import LazyRouteBoundary from './components/LazyRouteBoundary'
 import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
 import BillDetail from './pages/BillDetail'
 import OrdinanceDetail from './pages/OrdinanceDetail'
+const ObituarySubmitPage = lazy(() => import('./pages/ObituarySubmitPage'))
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
+import TopicLinkRedirect from './pages/TopicLinkRedirect'
 import BodyDetail from './pages/BodyDetail'
 import CommunitySite from './pages/CommunitySite'
-import MeetingDocuments from './pages/MeetingDocuments'
+// Your town pages (#4204): one frame, each tab its own address.
+const TownLayout = lazy(() => import('./pages/town/TownLayout'))
+const TownFrontPage = lazy(() => import('./pages/town/TownFrontPage'))
+const TownMeetings = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMeetings })))
+const TownGovernment = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownGovernment })))
+const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMoney })))
+const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
+const AlertsPage = lazy(() => import('./pages/AlertsPage'))
+const TownSchools = lazy(() => import('./pages/town/TownSchools')) // #4221
+const TownPublicSafety = lazy(() => import('./pages/town/TownPublicSafety')) // #4225
+const TownNews = lazy(() => import('./pages/town/TownNews')) // #4219
+const TownEvents = lazy(() => import('./pages/town/TownEvents')) // #4223
+const YourTown = lazy(() => import('./pages/town/YourTown'))
+/** What `/money-and-talk` says while it waits for a town: what the town's Government tab shows (#4565). */
+const MONEY_AND_TALK_ASK = {
+  title: 'Money and talk',
+  line: "Pick your town to see each subject's share of its spending next to its share of the decisions made in its meetings.",
+}
+// How it works (#4239): the guides, each at its own address.
+const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
+const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
+import NewsletterConfirm from './pages/NewsletterConfirm'
 import MeetingCompare from './pages/MeetingCompare'
 import EventBillDetail from './pages/EventBillDetail'
 import NotFound from './pages/NotFound'
@@ -193,8 +210,6 @@ const BrowseAllTopics = lazy(() => import('./pages/BrowseAllTopics'))
 const WhereTownsStand = lazy(() => import('./pages/WhereTownsStand'))
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'))
 const DataStories = lazy(() => import('./pages/DataStories'))
-const DesignLabCompare = lazy(() => import('./pages/design-lab/DesignLabCompare'))
-const DesignLabRoute = lazy(() => import('./pages/design-lab/DesignLabRoute'))
 
 /**
  * The Data Center Challenge is retired (#981): its statements are asked in the story itself. `/challenge`,
@@ -220,7 +235,7 @@ function StoryRoute() {
   const [params] = useStorySearchParams()
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
-  // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
+  // The same title the server sends in the page's HTML (#1430): "Firearms in Alabama — Data story".
   useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
@@ -246,8 +261,6 @@ function App() {
       <Routes>
       {/* v9 prototype homepage (single-column; has its own header) */}
       <Route path="/" element={<HomeV9 />} />
-      {/* Previous homepage, kept reachable for comparison/rollback */}
-      <Route path="/home-original" element={<Home />} />
 
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
@@ -255,13 +268,14 @@ function App() {
         <Route path="search" element={<UnifiedSearch />} />
         <Route path="chat" element={<MeetingChat />} />
         <Route path="jurisdictions" element={<JurisdictionsSearch />} />
-        <Route path="dashboard" element={<Dashboard />} />
-        <Route path="analytics" element={<Analytics />} />
         <Route path="people" element={<PeopleFinder />} />
         <Route path="person/:id" element={<PersonDetail />} />
-        <Route path="heatmap" element={<Heatmap />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* Does the city, the town or the county govern where a reader lives (#244)? */}
+        <Route path="who-governs" element={<WhoGovernsPage />} />
+        {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}
+        <Route path="near-home" element={<NearHomePage />} />
         {/* Public comment by decision as diverging bars, net support first (#854). */}
         <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
@@ -280,7 +294,7 @@ function App() {
         <Route
           path="where-towns-stand"
           element={
-            <LazyRouteBoundary name="Where towns stand">
+            <LazyRouteBoundary name="Compare communities">
               <WhereTownsStand />
             </LazyRouteBoundary>
           }
@@ -318,7 +332,8 @@ function App() {
             </LazyRouteBoundary>
           }
         />
-        <Route path="money-and-talk" element={<MoneyTalk />} />
+        {/* #4226: Money and Talk is on each town's Government tab now; old links open it there. */}
+        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" ask={MONEY_AND_TALK_ASK} /></LazyRouteBoundary>} />
         <Route path="census-map/county/:vintage/:metric" element={<CensusCountyAliasRedirect />} />
         <Route path="census-map/*" element={<LegacyCensusMapRedirect />} />
         <Route path="data-explorer" element={<DataExplorerLayout />}>
@@ -332,9 +347,10 @@ function App() {
               </LazyRouteBoundary>
             }
           />
-          <Route path="jurisdiction-quality" element={<JurisdictionMappingQualityPage />} />
-          <Route path="story-quality" element={<StoryQualityPage />} />
-          {/* Lighthouse report + batch jobs moved to the Admin area; keep old URLs working. */}
+          {/* Data quality and Story quality are for admins only (#4146). Lighthouse report + batch jobs moved to the
+              Admin area before them; keep old URLs working. */}
+          <Route path="jurisdiction-quality" element={<KeepQueryRedirect to={ADMIN_JURISDICTION_QUALITY} />} />
+          <Route path="story-quality" element={<KeepQueryRedirect to={ADMIN_STORY_QUALITY} />} />
           <Route path="lighthouse-report" element={<Navigate to="/admin/lighthouse-report" replace />} />
           <Route path="batch-jobs" element={<Navigate to="/admin/batch-jobs" replace />} />
           <Route path="map/us/:vintage/:metric" element={<CensusDrilldownMapPage />} />
@@ -361,9 +377,20 @@ function App() {
           <Route path="website-lookup" element={<WebsiteLookupAdminPage />} />
           <Route path="facebook-meetings" element={<FacebookMeetingsAdminPage />} />
           <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
+          <Route path="jurisdiction-quality" element={<JurisdictionMappingQualityPage />} />
+          <Route path="story-quality" element={<StoryQualityPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
         <Route path="ordinances/:ordinanceUid" element={<OrdinanceDetail />} />
+        {/* Families submit a death notice for review (#3243). */}
+        <Route
+          path="obituaries/submit"
+          element={
+            <LazyRouteBoundary name="Submit a death notice">
+              <ObituarySubmitPage />
+            </LazyRouteBoundary>
+          }
+        />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
@@ -375,44 +402,63 @@ function App() {
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="community/:jurisdictionId" element={<CommunitySite />} />
-        <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
-        {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
+        <Route path="your-town" element={<LazyRouteBoundary name="Your town"><YourTown /></LazyRouteBoundary>} />
+        <Route path="jurisdiction/:jurisdictionId" element={<LazyRouteBoundary name="Your town"><TownLayout /></LazyRouteBoundary>}>
+          <Route index element={<TownFrontPage />} />
+          <Route path="meetings" element={<TownMeetings />} />
+          <Route path="government" element={<TownGovernment />} />
+          <Route path="money" element={<TownMoney />} />
+          <Route path="community" element={<TownCommunity />} />
+          <Route path="news" element={<TownNews />} />
+          <Route path="events" element={<TownEvents />} />
+          <Route path="schools" element={<TownSchools />} />
+          <Route path="public-safety" element={<TownPublicSafety />} />
+        </Route>
+        {/* Our Town Weekly, the weekly edition (#3514, #4213): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />
-        <Route path="this-week/:jurisdictionId" element={<ThisWeek />} />
-        <Route path="this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
+        <Route element={<LazyRouteBoundary name="Your town"><TownLayout /></LazyRouteBoundary>}>
+          <Route path="this-week/:jurisdictionId" element={<ThisWeek />} />
+          <Route path="this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
+        </Route>
         <Route
           path="jurisdiction/:jurisdictionId/meetings/:eventMeetingId/compare"
           element={<MeetingCompare />}
         />
         <Route path="bills/:id" element={<EventBillDetail />} />
-        <Route path="documents" element={<Documents />} />
-        <Route path="opportunities" element={<Opportunities />} />
         <Route path="nonprofits" element={<Nonprofits />} />
-        <Route path="nonprofits-hf" element={<NonprofitsHF />} />
-        <Route path="debate-grader" element={<DebateFinder />} />
         <Route path="profile" element={<Profile />} />
-        <Route path="feed-setup" element={<FeedSetup />} />
         <Route path="settings" element={<Settings />} />
+        {/* The signed-in reader's alerts on the website (#4295). */}
+        <Route path="alerts" element={<LazyRouteBoundary name="Your alerts"><AlertsPage /></LazyRouteBoundary>} />
         {/* Stop links in every email (#3576): what the link stops, one button, then a confirmation. No sign-in. */}
         <Route path="unsubscribe" element={<Unsubscribe />} />
+        <Route path="newsletter/confirm" element={<NewsletterConfirm />} />
         <Route path="events" element={<Events />} />
-        <Route path="services" element={<Services />} />
         <Route path="developers" element={<Developers />} />
-        <Route path="support" element={<Support />} />
         <Route
           path="build/jurisdiction-mapping-quality"
-          element={<Navigate to="/data-explorer/jurisdiction-quality" replace />}
+          element={<KeepQueryRedirect to={ADMIN_JURISDICTION_QUALITY} />}
         />
         <Route path="hackathons" element={<Hackathons />} />
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
+        <Route path="corrections" element={<Corrections />} />
+        {/* What text alerts are and how to sign up, readable without an account: the carriers review it (#4290). */}
+        <Route path="text-alerts" element={<TextAlerts />} />
+        <Route path="how-it-works" element={<LazyRouteBoundary name="How it works"><HowItWorks /></LazyRouteBoundary>} />
+        <Route path="how-it-works/:guide" element={<LazyRouteBoundary name="How it works"><HowItWorksGuide /></LazyRouteBoundary>} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />
-        <Route path="fact-checking" element={<FactChecking />} />
       </Route>
       
+      {/* Old addresses that now open another page, each keeping its query (#4211) */}
+      {OLD_PAGE_REDIRECTS.map(({ from, to, params, rename, hash }) => (
+        <Route key={from} path={from} element={<KeepQueryRedirect to={to} params={params} rename={rename} hash={hash} />} />
+      ))}
+
+      {/* Old search links to a meeting topic open its decision or meeting (#4282) */}
+      <Route path="topics/:topicId" element={<TopicLinkRedirect />} />
+
       {/* 404 Page - Catch all unmatched routes */}
-        <Route path="/design-lab" element={<DesignLabCompare />} />
-        <Route path="/design-lab/:model/:concept" element={<DesignLabRoute />} />
       <Route path="*" element={<NotFound />} />
       </Routes>
       </BoxFlightProvider>

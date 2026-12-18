@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: public_school
+    description: >
+      One row per open public school in the NCES Common Core of Data directory (#4221), with its district, the city or
+      town in its address, and its county. No student data. Served through GET /api/places/{jurisdiction_id}/schools.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: ncessch
+        description: "Primary key: the NCES school id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: name
+        description: "The school's name in the directory."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: school_type
+        description: "Regular School, Special Education School, Career and Technical School or Alternative School."
+        data_type: text
+      - name: is_charter
+        description: "True when NCES lists it as a charter school."
+        data_type: boolean
+      - name: nces_district_id
+        description: "The NCES id of the district or other operator that runs it."
+        data_type: text
+      - name: district_name
+        description: "That district's or operator's name in the directory."
+        data_type: text
+      - name: school_district_jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the district's page; null for an operator that has none."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the city or town in the street address, matched by name; null when none matches."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+      - name: county_jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the town's only county, else the county with most of the district's land."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+      - name: address
+        description: "Street address."
+        data_type: text
+      - name: city
+        description: "City in the street address."
+        data_type: text
+      - name: zip
+        description: "5-digit ZIP code."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: phone
+        description: "The school office's phone, as the directory prints it."
+        data_type: text
+      - name: website_url
+        description: "The school's website."
+        data_type: text
+      - name: latitude
+        description: "The school's latitude (NCES EDGE public school geocodes, #4222); null when the file has no point."
+        data_type: double precision
+      - name: longitude
+        description: "The school's longitude (NCES EDGE public school geocodes, #4222); null when the file has no point."
+        data_type: double precision
+      - name: school_year_start
+        description: "The year the directory's school year starts (2024 for 2024-2025)."
+        data_type: integer
+      - name: fetched_at
+        description: "When the directory was loaded (freshness)."
+        data_type: timestamp with time zone

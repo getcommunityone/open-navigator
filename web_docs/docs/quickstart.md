@@ -11,7 +11,7 @@ This project runs three separate services. Launch all three at once with `./star
 
 | Service | Port (Local) | Live URL | Description |
 |---------|--------------|----------|-------------|
-| ** Open Navigator** (`web_app`) | 5173 | [www.communityone.com](https://www.communityone.com) | **Main application** — search, filters, heatmap, data exploration |
+| ** CommunityOne Navigator** (`web_app`) | 5173 | [www.communityone.com](https://www.communityone.com) | **Main application** — search, filters, heatmap, data exploration |
 | ** Documentation** (`web_docs`) | 3000 | [www.communityone.com/docs](https://www.communityone.com/docs) | Docusaurus site with complete guides and tutorials |
 | ** API Backend** (`api`) | 8001 | [www.communityone.com/api/docs](https://www.communityone.com/api/docs) | FastAPI server with AI agents |
 
@@ -105,7 +105,7 @@ services, each in its own window:
 .\install.ps1 # Python backend: creates .venv, installs deps, seeds .env
 cd web_app; npm install; cd ..
 cd web_docs; npm install; cd ..
-.\start-all.ps1 # API (8001) + App (5173) + Docs (3000), one window each
+.\start-all.ps1 # API (8001) + App (5173) + a Start docs page (3000), one window each
 ```
 
 If you see *"running scripts is disabled on this system"*, PowerShell's execution
@@ -202,9 +202,9 @@ is far faster than rebuilding every dbt model from scratch.
 make restore VERSION=snapshot-20260609 # dev only
 ```
 
-**No local symlink?** Browse shared snapshots at
-[open-navigator-backups on Google Drive](https://drive.google.com/drive/folders/1yQSHMI-lk36Zm3_RZJfO7qCgRXqxC9ur?usp=sharingWeWe),
-download the `.dump` files, then restore manually (below).
+**No backup folder?** It is private to the owner. Ask for a
+[snapshot file](#share-a-snapshot-with-a-collaborator). If you were given a full `open_navigator.dump`, restore it by
+hand:
 
 ```bash
 # Create the DB if needed, then restore (rebuilds the `public` serving schema the API reads):
@@ -222,11 +222,11 @@ After the restore, refresh http://localhost:5173 — search, maps, and the heatm
 
 ** Local development:**
 - ** Main App:** http://localhost:5173
-- ** Documentation:** http://localhost:3000
+- ** Documentation:** http://localhost:3000 (press Start docs there first)
 - ** API Docs:** http://localhost:8001/docs
 
 ** Live application:**
-- ** Open Navigator:** https://www.communityone.com
+- ** CommunityOne Navigator:** https://www.communityone.com
 - ** Documentation:** https://www.communityone.com/docs
 - ** API Docs:** https://www.communityone.com/api/docs
 
@@ -330,7 +330,7 @@ chmod +x install.sh
 
 ## Releases & Data Versioning
 
-Open Navigator follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
+CommunityOne Navigator follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
 **Every release is tied to a Postgres backup** so that a given version of the code can
 always be paired with the warehouse state it was built and tested against.
 
@@ -428,16 +428,18 @@ make backup-public VERSION=snapshot-20260609 # local public, personal tables exc
 ### Google Drive folder (one-time setup)
 
 `make backup` writes into a folder synced by **Google Drive for Desktop**, reached in WSL
-through a symlink named `open-navigator-backups` in the repo root.
+through the repo's `open-navigator-backups/` directory with that Drive folder bind-mounted
+over it (#4377). Do not `ln -sfn` into `open-navigator-backups/`: it is a tracked directory,
+so the link nests inside it and dumps stay on the local disk while the setup still looks ready.
 
-**Shared team folder:**
-[open-navigator-backups on Google Drive](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)
-(Anyone with the link can view snapshots under `releases/` and `snapshots/`).
+**Keep this folder private.** `make backup` writes the whole local warehouse into it, accounts and other app tables
+included. Never turn on link sharing for the folder or anything above it: every file inside would open too. What each
+command copies is in [Backups](deployment/backups.md).
 
-Set up the local symlink once per machine:
+Set up the bind mount once per machine:
 
 ```bash
-# One command (mounts I:, updates /etc/fstab, creates the folder, links the symlink):
+# One command (mounts I:, updates /etc/fstab, creates the Drive folder, bind-mounts it):
 make setup-backup-drive
 
 # Or manually:
@@ -445,16 +447,17 @@ make setup-backup-drive
 # 2. Mount I: into WSL and make it persist across restarts:
 sudo mkdir -p /mnt/i && sudo mount -t drvfs 'I:' /mnt/i
 echo 'I: /mnt/i drvfs defaults 0 0' | sudo tee -a /etc/fstab
-# 3. Create the Drive folder and link it into the repo (the symlink is gitignored):
+# 3. Create the Drive folder and bind-mount it over the repo directory (#4377, #612):
 mkdir -p "/mnt/i/My Drive/open-navigator-backups"
-ln -sfn "/mnt/i/My Drive/open-navigator-backups" open-navigator-backups
-# 4. Verify:
-test -d open-navigator-backups/ && echo "Yes Drive backup folder ready"
+sudo mount --bind "/mnt/i/My Drive/open-navigator-backups" open-navigator-backups
+# 4. Verify (must be a mountpoint, not only an existing local directory):
+mountpoint open-navigator-backups && echo "Yes Drive backup folder ready"
 ```
 
 > Different Drive letter? `make setup-backup-drive DRIVE_LETTER=H` (or swap `I:` / `/mnt/i`
-> in the manual steps). No Drive for Desktop? Point `BACKUP_DIR`
-> at any folder and sync it with [`rclone`](https://rclone.org/drive/) instead.
+> in the manual steps). No Drive for Desktop? Point `BACKUP_DIR` at a path under your synced
+> Drive tree (so `backup-preflight` accepts it) or sync another folder with
+> [`rclone`](https://rclone.org/drive/).
 
 ### Create a backup
 
@@ -479,19 +482,18 @@ ls open-navigator-backups/snapshots/snapshot-20260609/
 
 ### Share a snapshot with a collaborator
 
-1. Run `make backup VERSION=<label>`.
-2. After Google Drive syncs, confirm the dumps appear under
- [`snapshots/<label>/`](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)
- in the shared [open-navigator-backups](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)
- folder (or `releases/<label>/` for semver tags).
-3. Collaborators with folder access run `make restore VERSION=<label>` when their
- [local symlink](#google-drive-folder-one-time-setup) points at the same Drive tree;
- otherwise they download the `.dump` files from the shared folder and restore manually
- (see [Restore the Database](#restore-the-database)).
+Share one file with one person, never the folder, and never a `make backup` file: that one holds the app's own tables.
+
+1. Run `make backup-neon VERSION=<label>`. The file leaves out the accounts and other app tables, and restores on its
+   own.
+2. In Google Drive, share that one `neon_serving_<label>_….dump` file with the person's email address, as a viewer. Don't
+   use "Anyone with the link".
+3. They save the file in `open-navigator-backups/snapshots/<label>/` in their own checkout and run
+   `make restore-neon VERSION=<label>`, which restores it into a separate local database, `open_navigator_serving`.
+4. Remove their access when they have it.
 
 For a tagged release, also push the matching git tag and record the snapshot path + SHA in
-the [Release History](development/release-history.md) (shared folder:
-[open-navigator-backups](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)):
+the [Release History](development/release-history.md):
 
 ```bash
 git tag -a v1.5.0 -m "feat: add grants.gov opportunities to search" && git push origin v1.5.0

@@ -5,6 +5,7 @@ import api from '../lib/api'
 import { MagnifyingGlassIcon, MapIcon as MapIconOutline, ListBulletIcon, AdjustmentsHorizontalIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import USMap from '../components/USMap'
 import MultiSelect from '../components/MultiSelect'
+import { formatDateOnly } from '../lib/dates'
 
 interface Bill {
   bill_id: string
@@ -614,7 +615,7 @@ export default function PolicyMap() {
                           onChange={(e) => setSearchQuery(e.target.value)}
                           onKeyPress={(e) => e.key === 'Enter' && setPage(1)}
                         />
-                        <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                        <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
                       </div>
                     </div>
                   </div>
@@ -671,7 +672,7 @@ export default function PolicyMap() {
                       <h3 className="text-xl font-bold text-gray-900">Advanced Filters</h3>
                       <button
                         onClick={() => setShowAdvancedFilters(false)}
-                        className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+                        className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-md transition-colors"
                       >
                         <XMarkIcon className="h-6 w-6" />
                       </button>
@@ -1044,12 +1045,12 @@ export default function PolicyMap() {
                                   {bill.latest_action_date && (
                                     <span>
                                       <strong>Date:</strong>{' '}
-                                      {new Date(bill.latest_action_date).toLocaleDateString()}
+                                      {formatDateOnly(bill.latest_action_date)}
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              <button className="ml-4 text-gray-400 hover:text-gray-600">
+                              <button className="ml-4 text-gray-500 hover:text-gray-600">
                                 {isExpanded ? '▼' : '▶'}
                               </button>
                             </div>
@@ -1079,7 +1080,7 @@ export default function PolicyMap() {
                                   <div>
                                     <p className="text-sm font-medium text-gray-700 mb-1">First Action</p>
                                     <p className="text-sm text-gray-900">
-                                      {new Date(bill.first_action_date).toLocaleDateString()}
+                                      {formatDateOnly(bill.first_action_date)}
                                     </p>
                                   </div>
                                 )}
@@ -1116,7 +1117,7 @@ export default function PolicyMap() {
                                         <div className="flex-1">
                                           <p className="text-sm font-medium text-gray-900">{version.version_note || 'Bill Text'}</p>
                                           {version.version_date && (
-                                            <p className="text-xs text-gray-500">{new Date(version.version_date).toLocaleDateString()}</p>
+                                            <p className="text-xs text-gray-500">{formatDateOnly(version.version_date)}</p>
                                           )}
                                         </div>
                                         {version.document_url && (

@@ -5,6 +5,7 @@ import type { LocationData } from '../contexts/LocationContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useFavoritePlaces, type FavoritePlace } from '../lib/favoritePlaces'
 import type { HeaderPlace } from '../utils/headerPlace'
+import { newsletterTitle } from '../utils/newsletter'
 import SaveFavoritePlaceButton from './SaveFavoritePlaceButton'
 
 const TEAL_DARK = '#0f766e'
@@ -134,13 +135,13 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
         </div>
         <p className="text-gray-600 mb-6">
           {current
-            ? `Currently set to ${current}. Enter a new address to change your location.`
-            : 'Enter your address to see the meetings, votes, spending, and debates near you.'}
+            ? `Currently set to ${current}. Enter another ZIP code, city or county to change it.`
+            : 'Enter your ZIP code to see the meetings, votes, spending, and debates near you.'}
         </p>
         {current && thisWeekHref && (
           <p className="mb-4">
             <Link to={thisWeekHref} onClick={onClose} className="font-semibold text-[#1d6b5f] hover:underline" data-testid="this-week-link">
-              This week in {current}
+              {newsletterTitle(current)}
             </Link>
           </p>
         )}

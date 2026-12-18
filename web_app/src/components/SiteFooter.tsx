@@ -2,10 +2,11 @@
  * Minimal site footer: Chat & Contact, legal links (YouTube API audit expects
  * these on the public homepage) + CommunityOne social icons (same URLs as docs).
  */
-import type { MouseEvent, ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { docsUrl } from '../utils/docsLinks'
 import { EXPLORE_LINKS } from './footerLinks'
+import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
 
 const MUTED = '#78716c'
@@ -99,28 +100,10 @@ const LEGAL = [
 const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  // On home, scroll to the section; elsewhere route home with the hash (HomeV9 scrolls to it), keeping the place.
-  const goImpact = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-    e.preventDefault()
-    if (location.pathname === '/') {
-      document.getElementById('impact')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      return
-    }
-    const here = new URLSearchParams(location.search)
-    const q = new URLSearchParams()
-    const st = here.get('state')
-    if (st) {
-      q.set('state', st)
-      const c = here.get('city')
-      if (c) q.set('city', c)
-    }
-    navigate(`/${q.toString() ? `?${q}` : ''}#impact`)
-  }
+  const { pathname } = useLocation()
   return (
     <footer
+      data-site-footer
       style={{
         background: '#fff',
         borderTop: '1px solid #e7e5e4',
@@ -192,10 +175,8 @@ export default function SiteFooter() {
             >
               About
             </Link>
-            {/* Impact moved here from the header (#1191): the home page's Impact section. */}
-            <a
-              href="/#impact"
-              onClick={goImpact}
+            <Link
+              to="/explore"
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -204,8 +185,34 @@ export default function SiteFooter() {
                 textUnderlineOffset: 3,
               }}
             >
-              Impact
-            </a>
+              Take action
+            </Link>
+            {/* #1064: how anyone shown on the site asks for a correction or removal. */}
+            <Link
+              to="/corrections"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Corrections
+            </Link>
+            {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
+            <Link
+              to="/about#impact"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Our aims
+            </Link>
             {LEGAL.map((item) => (
               <a
                 key={item.href}
@@ -247,6 +254,9 @@ export default function SiteFooter() {
             ))}
           </nav>
         </div>
+
+        {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
+        <ReportMistake key={pathname} about={{ recordType: 'page' }} />
 
         <span style={{ fontSize: 12.5, color: MUTED }}>
           CommunityOne Navigator · a 501(c)(3) nonprofit ·{' '}

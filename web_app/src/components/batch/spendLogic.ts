@@ -1,4 +1,4 @@
-import type { BudgetResponse, SpendRow } from '../../api/batchJobs'
+import type { BudgetResponse, PaidWith, SpendRow, SpendTotal } from '../../api/batchJobs'
 
 /** Money for display: 2 decimals, 4 below $0.01; null (unknown) is an em dash, never $0. */
 export function formatUsd(v: number | null | undefined): string {
@@ -18,6 +18,29 @@ export function lastDaysRows(rows: SpendRow[], days: number, now: Date = new Dat
 export function unpricedNote(n: number): string | null {
   if (!n) return null
   return `${n.toLocaleString('en-US')} ${n === 1 ? 'call has' : 'calls have'} no price on file`
+}
+
+/** Note for calls that failed, or null when there are none. Nearly all returned no tokens, so they have no cost. */
+export function failedNote(n: number): string | null {
+  if (!n) return null
+  return `${n.toLocaleString('en-US')} ${n === 1 ? 'call' : 'calls'} failed`
+}
+
+const PAID_WITH: Record<PaidWith, string> = { free_tier: 'Free tier', credit: 'Credit', paid: 'Paid' }
+
+/** How a row was paid, in plain words (#4088). */
+export function paidWithLabel(p: PaidWith | null): string {
+  return p ? PAID_WITH[p] : 'Not recorded'
+}
+
+/** A total by how it was paid, only the parts that have money in them. */
+export function splitParts(t: SpendTotal): string[] {
+  const parts: [string, number][] = [
+    ['credit', t.split.credit_usd],
+    ['paid', t.split.paid_usd],
+    ['not recorded', t.split.unrecorded_usd],
+  ]
+  return parts.filter(([, v]) => v > 0).map(([label, v]) => `${formatUsd(v)} ${label}`)
 }
 
 /** A budget line's name in plain words: "jev-" covers every Jev version. */

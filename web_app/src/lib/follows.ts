@@ -18,9 +18,11 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from './api'
-import { track, type SubscribeContentType } from './analytics'
+import { siteAlertsKey } from './siteAlerts'
+import { track, type FollowKind } from './analytics'
 
-export type FollowTargetType = SubscribeContentType
+/** A neighborhood is saved on its own (`lib/myNeighborhood.ts`): it has no public follower count. */
+export type FollowTargetType = Exclude<FollowKind, 'neighborhood'>
 
 export interface FollowState {
   target_type: FollowTargetType
@@ -96,27 +98,34 @@ export async function setFollowNotify(t: NotifyTargetType, id: string, on: boole
 }
 
 /**
- * The GA `subscribe` event, only for a follow the server just stored. A new place follow that the server says turned
- * the weekly email on also sends `subscribe` with `content_type=weekly_email` (no id, #3577); a new topic follow that
- * turned its alerts on sends `subscribe` with `content_type=topic_alert` (no id, #3578).
+ * The GA `follow` event, only for a follow the server just stored. A new place follow that the server says turned the weekly
+ * email on also sends `subscribe_town_newsletter` (#3577), and a new topic follow that turned its alerts on also sends
+ * `set_alert` (#3578). Neither carries an id. Names: #4121.
  */
 export function reportSubscribe(state: FollowState, stateCode?: string | null): void {
   if (!state.created) return
-  track('subscribe', {
+  track('follow', {
     content_type: state.target_type,
     item_id: state.target_id,
     ...(stateCode ? { state_code: stateCode } : {}),
   })
-  if (state.target_type === 'place' && state.weekly_email) track('subscribe', { content_type: 'weekly_email' })
-  if (state.target_type === 'topic' && state.topic_alerts) track('subscribe', { content_type: 'topic_alert' })
+  if (state.target_type === 'place' && state.weekly_email) reportTurnedOn('place')
+  if (state.target_type === 'topic' && state.topic_alerts) reportTurnedOn('topic')
+}
+
+/** A followed place's notice is its weekly email; a followed topic's is its alerts. */
+function reportTurnedOn(t: NotifyTargetType): void {
+  if (t === 'place') track('subscribe_town_newsletter')
+  else track('set_alert', { content_type: 'topic' })
 }
 
 const EMAIL_CONTENT: Record<NotifyTargetType, string> = { place: 'weekly_email', topic: 'topic_alert' }
 
-/** GA after the server changed an email setting: `subscribe` when turned on, `unsubscribe` when turned off. No id. */
+/** GA after the server changed an email setting: the sign-up when turned on, `unsubscribe` when turned off. No id. */
 export function reportNotify(state: NotifyState): void {
   if (!state.changed) return
-  track(state.on ? 'subscribe' : 'unsubscribe', { content_type: EMAIL_CONTENT[state.target_type] })
+  if (state.on) reportTurnedOn(state.target_type)
+  else track('unsubscribe', { content_type: EMAIL_CONTENT[state.target_type] })
 }
 
 export interface UseFollow {
@@ -177,6 +186,7 @@ export function useFollow(
       follower_count: state.follower_count,
     })
     qc.invalidateQueries({ queryKey: ['follows', 'list'] })
+    qc.invalidateQueries({ queryKey: siteAlertsKey }) // what the reader is alerted to changed (#4295)
   }
 
   const followM = useMutation({
@@ -240,6 +250,7 @@ export function useFollowNotify(
     onSuccess: (state) => {
       qc.setQueryData(key, state.on)
       qc.invalidateQueries({ queryKey: ['follows', 'list'] })
+      qc.invalidateQueries({ queryKey: siteAlertsKey }) // what the reader is alerted to changed (#4295)
       reportNotify(state)
     },
   })

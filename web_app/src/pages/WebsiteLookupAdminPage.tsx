@@ -13,6 +13,7 @@ import {
   skipLookupBatch,
   submitLookupBatch,
 } from '../api/websiteLookup'
+import SavePageQueue from '../components/websiteLookup/SavePageQueue'
 import { docsUrl } from '../utils/docsLinks'
 import { batchAfterSubmit, lookupKeyAction, PASTE_FALLBACK, placeLabel, readClipboardText } from '../utils/websiteLookup'
 
@@ -50,6 +51,8 @@ export default function WebsiteLookupAdminPage() {
   const [paste, setPaste] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [checkingNote, setCheckingNote] = useState<string | null>(null)
+  // #2767: the page's second queue, "Save a page", replaces the Google batches view while it is open.
+  const [view, setView] = useState<'google' | 'save'>('google')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   // #3542: the summary polls only while sites are being checked: the shown batch says it is checking, or a batch was
@@ -150,10 +153,11 @@ export default function WebsiteLookupAdminPage() {
   }
 
   // Keys: g opens Google, v pastes and submits. Ignored while typing or with a modifier held.
-  const keyState = useRef({ googleUrl: null as string | null, pasteAndSubmit })
-  keyState.current = { googleUrl: b?.google_url ?? null, pasteAndSubmit }
+  const keyState = useRef({ googleUrl: null as string | null, pasteAndSubmit, saveView: false })
+  keyState.current = { googleUrl: b?.google_url ?? null, pasteAndSubmit, saveView: view === 'save' }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (keyState.current.saveView) return // #2767: the batch keys never act behind the Save a page view
       const action = lookupKeyAction(e)
       if (action === 'google') {
         const url = keyState.current.googleUrl
@@ -178,6 +182,8 @@ export default function WebsiteLookupAdminPage() {
 
   const btn = 'rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50'
 
+  if (view === 'save') return <SavePageQueue onBack={() => setView('google')} />
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden rounded-lg border border-slate-300/80 bg-white p-3 shadow-sm sm:p-4">
       <div className="shrink-0 space-y-2">
@@ -191,6 +197,9 @@ export default function WebsiteLookupAdminPage() {
           >
             How this works ↗
           </a>
+          <button type="button" className={btn} onClick={() => setView('save')}>
+            Save a page →
+          </button>
         </div>
         <p className="text-xs text-slate-600">
           Three steps per batch: open the places in Google AI Mode, paste its answer, then read each website's check.

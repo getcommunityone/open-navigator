@@ -1,7 +1,7 @@
 ---
 sidebar_position: 31
 title: GPU compute decisions
-description: Where Open Navigator's GPU runs go, who approves a paid one, and how their cost is read.
+description: Where CommunityOne Navigator's GPU runs go, who approves a paid one, and how their cost is read.
 ---
 
 # GPU compute decisions
@@ -15,7 +15,7 @@ November 17, 2026: the owner confirmed that diarization (WhisperX) runs on Colab
 
 ## Context
 
-Open Navigator's GPU steps (WhisperX diarization, local Gemma generation) are recorded one row per step
+CommunityOne Navigator's GPU steps (WhisperX diarization, local Gemma generation) are recorded one row per step
 ([LLM and GPU usage tracking](llm-usage-tracking.md), #262), and #297 moves the transcription and speaker steps to
 Colab. The owner's Colab subscription is shared with health-transformation-lab-nlp. That project's Kaggle GPU pool went
 from 60 hours to 17.73 left in two days of one week (its ADR 0007), much of it on runs that could not answer what they

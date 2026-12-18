@@ -1,7 +1,7 @@
 ---
 title: DataOps walkthrough
 sidebar_label: DataOps walkthrough
-description: How Open Navigator's pipelines detect failures, recover, check data quality and keep AI output honest, with a link to the code for each piece and what isn't built yet.
+description: How CommunityOne Navigator's pipelines detect failures, recover, check data quality and keep AI output honest, with a link to the code for each piece and what isn't built yet.
 format: md
 ---
 
@@ -168,8 +168,8 @@ positions (a person at an org), not people, and is now labelled that way.
 <details>
 <summary><b>Traces from the browser to the database, and logs that say what happened</b></summary>
 
-- **API:** [`api/telemetry.py`](https://github.com/getcommunityone/open-navigator/blob/main/api/telemetry.py) instruments FastAPI with OpenTelemetry. Spans wrap discrete
-  operations (database queries, external calls). Traces export over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- **API:** [`api/telemetry.py`](https://github.com/getcommunityone/open-navigator/blob/main/api/telemetry.py) instruments FastAPI with OpenTelemetry. Request spans always run; per-query
+  database spans need `OTEL_INSTRUMENT_DATABASES=1` (#4357). Traces export over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 - **Browser:** `tracedFetch` in [`web_app/src/lib/api.ts`](https://github.com/getcommunityone/open-navigator/blob/main/web_app/src/lib/api.ts) starts a span per API call
   and records the status, so a slow page can be followed into the API.
 - **Logs:** packages log with `loguru`, including retries, give-ups, moves, deletions and collisions. Security events

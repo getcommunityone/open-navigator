@@ -31,11 +31,20 @@ models:
                 to: ref('civicsearch_topic')
                 field: topic_id
       - name: n_phrase_hits
+        description: >
+          How many distinct curated phrases of the topic (int_topic_phrase) the whole summary matches. At least the
+          topic's curated_topic_link_rule.min_phrase_hits (1 when the topic has no rule).
         data_type: integer
         tests: [not_null]
       - name: matched_keywords
+        description: "The matched phrases (int_topic_phrase.keyword), distinct, joined with ', '."
         data_type: text
       - name: evidence_passage
+        description: >
+          Up to two excerpts of the summary (Postgres ts_headline, 12 to 35 words each, joined by ' … ', hits wrapped
+          in <mark> tags), cut from the summary with its public-comment-like sections removed. Null when the topic
+          only appears in those sections, or when a sensitive topic's excerpt reads as a first-person status
+          statement (screen_first_person_status).
         data_type: text
     tests:
       - dbt_utils.unique_combination_of_columns:

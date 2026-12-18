@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.jurisdiction_mapping_analysis`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.jurisdiction_mapping_analysis`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -46,18 +46,22 @@ schema:
     name: name
     logicalType: string
     physicalType: varchar
+    description: Jurisdiction name from int_jurisdictions.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: varchar
+    description: 2-letter US state code.
   - id: jurisdiction_type
     name: jurisdiction_type
     logicalType: string
     physicalType: text
+    description: 'Jurisdiction type: county, municipality, township, school_district or state (other types are left out).'
   - id: geoid
     name: geoid
     logicalType: string
     physicalType: varchar
+    description: Census GEOID of the jurisdiction, from int_jurisdictions.
   - id: is_government
     name: is_government
     logicalType: boolean
@@ -67,42 +71,52 @@ schema:
     name: primary_website_url
     logicalType: string
     physicalType: text
+    description: 'The chosen official website URL: the best-ranked candidate from int_jurisdiction_websites by source priority (override first; then NACo before GSA for counties, GSA before NACo for other types). NULL when there is no candidate.'
   - id: primary_website_source
     name: primary_website_source
     logicalType: string
     physicalType: text
+    description: 'Source of the chosen website: override, naco, gsa, league, state_directory, wikidata, uscm, wikipedia, nces_directory, owner_lookup or census_cog. NULL when there is no website.'
   - id: primary_website_record_key
     name: primary_website_record_key
     logicalType: string
     physicalType: text
+    description: website_record_key of the chosen candidate row in int_jurisdiction_websites (links to jurisdiction_mapping_analysis_sources).
   - id: primary_domain_name
     name: primary_domain_name
     logicalType: string
     physicalType: text
+    description: Lowercase hostname of the chosen website (for GSA rows, the .gov domain).
   - id: website_mapping_method
     name: website_mapping_method
     logicalType: string
     physicalType: text
+    description: How the primary website was picked. Always 'source_priority_ranked_union'.
   - id: has_naco_source
     name: has_naco_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a website candidate from the NACo county directory.
   - id: has_uscm_source
     name: has_uscm_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a website candidate from the US Conference of Mayors directory.
   - id: has_nces_directory_source
     name: has_nces_directory_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a website candidate from the NCES school district directory.
   - id: has_gsa_source
     name: has_gsa_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a website candidate from the GSA .gov domain registry.
   - id: has_league_source
     name: has_league_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a website candidate from a state municipal league directory.
   - id: has_state_directory_source
     name: has_state_directory_source
     logicalType: boolean
@@ -112,83 +126,104 @@ schema:
     name: has_wikidata_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a website candidate from Wikidata.
   - id: has_override_source
     name: has_override_source
     logicalType: boolean
     physicalType: boolean
+    description: True when the jurisdiction has a hand-curated override website.
   - id: n_website_candidate_rows
     name: n_website_candidate_rows
     logicalType: integer
     physicalType: bigint
+    description: Number of website candidate rows with a non-blank URL for this jurisdiction, across all sources.
   - id: has_primary_website
     name: has_primary_website
     logicalType: boolean
     physicalType: boolean
+    description: True when a primary website was chosen.
   - id: primary_url_syntax_ok
     name: primary_url_syntax_ok
     logicalType: boolean
     physicalType: boolean
+    description: Static check that the primary URL starts with http(s):// and has a dotted hostname of 3+ characters. NULL when there is no website. Not an HTTP reachability test.
   - id: primary_url_likely_wrong_host
     name: primary_url_likely_wrong_host
     logicalType: boolean
     physicalType: boolean
+    description: True when the primary URL's host is social media or Wikipedia/Wikidata, or is a county portal given by the USCM/league source for a city. NULL when there is no website.
   - id: primary_url_passes_basic_checks
     name: primary_url_passes_basic_checks
     logicalType: boolean
     physicalType: boolean
+    description: True when the primary URL passes the syntax check and is not a likely wrong host; false otherwise. NULL when there is no website.
   - id: lsad
     name: lsad
     logicalType: string
     physicalType: varchar(5)
+    description: Census Legal/Statistical Area Description code from int_jurisdictions (e.g. 25 = incorporated city, 37 = census-designated place).
   - id: municipality_place_kind
     name: municipality_place_kind
     logicalType: string
     physicalType: varchar
+    description: 'For municipalities only: incorporated_city (LSAD 25), census_designated_place (LSAD 37), incorporated_other, or unknown (blank LSAD). NULL for other jurisdiction types.'
   - id: acs_vintage_year
     name: acs_vintage_year
     logicalType: integer
     physicalType: integer
+    description: Year of the latest American Community Survey row matched in jurisdiction_acs (by GEOID). NULL when none matched.
   - id: acs_total_population
     name: acs_total_population
     logicalType: integer
     physicalType: bigint
+    description: Total population (ACS B01003) from that latest jurisdiction_acs row. NULL when none matched.
   - id: acs_population_tier
     name: acs_population_tier
     logicalType: string
     physicalType: varchar(120)
+    description: ACS population size class from jurisdiction_acs.jurisdiction. Matched for counties, municipalities (places) and unified school districts only.
   - id: acs_income_level
     name: acs_income_level
     logicalType: string
     physicalType: varchar(80)
+    description: ACS median household income bucket (B19013) from jurisdiction_acs.income_level. Matched for counties, municipalities and unified school districts only.
   - id: has_youtube_channel
     name: has_youtube_channel
     logicalType: boolean
     physicalType: boolean
+    description: True when a YouTube channel for this jurisdiction exists in intermediate.int_events_channels (verified county/municipality rows).
   - id: youtube_channel_url
     name: youtube_channel_url
     logicalType: string
     physicalType: text
+    description: URL of the chosen YouTube channel (primary first, then most recently verified). NULL when none.
   - id: youtube_channel_id
     name: youtube_channel_id
     logicalType: string
     physicalType: text
+    description: YouTube channel id of the chosen channel. NULL when none.
   - id: youtube_discovery_method
     name: youtube_discovery_method
     logicalType: string
     physicalType: text
+    description: How the chosen channel was found, copied from intermediate.int_events_channels.discovery_method.
   - id: n_youtube_channel_rows
     name: n_youtube_channel_rows
     logicalType: integer
     physicalType: bigint
+    description: Number of YouTube channel rows with a URL for this jurisdiction in intermediate.int_events_channels.
   - id: leadership_directory_url
     name: leadership_directory_url
     logicalType: string
     physicalType: text
+    description: 'Always NULL: placeholder for a leadership directory URL not yet mapped.'
   - id: leadership_mapping_method
     name: leadership_mapping_method
     logicalType: string
     physicalType: text
+    description: 'Always NULL: placeholder for how the leadership directory would be mapped.'
   - id: analysis_generated_at
     name: analysis_generated_at
     logicalType: timestamp
     physicalType: timestamptz
+    description: Timestamp when dbt built this row (current_timestamp at model run).

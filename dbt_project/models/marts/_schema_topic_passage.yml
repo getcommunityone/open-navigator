@@ -1,0 +1,79 @@
+version: 2
+
+# gold.topic_passage: every ~250-character window around each curated-topic phrase hit in a meeting transcript (#1364).
+# civicsearch_topic has a single-column PK (topic_id), so the FK is a real enforced constraint.
+
+models:
+  - name: topic_passage
+    description: >
+      One row per (topic_id, video_id, passage_no): the transcript's own words, about 125 characters either side of a
+      hit of the curated topic's phrases (first 100 hits per topic meeting). Built incrementally, only for topic
+      meetings not yet cut. Read by int_topic_organization__named_in_meeting to find nonprofits named near the topic.
+    config:
+      materialized: incremental
+      on_schema_change: fail
+      tags: ['marts', 'topic', 'transcript', 'incremental']
+      contract:
+        enforced: true
+    columns:
+      - name: topic_passage_id
+        description: "Primary key: md5(topic_id | video_id | passage_no)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: topic_id
+        description: "FK to civicsearch_topic.topic_id (enforced). Curated topics only."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: video_id
+        description: "Transcript/video key (event_documents.video_id); the (topic_id, video_id) pair is a topic_transcript_link row."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: passage_no
+        description: "1-based order of the hit in the transcript (1 to 100)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "2-letter state code of the meeting (from topic_transcript_link)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state
+        description: "Full state name of the meeting."
+        data_type: text
+      - name: city
+        description: "City of the meeting, when the transcript's document agrees on the state."
+        data_type: text
+      - name: event_date
+        description: "Meeting date."
+        data_type: date
+      - name: passage_text
+        description: "Verbatim transcript words around the hit, whitespace collapsed, no markup."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: passage_tsv
+        description: "to_tsvector('english', passage_text); GIN indexed."
+        data_type: tsvector

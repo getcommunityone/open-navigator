@@ -36,12 +36,12 @@ HEADER = (
 # What each data product is. Its output ports come from the contracts that name it.
 PRODUCTS: dict[str, dict[str, Any]] = {
     "open-navigator-public-api": {
-        "name": "Open Navigator public API",
+        "name": "CommunityOne Navigator public API",
         "domain": "civic",
         "description": {
-            "purpose": "The tables the Open Navigator public API serves from the `public` "
+            "purpose": "The tables the CommunityOne Navigator public API serves from the `public` "
             "schema, each described by an ODCS data contract.",
-            "usage": "Read through the Open Navigator public API. Each output port is one "
+            "usage": "Read through the CommunityOne Navigator public API. Each output port is one "
             "table; its contractId names the ODCS contract in dbt_project/contracts/ that "
             "gives its columns, keys and quality rules.",
             "limitations": "Lists the served tables that have an enforced dbt contract; the "

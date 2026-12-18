@@ -1,13 +1,13 @@
 #!/bin/bash
 
-# Stop All Services for Open Navigator
+# Stop All Services for CommunityOne Navigator
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-echo "🛑 Stopping Open Navigator"
+echo "🛑 Stopping CommunityOne Navigator"
 echo "========================================="
 echo ""
 
@@ -48,6 +48,9 @@ if [ -d "logs" ]; then
     
     echo -e "${GREEN}✅ All services stopped${NC}"
 fi
+
+# The docs button page starts the docs again on port 3000, so it goes first (#4382)
+pkill -f "hosting\.docs_launcher" 2>/dev/null || true
 
 # Kill any remaining node/python processes on known ports
 echo -e "${YELLOW}Cleaning up ports...${NC}"

@@ -1,0 +1,91 @@
+---
+sidebar_position: 47
+title: Vendor portal sweeps
+description: How we find a government's meeting-software portal on the vendor's own host, vendor by vendor, and how a match is confirmed.
+---
+
+# Vendor portal sweeps
+
+Issue #4448. We mostly find a government's meeting portal from a link on its own website, so a place whose site
+doesn't link it, or that has no site on record, stays without agendas and minutes. A sweep works the other way round:
+it guesses each city, town and county's portal address on the vendor's own host and keeps a guess only when the
+vendor confirms the portal exists and the address was built from that place's own name and state.
+
+Municode Meetings has its own sweep (`scrapers.discovery.municode_sweep`, #4433; see
+[Meeting platform readers](./meeting-platform-readers.md)). Every other vendor goes through one command:
+
+```bash
+python -m scrapers.discovery.vendor_sweep --vendor civicclerk --limit 50 --dry-run   # time a sample, write nothing
+python -m scrapers.discovery.vendor_sweep --vendor civicclerk --states AL,GA
+python -m scrapers.discovery.vendor_sweep --vendor civicclerk                        # every place, resumable
+```
+
+## Vendors
+
+| Vendor | Address we guess | How a match is confirmed |
+|---|---|---|
+| eScribe | `pub-<tenant>.escribemeetings.com`; the tenant is often the bare name (`pub-orinda`), sometimes with the state (`pub-marvinnc`, `pub-alamance-nc`) or "city of" (`pub-cityofbaraboo`); counties also `pub-<name>county` | A made-up name has no DNS record, so most guesses cost one DNS lookup and no web request. A name that resolves is read once (its robots.txt first), and its page must name the government and its state ("City of Orinda", "Orinda, CA"), because a bare name is shared by places in many states |
+| CivicClerk | `<tenant>.portal.civicclerk.com`; the tenant is the name and state: `abbevillela` for a city or town, `adamscowa` or `adamscountywa` for a county (`<name>parishla` too in Louisiana) | The tenant's API, `<tenant>.api.civicclerk.com/v1/Events`, answers with a list of events; it answers 404 for a tenant that doesn't exist. The portal page itself is the same for every name, so it can't confirm anything |
+
+Still to come, one pull request each: Legistar, NovusAgenda, BoardDocs and CivicPlus Agenda Center. Two wait on the
+owner (checked 2026-12-18):
+
+- **IQM2** asks for 60 seconds between requests in its robots.txt (`Crawl-delay: 60`). A full sweep of about 70,000
+  guesses would take about 49 days, so it needs a much shorter list first.
+- **PrimeGov**'s robots.txt disallows every agent. AGENTS.md lets us read a government's official archive there, but a
+  sweep that guesses tenants is a different use, so the owner decides first.
+
+The CivicClerk pattern comes from the 723 portals we had found by link on 2026-12-18: 534 cities and towns are
+`<name><st>`, and 136 counties `<name>co<st>` or `<name>county<st>`. Two of the county-style names belong to the
+county's school board (`hanovercova` is Hanover County Public Schools).
+
+## Judging a guess
+
+- **Exact guess** (the place's whole name and state): the place's, unless another government in the state has the same
+  name. Then the one with a population on record owns it, as in #4433; otherwise it goes to the report for a person.
+- **Shortened guess** ("Agawam Town" becomes `agawamma`): also needs the portal's own events to name the government
+  ("Town of Agawam"), and no other government in the state may have the short name.
+- **A school board's portal**: when the events read as a school board's and don't name the government, the guess goes
+  to the report, never to the place.
+- **eScribe**: the page must name the government ("City of Orinda", "Gloucester County"; a school system's name such as
+  "Gloucester County Public Schools" doesn't count) and its state ("Orinda, CA", "California"), and the address may
+  carry no other state. Shared names in the state follow the population rule above. Middlesex County, New Jersey is
+  rejected for `pub-middlesexcounty`, which is Middlesex County, Ontario's.
+
+## Rules
+
+The sweep follows AGENTS.md "Scraping" and "Public meeting platforms":
+
+- It identifies as `open-navigator` and sends one request at a time to the vendor, 2 seconds apart by default
+  (`--gap`), because every tenant is one service. DNS lookups go to our own resolver, 0.05 seconds apart. A name is
+  looked up fully qualified (with a trailing dot): otherwise the resolver also tries it under the local search domain,
+  and a missing name took 10 to 23 seconds instead of 0.01.
+- CivicClerk's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
+  tenant), so it is read once at the start; if it disallows us, nothing else is sent. eScribe's is read for each host
+  that resolves, and a host that disallows us is skipped. CivicClerk's allows every agent
+  except named AI crawlers, and says `ai-train=no`: we never train a model on it.
+- No login and no bot check. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer.
+
+## What it writes
+
+A found portal goes to `bronze.bronze_jurisdiction_meeting_source` with `found_on = '<vendor>_sweep'` (for example
+`civicclerk_sweep`), so `python -m scrapers.platforms.run --known-sources --platform civicclerk` reads its meetings.
+Every place settled in a run that writes goes to `data/cache/vendor_sweep/<vendor>/checked.jsonl`, and a re-run skips
+it (`--recheck` to try again). Each run writes a report beside it with every found and ambiguous portal.
+
+The meeting-source survey keeps every `*_sweep` row when it surveys a place again (`municode_sweep`,
+`civicclerk_sweep`, `escribe_sweep`), because it can't confirm those portals from their pages (#4448, 2026-12-18).
+
+## Size (AGENTS.md, Big jobs)
+
+Measured on 2026-12-18 with `--limit 50 --dry-run`: 50 places and 91 requests in 3 minutes 15 seconds, about 2.1
+seconds a request, and 4 county portals found (Oakland and Macomb, Michigan; Pierce, Washington; Montgomery,
+Pennsylvania).
+
+eScribe, measured the same day: 50 places and 232 DNS lookups in 13 seconds, one portal read (rejected, see above).
+A full run is 35,387 places and 111,217 lookups, about 2 hours, plus one robots.txt and one page for each name that
+resolves, 2 seconds apart.
+
+A full CivicClerk run checks 35,389 places with 38,506 requests: about 23 hours, free, a few megabytes of reports.
+With `--include-other-vendors` it is 38,149 places and about 25 hours. The order is best first: places with no
+meeting vendor, counties and cities by population, then towns.

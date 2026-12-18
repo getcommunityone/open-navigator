@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { withSpan } from '../../instrumentation'
@@ -18,6 +18,9 @@ import HelpActions from '../actions/HelpActions'
 import { faithLabel, streetOnly } from '../../api/homelessResources'
 import { track } from '../../lib/analytics'
 import { asOfDate, helpEvents } from '../../utils/helpScripts'
+
+import CareLinks from './CareLinks'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const HelpMap = lazy(() => import('./HelpMap'))
 
@@ -107,17 +110,19 @@ export interface GetHelpViewProps {
   data: HelpResources | undefined
   loading: boolean
   failed: boolean
+  /** Shown above the listings for this tag: on Health care, where to check a wait or book a visit (#2897). */
+  children?: ReactNode
 }
 
 /** The section without its data fetching: what the reader sees for one tag and one response. */
-export function GetHelpView({ placeName, tag, onTag, data, loading, failed }: GetHelpViewProps) {
+export function GetHelpView({ placeName, tag, onTag, data, loading, failed, children }: GetHelpViewProps) {
   const label = helpTagLabel(tag)
   const scope = `${label}${placeName ? ` · ${placeName}` : ''}`
   const items = data?.items ?? []
   const pins = items.filter(pinnable)
   return (
-    <section className="mb-8" data-help-section="" data-help-tag={tag} aria-label="Get help here">
-      <h2 className="mb-3 text-xl font-bold text-gray-900">Get help here · {scope}</h2>
+    <section className="mb-8" data-help-section="" data-help-tag={tag} aria-label={PLAIN_NAMES.help}>
+      <h2 className="mb-3 text-xl font-bold text-gray-900">{PLAIN_NAMES.help} · {scope}</h2>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Kind of help">
         {HELP_TAGS.map((t) => (
           <button
@@ -131,6 +136,7 @@ export function GetHelpView({ placeName, tag, onTag, data, loading, failed }: Ge
           </button>
         ))}
       </div>
+      {children}
       <div className="rounded-lg border border-gray-200 bg-white p-4">
         {loading ? (
           <p role="status">Loading help listings…</p>
@@ -185,5 +191,9 @@ export default function GetHelpHere({ jurisdictionId, placeName }: { jurisdictio
       },
       { replace: true },
     )
-  return <GetHelpView placeName={placeName} tag={tag} onTag={onTag} data={q.data} loading={q.isPending} failed={q.isError} />
+  return (
+    <GetHelpView placeName={placeName} tag={tag} onTag={onTag} data={q.data} loading={q.isPending} failed={q.isError}>
+      {tag === 'health_care' && <CareLinks jurisdictionId={jurisdictionId} placeName={placeName} />}
+    </GetHelpView>
+  )
 }

@@ -41,7 +41,7 @@ Usage:
 
 Attribution:
 - GivingTuesday 990 Data Infrastructure: https://990data.givingtuesday.org/
-- Open Navigator: https://github.com/getcommunityone/open-navigator
+- CommunityOne Navigator: https://github.com/getcommunityone/open-navigator
 """
 
 from __future__ import annotations

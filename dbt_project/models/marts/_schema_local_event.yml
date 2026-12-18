@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: local_event
+    description: >
+      Things to go to in a place (#4223, contract from #4329): shows at public venues and events nonprofits publish on
+      their own sites, one row per host, date and title. Never a public meeting. Served through GET /api/events and
+      GET /api/places/{jurisdiction_id}/events.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: local_event_id
+        description: "Primary key: md5(host_kind || '|' || the source table's own key)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: host_kind
+        description: "Where it comes from: venue (its own calendar) | ticketmaster (Ticketmaster, at a public venue only, #4556) | nonprofit | city."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['venue', 'ticketmaster', 'nonprofit', 'city']
+      - name: host_name
+        description: "The venue's name, the nonprofit's name or, for a city calendar, the city."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: master_org_id
+        description: "FK -> mdm_organization.master_org_id for a nonprofit; null for a venue."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('mdm_organization')
+            to_columns: [master_org_id]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the city or town; null when a nonprofit's city matches none."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: title
+        description: "The event's title as the source prints it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: event_date
+        description: "The day it starts."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: event_end_date
+        description: "The last day of a multi-day event the source prints as a range (a city's 'Nov 23 through Jan 3'); null for a one-day event."
+        data_type: date
+      - name: date_inferred
+        description: "True when the source printed the date without a year and the loader worked the year out."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: start_time
+        description: "Start time as printed, HH:MM local time; null when not printed."
+        data_type: text
+      - name: location
+        description: "Where, as the source says."
+        data_type: text
+      - name: ticket_url
+        description: "Ticket link when the source gives one. Stored, never fetched."
+        data_type: text
+      - name: source_url
+        description: "The page or feed the event was read from."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: fetched_at
+        description: "When the source was last read (freshness)."
+        data_type: timestamp with time zone
+        constraints:
+          - type: not_null

@@ -30,6 +30,12 @@ back out. The map always shows every state's own count, with the scoped state hi
 `GET /api/topics/{topic_id}/states?state=` returns `{topic_id, total_meetings, states: [{state_code, state, meetings}],
 newest: [TopicMeeting]}`. It reads `topic_transcript_link`, which is on the hosted copy.
 
+`GET /api/topics/{topic_id}/meetings` with `sort=people` names each meeting's public commenters from `meeting_comment`.
+It leaves out school-board meetings by matching the meeting's government and title. That filter runs once, on the
+topic's meetings (`com_scope`, materialized), before the comments are joined (#4526). Joined straight to every link, the
+planner expected one comment row and re-ran the regexes over the topic's 14,729 links once per comment. That took 51–57 s
+for short-term rentals; it now takes under a second.
+
 ## Browse topics
 
 The home page's Browse topics lists the topic stories in the owner's order:

@@ -40,7 +40,22 @@ DECLARE
         'text_send',
         -- #3239: obituary partners (hashed API keys) and notices (private submitted text and emails).
         'obituary_partner',
-        'obituary'
+        'obituary',
+        -- #3243: removal requests (the requester's email and reason).
+        'obituary_removal_request',
+        -- #4059: ask the city: dates asked, and readers' unchecked replies.
+        'city_question_ask',
+        'city_question_reply',
+        -- #4251: email addresses waiting for their confirmation link.
+        'newsletter_signup',
+        -- #4284: mistakes readers report, in their own words.
+        'error_report',
+        -- #4216: the block group a reader follows: roughly where they live.
+        'user_neighborhood',
+        -- #3912: a government's claim on its hosted community page (tied to a user).
+        'community_site_claim',
+        -- #3912: a government's own links and description, written under a verified claim.
+        'community_site_statement'
     ];
     t text;
 BEGIN

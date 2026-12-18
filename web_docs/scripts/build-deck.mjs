@@ -19,7 +19,7 @@ const SLIDES = join(WEB_DOCS, 'deck', 'slides')
 const OUT_HTML = join(WEB_DOCS, 'static', 'deck', 'index.html')
 const OUT_MD = join(WEB_DOCS, 'docs', 'pitch', 'full-text-and-notes.md')
 
-const TITLE = 'CommunityOne · Open Navigator: the pitch'
+const TITLE = 'CommunityOne Navigator: the pitch'
 const NOTE = 'Open-source project of CommunityOne, a 501(c)(3) nonprofit. Every figure is cited on its slide; ' +
   'examples marked illustrative are not records.'
 const SITE = 'https://www.communityone.com'
@@ -142,7 +142,7 @@ addEventListener('resize',fit)
 </script></body></html>
 `
   const md = ['---', 'title: The pitch, full text and notes', 'sidebar_label: Pitch (full text)', 'format: md', '---', '',
-    '# CommunityOne · Open Navigator: the pitch, full text and notes', '',
+    '# CommunityOne Navigator: the pitch, full text and notes', '',
     `${NOTE} [Open the slideshow](${DOCS}/deck/). Built from \`web_docs/deck/slides/\` by ` +
     '`web_docs/scripts/build-deck.mjs`; edit the slides, then rebuild.', '']
   all.forEach((s, i) => {

@@ -1,10 +1,9 @@
 import { useMemo } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   DocumentTextIcon,
   ClipboardDocumentListIcon,
-  ArrowLeftIcon,
   ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline'
 import api from '../lib/api'
@@ -13,14 +12,6 @@ import {
   DocumentViewerProvider,
   useDocumentViewer,
 } from '../components/DocumentViewerContext'
-import { useDocumentTitle } from '../utils/useDocumentTitle'
-import PlaceGovernance from '../components/bodies/PlaceGovernance'
-import GetHelpHere from '../components/place/GetHelpHere'
-import OpenPublicaMeetingsSection from '../components/OpenPublicaMeetingsSection'
-import PlacePaper from '../components/PlacePaper'
-import FollowTargetButton from '../components/FollowTargetButton'
-import SaveFavoritePlaceButton from '../components/SaveFavoritePlaceButton'
-import { fetchEditionList } from '../api/editions'
 
 /**
  * Jurisdiction-scoped "Meeting Documents" browser.
@@ -188,7 +179,34 @@ function MeetingRow({
   )
 }
 
-function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
+/**
+ * One line per year, opened by the reader (#4204). A city can have a thousand of these; drawn in full they ran to more than a
+ * hundred screens and pushed everything after them out of reach.
+ */
+export function DocumentYears({ years, jurisdictionId }: { years: { year: string; meetings: MeetingDocumentGroup[] }[]; jurisdictionId: string }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white" data-testid="document-years">
+      {years.map(({ year, meetings }) => (
+        <details key={year} className="border-b border-gray-200 last:border-b-0">
+          <summary className="cursor-pointer px-4 py-3 text-lg font-bold text-gray-900 hover:bg-gray-50">
+            {year}{' '}
+            <span className="text-sm font-normal text-gray-600">
+              {meetings.length.toLocaleString()} meeting{meetings.length === 1 ? '' : 's'}
+            </span>
+          </summary>
+          <div className="border-t border-gray-100">
+            {meetings.map((group, idx) => (
+              <MeetingRow key={`${group.doc_date}-${group.body_name ?? idx}`} group={group} jurisdictionId={jurisdictionId} />
+            ))}
+          </div>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+/** A place's agendas and minutes by year: the last part of its Meetings page (#4204). */
+export default function MeetingDocumentsByYear({ jurisdictionId }: { jurisdictionId: string }) {
   const { data, isLoading, isError } = useQuery<MeetingDocumentsResponse>({
     queryKey: ['meeting-documents', jurisdictionId],
     queryFn: async () => {
@@ -205,14 +223,6 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
     },
     enabled: Boolean(jurisdictionId),
   })
-  // Shares its cache with PlacePaper and ThisWeek; names the place when meeting-documents has no name for it.
-  const editions = useQuery({
-    queryKey: ['editions', 'list', jurisdictionId],
-    queryFn: () => fetchEditionList({ jurisdictionId }),
-    enabled: Boolean(jurisdictionId),
-  })
-  const placeName = data?.jurisdiction_name || editions.data?.display_name || null
-  useDocumentTitle(placeName ? `${placeName} — Meetings` : 'Meetings')
 
   // Group meetings by year (API already sorts newest-first). Preserve that order
   // both for the year headings and the meetings within each year.
@@ -232,137 +242,53 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
     return years
   }, [data])
 
-  return (
-    <div className="min-h-screen page-bg">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        {/* Header */}
-        <div className="mb-6">
-          <Link
-            to="/jurisdictions"
-            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-700"
-          >
-            <ArrowLeftIcon className="h-4 w-4" />
-            Back to jurisdictions
-          </Link>
-          <h1 className="text-3xl font-bold text-gray-900">Meeting Documents</h1>
-          {/* The place's name, never its raw id (#3555): the page's own, else the editions API's. */}
-          {placeName && <p className="mt-1 text-gray-600">{placeName}</p>}
-          {/* My Places (#3569): follow this place, with the real follower count. Keyed by the canonical
-              jurisdiction_id the editions API answers (the URL may carry a census geoid, #3555). */}
-          <div className="mt-3 flex flex-wrap items-start gap-3">
-            <FollowTargetButton
-              targetType="place"
-              targetId={editions.data?.jurisdiction_id || jurisdictionId}
-              name={placeName}
-            />
-            {/* #2895: save it to the reader's favorite places (up to 10), listed first in the header's place picker. */}
-            <SaveFavoritePlaceButton
-              target={
-                editions.data?.jurisdiction_id || jurisdictionId
-                  ? { jurisdiction_id: (editions.data?.jurisdiction_id || jurisdictionId)! }
-                  : null
-              }
-              name={placeName}
-            />
-          </div>
-          {data && (
-            <p className="mt-2 text-sm font-medium text-gray-500">
-              {/* meeting_count counts only meetings with scraped documents, not recordings.
-                  Use document_count with honest wording so residents with recordings
-                  don't see "0 meetings" (#3558). */}
-              {agendaOrMinutesSummary(data.document_count)}
-            </p>
-          )}
-        </div>
-
-        {/* The place paper: the latest week with meetings, in local-newspaper form (#3555). */}
-        <PlacePaper jurisdictionId={jurisdictionId} fallbackName={data?.jurisdiction_name} />
-
-        {/* Who governs the place and which officials were heard recently (#1446). */}
-        <PlaceGovernance jurisdictionId={jurisdictionId} />
-
-        {/* Local shelters, food, health care: one tag at a time, list plus clustered map (#2314). */}
-        <GetHelpHere jurisdictionId={jurisdictionId} placeName={data?.jurisdiction_name} />
-
-        {/* Open Publica meeting summaries and transcripts for this place (#2191). */}
-        <OpenPublicaMeetingsSection jurisdictionId={jurisdictionId} placeName={data?.jurisdiction_name} />
-
-        {/* Loading */}
-        {isLoading && (
-          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
-            <div className="mx-auto mb-4 inline-block h-10 w-10 animate-spin rounded-full border-b-2 border-[#1d6b5f]" />
-            <p className="text-gray-600">Loading meeting documents…</p>
-          </div>
-        )}
-
-        {/* Error */}
-        {isError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-            <p className="text-red-600">
-              Couldn’t load meeting documents. Please try again.
-            </p>
-          </div>
-        )}
-
-        {/* Empty */}
-        {!isLoading && !isError && (data?.meetings?.length ?? 0) === 0 && (
-          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
-            <DocumentTextIcon className="mx-auto mb-4 h-12 w-12 text-gray-300" />
-            <p className="text-gray-600">
-              No meeting documents on file for this jurisdiction.
-            </p>
-          </div>
-        )}
-
-        {/* Grouped results */}
-        {!isLoading && !isError && grouped.length > 0 && (
-          <div className="space-y-8">
-            {grouped.map(({ year, meetings }) => (
-              <section key={year}>
-                <div className="mb-3 flex items-baseline gap-3">
-                  <h2 className="text-xl font-bold text-gray-900">{year}</h2>
-                  <span className="text-sm text-gray-500">
-                    {meetings.length} meeting{meetings.length === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-                  {meetings.map((group, idx) => (
-                    <MeetingRow
-                      key={`${group.doc_date}-${group.body_name ?? idx}`}
-                      group={group}
-                      jurisdictionId={jurisdictionId}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-export default function MeetingDocuments() {
-  const { jurisdictionId } = useParams<{ jurisdictionId: string }>()
-
-  if (!jurisdictionId) {
-    return (
-      <div className="min-h-screen page-bg">
-        <div className="mx-auto max-w-5xl px-6 py-12">
-          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-gray-600">
-            No jurisdiction specified.
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Provider mounted here so the inline document viewer popout is available to the
-  // chips on this page (same pattern as DecisionDetail).
+  // Provider mounted here so the inline document viewer popout is available to the chips (same pattern as DecisionDetail).
   return (
     <DocumentViewerProvider>
-      <MeetingDocumentsInner jurisdictionId={jurisdictionId} />
+      <section aria-labelledby="documents-heading" className="mt-10">
+        <h2 id="documents-heading" className="text-2xl font-bold text-gray-900">
+          Agendas and minutes
+        </h2>
+        {data && data.document_count > 0 && (
+          <p className="mb-4 mt-1 text-sm font-medium text-gray-500">
+            {/* meeting_count counts only meetings with scraped documents, not recordings. Use document_count with honest
+                wording so residents with recordings don't see "0 meetings" (#3558). */}
+            {agendaOrMinutesSummary(data.document_count)}
+          </p>
+        )}
+
+      {/* Loading */}
+      {isLoading && (
+        <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
+          <div className="mx-auto mb-4 inline-block h-10 w-10 animate-spin rounded-full border-b-2 border-[#1d6b5f]" />
+          <p className="text-gray-600">Loading meeting documents…</p>
+        </div>
+      )}
+
+      {/* Error */}
+      {isError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
+          <p className="text-red-600">
+            Couldn’t load meeting documents. Please try again.
+          </p>
+        </div>
+      )}
+
+      {/* Empty */}
+      {!isLoading && !isError && (data?.meetings?.length ?? 0) === 0 && (
+        <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
+          <DocumentTextIcon className="mx-auto mb-4 h-12 w-12 text-gray-300" />
+          <p className="text-gray-600">
+            No agendas or minutes on file for this place yet.
+          </p>
+        </div>
+      )}
+
+      {/* Grouped results */}
+      {!isLoading && !isError && grouped.length > 0 && (
+        <DocumentYears years={grouped} jurisdictionId={jurisdictionId} />
+      )}
+      </section>
     </DocumentViewerProvider>
   )
 }

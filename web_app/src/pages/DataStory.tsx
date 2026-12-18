@@ -37,6 +37,7 @@ import OutcomesChain from '../components/stance/OutcomesChain'
 import { useTopicOutcomes } from '../hooks/useTopicOutcomes'
 import { outcomesHeadline, type ChainMeetings } from '../utils/topicOutcomes'
 import { StoryBottomBar } from '../components/stance/StoryProgress'
+import StoryShortcuts, { useStoryEvents } from '../components/stance/StoryShortcuts'
 import StoryClose from '../components/stance/StoryClose'
 import { useBoxFlight } from '../components/stance/BoxFlightProvider'
 import { ActiveScreenContext, MemoPanel, createActiveScreenStore } from '../components/stance/ActiveScreen'
@@ -54,6 +55,7 @@ import { STATE_CODES } from '../lib/usStates'
 import {
   chartScopeLabel,
   contextSourceFor,
+  meetingsDrillTopic,
   screenText,
   scopeQuery,
   storyPlaceDisplay,
@@ -74,11 +76,11 @@ import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
 import { useExactDocumentTitle } from '../utils/useDocumentTitle'
-import { captionSubhead, captionText, pickCaption, strongVerbNote, whoOf, withTopicBlank } from '../utils/storyCaption'
+import { captionSubhead, captionText, pickCaption, whoOf, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
-import MapSkeleton from '../components/stance/MapSkeleton'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { SOUND_EVENT, createSoundBoard } from '../utils/stanceSound'
 import { getStancePlayerId } from '../utils/stancePlayer'
@@ -87,7 +89,7 @@ import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import FollowTargetButton from '../components/FollowTargetButton'
 
 
@@ -120,10 +122,8 @@ export default function DataStory() {
   if (story && !placeScope) {
     const where = askedCity ?? (askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : 'the United States')
     return (
-      <div className="folio stance-game stance-story" style={HOUSE_STYLE} aria-busy="true">
-        <div className="stance-story-loading">
-          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
-        </div>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what={`the story for ${where}`} />
       </div>
     )
   }
@@ -139,8 +139,8 @@ export default function DataStory() {
 /** The caption facts' reading counts for the points (#2077): the scope's own, and the national ones; null before the v4 reading. */
 function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | null {
   if (!f || f.reading !== 'v4') return null
-  const counts = (x: { public_against_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
-    x ? { public_against_meetings: x.public_against_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
+  const counts = (x: { public_against_meetings?: number | null; public_for_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
+    x ? { public_against_meetings: x.public_against_meetings, public_for_meetings: x.public_for_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
   const nat = scoped ? f.wider?.find((w) => w.level === 'national') : f
   return { who: whoOf(f), national: counts(nat), place: scoped ? counts(f) : null }
 }
@@ -248,7 +248,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     () =>
       allScreens.map((s) => {
         const t = s.kind === 'overview' && placePending ? placeLoadingText(placePending.label) : screenText(s, data, status, scope, question, overviewCaption)
-        // #1330: where officials sided against the public, the Who spoke up screen headlines it (the count is in its panel).
+        // #1330: where officials were for it and most public speakers against, the Who spoke up screen headlines it (the count is in its panel).
         if (s.id !== 'voices' || t.empty || t.failed) return t
         const dis = disagreementLine(recordedEvidence(captionQ.data), scope.stateName ? `In ${storyScopeLabel(scope)}` : 'Across America')
         return dis ? { ...t, headline: dis } : t
@@ -337,6 +337,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     // Soft page-turn when the reader advances (silent until Web Audio is unlocked by a click/key) (#966).
     onMove: () => board.play('open'),
   })
+  useStoryEvents(storyId, screens[active]?.id)
   const boxFlight = useBoxFlight()
   // The screen in view, read by each panel's frame without redrawing the story (#1411); set before paint so data-live is in step.
   const activeStore = useMemo(createActiveScreenStore, [])
@@ -435,6 +436,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           next.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           next.delete(MAP_STATE_PARAM)
+          next.delete(MAP_COUNTY_PARAM)
           return next
         },
         { replace: true },
@@ -553,14 +555,14 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         </div>
       )}
       {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-      <BasisLine text={title.basis} className="stance-title-basis">
+      <BasisLine pending={captionQ.isPending} text={title.basis} className="stance-title-basis">
         <CoverageLine scope={scope} />
       </BasisLine>
       {/* #3578: follow the topic for alerts when it is on an agenda in a place the reader follows. */}
       <div className="mt-3">
         <FollowTargetButton targetType="topic" targetId={storyId} name={story.topic} showCount={false} compact />
       </div>
-      {/* #1330: where officials sided against the public, with a tap through to those meetings. */}
+      {/* #1330: where officials were for it and most public speakers against, with a tap through to those meetings. */}
       {storyId === 'data-centers' && <PositionsSummary scope={scope} only="disagreement" />}
       {/* #1708: a state's list holds only the state's numbers; a point that fell back to the country is set apart. */}
       {pointGroups.own.length > 0 && (
@@ -665,6 +667,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         city={city}
         current={screens[active]?.eyebrow ?? ''}
         // One progress indicator per device (#1192): wide screens, these segments (a button per screen); phones, the bottom bar.
+        shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}
@@ -850,10 +853,9 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.meetings_listed, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
-                strongVerbNote={strongVerbNote(storyId, whoOf(captionQ.data))}
                 data={data}
                 status={status}
                 onBroaden={applyPlaceStable}
@@ -873,6 +875,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 topicSlug={storyId}
                 carryReading={reading.carryReading}
                 readMeetings={overview ? (captionQ.data?.meetings ?? null) : undefined}
+                meetingsTopic={overview ? meetingsDrillTopic(storyId, captionQ.data, city) : null}
               />
             ))
           })}

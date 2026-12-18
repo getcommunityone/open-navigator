@@ -60,3 +60,7 @@ web_app/public/bugs/bug_connecticut_blank.png -filter -diff -merge
 web_app/public/bugs/bug_map_year_play.png -filter -diff -merge
 web_app/policy-dashboards/public/communityone_logo.jpg -filter -diff -merge
 web_app/policy-dashboards/public/communityone_logo.svg -filter
+
+# Story pictures (#4347): small text SVGs (about 9 KB each), kept as normal blobs so the site deploy, which clones without
+# LFS, ships the real drawings. Last so it wins over the *.svg line above.
+web_app/public/story-pictures/** -filter

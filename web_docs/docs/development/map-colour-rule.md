@@ -100,7 +100,9 @@ of their own and stay grey, even where the public took a side on another questio
   `jurisdiction_county_crosswalk`, nothing else placed).
 - **Key words.** The key says what green and red backed across the questions, never "for" or "against" one question that
   isn't chosen. The words are fixed per topic in `web_app/src/utils/allQuestionsWords.ts` (data centers: green "Backed data
-  center projects or sites", red "Opposed them or asked for conditions").
+  center projects or sites", red "Opposed them or asked for conditions"). The card's rows use short words from the same
+  table (data centers: "backed" and "opposed or conditions"), and the red word names the conditions too, because red also
+  counts meetings that asked for conditions on a project (#2167, #4568).
 - **The map card names the question.** With one question chosen, the card says "Question: ..." so its counts are read
   for that question.
 - **The title carries the count** (owner: "The number for meetings should be larger"): "**2,493** meetings where data
@@ -112,7 +114,7 @@ of their own and stay grey, even where the public took a side on another questio
 ## Proportional squares
 
 An area is no longer 100% one colour. A publishable area (state or county) with at least five meetings that took a position
-splits its squares by share of for and against (and no-side, only when "Exclude neutral" is off), by largest remainder, so
+splits its squares by share of for and against (and no-side, only when "Leave no-side places grey" is off; the box was "Exclude neutral" until #4566), by largest remainder, so
 6 for and 4 against over 50 squares is 30 and 20. A side with meetings gets at least one square when there are enough.
 The split is deterministic (`readingSquareSplit` in `readingKey.ts`, built on `boxSplit.ts`).
 
@@ -137,6 +139,21 @@ A locations layer (data center sites, shelters, job centers) is not a reading, s
 places, whether a state's circle on the national map or a cluster of nearby places on a state's map, is one solid slate
 circle (`CLUSTER_FILL`, `#354F52`) with a white ring, a shadow and the number in white. The national circles used to be
 teal (`#2A9D8F`), which read as "for" (owner, 2026-12-09).
+
+## Locations layers draw shaded shapes until street level (#4023, 2026-12-15)
+
+Owner, 2026-12-15: "we need to show the state level shaded maps unless we are truly at street level in all of the tabs".
+Every locations layer sits on our own shapes: the states nationally, the state's counties on a drilled state, each in one
+plain fill (a count of places is not a reading, so the counties are never shaded by it). The road map appears only at
+street level.
+
+- Data center sites, shelters and job centers already did this on the SVG maps (#2454): a click opens the street drill.
+- Health centers and cameras are server-clustered Leaflet maps. They share `AreaBasemap`, which draws the shapes below zoom
+  12 (`STREET_MAP_ZOOM`) and the road map from there in. Zooming out brings the shapes back. A state never opens at street
+  level, however small it is.
+- If the shapes can't be loaded, the road map shows instead, so the map is never blank.
+- The key names the shape colour while it is drawn (`areaKey`) and drops it at street level.
+- A new clustered locations layer uses `AreaBasemap` too, never its own `TileLayer`.
 
 ## Site marks differ by shape, not only colour (#2845, 9 Dec 2026)
 

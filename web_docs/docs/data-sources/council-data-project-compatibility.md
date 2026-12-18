@@ -4,7 +4,7 @@ sidebar_position: 15
 
 # Council Data Project (CDP) Compatibility
 
-Open Navigator's data model is designed to be compatible with the [Council Data Project (CDP)](https://councildataproject.org/) backend schema, enabling interoperability with CDP instances deployed across cities nationwide.
+CommunityOne Navigator's data model is designed to be compatible with the [Council Data Project (CDP)](https://councildataproject.org/) backend schema, enabling interoperability with CDP instances deployed across cities nationwide.
 
 ## About Council Data Project
 
@@ -20,7 +20,7 @@ Our data model maps to CDP's core models while maintaining flexibility for addit
 
 ### Event Model Mapping
 
-| CDP Field | Open Navigator Field | Notes |
+| CDP Field | CommunityOne Navigator Field | Notes |
 |-----------|---------------------|-------|
 | `event_datetime` | `event_datetime` | Combined date+time timestamp |
 | `body_ref` | `body_name` | Meeting body (e.g., "City Council") |
@@ -31,7 +31,7 @@ Our data model maps to CDP's core models while maintaining flexibility for addit
 
 ### Session Model Mapping
 
-| CDP Field | Open Navigator Field | Notes |
+| CDP Field | CommunityOne Navigator Field | Notes |
 |-----------|---------------------|-------|
 | `video_uri` | `video_url` | Video URL for the meeting |
 | `session_content_hash` | `session_content_hash` | Hash for deduplication |
@@ -40,7 +40,7 @@ Our data model maps to CDP's core models while maintaining flexibility for addit
 
 ### Body Model Mapping
 
-| CDP Field | Open Navigator Field | Notes |
+| CDP Field | CommunityOne Navigator Field | Notes |
 |-----------|---------------------|-------|
 | `name` | `body_name` | "City Council", "Planning Commission" |
 | `description` | `body_description` | Full description of the body |
@@ -48,7 +48,7 @@ Our data model maps to CDP's core models while maintaining flexibility for addit
 
 ### Transcript Model Mapping
 
-| CDP Field | Open Navigator Field | Notes |
+| CDP Field | CommunityOne Navigator Field | Notes |
 |-----------|---------------------|-------|
 | `session_ref` | `event_id` (in events_text_ai) | Links to session/event |
 | `file_ref` | `video_id` | Reference to video file |
@@ -187,7 +187,7 @@ ORDER BY e.event_datetime DESC;
 
 ## Contributing to CDP Ecosystem
 
-Open Navigator extends CDP's vision by:
+CommunityOne Navigator extends CDP's vision by:
 
 1. **Multi-source ingestion**: YouTube, LocalView, Legistar, Granicus
 2. **AI-powered transcription**: Gemini, Whisper for automatic transcripts
@@ -199,12 +199,12 @@ Open Navigator extends CDP's vision by:
 - [CDP Documentation](https://councildataproject.org/cdp-backend/)
 - [CDP GitHub Repository](https://github.com/CouncilDataProject/cdp-backend)
 - [CDP Database Models](https://councildataproject.org/cdp-backend/database_models.html)
-- [Open Navigator Data Sources](./citations)
+- [CommunityOne Navigator Data Sources](./citations)
 - [Events Bronze Migration Guide](../deployment/events-bronze-migration)
 
 ## Citation
 
-When citing Council Data Project compatibility in Open Navigator:
+When citing Council Data Project compatibility in CommunityOne Navigator:
 
 ```bibtex
 @software{council_data_project,

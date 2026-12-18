@@ -33,6 +33,9 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   Parade" video moved to whichever town ran last. The same place under another id scheme
   (`municipality_0182992` and `winfield_0182992`) is matched on the trailing GEOID, so ids can
   still be normalized. Any other reassignment goes through the override seed below.
+  The hand refill `python -m scrapers.youtube.backfill_channel_from_api` uses the same rule (#526):
+  it treats every refill as a shared channel, so a video already filed under another place keeps
+  that place unless its title names the place named with `--jurisdiction-id`.
 - **Correction.** `python -m scrapers.youtube.reassign_shared_channel_videos` only reads the
   database. It lists videos on shared channels whose title names another government, and plans a
   move only when the title names exactly one of the channel's other jurisdictions; everything else
@@ -88,6 +91,22 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
     (the unit builder's `other_state` rule). Only Alabama is checked (var `other_state_check_states`): elsewhere the
     rule still flags places named after a state, such as Delaware County, Indiana, and those 83 flags are reviewed in
     #3329 before their states join the check.
+  - **The #3329 review (2026-12-18).** Run over every state on the local warehouse, the rule flagged 66 recordings.
+    The real misfilings got seed rows (issue 3329), each with its evidence: the channels of Seward, Nebraska; St.
+    Marys, Ohio; Adams County, Colorado (two channels); North Miami, Florida; and Chesapeake Beach, Maryland; single
+    videos of Boston, De Soto (Kansas), Mount Airy and Taneytown (Maryland); and one Michigan channel that carries
+    three governments' meetings. That channel gets an empty channel-wide row plus 249 rows by title (Williamston,
+    Perry City Council, Perry Township). The rest are false positives, where a place, street, river or neighbour
+    carries a state's name or the meeting talks about another state's city: Delaware County, Indiana; Kansas City and
+    North Kansas City, Missouri; Reno's Virginia Street; St. Louis Park's Utah Avenue; the Colorado River; and same-named
+    cities talked about in a meeting (San Jose, Trinidad, Atlanta, Midlothian, Jasper, De Soto, Boston, North Reading,
+    Baltimore, Chaska, St. Louis, Durham, Akron, Salem, Pittsburgh, Edgefield, York, Sioux Falls, Nashville, Johnson
+    City, Blount). One open question: the Fremont channel is Fremont, Nebraska's, but its recording is served in
+    California. The new rows reach bronze and the append-only marts when the owner runs
+    `repair_youtube_channel_attribution` with `dry_run: false` (the dry run counts 2,702 bronze video rows, 1,608
+    events and 1,466 event documents to change); until then `assert_event_follows_youtube_override` lists them. No
+    state joins `other_state_check_states` yet: the false positives would fail it, so the next step is a way to
+    record a reviewed false positive.
   - The served tables take the seed through `event_youtube_with_jurisdiction`, so a rebuild of bronze can't bring the
     old filing back. The run-operation only writes the same answer back into bronze and the append-only marts.
 - **Retired place ids (#2924).** Bronze still stores ids from before places were keyed
@@ -479,7 +498,7 @@ async with YouTubeChannelDiscovery(youtube_api_key=api_key) as discovery:
 
 **Steps:**
 1. Go to https://console.cloud.google.com/
-2. Create new project → "CommunityOne Open Navigator"
+2. Create new project → "CommunityOne Navigator"
 3. Enable "YouTube Data API v3"
 4. Create credentials → API Key
 5. Set environment variable:
@@ -562,7 +581,8 @@ rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_di
   was skipped or failed is not stamped `channel_checked_at` (the site check and the search both done), so a later run
   tries the search again. When the website check itself finished, `site_checked_at` is set on the same scraped row. A
   restart within the recheck window skips that website fetch and still queues the place for the YouTube search, then
-  continues with places whose sites are not checked yet (#3693).
+  continues with places whose sites are not checked yet (#3693). What a stopped run keeps is in
+  [Stopping and resuming](../development/batch-jobs-discover.md#stopping-and-resuming-4108).
 - **A dead town website is skipped for 20 minutes** (`DEAD_HOST_TTL_SECONDS`). This is opt-in: only channel
   discovery's fetches of a town's own site (`scrapers.discovery.dead_hosts.async_get_town_site`) use it. A host is
   marked only after a DNS failure or connect timeout on both the VPN route and the one home-line retry (#2555), and only

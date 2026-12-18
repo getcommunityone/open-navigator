@@ -41,7 +41,9 @@ def env(monkeypatch, tmp_path):
     spec.loader.exec_module(m)
     launched = []
     monkeypatch.setattr(m, "_status_dir", lambda: tmp_path)
-    monkeypatch.setattr(m, "_row_counts", lambda tables: {t: (None if "localview" in t else 7) for t in tables})
+    tables = [t for s in m.load_registry().values() for t in s.bronze_tables]
+    monkeypatch.setattr(m, "_table_stats", lambda reg: (
+        {t: {"rows": None, "loaded": None} if "localview" in t else {"rows": 7, "loaded": "2026-12-01"} for t in tables}, False))
     monkeypatch.setattr(m.sr, "windows_free_gb", lambda path="/mnt/c": 100.0)
     monkeypatch.setattr(m.subprocess, "Popen", lambda argv, **kw: launched.append((argv, kw)) or types.SimpleNamespace(pid=1))
     monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", LOCAL)
@@ -192,6 +194,28 @@ def test_pid_rewrite_does_not_clobber_child_final_state(env, monkeypatch, tmp_pa
     assert json.loads(next(tmp_path.glob("src_tpc_*.json")).read_text()) == {"key": "tpc", "state": "ok"}
 
 
+def test_load_date_is_listed_per_table_and_null_when_unknown(env):
+    _, c, _ = env
+    body = c.req("GET", "/api/batch-jobs/sources").json()
+    by = {s["key"]: s for s in body["sources"]}
+    assert by["tpc"]["loaded"] == {"bronze_jurisdiction_tpc": "2026-12-01"}
+    assert by["localview"]["loaded"] == {"bronze_events_localview": None}
+    # The same table dates the bills load, not the database restore that shares it.
+    assert by["openstates"]["loaded"] == {"bronze_bills_openstates": "2026-12-01"}
+    assert by["openstates_monthly"]["loaded"] == {"bronze_bills_openstates": None}
+    assert body["pending"] is False
+
+
+@pytest.mark.parametrize("dry_run", ["true", "false"])
+def test_listed_only_source_is_never_previewed_or_launched(env, dry_run):
+    _, c, launched = env
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["tpc"]["refreshable"] is True and by["hrsa"]["refreshable"] is False
+    r = c.req("POST", f"/api/batch-jobs/sources/hrsa/refresh?dry_run={dry_run}")
+    assert r.status_code == 409 and "only listed" in r.json()["detail"]
+    assert launched == []
+
+
 def test_row_counts_never_connect_when_dsn_is_remote(monkeypatch):
     psycopg2 = pytest.importorskip("psycopg2")
     spec = importlib.util.spec_from_file_location("sources_rc", ROOT / "api" / "routes" / "batch_job_sources.py")
@@ -206,7 +230,9 @@ def test_row_counts_never_connect_when_dsn_is_remote(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("must not connect")
     monkeypatch.setattr(psycopg2, "connect", boom)
-    assert m._row_counts(["a", "b"]) == {"a": None, "b": None}
+    stats, pending = m._table_stats(m.load_registry())
+    assert pending is False
+    assert stats["bronze_jurisdiction_tpc"] == {"rows": None, "loaded": None}
 
 
 def test_running_file_with_dead_pid_reports_interrupted(env, monkeypatch, tmp_path):
@@ -226,3 +252,35 @@ def test_running_file_with_dead_pid_reports_interrupted(env, monkeypatch, tmp_pa
 def test_router_requires_admin(env):
     m, _, _ = env
     assert any(d.dependency is m.require_admin for d in m.router.dependencies)
+
+
+def test_openstates_monthly_source_is_listed_with_its_dump_month(env, monkeypatch):
+    # #2183: the monthly refresh is a registered source; its argv is the registry constant, month "current".
+    _, c, _ = env
+    monkeypatch.setenv("OPENSTATES_DATABASE_URL", "postgresql://u:p@localhost:5433/openstates_2026_12")
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    row = by["openstates_monthly"]
+    assert row["dump_month"] == "2026-12"
+    assert row["rows"] == {"bronze_bills_openstates": 7}
+    assert by["tpc"]["dump_month"] is None
+    r = c.req("POST", "/api/batch-jobs/sources/openstates_monthly/refresh", params={"dry_run": True})
+    assert r.status_code == 200
+    (cmd,) = r.json()["commands"]
+    assert cmd[1:] == [
+        "-m", "ingestion.openstates.restore", "--month", "current", "--download", "--repoint-env", ".env",
+    ]
+    assert not any("drop" in part.lower() for part in cmd)
+
+
+def test_schedule_is_listed_and_off_by_default(env, monkeypatch):
+    # #2183: the monthly refresh names its schedule; it is on only when SOURCES_SCHEDULE_ENABLED lists it.
+    _, c, _ = env
+    monkeypatch.delenv("SOURCES_SCHEDULE_ENABLED", raising=False)
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["openstates_monthly"]["schedule"] == "monthly_first"
+    assert by["openstates_monthly"]["schedule_enabled"] is False
+    assert by["tpc"]["schedule"] is None and by["tpc"]["schedule_enabled"] is False
+    monkeypatch.setenv("SOURCES_SCHEDULE_ENABLED", "openstates_monthly,tpc")
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["openstates_monthly"]["schedule_enabled"] is True
+    assert by["tpc"]["schedule_enabled"] is False  # no schedule in the registry, so listing it turns nothing on

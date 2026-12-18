@@ -45,10 +45,10 @@ const national = (over: Over = {}) =>
     speakers: { for: 3, against: 18, question: 1, neutral: 7, states: 4, meetings_reviewed: 188 },
     votes: { decisions: 12, for: 79, against: 10 },
     lean_meetings: 1828,
-    public_against_meetings: 283,
+    public_against_meetings: 310,
     public_against_states: 32,
     public_for_meetings: 14,
-    public_split_meetings: 44,
+    public_split_meetings: 17,
     public_silent_meetings: 1487,
     disagreement_meetings: 23,
     wider: null,
@@ -122,7 +122,7 @@ describe('stance headline: below the minimum (#1289)', () => {
 })
 
 describe('stance headline agrees with the recorded votes (#1289)', () => {
-  it('the national "hates" reading becomes "divided" while recorded votes went 79–10 for', () => {
+  it('the national against reading becomes "divided" while recorded votes went 79–10 for', () => {
     const f = national()
     const c = pickCaption('data-centers', f, nat)
     expect(title(c)).toBe('America’s public and its recorded votes are divided on data centers.')
@@ -133,7 +133,7 @@ describe('stance headline agrees with the recorded votes (#1289)', () => {
   it('an against reading with votes against stands', () => {
     const f = national({ votes: { decisions: 12, for: 10, against: 79 } })
     const c = pickCaption('data-centers', f, nat)
-    expect(title(c)).toBe('America hates data centers.')
+    expect(title(c)).toBe("In most meetings we've read in America, residents who spoke were against data centers.")
     expectAgreesWithVotes(c, f)
   })
 
@@ -189,10 +189,9 @@ describe('#1290: votes read by which way they went, and the speaker sources reco
     // 11 of 12 motions passed (79–10), but 5 of them paused or denied data centers: mixed, so no lean.
     const mixed = national({ votes: { decisions: 12, for: 79, against: 10, decisions_for: 7, decisions_against: 5 } })
     expect(voteSide(recordedEvidence(mixed))).toBeNull()
-    // #1781: no two-thirds lean, but most decisions went the other way, and that is enough against a strong verb.
+    // Mixed votes point neither way (#4419: no strong verb, so no looser majority test), so the lean title stands.
     const c = pickCaption('data-centers', mixed, nat)
-    expect(title(c)).toBe('America’s public and its recorded votes are divided on data centers.')
-    expect(c.basis).toMatch(/ Recorded votes went the other way: 7 of 12 decisions with a recorded vote went for data centers\.$/)
+    expect(title(c)).toBe("In most meetings we've read in America, residents who spoke were against data centers.")
     const allFor = national({ votes: { decisions: 3, for: 20, against: 2, decisions_for: 3, decisions_against: 0 } })
     expect(voteSide(recordedEvidence(allFor))).toBe('for')
     const allAgainst = national({ votes: { decisions: 3, for: 27, against: 0, decisions_for: 0, decisions_against: 3 } })
@@ -206,7 +205,7 @@ describe('#1290: votes read by which way they went, and the speaker sources reco
     expect(c.basis).toMatch(/ Recorded votes went the other way: 3 of 3 decisions with a recorded vote went for data centers\.$/)
     // Votes that went against data centers back an against headline.
     const allAgainst = national({ votes: { decisions: 3, for: 27, against: 0, decisions_for: 0, decisions_against: 3 } })
-    expect(title(pickCaption('data-centers', allAgainst, nat))).toBe('America hates data centers.')
+    expect(title(pickCaption('data-centers', allAgainst, nat))).toBe("In most meetings we've read in America, residents who spoke were against data centers.")
   })
 })
 
@@ -237,9 +236,9 @@ describe('#1330: every recorded position counts, public and official, and disagr
     expectAgreesWithVotes(c, alAll())
     expect(c.basis).toMatch(/Recorded votes went the other way: 1 of 1 decision with a recorded vote went for data centers\.$/)
   })
-  it('says where officials sided against the public, with its denominator, and nothing when they never did', () => {
+  it('says where officials were for it and most public speakers against (#4566), with its denominator, and nothing when they never did', () => {
     const ga = recordedEvidence(facts({ stateCode: 'GA', stateName: 'Georgia', city: null }, { disagreement_meetings: 11, both_position_meetings: 27 }))
-    expect(disagreementLine(ga, 'In Georgia')).toBe('In Georgia, officials sided against the public in 11 of 27 meetings where both took a side.')
+    expect(disagreementLine(ga, 'In Georgia')).toBe('In Georgia, in 11 of 27 meetings where both took a side, officials were mostly for it and most public speakers against it.')
     expect(disagreementLine(recordedEvidence(alAll()), 'In Alabama')).toBeNull()
   })
   it('the positions lines name who: the public and officials, no zero side', () => {
@@ -273,9 +272,9 @@ describe('#1330: the disagreement count is its own part, and singular reads righ
   it('splits into before / count / after, and "1 of 1 meeting"', () => {
     const e = recordedEvidence(facts({ stateCode: 'AL', stateName: 'Alabama', city: 'District 1' }, { disagreement_meetings: 1, both_position_meetings: 1 }))
     expect(disagreementParts(e, 'In District 1, Alabama')).toEqual({
-      before: 'In District 1, Alabama, officials sided against the public in ',
+      before: 'In District 1, Alabama, in ',
       count: '1',
-      after: ' of 1 meeting where both took a side.',
+      after: ' of 1 meeting where both took a side, officials were mostly for it and most public speakers against it.',
     })
   })
 })

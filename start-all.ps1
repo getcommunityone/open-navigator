@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Start all three Open Navigator services on Windows (PowerShell).
+    Start all three CommunityOne Navigator services on Windows (PowerShell).
 
 .DESCRIPTION
     Windows-native equivalent of start-all.sh. start-all.sh uses tmux, which is
@@ -8,7 +8,7 @@
     PowerShell window instead:
       - API Backend   (FastAPI)   http://localhost:8000
       - React App     (Vite)      http://localhost:5173
-      - Documentation (Docusaurus) http://localhost:3000
+      - Documentation (off)        http://localhost:3000, a page with a Start docs button (#4382)
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\start-all.ps1
@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot
 
-Write-Host "Starting Open Navigator"
+Write-Host "Starting CommunityOne Navigator"
 Write-Host "=========================================="
 Write-Host ""
 
@@ -42,10 +42,6 @@ $venvActivate = Join-Path $RepoRoot "$venvDir\Scripts\Activate.ps1"
 if (-not (Test-Path "web_app\node_modules")) {
     Write-Host "Installing web_app dependencies..." -ForegroundColor Yellow
     Push-Location web_app; npm install; Pop-Location
-}
-if (-not (Test-Path "web_docs\node_modules")) {
-    Write-Host "Installing documentation site dependencies..." -ForegroundColor Yellow
-    Push-Location web_docs; npm install; Pop-Location
 }
 Write-Host "[OK] Dependencies OK"
 Write-Host ""
@@ -82,21 +78,21 @@ function Start-ServiceWindow {
 
 Write-Host "Launching services in separate windows..."
 
-Start-ServiceWindow -Title "Open Navigator - API" `
+Start-ServiceWindow -Title "CommunityOne Navigator - API" `
     -Command "Set-Location '$RepoRoot'; & '$venvActivate'; Write-Host 'Starting API Backend...'; python main.py serve"
 
-Start-ServiceWindow -Title "Open Navigator - App" `
+Start-ServiceWindow -Title "CommunityOne Navigator - App" `
     -Command "Set-Location '$RepoRoot\web_app'; Write-Host 'Starting React Dashboard...'; npm run dev"
 
-Start-ServiceWindow -Title "Open Navigator - Docs" `
-    -Command "Set-Location '$RepoRoot\web_docs'; Write-Host 'Starting Documentation Site...'; npm start"
+Start-ServiceWindow -Title "CommunityOne Navigator - Docs" `
+    -Command "Set-Location '$RepoRoot'; & '$venvActivate'; `$env:PYTHONPATH = '$RepoRoot\packages\hosting\src'; python -m hosting.docs_launcher"
 
 Write-Host ""
 Write-Host "[OK] All services launched!"
 Write-Host ""
 Write-Host "Services:"
-Write-Host "  - MAIN APP:       http://localhost:5173 (Open Navigator - search, filters, heatmap)"
-Write-Host "  - Documentation:  http://localhost:3000 (Docusaurus - guides & tutorials)"
+Write-Host "  - MAIN APP:       http://localhost:5173 (CommunityOne Navigator - search, filters, heatmap)"
+Write-Host "  - Documentation:  off; open http://localhost:3000 and press Start docs"
 Write-Host "  - API Backend:    http://localhost:8000 (FastAPI)"
 Write-Host "  - API Docs:       http://localhost:8000/docs"
 Write-Host ""

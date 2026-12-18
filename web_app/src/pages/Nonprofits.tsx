@@ -1,4 +1,8 @@
 import { useState, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useLocation } from '../contexts/LocationContext'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
+import { nonprofitQuery, placeFromLink } from '../utils/nonprofitPlace'
 import { formatCurrency, formatCityState } from '../utils/formatters'
 import { tracedFetch } from '../lib/api'
 
@@ -17,42 +21,49 @@ interface Nonprofit {
   revenue_amount?: number
   asset_amount?: number
   income_amount?: number
+  /** Its page here (#4409), where its record and any give button are; null when we have none. */
+  master_org_id?: string | null
 }
 
-interface SearchParams {
-  location: string
-  keyword: string
-  state: string
-  nteeCode: string
+/** The nonprofit's name, linked to its page here when we have one (#4409). Never a link to a page that doesn't exist. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function NonprofitName({ org }: { org: Pick<Nonprofit, 'name' | 'master_org_id'> }) {
+  return (
+    <h3 className="text-lg font-semibold text-gray-900">
+      {org.master_org_id ? (
+        <Link to={`/organizations/${encodeURIComponent(org.master_org_id)}`} className="text-teal-800 underline underline-offset-4 hover:text-teal-900">
+          {org.name}
+        </Link>
+      ) : (
+        org.name
+      )}
+    </h3>
+  )
 }
 
 export default function Nonprofits() {
+  const [params] = useSearchParams()
+  const { location: savedPlace } = useLocation()
   const [nonprofits, setNonprofits] = useState<Nonprofit[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [searchParams, setSearchParams] = useState<SearchParams>({
-    location: 'Tuscaloosa, AL',
-    keyword: 'dental',
-    state: '',
-    nteeCode: 'E' // E = Health
-  })
+  // The place in the link, else the reader's saved place. With neither, the page waits for a place (#4353).
+  const [place, setPlace] = useState(() => placeFromLink(params) || placeFromLink(savedPlace))
+  const [searched, setSearched] = useState('')
 
   const searchNonprofits = async () => {
+    const wanted = place.trim()
+    if (!wanted) return
     setLoading(true)
     setError(null)
-    
+
     try {
-      const params = new URLSearchParams()
-      if (searchParams.location) params.append('location', searchParams.location)
-      if (searchParams.keyword) params.append('keyword', searchParams.keyword)
-      if (searchParams.state) params.append('state', searchParams.state)
-      if (searchParams.nteeCode) params.append('ntee_code', searchParams.nteeCode)
-      
-      const response = await tracedFetch(`/api/nonprofits?${params}`)
+      const response = await tracedFetch(`/api/nonprofits?${nonprofitQuery(wanted)}`)
       if (!response.ok) throw new Error('Failed to fetch nonprofits')
-      
+
       const data = await response.json()
       setNonprofits(data.nonprofits || [])
+      setSearched(wanted)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
@@ -70,71 +81,43 @@ export default function Nonprofits() {
     <div className="min-h-screen p-8" style={{ backgroundColor: '#F1F5F9' }}>
       <div className="max-w-7xl mx-auto space-y-6">
         <div>
-          <h1 className="text-3xl font-bold mb-2" style={{ color: '#354F52' }}>Local Charities</h1>
+          <h1 className="text-3xl font-bold mb-2" style={{ color: '#354F52' }}>Nonprofits</h1>
           <p className="text-gray-600">
-            Find charities and nonprofits providing services in your community
+            Find nonprofits in a city or a whole state. A listing is not an endorsement.
           </p>
         </div>
 
       {/* Search Form */}
       <div className="bg-white rounded-lg shadow-sm p-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Location
+        <form
+          className="flex flex-col gap-4 sm:flex-row sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void searchNonprofits()
+          }}
+        >
+          <div className="flex-1">
+            <label htmlFor="nonprofit-place" className="block text-sm font-medium text-gray-700 mb-1">
+              City and state, or a state
             </label>
             <input
+              id="nonprofit-place"
               type="text"
-              value={searchParams.location}
-              onChange={(e) => setSearchParams({ ...searchParams, location: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="City, State"
+              value={place}
+              onChange={(e) => setPlace(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#354F52] placeholder:text-gray-500"
+              placeholder="For example, Athens, GA or GA"
             />
           </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Keyword
-            </label>
-            <input
-              type="text"
-              value={searchParams.keyword}
-              onChange={(e) => setSearchParams({ ...searchParams, keyword: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="dental, health, etc."
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              NTEE Code
-            </label>
-            <select
-              value={searchParams.nteeCode}
-              onChange={(e) => setSearchParams({ ...searchParams, nteeCode: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Categories</option>
-              <option value="E">Health (E)</option>
-              <option value="E20">Hospitals (E20)</option>
-              <option value="E30">Community Clinics (E30)</option>
-              <option value="E32">School-Based Health (E32)</option>
-              <option value="B">Education (B)</option>
-              <option value="P">Human Services (P)</option>
-            </select>
-          </div>
-          
-          <div className="flex items-end">
-            <button
-              onClick={searchNonprofits}
-              disabled={loading}
-              className="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Searching...' : 'Search'}
-            </button>
-          </div>
-        </div>
-        
+          <button
+            type="submit"
+            disabled={loading || !place.trim()}
+            className="px-6 py-2 bg-[#354F52] text-white rounded-md hover:bg-[#2b4043] disabled:bg-gray-500 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Searching...' : 'Search'}
+          </button>
+        </form>
+
         <div className="mt-4 text-sm text-gray-500">
           <p>
             <strong>Data Sources:</strong> ProPublica Nonprofit Explorer • Every.org • IRS TEOS
@@ -181,14 +164,20 @@ export default function Nonprofits() {
       <div className="bg-white rounded-lg shadow-sm">
         <div className="px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
-            {loading ? 'Loading...' : `Found ${nonprofits.length} Organizations`}
+            {loading
+              ? 'Loading...'
+              : !searched
+                ? 'Enter a city and state, or a state'
+                : nonprofits.length === 0
+                  ? `No nonprofits found for ${searched}`
+                  : `First ${nonprofits.length} results for ${searched}`}
           </h2>
         </div>
         
         <div className="divide-y divide-gray-200">
           {nonprofits.length === 0 && !loading ? (
             <div className="px-6 py-12 text-center text-gray-500">
-              No nonprofits found. Try adjusting your search criteria.
+              {searched ? 'Try a city and its two-letter state, such as Athens, GA, or a state code alone, such as GA.' : 'Nonprofits there will show here.'}
             </div>
           ) : (
             nonprofits.map((org, index) => (
@@ -218,9 +207,7 @@ export default function Nonprofits() {
                         {org.name.charAt(0)}
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">
-                          {org.name}
-                        </h3>
+                        <NonprofitName org={org} />
                         <p className="text-sm text-gray-500">
                           EIN: {org.ein} • {formatCityState(org.city, org.state)}
                         </p>
@@ -292,24 +279,7 @@ export default function Nonprofits() {
         </div>
       </div>
       
-      {/* Info Box */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-blue-900 mb-2">
-          Why This Matters
-        </h3>
-        <p className="text-blue-800">
-          When officials reject policy proposals with technical objections ("We can't do dental 
-          screenings - legal liability"), you can instantly show citizens the nonprofits{' '}
-          <strong>already doing it successfully</strong>. This bypasses technocratic vetoes, 
-          creates accountability pressure, and mobilizes citizens with direct volunteer/donation pathways.
-        </p>
-        <div className="mt-4 space-y-2 text-sm text-blue-700">
-          <p>✓ Access financial data from 3+ million organizations</p>
-          <p>✓ Find local service providers already solving the problem</p>
-          <p>✓ Show working alternatives to government inaction</p>
-          <p>✓ All data is 100% free from public APIs</p>
-        </div>
-      </div>
+      <p className="text-sm text-gray-600">{NEUTRAL_LINE}</p>
       </div>
     </div>
   )

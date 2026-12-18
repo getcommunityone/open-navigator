@@ -209,7 +209,13 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     ("Henry of Walker") passes, and so does a lower-case name after "I am" or "this is". None of these is a full name
     in one run or chain. Held-back cost:
     place names outside the state's governments and the civic list ("First Baptist Church", "Central Park") hold a
-    quote back. Tracked in #3116.
+    quote back. Measured on 1,321 sides (275 meetings, 18 December 2026, #3116): 679 kept, 486 official, 1 cut and
+    155 held back (11.7% of all sides, 18.6% of non-official ones). Most held quotes hold a real name or a place outside
+    the allowlist; the words that held the most harmless ones were topic acronyms (STR, ALPR, LPR, LNG, TIF, DOJ, ALDOT,
+    AWS, QTS, SSP), a few civic nouns (moratorium, property, community) and openers before a comma ("Respectfully, ...").
+    Those are now on `mr_civic_words()`, which brings held back to 121 (9.2%). The rest (place names such as
+    Springbrook or Brierfield, and given names and surnames) stay held: a place word that is also a surname is never
+    added.
   Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the reviews of #3115 found,
   the run-proof and separator probes of #3162, official-quote cases, plus plain civic quotes that must stay kept; since
   #3191 also the 52 probe strings of the #3164 review and the redaction cases, each with the exact text the transcript
@@ -249,6 +255,45 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
    it (all capitals, a lower-case "i", "my name is" before a lower-case word, lookalike letters), when the re-check
    fails, or when the turn has no text. Official and staff turns may also hold the roster and heard official names.
    `GET /api/meeting/{id}/turns` keeps its shape: `text` carries the mask, and the meeting page shows it as written.
+   **Places and businesses are shown (#3357; owner, 2026-12-12; decided 2026-12-15).** A place, business or project name
+   the free mention extractor (`llm.mentions.extract`, #3264) found in a turn is set aside whole before the name scan
+   reads that turn, and put back after it. So "the hotel at Northport Shore" is served, not "the hotel at [name]".
+   `int_meeting_reading_turn_phrase` (one row per turn) decides which phrases count:
+   - whole phrases, in the turn that says them, never their single words: beside "Johnson Park", "my neighbor Johnson"
+     is still masked. A phrase next to another capitalised word ("Bob Johnson Park"), or after "my name is" or "my
+     neighbor", is not set aside either;
+   - rule and gazetteer finds only. An NER guess never counts, because NER can take a person for a place;
+   - a road counts only when an official or staff member said it, so a resident's own street stays masked. A resident's
+     church, school, college, hospital or clinic stays masked too, and so does any name right after a number, which is
+     how a home address is said ("9999 Fox Run Trail");
+   - a phrase that can be a person is left out: one with a given name before its last word ("Susan Park"; given names
+     come from `person_government`), one that overlaps a person the meeting mentions, or one with a word of any
+     speaker's heard name.
+
+   Tests: the unit test `turn_phrase_frees_places_never_people`, `assert_meeting_reading_turn_phrase_fixtures`, and
+   `assert_meeting_reading_turn_keeps_place_names` on the owner's test meeting, mLiEsTJmmFQ.
+
+### Residents who give an address (#4085)
+
+Owner, 2026-12-16: a check after the read flags a speaker who gives an address, so residents are tracked better. "I live
+in District 2" doesn't count. `int_meeting_turn_gave_address` (one row per turn of such a speaker) does it in SQL, with no
+model call:
+
+- **Counts:** "I live at 9999 Fox Run Trail", "resident of 9999 ...", or a name followed by an address.
+- **Doesn't count:** a district, town or neighbourhood, a street with no number, a property on the agenda, or an address
+  given for a business (a firm, a suite, "on behalf of").
+- **Role:** a speaker the read called official, staff or unknown becomes `public`, unless they give a title or public job,
+  or have a surname on the government's current roster.
+- **How far it reaches:** that person's stretch at the microphone, never the whole voice label, because a resident often
+  shares the chair's label. It ends after 5 minutes or when the chair is heard again.
+- **Where it's used:** `meeting_reading_side.speaker_group` (so their side counts as a resident's),
+  `meeting_reading_turn.speaker_role` (so their words get the stricter name rules) and the heard-name list.
+  `meeting_reading_side.speaker_gave_address` is in gold only. It is a floor: false means no address was caught.
+- **Privacy:** only the fact is kept, never the address.
+
+On 2026-12-16 it marked 484 voice labels already called public, and moved 37 others to public (28 called official, 3
+staff, 6 unknown). All 37 were read by hand. It confirmed 136 of 751 resident sides and added 3. OpenPublica transcripts
+get a similar rule when they're read (`llm.openpublica.turns.apply_role_rules`).
 
 Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
 or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is
@@ -320,9 +365,25 @@ slice at once, so its prompts carry no list. The prompt's version is `transcribe
 each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
 was read.
 
+**Into the tables (2026-12-16).** `python -m llm.claude.load_pass2` works out each transcript's speaker map
+from its text (the same `speaker_stitch` code, no AI call) and loads the meeting label of every turn into
+`bronze.bronze_meeting_pass2_turn.speaker_meeting_label` (the loader adds the column to an existing table). It doesn't
+read the `.speakers.json` file: Pass 2 reads the caption-timed `-snapped.txt` copy, the file sits beside the original,
+and older transcripts have none. On 2026-12-16 the two agreed on all 252 saved maps. dbt carries it through `stg_meeting_pass2_turn` to:
+
+- `meeting_reading_turn.speaker_meeting_label`, next to the slice-local `speaker_label`, which stays for audit;
+- `meeting_reading_side.speaker_meeting_label`, taken from the side's turn only when the side names the same slice
+  speaker as the turn;
+- the speaker counts in `topic_place_reading` (`speakers_public_for` and the rest) and `topic_question_contest`
+  (`public_for`, `public_against`), which count `coalesce(speaker_meeting_label, speaker_label)`: one person who spoke
+  in two slices counts once, and a turn without a label counts as before.
+
+Order on the owner's machine: run `load_pass2` once (it adds the column), then rebuild these models. No voice data is
+read or stored at any step.
+
 **Still to come on #3396:**
-- load `speaker_meeting_label` into `meeting_reading_turn` and `meeting_reading_side` (a dbt change), and count
-  meeting-wide speakers;
+- `int_topic_place_reason_speaker` and `topic_place_reason`/`topic_place_reason_person` still key a speaker on the
+  slice label (changing their grain needs its own check);
 - check j4_vXWmIF2o;
 - add the review rubric line.
 

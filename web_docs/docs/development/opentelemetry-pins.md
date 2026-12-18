@@ -63,3 +63,16 @@ what the pull request contained.
    `opentelemetry-instrumentation-*` to `Y`.
 3. `pip install --dry-run -r requirements.txt` (or the file you changed) must resolve before you push.
 4. Run the Backend Tests and API Types checks.
+
+## Database driver instrumentation (opt-in)
+
+`setup_telemetry` still instruments FastAPI request spans. Per-query database spans (asyncpg, psycopg2,
+SQLAlchemy) stay **off** unless `OTEL_INSTRUMENT_DATABASES=1` is set.
+
+Why: Backend Tests crashed Python inside the OpenTelemetry context attach path when SQLAlchemy instrumentation left a
+freed context object (#4176). The live API turns on the same instrumentors and the same Python line
+(`Dockerfile.huggingface`: `python:3.11-slim`). A crash there ends the process, not one request (#4357). Tests now
+uninstrument between cases (#4176); production defaults the drivers off until a live-log check for exit codes 139 /
+135 and a pinned root cause (or a version change that keeps tracing on through repeated runs) close that issue.
+
+`instrument_databases()` remains available for tests and for an explicit opt-in at startup.

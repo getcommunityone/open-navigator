@@ -182,6 +182,7 @@
     'jurisdiction_minutes_publish_lag':    "_s.state_code in {{states}}",
     'rpt_bill_map_aggregate':              "_s.state_code in {{states}}",
     'topic_money_and_talk':                "_s.state_code in {{states}}",
+    'place_money_and_talk':                "_s.state_code in {{states}}",
     'browse_transcript_count':             "_s.state_code in {{states}}",
     'browse_directory_summary':            "_s.state_code in {{states}}",
     'browse_entity_state_transcript_count':"_s.state_code in {{states}}",
@@ -216,15 +217,26 @@
     'data_center_meeting_lean':            "_s.state_code in {{states}}",
     'topic_meeting_lean':                  "_s.state_code in {{states}}",
     'topic_place_meeting':                 "_s.state_code in {{states}}",
+    'topic_meeting':                       "_s.state_code in {{states}}",
     'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
     'meeting_openpublica':                 "_s.state_code in {{states}}",
     'openpublica_meeting_vote':            "_s.meeting_id in (select meeting_id from gold.meeting_openpublica where state_code in {{states}})",
     'meeting_source_map':                  "_s.state_code in {{states}}",
     'data_center_openpublica_comment':     "_s.state_code in {{states}}",
     'alpr_camera':                         "_s.state_code in {{states}}",
+    'zip_jurisdiction_overlap':            "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'special_districts':                   "_s.state_code in {{states}}",
     'homeless_resource':                   "_s.state_code in {{states}}",
     'care_location':                       "_s.state_code in {{states}}",
+    'fatal_crash':                         "_s.state_code in {{states}}",
+    'entertainment_location':              "_s.state_code in {{states}}",
+    'public_safety_station':               "_s.state_code in {{states}}",
+    'facility_care_link':                  "_s.state_code in {{states}}",
+    'place_law_area':                      "_s.state_code in {{states}}",
+    'council_district':                    "_s.state_code in {{states}}",
+    'legislative_district':                "_s.state_code in {{states}}",
+    'legislative_district_member':         "_s.state_code in {{states}}",
+    'place_topic_contact':                 "_s.state_code in {{states}}",
     'job_resource':                        "_s.state_code in {{states}}",
     'public_service_link':                 "_s.state_code in {{states}}",
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
@@ -246,9 +258,13 @@
     'student_event_video':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
+    'jurisdiction_contact':                "_s.state_code in {{states}}",
+    'recorded_meeting_quarter':            "_s.state_code in {{states}}",
     'recorded_meeting_county':             "_s.state_code in {{states}}",
     'legislative_item':                    "_s.state_code in {{states}}",
     'local_legislation':                   "_s.state_code in {{states}}",
+    'local_legislation_action':
+        "_s.local_legislation_id in (select local_legislation_id from gold.local_legislation where state_code in {{states}})",
     'meeting_body_type':                   "_s.state_code in {{states}}",
     'trending_term':                       "(_s.state_code in {{states}} or _s.state_code is null)",
     'trending_term_evidence':              "_s.state_code in {{states}}",
@@ -306,11 +322,12 @@
 
 {%- set served = [
     'event', 'event_meeting', 'event_meeting_type', 'event_documents', 'event_meeting_document',
+    'event_document_lexicon',
     'meeting_document', 'event_analysis_provenance', 'event_decision', 'event_decision_place', 'decision_speakers',
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',
     'contact_official', 'person_government', 'jurisdictions', 'civic_jurisdiction',
-    'jurisdiction_county_crosswalk',
+    'jurisdiction_county_crosswalk', 'jurisdiction_contact',
     'jurisdiction_document', 'jurisdiction_finance', 'jurisdiction_finance_category',
     'jurisdiction_meeting_source', 'jurisdiction_meeting_source_history',
     'federal_award', 'jurisdiction_federal_funding', 'cdbg_allocation', 'cdbg_activity_summary',
@@ -324,7 +341,7 @@
     'bills',
     'cpi_annual',
     'item_interestingness', 'item_flags', 'nonprofit_sector_revenue',
-    'topic_money_and_talk', 'civicsearch_topic',
+    'topic_money_and_talk', 'place_money_and_talk', 'civicsearch_topic', 'place_nickname',
     'browse_transcript_count', 'browse_directory_summary',
     'browse_entity_state_transcript_count',
     'browse_entity_place_transcript_count',
@@ -342,8 +359,21 @@
     'special_districts',
     'homeless_resource',
     'care_location',
+    'fatal_crash',
+    'entertainment_location',
+    'public_safety_station',
+    'facility_care_link',
+    'hospital_ed_time',
+    'hospital',
+    'place_law_area',
+    'council_district',
+    'legislative_district', 'legislative_district_member',
+    'place_topic_contact',
     'job_resource',
     'public_service_link',
+    'zip_centroid',
+    'zip_jurisdiction_overlap',
+    'census_block_group',
     'job_claim', 'data_center_site', 'data_center_site_structure', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
     'data_center_meeting_mention',
     'data_center_meeting_position', 'data_center_public_comment', 'data_center_decision',
@@ -360,9 +390,11 @@
     'meeting_policy_question_jev',
     'topic_company', 'topic_company_mention',
     'topic_legislation_bill', 'topic_legislation_category',
-    'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
-    'topic_organization_serving', 'topic_organization_count', 'organization_event',
-    'conference', 'conference_topic_link', 'alpr_local_group',
+    'public_school',
+    'topic_upcoming', 'upcoming_meeting', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
+    'topic_organization_serving', 'topic_organization_count', 'organization_event', 'local_event',
+    'organization_meeting_mention',
+    'conference', 'conference_topic_link', 'alpr_local_group', 'place_photo',
     'company_grant', 'patient_assistance_grant',
     'business', 'business_mention',
     'person_government_term',
@@ -380,16 +412,19 @@
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
+    'recorded_meeting_quarter',
     'recorded_meeting_county',
     'legislative_item',
     'local_legislation',
+    'local_legislation_action',
     'meeting_body_type',
     'topic_meeting_year',
+    'topic_meeting',
     'topic_outcome_count',
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
     'topic_place_ranking', 'topic_place_comment',
-    'survey_measure', 'survey_area_estimate',
+    'survey_measure', 'survey_area_estimate', 'survey_zcta_estimate',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
     'trending_term', 'trending_term_evidence',
@@ -411,8 +446,8 @@
       trending.py and local_finance.py read; the id, code, rank, sample-title and
       load-time columns were never read (about 30 + 15 MB on Neon).
     * event_meeting_document (#557, #556): no stored content_tsv (search matches the
-      same expression instead). Full body text only for data-center matches and rows
-      linked from gold.data_center_agenda_item; everyone else gets left(content, 800)
+      same expression instead). Full body text only for documents that mention a data
+      center (meeting_document_served_content_sql, indexed by ensure_search_indexes); the rest get left(content, 800)
       so Legistar agenda/minutes (~37 MB of body) fit the Neon budget (~15 MB target). -#}
 {#- Speaker / comment slimming (#1389): gold keeps the full marts (the private API reads them), public serves only
     what api/routes/topics.py and api/routes/data_center_*.py read, so the Neon copy stays small.
@@ -479,9 +514,7 @@
     'event_meeting_document':
         'select event_meeting_document_id, event_meeting_id, jurisdiction_id, jurisdiction_type, census_geoid, '
         'state_code, state, document_type, document_url, doc_date, body_name, meeting_title, '
-        'case when content ~* \'data cent(er|re)|hyperscale|server farm\' '
-        'or event_meeting_document_id in (select event_meeting_document_id from gold.data_center_agenda_item) '
-        'then content else left(content, 800) end as content, '
+        ~ meeting_document_served_content_sql() ~ ' as content, '
         'word_count, source, created_at from gold.event_meeting_document',
     'meeting_comment':
         'select meeting_comment_id, video_id, meeting_date, jurisdiction_id, jurisdiction_name, state_code, state, '

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dotState, isLastScreen } from '../../utils/storyNav'
-import { toGoLabel } from '../../utils/floatingNext'
 
 // Progress through a data story and the way on to the next one (#1102). Every control here moves with the story's own
 // screen navigation (`goTo`, the same function as Next and the keys), so the landing and scroll logic stays in one place.
@@ -142,7 +141,7 @@ export function StoryBottomBar({ active, count, labels, onJump, nextLabel, onNex
               <span key={i} className={`story-bottombar-dot is-${dotState(i, active, count)}`} />
             ))}
           </span>
-          <span className="story-bottombar-left">{toGoLabel(count - 1 - active)}</span>
+          <span className="story-bottombar-left">{`${active + 1} of ${count}`}</span>
         </span>
       )}
       {hideNext || !withNext ? (

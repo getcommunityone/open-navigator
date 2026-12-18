@@ -12,29 +12,40 @@ models:
     columns:
       - name: master_address_id
         data_type: text
+        description: "Primary key: the resolved address id. The md5 match key of normalized street + city + state + ZIP; a row with no usable street keeps its own address_uid so it is never merged with others."
         constraints:
           - type: not_null
           - type: primary_key
       - name: address_norm
         data_type: text
+        description: "Normalized street line of the surviving occurrence (the most complete row; parcels, then facilities, then AI-extracted places): lowercase, accents and punctuation removed, USPS abbreviations spelled out, unit/suite dropped. NULL when the street normalizes to nothing."
       - name: street_number
         data_type: text
+        description: "House number taken from the leading digits of the street line; NULL when there are none."
       - name: street_name
         data_type: text
+        description: "Street line with the house number removed, normalized the same way as address_norm."
       - name: city_norm
         data_type: text
+        description: "City, lowercased and trimmed, accents removed."
       - name: state_code
         data_type: text
+        description: "2-letter state code (uppercase)."
       - name: zip5
         data_type: text
+        description: "5-digit ZIP code (ZIP+4 and non-digits stripped); NULL when the surviving source row has none (AI-extracted places never do)."
       - name: lat
         data_type: double precision
+        description: "Latitude in decimal degrees of the surviving occurrence; NULL when it is not geocoded (parcel records carry no geocode)."
       - name: lon
         data_type: double precision
+        description: "Longitude in decimal degrees of the surviving occurrence; NULL when it is not geocoded."
       - name: n_occurrences
         data_type: bigint
+        description: "Number of source address rows, across all sources, resolved to this address."
       - name: n_sources
         data_type: bigint
+        description: "Number of distinct source systems (bronze_addresses, bronze_locations, bronze_places_from_ai) behind this address."
 
   - name: mdm_bridge_address_xref
     description: >
@@ -53,19 +64,24 @@ models:
     columns:
       - name: master_address_id
         data_type: text
+        description: "Resolved address this occurrence belongs to (FK to mdm_address)."
         constraints:
           - type: not_null
       - name: source_system
         data_type: text
+        description: "Source of the occurrence: 'bronze_addresses' (parcels) | 'bronze_locations' (facilities) | 'bronze_places_from_ai' (AI-extracted places)."
       - name: source_pk
         data_type: text
+        description: "Row key in the source: the parcel id for bronze_addresses, 'source_dataset:source_id' for bronze_locations, source_event_id_place_id for bronze_places_from_ai."
       - name: address_uid
         data_type: text
+        description: "Primary key: md5 of source_system | source_pk, one per source address occurrence."
         constraints:
           - type: not_null
           - type: primary_key
       - name: raw_address
         data_type: text
+        description: "Address text as the source gave it, before normalization (parcel situs_full, facility address, or the AI place's normalized, street or raw text)."
 
   - name: mdm_bridge_address_county
     description: >
@@ -84,25 +100,33 @@ models:
     columns:
       - name: address_county_id
         data_type: text
+        description: "Primary key: surrogate hash of (master_address_id, county_name)."
         constraints:
           - type: not_null
           - type: primary_key
       - name: master_address_id
         data_type: text
+        description: "Resolved address (FK to mdm_address). Only addresses with a ZIP appear."
         constraints:
           - type: not_null
       - name: zip5
         data_type: text
+        description: "5-digit ZIP of the address, used to look up its counties in the HUD ZIP-to-county crosswalk."
       - name: state_code
         data_type: text
+        description: "2-letter state code of the address, from mdm_address."
       - name: county_name
         data_type: text
+        description: "5-digit county FIPS code from the HUD crosswalk (bronze_jurisdictions_zip_county.county). Despite the name, it holds the code, not a county name."
       - name: usps_city
         data_type: text
+        description: "USPS preferred city name for the ZIP, from the HUD crosswalk."
       - name: allocation_ratio
         data_type: numeric
+        description: "Share of the ZIP's addresses that lie in this county (HUD tot_ratio, 0 to 1). It describes the whole ZIP, not this exact address."
       - name: is_dominant
         data_type: boolean
+        description: "TRUE when this county holds the largest share of the ZIP (tied counties are all TRUE); filter on it for one best-guess county."
 
   - name: mdm_person
     description: >
@@ -118,6 +142,7 @@ models:
     columns:
       - name: person_uid
         data_type: text
+        description: "Primary key: md5 of source_system | source_pk, one per source person occurrence."
         constraints:
           - type: not_null
           - type: primary_key
@@ -141,65 +166,43 @@ models:
           'auto_accepted'.
       - name: source_system
         data_type: text
+        description: "Source of the occurrence: 'bronze_persons_scraped' | 'bronze_persons_osf_ledb' | 'bronze_persons_from_ai' | 'bronze_campaigns_contributions' | 'bronze_addresses' (parcel owners) | 'bronze_990_officers' | 'bronze_jurisdiction_openstates' | 'bronze_officials_scraped'."
       - name: source_pk
         data_type: text
+        description: "Row key in the source system; its format varies by source (for example parcel id '#' owner number for parcels, the OpenStates person id for legislators)."
       - name: full_name
         data_type: text
+        description: "Display name: name_norm in title case."
       - name: name_norm
         data_type: text
+        description: "Normalized name: lowercase, accents removed, 'Last, First' flipped to 'first last', titles and suffixes (mr, dr, jr, phd) dropped, punctuation collapsed."
       - name: given_name_norm
         data_type: text
+        description: "First name, lowercased with accents removed, when the source gives it as its own field (LEDB, OpenStates legislators, parcels); NULL otherwise."
       - name: family_name_norm
         data_type: text
+        description: "Last name, lowercased with accents removed, when the source gives it as its own field (LEDB, OpenStates legislators, parcels); NULL otherwise."
       - name: name_phonetic_first
         data_type: text
+        description: "Double Metaphone sound-alike code of the name's first word, for fuzzy matching."
       - name: name_phonetic_last
         data_type: text
+        description: "Double Metaphone sound-alike code of the name's last word (usually the surname), for fuzzy matching."
       - name: email
         data_type: text
+        description: "Email address, lowercased; only scraped directories, OpenStates legislators and scraped officials carry one. NULL otherwise."
       - name: phone
         data_type: text
+        description: "Phone number from scraped directories (digits only) or scraped officials (trimmed text); NULL for other sources."
       - name: city_norm
         data_type: text
+        description: "City, lowercased with accents removed; only LEDB, campaign contributions and parcels carry one."
       - name: state_code
         data_type: text
+        description: "2-letter state code (uppercase); NULL when the source has none."
       - name: zip5
         data_type: text
-
-  - name: mdm_bridge_person_address
-    description: >
-      MDM person <-> address (parcel owners today). PK person_uid, FK person_uid
-      -> mdm_person, FK master_address_id -> mdm_address.
-    config:
-      materialized: table
-      on_schema_change: fail
-      contract:
-        enforced: true
-    constraints:
-      - type: foreign_key
-        columns: [person_uid]
-        to: ref('mdm_person')
-        to_columns: [person_uid]
-      - type: foreign_key
-        columns: [master_address_id]
-        to: ref('mdm_address')
-        to_columns: [master_address_id]
-    columns:
-      - name: person_uid
-        data_type: text
-        constraints:
-          - type: not_null
-          - type: primary_key
-      - name: person_name
-        data_type: text
-      - name: relationship
-        data_type: text
-      - name: address_uid
-        data_type: text
-      - name: master_address_id
-        data_type: text
-        constraints:
-          - type: not_null
+        description: "5-digit ZIP; only campaign contributions and parcels carry one."
 
   - name: mdm_bridge_person_jurisdiction
     description: >
@@ -221,15 +224,18 @@ models:
     columns:
       - name: person_jurisdiction_id
         data_type: text
+        description: "Primary key: md5 of person_uid | jurisdiction_id."
         constraints:
           - type: not_null
           - type: primary_key
       - name: person_uid
         data_type: text
+        description: "Person occurrence (FK to mdm_person, added NOT VALID by the post-hook)."
         constraints:
           - type: not_null
       - name: jurisdiction_id
         data_type: text
+        description: "Jurisdiction the person is linked to (FK to jurisdictions, added NOT VALID by the post-hook). For a state it is the 2-letter state code."
         constraints:
           - type: not_null
       - name: jurisdiction_level
@@ -262,6 +268,7 @@ models:
     columns:
       - name: person_uid
         data_type: text
+        description: "Primary key: md5 of source_system | source_pk, one per source person occurrence; FK to mdm_person."
         constraints:
           - type: not_null
           - type: primary_key
@@ -273,10 +280,13 @@ models:
         description: "Strongest incident Splink edge probability; NULL until the linker re-run."
       - name: full_name
         data_type: text
+        description: "Display name: the normalized name in title case."
       - name: source_system
         data_type: text
+        description: "'bronze_persons_scraped' | 'bronze_persons_osf_ledb'."
       - name: source_pk
         data_type: text
+        description: "Row key in the source: the bronze_persons_scraped id, or the LEDB candidate id (ledb_candid)."
       - name: source_url
         data_type: text
         description: "Page where the person's name/details were published; the profile page (carrying the bio) wins over a bare directory page."
@@ -285,8 +295,10 @@ models:
         description: "Human label for the source link (scraped organization name, or 'Ballotpedia' for LEDB)."
       - name: profile_url
         data_type: text
+        description: "The person's own profile page from the scraped source; NULL when empty and always NULL for LEDB rows."
       - name: source_page_url
         data_type: text
+        description: "Directory page the scraped person was found on; NULL for LEDB rows."
       - name: biography
         data_type: text
         description: "Biography prose from the source page, else the curated official_photo_override seed; NULL when no source carries one."
@@ -408,21 +420,26 @@ models:
     columns:
       - name: org_address_id
         data_type: text
+        description: "Primary key: md5 of master_org_id | master_address_id."
         constraints:
           - type: not_null
           - type: primary_key
       - name: master_org_id
         data_type: text
+        description: "Resolved organization (FK to mdm_organization)."
         constraints:
           - type: not_null
       - name: master_address_id
         data_type: text
+        description: "Resolved address (FK to mdm_address)."
         constraints:
           - type: not_null
       - name: relationship
         data_type: text
+        description: "'located_at' (a facility at this address, from bronze_locations) | 'parcel_owner' (the organization owns the parcel, from bronze_addresses). When a pair has both, the dated located_at row wins."
       - name: as_of_year
         data_type: integer
+        description: "Calendar year the facility record is dated to; NULL for parcel_owner rows, which carry no date."
 
   - name: mdm_bridge_org_jurisdiction
     description: >
@@ -513,19 +530,25 @@ models:
     columns:
       - name: person_uid
         data_type: text
+        description: "Primary key: md5 of source_system | source_pk, one per source person occurrence."
         constraints:
           - type: not_null
           - type: primary_key
       - name: full_name
         data_type: text
+        description: "Display name: the normalized name in title case."
       - name: source_system
         data_type: text
+        description: "Source of the occurrence: 'bronze_persons_scraped' | 'bronze_persons_osf_ledb' | 'bronze_persons_from_ai' | 'bronze_campaigns_contributions' | 'bronze_addresses' (parcel owners) | 'bronze_990_officers' | 'bronze_jurisdiction_openstates' | 'bronze_officials_scraped'."
       - name: source_pk
         data_type: text
+        description: "Row key in the source system; its format varies by source."
       - name: state_code
         data_type: text
+        description: "2-letter state code (uppercase); NULL when the source has none."
       - name: city_norm
         data_type: text
+        description: "City, lowercased with accents removed; NULL when the source has none."
       - name: pending_reason
         data_type: text
         description: "'not_probable_person' | 'ambiguous_match'."
@@ -558,6 +581,7 @@ models:
     columns:
       - name: org_person_year_id
         data_type: text
+        description: "Primary key: md5 of name_norm | EIN | tax_year."
         constraints:
           - type: not_null
           - type: primary_key
@@ -566,49 +590,72 @@ models:
         description: "md5(name_norm | EIN) — officer identity scoped to the org, stable across years."
       - name: person_name
         data_type: text
+        description: "Person name as reported on the Form 990 (free text)."
       - name: name_norm
         data_type: text
+        description: "Normalized name: lowercase, accents removed, 'Last, First' flipped to 'first last', titles and suffixes (mr, dr, jr, phd) dropped, punctuation collapsed."
       - name: master_org_id
         data_type: text
+        description: "Resolved organization, matched on EIN (FK to mdm_organization)."
         constraints:
           - type: not_null
       - name: org_name
         data_type: text
+        description: "Organization display name from mdm_organization (not the name on the filing)."
       - name: tax_year
         data_type: integer
+        description: "Form 990 tax year."
       - name: title
         data_type: text
+        description: "Role or title as reported (free text)."
       - name: is_officer
         data_type: boolean
+        description: "Reported as an officer."
       - name: is_director_trustee
         data_type: boolean
+        description: "Reported as an individual director or trustee."
       - name: is_institutional_trustee
         data_type: boolean
+        description: "Reported as an institutional trustee (often an organization, not a person)."
       - name: is_key_employee
         data_type: boolean
+        description: "Reported as a key employee."
       - name: is_highest_comp
         data_type: boolean
+        description: "Reported among the five highest-paid employees."
       - name: is_former
         data_type: boolean
+        description: "Reported as a former officer, director, trustee or key employee."
       - name: avg_hours_org
         data_type: numeric
+        description: "Average hours per week worked for the organization, as reported."
       - name: avg_hours_related
         data_type: numeric
+        description: "Average hours per week worked for related organizations, as reported."
       - name: reportable_comp_org
         data_type: bigint
+        description: "Reportable pay from the organization (W-2/1099), in US dollars as reported."
       - name: reportable_comp_related
         data_type: bigint
+        description: "Reportable pay from related organizations, in US dollars as reported."
       - name: other_comp
         data_type: bigint
+        description: "Estimated other compensation, in US dollars as reported."
       - name: city_norm
         data_type: text
+        description: "Normalized city, inherited from the organization (mdm_organization); the 990 source carries no person location."
       - name: state_code
         data_type: text
+        description: "2-letter state code, inherited from the organization (mdm_organization); the 990 source carries no person location."
       - name: zip5
         data_type: text
+        description: "5-digit ZIP, inherited from the organization (mdm_organization); the 990 source carries no person location."
       - name: lat
         data_type: double precision
+        description: "Latitude in decimal degrees, inherited from the organization (mdm_organization); the 990 source carries no person location."
       - name: lon
         data_type: double precision
+        description: "Longitude in decimal degrees, inherited from the organization (mdm_organization); the 990 source carries no person location."
       - name: source_url
         data_type: text
+        description: "Link to the source Form 990 filing."

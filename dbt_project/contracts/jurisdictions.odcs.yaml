@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.jurisdictions`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.jurisdictions`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -99,7 +99,7 @@ schema:
     name: population
     logicalType: integer
     physicalType: bigint
-    description: Total population from public.jurisdiction_acs (latest vintage, on geoid). NULL where no ACS match.
+    description: 'Total population from public.jurisdiction_acs (latest vintage, on geoid); for a town or township (10-digit geoid) with no ACS figure, the Census population estimate of its county subdivision (bronze_census_subcounty_population, newest vintage, #4468). NULL where neither has one.'
   - id: area_sq_miles
     name: area_sq_miles
     logicalType: number
@@ -132,6 +132,35 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: funcstat
+    name: funcstat
+    logicalType: string
+    physicalType: varchar(1)
+    description: 'Census TIGER functional status (#3911), from int_jurisdictions: A active government, B/C consolidated, S statistical, I inactive, F fictitious, E and others as Census defines them. Null where the source has none. The hosted community site rule (#2754) leaves out places with I or F.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - A
+        - B
+        - C
+        - E
+        - F
+        - G
+        - I
+        - M
+        - N
+        - S
+        - T
+      mustBe: 0
+      dimension: conformity
+      severity: warning
+  - id: lsad
+    name: lsad
+    logicalType: string
+    physicalType: varchar(5)
+    description: Census Legal/Statistical Area Description code (#3911), from int_jurisdictions (places only today; null elsewhere).
   - id: governing_jurisdiction_id
     name: governing_jurisdiction_id
     logicalType: string
@@ -144,7 +173,7 @@ schema:
     name: governing_basis
     logicalType: string
     physicalType: text
-    description: 'How governing_jurisdiction_id was chosen: town_or_township, county, or consolidated_city (a merged city-county county pointing to its city record, #2777). Null when it is null.'
+    description: 'How governing_jurisdiction_id was chosen: town_or_township, county, consolidated_city (a merged city-county county pointing to its city record, #2777), or same_area_city (a county with no government pointing to the city or town with the same area, #2763). ''none'' marks a county with no government and no same-area city, governed by its towns and the state (governing_jurisdiction_id null). Otherwise null when governing_jurisdiction_id is null.'
     quality:
     - type: library
       metric: invalidValues
@@ -153,6 +182,8 @@ schema:
         - town_or_township
         - county
         - consolidated_city
+        - same_area_city
+        - none
       mustBe: 0
       dimension: conformity
       severity: error

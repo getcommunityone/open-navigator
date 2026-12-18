@@ -19,8 +19,12 @@ data) and drops names for students and minors. Nothing here looks anything up ab
 Run (local warehouse only; reads ``OPEN_NAVIGATOR_DATABASE_URL``)::
 
     python -m ingestion.youtube.speaker_intros --story-passages   # videos behind the story-map quotes
-    python -m ingestion.youtube.speaker_intros                    # every transcript
+    python -m ingestion.youtube.speaker_intros --openpublica      # Open Publica transcripts (#3064)
+    python -m ingestion.youtube.speaker_intros                    # every YouTube transcript
     python -m ingestion.youtube.speaker_intros --video-id abc123 --dry-run
+
+Open Publica rows are stored under ``video_id = 'openpublica:' || meeting_id``, matching
+``data_center_meeting_mention`` / topic quote cards (#3064).
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator, Optional, Sequence
 
+from core_lib.text import has_inline_timestamps, strip_inline_timestamps
 from loguru import logger
 
 EXTRACTOR_VERSION = "speaker_intros/3"
@@ -272,6 +277,11 @@ MINOR_WINDOW_CHARS = 300
 MINOR_WINDOW_BEFORE_CHARS = 200
 
 
+def mentions_minor(text: str | None) -> bool:
+    """True when ``text`` indicates the speaker is a student or minor (AGENTS.md, Privacy)."""
+    return bool(text and _MINOR_RE.search(text))
+
+
 @dataclass(frozen=True)
 class SpeakerIntro:
     """One self-introduction (or chair call) found in a transcript."""
@@ -406,7 +416,7 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
                 name_tokens=tokens,
                 title_token=title,
                 matched_text=" ".join(m.group(0).split())[:200],
-                mentions_minor=bool(_MINOR_RE.search(window)),
+                mentions_minor=mentions_minor(window),
                 start_seconds=_seconds_at(seg_map, offset),
                 end_seconds=_end_seconds_at(seg_map, name_end),
             )
@@ -447,7 +457,9 @@ CREATE TABLE IF NOT EXISTS {BRONZE_TABLE} (
 _ANCHOR_SQL = r"(my name|speaker (is|will be)|i live|i reside|resident of|good (evening|morning|afternoon)|this is)"
 
 _SOURCE_SQL = f"""
-SELECT t.video_id, t.raw_text, t.segments
+SELECT t.video_id, t.raw_text, t.segments,
+       (SELECT substr(d.content, 1, 256) FROM gold.event_documents d
+        WHERE d.video_id = t.video_id AND d.document_type = 'transcript') AS served_opening
 FROM bronze.bronze_event_youtube_transcript t
 WHERE t.raw_text IS NOT NULL AND t.raw_text ~* '{_ANCHOR_SQL}'
   {{extra}}
@@ -456,6 +468,28 @@ ORDER BY t.video_id
 
 _STORY_VIDEOS_SQL = """
   AND t.video_id IN (
+      SELECT video_id FROM gold.topic_transcript_link
+      UNION SELECT video_id FROM gold.data_center_meeting_mention
+  )
+"""
+
+# #3064: Open Publica home/story quotes use video_id 'openpublica:<meeting_id>'. Same intro patterns;
+# timed segments live in raw->'segments' (staging already shapes them the same way).
+_OPENPUBLICA_PREFIX = "openpublica:"
+_OPENPUBLICA_SOURCE_SQL = f"""
+SELECT '{_OPENPUBLICA_PREFIX}' || t.meeting_id AS video_id,
+       t.transcript_text AS raw_text,
+       CASE WHEN jsonb_typeof(t.raw -> 'segments') = 'array' THEN t.raw -> 'segments' END AS segments
+FROM bronze.bronze_openpublica_transcript t
+WHERE t.status = 'ok'
+  AND nullif(btrim(t.transcript_text), '') IS NOT NULL
+  AND t.transcript_text ~* '{_ANCHOR_SQL}'
+  {{extra}}
+ORDER BY t.meeting_id
+"""
+
+_STORY_OPENPUBLICA_SQL = """
+  AND ('openpublica:' || t.meeting_id) IN (
       SELECT video_id FROM gold.topic_transcript_link
       UNION SELECT video_id FROM gold.data_center_meeting_mention
   )
@@ -480,22 +514,85 @@ def database_url(explicit: Optional[str] = None) -> str:
     return url
 
 
-def iter_transcripts(conn: Any, *, story_passages: bool, video_ids: Sequence[str], limit: Optional[int]) -> Iterator[dict[str, Any]]:
+def served_text(raw_text: str, served_opening: Optional[str]) -> str:
+    """The text as ``event_documents.content`` holds it, so a character offset points at the same words. LocalView's
+    caption stamps are taken out (#4305), except on a row ``event_documents`` still serves with them: it was built
+    before #4305 and hasn't been rewritten yet. An offset from the other version would name the wrong speaker."""
+    return raw_text if has_inline_timestamps(served_opening) else strip_inline_timestamps(raw_text)
+
+
+def iter_youtube_transcripts(
+    conn: Any, *, story_passages: bool, video_ids: Sequence[str], limit: Optional[int]
+) -> Iterator[dict[str, Any]]:
     extra = ""
     params: list[Any] = []
-    if video_ids:
+    yt_ids = [v for v in video_ids if not v.startswith(_OPENPUBLICA_PREFIX)]
+    if video_ids and not yt_ids:
+        return
+    if yt_ids:
         extra += " AND t.video_id = ANY(%s)"
-        params.append(list(video_ids))
+        params.append(list(yt_ids))
     if story_passages:
         extra += _STORY_VIDEOS_SQL
     sql = _SOURCE_SQL.format(extra=extra)
     if limit:
         sql += f" LIMIT {int(limit)}"
-    with conn.cursor(name="speaker_intro_src") as cur:
+    with conn.cursor(name="speaker_intro_yt") as cur:
+        cur.itersize = 200
+        cur.execute(sql, params)
+        for video_id, raw_text, segments, served_opening in cur:
+            yield {"video_id": video_id, "raw_text": served_text(raw_text, served_opening), "segments": segments}
+
+
+def iter_openpublica_transcripts(
+    conn: Any, *, story_passages: bool, video_ids: Sequence[str], limit: Optional[int]
+) -> Iterator[dict[str, Any]]:
+    """Open Publica plain-text transcripts as ``openpublica:<meeting_id>`` rows (#3064)."""
+    extra = ""
+    params: list[Any] = []
+    op_ids = [v[len(_OPENPUBLICA_PREFIX) :] for v in video_ids if v.startswith(_OPENPUBLICA_PREFIX)]
+    if video_ids and not op_ids:
+        return
+    if op_ids:
+        extra += " AND t.meeting_id = ANY(%s)"
+        params.append(list(op_ids))
+    if story_passages:
+        extra += _STORY_OPENPUBLICA_SQL
+    sql = _OPENPUBLICA_SOURCE_SQL.format(extra=extra)
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    with conn.cursor(name="speaker_intro_op") as cur:
         cur.itersize = 200
         cur.execute(sql, params)
         for video_id, raw_text, segments in cur:
             yield {"video_id": video_id, "raw_text": raw_text, "segments": segments}
+
+
+def iter_transcripts(
+    conn: Any,
+    *,
+    story_passages: bool,
+    video_ids: Sequence[str],
+    limit: Optional[int],
+    include_openpublica: bool = False,
+) -> Iterator[dict[str, Any]]:
+    """YouTube captions, and optionally Open Publica transcripts under the ``openpublica:`` prefix (#3064)."""
+    yielded = 0
+    for row in iter_youtube_transcripts(
+        conn, story_passages=story_passages, video_ids=video_ids, limit=limit
+    ):
+        yield row
+        yielded += 1
+        if limit is not None and yielded >= limit:
+            return
+    if not include_openpublica and not any(v.startswith(_OPENPUBLICA_PREFIX) for v in video_ids):
+        return
+    remaining = None if limit is None else max(0, limit - yielded)
+    if remaining == 0:
+        return
+    yield from iter_openpublica_transcripts(
+        conn, story_passages=story_passages, video_ids=video_ids, limit=remaining
+    )
 
 
 def write_intros(conn: Any, video_ids: Iterable[str], intros: list[SpeakerIntro]) -> None:
@@ -548,6 +645,7 @@ def run(
     limit: Optional[int] = None,
     dry_run: bool = False,
     batch_size: int = 500,
+    include_openpublica: bool = False,
 ) -> RunStats:
     import psycopg2
 
@@ -561,7 +659,13 @@ def run(
             write_conn.commit()
         batch_vids: list[str] = []
         batch_rows: list[SpeakerIntro] = []
-        for row in iter_transcripts(read_conn, story_passages=story_passages, video_ids=video_ids, limit=limit):
+        for row in iter_transcripts(
+            read_conn,
+            story_passages=story_passages,
+            video_ids=video_ids,
+            limit=limit,
+            include_openpublica=include_openpublica,
+        ):
             intros = find_intros(row["video_id"], row["raw_text"], row["segments"])
             stats.transcripts += 1
             if intros:
@@ -592,16 +696,24 @@ def main(argv: Optional[list[str]] = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--database-url", help="Local warehouse DSN (default: OPEN_NAVIGATOR_DATABASE_URL)")
     p.add_argument("--story-passages", action="store_true", help="Only videos behind topic and data-center story quotes")
+    p.add_argument(
+        "--openpublica",
+        action="store_true",
+        help="Also scan Open Publica transcripts as openpublica:<meeting_id> (#3064)",
+    )
     p.add_argument("--video-id", action="append", default=[], help="Only this video (repeatable)")
     p.add_argument("--limit", type=int, help="Stop after N transcripts")
     p.add_argument("--dry-run", action="store_true", help="Scan and count; write nothing")
     args = p.parse_args(argv)
+    # #3064: story-map / home quotes are mostly Open Publica; scanning those meetings is part of --story-passages.
+    include_op = args.openpublica or args.story_passages
     stats = run(
         url=database_url(args.database_url),
         story_passages=args.story_passages,
         video_ids=args.video_id,
         limit=args.limit,
         dry_run=args.dry_run,
+        include_openpublica=include_op,
     )
     logger.success(
         "{:,} transcripts, {:,} with an introduction, {:,} introductions ({:,} flagged student/minor); by pattern {}",

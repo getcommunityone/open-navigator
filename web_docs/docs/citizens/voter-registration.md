@@ -151,7 +151,7 @@ Request your mail-in ballot as soon as available and return it early to ensure i
 
 **Where to Find Information:**
 
-**On Open Navigator:**
+**On CommunityOne Navigator:**
 1. Visit [Elected Officials](pathname:///) to see current office holders
 2. Check [Policy Decisions](pathname:///) to see voting records
 3. Review [Budget Analysis](pathname:///) to see spending priorities
@@ -273,7 +273,7 @@ Request your mail-in ballot as soon as available and return it early to ensure i
 **Find Information:**
 - Attend candidate forums
 - Watch city council meetings
-- Review voting records on Open Navigator
+- Review voting records on CommunityOne Navigator
 - Read local newspaper coverage
 - Contact candidates directly
 
@@ -411,7 +411,7 @@ If there's a question about your eligibility, you can vote by provisional ballot
 **Follow Local Government:**
 1. Attend city council or county board meetings
 2. Watch meetings online or on local TV
-3. Read meeting agendas and minutes on Open Navigator
+3. Read meeting agendas and minutes on CommunityOne Navigator
 4. Sign up for government email updates
 5. Follow officials on social media
 
@@ -432,7 +432,7 @@ If there's a question about your eligibility, you can vote by provisional ballot
 - Join advocacy groups
 
 **Find Your Representatives:**
-1. Use Open Navigator's [Elected Officials](pathname:///) finder
+1. Use CommunityOne Navigator's [Elected Officials](pathname:///) finder
 2. Enter your address
 3. See all your representatives (local, state, federal)
 4. Find their contact information

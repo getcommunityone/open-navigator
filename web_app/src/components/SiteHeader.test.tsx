@@ -5,7 +5,7 @@
  *  - The circular C1 badge is part of the brand on BOTH desktop and mobile
  *    (no .sh-brand-icon hide rule in the injected CSS; badge div has no
  *    sh-brand-icon class that would cause it to disappear at ≥640 px).
- *  - Wordmark reads "Open Navigator" / "by CommunityOne".
+ *  - Wordmark reads "CommunityOne" / "Navigator", never "Open Navigator" (owner, #4244).
  *  - No hamburger (Bars3-style three-line) button is rendered in SiteHeader
  *    at any breakpoint — the account dropdown button is the mobile nav entry
  *    point, not a separate hamburger.
@@ -13,6 +13,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
 /* ------------------------------------------------------------------ mocks */
@@ -55,9 +56,11 @@ vi.mock('./HeaderPlaceScope', () => ({
 
 const render = (path = '/') =>
   renderToStaticMarkup(
-    <MemoryRouter initialEntries={[path]}>
-      <SiteHeaderLazy />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <SiteHeaderLazy />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 // Lazy import AFTER mocks are hoisted.
@@ -82,19 +85,20 @@ describe('SiteHeader brand logo (#3287)', () => {
     expect(html).toContain('>C1<')
   })
 
-  it('wordmark shows "Open Navigator" and "by CommunityOne"', async () => {
+  it('wordmark reads "CommunityOne" over "Navigator", never "Open Navigator" (#4244)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toContain('Open Navigator')
-    expect(html).toContain('by CommunityOne')
+    expect(html).toMatch(/>CommunityOne<\/div><div class="sh-brand-sub"[^>]*>Navigator</)
+    expect(html).not.toContain('Open Navigator')
+    expect(html).not.toContain('by CommunityOne')
   })
 
-  it('home link aria-label is "Open Navigator home"', async () => {
+  it('home link aria-label starts with the visible C1 mark (#4392, WCAG 2.5.3)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toContain('aria-label="Open Navigator home"')
+    expect(html).toContain('aria-label="C1, CommunityOne Navigator home"')
   })
 
   it('no three-line hamburger button (Bars3Icon) exists in SiteHeader', async () => {
@@ -105,5 +109,24 @@ describe('SiteHeader brand logo (#3287)', () => {
     // account dropdown (UserRound icon), not a separate hamburger toggle.
     expect(html).not.toContain('aria-label="Toggle menu"')
     expect(html).not.toContain('Toggle menu')
+  })
+})
+
+describe('the phone bar (#4138)', () => {
+  it('has Home, Your Town, Data Stories and Search, carries the place, and marks the open one', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/search?state=AL&city=Tuscaloosa')
+    const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
+    const q = '?state=AL&amp;city=Tuscaloosa'
+    expect(links).toEqual([
+      ['Home', `/${q}`],
+      ['Your Town', `/your-town${q}`],
+      ['Data Stories', `/stories${q}`],
+      ['Search', `/search${q}`],
+    ])
+    expect(bar.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(html).not.toContain('Open search filters')
   })
 })

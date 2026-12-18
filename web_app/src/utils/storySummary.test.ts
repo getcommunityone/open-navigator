@@ -31,7 +31,11 @@ describe('summaryStats (#1380)', () => {
   it('adds the recorded votes as the second figure, else the speakers', () => {
     const totals = { speakers_for: 2, speakers_against: 6, speakers_question: 0, speakers_neutral: 0, decisions_with_tally: 1, meetings_reviewed: 8 }
     const withVotes = { available: true, totals: { ...totals, votes_for: 8, votes_against: 1 } } as never
-    expect(summaryStats(stats, withVotes, scope).map((x) => x.value)).toEqual(['71', '8–1'])
+    const voted = summaryStats(stats, withVotes, scope)
+    expect(voted.map((x) => x.value)).toEqual(['71', '8 for, 1 against'])
+    expect(voted[1]!.label).toBe('votes cast by officials')
+    // #4566: a vote reads in words, never as a dash range such as 8–1.
+    expect(voted.some((x) => /\d–\d/.test(x.value))).toBe(false)
     const noVotes = { available: true, totals: { ...totals, votes_for: null, votes_against: null } } as never
     expect(summaryStats(stats, noVotes, scope).map((x) => x.value)).toEqual(['71', '8'])
   })

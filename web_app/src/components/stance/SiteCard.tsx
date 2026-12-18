@@ -3,6 +3,7 @@ import { topicPlaceCard } from './mapLayer'
 import { OSM_COPYRIGHT_URL, OSM_GEOCODING_CREDIT, SITE_STYLE, type MapSite } from './siteMarkers'
 import { APPROXIMATE_LINE, addressCreditLine, capacityLines, countyLine, isApproximate, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
 import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
+import { helpSiteAddress } from '../../lib/helpSitePopup'
 // #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
 import './QuoteCard.css'
 
@@ -38,7 +39,7 @@ function FromAbove({ site, initiallyOpen = false }: { site: MapSite; initiallyOp
 /** #2675: one shelter's row: what the source holds (name, place, phone, website), its credit, and directions. */
 function ShelterRow({ s }: { s: MapSite }) {
   const job = s.status === 'job_center'
-  const place = [s.address, s.city].filter(Boolean).join(', ')
+  const place = helpSiteAddress(s)
   const dir = googleDirectionsUrl(s.latitude, s.longitude)
   const tel = s.phone ? s.phone.replace(/[^0-9+]/g, '') : ''
   return (

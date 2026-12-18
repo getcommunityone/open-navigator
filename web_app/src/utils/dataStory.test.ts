@@ -251,7 +251,7 @@ describe('who spoke up', () => {
   it('comes right after the overview, Coming up (#1302) and What happened (#1314), and reads the positions data', () => {
     expect(DATA_CENTER_STORY.indexOf(voices)).toBe(4)
     expect(voices.chart).toBe('positions')
-    expect(voices.eyebrow).toBe('Who spoke up')
+    expect(voices.eyebrow).toBe('Public comments')
     expect(STORY_CHARTS).toContain('positions')
   })
   it('states the five figures the response gives, in plain labels', () => {
@@ -432,26 +432,31 @@ describe('overview headline at a place (#1115)', () => {
   })
   // Recorded votes that went against (#1289), so a lean against agrees with them.
   const votedAgainst = { votes_for: 2, votes_against: 9 }
-  it('says the place pushed back when two thirds or more spoke against', () => {
+  it('says how many speakers spoke against when two thirds or more did (#4566: no verdict for the place)', () => {
     const t = screenText(overview, withSpeakers(1, 11, 0, 0, votedAgainst), ready, al)
-    expect(t.headline).toBe('Alabama pushed back: 11 of 12 speakers spoke against data centers.')
+    expect(t.headline).toBe('In Alabama, 11 of 12 speakers spoke against data centers.')
     expect(t.context).toBe('A data center came up in 3 meetings.')
   })
   it('a lean opposite the recorded votes is stated as divided, with both (#1289)', () => {
     expect(screenText(overview, withSpeakers(1, 11), ready, al).headline).toBe(
-      'Alabama was divided: 11 of 12 speakers spoke against data centers, while the votes cast were 9 for and 3 against.',
+      'In Alabama, 11 of 12 speakers spoke against data centers, while officials\' votes cast were 9 for and 3 against.',
     )
   })
-  it('says the place welcomed them when two thirds or more spoke for', () => {
+  it('says how many speakers spoke for when two thirds or more did', () => {
     expect(screenText(overview, withSpeakers(8, 2, 2), ready, tus).headline).toBe(
-      'Tuscaloosa, Alabama welcomed data centers: 8 of 12 speakers spoke for them.',
+      'In Tuscaloosa, Alabama, 8 of 12 speakers spoke for data centers.',
     )
   })
-  it('says the place was split otherwise (the full fixture: 6 for, 14 against of 26)', () => {
-    expect(screenText(overview, full, ready, al).headline).toBe('Alabama was split: 6 spoke for and 14 against data centers.')
+  it('gives both sides otherwise (the full fixture: 6 for, 14 against of 26)', () => {
+    expect(screenText(overview, full, ready, al).headline).toBe('In Alabama, 6 speakers spoke for and 14 against data centers.')
   })
-  it('says the place was split when no conclusion is backed (3 for, 5 against, 4 asked)', () => {
-    expect(screenText(overview, withSpeakers(3, 5, 4), ready, al).headline).toBe('Alabama was split: 3 spoke for and 5 against data centers.')
+  it('gives both sides when no conclusion is backed (3 for, 5 against, 4 asked)', () => {
+    expect(screenText(overview, withSpeakers(3, 5, 4), ready, al).headline).toBe('In Alabama, 3 speakers spoke for and 5 against data centers.')
+  })
+  it('never gives a verdict for the whole place (#4493, #4566)', () => {
+    for (const d of [withSpeakers(1, 11, 0, 0, votedAgainst), withSpeakers(1, 11), withSpeakers(8, 2, 2), full, withSpeakers(3, 5, 4)]) {
+      expect(screenText(overview, d, ready, al).headline).not.toMatch(/pushed back|welcomed|was divided|was split/)
+    }
   })
   // #1222 (owner 2026-11-26: "should not have same title twice"): the header states the caption; the Overview never
   // repeats it, and with a conclusion caption it leads with its own count of the record (never a stronger speaker claim).
@@ -465,7 +470,7 @@ describe('overview headline at a place (#1115)', () => {
     const same = screenText(overview, withSpeakers(1, 11), ready, al, null, { kind: 'volume', text: 'A data center came up in 3 meetings in Alabama' })
     expect(same.headline).not.toBe('A data center came up in 3 meetings in Alabama.')
     const question = screenText(overview, withSpeakers(1, 11, 0, 0, votedAgainst), ready, al, null, { kind: 'question', text: 'Should Alabama pause data centers?' })
-    expect(question.headline).toBe('Alabama pushed back: 11 of 12 speakers spoke against data centers.')
+    expect(question.headline).toBe('In Alabama, 11 of 12 speakers spoke against data centers.')
   })
   it('distinctHeadline skips a candidate equal to the title, ignoring case and punctuation', () => {
     expect(distinctHeadline('Texas hates data centers.', 'texas hates data centers', 'B.')).toBe('B.')

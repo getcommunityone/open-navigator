@@ -1,7 +1,7 @@
 ---
 displayed_sidebar: citationsSidebar
 title: HuggingFace Datasets
-description: Public meeting-summarization and civic datasets on HuggingFace that seed Open Navigator's meeting and transcript pipelines.
+description: Public meeting-summarization and civic datasets on HuggingFace that seed CommunityOne Navigator's meeting and transcript pipelines.
 tags: [data-source, meetings, transcripts, huggingface]
 ---
 
@@ -33,7 +33,7 @@ summarization. The others below either overlap with sources we already ingest
 (LocalView, Council Data Project) or are not available as bulk downloads
 (CivicBand). This page covers what each one offers and which we actually load.
 
-| Dataset | Available here | Role in Open Navigator |
+| Dataset | Available here | Role in CommunityOne Navigator |
 |---------|----------------|------------------------|
 | MeetingBank | Yes (HuggingFace) | Primary — transcripts + reference summaries |
 | LocalView | Via Harvard Dataverse | Covered on [URL Datasets](./url-datasets.md) |

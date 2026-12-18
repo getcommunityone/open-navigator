@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../lib/api'
@@ -52,6 +53,37 @@ describe('PlacePhotoHeader', () => {
     expect(h).not.toContain('<img')
     expect(h).not.toContain('Wikimedia')
     expect(h).toContain('<h1>Tuscaloosa</h1>')
+  })
+})
+
+describe('the banner (#4326)', () => {
+  const css = readFileSync(new URL('./PlacePhotoHeader.css', import.meta.url), 'utf8')
+
+  it('keeps the photo height while the photo is looked up, and draws nothing in its place', () => {
+    const h = renderToStaticMarkup(<PlacePhotoHeader placeName="Testville" photo={undefined} />)
+    expect(h).toContain('class="place-banner"')
+    expect(h).not.toContain('<img')
+    expect(h).not.toContain('Wikimedia')
+  })
+
+  it('has no spotlight that follows the pointer (#4393)', () => {
+    expect(css).not.toContain('var(--mx')
+    expect(renderToStaticMarkup(<PlacePhotoHeader placeName="Testville" photo={undefined} />)).not.toContain('--mx')
+  })
+
+  it('lets clicks through the scrim and stops all three animations for reduced motion', () => {
+    expect(css).toMatch(/\.place-banner__scrim \{[^}]*pointer-events: none/)
+    const still = css.slice(css.indexOf('(prefers-reduced-motion: reduce)'))
+    for (const part of ['__scrim', '__text', '__eyebrow::before']) expect(still).toContain(`.place-banner${part}`)
+    expect(still).toContain('animation: none')
+  })
+
+  it('answers the pointer the way a story card does (#4384)', () => {
+    const card = readFileSync(new URL('./place/StoryCard.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.place-banner:hover \.place-banner__photo \{ transform: scale\(1\.03\)/)
+    expect(card).toMatch(/\.story-card:hover \.story-card__picture \{ transform: scale\(1\.03\)/)
+    expect(css).toMatch(/\.place-banner:hover \.place-banner__scrim \{ opacity: 0\.45/)
+    expect(card).toMatch(/\.story-card:hover \.story-card__scrim \{ opacity: 0\.45/)
   })
 })
 

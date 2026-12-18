@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.event_meeting_document`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.event_meeting_document`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -110,7 +110,7 @@ schema:
     name: doc_date
     logicalType: date
     physicalType: date
-    description: Meeting date the document is for (real DATE).
+    description: Meeting date the document is for (real DATE). Null when unknown, or when the source's date is more than a year ahead or is on minutes dated after today (#4041).
   - id: body_name
     name: body_name
     logicalType: string
@@ -140,7 +140,7 @@ schema:
     name: source
     logicalType: string
     physicalType: text
-    description: 'Scrape source — ''suiteone'' (SuiteOne portal listing), ''scraped_meetings'' (nationwide homepage crawl), or ''legistar'' / ''granicus'' (meeting platforms, #536).'
+    description: 'Scrape source — ''suiteone'' (SuiteOne portal listing), ''scraped_meetings'' (nationwide homepage crawl), or the meeting platform''s name (''legistar'', ''granicus'', ..., #536, the same list as stg_platform_meetings).'
     required: true
     quality:
     - type: library
@@ -153,7 +153,17 @@ schema:
         - granicus
         - civicclerk
         - civicplus_agenda_center
+        - escribe
         - swagit
+        - civicweb
+        - iqm2
+        - primegov
+        - novusagenda
+        - municode_meetings
+        - cablecast
+        - vimeo
+        - powerdms
+        - own_website
       mustBe: 0
       dimension: conformity
       severity: error

@@ -48,11 +48,19 @@ from {{ ref('interestingness_weights') }}
 
 
 {% macro civic_outcome_polarity(expr) -%}
+{#- #4522: a refused or negated approval is checked before approval, so "Disapproved", "Not accepted" and "Failed to
+    pass" are -1, not +1. An outcome that names both an approval and a refusal ("Amendment failed; original motion
+    approved", "Approved in part, denied in part") or an approval word with no vote ("no formal vote taken on budget
+    adoption") is 0: it isn't one sign. A recommendation is never a decision. Refusal words start a word, so
+    "acceptable" or "equitable" no longer read as "table". Same words as api/routes/money_flow.py outcome_is_approved. -#}
 case
     when {{ expr }} is null then 0
+    when lower({{ expr }}) ~ 'recommend' then 0
+    when lower({{ expr }}) ~ '(disapprov|unapprov|\mnot\s+(be\s+|been\s+)?(approv|adopt|pass|accept|authoriz|award|ratif)|n''t\s+(be\s+)?(approv|adopt|pass|accept)|\mfail(ed|s)?\s+to\s+(be\s+)?(pass|adopt|approv|carry))' then -1
     when lower({{ expr }}) ~ '(approv|adopt|pass|authoriz|award|grant|ratif|confirm|accept)'
-        and lower({{ expr }}) !~ 'recommend' then 1
-    when lower({{ expr }}) ~ '(den(y|ied)|reject|fail|defeat|table|defer|continu|withdraw|postpon)' then -1
+        and lower({{ expr }}) ~ '(\mden(y|ied)|\mreject|\mfail|\mdefeat|\mtabl|\mdefer|\mwithdr[ae]w|\mpostpon|\mno\s+(formal\s+)?(action|vote))' then 0
+    when lower({{ expr }}) ~ '(approv|adopt|pass|authoriz|award|grant|ratif|confirm|accept)' then 1
+    when lower({{ expr }}) ~ '(\mden(y|ied)|\mreject|\mfail|\mdefeat|\mtabl|\mdefer|\mcontinu|\mwithdr[ae]w|\mpostpon|\mveto)' then -1
     else 0
 end
 {%- endmacro %}

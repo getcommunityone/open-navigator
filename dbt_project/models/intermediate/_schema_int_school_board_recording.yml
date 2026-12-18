@@ -7,7 +7,8 @@ models:
       (AGENTS.md, minors and students). One row per video_id that is a school board recording (YouTube id, or
       'openpublica:' || meeting_id). A recording matches by the government's name, by its title (school board wording or
       a district acronym), or, for a bare "Board Meeting" title, by sharing a channel with 2 or more recordings caught
-      by name or title. Internal, never published to public.
+      by name or title. Last, a recording the unit readings held back as a school board from its captions (#3323).
+      Internal, never published to public.
     columns:
       - name: video_id
         description: "The recording (grain, primary key)."
@@ -19,9 +20,9 @@ models:
       - name: channel_id
         description: "YouTube channel, null for Open Publica."
       - name: matched_by
-        description: "Which rule caught it: name, title or channel."
+        description: "Which rule caught it: name, title, channel or reading (#3323)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['name', 'title', 'channel']
+                values: ['name', 'title', 'channel', 'reading']

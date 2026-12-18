@@ -31,7 +31,14 @@
         person_government row of the meeting's own government;
       * anyone else (and an official the roster can't confirm): "First L." when a first and a last name were heard,
         else null. A title and surname ("Mayor Marks") gives null.
-    speaker_group is the role Pass 2 gave the speaker: public, official, staff or unknown. No trait is inferred.
+    speaker_group is the role Pass 2 gave the speaker: public, official, staff or unknown, except that a speaker who gives
+    a home address, with no title and not on the roster, is public (#4085). speaker_gave_address says they gave one in the
+    same stretch at the microphone; false means none was caught, not that they live elsewhere. The address itself is never
+    kept (int_meeting_turn_gave_address). No trait is inferred.
+
+    speaker_meeting_label (#3396): the meeting-wide label of the side's turn (S1, S2 ...), from the text-cue speaker map
+    (names heard and roles, never voice); null without a map or when the side's speaker isn't the turn's. Speaker counts
+    downstream use it when present, so one person who spoke in two 30-minute slices counts once.
 
     PK : meeting_reading_side_id = md5(video_id|proposition_slug|turn_id|speaker_label). When Pass 2 lists two sides for one
          key (two quotes in one long OpenPublica turn, #3418), the first one listed is kept.
@@ -64,11 +71,18 @@ side as (
         s.value ->> 'turn_id'            as turn_id,
         s.value ->> 'speaker_label'      as speaker_label,
         -- a role Pass 2 returns outside the allowed set (e.g. 'speaker') is unknown, never official (#3391)
-        case when s.value ->> 'role' in ('public', 'official', 'staff') then s.value ->> 'role' else 'unknown' end as role,
+        coalesce(
+            ga.role,
+            case when s.value ->> 'role' in ('public', 'official', 'staff') then s.value ->> 'role' else 'unknown' end
+        )                                as role,
+        (ga.turn_id is not null)         as gave_address,
         nullif(s.value ->> 't0_sec', '')::integer as t0_sec,
         s.n                              as side_n
     from latest as l
     cross join lateral jsonb_array_elements(l.sides_kept) with ordinality as s(value, n)
+    left join {{ ref('int_meeting_turn_gave_address') }} as ga
+        on ga.video_id = l.video_id and ga.turn_id = s.value ->> 'turn_id'
+       and ga.speaker_label = s.value ->> 'speaker_label'
 ),
 
 kept as (
@@ -76,7 +90,7 @@ kept as (
     -- for the same question: the first one listed is kept.
     select distinct on (s.video_id, s.proposition_slug, s.turn_id, s.speaker_label)
            s.video_id, s.prompt_version, s.transcript_id, s.loaded_at, s.proposition_slug, s.side, s.quote,
-           s.reason_words, s.turn_id, s.speaker_label, s.role, s.t0_sec
+           s.reason_words, s.turn_id, s.speaker_label, s.role, s.gave_address, s.t0_sec
     from side as s
     where s.side in ('for', 'against', 'asked_question')
       and not (s.value ? 'flagged')
@@ -132,6 +146,8 @@ named as (
         k.*,
         t.start_seconds,
         nullif(trim(t.speaker_name), '')                                      as heard_name,
+        -- #3396: the turn's meeting-wide label, only when the side names the same slice speaker as the turn
+        case when t.speaker_label = k.speaker_label then t.speaker_meeting_label end as speaker_meeting_label,
         m.jurisdiction_id, m.state_code, m.state, m.video_url, m.body_heard, m.place_heard
     from kept as k
     join {{ ref('meeting_reading') }} as m on m.video_id = k.video_id and m.prompt_version = k.prompt_version
@@ -235,7 +251,9 @@ select
     s.turn_id::text                                                        as turn_id,
     coalesce(s.start_seconds, s.t0_sec)::integer                           as start_seconds,
     s.speaker_label::text                                                  as speaker_label,
+    s.speaker_meeting_label::text                                          as speaker_meeting_label,
     coalesce(nullif(s.role, ''), 'unknown')::text                          as speaker_group,
+    s.gave_address::boolean                                                as speaker_gave_address,
     coalesce(s.roster_name, s.first_last)::text                            as speaker_display,
     (s.roster_name is not null)::boolean                                   as speaker_roster_confirmed,
     s.jurisdiction_id::text                                                as jurisdiction_id,
@@ -258,6 +276,8 @@ select
         when f.reason_words is not null and f.quote_served is not null and strpos(f.quote_served, f.reason_words) > 0
         then f.reason_words
     end)::text                                                             as reason_words_served,
-    f.quote_name_filter, f.turn_id, f.start_seconds, f.speaker_label, f.speaker_group, f.speaker_display,
+    f.quote_name_filter, f.turn_id, f.start_seconds, f.speaker_label, f.speaker_meeting_label, f.speaker_group,
+    f.speaker_gave_address,
+    f.speaker_display,
     f.speaker_roster_confirmed, f.jurisdiction_id, f.state_code, f.state, f.video_url, f.loaded_at
 from final as f

@@ -6,26 +6,32 @@ sidebar_label: Data Deletion Request
 # Data Deletion Request
 
 :::info[Your Right to Delete Your Data]
-You have the right to request deletion of your personal data from Open Navigator at any time. This page explains how to submit a deletion request.
+You have the right to request deletion of your personal data from CommunityOne Navigator at any time. This page explains how to submit a deletion request.
 :::
 
 ## Quick Deletion Options
 
 ### Option 1: Delete Your Account (Self-Service)
 
-If you have an Open Navigator account, you can delete it yourself:
+If you have a CommunityOne Navigator account, you can delete it yourself:
 
 1. **Log in** to your account at [www.communityone.com](https://www.communityone.com)
-2. Navigate to **Settings** → **Account**
-3. Click **"Delete Account"** button
-4. Confirm deletion
+2. Open **Settings** → **My account** → **Profile**
+3. Choose **Delete account**
+4. Choose **Yes, delete my account**
 
 **What gets deleted:**
 - Yes Your email address and profile information
-- Yes OAuth authentication tokens
-- Yes Saved searches and preferences
-- Yes Comments and contributions
-- Yes All personal account data
+- Yes Places, topics, organizations and people you follow, and your saved places
+- Yes Email settings, alerts, and the record of emails and texts we sent you
+- Yes Your mobile number, if you gave us one for text alerts
+- Yes Requests and claims you made about a quote, an official's page or a community page, except as below
+- Yes Your email address on any message you sent through our contact form
+
+**What stays:** if you asked us to hide your name or remove a quote, it stays hidden or removed. We keep only which quote
+it was, with nothing that says who asked. If we hadn't reviewed your request yet, we still review it.
+
+An obituary you sent us, or a request to remove one, isn't part of your account. Email us about those.
 
 **Processing time:** Immediate (within seconds)
 
@@ -33,7 +39,7 @@ If you have an Open Navigator account, you can delete it yourself:
 
 If you cannot access your account or prefer email:
 
-**Email:** johnbowyer@communityone.com
+**Email:** support@communityone.com
 **Subject:** Data Deletion Request
 **Include:**
 - Your name
@@ -65,10 +71,11 @@ When you request account deletion, we permanently delete:
 | Data Type | What Happens |
 |-----------|-------------|
 | **Email address** | Permanently deleted |
-| **OAuth tokens** | Revoked and deleted |
-| **Saved searches** | Permanently deleted |
-| **User preferences** | Permanently deleted |
-| **Comments/contributions** | Deleted or anonymized |
+| **Sign-in with Google, Facebook, GitHub or Hugging Face** | We don't keep their tokens. To disconnect our app as well, use that company's settings, linked below |
+| **Places, topics and people you follow** | Permanently deleted |
+| **Email and text settings, and your mobile number** | Permanently deleted |
+| **Requests about a quote or page** | Deleted, except that a request to hide your name or remove a quote stays in force without your details |
+| **Contact form messages** | Your email address is removed. Your name, the subject and the message stay, because the message is also a public GitHub issue; email us to have them removed |
 | **Profile information** | Permanently deleted |
 
 ## What Data is NOT Deleted
@@ -99,25 +106,25 @@ Facebook will forward your deletion request to us automatically via our [Data De
 
 If you logged in with Google:
 
-1. Delete your Open Navigator account (see Option 1 above), **OR**
+1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [Google Account Permissions](https://myaccount.google.com/permissions)
-3. Email us to request data deletion: johnbowyer@communityone.com
+3. Email us to request data deletion: support@communityone.com
 
 ### GitHub Login Users
 
 If you logged in with GitHub:
 
-1. Delete your Open Navigator account (see Option 1 above), **OR**
+1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [GitHub Settings → Applications](https://github.com/settings/applications)
-3. Email us to request data deletion: johnbowyer@communityone.com
+3. Email us to request data deletion: support@communityone.com
 
 ### HuggingFace Login Users
 
 If you logged in with HuggingFace:
 
-1. Delete your Open Navigator account (see Option 1 above), **OR**
+1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [HuggingFace Settings → Connected Apps](https://huggingface.co/settings/connected-applications)
-3. Email us to request data deletion: johnbowyer@communityone.com
+3. Email us to request data deletion: support@communityone.com
 
 ## Verification & Confirmation
 
@@ -154,7 +161,7 @@ Under the California Consumer Privacy Act, you have the right to:
 - Opt-out of sale of personal information (we do NOT sell data)
 
 **To exercise CCPA rights:**
-- Email: johnbowyer@communityone.com
+- Email: support@communityone.com
 - Subject: "CCPA Data Deletion Request"
 
 ### European Residents (GDPR)
@@ -166,7 +173,7 @@ Under the General Data Protection Regulation, you have the right to:
 - Object to processing
 
 **To exercise GDPR rights:**
-- Email: johnbowyer@communityone.com
+- Email: support@communityone.com
 - Subject: "GDPR Data Deletion Request"
 
 **Supervisory Authority:** You may lodge a complaint with your local data protection authority.
@@ -177,8 +184,7 @@ After account deletion:
 
 | Timeframe | What Happens |
 |-----------|-------------|
-| **Immediate** | Account disabled, login no longer works |
-| **24 hours** | Personal data removed from active systems |
+| **Immediate** | Account and the data tied to it deleted, and you are signed out. Signing in again starts a new, empty account |
 | **30 days** | Backups purged, data permanently deleted |
 | **90 days** | Logs and audit trails expired |
 
@@ -188,7 +194,7 @@ After account deletion:
 
 If you have trouble requesting deletion or have questions:
 
-**Email:** johnbowyer@communityone.com
+**Email:** support@communityone.com
 **Subject:** Data Deletion Assistance
 **GitHub Issues:** [Report a problem](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 

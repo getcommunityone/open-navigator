@@ -6,15 +6,15 @@ sidebar_label: Privacy Policy
 # Privacy Policy
 
 **Effective Date:** April 28, 2026
-**Last Updated:** November 22, 2026
+**Last Updated:** December 17, 2026
 
 :::info[Your Privacy Matters]
-Open Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
+CommunityOne Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
 :::
 
 ## 1. Introduction
 
-This Privacy Policy describes how CommunityOne ("we," "us," or "our") collects, uses, and discloses information through Open Navigator ("the Service"). By using the Service, you agree to the practices described in this Privacy Policy.
+This Privacy Policy describes how CommunityOne ("we," "us," or "our") collects, uses, and discloses information through CommunityOne Navigator ("the Service"). By using the Service, you agree to the practices described in this Privacy Policy.
 
 ## 2. Information We Collect
 
@@ -40,6 +40,18 @@ When you use certain features of the Service, we may collect:
 - Email address (if you create an account)
 - Username or display name
 - OAuth tokens from third-party authentication (HuggingFace, Google, GitHub)
+
+**Mobile number (only if you turn on text alerts):**
+- Your US mobile number, when you agreed to get texts, and which wording you agreed to
+- The days we texted you, which alert it was and whether it went out (this record doesn't hold your number)
+
+**Your ZIP code or location (only when you look something up with it):**
+- We never ask for your street address to look something up
+- We use your ZIP code or location to find your city, town or county, or what is near you. We don't save it to your account, our
+  database or our logs
+- If you press "Use my location" on "Who governs where I live?" or "What's near my home?", we send that point to the U.S.
+  Census Bureau to find which town and county it is in. The town picker and the map search use OpenStreetMap. Neither gets
+  your name or account from us
 
 **User-Generated Content:**
 - Comments or feedback you submit
@@ -93,7 +105,18 @@ We may use your email address to:
 
 **You can opt out of non-essential communications at any time.**
 
-### 3.4 Legal and Safety
+### 3.4 To Send Text Alerts You Ask For
+
+[Text alerts](https://www.communityone.com/text-alerts) are optional and off until you turn them on. If you do, we use
+your mobile number only to:
+- Text you a code to confirm the number is yours
+- Text you about public meetings and hearings on the topics and places you follow
+- Answer your replies, such as STOP or HELP, and make sure one number isn't used by two accounts
+
+You may receive up to 1 alert a day, plus a code each time you ask for one. Message and data rates may apply. Reply STOP
+to any text to stop, or HELP for help. We don't use your number for marketing or fundraising.
+
+### 3.5 Legal and Safety
 
 We may use information to:
 - Comply with legal obligations
@@ -190,6 +213,10 @@ We share information with trusted service providers who help us operate the Serv
 - May only use data to provide services to us
 - Must comply with applicable privacy laws
 
+**Text alerts:**
+- Texts are sent by Twilio, which receives your number and the text so it can deliver them through the phone companies.
+  Twilio keeps its own delivery records under its own privacy policy.
+
 ### 6.2 Legal Requirements
 
 We may disclose information when required by law:
@@ -209,6 +236,12 @@ If we are acquired, merge with another organization, or sell assets:
 ### 6.4 With Your Consent
 
 We may share information in other circumstances with your explicit consent.
+
+### 6.5 Mobile Numbers and Text Message Consent
+
+**We don't sell mobile numbers or text message consent, and we don't share them with third parties or affiliates for
+marketing or promotional purposes.** This holds even where sections 6.2 to 6.4 apply. The only companies that receive
+your number in the normal course of our work are those that deliver our texts to you and host our service.
 
 ## 7. Data Security
 
@@ -282,8 +315,8 @@ We store that metadata in our systems together with canonical YouTube URLs so we
 
 ### 9.3 Deletion and retention (YouTube-related data)
 
-- **User account data** (email, preferences, saved items): delete via account settings or email **johnbowyer@communityone.com**. See [Data Deletion Request](./data-deletion.md). We process email deletion requests as soon as practicable and within **30 days**.
-- **Public YouTube metadata** we indexed (video/channel IDs, titles, descriptions, URLs): this is public record–style content from YouTube, not your private account data. We refresh or remove stale entries in the ordinary course of operating the catalog. If you believe a listing should be removed from CommunityOne, email **johnbowyer@communityone.com** with the video or page URL.
+- **User account data** (email, preferences, saved items): delete via account settings or email **support@communityone.com**. See [Data Deletion Request](./data-deletion.md). We process email deletion requests as soon as practicable and within **30 days**.
+- **Public YouTube metadata** we indexed (video/channel IDs, titles, descriptions, URLs): this is public record–style content from YouTube, not your private account data. We refresh or remove stale entries in the ordinary course of operating the catalog. If you believe a listing should be removed from CommunityOne, email **support@communityone.com** with the video or page URL.
 - **OAuth / Authorized Data:** We do **not** request YouTube OAuth access today. If that changes, this policy will be updated, users will be able to revoke access at [Google security permissions](https://security.google.com/settings/security/permissions), and we will delete Authorized Data tied to that consent within the timeframes required by YouTube’s developer policies (as soon as possible, and within 7 days after revocation through our product or within 30 days after revocation via Google’s settings).
 
 ## 10. Your Privacy Rights
@@ -295,7 +328,7 @@ You have the right to:
 - Request correction of inaccurate information
 - Download a copy of your data (data portability)
 
-**How to exercise:** Email johnbowyer@communityone.com with your request.
+**How to exercise:** Email support@communityone.com with your request.
 
 ### 10.2 Deletion
 
@@ -305,8 +338,8 @@ You have the right to request deletion of:
 - Saved searches and notes
 
 **How to exercise:**
-1. Delete your account through account settings (self-service), or
-2. Email us at johnbowyer@communityone.com
+1. Delete your account yourself in Settings → My account → Profile, or
+2. Email us at support@communityone.com
 3. See detailed instructions at [Data Deletion Request](./data-deletion.md)
 
 **Processing time:** Self-service deletion is immediate. Email requests processed within 30 days.
@@ -317,6 +350,9 @@ You have the right to request deletion of:
 
 You can opt out of:
 - **Email communications:** Unsubscribe link in all emails
+- **Text alerts:** Reply STOP to any text, or turn texts off in Settings → Following. Either way we delete your number
+  and your agreement to get texts from our database at once. We keep the record of which days we texted you, without your
+  number, until your account is deleted.
 - **Cookies:** Browser settings (may affect functionality)
 - **Analytics:** if your browser sends Do Not Track or Global Privacy Control, Google Analytics is not loaded at all
 
@@ -329,7 +365,7 @@ If you are a California resident, you have additional rights:
 - **Right to Opt-Out:** Opt out of sale of personal information (we do NOT sell data)
 - **Right to Non-Discrimination:** Equal service regardless of privacy choices
 
-**To exercise CCPA rights:** Email johnbowyer@communityone.com with "CCPA Request" in subject line.
+**To exercise CCPA rights:** Email support@communityone.com with "CCPA Request" in subject line.
 
 ### 10.5 European Privacy Rights (GDPR)
 
@@ -348,7 +384,7 @@ If you are in the European Economic Area (EEA), you have rights under GDPR:
 - **Legitimate Interests:** Providing civic engagement tools
 - **Consent:** For optional features like account creation
 
-**To exercise GDPR rights:** Email johnbowyer@communityone.com with "GDPR Request" in subject line.
+**To exercise GDPR rights:** Email support@communityone.com with "GDPR Request" in subject line.
 
 **Data Protection Officer:** [DPO contact if applicable]
 
@@ -359,7 +395,7 @@ If you are in the European Economic Area (EEA), you have rights under GDPR:
 The Service is **not directed to children under 13 years of age**. We do not knowingly collect personal information from children under 13.
 
 If you believe we have collected information from a child under 13:
-- Email us immediately at johnbowyer@communityone.com
+- Email us immediately at support@communityone.com
 - We will promptly investigate and delete such information
 
 **Parents/Guardians:** If you become aware your child has provided us with information, please contact us.
@@ -436,7 +472,7 @@ We may update this Privacy Policy from time to time. Changes will be posted on t
 
 For questions about this Privacy Policy or privacy practices:
 
-**Email:** johnbowyer@communityone.com
+**Email:** support@communityone.com
 **GitHub Issues:** [Privacy-related issues](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 **Mail:** 5617 Lakeridge Court, Tuscaloosa, AL 35406
 
@@ -448,8 +484,8 @@ For questions about this Privacy Policy or privacy practices:
 ## 17. Effective Date & Version
 
 - **Effective Date:** April 28, 2026
-- **Last Updated:** November 22, 2026
-- **Version:** 1.1
+- **Last Updated:** December 17, 2026
+- **Version:** 1.2
 
 ---
 
@@ -460,6 +496,7 @@ For questions about this Privacy Policy or privacy practices:
 | **Public government data** | To provide civic engagement tools | Request removal (case-by-case) |
 | **Public YouTube metadata** (via YouTube API Services) | Find and link meeting videos | Ask us to remove a listing; see §9 |
 | **Email (optional)** | Account management, notifications | Delete account anytime |
+| **Mobile number (optional)** | Text alerts you ask for | Reply STOP or turn texts off; we delete the number |
 | **Usage data** | Improve the Service | Opt out of analytics |
 | **Cookies** | Authentication, preferences | Block through browser |
 
@@ -470,7 +507,7 @@ For questions about this Privacy Policy or privacy practices:
 - Yes Respect user rights
 - Yes Industry-standard security
 
-**Questions?** Contact us at johnbowyer@communityone.com
+**Questions?** Contact us at support@communityone.com
 
 **Need to delete your data?** See [Data Deletion Request](./data-deletion.md)
 

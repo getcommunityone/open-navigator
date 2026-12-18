@@ -1,5 +1,5 @@
 """
-OpenTelemetry bootstrap for the Open Navigator FastAPI service.
+OpenTelemetry bootstrap for the CommunityOne Navigator FastAPI service.
 
 Per the CLAUDE.md observability spec: instrument the app at startup via
 ``FastAPIInstrumentor``, wrap discrete operations (DB queries, external calls,
@@ -23,6 +23,12 @@ Exporter selection is driven by env:
 - Otherwise (the local/dev default) tracing stays active but no exporter is
   attached, so the terminal stays clean and request handling isn't slowed by
   blocking span export.
+
+Database driver instrumentation (asyncpg / psycopg2 / SQLAlchemy) is also opt-in:
+set ``OTEL_INSTRUMENT_DATABASES=1`` to enable it. The default is off so a freed
+OpenTelemetry context object in the SQLAlchemy hook cannot take down the API
+process (#4357; same crash class as #4176 in tests). FastAPI request spans still
+run either way.
 
 ``setup_telemetry`` is idempotent: calling it more than once is a no-op.
 """
@@ -120,6 +126,11 @@ def _resolve_otlp_endpoint() -> str | None:
     )
 
 
+def _truthy_env(name: str) -> bool:
+    """Return True when ``name`` is set to a common truthy string."""
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _console_export_enabled() -> bool:
     """Whether to print spans to the console (opt-in, off by default).
 
@@ -129,36 +140,48 @@ def _console_export_enabled() -> bool:
     now opt-in: set ``OTEL_CONSOLE_EXPORT=1`` to turn it on, and even then we
     batch it off the request path.
     """
-    return os.getenv("OTEL_CONSOLE_EXPORT", "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
+    return _truthy_env("OTEL_CONSOLE_EXPORT")
 
 
-# Request-span attributes that carry the URL's query string (old and new HTTP semantic conventions).
-_URL_ATTRIBUTES = ("http.url", "http.target", "url.full", "url.query")
+def _database_instrumentation_enabled() -> bool:
+    """Whether to wrap DB drivers for per-query spans (opt-in, off by default).
+
+    Backend Tests hit a segfault inside the OpenTelemetry context attach path when
+    SQLAlchemy instrumentation left a freed context object (#4176). The live API
+    uses the same instrumentors. Until the root cause is pinned and verified on
+    live logs (#4357), database driver instrumentation stays off unless
+    ``OTEL_INSTRUMENT_DATABASES=1`` is set. Call ``instrument_databases`` directly
+    in tests that need the instrumentors on.
+    """
+    return _truthy_env("OTEL_INSTRUMENT_DATABASES")
+
+
+# Request-span attributes that carry the URL's path or query string (old and new HTTP semantic conventions).
+_URL_ATTRIBUTES = ("http.url", "http.target", "url.full", "url.path", "url.query")
 
 
 def redact_request_span(span, scope) -> None:
-    """``server_request_hook`` for ``FastAPIInstrumentor``: blank credentials in the request span's URL (#3576).
+    """``server_request_hook`` for ``FastAPIInstrumentor``: blank credentials and a reader's location in the span's URL.
 
     The ASGI instrumentation records the full URL, query included, and only redacts a few cloud signature
-    parameters. An unsubscribe link carries ``?token=``, which must never reach a span (AGENTS.md "Our users' data").
+    parameters. An unsubscribe link carries ``?token=`` (#3576), the geocoder a typed address (#4258) and the ZIP lookup a
+    ZIP in its path (#2927); none may reach a span (AGENTS.md "Our users' data").
     """
     if span is None or not span.is_recording():
         return
+    path = str(scope.get("path") or "") if isinstance(scope, dict) else ""
     query = scope.get("query_string") if isinstance(scope, dict) else None
-    if not query:
+    if not query and "/lookup/zip/" not in path:
         return
-    from core_lib.redact import redact_secrets
+    from core_lib.redact import MASK, redact_locations, redact_secrets
 
     attributes = getattr(span, "attributes", None) or {}
+    geocoding = "/geocode/" in path
     for key in _URL_ATTRIBUTES:
         value = attributes.get(key)
         if isinstance(value, str):
-            cleaned = redact_secrets(value, known_values=[])
+            # ``url.query`` has no path to tell a typed address from a search, so the whole geocoder query goes.
+            cleaned = MASK if geocoding and key == "url.query" else redact_locations(redact_secrets(value, known_values=[]))
             if cleaned != value:
                 span.set_attribute(key, cleaned)
 
@@ -231,9 +254,19 @@ def setup_telemetry(app) -> None:
 
     FastAPIInstrumentor.instrument_app(app, server_request_hook=redact_request_span)
 
-    # One client span per database query, parented under the request span (#258).
-    traced = instrument_databases()
-    logger.info("OpenTelemetry: database queries traced via {}", ", ".join(traced) or "none")
+    # Per-query DB spans (#258) are opt-in: a freed OTel context in the SQLAlchemy
+    # hook can segfault the process (#4176 / #4357). Default off keeps the API up.
+    if _database_instrumentation_enabled():
+        traced = instrument_databases()
+        logger.info(
+            "OpenTelemetry: database queries traced via {}",
+            ", ".join(traced) or "none",
+        )
+    else:
+        logger.info(
+            "OpenTelemetry: database driver instrumentation off "
+            "(set OTEL_INSTRUMENT_DATABASES=1 to enable; #4357)"
+        )
 
     _INSTRUMENTED = True
     logger.success("✅ OpenTelemetry instrumentation enabled for {}", SERVICE_NAME)

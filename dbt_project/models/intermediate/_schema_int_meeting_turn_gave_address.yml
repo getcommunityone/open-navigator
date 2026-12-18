@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: int_meeting_turn_gave_address
+    description: >
+      Turns that belong to a speaker who gave a home address at the microphone (#4085), and the speaker's role after that
+      check. One row per (video_id, turn_id) in the transcript the latest passed read used. Only the fact is kept, never
+      the address. Internal, never published to public.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, turn_id]
+    columns:
+      - name: video_id
+        description: "Source recording."
+        data_tests: [not_null]
+      - name: turn_id
+        description: "Pass 2's turn number (T1, T2 ...) in that recording."
+        data_tests: [not_null]
+      - name: speaker_label
+        description: "The voice label the turn has. The check covers the speaker's stretch, not the whole label."
+      - name: address_kind
+        description: "home (said they live there) or stated (a name and then an address, or 'my address is')."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['home', 'stated']}
+      - name: role_read
+        description: "The role the read gave: official, staff, public, student or unknown."
+        data_tests: [not_null]
+      - name: role
+        description: "The role after the check: public, unless they gave a title or public job or are on the roster."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['official', 'staff', 'public', 'student', 'unknown']}
+
+unit_tests:
+  - name: gave_address_marks_residents_not_officials
+    description: >
+      #4085 (names and addresses are made up). A resident under the chair's label becomes public for their stretch only. A
+      district, a street with no number, a drive time, a property on the agenda and a firm's address mark nobody. A city
+      attorney and a council member on the roster keep their role.
+    model: int_meeting_turn_gave_address
+    given:
+      - input: ref('stg_meeting_pass2')
+        rows:
+          - {video_id: v1, transcript_id: t1, is_latest_passed: true}
+      - input: ref('meeting_reading')
+        rows:
+          - {video_id: v1, jurisdiction_id: town_01}
+      - input: ref('person_government')
+        rows:
+          - {jurisdiction_id: town_01, full_name: Pat Rosterman, is_current: true}
+      - input: ref('stg_meeting_pass2_turn')
+        rows:
+          - {video_id: v1, transcript_id: t1, turn_no: 1, turn_id: T1, speaker_label: S1, role: official, speaker_name: null, start_seconds: 0, turn_text: "Welcome to the meeting."}
+          - {video_id: v1, transcript_id: t1, turn_no: 2, turn_id: T2, speaker_label: S1, role: official, speaker_name: null, start_seconds: 10, turn_text: "My name is Jane Example."}
+          - {video_id: v1, transcript_id: t1, turn_no: 3, turn_id: T3, speaker_label: S1, role: official, speaker_name: null, start_seconds: 12, turn_text: "I live at 9999 Fox Run Trail."}
+          - {video_id: v1, transcript_id: t1, turn_no: 4, turn_id: T4, speaker_label: S1, role: official, speaker_name: null, start_seconds: 20, turn_text: "I am against it."}
+          - {video_id: v1, transcript_id: t1, turn_no: 5, turn_id: T5, speaker_label: S1, role: official, speaker_name: null, start_seconds: 40, turn_text: "All in favor, please say aye."}
+          - {video_id: v1, transcript_id: t1, turn_no: 6, turn_id: T6, speaker_label: S2, role: official, speaker_name: null, start_seconds: 50, turn_text: "I live in District 2."}
+          - {video_id: v1, transcript_id: t1, turn_no: 7, turn_id: T7, speaker_label: S3, role: official, speaker_name: null, start_seconds: 60, turn_text: "I live in Sampleton so it is a 45 minute drive, and I live on Oak Road."}
+          - {video_id: v1, transcript_id: t1, turn_no: 8, turn_id: T8, speaker_label: S4, role: staff, speaker_name: null, start_seconds: 70, turn_text: "This is for the condemnation of 9999 Elm Street."}
+          - {video_id: v1, transcript_id: t1, turn_no: 9, turn_id: T9, speaker_label: S5, role: official, speaker_name: null, start_seconds: 80, turn_text: "My name is John Sample with the Sample law firm, my address is 9999 Elm Street, Suite 9."}
+          - {video_id: v1, transcript_id: t1, turn_no: 10, turn_id: T10, speaker_label: S6, role: staff, speaker_name: null, start_seconds: 90, turn_text: "I'm Ann Sample, the assistant city attorney. I live at 9999 Elm Street."}
+          - {video_id: v1, transcript_id: t1, turn_no: 11, turn_id: T11, speaker_label: S7, role: official, speaker_name: Pat Rosterman, start_seconds: 100, turn_text: "I live at 9999 Pine Street."}
+          - {video_id: v1, transcript_id: t1, turn_no: 12, turn_id: T12, speaker_label: S8, role: public, speaker_name: null, start_seconds: 110, turn_text: "I'm Tim Sample, 9999 Elm Street."}
+    expect:
+      rows:
+        - {turn_id: T2, address_kind: home, role_read: official, role: public}
+        - {turn_id: T3, address_kind: home, role_read: official, role: public}
+        - {turn_id: T4, address_kind: home, role_read: official, role: public}
+        - {turn_id: T10, address_kind: home, role_read: staff, role: staff}
+        - {turn_id: T11, address_kind: home, role_read: official, role: official}
+        - {turn_id: T12, address_kind: stated, role_read: public, role: public}

@@ -14,10 +14,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from loguru import logger
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from api.auth import create_access_token, generate_state_token, is_admin_email
 from api.database import get_db
+from api.error_pages import SUPPORT_EMAIL
 from api.models import OAuthState, User
 from api.origins import is_safe_redirect
 
@@ -167,7 +169,8 @@ def get_or_create_user(
         return user
 
     # Try to find by email
-    user = db.query(User).filter(User.email == email).first()
+    # Case-insensitive: an email-only newsletter sign-up (#4251) stores the address in lower case.
+    user = db.query(User).filter(func.lower(User.email) == (email or '').lower()).first()
 
     if user:
         # Merging a new OAuth identity into a pre-existing account (matched only
@@ -229,6 +232,33 @@ def auth_redirect_params(jwt_token: str, user: Any, provider: str) -> dict[str, 
 
 
 # OAuth routes
+class SignInProviders(BaseModel):
+    """The sign-in methods this site can start (#4086): those whose client id and secret are both set here."""
+
+    providers: list[str]
+
+
+# The order the sign-in screens list them in.
+PROVIDER_ORDER = ("google", "facebook", "github", "huggingface")
+
+
+def configured_providers(env: Any = None) -> list[str]:
+    """The providers with both settings non-empty, in ``PROVIDER_ORDER``. Names only: no setting's value leaves here."""
+    env = os.environ if env is None else env
+    out = []
+    for name in PROVIDER_ORDER:
+        config = OAUTH_PROVIDERS[name]
+        if (env.get(config["client_id_env"]) or "").strip() and (env.get(config["client_secret_env"]) or "").strip():
+            out.append(name)
+    return out
+
+
+@router.get("/providers", response_model=SignInProviders)
+def sign_in_providers() -> SignInProviders:
+    """#4086: which sign-in buttons to offer. A provider not set up on this site would only answer 503, so it is left out."""
+    return SignInProviders(providers=configured_providers())
+
+
 @router.get("/login/{provider}")
 async def oauth_login(
     provider: str,
@@ -266,7 +296,7 @@ async def oauth_login(
             detail=(
                 f"{provider.title()} sign-in is temporarily unavailable "
                 f"(server is missing {missing}). Please try another sign-in method "
-                "or contact johnbowyer@communityone.com."
+                f"or contact {SUPPORT_EMAIL}."
             ),
         )
 
@@ -291,7 +321,7 @@ async def oauth_login(
             detail=(
                 f"{provider.title()} sign-in is temporarily unavailable "
                 "(could not start the login session). Please try again shortly "
-                "or contact johnbowyer@communityone.com."
+                f"or contact {SUPPORT_EMAIL}."
             ),
         )
     

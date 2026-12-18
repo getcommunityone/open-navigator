@@ -43,6 +43,7 @@ models:
         description: "ingestion_date from bronze.bronze_everyorg_causes."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         # `current_timestamp` in Postgres returns `timestamp with time zone`;
         # the contract has to match or dbt aborts the view creation.
         data_type: timestamp with time zone

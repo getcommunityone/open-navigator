@@ -27,14 +27,14 @@ export interface TopicPositions {
   againstVerb: string
   forVerb: string
   /**
-   * The short title's predicate after the place (#1222): "[California] mostly wants limits on {T}." `{T}` is where the
-   * topic control sits in the sentence (#1290, owner 2026-11-27: the topic is the noun in the sentence, never repeated or in
-   * brackets). Absent: the title says "mostly opposes / mostly supports [topic]".
+   * The short title's predicate after "In most meetings we've read in [place], residents who spoke" (#4419, owner
+   * 2026-12-17; first #1222): past tense, no "mostly": "wanted limits on {T}". `{T}` is where the topic control sits in the
+   * sentence (#1290). Absent: "were against {T}" / "were for {T}".
    */
   againstTitle?: string
   forTitle?: string
-  /** A split title's predicate, with `{T}` like the others (#2133): "[California] on {T} is divided over plans to ...". Absent:
-   *  "is divided on {T}". */
+  /** A split title's predicate, with `{T}` like the others (#2133): "on {T} were divided over plans to ...". Absent:
+   *  "were divided on {T}". */
   splitTitle?: string
   /** What "for" means, from topic_lean's subject and sides, for the map's "How to read this map" note: "For = allowing short-term
    * rentals". A topic with named sides (guns) defines both sides and what isn't counted. No closing period. */
@@ -55,8 +55,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against data centers',
     forVerb: 'were for data centers',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = for the data center',
   },
   // topic_lean: "for" = allowing short-term rentals (permits, fewer limits); against = banning or restricting them.
@@ -68,8 +68,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'wanted limits on short-term rentals',
     forVerb: 'wanted to allow short-term rentals',
-    againstTitle: 'mostly wants limits on {T}',
-    forTitle: 'mostly wants to allow {T}',
+    againstTitle: 'wanted limits on {T}',
+    forTitle: 'wanted to allow {T}',
     forMeans: 'For = allowing short-term rentals; against = banning or restricting them',
   },
   // topic_lean: "for" = buying, keeping or expanding license plate reader cameras; against = rejecting or removing them.
@@ -81,11 +81,12 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the plate reader cameras',
     forVerb: 'wanted the plate reader cameras',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = buying, keeping or expanding the cameras; against = rejecting or removing them',
   },
-  // Gun control (#1237), read by the gun-control question that wrote the stored readings (question_version 48468cc5296e):
+  // Firearms (#1237; shown as "Firearms" since #4567, a name neither side uses), read by the gun-control question that wrote
+  // the stored readings (question_version 48468cc5296e):
   // mostly_supportive = asking for a limit on firearms (or objecting to a range, shop or show near homes); mostly_opposed =
   // defending gun rights, opposing the limit, or backing a Second Amendment sanctuary resolution. Two named sides, so
   // neither word can be read as "against guns" or "against gun limits".
@@ -97,8 +98,10 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: 'No reading yet',
     againstVerb: 'favored gun rights',
     forVerb: 'favored gun limits',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly favors {T}',
+    // Both titles name their side in the same words (#4567): "residents who spoke on firearms favored gun limits", never
+    // "favored firearms", which would read as the opposite of asking for limits.
+    againstTitle: 'on {T} favored gun rights',
+    forTitle: 'on {T} favored gun limits',
     forMeans:
       'Gun limits = a local measure restricting firearms (where they may be carried or fired, sales, ranges or shops near homes, storage). ' +
       'Gun rights = opposing such limits or backing a Second Amendment sanctuary or rights-expansion resolution. ' +
@@ -113,8 +116,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the pickleball courts',
     forVerb: 'wanted the pickleball courts',
-    againstTitle: 'mostly opposes the {T} courts',
-    forTitle: 'mostly wants the {T} courts',
+    againstTitle: 'were against the {T} courts',
+    forTitle: 'were for the {T} courts',
     forMeans: 'For = building, keeping or expanding the courts or venue',
   },
   // topic_lean: "for" = keeping or adding fluoride in the water; against = ending or opposing fluoridation.
@@ -126,8 +129,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'wanted fluoridation ended',
     forVerb: 'wanted fluoride kept in the water',
-    againstTitle: 'mostly wants {T} ended',
-    forTitle: 'mostly wants {T} kept',
+    againstTitle: 'wanted {T} ended',
+    forTitle: 'wanted {T} kept',
     forMeans: 'For = keeping or adding fluoride; against = ending or opposing fluoridation',
   },
   // topic_lean: "for" = building or keeping the bike lanes or paths; against = opposing or removing them.
@@ -139,8 +142,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the bike lanes',
     forVerb: 'wanted the bike lanes',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = building or keeping the lanes or paths',
   },
   // speaker_stance (#1391): "for" = slowing traffic (speed humps, lower limits, cameras, crosswalks, stop signs).
@@ -152,8 +155,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the traffic changes',
     forVerb: 'wanted traffic slowed',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'on {T} were against the traffic changes',
+    forTitle: 'on {T} wanted traffic slowed',
     forMeans: 'For = speed humps, lower limits, speed or red-light cameras, crosswalks or stop signs; against = objecting to them',
   },
   // speaker_stance (#1391): "for" = more police funding, officers or pay; against = cutting or moving police money.
@@ -165,8 +168,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'wanted less police funding',
     forVerb: 'wanted more police funding',
-    againstTitle: 'mostly wants less {T}',
-    forTitle: 'mostly wants more {T}',
+    againstTitle: 'wanted less {T}',
+    forTitle: 'wanted more {T}',
     forMeans: 'For = more officers, a bigger police budget or higher pay; against = cutting or moving police money',
   },
   // speaker_stance (#1391): "for" = spending on parks and recreation (bonds, levies, renovations).
@@ -178,8 +181,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the park spending',
     forVerb: 'wanted the park spending',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = funding, building or fixing parks or recreation centers; against = objecting to the cost or the project',
   },
   // speaker_stance (#1391): "for" = shelters, services or housing for homeless people; against = objecting to a site or service.
@@ -191,9 +194,9 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the shelter or services',
     forVerb: 'wanted shelters and services',
-    // #2134: the title names the action ("America\u2019s meetings mostly backed adding shelter and services."), not the topic.
-    againstTitle: '\u2019s meetings mostly opposed adding shelter and services',
-    forTitle: '\u2019s meetings mostly backed adding shelter and services',
+    // #2134: the title names the action ("…residents who spoke on homelessness and shelters were for adding shelter and services.").
+    againstTitle: 'on {T} were against adding shelter and services',
+    forTitle: 'on {T} were for adding shelter and services',
     forMeans: 'For = opening or funding a shelter, services or housing for homeless people; against = objecting to a site or service, or wanting camps cleared instead',
   },
   // speaker_stance (#1391): two named sides. "for" = limiting local help to immigration enforcement (sanctuary); against = working with ICE.
@@ -205,8 +208,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'favored working with ICE',
     forVerb: 'favored sanctuary limits',
-    againstTitle: 'mostly favors working with ICE on {T}',
-    forTitle: 'mostly favors sanctuary limits on {T}',
+    againstTitle: 'on {T} favored working with ICE',
+    forTitle: 'on {T} favored sanctuary limits',
     forMeans: 'Sanctuary limits = a local policy limiting help to federal immigration enforcement (refusing ICE detainers or 287(g)). Working with ICE = backing that cooperation or ending a sanctuary policy',
   },
   // speaker_stance (#1391): "for" = raising local taxes or fees (a levy, millage or sales tax increase).
@@ -218,8 +221,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against higher taxes',
     forVerb: 'backed the tax or fee increase',
-    againstTitle: 'mostly opposes higher {T}',
-    forTitle: 'mostly backs higher {T}',
+    againstTitle: 'were against higher {T}',
+    forTitle: 'backed higher {T}',
     forMeans: 'For = backing a levy, tax rate or fee increase; against = objecting to higher taxes or fees, or asking for a cut',
   },
   // speaker_stance (#1391): "for" = approving or funding an affordable housing project or policy.
@@ -231,8 +234,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the affordable housing',
     forVerb: 'wanted the affordable housing',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = approving or funding low-income or workforce housing; against = objecting to a project near them',
   },
   // speaker_stance (#1391): "for" = rezoning to allow denser housing (apartments, townhomes, duplexes, ADUs).
@@ -244,8 +247,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against denser zoning',
     forVerb: 'wanted more homes allowed',
-    againstTitle: 'mostly opposes denser {T}',
-    forTitle: 'mostly wants denser {T}',
+    againstTitle: 'were against denser {T}',
+    forTitle: 'wanted denser {T}',
     forMeans: 'For = rezoning to allow apartments, townhomes, duplexes or more homes; against = objecting to density or a rezoning near them',
   },
   // speaker_stance (#1436): "for" = allowing duplexes, fourplexes or ADUs on single-family lots.
@@ -257,8 +260,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against duplexes and ADUs',
     forVerb: 'wanted duplexes and ADUs allowed',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = allowing duplexes, fourplexes or backyard cottages in single-family areas; against = keeping them single-family only',
   },
   // speaker_stance (#1436): "for" = narrowing a road or taking out a lane.
@@ -270,8 +273,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against narrowing the road',
     forVerb: 'wanted the road narrowed',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = taking out a lane for safety, walking or biking; against = objecting to losing a lane or asking to put it back',
   },
   // speaker_stance (#1436): "for" = allowing hens at homes.
@@ -283,8 +286,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against backyard chickens',
     forVerb: 'wanted backyard hens allowed',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = allowing residents to keep hens at home; against = objecting to chickens next door or asking for a ban',
   },
   // speaker_stance (#1436): "for" = speed or red-light cameras that issue tickets.
@@ -296,8 +299,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against speed cameras',
     forVerb: 'wanted speed cameras',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = speed, red-light or school-zone cameras; against = objecting to them or asking to remove them',
   },
   // speaker_stance (#1436): "for" = speed bumps or humps on a street.
@@ -309,8 +312,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against speed bumps',
     forVerb: 'wanted speed bumps',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = speed bumps, humps or tables on a street; against = objecting to them or asking to remove them',
   },
   // speaker_stance (#1436): "for" = building a roundabout.
@@ -322,8 +325,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the roundabout',
     forVerb: 'wanted the roundabout',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = building a roundabout or traffic circle; against = objecting to one or asking for a signal instead',
   },
   // speaker_stance (#1436): "for" = approving a new gas station or travel center.
@@ -335,8 +338,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the gas station',
     forVerb: 'wanted the gas station',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = approving a new gas station, truck stop or travel center; against = neighbors objecting to one',
   },
   // speaker_stance (#1436): "for" = synthetic turf on a playing field.
@@ -348,8 +351,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against artificial turf',
     forVerb: 'wanted artificial turf',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = installing a synthetic turf field; against = objecting to it or asking for natural grass',
   },
   // speaker_stance (#1436): "for" = clearing camps or a camping ban.
@@ -361,8 +364,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against clearing camps',
     forVerb: 'wanted camps cleared',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against clearing {T}',
+    forTitle: 'wanted {T} cleared',
     forMeans: 'For = clearing camps or adopting or enforcing a camping ban; against = asking to stop sweeps or repeal a ban',
   },
   // speaker_stance (#1436): "for" = approving a solar farm.
@@ -374,8 +377,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the solar farm',
     forVerb: 'wanted the solar farm',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = backing a solar farm on open or farm land; against = objecting to one or asking for a moratorium',
   },
   // speaker_stance (#1436): "for" = approving a battery storage site.
@@ -387,8 +390,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the battery site',
     forVerb: 'wanted the battery site',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = backing a battery energy storage facility; against = objecting to one or asking for a moratorium',
   },
   // speaker_stance (#1391): "for" = approving a local solar farm, wind project or battery site.
@@ -400,8 +403,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the solar or wind project',
     forVerb: 'wanted the solar or wind project',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = backing a solar farm, wind project or battery site; against = objecting to one or asking for a pause',
   },
   // speaker_stance (#1391): "for" = more city security or surveillance cameras in public places.
@@ -413,8 +416,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against more cameras',
     forVerb: 'wanted more cameras',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = new or more public security cameras; against = privacy objections, or removing or limiting cameras',
   },
   // speaker_stance (#1391): "for" = more or better bus or rail service, or transit funding.
@@ -426,8 +429,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the transit plan',
     forVerb: 'wanted more transit',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against the {T} plan',
+    forTitle: 'wanted more {T}',
     forMeans: 'For = more bus routes, service, light rail or transit funding; against = objecting to a transit project, its cost or a stop near them',
   },
   // speaker_stance (#1391): "for" = approving a liquor license or allowing alcohol sales.
@@ -439,8 +442,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the liquor license',
     forVerb: 'backed the liquor license',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    againstTitle: 'were against {T}',
+    forTitle: 'were for {T}',
     forMeans: 'For = backing a liquor license or alcohol sales; against = objecting to a bar, liquor store or sales near them',
   },
 }
@@ -494,9 +497,9 @@ export function questionPositions(base: TopicPositions, label: string): TopicPos
     for: `For: ${q}`,
     againstVerb: `were against plans to ${q}`,
     forVerb: `wanted to ${q}`,
-    againstTitle: `on {T} mostly opposes plans to ${q}`,
-    forTitle: `on {T} mostly wants to ${q}`,
-    splitTitle: `on {T} is divided over plans to ${q}`,
+    againstTitle: `on {T} were against plans to ${q}`,
+    forTitle: `on {T} wanted to ${q}`,
+    splitTitle: `on {T} were divided over plans to ${q}`,
     forMeans: `For = wanting to ${q}; against = opposing it`,
   }
 }

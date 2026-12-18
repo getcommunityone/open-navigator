@@ -37,6 +37,16 @@ These organizations already give us software or a nonprofit discount:
 - [Microsoft 365 for Nonprofits](https://www.microsoft.com/en-us/nonprofits/microsoft-365) — Office apps and SharePoint
 - [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
 - [GitHub for Nonprofits](https://github.com/solutions/industry/nonprofits) — code hosting, and free automated checks because our code is public
+- [OpenPublica](https://www.openpublica.com) — free access to its public meeting API
+
+We have asked these organizations for support and are waiting for an answer:
+
+- [Databricks for Good](https://www.databricks.com/dataaisummit/session/data-ai-good-how-nonprofits-are-transforming-mission-impact-databricks) — computing credits (asked May 2026)
+- [John Snow Labs](https://www.johnsnowlabs.com/spark-nlp-for-research-and-education/) — a free research license for its language software (asked November 2026)
+
+Declined for now:
+
+- [Google Ad Grants](https://www.google.com/grants/) — free search ads, to help people find their town's meetings (declined June 2026; we plan to apply again)
 
 <a href="web_docs/docs/pitch/full-text-and-notes.md"><img src="web_docs/static/img/deck-cover.png" alt="Local decisions shape daily life. Most people never see them." width="480"></a>
 
@@ -81,7 +91,7 @@ has every slide's words, for reading on a phone or searching.
 
 Where it stands: live and useful, and still uneven. Meeting analysis is deep in a few states and thin elsewhere, and
 it is a small nonprofit project with one maintainer. Data, review and pilot communities help most. Contact:
-johnbowyer@communityone.com.
+support@communityone.com.
 
 To edit the deck, change a slide in `web_docs/deck/slides/` and run `node web_docs/scripts/build-deck.mjs`.
 </details>
@@ -186,7 +196,7 @@ change things.
 (`dbt_project/`: bronze → staging → intermediate → marts), shared Python libraries in `packages/` (a uv workspace).
 `scripts/` is legacy and frozen: new Python goes in `packages/`. Rules: [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-**Run it locally** (API on 8001, app on 5173, docs on 3000):
+**Run it locally** (API on 8001, app on 5173, docs on 3000, off until you press Start docs there):
 
 ```bash
 git clone https://github.com/getcommunityone/open-navigator.git && cd open-navigator
@@ -226,10 +236,18 @@ on a branch `<type>/<issue>-<slug>`, through a pull request that closes it. See 
 [CONTRIBUTING.md](CONTRIBUTING.md).
 </details>
 
+## Credit us
+
+If you use our code, data or findings, please credit **[CommunityOne Navigator](https://www.communityone.com)** and link
+to the site. Writing a paper? Use "Cite this repository" on GitHub, or the [BibTeX entry](CITATIONS.md#-how-to-cite-this-project).
+
+This is a request. What the [MIT License](LICENSE) requires is that copies of the code keep our copyright line and the
+license text. Data from other sources keeps its own terms: see [CITATIONS.md](CITATIONS.md).
+
 ---
 
 Sources: U.S. Census Bureau, [Government Organization Summary Report: 2022 & 2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html).
 Datasets and research used here: [CITATIONS.md](CITATIONS.md) (including MeetingBank, Hu et al., ACL 2023).
 All generated content should be reviewed by a person before use in advocacy.
 Issues: [github.com/getcommunityone/open-navigator/issues](https://github.com/getcommunityone/open-navigator/issues) ·
-johnbowyer@communityone.com · MIT License, see [LICENSE](LICENSE).
+support@communityone.com · MIT License, see [LICENSE](LICENSE).

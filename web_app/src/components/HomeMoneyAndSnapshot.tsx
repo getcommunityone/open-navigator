@@ -1,12 +1,12 @@
 // Home-page sections introduced by the new design prototype, all wired to REAL
 // APIs with honest empty states (CLAUDE.md: No Fabricated Data). Three exports:
 //
-//   <MoneyHook>          "How much of your money is on the line?" — an address
+//   <MoneyHook>          "How much of your money is on the line?" — a
 //                        card that opens the interactive guess-and-reveal money
 //                        game in a popup modal (<MoneyGameModal>), wired to REAL
 //                        government-finance figures (/api/local-finance). With no
 //                        location set the "Show me my money" button instead opens
-//                        the Find-My-Community address modal so the user picks a
+//                        the Find-My-Community modal so the user picks a
 //                        place first (never an empty game).
 //   <CityAtAGlance>      "[City] at a glance" — 4 stat cards from /api/money-flow
 //                        (tracked spending) and /api/lenses (contested / analyzed
@@ -15,7 +15,7 @@
 //   <TrendingQuestions>  Real policy-question chips (/api/policy-question/).
 //
 // Palette/fonts follow the repo's existing teal/DM Sans conventions used by the
-// hero + StoryLenses (#1a6b6b / #0f2b2b / #6b8a8a), not the prototype's raw hex.
+// hero + StoryLenses (#1a6b6b / #0f2b2b / #4f6f6f), not the prototype's raw hex.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -29,6 +29,7 @@ import api from '../lib/api'
 import { fetchPolicyQuestions } from '../api/policyQuestions'
 import MoneyGameModal from './MoneyGameModal'
 import WhereTheMoneyGoes from './WhereTheMoneyGoes'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 const FONT = { fontFamily: "'DM Sans', sans-serif" } as const
 const SERIF = { fontFamily: "'Fraunces', serif" } as const
@@ -137,7 +138,7 @@ function StatCard({ card }: { card: SnapshotCard }) {
     >
       <span
         className={`mb-3 flex h-9 w-9 items-center justify-center rounded-full ${
-          available ? 'bg-[#e8f4f4] text-[#1a6b6b]' : 'bg-white text-[#9bb8b8]'
+          available ? 'bg-[#e8f4f4] text-[#1a6b6b]' : 'bg-white text-[#4f6f6f]'
         }`}
       >
         <card.Icon className="h-5 w-5" aria-hidden />
@@ -150,14 +151,14 @@ function StatCard({ card }: { card: SnapshotCard }) {
           {card.value}
         </span>
       ) : (
-        <span className="text-base font-medium text-[#9bb8b8]" style={FONT}>
+        <span className="text-base font-medium text-[#4f6f6f]" style={FONT}>
           —
         </span>
       )}
       <span className="mt-2 text-[13px] font-medium text-[#56635e]" style={FONT}>
         {card.label}
       </span>
-      <span className="mt-0.5 text-[12px] text-[#9bb8b8]" style={FONT}>
+      <span className="mt-0.5 text-[12px] text-[#4f6f6f]" style={FONT}>
         {available ? card.sub : 'No data available'}
       </span>
     </div>
@@ -174,12 +175,12 @@ export function CityAtAGlance(props: HomeScopeProps) {
   const spendValue =
     spending && !spending.placeholder && spending.head_amount ? spending.head_amount : null
 
-  // Contested + analyzed — match by activity-tile label.
+  // Matched on the activity's `query`, not its wording: "decisions analyzed" once picked up the disputed count,
+  // because both labels say "decisions" (#4257).
   const activity = lenses?.activity ?? []
-  const findActivity = (test: (l: string) => boolean): LensActivity | undefined =>
-    activity.find((a) => test(a.label.toLowerCase()))
-  const contested = findActivity((l) => l.includes('contest'))
-  const analyzed = findActivity((l) => l.includes('decision') || l.includes('analyz'))
+  const findActivity = (query: string): LensActivity | undefined => activity.find((a) => a.query === query)
+  const contested = findActivity('contested')
+  const analyzed = findActivity('decisions')
 
   // Next vote to watch — first card of the "Watch Next" lens (the closest real
   // proxy; there is no upcoming-events endpoint, so we never fabricate a date).
@@ -197,7 +198,7 @@ export function CityAtAGlance(props: HomeScopeProps) {
     {
       key: 'contested',
       Icon: ScaleIcon,
-      label: 'Contested decisions',
+      label: PLAIN_NAMES.disputed,
       value: contested ? contested.value : null,
       sub: 'split votes & debate',
     },
@@ -254,7 +255,7 @@ export function TrendingQuestions({ onOpen }: { onOpen: (questionId: string) => 
 
   return (
     <div className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <span className="shrink-0 whitespace-nowrap text-[13px] font-medium text-[#9bb8b8]" style={FONT}>
+      <span className="shrink-0 whitespace-nowrap text-[13px] font-medium text-[#4f6f6f]" style={FONT}>
         Pinned questions:
       </span>
       {chips.map((q) => (
@@ -285,14 +286,11 @@ export function MoneyHook({
   locationLabel,
   onSetLocation,
 }: HomeScopeProps & { onSetLocation: () => void }) {
-  // Local-only address text; passing it onward is optional — the real
-  // "Find My Community" AddressLookup modal (opened via onSetLocation) does the
-  // geocoding. We never fabricate a result from this string.
-  const [address, setAddress] = useState('')
+  // Never asks for an address (owner, #4340): onSetLocation opens the town picker.
   const [modalOpen, setModalOpen] = useState(false)
 
   // The game needs a real state to scope /api/local-finance. The national view
-  // has no single state, so there it always falls back to the address modal.
+  // has no single state, so there it always falls back to the town picker.
   const canPlay = !national && !!stateCode
 
   const handleSubmit = () => {
@@ -316,57 +314,32 @@ export function MoneyHook({
           >
             How much of <span className="text-[#1a6b6b]">your money</span> is on the line?
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-[15px] md:text-[17px] leading-relaxed text-[#6b8a8a]" style={FONT}>
-            Enter your address and discover how local decisions affect your wallet — and your
+          <p className="mx-auto mt-3 max-w-xl text-[15px] md:text-[17px] leading-relaxed text-[#4f6f6f]" style={FONT}>
+            Discover how local decisions affect your wallet — and your
             grandkids&apos; future.
           </p>
         </div>
 
-        {/* Centered white address card (reuses the real location flow) */}
+        {/* Centered white card (reuses the real location flow) */}
         <div className="mx-auto mt-7 w-full max-w-[640px] rounded-2xl border border-[#e2eaea] bg-white p-5 md:p-6 shadow-[0_8px_30px_rgba(26,107,107,0.08)]">
-          <label
-            htmlFor="moneyhook-address"
-            className="mb-2 block text-[11px] font-semibold text-[#9bb8b8]"
-            style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
-          >
-            Address or ZIP
-          </label>
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <div className="relative flex-1">
-              <MapPinIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#9bb8b8]" aria-hidden />
-              <input
-                id="moneyhook-address"
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleSubmit()
-                  }
-                }}
-                placeholder="Enter your address or ZIP code"
-                className="w-full rounded-xl border border-[#d4e8e8] bg-white py-3 pl-10 pr-3 text-[15px] text-[#0f2b2b] placeholder-[#9bb8b8] outline-none transition-colors focus:border-[#1a6b6b] focus:ring-2 focus:ring-[#1a6b6b]/20"
-                style={FONT}
-              />
-            </div>
+          <div className="flex flex-col">
             <button
               type="button"
               onClick={handleSubmit}
               className="shrink-0 rounded-xl bg-[#1a6b6b] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#155757]"
               style={FONT}
             >
-              Show me my money
+              {PLAIN_NAMES.taxes}
             </button>
           </div>
           <div className="mt-3 flex flex-col gap-1 text-[12px] sm:flex-row sm:items-center sm:justify-between">
             <span
-              className="font-medium text-[#9bb8b8]"
+              className="font-medium text-[#4f6f6f]"
               style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
             >
               Takes 15 seconds · No data stored
             </span>
-            <span className="text-[#9bb8b8]" style={FONT}>
+            <span className="text-[#4f6f6f]" style={FONT}>
               {canPlay
                 ? 'See your real local tax split.'
                 : 'Set your community to see your real local tax split.'}

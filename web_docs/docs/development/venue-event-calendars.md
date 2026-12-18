@@ -7,7 +7,7 @@ description: The public-venue registry, the rules the crawler follows, and how t
 # Venue event calendars
 
 Issue [#3380](https://github.com/getcommunityone/open-navigator/issues/3380). A place page can say what is on at
-its amphitheater, park or civic center by reading the venue's own calendar. Display is wired in #3362, not here.
+its amphitheater, park or civic center by reading the venue's own calendar. The shows reach the site through [Local events](./local-events.md).
 
 ## The registry
 
@@ -34,6 +34,8 @@ it publishes an official feed or API. First row: Mercedes-Benz Amphitheater, Tus
   (AGENTS.md, #2555, #3394). If it answers, the host is read from the home line from then on. A 403 after that, or any
   429, stops the venue. Nothing retries with another identity.
 - **Never fetches Ticketmaster or any ticket seller.** The ticket link is stored, not followed (`scrapers.venues.fetch.TICKET_HOSTS`).
+  Ticketmaster's own Discovery API, called with our key and only for public venues, is a separate source:
+  [Ticketmaster shows at public venues](./ticketmaster-events.md).
 - Read order: schema.org `Event` JSON-LD, else an ICS feed the page lists, else the listing markup. The Mercedes-Benz page has no event JSON-LD or feed, so it is read as a page.
 - A date printed without a year resolves to its next occurrence on or after the fetch date, with `date_inferred = true`. A printed weekday ("Thu, Apr 1") picks the year it fits.
 - Only the local warehouse is written (`OPEN_NAVIGATOR_DATABASE_URL` on localhost). Never Neon or Lakebase.
@@ -90,3 +92,5 @@ the amphitheater. A discovered venue's id is `<candidate_key>_<jurisdiction_id>`
 Confidence: **high** = curated, or a venue-type name on the city's own facility list or in 2 or more meetings;
 **medium** = a venue-type name in one meeting, a park on a facility list or in 3 or more meetings; **low** = the rest
 (for example a facility whose name carries no venue word). A meeting count is a size, not a trend.
+
+A city's own events page (not a venue's) is read by `scrapers.venues.city_calendar`: see [City event calendars](./city-event-calendars.md).

@@ -6,9 +6,12 @@ import { CloseButton, usePageClose } from '../components/PageClose'
 import { useState, useEffect } from 'react'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useAuth } from '../contexts/AuthContext'
 import AddressLookup from '../components/AddressLookup'
 import SettingsFollowing from '../components/settings/SettingsFollowing'
+import DeleteAccountPanel from '../components/settings/DeleteAccountPanel'
 import {
   MapPinIcon,
   UserCircleIcon,
@@ -20,18 +23,18 @@ import {
 } from '@heroicons/react/24/outline'
 import { tracedFetch } from '../lib/api'
 import {
-  DATA_EXPLORER_JURISDICTION_QUALITY,
   DATA_EXPLORER_MAP_BASE,
   DATA_EXPLORER_SCORECARD,
-  DATA_EXPLORER_STORY_QUALITY,
 } from '../utils/dataExplorerPaths'
 import {
   ADMIN_APPLICATION_LINKS,
   ADMIN_BASE,
   ADMIN_BATCH_JOBS,
+  ADMIN_JURISDICTION_QUALITY,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
   ADMIN_READ_REVIEW,
+  ADMIN_STORY_QUALITY,
 } from '../utils/adminPaths'
 
 type Section = 'account' | 'site' | 'admin'
@@ -52,8 +55,14 @@ function parseAccountTab(raw: string | null): AccountTab {
   return 'profile'
 }
 
+const SIGN_IN_LABELS = { google: 'Google', facebook: 'Facebook', github: 'GitHub', huggingface: 'Hugging Face' } as const
+const SIGN_IN_PROVIDERS = Object.keys(SIGN_IN_LABELS) as (keyof typeof SIGN_IN_LABELS)[]
+
 export default function Settings() {
-  const { user, refreshUser } = useAuth()
+  const { user, refreshUser, login, logout } = useAuth()
+  const queryClient = useQueryClient()
+  const [accountDeleted, setAccountDeleted] = useState(false)
+  const signInProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p)
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = Boolean(user?.is_admin)
@@ -172,6 +181,13 @@ export default function Settings() {
     }
   }
 
+  // #4294: the account is gone, so sign out and drop everything loaded for it.
+  const handleAccountDeleted = () => {
+    setAccountDeleted(true)
+    logout()
+    queryClient.clear()
+  }
+
   const topTabCls = (active: boolean) =>
     [
       'px-3 py-2 text-sm font-semibold rounded-lg transition-colors',
@@ -231,7 +247,30 @@ export default function Settings() {
 
         {!user ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
-            <p className="text-slate-600">Please sign in to access your account settings.</p>
+            {accountDeleted && (
+              <p role="status" className="max-w-md text-center text-lg font-semibold text-slate-900">
+                Your account is deleted. You can keep using the site without one.
+              </p>
+            )}
+            <p className="text-slate-600">
+              {accountTab === 'following'
+                ? 'Sign in to get the weekly newsletter by email and to choose your alerts.'
+                : accountDeleted
+                  ? 'Signing in again starts a new, empty account.'
+                  : 'Please sign in to access your account settings.'}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2" aria-label="Sign in with" role="group">
+              {signInProviders.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => login(p, window.location.href)}
+                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+                >
+                  {SIGN_IN_LABELS[p]}
+                </button>
+              ))}
+            </div>
             <div className="w-full max-w-md">
               <StorySoundSetting />
             </div>
@@ -323,6 +362,7 @@ export default function Settings() {
                       </div>
                     </div>
                   )}
+                  {accountTab === 'profile' && <DeleteAccountPanel onDeleted={handleAccountDeleted} />}
 
                   {accountTab === 'location' && (
                     <form onSubmit={handleSubmit} className="space-y-4">
@@ -346,7 +386,7 @@ export default function Settings() {
                               onChange={(e) => setUseAddressLookup(e.target.checked)}
                               className="rounded border-slate-300"
                             />
-                            Use address lookup to auto-fill location
+                            Fill this in from my ZIP code, city or county
                           </label>
                           {useAddressLookup && (
                             <div>
@@ -444,28 +484,18 @@ export default function Settings() {
                     <h2 className="text-base font-semibold text-slate-900">Site</h2>
                   </div>
                   <p className="text-sm text-slate-500 mb-2">
-                    Maps, scorecards, and data-quality tools for the public site
+                    Maps and scorecards for the public site
                   </p>
                   <StorySoundSetting />
                   {linkCard(
-                    'Data explorer — map',
+                    'Community data: map',
                     'ACS choropleth and drill-downs',
                     DATA_EXPLORER_ENTRY,
                   )}
                   {linkCard(
-                    'Data explorer — scorecard',
+                    'Community data: scorecard',
                     'Trends and benchmarks',
                     DATA_EXPLORER_SCORECARD,
-                  )}
-                  {linkCard(
-                    'Jurisdiction data quality',
-                    'Website / mapping coverage by entity',
-                    DATA_EXPLORER_JURISDICTION_QUALITY,
-                  )}
-                  {linkCard(
-                    'Story quality',
-                    'Story screens left out because the record is missing or all one clear outcome',
-                    DATA_EXPLORER_STORY_QUALITY,
                   )}
                 </div>
               )}
@@ -504,6 +534,16 @@ export default function Settings() {
                     'Read review',
                     'Check the Claude meeting reads, one item at a time',
                     ADMIN_READ_REVIEW,
+                  )}
+                  {linkCard(
+                    'Data quality',
+                    'Websites and YouTube channels on record, by kind of government',
+                    ADMIN_JURISDICTION_QUALITY,
+                  )}
+                  {linkCard(
+                    'Story quality',
+                    'Story screens left out because the record is missing or all one clear outcome',
+                    ADMIN_STORY_QUALITY,
                   )}
                   <div className="pt-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-2">

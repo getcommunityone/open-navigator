@@ -22,6 +22,13 @@ export type DrillProject = Schemas['DataCenterProject']
 /** #1292: one quoted meeting passage behind the Overview's "meeting passages" count. */
 export type DrillPassage = Schemas['DataCenterMeetingMention']
 
+/** #1292: one meeting behind a topic story's "Who spoke" bar (`GET /api/topics/{topic}/meetings-by-reading`). */
+export type DrillReadingMeeting = Schemas['ReadingMeeting']
+export type DrillReadingMeetingList = Schemas['ReadingMeetingList']
+export type DrillCountedMeetingList = Schemas['CountedMeetingList']
+/** The four "Who spoke" bars (`TopicPositionsBreakdown`). */
+export type ReadingBar = 'against' | 'for' | 'split' | 'silent'
+
 /** The Overview counts that open a list, by their `StoryStat` key (#1292). The meetings count waits: when readings are
  *  known (#2077) its tile is the read meetings, which the per-meeting mention list does not count. */
 export type RecordDrillKind = 'passages' | 'agendas' | 'claims' | 'sites' | 'projects'
@@ -35,16 +42,38 @@ export type DrillKind =
   | { kind: 'comments'; filter: 'all' }
   | { kind: 'comments'; filter: 'ai' }
   | { kind: 'comments'; filter: 'company'; company: string }
-  /** #1330: the meetings where officials sided against the public. */
+  /** #1330: the meetings where officials were for it and most public speakers against. */
   | { kind: 'disagreement' }
   /** #1292: an Overview count; its endpoint's `total` is the tile. */
   | { kind: RecordDrillKind }
+  /** #1292: a topic story's "Who spoke" bar. `side` and `proposition` are the reading the bars were counted with, so the
+   *  endpoint's `total` is the bar's number. */
+  | { kind: 'readings'; topic: string; reading: ReadingBar; side: string; proposition?: string | null }
+  /** #1292: the Overview's meetings count, the caption facts' meetings for the nation or a state. */
+  | { kind: 'meetings'; topic: string }
 
 export interface DrillScope {
   stateCode?: string
   city?: string | null
   year?: number
 }
+
+/** What a topic story's "Who spoke" bars were counted with (#1292), so each bar can open its own list. */
+export interface BarDrill {
+  topic: string
+  side: string
+  proposition?: string | null
+  scope: DrillScope
+}
+
+/** The list a bar opens: its reading, read with the same side and proposition as the bars. */
+export const barDrill = (d: BarDrill, reading: ReadingBar): DrillKind => ({
+  kind: 'readings',
+  topic: d.topic,
+  reading,
+  side: d.side,
+  proposition: d.proposition ?? null,
+})
 
 export type DrillPage =
   | { kind: 'speakers'; total: number | null; items: DrillSpeaker[]; available: boolean }
@@ -56,6 +85,7 @@ export type DrillPage =
   | { kind: 'sites'; total: number | null; items: DrillSite[]; available: boolean }
   | { kind: 'projects'; total: number | null; items: DrillProject[]; available: boolean }
   | { kind: 'passages'; total: number | null; items: DrillPassage[]; available: boolean }
+  | { kind: 'readings'; total: number | null; items: DrillReadingMeeting[]; available: boolean }
 
 const RECORD_PATH: Record<RecordDrillKind, string> = {
   // Ungrouped, its `total` is `counts.passages`: the same number the tile reads (#1292, #3939).
@@ -78,7 +108,11 @@ function scopeParams(scope: DrillScope): Record<string, string> {
 /** A stable key for react-query: the tapped number and the scope it is for. */
 export function drillKey(d: DrillKind, scope: DrillScope): (string | number)[] {
   const what =
-    d.kind === 'comments'
+    d.kind === 'readings'
+      ? `readings:${d.topic}:${d.reading}:${d.side}:${d.proposition ?? ''}`
+      : d.kind === 'meetings'
+      ? `meetings:${d.topic}`
+      : d.kind === 'comments'
       ? `comments:${d.filter}:${d.filter === 'company' ? d.company : ''}`
       : 'side' in d
         ? `${d.kind}:${d.side}`
@@ -107,6 +141,20 @@ export async function fetchDrillPage(d: DrillKind, scope: DrillScope, offset: nu
           items: res.data.items ?? [],
           available: res.data.available !== false,
         }
+      }
+      if (d.kind === 'readings') {
+        span.setAttribute('drill.reading', d.reading)
+        const params: Record<string, string> = { ...q, reading: d.reading, side: d.side }
+        if (d.proposition) params.proposition = d.proposition
+        const res = await api.get<DrillReadingMeetingList>(`/topics/${encodeURIComponent(d.topic)}/meetings-by-reading`, { params })
+        return { kind: 'readings', total: res.data.total ?? null, items: res.data.items ?? [], available: res.data.total != null }
+      }
+      if (d.kind === 'meetings') {
+        // Listed for the nation or a state only: the tile drills nowhere under a city (#1292).
+        const res = await api.get<DrillCountedMeetingList>(`/topics/${encodeURIComponent(d.topic)}/counted-meetings`, {
+          params: { ...q, city: undefined },
+        })
+        return { kind: 'readings', total: res.data.total ?? null, items: res.data.items ?? [], available: res.data.available !== false && res.data.total != null }
       }
       if (d.kind === 'disagreement') {
         const res = await api.get<DrillDisagreementMeetingsResponse>('/data-centers/disagreement-meetings', { params: q })

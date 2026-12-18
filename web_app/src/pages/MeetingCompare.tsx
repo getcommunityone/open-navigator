@@ -119,15 +119,15 @@ function OmissionsSection({ items, docType }: { items: GapItem[]; docType: strin
     <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-4">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-bold text-amber-800">
         <ExclamationTriangleIcon className="h-4 w-4" />
-        What the official {docType} left out
+        In the recording, not in the {docType}
         <span className="text-xs font-normal text-amber-700/70">({items.length})</span>
       </h3>
       <p className="mb-3 text-xs text-amber-700/80">
-        Discussed in the meeting (per the recording) but absent from the official
-        record — worth a closer look.
+        Discussed in the meeting (per the recording) and not in the official {docType}. A difference in the record,
+        not a finding of wrongdoing.
       </p>
       {items.length === 0 ? (
-        <p className="text-sm text-gray-500">Nothing notable was left out.</p>
+        <p className="text-sm text-gray-500">Nothing in the recording is missing from the {docType}.</p>
       ) : (
         <ul className="space-y-3">
           {items.map((item, idx) => (
@@ -153,8 +153,8 @@ function CorrectionsSection({ items, docType }: { items: Correction[]; docType: 
     <div className="rounded-lg border border-[#1d6b5f]/20 bg-white p-4">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-bold text-[#155448]">
         <XCircleIcon className="h-4 w-4" />
-        AI facts corrected from the {docType}
-        <span className="text-xs font-normal text-gray-400">({items.length})</span>
+        Corrections to our summary from the {docType}
+        <span className="text-xs font-normal text-gray-500">({items.length})</span>
       </h3>
       <p className="mb-3 text-xs text-gray-500">
         The official {docType} is authoritative for these facts; the recap above
@@ -205,7 +205,7 @@ function GapResult({ gaps, docType }: { gaps: GapAnalysis; docType: string }) {
       <OmissionsSection items={gaps.minutes_omissions} docType={docType} />
       <CorrectionsSection items={gaps.corrections} docType={docType} />
       {gaps.model && (
-        <p className="text-right text-xs text-gray-400">Analyzed with {gaps.model}</p>
+        <p className="text-right text-xs text-gray-500">Analyzed with {gaps.model}</p>
       )}
     </div>
   )
@@ -371,7 +371,7 @@ export default function MeetingCompare() {
           <h1 className="text-3xl font-bold text-gray-900">
             {data?.body_name || 'Meeting'}
             {meetingDateLabel && (
-              <span className="ml-3 text-xl font-normal text-gray-400">
+              <span className="ml-3 text-xl font-normal text-gray-500">
                 {meetingDateLabel}
               </span>
             )}
@@ -439,7 +439,7 @@ export default function MeetingCompare() {
                 <h2 className="mb-4 flex flex-wrap items-center gap-2 text-lg font-bold text-gray-900">
                   <SparklesIcon className="h-5 w-5 text-[#1d6b5f]" />
                   AI Summary
-                  <span className="text-sm font-normal text-gray-400">
+                  <span className="text-sm font-normal text-gray-500">
                     from meeting recording
                   </span>
                   {correctedSummary && (
@@ -454,7 +454,7 @@ export default function MeetingCompare() {
                     {correctedSummary ?? data?.summary.meeting_summary}
                   </p>
                 ) : (
-                  <p className="mb-4 text-sm text-gray-400">No summary available.</p>
+                  <p className="mb-4 text-sm text-gray-500">No summary available.</p>
                 )}
 
                 {data?.summary.agenda_summary && (

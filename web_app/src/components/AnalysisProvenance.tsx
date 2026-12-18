@@ -58,12 +58,12 @@ export default function AnalysisProvenance({ provenance }: { provenance?: Proven
   if (!facts.length && !video) return null
 
   return (
-    <div className="mt-2 text-[12px] text-gray-400" data-testid="analysis-provenance">
+    <div className="mt-2 text-[12px] text-gray-500" data-testid="analysis-provenance">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="text-gray-400 underline decoration-dotted underline-offset-2 hover:text-gray-500"
+        className="text-gray-500 underline decoration-dotted underline-offset-2 hover:text-gray-500"
       >
         AI-assisted summary · {open ? 'hide details' : 'details'}
       </button>
@@ -77,7 +77,7 @@ export default function AnalysisProvenance({ provenance }: { provenance?: Proven
             <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
               {facts.map((f) => (
                 <div key={f.label} className="contents">
-                  <dt className="text-gray-400">{f.label}</dt>
+                  <dt className="text-gray-500">{f.label}</dt>
                   <dd className="break-words text-gray-600">{f.value}</dd>
                 </div>
               ))}

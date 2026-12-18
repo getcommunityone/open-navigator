@@ -83,18 +83,27 @@ src_named as (
      and j_cty.jurisdiction_type = 'county'
      and j_cty.geoid = substring(s.jurisdiction_name from '^c-[A-Z]{2}-([0-9]+)$')
 ),
--- Headline + statement of the underlying local decision, for the moratorium
--- family only. One row per event_decision_id; null for bills.
-decision_text as (
-    select distinct on (event_decision_id)
-        event_decision_id,
-        coalesce(headline, '') || ' ' || coalesce(decision_statement, '') as txt
-    from {{ ref('event_decision') }}
-    order by event_decision_id, extracted_at desc
+-- Headline + statement + meeting day of the underlying local decision.
+-- meeting_day is the meeting/event date (not extraction time, #4191); null for bills.
+decision_context as (
+    select distinct on (ed.event_decision_id)
+        ed.event_decision_id,
+        coalesce(ed.headline, '') || ' ' || coalesce(ed.decision_statement, '') as txt,
+        coalesce(
+            case when m.meeting_date ~ '^\d{4}-\d{2}-\d{2}'
+                 then substring(m.meeting_date from '^\d{4}-\d{2}-\d{2}')::date end,
+            case when m.event_date ~ '^\d{4}-\d{2}-\d{2}'
+                 then substring(m.event_date from '^\d{4}-\d{2}-\d{2}')::date end
+        ) as meeting_day
+    from {{ ref('event_decision') }} ed
+    left join {{ ref('event_meeting') }} m
+      on m.event_meeting_id = ed.analysis_id
+    order by ed.event_decision_id, ed.extracted_at desc
 ),
 flagged as (
     select
         s.*,
+        dt.meeting_day,
         (
             s.outcome_raw ~* 'moratori'
             or dt.txt ~* '(adopt|approv|enact|impos|establish|exten|recommend|pass|plac|declar)\w*\s+(\S+\s+){0,6}moratori'
@@ -104,7 +113,7 @@ flagged as (
         and coalesce(dt.txt, '') !~* '\m(lift|ends?|ending|ended|repeal|rescind|terminat)\w*\s+(\S+\s+){0,3}moratori'
             as names_moratorium
     from src_named s
-    left join decision_text dt
+    left join decision_context dt
       on s.source_type = 'local_decision'
      and dt.event_decision_id = s.source_id
 ),
@@ -118,7 +127,14 @@ normalized as (
         jurisdiction_name,
         city,
         outcome_raw,
-        occurred_at,
+        -- Local decisions: meeting date when known; else bronze/seed occurred_at
+        -- (bronze still stores extraction time from the clustering loaders).
+        -- State bills / curated seeds without a meeting join keep their source date.
+        case
+            when source_type = 'local_decision' and meeting_day is not null
+                then meeting_day::timestamptz
+            else occurred_at
+        end as occurred_at,
         session,
         assign_score,
         case

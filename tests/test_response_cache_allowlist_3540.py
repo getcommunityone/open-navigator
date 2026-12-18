@@ -15,13 +15,9 @@ import pytest
 
 # GET routes whose answer must never be stored (2026-12-14 audit, final_verdict == "never").
 NEVER_GET = (
-    "/api/addresses",
-    "/api/addresses/by-parcel/lookup",
-    "/api/addresses/by-source/lookup",
-    "/api/addresses/search",
-    "/api/addresses/{address_id}",
-    "/api/governing-body",  # #244: takes the visitor's address
-    "/api/governing-body/officials",  # #245: takes the visitor's address
+    # /api/addresses* removed (#4351): those routes returned parcel owner names.
+    "/api/governing-body",  # #244: takes the visitor's location
+    "/api/governing-body/officials",  # #245: takes the visitor's location
     "/api/admin/application-links",
     "/api/admin/facebook-meetings",
     "/api/admin/facebook-meetings/download/{job_id}",
@@ -54,6 +50,12 @@ NEVER_GET = (
     "/api/chat/status",
     "/api/data-deletion/status",
     "/api/data-requests",
+    "/api/jurisdiction-mapping/missing-youtube-channel",  # #4146: the whole router is for admins only
+    "/api/jurisdiction-mapping/quality-snapshot",
+    "/api/jurisdiction-mapping/unmapped",
+    "/api/jurisdiction-mapping/youtube-channel-coverage",
+    "/api/jurisdiction-mapping/youtube-channel-diagnostics",
+    "/api/jurisdiction-mapping/youtube-state-rollup",
     "/api/deployments/",
     "/api/deployments/{job_id}",
     "/api/deployments/{job_id}/log",
@@ -78,9 +80,12 @@ NEVER_GET = (
     "/api/stance/packs/{pack_id}/results",
     "/api/stats/search",
     "/api/unsubscribe",  # #3576: answers about one reader's signed link (a token)
+    "/api/me/neighborhood",  # #4216: the block group one signed-in reader follows
+    "/api/me/alerts",  # #4295: one signed-in reader's alerts on the website
     "/api/me/email-prefs",  # #3578: one signed-in reader's email settings
     "/api/me/phone",  # #3783: one signed-in reader's number for texts
     "/api/me/places",  # #2895: one signed-in reader's favorite places
+    "/api/newsletter/status",  # #4251: depends on this server's email settings
 )
 
 # GET routes that are public but change before the next publish (final_verdict "cache_short" or "unverified").
@@ -98,9 +103,6 @@ SHORT_GET = (
     "/api/efile990/{object_id}/raw",
     "/api/follows/count",  # #3569: public, but changes with every follow (written at runtime)
     "/api/grandkid-outlook",
-    "/api/jurisdiction-mapping/youtube-channel-coverage",
-    "/api/jurisdiction-mapping/youtube-channel-diagnostics",
-    "/api/jurisdiction-mapping/youtube-state-rollup",
     "/api/jurisdictions/{jurisdiction_id}/bodies",
     "/api/lenses",
     "/api/lighthouse/report",
@@ -131,6 +133,7 @@ SHORT_GET = (
     "/api/topics/{topic}/period-compare",
     "/api/topics/{topic}/timeline",
     "/api/topics/{topic}/upcoming",
+    "/api/places/{jurisdiction_id}/upcoming-meetings",  # #4400: from today on, so it changes every day
     "/api/trending",
     "/api/trending/stats",
     "/api/trending/topics",
@@ -161,8 +164,6 @@ ADDED_PREFIXES = (
     "/api/alpr-cameras/counties",
     "/api/health/center-",
     "/api/openpublica/meetings/by-video/",
-    "/api/jurisdiction-mapping/unmapped",
-    "/api/jurisdiction-mapping/missing-youtube-channel",
 )
 ADDED_EXACT = (
     "/api/policy-question/",

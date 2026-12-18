@@ -6,7 +6,7 @@ displayed_sidebar: developersSidebar
 
 ## Overview
 
-The **Jurisdiction Discovery System** finds the official websites and meeting minutes URLs of local governments across the United States using **pattern-based matching** and **public datasets**. The U.S. has about 91,000 local governments ([Census Bureau, 2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html)). About 40% are special districts, which Open Navigator does not include.
+The **Jurisdiction Discovery System** finds the official websites and meeting minutes URLs of local governments across the United States using **pattern-based matching** and **public datasets**. The U.S. has about 91,000 local governments ([Census Bureau, 2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html)). About 40% are special districts, which CommunityOne Navigator does not include.
 
 ## Yes Sustainable Approach (No Deprecated APIs)
 

@@ -145,6 +145,18 @@ class StageReportRow(BaseModel):
     done: int = 0
     total: int = 0
     failed: int = 0
+    # Discover only (#4228): ``failed`` split into places searched with nothing found and places not searched yet.
+    searched_none: int = 0
+    not_searched: int = 0
+    # Discover only (#4593): places whose search finished in the last 24 hours and since midnight Pacific, and the
+    # ETA for ``not_searched`` at the last 24 hours' pace (api/batch_jobs/discover_eta.py). ``eta_hours`` is null
+    # when there is no pace to go on, and ``eta_note`` says why.
+    searched_24h: int = 0
+    searched_today: int = 0
+    rate_per_hour: float | None = None
+    eta_hours: float | None = None
+    eta_basis: str = ""
+    eta_note: str = ""
     last_at: str = ""
     # Optional per-entity split (only populated for the discover stage today).
     breakdown: List[StageBreakdownEntry] = Field(default_factory=list)
@@ -263,6 +275,7 @@ def _load_dashboard(
         build_dashboard_data,
         build_dashboard_summary,
     )
+    from api.batch_jobs.discover_eta import apply_discover_eta
 
     if detail == "summary":
         payload = build_dashboard_summary(limit=batch_limit, cohort=cohort)
@@ -276,7 +289,7 @@ def _load_dashboard(
             video_mode=video_mode,
             cohort=cohort,
         )
-    return _sanitize_dashboard_payload(payload)
+    return apply_discover_eta(_sanitize_dashboard_payload(payload), _discover_quota_out_today())
 
 
 @router.get("/stream", dependencies=[Depends(require_admin)])
@@ -935,8 +948,8 @@ def _latest_launch_log(step: str) -> Optional[Path]:
 _OUTSIDE_NOTE = "started outside this page"
 
 
-def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
-    """Which of ``paths`` a live process holds open for writing (#3902).
+def _log_writer_pids(paths: List[Path]) -> Dict[Path, set[int]]:
+    """The live processes holding each of ``paths`` open for writing; a path no process writes is left out (#3902).
 
     ``launch.json`` only knows jobs started from the page. A job started in a terminal still writes its log, so an open
     write handle is the evidence that it runs. Read handles (``tail -f``, this API) don't count. Without ``/proc`` the
@@ -948,7 +961,7 @@ def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
             wanted[str(path.resolve())] = path
         except OSError:
             continue
-    found: set[Path] = set()
+    found: Dict[Path, set[int]] = {}
     if not wanted:
         return found
     try:
@@ -965,16 +978,19 @@ def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
             try:
                 hit = wanted.get(os.readlink(link))
                 if hit is not None and os.lstat(link).st_mode & 0o200:
-                    found.add(hit)
+                    found.setdefault(hit, set()).add(int(pid))
             except OSError:
                 continue
-        if len(found) == len(wanted):
-            break
     return found
 
 
-def _steps_running_outside() -> set[str]:
-    """Steps whose newest log a live process is writing though no live ``launch.json`` row covers them (#3902)."""
+def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
+    """Which of ``paths`` a live process holds open for writing (#3902)."""
+    return set(_log_writer_pids(paths))
+
+
+def _outside_logs() -> Dict[str, Path]:
+    """Each step's newest log that no live ``launch.json`` row covers and that has no exit code."""
     tracked = {str(m.get("step") or "") for m in _read_launches() if _pid_alive(m.get("pid"))}
     logs: Dict[str, Path] = {}
     for step in _LAUNCH_STEPS:
@@ -984,8 +1000,116 @@ def _steps_running_outside() -> set[str]:
         exit_path = log.with_suffix(".exit")
         if not exit_path.is_file() or _exit_file_is_vanished(exit_path):
             logs[step] = log
+    return logs
+
+
+def _steps_running_outside() -> set[str]:
+    """Steps whose newest log a live process is writing though no live ``launch.json`` row covers them (#3902)."""
+    logs = _outside_logs()
     live = _logs_with_live_writer(list(logs.values()))
     return {step for step, log in logs.items() if log in live}
+
+
+_OUTSIDE_STOP_WAIT_SECONDS = 10.0
+
+
+def _stop_outside_step(step: str, sig: int) -> "tuple[List[int], bool]":
+    """Stop a step started outside the page: ``(pids signalled, whether they all ended)`` (#4228).
+
+    Only the processes writing the step's newest log are signalled, one by one: a job started in a terminal can share
+    its process group with other work. This API is never one of them. The exit record is written once every writer is
+    gone, so the page says it was stopped here and not that it vanished.
+    """
+    log = _outside_logs().get(step)
+    if log is None:
+        return [], True
+    own = {os.getpid(), os.getppid()}
+
+    def writers() -> set[int]:
+        return _log_writer_pids([log]).get(log, set()) - own
+
+    # Lowest pid first, so a driver script usually ends before the child it waits on and can't start the next one. A
+    # child that still slips in is signalled on a later pass.
+    signalled: List[int] = []
+    deadline = time.monotonic() + _OUTSIDE_STOP_WAIT_SECONDS
+    while live := writers():
+        for pid in sorted(live - set(signalled)):
+            logger.info("signalling outside job step={} pid={} sig={}", step, pid, signal.Signals(sig).name)
+            signalled.append(pid)
+            try:
+                os.kill(pid, sig)
+            except OSError as exc:
+                logger.warning("could not signal outside job step={} pid={}: {}", step, pid, exc)
+        if time.monotonic() >= deadline:
+            return signalled, False
+        time.sleep(0.25)
+    if not signalled:
+        return [], True
+    try:
+        log.with_suffix(".exit").write_text("143\nstopped from this page\n", encoding="utf-8")
+    except OSError as exc:
+        logger.warning("could not write the exit record for step={}: {}", step, exc)
+    return signalled, True
+
+
+_SEARCH_STOPPED_RE = re.compile(r"YouTube API search stopped until (.+?): every key is out")
+_SEARCH_SKIPPED_RE = re.compile(r"YouTube API search was skipped \(quota\)")
+_SEARCH_RESUMED_RE = re.compile(r"YouTube API search resumes")
+_SEARCHES_USED_UP_NOTE = (
+    "Today's YouTube searches are used up. It keeps reading government websites, and searches start again after"
+    " midnight Pacific time."
+)
+
+
+def _discover_search_note(lines: List[str]) -> str:
+    """Why a running Discover finds less: its YouTube searches are used up until the daily reset (#4228)."""
+    for line in reversed(lines):
+        if _SEARCH_RESUMED_RE.search(line):
+            return ""
+        if _SEARCH_SKIPPED_RE.search(line):
+            return _SEARCHES_USED_UP_NOTE
+        m = _SEARCH_STOPPED_RE.search(line)
+        if m:
+            try:
+                until = datetime.fromisoformat(m.group(1))
+            except ValueError:
+                return _SEARCHES_USED_UP_NOTE
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=timezone.utc)
+            return _SEARCHES_USED_UP_NOTE if until > datetime.now(timezone.utc) else ""
+    return ""
+
+
+def _last_midnight_pacific() -> datetime:
+    """The start of the YouTube quota day: the latest midnight in America/Los_Angeles, as an aware datetime."""
+    from zoneinfo import ZoneInfo
+
+    now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _discover_quota_out_today() -> bool:
+    """True when the newest Discover log says today's YouTube searches are used up (#4593).
+
+    The log must have a line from today's quota day (since midnight Pacific): an old log saying the searches were used
+    up says nothing about today. Reads only the log tail. This checks that the log's newest line is from today's
+    quota day, not the quota-skip line itself: it relies on the scraper logging "YouTube API search resumes" on the
+    first search after the reset, which clears ``_discover_search_note``.
+    """
+    log = _latest_launch_log("discover")
+    if log is None:
+        return False
+    lines = _tail_lines(log, 2000)
+    if not _discover_search_note(lines):
+        return False
+    _current, since = _parse_current(lines)
+    iso = _log_ts_to_utc_iso(since)
+    if not iso:
+        return False
+    try:
+        return datetime.fromisoformat(iso) >= _last_midnight_pacific()
+    except ValueError:
+        return False
 
 
 def _launch_log_signals(step: str, *, lines: int = 80) -> Dict[str, Any]:
@@ -1095,6 +1219,12 @@ class LaunchStepStatus(BaseModel):
     ended_reason: str = ""
     last_line: str = ""
     last_at: str = ""
+    # What the owner should know about a running step, in plain words (#4228): today, YouTube searches used up.
+    note: str = ""
+    # Discover while running (#4593), from its log tail: median seconds per place, and the last place it finished.
+    seconds_per_place: float | None = None
+    last_place: str = ""
+    last_place_at: str = ""
 
 
 class LaunchStatusResponse(BaseModel):
@@ -1639,12 +1769,17 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
     for step in _steps_running_outside():
         by_step[step] = {"state": "running", "ended_reason": _OUTSIDE_NOTE}
 
+    from api.batch_jobs.discover_eta import discover_log_pace
+
     rows: List[LaunchStepStatus] = []
     for step in _LAUNCH_STEPS:
         item = by_step.get(step)
         if not item:
             continue
         last_line, last_at = _log_last_line_and_at(step)
+        log = _latest_launch_log(step) if step == "discover" and item["state"] == "running" else None
+        tail = _tail_lines(log, 2000) if log else []
+        pace = discover_log_pace(tail) if tail else {}
         rows.append(
             LaunchStepStatus(
                 step=step,
@@ -1652,6 +1787,10 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
                 ended_reason=item["ended_reason"],
                 last_line=last_line,
                 last_at=last_at,
+                note=_discover_search_note(tail) if tail else "",
+                seconds_per_place=pace.get("seconds_per_place"),
+                last_place=str(pace.get("last_place") or ""),
+                last_place_at=_log_ts_to_utc_iso(str(pace.get("last_place_at") or "")),
             )
         )
     return rows
@@ -1990,7 +2129,8 @@ class StopResponse(BaseModel):
 )
 async def stop_pipeline(req: StopRequest) -> StopResponse:
     """Stop running pipeline launch(es). Signals the detached process group so the
-    whole subtree exits. ``step`` targets one step; omit it to stop everything."""
+    whole subtree exits. ``step`` targets one step; omit it to stop everything the page started. A step started
+    outside the page stops only when it is named (#4228)."""
     if not _launch_enabled():
         raise HTTPException(
             status_code=403, detail="Job control disabled (set BATCH_JOBS_ALLOW_LAUNCH=1)."
@@ -2039,7 +2179,21 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
         return stopped_steps, stopped_pids
 
     stopped_steps, stopped_pids = await asyncio.to_thread(_do_stop)
+    ended = True
+    if step and not stopped_pids:
+        outside_pids, ended = await asyncio.to_thread(_stop_outside_step, step, sig)
+        if outside_pids:
+            stopped_pids = outside_pids
+            stopped_steps = [*stopped_steps, step]
     steps = sorted(set(s for s in stopped_steps if s))
+    if not ended:
+        return StopResponse(
+            stopped=0,
+            steps=steps,
+            pids=stopped_pids,
+            detail=f"Asked the {step} job to stop. It is still finishing its current work; press Stop again if it "
+            "is still running in a minute.",
+        )
 
     # Also clear orphan ``running`` batch rows so Run all re-enables (#742).
     # Stop may find no live PIDs (launch.json already empty) while
@@ -2286,12 +2440,22 @@ async def list_cohorts() -> CohortsResponse:
         ) from exc
 
 
+class SpendSplit(BaseModel):
+    """A total by how it was paid (#4088). Free-tier calls cost 0, so they aren't listed."""
+
+    credit_usd: float = 0
+    paid_usd: float = 0
+    unrecorded_usd: float = 0
+
+
 class SpendTotal(BaseModel):
     """Spend over a window. ``cost_usd`` sums priced calls only; null when none were priced."""
 
     cost_usd: Optional[float] = None
     call_count: int = 0
     unpriced_call_count: int = 0
+    failed_call_count: int = 0
+    split: SpendSplit = Field(default_factory=SpendSplit)
 
 
 class SpendTotals(BaseModel):
@@ -2305,9 +2469,12 @@ class SpendRow(BaseModel):
     stage: str
     model: str
     api_mode: str
+    #: free_tier, credit, paid, or null when nobody has recorded how it was paid (#4088).
+    paid_with: Optional[str] = None
     call_count: int
     cost_usd: Optional[float] = None
     unpriced_call_count: int
+    failed_call_count: int = 0
 
 
 class SpendResponse(BaseModel):
@@ -2325,14 +2492,18 @@ def _empty_spend() -> SpendResponse:
 
 
 def _spend_total(row: Optional[tuple]) -> SpendTotal:
-    # row = (cost_usd, priced_calls, call_count, unpriced_calls); cost stays null when nothing was priced.
-    if not row or row[2] is None:
+    # row = (cost, calls, unpriced, failed, credit, paid, unrecorded); a cost stays null when nothing was priced.
+    if not row or row[1] is None:
         return SpendTotal()
-    cost, priced, calls, unpriced = row
+    cost, calls, unpriced, failed, credit, paid, unrecorded = row
     return SpendTotal(
-        cost_usd=float(cost) if cost is not None and (priced or 0) > 0 else None,
+        cost_usd=float(cost) if cost is not None else None,
         call_count=int(calls or 0),
         unpriced_call_count=int(unpriced or 0),
+        failed_call_count=int(failed or 0),
+        split=SpendSplit(
+            credit_usd=float(credit or 0), paid_usd=float(paid or 0), unrecorded_usd=float(unrecorded or 0)
+        ),
     )
 
 
@@ -2353,27 +2524,32 @@ def load_spend(conn: Any, days: int) -> SpendResponse:
         totals: Dict[str, SpendTotal] = {}
         for key, span in (("today", 1), ("last_7d", 7), ("last_30d", 30)):
             cur.execute(
-                "SELECT sum(cost_usd), sum(priced_call_count), sum(call_count), sum(unpriced_call_count) "
+                "SELECT sum(billed_usd), sum(call_count), sum(unpriced_call_count), sum(failed_call_count), "
+                "sum(billed_usd) FILTER (WHERE paid_with = 'credit'), "
+                "sum(billed_usd) FILTER (WHERE paid_with = 'paid'), "
+                "sum(billed_usd) FILTER (WHERE paid_with = '(none)') "
                 "FROM gold.llm_cost_daily "
                 "WHERE usage_date > (now() AT TIME ZONE 'UTC')::date - %s",
                 (span,),
             )
             totals[key] = _spend_total(cur.fetchone())
         cur.execute(
-            "SELECT usage_date, stage, model, api_mode, sum(call_count), "
-            "CASE WHEN sum(priced_call_count) > 0 THEN sum(cost_usd) END, sum(unpriced_call_count) "
+            "SELECT usage_date, stage, model, api_mode, nullif(paid_with, '(none)'), sum(call_count), "
+            "sum(billed_usd), sum(unpriced_call_count), sum(failed_call_count) "
             "FROM gold.llm_cost_daily "
             "WHERE usage_date > (now() AT TIME ZONE 'UTC')::date - %s "
-            "GROUP BY usage_date, stage, model, api_mode "
-            "ORDER BY usage_date DESC, stage, model, api_mode",
+            "GROUP BY usage_date, stage, model, api_mode, paid_with "
+            "ORDER BY usage_date DESC, stage, model, api_mode, paid_with",
             (days,),
         )
         rows = [
             SpendRow(
                 usage_date=str(r[0]), stage=r[1], model=r[2], api_mode=r[3],
-                call_count=int(r[4] or 0),
-                cost_usd=float(r[5]) if r[5] is not None else None,
-                unpriced_call_count=int(r[6] or 0),
+                paid_with=r[4],
+                call_count=int(r[5] or 0),
+                cost_usd=float(r[6]) if r[6] is not None else None,
+                unpriced_call_count=int(r[7] or 0),
+                failed_call_count=int(r[8] or 0),
             )
             for r in cur.fetchall()
         ]
@@ -2393,8 +2569,8 @@ async def spend_route(
 ) -> SpendResponse:
     """Model spend from ``gold.llm_cost_daily`` (admin, #2073).
 
-    Totals sum priced cost only and report the unpriced call count beside it; ``cost_usd`` is null
-    when unknown, never 0. ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
+    ``cost_usd`` is what was billed: 0 on a free-tier key, null when unknown, never a guess. Totals report the
+    calls with no price and the calls that failed beside it, and split the cost by how it was paid (#4088). ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
     """
     from api.batch_jobs.batch_job_db import get_db_connection
 

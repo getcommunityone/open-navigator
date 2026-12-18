@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.event`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.event`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions. Its materialize mode keeps these columns but fewer rows (the Neon serving scope).'
 tags:
 - open-navigator
@@ -58,127 +58,159 @@ schema:
     name: event_title
     logicalType: string
     physicalType: text
+    description: 'Meeting title as published by the source (CDP event title, or the LocalView/YouTube video title). Never empty: CDP rows without a title are dropped.'
   - id: event_description
     name: event_description
     logicalType: string
     physicalType: text
+    description: Free-text description of the meeting from the source (CDP event description, or the YouTube video description for LocalView rows). Null when the source gave none.
   - id: event_date
     name: event_date
     logicalType: date
     physicalType: date
+    description: Calendar date the meeting took place. Never null for CDP rows (rows without a date are dropped).
   - id: event_time
     name: event_time
     logicalType: time
     physicalType: time without time zone
+    description: Local start time of the meeting from CDP. Always null for LocalView rows, which carry only a date.
   - id: event_datetime
     name: event_datetime
     logicalType: timestamp
     physicalType: timestamp without time zone
+    description: Start date and time of the meeting (no time zone) from CDP's event_datetime. Always null for LocalView rows.
   - id: body_name
     name: body_name
     logicalType: string
     physicalType: text
+    description: Name of the meeting body, such as a city council or planning commission. For CDP rows this is the CDP body name; for LocalView rows it is LocalView's meeting_type label.
   - id: body_description
     name: body_description
     logicalType: string
     physicalType: text
+    description: Description of the meeting body from CDP. Always null for LocalView rows.
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string
     physicalType: text
+    description: Canonical jurisdiction id of the place that held the meeting (see jurisdictions.jurisdiction_id). For LocalView rows a hand-reviewed YouTube attribution override (int_youtube__attribution_override) wins over LocalView's resolved place; an override with no place leaves this null.
   - id: channel_id
     name: channel_id
     logicalType: string
     physicalType: text
+    description: YouTube channel id that published the meeting video, when known.
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: 'Name of the place that held the meeting. For LocalView rows: the attribution override''s name, else the canonical jurisdiction name, else the place name as LocalView scraped it.'
   - id: jurisdiction_type
     name: jurisdiction_type
     logicalType: string
     physicalType: text
+    description: Type of the place, using the API's level values (city, town, county, state, school_district) for LocalView rows resolved to a canonical jurisdiction; for CDP rows, the value CDP supplied.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: Two-letter US state code (upper case) of the place that held the meeting.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full US state name of the place that held the meeting.
   - id: city
     name: city
     logicalType: string
     physicalType: text
+    description: City name. For CDP rows the city CDP supplied; for LocalView rows the attribution override's city, else the place name as LocalView scraped it.
   - id: location
     name: location
     logicalType: string
     physicalType: text
+    description: Meeting venue from CDP (for example a chamber or address). Always null for LocalView rows.
   - id: location_description
     name: location_description
     logicalType: string
     physicalType: text
+    description: Extra detail about the venue from CDP. Always null for LocalView rows.
   - id: meeting_type
     name: meeting_type
     logicalType: string
     physicalType: text
+    description: Kind of meeting as labelled by the source (for example regular or special session for CDP, or LocalView's meeting-type label).
   - id: status
     name: status
     logicalType: string
     physicalType: text
+    description: Meeting status from CDP (for example scheduled or cancelled). Always null for LocalView rows.
   - id: agenda_url
     name: agenda_url
     logicalType: string
     physicalType: text
+    description: Link to the meeting agenda (CDP agenda_uri). Always null for LocalView rows.
   - id: minutes_url
     name: minutes_url
     logicalType: string
     physicalType: text
+    description: Link to the meeting minutes (CDP minutes_uri). Always null for LocalView rows.
   - id: video_url
     name: video_url
     logicalType: string
     physicalType: text
+    description: Link to the meeting video (CDP session video_uri, or the YouTube URL for LocalView rows). Unique across the table and used to deduplicate CDP and LocalView rows.
   - id: session_content_hash
     name: session_content_hash
     logicalType: string
     physicalType: text
+    description: CDP session content hash that identifies the video session's content. Always null for LocalView rows.
   - id: view_count
     name: view_count
     logicalType: integer
     physicalType: bigint
+    description: YouTube view count of the meeting video at the time the source captured it. Null when unknown.
   - id: duration_minutes
     name: duration_minutes
     logicalType: number
     physicalType: double precision
+    description: Length of the meeting video in minutes.
   - id: like_count
     name: like_count
     logicalType: integer
     physicalType: bigint
+    description: YouTube like count of the meeting video at the time the source captured it. Null when unknown.
   - id: language
     name: language
     logicalType: string
     physicalType: text
+    description: Language code of the meeting (lower case) from CDP. Always null for LocalView rows.
   - id: channel_type
     name: channel_type
     logicalType: string
     physicalType: text
+    description: Kind of YouTube channel that published the video, as labelled by the source (for example an official government channel). Meaning of each value is set upstream in bronze_events_cdp / bronze_events_localview.
   - id: channel_url
     name: channel_url
     logicalType: string
     physicalType: text
+    description: Link to the publishing YouTube channel from CDP. Always null for LocalView rows.
   - id: source
     name: source
     logicalType: string
     physicalType: text
+    description: 'Where the row came from, lower case: the CDP feed''s source value (for example youtube or legistar) or ''localview''.'
   - id: datasource_id
     name: datasource_id
     logicalType: string
     physicalType: text
+    description: Id of the record in its source system. For LocalView rows this is the YouTube video id.
   - id: external_source_id
     name: external_source_id
     logicalType: string
     physicalType: text
+    description: 'CDP external_source_id: the meeting''s id in the system CDP scraped it from. Always null for LocalView rows.'
   - id: last_updated
     name: last_updated
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: Time this table was last rebuilt (the dbt run's timestamp), not when the meeting changed.

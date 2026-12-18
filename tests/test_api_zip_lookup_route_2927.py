@@ -35,15 +35,17 @@ def _row(
 
 
 class _Conn:
-    def __init__(self, rows: list[dict] | Exception):
+    def __init__(self, rows: list[dict] | Exception, districts: list[dict] | Exception | None = None):
         self.rows = rows
+        self.districts = districts if districts is not None else []
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
-        if isinstance(self.rows, Exception):
-            raise self.rows
-        return self.rows
+        out = self.districts if "special_districts" in sql else self.rows
+        if isinstance(out, Exception):
+            raise out
+        return out
 
 
 class _Acquire:
@@ -67,8 +69,8 @@ class _Pool:
 
 @pytest.fixture
 def call(monkeypatch):
-    def make(rows: list[dict] | Exception, zip_code: str):
-        conn = _Conn(rows)
+    def make(rows: list[dict] | Exception, zip_code: str, districts: list[dict] | Exception | None = None):
+        conn = _Conn(rows, districts)
 
         async def fake_pool():
             return _Pool(conn)
@@ -105,6 +107,7 @@ def test_partial_city_zip_asks_place_and_resolves_county(call) -> None:
             "layer": "county",
             "jurisdiction_id": "tuscaloosa_01125",
             "name": "Tuscaloosa County",
+            "state_code": None,
         }
     ]
     assert len(body["questions"]) == 1
@@ -134,6 +137,25 @@ def test_whole_zip_resolves_without_a_question(call) -> None:
     assert [x["name"] for x in body["resolved"]] == ["Tuscaloosa", "Tuscaloosa County"]
 
 
+def test_a_town_is_told_from_the_city_that_shares_its_name(call) -> None:
+    rows = [
+        {**_row("place", "a", "Twinville charter", 0.5, jtype="town"), "state_code": "MI"},
+        {**_row("place", "b", "Twinville", 0.2), "state_code": "MI"},
+        {**_row("place", "c", "Twinville", 0.2, jtype="town"), "state_code": "NY"},
+        {**_row("place", "d", "Twin plantation", 0.1, jtype="town"), "state_code": "ME"},
+    ]
+    r, _ = call(rows, "35405")
+    choices = r.json()["questions"][0]["choices"]
+    assert [c["label"] for c in choices] == [
+        "Twinville charter township", "Twinville", "Twinville (town)", "Twin plantation",
+    ]
+
+
+def test_a_merged_city_is_called_by_its_everyday_name(call) -> None:
+    r, _ = call([_row("place", "m", "Metroville (Metro Metroville and Test County)", 1.0)], "35405")
+    assert r.json()["resolved"][0]["name"] == "Metroville"
+
+
 def test_row_without_a_name_is_left_out_not_invented(call) -> None:
     rows = [
         _row("place", "tuscaloosa_0177256", "Tuscaloosa", 0.97),
@@ -153,6 +175,7 @@ def test_zip_with_no_rows_is_available_and_empty(call) -> None:
         "available": True,
         "resolved": [],
         "questions": [],
+        "special_districts": [],
     }
 
 
@@ -166,6 +189,7 @@ def test_missing_mart_is_unavailable_not_an_error(call) -> None:
         "available": False,
         "resolved": [],
         "questions": [],
+        "special_districts": [],
     }
 
 
@@ -185,3 +209,47 @@ def test_route_is_mounted_in_the_app() -> None:
     from api.main import app
 
     assert app.url_path_for("lookup_zip", zip_code="35401") == "/api/lookup/zip/35401"
+
+
+def _county_zip() -> list[dict]:
+    return [
+        _row("place", "tuscaloosa_0177256", "Tuscaloosa", 0.99, zcta="35401"),
+        _row("county", "tuscaloosa_01125", "Tuscaloosa County", 1.0, jtype="county", zcta="35401"),
+    ]
+
+
+def test_no_district_boundaries_counts_the_countys_listed_districts(call) -> None:
+    districts = [{"county_jurisdiction_id": "tuscaloosa_01125", "county_name": "Tuscaloosa County", "state_code": "AL", "count": 7}]
+    r, conn = call(_county_zip(), "35401", districts)
+    body = r.json()
+    assert body["special_districts"] == [
+        {"county_jurisdiction_id": "tuscaloosa_01125", "county_name": "Tuscaloosa County", "state_code": "AL", "count": 7}
+    ]
+    sql, params = conn.calls[1]
+    assert "special_districts" in sql and params == (["tuscaloosa_01125"],)
+    assert "35401" not in params  # the ZIP never reaches the district query
+
+
+def test_a_zip_with_district_boundaries_gets_no_count(call) -> None:
+    rows = [*_county_zip(), _row("special_district:fire", "fire_d1", "North Fire District", 1.0, jtype="special_district", zcta="35401")]
+    r, conn = call(rows, "35401", [{"county_jurisdiction_id": "tuscaloosa_01125", "county_name": "x", "state_code": "AL", "count": 7}])
+    assert r.json()["special_districts"] == []
+    assert len(conn.calls) == 1
+
+
+def test_no_county_row_means_no_district_query(call) -> None:
+    r, conn = call([_row("place", "tuscaloosa_0177256", "Tuscaloosa", 0.99)], "35405")
+    assert r.json()["special_districts"] == []
+    assert len(conn.calls) == 1
+
+
+def test_missing_special_districts_table_still_answers(call) -> None:
+    r, _ = call(_county_zip(), "35401", asyncpg.exceptions.UndefinedTableError("relation does not exist"))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["special_districts"] == [] and [x["name"] for x in body["resolved"]] == ["Tuscaloosa", "Tuscaloosa County"]
+
+
+def test_a_failing_count_never_breaks_the_lookup(call) -> None:
+    r, _ = call(_county_zip(), "35401", RuntimeError("boom"))
+    assert r.status_code == 200 and r.json()["special_districts"] == []

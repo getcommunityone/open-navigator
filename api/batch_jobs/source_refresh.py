@@ -5,6 +5,7 @@ Pure functions: no database, no subprocess. The route (api/routes/batch_job_sour
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from typing import Mapping, Optional
 from urllib.parse import urlparse
@@ -45,8 +46,30 @@ def local_dsn(env: Mapping[str, str]) -> Optional[str]:
     return dsn if host in _LOCAL_HOSTS else None
 
 
+_OPENSTATES_MONTH_DB = re.compile(r"^openstates_(\d{4})_(\d{2})$")
+
+
+def openstates_dump_month(env: Mapping[str, str]) -> Optional[str]:
+    """The dump month of the OpenStates copy in use, read from OPENSTATES_DATABASE_URL's database name (#2183).
+
+    A copy restored by ``ingestion.openstates.restore`` is named ``openstates_<yyyy>_<mm>``; any other name (the
+    hand-loaded ``openstates``) has no known month and answers None, never a guess.
+    """
+    url = (env.get("OPENSTATES_DATABASE_URL") or "").strip()
+    if not url:
+        return None
+    try:
+        db = urlparse(url).path.lstrip("/")
+    except ValueError:
+        return None
+    m = _OPENSTATES_MONTH_DB.match(db)
+    return f"{m.group(1)}-{m.group(2)}" if m else None
+
+
 def blocked_reason(src: Source, *, enabled: bool, free_gb: Optional[float], running_key: Optional[str],
                    dsn: Optional[str]) -> Optional[str]:
+    if not src.refreshable:
+        return "no load command: this source is only listed"
     if src.cost_class == "billed":
         return "billed source: never launched from the page"
     if not enabled:

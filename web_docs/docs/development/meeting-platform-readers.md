@@ -1,7 +1,7 @@
 ---
 sidebar_position: 46
 title: Meeting platform readers (Granicus and Legistar)
-description: How Open Navigator reads meetings from Granicus, Legistar, and the other public meeting vendors, and what lands in bronze.
+description: How CommunityOne Navigator reads meetings from Granicus, Legistar, and the other public meeting vendors, and what lands in bronze.
 ---
 
 # Meeting platform readers (Granicus and Legistar)
@@ -29,7 +29,10 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 |---|---|
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
-| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast, Municode. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.municode` | a Municode Meetings portal (`<place>-<st>.municodemeetings.com`): every page of its meeting table, with the agenda, packet and minutes files (#4433) |
+| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.own_site` | a government's own agendas page (#4572): the dated agenda and minutes files linked on it |
+| `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
@@ -71,7 +74,8 @@ drop it. The readers now look for the date in the page fields they already have,
 |---|---|
 | Granicus `ViewPublisher.php` | the date cell, any cell, the whole row (a `<th>` included), then a date in a linked file name (never the `*.php?clip_id=` viewer links) |
 | Granicus RSS | `pubDate` (an ISO timestamp now parses too), then the item title |
-| Municode Meetings, IQM2, CivicWeb, NovusAGENDA, PrimeGov, Cablecast (`meetings_from_listing`) and eScribe | the link's text, `title` or `aria-label`, then a date in its URL, then the nearest enclosing row that names exactly one date |
+| Municode Meetings (`meetings_from_municode`) | the row's `date-display-single` `content` timestamp, then its `MM/DD/YYYY` text |
+| IQM2, CivicWeb, NovusAGENDA, PrimeGov, Cablecast (`meetings_from_listing`) and eScribe | the link's text, `title` or `aria-label`, then a date in its URL, then the nearest enclosing row that names exactly one date |
 
 The forms read include `12/02/2025 - 06:00 PM`, `Council 12-02-2025`, `2025-12-02T18:00:00`,
 `Sept. 9, 2025`, `October 7th, 2025`, `02 Dec 2025` and `Minutes_07152025.pdf`. A year before
@@ -137,5 +141,187 @@ downloads a video, it must check the video host's robots.txt.
 
 **A Legistar portal found by URL pattern counts only when it is confirmed.** The Web
 API must serve the slug, and the slug's calendar page must name the government and its
-state. Granicus and the other vendors are not guessed by URL pattern. Only a portal the
-government's own site linked is read.
+state. Granicus and the other vendors are not guessed by URL pattern, except Municode Meetings (below). Otherwise
+only a portal the government's own site linked is read.
+
+## Municode Meetings (#4433)
+
+Municode Meetings serves each government at `<place>-<st>.municodemeetings.com` (Kingsport, Tennessee:
+`kingsport-tn`). It is a public meeting platform in AGENTS.md, and `municodemeetings.com` is on the public meeting host
+list in `scrapers/platforms/http.py`.
+
+**Reading a portal.** `scrapers.platforms.municode` reads the portal's meeting table, 25 meetings a page, newest
+first, then `?page=1`, `?page=2` and so on until a page is empty, repeats the one before, or holds only meetings older
+than `--since`. Each row gives the date and time, the meeting name, and the agenda, agenda packet and minutes PDFs on
+Municode's file store (`mccmeetings.blob.core.usgovcloudapi.net`). The packet goes in `raw.packet_url`, and in
+`agenda_url` when there is no agenda. A meeting is logged from its agenda or minutes whether or not it has a video.
+A video link opens the meeting's own page, not a video file, so such a meeting has `has_video` set and no
+`video_url`. The body isn't on the page apart from the meeting name, so `body_name` stays empty. `meeting_uid` is
+`<host>:<md5(detail url)[:16]>`, the id the generic link reader gave these rows before, so a re-read updates them.
+Each row's text copy on `meetings.municode.com` is never read: that host answers with a bot check. Pacing is the
+portal's robots.txt Crawl-delay (15 seconds on the portals read so far): about 8 minutes for a portal with a
+30-page history.
+
+```bash
+python -m scrapers.platforms.run --known-sources --platform municode_meetings --since 2023-01-01 --apply
+```
+
+**Finding every portal.** Municode publishes no list of its portals. The bare domain redirects to CivicPlus, the
+certificate logs show one wildcard certificate, and `meetings.municode.com` is bot-checked. The survey guessed a
+portal only when the government's own site failed, and it confirmed a guess by the page naming the place, which a
+Municode portal page never does (it shows a logo). Kingsport was missed that way. So
+`python -m scrapers.discovery.municode_sweep` guesses each government's portal from its name and state:
+
+1. The guesses come from the patterns of the portals we already knew: `kingsport-tn`, `wallercounty-tx` and
+   `wallerco-tx` for a county, `bladensburgtown-md` and `<name>city-<st>` for every city and town (our city/town
+   label doesn't follow each state's legal class: Bladensburg, Maryland is a town we label a city), and `calumet-il`
+   for Calumet City. A first word is tried for a longer name. `calumet` could be another place's name too, so it is
+   judged like a first word (step 4).
+2. **TLS handshake only.** Municode's server presents a certificate only for a portal that exists. A made-up name
+   fails the handshake in about 0.15 s and no web request is sent. One handshake at a time, 0.4 s apart, since every
+   portal is on one server.
+3. **The home page, through robots.txt**, as `open-navigator`, only for a name that passed. A 403, 429 or bot check
+   stops the sweep.
+4. **It's this government's.** The page is a Municode meetings list (a retired portal redirects to the city's own
+   site and is turned down). The address was built from the place's own name and state, so that is the evidence.
+   When another government in the state has the same name, the one with a population on record (the city, where a
+   Wisconsin town of the same name surrounds it) gets the bare-name portal. A typed address (`watertowntown-wi`)
+   competes only with places of that name and type. Otherwise the portal goes to the report for a person, never to
+   a place. A first-word guess also needs the portal's client code to fit the whole name: its letters appear in
+   order in the name (`KINGSPRT` in `kingsport`, not in `kingston`). The code alone proves nothing either way.
+   Codes are cut to 10 letters (`CRESTHILL`, `WALTONCO`), some are nicknames (`HBOROUGHNJ` for Highlands) and one
+   names the wrong state (`FRSTBRGMA` for Frostburg, Maryland).
+
+A found portal is written to `bronze.bronze_jurisdiction_meeting_source` as `municode_meetings`, with `found_on =
+'municode_sweep'`. The survey keeps those rows when it surveys the place again. Every place checked goes to
+`data/cache/municode_sweep/checked.jsonl`, and a re-run skips those places.
+
+**The sums (2026-12-17).** 38,823 governments are cities, towns or counties in `public.jurisdictions`. Leaving out
+those already on another meeting vendor, 35,445 remain to check, with 108,500 guesses between them: about 17 hours at
+0.4 s apart, plus 15 seconds for each portal found. Counties and cities of 1,000 people or more go first: 10,907
+places, 31,687 guesses, about 5 hours.
+
+**Checked against the portals we knew (2026-12-17).** Of the 77 Municode rows already in the warehouse, the sweep
+guesses the address of 75 and accepts 73. It sends Calumet City, Illinois to the report, because Calumet Park shares
+the name `calumet`, and turns down Urbana, Illinois, whose portal now redirects to the city's own site. The 2 not
+guessed are a second Upper Marlboro portal (`uppermarlboro-committees`) and Madison, Alabama's portal, which the
+survey had recorded against Madison, Missouri (#4439). That misfile is fixed: the survey rejects a vendor host that
+encodes another state (a `-al.` portal never maps to Missouri), and
+`python -m scrapers.discovery.repair_madison_al_municode --apply` re-keys the bronze meeting-source row and any
+meetings already loaded from `madison-al.municodemeetings.com` onto Madison, Alabama.
+
+**A retired portal, and a portal that refuses us (#4506).** The home page is read without following redirects. A
+retired portal redirects to the government's own site (Sandpoint, Idaho: `sandpointidaho.gov/meetings`). It is
+reported as retired, with the target in the report, and the target is never fetched. On 2026-12-17 that site's 403
+was read as Municode refusing us, and the first national run stopped after 4,000 places. A portal that answers 403,
+429 or a bot check stops only that portal, and its place stays unchecked. Three portals in a row stop the run.
+
+**When the network fails.** A name the server turns down (a certificate error) means no portal. A timeout or a
+refused or reset connection means we couldn't tell: that place is not recorded as checked, and 10 places in a row
+like that stop the sweep, since a refusal means stop. A dry run records nothing either, so a later `--apply` run
+checks the same places.
+
+**First run, Tennessee (2026-12-17).** 405 places in 9 minutes (about 2,900 an hour). It found Kingsport
+(`KINGSPRTTN`) and Bedford County. Reading Tennessee's three portals back to 2023 took 4 minutes and logged 557
+meetings: Kingsport 310 (302 with an agenda, 175 with minutes), Bedford County 126 and Jefferson City 121.
+
+```bash
+python -m scrapers.discovery.municode_sweep --limit 50        # dry run: check 50 places, write nothing
+python -m scrapers.discovery.municode_sweep --state TN --apply
+python -m scrapers.discovery.municode_sweep --apply           # everything, resumable
+python -m scrapers.discovery.municode_sweep --apply --include-other-vendors   # and places on other vendors (#4492)
+```
+
+**Places on another meeting vendor (#4492).** By default the sweep skips a government that already has Legistar,
+Granicus, CivicClerk or another meeting vendor on record. Such a place can still keep a board, or its newer meetings,
+on Municode Meetings (owner, 2026-12-17), so `--include-other-vendors` checks them too, after the rest. On
+2026-12-17 that added 3,261 places and 9,703 guesses, about an hour and a half.
+
+## PowerDMS (#538)
+
+PowerDMS is a document store, not a meeting vendor. Tuscaloosa County, Alabama keeps its Commission agendas and minutes
+there, back to 2005.
+
+```bash
+# one library, by key or URL
+python -m scrapers.platforms.run --powerdms-site TuscaloosaAL --jurisdiction-id tuscaloosa_01125 --state-code AL \
+  --since 2005-01-01 --apply
+# every known library: the registered one, and those the survey found
+python -m scrapers.platforms.run --known-sources --platform powerdms --apply
+# then the documents' text
+python -m scrapers.platforms.doctext --platform powerdms --min-interval 2
+```
+
+- **What is kept.** A document counts only when its name has one meeting date and its name or folder says agenda or minutes.
+  Policies, forms and undated papers are dropped, and never fetched or stored. A dated paper that says neither is dropped too.
+- **One meeting per body and date.** The body comes from the folder ("Commission Agendas and Minutes" gives "Commission").
+  A second agenda or set of minutes on the same date, such as an amendment, gets its own row.
+- **Where libraries come from.** The survey's `meeting_documents` links, once #4371 is merged and the survey has run
+  again. Tuscaloosa County is registered by hand in
+  `discover.REGISTERED_PORTALS`, because its website refuses the survey.
+- **Whose library it is.** A library the survey found is read only when its own name is this government's, in the same state
+  and of the same kind (county or city), since a city can link another agency's library.
+- **Cost to PowerDMS.** One list request per library (two when the survey found it), then one request per document.
+
+**Decision (owner, 2026-12-17).** PowerDMS's API terms say not to use undocumented APIs or keep permanent copies "unless
+expressly permitted by the content owner or by applicable law". The owner decided that agendas and minutes of public
+meetings, posted without a login, are plainly public records, and approved this read. Written approval is tracked in #4374.
+Any answer is recorded here.
+
+## A government's own agendas page (#4572)
+
+The survey saved, for 3,781 governments with no meeting platform, the page on their own website that holds agendas and
+minutes (`bronze.bronze_jurisdiction_page_link`, kind `agenda_page`, #4379; 8,074 pages in all, some governments have
+several). Agendas are usually posted days ahead, so these pages are a source of upcoming meetings where there is no video.
+
+```bash
+# dry run: the 100 most populous pages, nothing written
+python -m scrapers.platforms.own_site --limit 100
+# a state or a kind of government, written to bronze_platform_meeting
+python -m scrapers.platforms.own_site --states AL --types county --apply
+# files back to a given day (default: a year ago)
+python -m scrapers.platforms.own_site --since 2026-01-01 --apply
+# then the words
+python -m scrapers.platforms.doctext --platform own_website
+```
+
+- **What it reads.** Only the agendas page itself, one request per page. Two governments on one host fetch in turn, so a 403, 429 or bot check stops the host before
+  the next request. The files are read later by `doctext` (`own_website` is one of
+  its platforms). Which links are agenda or minutes files is `scrapers.discovery.page_links.agenda_file`, the rule the survey
+  used to save the page: menu links, forms, templates, calendars, news stories, pictures and "in 10 minutes" are left out. A
+  file with no date in its text or file name, or with a range of dates, is left out too.
+- **One meeting per body and date.** `bronze_platform_meeting` has `platform = 'own_website'`, `portal` = the agendas page,
+  `meeting_uid` = `<host>:<jurisdiction_id>:<YYYY-MM-DD>:<body-slug>` (host without `www.`; the government is in the id
+  because a county's site can carry its towns' pages), the agenda and minutes on the same row, and
+  `detail_url` = the page the file was listed on. A second paper of the same kind that day for the same body adds `:<n>`
+  (an amended or revised paper is always the later one). The id does not depend on the order of the links. Two pages of one
+  host are read together, so an agendas page and a minutes page fill one meeting.
+- **Body.** From the link text, then the file name, then the page heading (`City Council`, `Planning Commission`, `Board of
+  Commissioners`). A paper that names none has an empty body and the slug `meeting`. It never takes another paper's body:
+  that would change its id once a second body's paper is posted, and the store keeps rows it has written.
+- **Best first.** Governments are read by population, most people first. `--since` defaults to a year ago; a date more than 400
+  days ahead is treated as a misread.
+- **Rules.** The page is fetched by the survey's `Fetcher` (AGENTS.md, Scraping): `open-navigator` user agent, one request at a
+  time per host and at least 2 seconds apart (more for a Crawl-delay), a government's own host skips robots Disallow, other hosts
+  honour it, the one home-line retry over the VPN, no login, no bot-check bypass. A 403, 429 or bot check stops that host for
+  the rest of the run. No browser is started unless `--browser` is given.
+- **Rerun.** An upsert on `(platform, meeting_uid)`: new files are added, nothing is duplicated, so it can run weekly.
+
+### Timed sample (2026-12-18, dry run, 16 governments at once)
+
+100 pages of the 55 most populous governments: 86 read, 14 failed (4 read errors, 3 connect timeouts, 3 server
+disconnects, 4 connect errors; none blocked), 33 governments gave meetings, 19 had no file dated in the last year, 4 errored.
+1,018 meetings: 558 with an agenda file, 619 with a minutes file, 5 dated today or later. Elapsed 411 s, 4.1 s a page and 7.5 s
+a government. At that speed all 8,074 pages take about 9.2 hours (3,781 governments, about 7.9 hours). Log:
+`rebuild_logs/own-site-4572/`.
+
+## Governments that post meetings only on Facebook (#538)
+
+Tuscaloosa County's only meeting video is on its own Facebook page, and Brookwood, Alabama has no meetings page at all, only
+Facebook and Instagram.
+
+- **No crawler reads Facebook.** Posts aren't collected.
+- A government's own Facebook page is an official source of its meeting video. A person can save one public video at a time
+  with `ingestion.manual_recording.facebook` (`AGENTS.md`, #3465, #3510).
+- A private group, and a resident's, campaign or news post, is never a source, even when it shows the meeting.
+- Where Facebook is all there is, the site shows no recording rather than a guess.

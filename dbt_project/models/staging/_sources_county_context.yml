@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_mit_county_president
+        description: >
+          MIT Election Data and Science Lab county presidential returns (doi:10.7910/DVN/VOQCHQ), one row per source row
+          (county x candidate x vote mode) of the years loaded. Loaded by ingestion.elections.county_president (#1260).
+          county_fips is 5-digit text or null; year is integer as landed.
+      - name: bronze_usda_rucc
+        description: >
+          USDA ERS Rural-Urban Continuum Codes 2023, one row per county (PK county_fips). Loaded by ingestion.usda.rucc
+          (#1260). rucc_2023 is 1 to 9 or null.

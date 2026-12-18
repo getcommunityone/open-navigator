@@ -17,7 +17,7 @@ from ingestion.nces.school_district_county import (
 
 # A district in two counties, one in one county, one split twice inside the same county, and junk rows.
 PIPE = (
-    "LEAID|NAME_LEA23|COUNTY|NAME_COUNTY23|LANDAREA|WATERAREA\n"
+    "LEAID|NAME_LEA23|COUNTY|NAME_COUNTY23|ALAND|AWATER\n"
     "2500001|Test Regional|25017|Test County A|3000|10\n"
     "2500001|Test Regional|25021|Test County B|1000|0\n"
     "100005|Test City|01095|Test County C|500|0\n"
@@ -99,8 +99,27 @@ def test_a_file_with_no_usable_rows_stops() -> None:
         parse(df, vintage_year="2023")
 
 
+def test_the_published_2023_file_headers_and_square_miles() -> None:
+    """GRF23 as NCES publishes it: the county is in STCOUNTY, and LANDAREA is in square miles, not square metres."""
+    df = pd.DataFrame(
+        {
+            "LEAID": ["0100001", "0100001"],
+            "NAME_LEA23": ["Test District"] * 2,
+            "STCOUNTY": ["01031", "01045"],
+            "NAME_COUNTY23": ["Test County A", "Test County B"],
+            "COUNT": ["2", "2"],
+            "LANDAREA": ["23.5", "66.5"],
+            "WATERAREA": ["0", "1.08"],
+        }
+    )
+    a, b = parse(df, vintage_year="2023")
+    assert (a.county_geoid, b.county_geoid) == ("01031", "01045")
+    assert a.land_area_m2 == round(23.5 * 2_589_988.110336)
+    assert a.district_land_area_m2 == a.land_area_m2 + b.land_area_m2
+
+
 def test_excel_numbers_keep_their_codes() -> None:
-    df = pd.DataFrame({"LEAID": [100005.0], "COUNTY": [1095.0], "LANDAREA": [12.4]})
+    df = pd.DataFrame({"LEAID": [100005.0], "COUNTY": [1095.0], "ALAND": [12.4]})
     (row,) = parse(df, vintage_year="2023")
     assert (row.district_geoid, row.county_geoid, row.land_area_m2) == (
         "0100005",

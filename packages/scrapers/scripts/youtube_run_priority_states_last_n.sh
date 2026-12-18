@@ -36,7 +36,7 @@
 #   YOUTUBE_USE_WEBSHARE=0           — opt out of Webshare (direct egress + cookies)
 #   DRY_RUN=1          — print jurisdictions / dry-run loaders only
 #   SKIP_CATALOG=1     — skip step 1
-#   CATALOG_FORCE=1    — pass --force (last N videos, not incremental-only-after-last insert)
+#   CATALOG_FORCE=1    — pass --force (last N videos, not only those published after the newest stored video)
 #   CATALOG_YTDLP=1    — unset YOUTUBE_API_KEY for catalog (avoid googleapis.com hangs; use yt-dlp)
 #   CHANNEL_SOURCE=    — override per-jurisdiction catalog source (auto|counties-scraped|municipalities-scraped)
 #   ROUND_ROBIN=0      — process state-by-state (default: interleave states for diversity)
@@ -470,6 +470,10 @@ analyze_one() {
   local tier="${ANALYZE_TIER:-light}"
   local label="Analyze"
   [[ -n "${PART2_ONLY:-}" ]] && label="Reports"
+  # The step every model call of this worker is logged under (#3031): analyze-light, reports-full and so on, so
+  # LLM_BUDGET_USD_<STEP> can compare the step's own spend with its limit.
+  local step_name="analyze-${tier}"
+  [[ -n "${PART2_ONLY:-}" ]] && step_name="reports-${tier}"
   echo "=== ${label} ${tier} ($N newest): $st — $name ($jid) ==="
   local -a ana_args=(
     --jurisdiction-id "$jid"
@@ -515,7 +519,7 @@ analyze_one() {
     fi
     local budget_out="" budget_ec=0 budget_err=""
     budget_err="$(mktemp)"
-    budget_out="$("$PYTHON" -m llm.usage.budget --model "$budget_model" 2>"$budget_err")" || budget_ec=$?
+    budget_out="$("$PYTHON" -m llm.usage.budget --model "$budget_model" --step "$step_name" 2>"$budget_err")" || budget_ec=$?
     if (( budget_ec != 0 )); then
       # Exit 3 = over budget; anything else (the check itself broke) also stops: no proof, no paid call.
       local budget_reason="${budget_out%%$'\n'*}"
@@ -532,7 +536,7 @@ analyze_one() {
     rm -f "$budget_err"
   fi
   local ec=0
-  "$PYTHON" -m llm.gemini.meeting_transcript_policy "${ana_args[@]}" || ec=$?
+  LLM_USAGE_STEP="$step_name" "$PYTHON" -m llm.gemini.meeting_transcript_policy "${ana_args[@]}" || ec=$?
   if (( ec != 0 )); then
     if (( ec == 4 )); then
       # Exit 4 = Gemini prepaid credits depleted (402). It will not clear until credits are added, so every later

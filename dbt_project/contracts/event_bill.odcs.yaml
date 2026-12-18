@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.event_bill`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.event_bill`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator
@@ -69,6 +69,7 @@ schema:
     name: legacy_event_id
     logicalType: integer
     physicalType: integer
+    description: Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id).
   - id: c1_event_id
     name: c1_event_id
     logicalType: string
@@ -78,50 +79,62 @@ schema:
     name: state_code
     logicalType: string
     physicalType: varchar(2)
+    description: Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name derived from state_code (state_code_to_name macro).
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: varchar(200)
+    description: Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name.
   - id: jurisdiction_type
     name: jurisdiction_type
     logicalType: string
     physicalType: varchar(50)
+    description: Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type.
   - id: city
     name: city
     logicalType: string
     physicalType: varchar(100)
+    description: City of the meeting, from civic_event.city.
   - id: leg_id
     name: leg_id
     logicalType: string
     physicalType: text
+    description: Slug the AI gave the piece of legislation (legislation[].leg_id, pattern leg_type_number_year_jurisdiction). Unique within one analysis.
   - id: leg_type
     name: leg_type
     logicalType: string
     physicalType: text
+    description: Kind of legislation as the AI labelled it. Free text.
   - id: official_number
     name: official_number
     logicalType: string
     physicalType: text
+    description: Official number of the legislation as said in the meeting. Null when not stated.
   - id: title
     name: title
     logicalType: string
     physicalType: text
+    description: Title of the legislation as the AI read it. Null when not stated.
   - id: status
     name: status
     logicalType: string
     physicalType: text
+    description: Status of the legislation as the AI read it from the meeting. Free text.
   - id: relevance
     name: relevance
     logicalType: string
     physicalType: text
+    description: One-line headline from the AI on why this legislation mattered in the meeting.
   - id: source_ai_model
     name: source_ai_model
     logicalType: string
     physicalType: varchar(100)
+    description: Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model).
   - id: extracted_at
     name: extracted_at
     logicalType: timestamp

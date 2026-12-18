@@ -10,6 +10,7 @@ import {
 import api from '../lib/api'
 import { extractKeywords, findBestMatch } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
+import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
 
 /**
@@ -239,6 +240,12 @@ export default function MeetingPlayer({
 
       {/* Transcript (#3399: the page's #transcript anchor, which the home map's popup opens) */}
       <div id="transcript" className="scroll-mt-4" />
+      {!isLoading && (showTurns || cues.length > 0) && (
+        <p className="mt-4 text-xs text-gray-500" data-testid="machine-transcript-note">
+          Machine transcript made from the video's audio or captions. It can mishear names and places, so check the
+          video before quoting it.
+        </p>
+      )}
       {isLoading ? (
         <div className="mt-4 text-sm text-gray-500">Loading transcript…</div>
       ) : showTurns ? (
@@ -248,14 +255,14 @@ export default function MeetingPlayer({
           <div className="flex items-center justify-between gap-3 mb-2">
             <h3 className="text-sm font-semibold text-gray-900">
               Transcript
-              <span className="ml-2 font-normal text-gray-400">
+              <span className="ml-2 font-normal text-gray-500">
                 {cues.length.toLocaleString()} cues · click to jump
               </span>
             </h3>
           </div>
 
           <div className="relative mb-2">
-            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
             <input
               type="text"
               value={query}
@@ -319,6 +326,8 @@ export default function MeetingPlayer({
           Open on YouTube →
         </a>
       )}
+      {/* #4284: the transcript is the recording's, whichever page shows it. */}
+      {!isLoading && cues.length > 0 && <ReportMistake about={{ recordType: 'transcript', recordId: `video:${videoId}` }} />}
     </div>
   )
 }

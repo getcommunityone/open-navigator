@@ -179,9 +179,17 @@ and Richard Henry, across the council, its committees and Planning and Zoning.
   the last year so a vacancy reads as one), and officials heard recently. 404 for an unknown place; an empty list when
   we know no bodies.
 - `GET /api/bodies/{id}?limit=`: the body with its place, members, officials heard and recent meetings.
+- Each member carries `photo_url` and `biography` (its first 600 characters) from `person_government`, joined on
+  `person_id`, or null when we hold none (#4398). On 2026-12-17 that was a photo for 61 of the 534 people with a current
+  seat, and a biography for 6. The biography is served as the official published it, with a leading "Personal Profile"
+  heading dropped (`served_biography`). One that mentions family (married, sons, daughter, parents and the like) is
+  still shown, with `biography_names_family` true so it can be reviewed (owner, 2026-12-17, #4403; see
+  [Privacy and data ethics](./privacy-and-data-ethics.md)).
 - The four marts are on the `publish_public_serving` list with ODCS contracts. Their routes live in `api/main.py`, so
   `api.types.ts` (generated from `api.app`) does not change.
-- The place home `/jurisdiction/:jurisdictionId/meetings` shows "Who governs `<place>`" (the heading names the place in
+- The place's Government tab, `/jurisdiction/:jurisdictionId/government` ([Your town pages](./your-town-pages.md)), first shows the main body's current members as cards (#4398): photo, or initials when there is none or it won't load;
+  name; role and district; "Also on" the place's other bodies they sit on; and the start of their biography with a link
+  to their page, only when we hold one. Then it shows "Who governs `<place>`" (the heading names the place in
   the URL, the scope label) and "Officials heard most recently" with a play link to the YouTube moment and a link to
   the official's person page. `/bodies/:bodyId` shows the body with its place as the scope label, members and roles,
   ended seats, officials heard and recent meetings; the Close comes from Layout like every sub-page. Empty states say
@@ -260,12 +268,12 @@ latest 1, so a quiet body is not empty. Seven columns only (`governing_body_id`,
 for `video_id` and the API rebuilds it. Totals live in `governing_body.meeting_count`, so the body page reads "showing
 the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 25 and caps at 25.
 
-## Which body governs an address (#244, first part)
+## Which body governs a home (#244)
 
-`GET /api/governing-body?address=<one line>` (`api/routes/governing_body.py`) answers whether the city, the town or the
-county governs an address, so a resident doesn't lobby a body with no say over it.
+`POST /api/governing-body` with `{latitude, longitude}` (`api/routes/governing_body.py`) answers whether the city, the town or the
+county governs a point, so a resident doesn't lobby a body with no say over it.
 
-- **Point in polygon:** the U.S. Census Geocoder's `geographies/onelineaddress` (public, no key, current boundaries),
+- **Point in polygon:** the U.S. Census Geocoder's `geographies/coordinates` (public, no key, current boundaries),
   with the layers Incorporated Places, County Subdivisions and Counties. We load no boundary files for this.
 - **The rule (`pick_bodies`):**
   1. Inside an active incorporated place (Census FUNCSTAT `A`), the place governs: `basis: incorporated_place`.
@@ -277,16 +285,43 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   county matters either way.
 - **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
   matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
-- **Privacy:** the address is used for the lookup only. It is never stored or logged.
-- Still to do under #244: the address box in the UI that shows the answer and links the body's page, and a check on a
-  set of known addresses near city limits.
+- **Privacy (#4312, #4340):** we never ask for a street address, and a body that holds one is refused (422). The lookup is
+  a `POST` whose body holds the device's point, so it is never in a link. There is no `GET` form. The answer is `no-store`.
+  A failed Census call logs only the error's type, because a web error's text holds the whole Census link, point included.
+- **The page:** `/who-governs` (`web_app/src/pages/WhoGovernsPage.tsx`, words in `web_app/src/utils/governingBody.ts`,
+  location in `web_app/src/utils/devicePoint.ts`). The reader reads "Tuscaloosa County governs where you are" (the body's
+  name first), one line on why (inside a city's limits, in a town or township, or unincorporated county land), and, when
+  they differ, the county's line for county matters. Each body we hold links to its meetings page
+  (`/jurisdiction/<id>/meetings`); a body with a null `jurisdiction_id` gets no link.
+  - **A ZIP code** uses `GET /api/lookup/zip/{zip}`. When the ZIP crosses the city limits the reader picks the side the home
+    is on. Otherwise the page says who governs "most of" that ZIP.
+  - **A location** is the exact answer. It is rounded to about 11 meters in the browser before it is sent. A device that
+    knows its place only to more than 250 meters gets no answer, because the reader could be across the city limits.
+  - **Decision (owner, 17 Dec 2026, #4340):** the page took a street address until then. A ZIP with a pick, or the location,
+    answers the same question, so the address box went.
+  - **Same order as What's near my home (#4565):** "Use my location" first, then "Or enter your ZIP code", and each page
+    links to the other ("What's near my home" for food, shelter or health care; "Who governs where I live" for whether the
+    city or the county decides). Search's start offers it as whether your city, town or county makes the local
+    decisions, never "who sits on" a school board, which this page doesn't answer.
+- **Rate limit, no cache** (16 Dec 2026, cloud worker 1): `/api/governing-body` and `/api/governing-body/officials` share
+  a rule of 20 lookups a minute per client, bursts of 5 (`rate_limit_config` in `api/main.py`), because each lookup
+  calls the Census Geocoder once. Answers are deliberately not cached, in the response cache or in memory: a cache
+  would keep the point, which the privacy rule forbids. A test holds both.
+- **Live check near city limits** (16 Dec 2026, cloud worker 3): `tests/test_governing_body_live_244.py` runs the
+  Census match and `pick_bodies` on eight public buildings in six states and pins the answer Census gave that day:
+  Tuscaloosa and Northport (two cities across the river, one county), Las Vegas City Hall (`incorporated_place`) and
+  the Strip (`county`: a Las Vegas address outside the city's limits, governed by Clark County), Cranberry Township, PA
+  and Meridian charter township, MI (`town_or_township`; Okemos is a census-designated place, so it never governs),
+  Newark, NJ and Edina, MN. Every point is a public building, never a home. It is marked `live`, so CI skips it; run it
+  with `RUN_LIVE_TESTS=1 python -m pytest -q tests/test_governing_body_live_244.py`. A failure means Census boundaries
+  moved or the layer rule broke. All eight passed on 2026-12-16.
 
-## The officials of the body that governs an address (#245, first part)
+## The officials of the body that governs a home (#245, first part)
 
-`GET /api/governing-body/officials?address=<one line>&limit=10` (`api/routes/governing_body.py`) answers who sits on
-the body that governs an address, and how to reach them, so a resident can contact the people whose vote counts.
+`POST /api/governing-body/officials` with the same body plus `limit` (default 10) (`api/routes/governing_body.py`) answers who sits on
+the body that governs a point, and how to reach them, so a resident can contact the people whose vote counts.
 
-- **Which body:** the same resolution as `GET /api/governing-body` (above). A city or town gets its government's
+- **Which body:** the same resolution as `POST /api/governing-body` (described in the section before this one). A city or town gets its government's
   officials (`contact_official.office` `government` or `executive`), and unincorporated county land gets the county's
   officers (`office = 'county'`). The SQL is `api/routes/official_contacts.py`'s, so the two routes can't drift.
 - **Matching the name:** Census's name loses its kind of place ("Testville city" → "Testville", `place_key`), and
@@ -297,7 +332,7 @@ the body that governs an address, and how to reach them, so a resident can conta
   public in their role, and the site never contacts anyone itself (`AGENTS.md`, "Privacy and data ethics").
 - **Empty and unavailable:** no officials on record gives an empty list and a note that says so. An unpublished
   `contact_official` or an unknown state gives `available: false`. Nothing is filled in.
-- **Not yet:** which council district the address is in. That needs council district boundaries, so every seat is
+- **Not yet:** which council district the home is in. That needs council district boundaries, so every seat is
   listed with its district as recorded, and the note says so. State legislators are not returned either.
-- Tests: `tests/test_api_governing_body_officials_245.py`. The address is never stored or logged, and both routes are
+- Tests: `tests/test_api_governing_body_officials_245.py`. The point is never stored or logged, and both routes are
   on the response cache's never list.

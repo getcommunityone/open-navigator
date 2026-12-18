@@ -7,7 +7,7 @@ AI summary, topics and links. Rules this module keeps (web_docs/docs/data-source
 - **Attribution.** Every payload carries ``openpublica_url`` (the meeting's page; their citation rule is title, date
   and link) and an ``attribution`` line that labels the summary as Open Publica's AI text.
 - **Privacy** (AGENTS.md, "Privacy and data ethics"). Summary and transcript text pass through
-  ``redact_response`` (#1468): a private resident becomes "First L.", a home address "[address]", and school-board
+  ``redact_response`` (#1468): a private resident becomes "First L.", a home address "(address removed)", and school-board
   names are masked. Open Publica's ``speaker_names`` map is dropped when a transcript is read and never stored or
   served: a speaker is "Speaker N".
 - **Fair use.** A transcript is fetched from Open Publica only when a page first asks for it, at most one upstream

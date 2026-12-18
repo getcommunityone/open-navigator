@@ -46,8 +46,13 @@ app.add_middleware(
 )
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
 
 # Initialize components
 orchestrator = OrchestratorAgent()
@@ -403,7 +408,12 @@ async def search_nonprofits(
                     filtered_results.append(org)
             
             results = filtered_results
-        
+
+        # #4409: say which results have a page here, where the record and the give button are.
+        from api.routes.organizations import with_org_pages
+
+        results = await with_org_pages(results)
+
         return {
             "location": location,
             "keyword": keyword,
@@ -711,6 +721,7 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 # Data center sites over time and recording coverage (#1348).
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
+from api.routes import places as places_routes  # Your town pages (#4204)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -723,6 +734,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Fire, EMS and police stations on the Fire and EMS and Police staffing maps, grouped on the server (#4220).
+from api.routes import public_safety_station_points as public_safety_station_points_routes
+
+app.include_router(public_safety_station_points_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 
@@ -731,6 +746,14 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# State senate, state house and U.S. House district for a point; the point is used once and never kept (#4404)
+from api.routes import legislative_districts as legislative_districts_routes
+
+app.include_router(legislative_districts_routes.router, prefix="/api")
+# What our records hold within a mile of a home; the address is used once and never kept (#4216)
+from api.routes import near_home as near_home_routes
+
+app.include_router(near_home_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 
@@ -743,6 +766,15 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Deadly road crashes on the Traffic safety map (#4022).
+from api.routes import deadly_crash_points as deadly_crash_points_routes
+
+app.include_router(deadly_crash_points_routes.router, prefix="/api")
+
+# Venues and parks on the Entertainment map, grouped on the server (#3978).
+from api.routes import entertainment_locations as entertainment_locations_routes
+
+app.include_router(entertainment_locations_routes.router, prefix="/api")
 # Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
 from api.routes import care_links as care_links_routes
 
@@ -784,7 +816,12 @@ app.include_router(recorded_coverage_routes.router, prefix="/api")
 from api.routes import version as version_routes
 
 app.include_router(version_routes.router, prefix="/api")
+app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(editions_routes.router, prefix="/api")
+# #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
+from api.routes import newsletter as newsletter_routes
+
+app.include_router(newsletter_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
 
@@ -817,6 +854,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# The "Save a page" queue on the same admin page (#2767).
+from api.routes import save_page_queue as save_page_queue_routes
+
+app.include_router(save_page_queue_routes.router, prefix="/api")
 # Save public Facebook meetings one video at a time (#3473).
 from api.routes import facebook_meetings as facebook_meetings_routes
 
@@ -845,8 +886,8 @@ if static_dir.exists():
 
     # Public /data tree, served the same paths as Vite dev. Covers the ACS
     # map/scorecard marts (/data/census-map), the per-state ZCTA (ZIP) tiles
-    # (/data/zctas — the lowest drilldown tier), and the jurisdiction-quality
-    # snapshot. Mounting only /data/census-map left the others 404ing.
+    # (/data/zctas — the lowest drilldown tier). Mounting only
+    # /data/census-map left the others 404ing.
     web_app_public = Path(__file__).parent.parent / "web_app" / "public"
     data_dir = web_app_public / "data"
     if data_dir.is_dir():

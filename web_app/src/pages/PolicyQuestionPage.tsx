@@ -7,13 +7,19 @@ import {
 } from '../api/policyQuestions'
 import { expandStateName, titleCaseCity } from '../utils/formatters'
 import { themeLabel } from '../lib/themeLabel'
+import { fetchTopics } from '../api/topics'
+import RecordActions from '../components/actions/RecordActions'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
+import StoryPicture, { PictureNote } from '../components/StoryPicture'
+import { questionPicture } from '../utils/storyPictures'
+import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
 const OUTCOME_COLORS: Record<string, string> = {
-  approved: 'bg-green-500',
+  approved: 'bg-green-700',
   denied: 'bg-red-500',
-  deferred: 'bg-amber-500',
-  moratorium: 'bg-purple-500',
-  other: 'bg-gray-400',
+  deferred: 'bg-amber-700',
+  moratorium: 'bg-purple-700',
+  other: 'bg-gray-600',
 }
 
 function RollupBar({ q }: { q: PolicyQuestionDetail }) {
@@ -71,7 +77,7 @@ function ArgumentCard({ a }: { a: CanonicalArgument }) {
     <div className="rounded-md border border-gray-200 bg-white p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-gray-900 text-sm">{a.label}</span>
-        <span className="shrink-0 text-[11px] text-gray-400">×{a.member_count}</span>
+        <span className="shrink-0 text-[11px] text-gray-500">×{a.member_count}</span>
       </div>
       {a.summary && <p className="mt-1 text-sm text-gray-600">{a.summary}</p>}
       <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
@@ -111,6 +117,8 @@ export default function PolicyQuestionPage() {
     queryFn: () => fetchPolicyQuestion(questionId as string),
     enabled: !!questionId,
   })
+  // #4210: the question's Browse Topics topic, as a curated slug the follow API serves (none when it has no topic).
+  const topicsQ = useQuery({ queryKey: ['topics', null, null], queryFn: () => fetchTopics(), enabled: q?.topic_id != null, staleTime: 30 * 60_000 })
 
   if (isLoading) {
     return (
@@ -123,9 +131,9 @@ export default function PolicyQuestionPage() {
     return (
       <div className="min-h-screen page-bg py-12">
         <div className="max-w-3xl mx-auto px-4 text-center">
-          <p className="text-red-700">Unable to load this policy question.</p>
+          <p className="text-red-700">We couldn’t load this question.</p>
           <Link to="/policy-questions" className="text-blue-600 underline">
-            Back to policy questions
+            Back to issues being decided
           </Link>
         </div>
       </div>
@@ -140,20 +148,28 @@ export default function PolicyQuestionPage() {
     <div className="min-h-screen page-bg py-8">
       <div className="max-w-5xl mx-auto px-4 space-y-6">
         <BackLink />
-        <div>
-          <p className="text-xs text-indigo-600 font-semibold">
-            This question keeps coming up
-          </p>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1">{q.canonical_text}</h1>
-          <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
-            {themeLabel(q.primary_theme) && (
-              <span className="rounded bg-gray-100 px-2 py-0.5">{themeLabel(q.primary_theme)}</span>
-            )}
-            {q.question_scope && <span className="rounded bg-gray-100 px-2 py-0.5">scope: {q.question_scope}</span>}
-            {q.topic_code && (
-              <span className="rounded bg-gray-100 px-2 py-0.5">CAP {q.topic_code}</span>
-            )}
+        <div className="flex flex-col gap-4 sm:flex-row-reverse sm:items-center">
+          <StoryPicture name={questionPicture(q)} className="w-full shrink-0 rounded-lg sm:w-64" sizes="(min-width: 640px) 256px, 100vw" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-indigo-600 font-semibold">
+              This question keeps coming up
+            </p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-1">{q.canonical_text}</h1>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+              {themeLabel(q.primary_theme) && (
+                <span className="rounded bg-gray-100 px-2 py-0.5">{themeLabel(q.primary_theme)}</span>
+              )}
+              {q.question_scope && <span className="rounded bg-gray-100 px-2 py-0.5">scope: {q.question_scope}</span>}
+              {q.topic_code && (
+                <span className="rounded bg-gray-100 px-2 py-0.5">CAP {q.topic_code}</span>
+              )}
+            </div>
           </div>
+        </div>
+
+        <div>
+          <p className="text-xs text-gray-600">{NEUTRAL_LINE}</p>
+          <PictureNote />
         </div>
 
         <RollupBar q={q} />
@@ -178,7 +194,7 @@ export default function PolicyQuestionPage() {
                   <Link to={`/policy-question/${r.question_id}`} className="text-blue-700 hover:underline">
                     {r.canonical_text}
                   </Link>
-                  {r.scope && <span className="ml-1 text-gray-400">({r.scope})</span>}
+                  {r.scope && <span className="ml-1 text-gray-500">({r.scope})</span>}
                 </li>
               ))}
             </ul>
@@ -192,7 +208,7 @@ export default function PolicyQuestionPage() {
             </h2>
             <div className="space-y-2">
               {pros.length ? pros.map((a) => <ArgumentCard key={a.argument_id} a={a} />) : (
-                <p className="text-sm text-gray-400">None extracted.</p>
+                <p className="text-sm text-gray-500">None extracted.</p>
               )}
             </div>
           </div>
@@ -202,7 +218,7 @@ export default function PolicyQuestionPage() {
             </h2>
             <div className="space-y-2">
               {cons.length ? cons.map((a) => <ArgumentCard key={a.argument_id} a={a} />) : (
-                <p className="text-sm text-gray-400">None extracted.</p>
+                <p className="text-sm text-gray-500">None extracted.</p>
               )}
             </div>
           </div>
@@ -253,6 +269,8 @@ export default function PolicyQuestionPage() {
             </table>
           </div>
         </div>
+
+        <RecordActions kind="question" topic={curatedTopicOf(topicsQ.data, q.topic_id)} />
       </div>
     </div>
   )

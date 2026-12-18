@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from core_lib.text import strip_inline_timestamps
 from loguru import logger
 
 SCORER_VERSION = "side-vote-v1"
@@ -586,7 +587,7 @@ def load_texts(
                 (left,),
             )
             for v, src, raw in cur.fetchall():
-                out[v] = (src or "raw_text", raw)
+                out[v] = (src or "raw_text", strip_inline_timestamps(raw))
             left = [v for v in left if v not in out]
             if left:
                 cur.execute(

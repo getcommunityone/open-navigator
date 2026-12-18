@@ -19,7 +19,7 @@ strongest first (`evidence_rank`):
 
 | Rank | `match_method` | The record says | Source |
 |---|---|---|---|
-| 1 | `named_in_meeting` | Its full name is said, word for word, in the evidence passage of one of the topic's recorded meetings in its own state (the transcript's own words around the topic's phrases) | `topic_transcript_link.evidence_passage` |
+| 1 | `named_in_meeting` | Its full name is said, word for word, in a passage of one of the topic's recorded meetings in its own state (the transcript's own words around any of the topic's phrases) | `topic_passage`, `topic_transcript_link.evidence_passage` |
 | 2 | `keyword_in_mission` | Its latest Form 990 mission names the topic | GivingTuesday 990 missions (`stg_givingtuesday__990_missions`) |
 | 3 | `keyword_in_name` | Its name names the topic | `mdm_organization` |
 | 4 | `ntee_code` | Its IRS NTEE category is the topic's field | `mdm_organization_nonprofit.ntee_code` |
@@ -45,9 +45,14 @@ A first try, matching any nonprofit's name anywhere in a topic meeting's transcr
 of Alabama: "People Place", "All Hours of the Day", "Health Services" and "Team Confidence" matched ordinary speech,
 and named organizations (a food bank, a museum) were only in the same three-hour meeting as the topic. So:
 
-1. Only the passage near the topic's words counts: each meeting's stored evidence passage. Splitting every full
-   transcript at the topic's phrases took over 20 minutes on the local warehouse; widening it is
-   [#1364](https://github.com/getcommunityone/open-navigator/issues/1364).
+1. Only the passages near the topic's words count. `gold.topic_passage` ([#1364](https://github.com/getcommunityone/open-navigator/issues/1364))
+   holds the transcript's own words, about 125 characters either side, around every hit of the topic's phrases: one row
+   per (topic, video, passage number), the first 100 hits of a topic meeting, with a stored `tsvector` and a GIN index.
+   It is incremental: a nightly run cuts only the topic meetings that have no passage yet (after `topic_transcript_link`),
+   and removes passages of links that left. A re-fetched transcript or a changed keyword list needs `--full-refresh`.
+   The model also keeps each meeting's stored evidence passage (`topic_transcript_link.evidence_passage`) as passage 0,
+   because its fragments can reach words outside the fixed windows. Before this, only that single ~311-character passage
+   was read, because splitting every full transcript inside this model took over 20 minutes.
 2. A candidate's cleaned name (Inc, Corp, The dropped) is at least 12 characters and two words, is held by no other
    nonprofit in the state, and has a word that occurs in 2% of topic passages or fewer (0.1% for a two-word name, after
    "Moving Forward", "Working Together" and "Young People" matched ordinary speech).
@@ -131,8 +136,17 @@ the full `topic_organization`. `public` gets two small tables instead:
 | `public.topic_organization_serving` | 13,813 | 4.3 MB (5.8 MB with indexes) | topic × organization: the 20 strongest per topic and state (evidence, then revenue) plus every one named in a meeting |
 | `public.topic_organization_count` | 1,397 | 0.15 MB (0.4 MB with indexes) | topic × state × method: the true totals |
 
-The serving table keeps only the columns the API returns. Evidence is cut to 280 characters starting just before its first
+The serving table keeps only the columns the API returns, including `ein` (a 9-digit IRS EIN or null; #2364, for the
+Every.org give link in [Donations](./donations.md)). Evidence is cut to 280 characters starting just before its first
 `<mark>` (so the highlight is always kept), at words, with an open `<mark>` closed, and the mission to 100 characters (the screen shows one line). The screen lists at most 20 a scope
 anyway. A city scope is counted from its served rows; the API says `partial: true` when its state has more than are
 served, and the headline then says "At least N" (or, when the city shows none, that none are among its state's
 strongest, never a flat "none"). A city grain for the counts was 68k rows (8 MB) and was dropped.
+
+## Counts after the passage table (pending)
+
+The counts in this page were measured on the single evidence passage. The new path finds names in every phrase window, so
+"named in a meeting" counts should rise. The row count of `gold.topic_passage`, its size, the build time (target under 5
+minutes) and the recounted "named in a meeting" rows are pending the owner's run on the warehouse; none are recorded
+here until then. The precision rules (2 to 4 above) are unchanged; the "common word" shares are still measured over the
+topic passages, which are now the windows plus the evidence passages.
