@@ -13121,6 +13121,11 @@ export interface components {
             centers: number;
             /** East */
             east: number;
+            /**
+             * Hospitals
+             * @default 0
+             */
+            hospitals: number;
             /** North */
             north: number;
             /** South */
@@ -13142,6 +13147,11 @@ export interface components {
              * @default false
              */
             available: boolean;
+            /**
+             * Hospitals Total
+             * @default 0
+             */
+            hospitals_total: number;
             /**
              * Source Url
              * @default https://data.hrsa.gov/data/download

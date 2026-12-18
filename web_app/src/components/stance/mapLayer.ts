@@ -119,7 +119,7 @@ export function layerNote(c: LayerChoice, placeName?: string | null, split?: Unp
   return null
 }
 
-export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Health center locations', crashes: 'Deadly crashes', venues: 'Venues and parks', stations: 'Stations', rules: 'Where it’s allowed' }
+export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Care locations', crashes: 'Deadly crashes', venues: 'Venues and parks', stations: 'Stations', rules: 'Where it’s allowed' }
 
 /** "Across Alabama: 6 against, 9 for; not yet placed on towns." (#2400). A side with no speakers is left out. */
 export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | null): string {

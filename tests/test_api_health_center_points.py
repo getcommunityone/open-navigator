@@ -376,3 +376,45 @@ def test_er_times_not_published_still_draws_the_hospitals(monkeypatch):
     d = r.json()
     assert d["available"] is True and d["points"][0]["ed_median_minutes"] is None
     assert d["ed_attribution"] is None
+
+
+# --- Care location state counts (#3128) ---
+
+
+def test_states_count_hospitals_beside_health_centers(monkeypatch):
+    rows = [
+        {
+            "state_code": "AL",
+            "centers": 190,
+            "hospitals": 120,
+            "west": -88.4,
+            "south": 30.2,
+            "east": -85.0,
+            "north": 35.0,
+        }
+    ]
+    conn = _Conn(rows)
+    d = _get(monkeypatch, conn, "/api/health/center-states").json()
+    assert d["total"] == 190 and d["hospitals_total"] == 120
+    assert d["states"][0]["hospitals"] == 120
+    assert "FROM care_location" in conn.calls[0][0]
+
+
+def test_states_before_care_location_is_published_count_health_centers_only(
+    monkeypatch,
+):
+    rows = [
+        {
+            "state_code": "AL",
+            "centers": 190,
+            "hospitals": 0,
+            "west": -88.4,
+            "south": 30.2,
+            "east": -85.0,
+            "north": 35.0,
+        }
+    ]
+    conn = _MissingFirst(rows)
+    d = _get(monkeypatch, conn, "/api/health/center-states").json()
+    assert d["available"] is True and d["hospitals_total"] == 0
+    assert "FROM homeless_resource" in conn.calls[1][0]

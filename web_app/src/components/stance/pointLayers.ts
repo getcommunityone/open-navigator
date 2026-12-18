@@ -3,12 +3,12 @@ import type { LegendItem } from '../chart/ChartFrame'
 import { fetchAlprCameraClusters, fetchAlprCameraStates } from '../../api/alprCameras'
 import { fetchCrashClusters, fetchCrashStates, type CrashStates } from '../../api/deadlyCrashes'
 import { fetchEntertainmentLocationStates, fetchEntertainmentLocations } from '../../api/entertainmentLocations'
-import { fetchHealthCenterClusters, fetchHealthCenterStates } from '../../api/healthCenters'
+import { CARE_KINDS, fetchHealthCenterClusters, fetchHealthCenterStates } from '../../api/healthCenters'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { mergeClose } from './clusterMapMath'
 import { CAMERA_COLOR } from './cameraColor'
 import { CRASH_COLOR } from './crashColor'
-import { HEALTH_COLOR } from './healthColor'
+import { HEALTH_COLOR, HOSPITAL_COLOR } from './healthColor'
 import { STATION_COLOR } from './stationColor'
 import { fetchStationClusters, fetchStationStates, type StationKind } from '../../api/publicSafetyStations'
 import { PARK_COLOR, PARK_INK, VENUE_COLOR, venueGroup } from './venueColor'
@@ -62,13 +62,21 @@ interface PointKind {
   near?: number
 }
 
+export interface PointCreditLine {
+  label: string
+  href: string
+  text: string
+  after?: string
+}
+
 interface PointLayerSpec {
   /** What the layer shows, for "Loading …" and "… are not loaded yet". */
   things: string
   kinds: Record<string, PointKind>
   nationalKey: LegendItem
   stateKey: LegendItem[]
-  credit: { label: string; href: string; text: string; after?: string }
+  /** One line per source, in legend order. */
+  credit: PointCreditLine | readonly PointCreditLine[]
   states: () => Promise<PointStates>
   groups: (state: string, zoom: number) => Promise<{ available: boolean; groups: PointGroup[] }>
 }
@@ -101,6 +109,15 @@ const VENUE_WORDS = ['music venue, arena or stadium', 'music venues, arenas and 
 export function venueCounts(venues: number, parks: number): string {
   return [venues > 0 ? count(venues, ...VENUE_WORDS) : null, parks > 0 ? count(parks, 'park', 'parks') : null].filter(Boolean).join(' and ')
 }
+
+/** "217 health centers and 131 hospitals"; a kind with none is left out (#3128). */
+export function careCounts(centers: number, hospitals: number): string {
+  return [centers > 0 ? count(centers, 'health center', 'health centers') : null, hospitals > 0 ? count(hospitals, 'hospital', 'hospitals') : null].filter(Boolean).join(' and ')
+}
+
+const CARE_BASIS =
+  'Federally funded health centers (community health centers) that the federal health agency HRSA lists, by site, and the hospitals in the federal HIFLD hospitals file. ' +
+  'Other clinics, urgent care and treatment centers are not shown. A place without a mapped location is not counted.'
 
 /** Fire and EMS and police stations, USGS National Structures Dataset (#4220). USGS keeps fire and EMS under one code. */
 function stationSpec(kind: StationKind, w: { things: string; one: string; many: string; basis: string }): PointLayerSpec {
@@ -208,30 +225,42 @@ export const POINT_LAYERS: Record<PointLayer, PointLayerSpec> = {
       }
     },
   },
+  // #3128: Care locations, health centers (round, grey) and hospitals (square, magenta). `?layer=health` stays the URL.
   health: {
-    things: 'Health center locations',
-    kinds: { center: { color: HEALTH_COLOR, shape: 'round', one: 'health center', many: 'health centers' } },
-    nationalKey: { key: 'health-state', label: 'Number: health centers in the state', color: HEALTH_COLOR, shape: 'dot', className: 'folio-dot-ring' },
-    stateKey: [{ key: 'health-center', label: 'Health center; a number is how many are close together', color: HEALTH_COLOR, shape: 'dot', className: 'folio-dot-ring' }],
-    credit: { label: 'Health center sites:', href: 'https://data.hrsa.gov/data/download', text: 'HRSA Data Warehouse', after: ', U.S. Health Resources and Services Administration' },
+    things: 'Care locations',
+    kinds: {
+      center: { color: HEALTH_COLOR, shape: 'round', one: 'health center', many: 'health centers' },
+      hospital: { color: HOSPITAL_COLOR, shape: 'square', one: 'hospital', many: 'hospitals', near: 6.5 },
+    },
+    nationalKey: { key: 'health-state', label: 'Number: health centers and hospitals in the state', color: HEALTH_COLOR, shape: 'dot', className: 'folio-dot-ring' },
+    stateKey: [
+      { key: 'health-center', label: 'Health center; a number is how many are close together', color: HEALTH_COLOR, shape: 'dot', className: 'folio-dot-ring' },
+      { key: 'hospital', label: 'Hospital; a number is how many are close together', color: HOSPITAL_COLOR, shape: 'square' },
+    ],
+    credit: [
+      { label: 'Health center sites:', href: 'https://data.hrsa.gov/data/download', text: 'HRSA Data Warehouse', after: ', U.S. Health Resources and Services Administration' },
+      { label: 'Hospitals:', href: 'https://www.arcgis.com/home/item.html?id=f36521f6e07f4a859e838f0ad7536898', text: 'HIFLD hospitals', after: ' (Homeland Infrastructure Foundation-Level Data)' },
+    ],
     states: async () => {
       const d = await fetchHealthCenterStates()
       return {
         available: d.available,
-        states: d.states.map((s) => ({ code: s.state_code, n: s.centers, title: `${nameOf(s.state_code)}: ${count(s.centers, 'health center', 'health centers')}` })),
+        states: d.states.map((s) => ({ code: s.state_code, n: s.centers + (s.hospitals ?? 0), title: `${nameOf(s.state_code)}: ${careCounts(s.centers, s.hospitals ?? 0)}` })),
         line: (code) => {
-          const n = sum(d.states.filter((s) => !code || s.state_code === code).map((s) => s.centers))
-          return n > 0 ? { text: `${count(n, 'health center', 'health centers')} in ${inPlace(code)}.`, basis: 'Federally funded health centers (community health centers) that the federal health agency HRSA lists, by site. Other clinics are not shown.' } : null
+          const at = d.states.filter((s) => !code || s.state_code === code)
+          const words = careCounts(sum(at.map((s) => s.centers)), sum(at.map((s) => s.hospitals ?? 0)))
+          return words ? { text: `${words} in ${inPlace(code)}.`, basis: CARE_BASIS } : null
         },
       }
     },
     groups: async (state, zoom) => {
-      const d = await fetchHealthCenterClusters({ bbox: WORLD, zoom, state })
+      const d = await fetchHealthCenterClusters({ bbox: WORLD, zoom, state, kinds: CARE_KINDS })
+      const kindOf = (k: string | undefined) => (k === 'hospital' ? 'hospital' : 'center')
       return {
         available: d.available,
         groups: [
-          ...d.clusters.map((c) => ({ kind: 'center', lat: c.lat, lon: c.lon, count: c.count, name: null })),
-          ...d.points.map((p) => ({ kind: 'center', lat: p.lat, lon: p.lon, count: 1, name: [p.name, p.city].filter(Boolean).join(', ') })),
+          ...d.clusters.map((c) => ({ kind: kindOf(c.kind), lat: c.lat, lon: c.lon, count: c.count, name: null })),
+          ...d.points.map((p) => ({ kind: kindOf(p.kind), lat: p.lat, lon: p.lon, count: 1, name: [p.name, p.city].filter(Boolean).join(', ') })),
         ],
       }
     },

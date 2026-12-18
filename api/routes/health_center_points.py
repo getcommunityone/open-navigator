@@ -13,7 +13,8 @@ clustered on the server like the camera layer (#2308).
     ``public.homeless_resource`` as before; a relation not published at all answers 200 with ``available: false``.
 
 ``GET /api/health/center-states``
-    One row per state: its mapped sites and their bounds, so a state's map opens fitted to its sites.
+    One row per state: its mapped health centers and hospitals and their bounds, so a state's map opens fitted to its
+    sites. Before ``care_location`` is published, health centers only (``hospitals`` 0).
 
 Every site and number is from its source: the HRSA Data Warehouse (U.S. Health Resources and Services Administration)
 for health centers, HIFLD (Homeland Infrastructure Foundation-Level Data) for hospitals. A site with no coordinates is
@@ -341,6 +342,7 @@ async def health_center_clusters(
 class HealthStateCount(BaseModel):
     state_code: str
     centers: int
+    hospitals: int = 0
     west: float
     south: float
     east: float
@@ -350,13 +352,27 @@ class HealthStateCount(BaseModel):
 class HealthStateCounts(BaseModel):
     available: bool = False
     total: int = 0
+    hospitals_total: int = 0
     attribution: str = ATTRIBUTION
     source_url: str = SOURCE_URL
     states: list[HealthStateCount] = []
 
 
 _STATES_SQL = """
-    SELECT state_code, count(*) AS centers,
+    SELECT state_code,
+           count(*) FILTER (WHERE kind = 'health_center') AS centers,
+           count(*) FILTER (WHERE kind = 'hospital') AS hospitals,
+           min(longitude) AS west, min(latitude) AS south, max(longitude) AS east, max(latitude) AS north
+    FROM care_location
+    WHERE kind IN ('health_center', 'hospital') AND state_code IS NOT NULL
+      AND latitude IS NOT NULL AND longitude IS NOT NULL
+    GROUP BY state_code
+    ORDER BY count(*) DESC
+"""
+
+# Before care_location is published (#2960): health centers only.
+_LEGACY_STATES_SQL = """
+    SELECT state_code, count(*) AS centers, 0 AS hospitals,
            min(longitude) AS west, min(latitude) AS south, max(longitude) AS east, max(latitude) AS north
     FROM homeless_resource
     WHERE resource_type = 'health_center' AND NOT location_withheld AND state_code IS NOT NULL
@@ -372,7 +388,13 @@ async def health_center_states() -> HealthStateCounts:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(_STATES_SQL)
+                try:
+                    rows = await conn.fetch(_STATES_SQL)
+                except asyncpg.exceptions.UndefinedTableError as exc:
+                    logger.warning(
+                        "care_location not published yet ({}); health centers only", exc
+                    )
+                    rows = await conn.fetch(_LEGACY_STATES_SQL)
         except (
             asyncpg.exceptions.UndefinedTableError,
             asyncpg.exceptions.UndefinedColumnError,
@@ -390,6 +412,7 @@ async def health_center_states() -> HealthStateCounts:
             HealthStateCount(
                 state_code=r["state_code"],
                 centers=int(r["centers"]),
+                hospitals=int(r.get("hospitals") or 0),
                 west=round(float(r["west"]), 4),
                 south=round(float(r["south"]), 4),
                 east=round(float(r["east"]), 4),
@@ -398,5 +421,8 @@ async def health_center_states() -> HealthStateCounts:
             for r in rows
         ]
         return HealthStateCounts(
-            available=True, total=sum(s.centers for s in states), states=states
+            available=True,
+            total=sum(s.centers for s in states),
+            hospitals_total=sum(s.hospitals for s in states),
+            states=states,
         )
