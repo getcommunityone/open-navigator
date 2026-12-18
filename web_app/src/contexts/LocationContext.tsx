@@ -124,3 +124,6 @@ export const useLocation = () => {
 
 /** The state of the reader's saved town, or null with none saved (or outside the provider). */
 export const useSavedState = (): string | null => useContext(LocationContext)?.location?.state || null
+
+/** The reader's saved place, or null with none saved (or outside the provider) (#4562). */
+export const useSavedLocation = (): LocationData | null => useContext(LocationContext)?.location ?? null
