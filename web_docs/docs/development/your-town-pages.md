@@ -127,6 +127,10 @@ Government spending follows the same rule:
     proposals, scenarios, estimates, requests or hyperbole are not spending.
   - An outcome is approved only when nothing in it negates or refuses the approval ("disapproved", "not accepted",
     "failed", "tabled", "no formal vote").
+    Since [#4522](https://github.com/getcommunityone/open-navigator/issues/4522) the dbt macro `civic_outcome_polarity`,
+    which gives each decision's outcome a sign for the interestingness score's reversal check, reads outcomes the same
+    way: a negated approval is -1, and an outcome naming both an approval and a refusal, or an approval word with no
+    vote, is 0. It changed 68 of 12,532 decisions on 2026-12-18.
   - Contract lines found by a search are no longer added: they carry no approval or funding check.
   - The headline has an ⓘ that says what is added up and what is left out, and that the amounts come from AI readings
     of meetings.

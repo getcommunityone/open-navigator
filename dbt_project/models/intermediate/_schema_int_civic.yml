@@ -64,7 +64,7 @@ models:
       - name: outcome
         description: "Outcome text from the AI extraction (event_decision.outcome)."
       - name: outcome_polarity
-        description: "1 when outcome reads as approved/adopted/passed, -1 when denied/rejected/tabled/deferred, 0 otherwise or NULL outcome (macro civic_outcome_polarity)."
+        description: "1 when outcome reads as approved/adopted/passed; -1 when denied/rejected/tabled/deferred, or a negated approval ('Disapproved', 'Not accepted', 'Failed to pass'); 0 for a recommendation, an outcome naming both an approval and a refusal, an approval word with no vote, anything else or NULL (macro civic_outcome_polarity, #4522)."
       - name: votes_yes
         description: "Yes votes from event_decision.vote_tally->'yes' when it is an integer; else NULL."
       - name: votes_no
