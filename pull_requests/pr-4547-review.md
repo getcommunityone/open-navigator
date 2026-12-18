@@ -5,7 +5,7 @@ title: "feat(api): hospital ER visit times on care location points (#3136)"
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: claude-opus-5-5 (/pr-review)
-head_sha: 17fa8af545b0a4ad087ed2edb82ea8d0ec3288aa
+head_sha: 1fda776906d04f487a0f8f5dcb15be595f3d29ad
 verdict: approve
 ---
 
@@ -28,6 +28,11 @@ Hospital points on the health cluster route carry the CMS OP-18b median ER time 
 - Reads `public` only; the source file is credited and linked.
 - The 911 line and the card wording belong to the UI slice and are listed as still to do in the docs.
 - Docs updated in the same PR.
+
+## Since the first review
+
+- Doc fixes for the MDX build, the exact CMS URL in a test (CodeQL), and merges of main after #4548 and #4549; the 17
+  care location tests pass after each.
 
 ## Nits
 
