@@ -19,8 +19,8 @@ schema:
   name: place_nickname
   physicalName: public.place_nickname
   logicalType: object
-  description: 'The approved nickname of a place (#4212), one row per jurisdiction, shown as "Around [nickname]" under the place''s name on its front page and Our Town Weekly. Only a nickname Wikidata holds now (P1449) and a person approved in the place_nickname_approval seed. Source: bronze_wikidata_place_nickname (ingestion.wikidata.place_nicknames).'
-  dataGranularityDescription: One row per jurisdiction, shown as "Around [nickname]" under the place's name on its front page and Our Town Weekly.
+  description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425). The one shown as "Around [nickname]" under the place''s name on its front page and Our Town Weekly is the one a person picked in the place_nickname_approval seed, else the first in alphabetical order; place search matches any of them. Source: bronze_wikidata_place_nickname (ingestion.wikidata.place_nicknames).'
+  dataGranularityDescription: 'One row per jurisdiction (#4212, #4425).'
   properties:
   - id: jurisdiction_id
     name: jurisdiction_id
@@ -49,8 +49,26 @@ schema:
     name: nickname
     logicalType: string
     physicalType: text
-    description: The nickname, as Wikidata gives it in English.
+    description: The nickname shown, as Wikidata gives it in English.
     required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: nicknames
+    name: nicknames
+    logicalType: array
+    physicalType: text[]
+    description: Every Wikidata nickname of the place, in alphabetical order, the shown one included. Place search matches these.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
   - id: source_url
     name: source_url
     logicalType: string
@@ -67,5 +85,4 @@ schema:
     name: approved_at
     logicalType: timestamp
     physicalType: timestamptz
-    description: When a person approved showing it.
-    required: true
+    description: When a person picked the nickname shown; null when nobody did and it is the first in alphabetical order.

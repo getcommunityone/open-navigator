@@ -3,10 +3,11 @@ version: 2
 seeds:
   - name: place_nickname_approval
     description: >
-      A person's yes to showing one Wikidata nickname for one place (#4212). A place can have several nicknames on
-      Wikidata, and some are jokes or insults, so none shows on the site until a row here names it. Add a row in a pull
-      request: the Wikidata item, the nickname exactly as Wikidata gives it, when and by whom it was approved, and a
-      note if useful. To take a nickname down, remove its row. After editing: dbt seed --select place_nickname_approval.
+      A person's pick of which Wikidata nickname a place shows (#4212, #4425). Every Wikidata nickname shows without a
+      row here (owner, 2026-12-17); when a place has several, the first in alphabetical order shows unless a row here
+      picks another. Add a row in a pull request: the Wikidata item, the nickname exactly as Wikidata gives it, when and
+      by whom it was picked, and a note if useful. To take a nickname down, use place_nickname_hidden. After editing:
+      dbt seed --select place_nickname_approval.
     columns:
       - name: wikidata_id
         description: "The place's Wikidata item (Q…)."
