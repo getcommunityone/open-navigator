@@ -25,6 +25,13 @@ own official payroll portal publishes it, with the source link and the date fetc
 shown only as aggregates (Census ASPEP), never per person. Third-party aggregators are not used. See
 [Census ASPEP public payroll decision](aspep-public-payroll-decision.md).
 
+**Officials' own published biographies** (owner, 2026-12-17,
+[#4403](https://github.com/getcommunityone/open-navigator/issues/4403)): a biography an official published about
+themselves on their government's own site is shown as published, family mentions included, because it is their own
+public statement. One that mentions family is flagged (`biography_names_family` in `GET /api/jurisdictions/{id}/bodies`)
+so it can be reviewed, and is never hidden for that alone. The relatives it names are never linked, tagged, searched or
+added to from any other source.
+
 A public meeting is a public record, but that doesn't make a resident a public figure. Someone who spoke for three
 minutes about a rezoning is shown with the quote and where it was said, and nothing more.
 

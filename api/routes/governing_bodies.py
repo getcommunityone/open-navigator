@@ -58,6 +58,10 @@ class BodyMember(BaseModel):
     source: str
     photo_url: Optional[str] = Field(None, description="The official's photo on their government's own site, when we hold one (#4398).")
     biography: Optional[str] = Field(None, description="The start of the official's published biography (600 characters), when we hold one.")
+    biography_names_family: bool = Field(
+        False,
+        description="The biography mentions the official's family. Shown as the official published it (owner, #4403); flagged for review.",
+    )
 
 
 class RecentSpeaker(BaseModel):
@@ -196,22 +200,26 @@ _MEETINGS_SQL = """
 """
 
 
-# Family words: a biography that names an official's relatives names private people, so the card leaves it out (#4398).
+# Family words. An official's own published biography is shown as they published it, family mentions included (owner,
+# 2026-12-17, #4403); a biography that mentions family is flagged (biography_names_family) so it can be reviewed.
 _FAMILY = re.compile(
     r"\b(married|wife|husband|spouse|sons?|daughters?|child|children|kids|grand\w*|parents?|mother|father|"
-    r"brothers?|sisters?|nephews?|nieces?|grandchildren)\b",
+    r"brothers?|sisters?|nephews?|nieces?)\b",
     re.IGNORECASE,
 )
 
 
 def served_biography(text: Optional[str]) -> Optional[str]:
-    """The biography as a member card shows it: without a leading "Personal Profile" heading, and none when it names family."""
+    """The biography as a member card shows it: as published, without a leading "Personal Profile" heading."""
     if not text:
         return None
     body = re.sub(r"^\s*personal profile\s*", "", text, flags=re.IGNORECASE).strip()
-    if not body or _FAMILY.search(body):
-        return None
-    return body
+    return body or None
+
+
+def names_family(text: Optional[str]) -> bool:
+    """True when the biography mentions the official's family (flagged for review, never hidden for it)."""
+    return bool(text and _FAMILY.search(text))
 
 
 def sort_members(rows: list[dict[str, Any]]) -> list[BodyMember]:
@@ -221,7 +229,7 @@ def sort_members(rows: list[dict[str, Any]]) -> list[BodyMember]:
         return (not r["is_current"], ROLE_ORDER.get(r["role"], 7), r.get("district") or "~", r["member_name"])
 
     return [
-        BodyMember(**{**{k: r.get(k) for k in BodyMember.model_fields}, "biography": served_biography(r.get("biography"))})
+        BodyMember(**{**{k: r.get(k) for k in BodyMember.model_fields}, "biography": served_biography(r.get("biography")), "biography_names_family": names_family(r.get("biography"))})
         for r in sorted(rows, key=key)
     ]
 
