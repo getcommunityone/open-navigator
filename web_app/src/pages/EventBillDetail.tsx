@@ -9,6 +9,7 @@ import {
   MapPinIcon,
   CalendarIcon,
 } from '@heroicons/react/24/outline'
+import { formatDateOnly } from '../lib/dates'
 
 interface BillReferenceDetail {
   event_bill_id: string
@@ -158,7 +159,7 @@ export default function EventBillDetail() {
               {bill.meeting_name && <span className="font-medium">{bill.meeting_name}</span>}
               {bill.meeting_name && bill.meeting_date && <span className="text-gray-500"> • </span>}
               {bill.meeting_date && (
-                <span>{new Date(bill.meeting_date).toLocaleDateString()}</span>
+                <span>{formatDateOnly(bill.meeting_date)}</span>
               )}
             </div>
           </div>
@@ -169,7 +170,7 @@ export default function EventBillDetail() {
           <MeetingPlayer
             videoId={bill.meeting_video_id}
             caption={[bill.meeting_name, bill.meeting_date
-              ? new Date(bill.meeting_date).toLocaleDateString()
+              ? formatDateOnly(bill.meeting_date)
               : null]
               .filter(Boolean)
               .join(' • ') || undefined}
