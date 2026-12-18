@@ -56,4 +56,39 @@ describe('TownTopicMoments (#4632)', () => {
     const out = html(data([row('hhhhhhhhhhh')]))
     for (const w of ['questions mount', 'slams', 'fights', 'backlash']) expect(out.toLowerCase()).not.toContain(w)
   })
+
+  it('renders meeting documents with external link and no Watch at (#4636)', () => {
+    const doc = (id: string, dt: string, type: 'minutes' | 'agenda', url: string): TopicPlaceMeeting => ({
+      meeting_id: `doc:${id}`,
+      kind: 'document',
+      document_type: type,
+      jurisdiction_id: place.jurisdiction_id,
+      meeting_date: dt,
+      meeting_title: 'County Commission',
+      url,
+      snippet: 'approved $8,400 for the <mark>Animal Shelter</mark> Maintenance Fund',
+      youtube_id: null,
+      start_seconds: null,
+    })
+    const out = html(
+      data(
+        [
+          doc('1', '2026-11-04', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2979701'),
+          doc('2', '2026-06-03', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2831328'),
+          doc('3', '2026-06-03', 'agenda', 'https://public.powerdms.com/TuscaloosaAL/documents/2809263'),
+          doc('4', '2026-04-01', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2797703'),
+        ],
+        4,
+      ),
+    )
+    expect(out).not.toContain('Watch at')
+    expect(out).toContain('Open the minutes')
+    expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2979701"')
+    expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2831328"')
+    // Same-day agenda is dropped when minutes exist, so 2026-04-01 minutes fills the 3rd slot.
+    expect(out).not.toContain('2809263')
+    expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2797703"')
+    expect(out).toContain('target="_blank"')
+    expect(out).toContain('meeting minutes and agendas')
+  })
 })

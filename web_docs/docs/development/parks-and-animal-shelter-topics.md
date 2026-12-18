@@ -68,6 +68,16 @@ occasional "parking bonds" (1 of 5 sampled), noted as residual noise.
 - **Hand check:** 10 of 10 final samples on topic (bike lanes in resurfacing contracts, bikeway projects, Complete
   Streets committees, sharrows in a paving bid).
 
+## Meeting minutes and agendas
+
+Governments that post minutes or agendas without video recordings (such as Tuscaloosa County Commission's PowerDMS
+minutes) are linked through `topic_document_link` (`dbt_project/models/marts/topic_document_link.sql`, #4636). It uses
+the same curated topic phrases (`int_topic_phrase`, `curated_topic_link_rule.min_phrase_hits`) against
+`event_meeting_document.content`, storing one row per `(topic_id, event_meeting_document_id)` with a verbatim
+`<mark>`-highlighted `evidence_passage` (screened with `screen_first_person_status` on sensitive topics, #1135).
+`GET /api/topics/{topic}/meetings-by-place?include_documents=true` adds those rows beside transcript links and runs
+them through `redact_response` so residents appear as "First L." and home addresses are removed.
+
 ## Home tiles
 
 The home **Browse topics** strip builds its tiles from the topic catalog (#1133, `buildTiles` in

@@ -337,6 +337,8 @@ CIVIC_SERVING = frozenset(
         # curated-topic meeting tiles + their stored evidence passage (#500;
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
+        # curated-topic meeting minutes/agendas + their stored evidence passage (#4636)
+        "topic_document_link",
         "topic_money_and_talk",
         "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",

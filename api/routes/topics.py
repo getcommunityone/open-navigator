@@ -2578,14 +2578,20 @@ DATA_CENTER_TOPIC_KEYS = frozenset({"data-centers", "data-center", "data_centers
 
 
 class TopicPlaceMeeting(BaseModel):
-    meeting_id: str = Field(..., description="The recording's video_id: one row per meeting.")
+    meeting_id: str = Field(..., description="The recording's video_id, or 'doc:<event_meeting_document_id>' for a meeting document (#4636).")
+    kind: Literal["meeting", "document"] = Field(
+        "meeting", description="'meeting' for a recorded meeting transcript; 'document' for a linked agenda or minutes PDF (#4636)."
+    )
+    document_type: Optional[str] = Field(
+        None, description="Document kind ('minutes' or 'agenda') when kind is 'document'; null for recordings."
+    )
     jurisdiction_id: Optional[str] = None
     jurisdiction_name: Optional[str] = None
     meeting_date: Optional[str] = Field(None, description="ISO date; null when the record has none.")
     meeting_title: Optional[str] = None
     url: Optional[str] = Field(
         None,
-        description="The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's own URL.",
+        description="The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's or document's own URL.",
     )
     snippet: Optional[str] = Field(
         None, description="Verbatim matched passage, matched words wrapped in <mark>; null when the source has none."
@@ -2767,16 +2773,67 @@ def shape_place_meeting(
     )
 
 
+_TOPIC_PLACE_DOCUMENTS_SQL = """
+    WITH hits AS (
+        SELECT td.event_meeting_document_id, td.jurisdiction_id, j.name AS jurisdiction_name,
+               td.document_date AS meeting_date, td.document_type, td.document_url,
+               d.meeting_title, td.evidence_passage AS evidence
+        FROM topic_document_link td
+        LEFT JOIN event_meeting_document d ON d.event_meeting_document_id = td.event_meeting_document_id
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = td.jurisdiction_id
+        WHERE td.topic_id = $1 AND td.state_code = $2 AND td.jurisdiction_id = ANY($3::text[])
+          AND """ + not_student_event("d", "meeting_title") + """
+    )
+    SELECT h.*, count(*) OVER ()::int AS total_documents
+    FROM hits h
+    ORDER BY h.meeting_date DESC NULLS LAST,
+             CASE h.document_type WHEN 'minutes' THEN 1 WHEN 'agenda' THEN 2 ELSE 3 END,
+             h.event_meeting_document_id
+    LIMIT $4
+"""
+
+
+def shape_place_document(r: Any) -> TopicPlaceMeeting:
+    date_ = r.get("meeting_date")
+    return TopicPlaceMeeting(
+        meeting_id=f"doc:{r['event_meeting_document_id']}",
+        kind="document",
+        document_type=r.get("document_type"),
+        jurisdiction_id=r.get("jurisdiction_id"),
+        jurisdiction_name=r.get("jurisdiction_name"),
+        meeting_date=date_.isoformat() if hasattr(date_, "isoformat") else (str(date_) if date_ else None),
+        meeting_title=r.get("meeting_title"),
+        url=r.get("document_url"),
+        snippet=(r.get("evidence") or None),
+        youtube_id=None,
+        start_seconds=None,
+        speaker_label=None,
+        speaker_role=None,
+    )
+
+
+def _place_item_sort_key(item: TopicPlaceMeeting) -> tuple[int, str, int, str]:
+    kind_rank = 0 if item.kind == "meeting" else (1 if item.document_type == "minutes" else (2 if item.document_type == "agenda" else 3))
+    # Sort dated items newest first, undated last; within a date prefer recordings, then minutes, then agendas.
+    has_date = 0 if item.meeting_date else 1
+    inv_date = "".join(chr(255 - ord(c)) for c in (item.meeting_date or ""))
+    return (has_date, inv_date, kind_rank, item.meeting_id)
+
+
 @router.get("/{topic}/meetings-by-place", response_model=TopicPlaceMeetings)
 async def topic_meetings_by_place(
     topic: str = Path(..., description="'data-centers' or a curated topic id."),
     state: str = Query(..., min_length=2, max_length=2, description="2-letter state code."),
     jurisdiction_ids: str = Query(..., description=f"Comma-separated jurisdiction_ids (the map's by_place rows); at most {MAX_PLACE_IDS} are read."),
     limit: int = Query(20, ge=1, le=50, description="Newest meetings to return (1..50)."),
+    include_documents: bool = Query(
+        False, description="When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636)."
+    ),
 ) -> TopicPlaceMeetings:
     """A topic's meetings in the given governments, newest first, one row per meeting with its verbatim matched passage
     (#1894). The story map already knows which governments are in a clicked county, so no county lookup happens here.
-    Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link``."""
+    Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link`` (and, when
+    ``include_documents=true``, ``topic_document_link`` for minutes and agendas, #4636)."""
     state_code = state.strip().upper()
     ids = list(dict.fromkeys(i.strip() for i in jurisdiction_ids.split(",") if i.strip()))[:MAX_PLACE_IDS]
     key = topic.strip().lower()
@@ -2787,8 +2844,10 @@ async def topic_meetings_by_place(
         span.set_attribute("topics.topic", key)
         span.set_attribute("topics.state", state_code)
         span.set_attribute("topics.place_ids", len(ids))
+        span.set_attribute("topics.include_documents", include_documents)
         if not ids:
             return TopicPlaceMeetings(topic=key, state_code=state_code, available=True)
+        doc_rows: List[Any] = []
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -2804,6 +2863,12 @@ async def topic_meetings_by_place(
                 except asyncpg.exceptions.UndefinedTableError as e:
                     logger.warning("topic meetings by place: source mart unavailable ({})", e)
                     return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)
+                if include_documents and not is_dc:
+                    try:
+                        doc_rows = await conn.fetch(_TOPIC_PLACE_DOCUMENTS_SQL, int(key), state_code, ids, limit)
+                    except asyncpg.exceptions.UndefinedTableError as e:
+                        logger.warning("topic meetings by place: topic_document_link unavailable ({}); skipping documents", e)
+                        doc_rows = []
                 urls = await said_meeting_urls(conn, [str(r["video_id"]) for r in rows])
                 speakers = await place_meeting_speakers(conn, rows, is_dc)
                 recordings = await openpublica_recordings(conn, [str(r["video_id"]) for r in rows])
@@ -2811,12 +2876,18 @@ async def topic_meetings_by_place(
             logger.exception("topic meetings by place failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Meetings for this place are unavailable right now.") from exc
-        total = int(rows[0]["total_meetings"]) if rows else 0
+        meeting_total = int(rows[0]["total_meetings"]) if rows else 0
+        doc_total = int(doc_rows[0]["total_documents"]) if doc_rows else 0
+        total = meeting_total + doc_total
+        items = [shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id"))), recordings) for r in rows]
+        if doc_rows:
+            items.extend(shape_place_document(r) for r in doc_rows)
+            items.sort(key=_place_item_sort_key)
+            items = items[:limit]
         span.set_attribute("topics.meetings_total", total)
         return await redact_response(
             TopicPlaceMeetings(
-                topic=key, state_code=state_code, available=True, total=total,
-                items=[shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id"))), recordings) for r in rows],
+                topic=key, state_code=state_code, available=True, total=total, items=items,
             ),
             SNIPPET_FIELDS | {"snippet", "meeting_title"},
             state_code=state_code,
