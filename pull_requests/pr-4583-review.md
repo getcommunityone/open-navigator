@@ -5,7 +5,7 @@ title: "fix(stories): red cards name conditions, Next and Close stop covering co
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: f532a4eebc840d67321061d04aad0409b864e079
+head_sha: 2033f72cbb6080ddfda631b755eed6685e248ce5
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4583 on `fix/4568-stories-visual-release-review`
 
 ## Scope of Change
 
+- `pull_requests/pr-4583-review.md`
 - `web_app/src/components/PageClose.test.tsx`
 - `web_app/src/components/SiteFooter.tsx`
 - `web_app/src/components/home/HomeOutcomesScroller.tsx`
@@ -38,7 +39,7 @@ Automated review (#648) for PR #4583 on `fix/4568-stories-visual-release-review`
 
 ## CI Status
 
-See the PR checks on `f532a4eebc84`.
+See the PR checks on `2033f72cbb60`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
