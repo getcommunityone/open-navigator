@@ -9,6 +9,41 @@ export function townPath(jurisdictionId: string, section?: TownSection): string 
 
 export type TownSection = 'meetings' | 'government' | 'money' | 'community' | 'events' | 'news' | 'schools' | 'public-safety'
 
+const TOWN_SECTIONS: readonly TownSection[] = [
+  'meetings',
+  'government',
+  'money',
+  'community',
+  'events',
+  'news',
+  'schools',
+  'public-safety',
+]
+
+/** `value` as a town section, or undefined when it names none (an old or mistyped `?tab=`). */
+export function asTownSection(value: string | null | undefined): TownSection | undefined {
+  return TOWN_SECTIONS.find((s) => s === value)
+}
+
+/**
+ * Where a town picked in the header goes from `pathname` (#4561). On a town page (`/jurisdiction/<id>` or one of its
+ * tabs) the pick opens the picked town, on the same tab, through `/your-town`, which finds the town's page. Anywhere else
+ * it returns null and the pick sets `?state=&city=` in place.
+ */
+export function townPickPath(pathname: string, loc: { state?: string | null; city?: string | null }): string | null {
+  const match = /^\/jurisdiction\/[^/]+(?:\/([^/]+))?\/?$/.exec(pathname)
+  if (!match) return null
+  const q = new URLSearchParams()
+  const state = (loc.state ?? '').trim().toUpperCase()
+  const city = (loc.city ?? '').trim()
+  if (state) q.set('state', state)
+  if (state && city) q.set('city', city)
+  const tab = asTownSection(match[1])
+  if (tab) q.set('tab', tab)
+  const qs = q.toString()
+  return `/your-town${qs ? `?${qs}` : ''}`
+}
+
 export interface TownTab {
   key: 'front' | TownSection | 'weekly'
   label: string
