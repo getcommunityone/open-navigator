@@ -476,7 +476,8 @@ def test_missing_sql_launch_filters():
     from scrapers.youtube import load_missing_county_channels as lmc
 
     plain = lmc.missing_jurisdictions_sql(entity="counties", with_cohort=False, recheck_after_days=60)
-    assert "public.jurisdictions" not in plain
+    # public.jurisdictions is joined for the population order (#4586), but no launch filter applies.
+    assert "launch_pop" not in plain and "p.population DESC NULLS LAST" in plain
     only = lmc.missing_jurisdictions_sql(entity="municipalities", with_cohort=False, recheck_after_days=60, launch="only")
     assert "LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id" in only
     assert "AND (COALESCE(p.is_government, false) AND (p.jurisdiction_type = 'county'" in only

@@ -66,10 +66,10 @@ def test_special_district_search_list_reads_public_special_districts() -> None:
     assert "intermediate.int_events_channels" in sql
     assert "channel_checked_at < NOW() - make_interval" in sql
     assert "int_jurisdictions" not in sql
-    # Never checked first, those with a website first among them.
+    # Never checked first, those with a website first among them, then the most full-time staff (#4586).
     assert sql.rstrip().endswith(
         "ORDER BY (s.channel_checked_at IS NOT NULL), (NULLIF(sd.website_url, '') IS NULL),"
-        " s.channel_checked_at ASC NULLS FIRST, sd.name"
+        " sd.full_time_employees DESC NULLS LAST, s.channel_checked_at ASC NULLS FIRST, sd.name"
     )
 
 
