@@ -652,6 +652,16 @@ async def place_nicknames_served(pool: Any) -> bool:
     return bool(_NICKNAMES_SERVED["ok"])
 
 
+async def _jurisdiction_branches_served(pool: Any, query: Optional[str], *args: Any) -> Tuple[List[str], List[Any]]:
+    """``_jurisdiction_branches`` with nicknames when they can matter (#4425): words, a places branch, and a served
+    ``place_nickname``. A districts-only search, or one with no words, never asks whether the table is there."""
+    branches, params = _jurisdiction_branches(query, *args)
+    has_places = any("FROM jurisdictions" in b for b in branches)
+    if query and query.strip() and has_places and await place_nicknames_served(pool):
+        return _jurisdiction_branches(query, *args, with_nicknames=True)
+    return branches, params
+
+
 async def search_jurisdictions_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -695,9 +705,9 @@ async def search_jurisdictions_pg(
     try:
         pool = await get_db_pool()
 
-        branches, params = _jurisdiction_branches(
-            query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
-            min_population, has_website, with_nicknames=bool(query and query.strip()) and await place_nicknames_served(pool),
+        branches, params = await _jurisdiction_branches_served(
+            pool, query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
+            min_population, has_website,
         )
         if not branches:
             return []
@@ -775,9 +785,9 @@ async def count_jurisdictions_pg(
 ) -> int:
     """How many rows ``search_jurisdictions_pg`` matches with the same filters (#4145). Raises when the query fails."""
     pool = await get_db_pool()
-    branches, params = _jurisdiction_branches(
-        query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions, district_county_id,
-        min_population, has_website, with_nicknames=bool(query and query.strip()) and await place_nicknames_served(pool),
+    branches, params = await _jurisdiction_branches_served(
+        pool, query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions,
+        district_county_id, min_population, has_website,
     )
     if not branches:
         return 0
