@@ -163,7 +163,7 @@ with the facts laid out fully and fairly. It can't be aimed only at people on on
 | "Gun control" (one side's name for the topic) | "Firearms", with both sides named: "favored gun limits", "favored gun rights" (#4567) |
 | "Opposing views", "heated debates" | "Views raised", "differing views raised" (#4567) |
 | "Minutes that differ from the video" | "Minutes compared with our video summary": the check compares the minutes with our AI summary, not with the recording (#4567) |
-| "Most disputed" for a 5–0 vote | "Disputed" only for a split vote in the past two years, or, with no vote on record, at least two differing views raised (`_CONTESTED_WHERE`, `api/routes/decision_browse.py`, #4567) |
+| "Most disputed" for a 5–0 vote | "Disputed" only for a split vote in the past two years, or, with no vote on record, at least two differing views raised (`contested_where`, `api/routes/lenses.py`, shared with `api/routes/decision_browse.py`, #4567, #4618) |
 
 **No strong or loaded words in our own voice (owner, 2026-12-17, #4493).** "Hates", "loves", "slams", "fights",
 "furious", "backlash", "saying no" and "being stopped" take a side, even when the count behind them is real. So does a
