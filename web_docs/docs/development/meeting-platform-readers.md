@@ -222,7 +222,13 @@ meetings: Kingsport 310 (302 with an agenda, 175 with minutes), Bedford County 1
 python -m scrapers.discovery.municode_sweep --limit 50        # dry run: check 50 places, write nothing
 python -m scrapers.discovery.municode_sweep --state TN --apply
 python -m scrapers.discovery.municode_sweep --apply           # everything, resumable
+python -m scrapers.discovery.municode_sweep --apply --include-other-vendors   # and places on other vendors (#4492)
 ```
+
+**Places on another meeting vendor (#4492).** By default the sweep skips a government that already has Legistar,
+Granicus, CivicClerk or another meeting vendor on record. Such a place can still keep a board, or its newer meetings,
+on Municode Meetings (owner, 2026-12-17), so `--include-other-vendors` checks them too, after the rest. On
+2026-12-17 that added 3,261 places and 9,703 guesses, about an hour and a half.
 
 ## PowerDMS (#538)
 
