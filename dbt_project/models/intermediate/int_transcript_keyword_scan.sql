@@ -75,4 +75,6 @@ where not exists (
     select 1 from {{ this }} s
     where s.video_id = d.video_id and s.doc_created_at >= d.created_at
 )
+-- #4582: with var keyword_scan_batch, the same videos the topic model scanned in this run.
+{{ keyword_scan_batch(this, 'd.video_id') }}
 {% endif %}

@@ -198,6 +198,17 @@ highlighted quote) are incremental too.
   log is its own model, written right after `int_transcript_keyword_topic` (it depends on it, so a failed topic run
   logs nothing and the next run scans the same videos). Build both in one run. The topic model's pre-hook creates the
   empty log if it is missing, and the log's post-hook adds the primary key and drops videos that left `event_documents`.
+- **Scanning in batches (#4582).** The first run after the log came in has to scan every transcript, about 295,000,
+  and on the local warehouse that spilled past `temp_file_limit` (5 GB) after 32 minutes on 2026-12-18.
+  `--vars '{keyword_scan_batch: 20000}'` limits a run to that many unscanned videos, newest transcript first, so the
+  latest meetings get their topics first. Both models take the batch from the same macro (`keyword_scan_batch`) in the
+  same run, before the log changes, so they pick the same videos. Run
+  `dbt run --select int_transcript_keyword_topic int_transcript_keyword_scan --vars '{keyword_scan_batch: 20000}'` until
+  a run scans nothing, then build the models downstream once. On 2026-12-18, with the machine under heavy load, a batch
+  of 20,000 took 102 minutes and wrote 153,381 links.
+  - On a warehouse where the log doesn't exist yet, the log model's first run fails with "relation already exists":
+    dbt decided it was a new table before the topic model's pre-hook created it. Run the log model again on its own,
+    with the same batch, before anything adds a transcript; it then logs the same videos.
   The first incremental run after #2620 finds an empty log and scans every transcript once, the same work as a full
   re-scan; that rebuild is the owner's to start. Two tests watch it: `assert_keyword_scan_covers_every_transcript` fails
   when a transcript has no log row after the build, and `assert_keyword_topic_covers_every_source_year` fails when a
