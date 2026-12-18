@@ -4,49 +4,25 @@ branch: fix/3342-ar-channel-overrides
 title: "fix(youtube): file seven Arkansas handle-guess channels under their real places (#3342)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: c9e84253cead6e8476181bf56f5f1e0f1d8a8732
 verdict: approve
 ---
 
-# PR Review: fix(youtube): file seven Arkansas handle-guess channels under their real places (#3342)
+# PR Review: seven Arkansas handle-guess channels (#3342)
 
 ## Summary
 
-Automated review (#648) for PR #4542 on `fix/3342-ar-channel-overrides`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Seven channel-wide seed rows move channels a handle guess put in Arkansas to the places their titles name.
 
-## Scope of Change
+## Checks
 
-- `dbt_project/seeds/youtube_channel_attribution_override.csv`
+- Seed tests pass; each channel now serves under the reviewed place (226 videos). No duplicate keys.
 
-## CI Status
+## Rules
 
-See the PR checks on `c9e84253cead`.
+- Each row carries title evidence. Nothing deleted; the uncertain channels stay listed on the issue for the owner.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- None.
