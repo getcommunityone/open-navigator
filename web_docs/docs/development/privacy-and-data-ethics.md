@@ -167,8 +167,11 @@ counts keep out student events, and school-district passages lose first names.
   `data_center_public_comment` and `data_center_project_mention`), `data_center_comment`,
   `data_center_openpublica_comment`, `meeting_speaker_intro` and `int_trending_term__meeting` hold those recordings
   out. The singular test `assert_school_board_recording_held_out_of_data_center` fails if one reaches a served data
-  center table, and names `EWOsvyEvvg4` and `c1gCPwSRjVM`. The caption wording rule behind the unit readings (#3006)
-  is not scanned in dbt.
+  center table, and names `EWOsvyEvvg4` and `c1gCPwSRjVM`. Last, a recording the unit readings (#3006) held back as a
+  school board from its captions (superintendent 10+ times, school words over 3x council words) is on the list as
+  `reading` (#3323), read from `stg_meeting_reading__meeting`. On 2026-12-18 that added 3 recordings the other rules
+  missed (two of Montgomery's, still in `meeting_comment` and `meeting_passage_speaker` until those protected marts
+  are next built).
 - **Precomputed marts and prod sync (#2030).** `topic_meeting_year`, `topic_place_meeting`, and
   `int_browse_entity_transcripts` (which feeds every browse count mart) anti-join `student_event_video` on their next
   rebuild (incremental/guarded for protected `topic_place_meeting`, never rebuilt from scratch). Outcome example lists

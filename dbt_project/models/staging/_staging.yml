@@ -2902,6 +2902,30 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_meeting_reading_meeting
+        description: >
+          One row per meeting considered for unit readings on one topic (#3006), with why it is read or held back:
+          status read | duplicate | school_board | student_event | other_state | not_a_meeting | no_topic_item |
+          no_data_center_item. PK (video_id, topic_slug). Landed by the #3006 unit-reading builder, which is not on
+          main; its rows are kept in bronze (#3323), so the staging model builds empty when the table is missing.
+        columns:
+          - name: video_id
+          - name: topic_slug
+          - name: source
+          - name: meeting_id
+          - name: state_code
+          - name: jurisdiction_id
+          - name: jurisdiction_name
+          - name: meeting_date
+          - name: meeting_title
+          - name: status
+          - name: same_meeting_as
+          - name: same_meeting_overlap
+          - name: has_timing
+          - name: transcript_chars
+          - name: status_note
+          - name: builder_version
+          - name: built_at
       - name: bronze_meeting_pass2
         description: >
           One Claude Pass 2 read of a meeting (#3042), the report JSON as written, loaded from
