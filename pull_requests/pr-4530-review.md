@@ -4,51 +4,33 @@ branch: fix/4526-topic-meetings-comment-scope
 title: "perf(api): topic meetings filter school meetings once before joining comments (#4526)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 1d31c0330737b6a9646ff95fa8b957f0fd5714ab
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: perf(api): topic meetings filter school meetings once before joining comments (#4526)
+# PR Review: topic meetings school filter once (#4526)
 
 ## Summary
 
-Automated review (#648) for PR #4530 on `fix/4526-topic-meetings-comment-scope`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The slow request behind the stuck short-term rental story is named: `GET /api/topics/100003/meetings?sort=people`,
+51–57 s. The cause is a nested loop that re-ran two regexes over 14,729 links per comment row. The filter moves into a
+materialized `com_scope`, and both queries drop to about 0.7 s.
 
-## Scope of Change
+## Checks
 
-- `api/routes/topics.py`
-- `tests/test_api_topic_said.py`
-- `web_docs/docs/development/topic-stories.md`
+- Same results: the counts row diffs equal against main, and the first page's 8 meetings and commenter counts are equal.
+- A test pins the query shape. The topic tests pass (408).
 
-## CI Status
+## Rules
 
-See the PR checks on `1d31c0330737`.
+- No change to who is shown: the same school-board filters on the meeting side and the comment side, minors excluded,
+  "First L." labels unchanged.
+- No new names; docs updated in `topic-stories.md`.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The release review pack runs only against the restarted local API, so the last Done-when line is checked after the
+  merge.
+- The underlying misestimate (1 expected comment row) could hit other comment joins. Extended statistics on
+  `meeting_comment` are a possible follow-up if another one shows up.
