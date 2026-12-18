@@ -615,8 +615,14 @@ def test_systemd_unit_template_and_cli_help() -> None:
     assert "Nice=10" in text
     assert "scrapers.youtube.continuous" in text
 
+    import os
+
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = f"{src}{os.pathsep}{env['PYTHONPATH']}" if env.get("PYTHONPATH") else src
     proc = subprocess.run(
         [sys.executable, "-m", "scrapers.youtube.continuous", "--help"],
+        env=env,
         capture_output=True,
         text=True,
         check=True,
