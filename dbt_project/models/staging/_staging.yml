@@ -2094,6 +2094,49 @@ sources:
           - name: loaded_at
             description: "When the row was loaded."
 
+      - name: bronze_census_cbsa_county
+        description: >
+          The Census Bureau's metropolitan and micropolitan area (CBSA) delineation, List 1 (July 2023, OMB Bulletin
+          23-01; public domain): one row per county in an area, with its CBSA, metropolitan division, combined area
+          and central or outlying role (#4468). Loaded by `python -m ingestion.census.load_cbsa_delineation` from
+          data/cache/census/cbsa. Primary key (delineation_year, state_fips, county_fips).
+        columns:
+          - name: delineation_year
+            description: "Year of the OMB delineation (integer)."
+          - name: state_fips
+            description: "2-digit state FIPS."
+          - name: county_fips
+            description: "3-digit county FIPS."
+          - name: cbsa_code
+            description: "5-digit CBSA code."
+          - name: cbsa_title
+            description: "The area's title, for example 'Tuscaloosa, AL'."
+          - name: cbsa_area_type
+            description: "metropolitan or micropolitan."
+          - name: central_outlying
+            description: "central or outlying."
+          - name: source_url
+            description: "The Census file the row came from."
+
+      - name: bronze_census_cbsa_principal_city
+        description: >
+          The CBSA delineation's List 2 (July 2023; public domain): the principal cities of each metropolitan and
+          micropolitan area, in the file's order (list_order), which is the order of the area's title (#4468). Primary
+          key (delineation_year, cbsa_code, state_fips, place_fips).
+        columns:
+          - name: delineation_year
+            description: "Year of the OMB delineation (integer)."
+          - name: cbsa_code
+            description: "5-digit CBSA code."
+          - name: state_fips
+            description: "2-digit state FIPS."
+          - name: place_fips
+            description: "5-digit Census place code."
+          - name: list_order
+            description: "Position in the file, 1 first."
+          - name: city_name
+            description: "The principal city's name."
+
       - name: bronze_census_boundary
         description: >
           U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for

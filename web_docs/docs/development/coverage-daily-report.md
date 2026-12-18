@@ -171,6 +171,23 @@ about 321 million, fits). The share is computed in the report, in Python.
 - A kind whose total population is 0 or missing gives "not available", not a share.
 - The share's change is shown in points since the prior stored day.
 
+### Metro areas (#4468)
+
+The owner asked for a fairer percent complete by metro area. The first step is in the warehouse: `gold.cbsa_county`, one
+row per county in a metropolitan or micropolitan statistical area (CBSA), from the Census Bureau's current delineation
+(July 2023, OMB Bulletin 23-01, Lists 1 and 2; public domain).
+
+- **Load:** `python -m ingestion.census.load_cbsa_delineation` downloads the two files once to `data/cache/census/cbsa/`
+  and upserts `bronze.bronze_census_cbsa_county` (1,915 counties) and `bronze.bronze_census_cbsa_principal_city`
+  (1,294 principal cities). `--dry-run` reads and counts without writing.
+- **Model:** `cbsa_county` (primary key `county_jurisdiction_id`; `cbsa_code`, `cbsa_title`, `cbsa_type` metropolitan or
+  micropolitan, `is_central_county`, `principal_city_jurisdiction_id`, `state_code`, `state`, `delineation_year`). The
+  principal city is the area's first one in the Census list, the first name in its title. On 2026-12-18 every county
+  (1,915) and every area's first principal city (935) matched a jurisdiction: 393 metropolitan and 542 micropolitan
+  areas. Counties outside every CBSA have no row.
+- **Still to come under #4468:** township population, and the report's metro view (each area's county and principal
+  city coverage, the share of its people covered, and one "outside metro areas" row).
+
 ## Two benchmarks for every figure
 
 The coverage and crawl tables show, for each figure, today's value and two comparisons. Both are computed in the report
