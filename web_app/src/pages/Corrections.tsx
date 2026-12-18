@@ -13,6 +13,13 @@ export default function Corrections() {
       <p className="mt-4 text-base">
         Anyone shown on CommunityOne can ask us to correct, hide or remove how we show them. Here is how.
       </p>
+      <p className="mt-3 text-base" data-testid="corrections-no-sign-in">
+        To hide your name or remove a quote, you don't need to sign in or prove anything: email{' '}
+        <a href={contactMailto('Hide my name or remove a quote')} className="underline">
+          {CONTACT_EMAIL}
+        </a>{' '}
+        with the page link, or use <strong>Is this you?</strong> under the quote.
+      </p>
 
       <section className="mt-8" aria-labelledby="spoke">
         <h2 id="spoke" className="text-xl font-semibold text-slate-900">
@@ -26,7 +33,7 @@ export default function Corrections() {
           <li>
             Find your quote and choose <strong>Is this you?</strong> under it.
           </li>
-          <li>Sign in, so that only you can change how you're shown.</li>
+          <li>To show or correct your name, sign in, so that only you can change how you're shown.</li>
           <li>
             Choose what you'd like: show your full name or organization, correct who said it, hide your name (the quote
             stays, shown as "A resident"), remove the quote (the link to the public recording stays), or send us

@@ -193,8 +193,8 @@ const TRUST_LINKS = [
   { to: '/how-it-works/sources', label: 'Where our information comes from' },
   { to: '/how-it-works/coverage', label: 'What we cover' },
   { to: '/how-it-works/ai', label: 'How we use AI' },
-  { to: '/about#impact', label: 'Our impact' },
-  { to: '/explore', label: 'Ways to take part' },
+  { to: '/about#impact', label: 'Our aims' },
+  { to: '/explore', label: 'Take action' },
   { to: '/corrections', label: 'Ask for a correction' },
 ]
 

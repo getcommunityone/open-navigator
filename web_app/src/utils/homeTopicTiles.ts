@@ -2,6 +2,7 @@
 // live when the topic catalog (`GET /api/topics`) has a curated topic for it with linked meetings, so a topic added later
 // goes live with no code change. Pure, so the rule is tested without rendering.
 import type { TopicSummary } from '../api/topics'
+import { PLAIN_NAMES } from './plainNames'
 import { STORIES } from './dataStory'
 import { isLiveTopic } from './topicStories'
 
@@ -39,7 +40,7 @@ const slug = (s: string) => (t: Pick<TopicSummary, 'query_id' | 'name'>) => t.qu
 export const TILE_DECOR: TileDecor[] = [
   { key: 'dc', title: 'Data centers', blurb: 'Public comments, the sites and projects, and what was decided.', match: slug('data-centers'), companies: 'data-centers', caption: 'data-centers' },
   { key: 'str', title: 'Short-term rentals', blurb: 'Airbnb, VRBO and vacation rentals, in the words said at meetings.', match: slug('short-term-rentals'), companies: 'short-term-rentals', caption: 'short-term-rentals' },
-  { key: 'lpr', title: 'Flock and license plate readers', blurb: 'Flock Safety cameras, automated plate readers and the contracts behind them.', match: slug('license-plate-readers'), companies: 'license-plate-readers', caption: 'license-plate-readers' },
+  { key: 'lpr', title: PLAIN_NAMES.lpr, blurb: 'Flock Safety cameras, automated plate readers and the contracts behind them.', match: slug('license-plate-readers'), companies: 'license-plate-readers', caption: 'license-plate-readers' },
   { key: 'guns', title: 'Firearms', blurb: 'Firearm rules, gun shows and ranges, and gunshot detection, as councils weigh them.', match: slug('guns'), companies: 'guns', caption: 'guns' },
   { key: 'pickleball', title: 'Pickleball', blurb: 'Courts, noise and new venues, as councils and parks boards weigh them.', match: slug('pickleball'), caption: 'pickleball' },
   {

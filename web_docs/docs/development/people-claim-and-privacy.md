@@ -36,7 +36,8 @@ them uninvited.** That includes data brokers, people-search sites, social media 
 
 ## What a resident can do (#1064)
 
-1. On any quoted comment, choose **Is this you?** and sign in.
+1. On any quoted comment, choose **Is this you?**. To hide their name or remove the quote, no sign-in is needed: the
+   panel offers an email with the quote's id and page filled in. To show or correct a name, they sign in.
 2. Verify by confirming the meeting and the gist of what was said. Approval is manual during the pilot.
 3. Then:
    - add their full name or organization;
@@ -87,8 +88,11 @@ Every quote card that carries a served comment id shows a small **Is this you?**
 center story's "Who spoke up" quotes (`PositionsBlock`, which passes `public_comment_id`). A quote with no id shows no
 button.
 
-- **Not signed in:** the button opens a short note (what the person can do, that they sign in so only they can change
-  it, and that we don't look them up or contact them) and the site's sign-in choices. Sign-in returns to the same page.
+- **Not signed in:** the button opens a short note: hiding a name or removing the quote needs no sign-in, through an
+  email link ("Hide my name or remove this quote: email us") whose body carries the quote id and page; showing or
+  correcting a full name needs sign-in, so only the speaker can change it; we don't look them up or contact them. Then
+  the site's sign-in choices. Sign-in returns to the same page. The email goes to the contact address, never to the
+  public `/contact/submit` route, which files GitHub issues and would publish the name (release review v1.0.0-rc.1).
 - **Signed in:** a form with the five requests (show my full name or organization, correct who said it, hide my name,
   remove this quote, send feedback). Claim and correct ask "I spoke at this meeting" and the gist of what they said;
   hide and remove ask for nothing more and never send a name. The form checks the same rules as the API before it sends

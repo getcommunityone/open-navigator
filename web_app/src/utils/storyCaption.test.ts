@@ -392,7 +392,7 @@ describe('the title says what the map shows (#1182)', () => {
 describe('storyStartLabel (#1182)', () => {
   it('names the topic, and the place unless national', () => {
     expect(storyStartLabel('data-centers', 'Tuscaloosa, Alabama')).toBe('Start the data center story for Tuscaloosa, Alabama')
-    expect(storyStartLabel('license-plate-readers', 'National')).toBe('Start the Flock and license plate readers story')
+    expect(storyStartLabel('license-plate-readers', 'National')).toBe('Start the license plate cameras story')
     expect(storyStartLabel('homelessness', 'Georgia', 'Homelessness and shelters')).toBe('Start the homelessness and shelters story for Georgia')
   })
 })

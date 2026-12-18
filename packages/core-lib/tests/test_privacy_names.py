@@ -236,5 +236,42 @@ def test_home_address_is_removed_even_near_a_business_word():
         assert ADDRESS_MASK in out, out
 
 
+# Release review v1.0.0-rc.1 (2026-12-18): a meeting notice keeps its public meeting place, and a speaker introduced as
+# "Name of/from <address>" never keeps theirs, even when a public place is named in the same sentence.
+def test_meeting_place_in_a_notice_is_kept():
+    for text in (
+        "The regular meeting will be held at City Hall Council Chambers, 2201 University Blvd.",
+        "The meeting will be held at 2201 University Blvd.",
+        "Public hearing at the Municipal Building, 100 Main Street. Residents are invited to attend.",
+        "Meeting location: Annex Building, 714 Greensboro Avenue.",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK not in out, out
+
+
+def test_speaker_address_is_removed_even_beside_a_public_place():
+    for text in (
+        "I live at 45 Elm Street",
+        "Mike Smith, 96 Maple Street",
+        "At City Hall, Mike Smith, 96 Maple Street, spoke.",
+        "At City Hall, Mike Smith of 45 Elm Street spoke against it.",
+        "At the library board meeting, Jane Doe from 12 Oak Avenue asked for longer hours.",
+        "At the public hearing, Mike Smith of 45 Elm Street spoke.",
+        "rezoning 12 Main St from residential to commercial",
+        "The meeting will be held at my house at 45 Elm Street.",
+        # Review of PR #4602: "at", "on" or no word after a speaker's name, and the next sentence's home words.
+        "In the council chambers tonight, Jane Doe at 12 Oak Avenue spoke against the rezoning.",
+        "Jane Doe at 12 Oak Avenue near the community center spoke.",
+        "At the community center meeting, Mike Smith 45 Elm Street spoke against it.",
+        "Speaking at the school board, John Smith at 45 Elm Street. My kids go to school here.",
+        "The store traffic is bad says John Smith at 45 Elm Street. We live there.",
+        # "Annex" alone is a surname, not a meeting place.
+        "John Annex, 45 Elm Street",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK in out, out
+        assert "Elm Street" not in out and "Maple Street" not in out and "Oak Avenue" not in out, out
+
+
 def test_address_with_no_context_stays_removed():
     assert ADDRESS_MASK in redact_person_names("The item is 412 N. Oak Street.")

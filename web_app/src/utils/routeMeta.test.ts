@@ -75,7 +75,7 @@ describe('routeMeta (#1430)', () => {
 
   it('has hand-written titles for every topic with copy, so the client never downgrades the server', () => {
     expect(routeMeta('/stories/short-term-rentals').title).toBe('Short-term rentals — Data story | CommunityOne')
-    expect(routeMeta('/stories/license-plate-readers').title).toBe('Flock and license plate readers — Data story | CommunityOne')
+    expect(routeMeta('/stories/license-plate-readers').title).toBe('License plate cameras — Data story | CommunityOne')
     expect(routeMeta('/stories/pickleball').breadcrumbs).toHaveLength(3)
   })
 

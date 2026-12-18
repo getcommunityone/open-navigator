@@ -7,7 +7,6 @@ export type CauseDef = {
   label: string
   desc: string
   tag: string
-  hot?: boolean
   /** In-app path or absolute URL */
   to: string
 }
@@ -18,8 +17,7 @@ export const CAUSES: CauseDef[] = [
     iconKey: 'roads',
     label: 'Roads & Infrastructure',
     desc: 'Potholes, broken lights, sidewalks, flooding',
-    tag: 'Most reported',
-    hot: true,
+    tag: 'Infrastructure',
     to: '/search?q=roads+infrastructure+potholes',
   },
   {

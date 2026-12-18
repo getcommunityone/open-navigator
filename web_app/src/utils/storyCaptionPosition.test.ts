@@ -101,7 +101,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     expect(captionText(c, 'Flock and license plate readers')).toBe(
       "In meetings we've read in Ohio, residents who spoke were divided on Flock and license plate readers.",
     )
-    expect(c.basis).toMatch(/^The public was mixed on Flock and license plate readers in the 13 meetings where it spoke\. /)
+    expect(c.basis).toMatch(/^The public was mixed on license plate cameras in the 13 meetings where it spoke\. /)
   })
 
   it('too few: keeps the count title and says how many meetings have a reading so far', () => {
@@ -352,7 +352,7 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
       facts({ against: 6, for: 5, split: 2, silent: 30 }, oh, { reading: 'v4', side: 'all' }),
       oh,
     )
-    expect(splitC.basis).toMatch(/^The public and officials were mixed on Flock and license plate readers in the 13 meetings where either took a side\. /)
+    expect(splitC.basis).toMatch(/^The public and officials were mixed on license plate cameras in the 13 meetings where either took a side\. /)
     expect(splitC.basis).toMatch(/The public or officials took a side on .+ in 13 of 43 meetings read /)
 
     const thinC = pickCaption(

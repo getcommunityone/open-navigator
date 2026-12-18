@@ -180,7 +180,6 @@ function causesToReportFlyoutItems(): HomeFlyoutItem[] {
     label: c.label,
     description: c.desc,
     tag: c.tag,
-    hot: c.hot,
     to: c.to,
     external: c.to.startsWith('http'),
   }))
@@ -192,7 +191,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
     {
       id: 'personal',
       iconKey: 'person',
-      label: 'Personal Path',
+      label: 'Get help for me',
       description: 'I need help — find services and information for me',
       tag: 'For me',
       to: '/explore#explore-find-help',
@@ -200,7 +199,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
     {
       id: 'macro',
       iconKey: 'globe',
-      label: 'Macro Path',
+      label: 'Change something in my community',
       description: 'I want to create change in my community',
       tag: 'For my community',
       hot: true,
@@ -209,7 +208,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
     {
       id: 'professional',
       iconKey: 'capitol',
-      label: 'Professional Path',
+      label: 'Tools for my work',
       description: 'State legislators, county administrators, and nonprofit champions',
       tag: 'For my role',
       to: '/explore#explore-plan-path',
@@ -217,15 +216,15 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
     {
       id: 'allies',
       iconKey: 'people',
-      label: 'Identify Allies',
-      description: 'Find officials, nonprofits, and neighbors fighting for your cause',
+      label: 'Find people working on it',
+      description: 'Find officials, nonprofits and neighbors working on the same issue',
       tag: 'Strategy',
       to: '/people',
     },
     {
       id: 'success',
       iconKey: 'target',
-      label: 'Define Success',
+      label: 'Set a goal and follow it',
       description: 'Set measurable goals and track your progress',
       tag: 'Outcomes',
       to: '/data-explorer',

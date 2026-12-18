@@ -3,7 +3,7 @@
  * Scope from URL (?state=&city=&county_fips=); label matches the filter.
  */
 import { useCallback, useEffect } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { EnvelopeIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { closeChatTarget, contactMailto } from '../utils/contact'
 import { expandStateName } from '../utils/formatters'
@@ -28,18 +28,37 @@ function scopeLabel(scope: MeetingChatScope): string {
   return 'National'
 }
 
-/** The chat requires sign-in (#1049): it is a paid model call, throttled per user. */
+/**
+ * Signed out (release review v1.0.0-rc.1): contact comes first and needs no sign-in, so the panel is not a sign-in wall.
+ * The chat itself still requires sign-in (#1049): it is a paid model call, throttled per user.
+ */
 function SignInToChat({ scopeLabel: label }: { scopeLabel: string }) {
   const { login } = useAuth()
-  const back = window.location.href
+  const back = typeof window !== 'undefined' ? window.location.href : undefined
   const providers: { id: string; name: string }[] = [
     { id: 'google', name: 'Google' },
     { id: 'facebook', name: 'Facebook' },
     { id: 'github', name: 'GitHub' },
   ]
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <h2 className="text-lg font-semibold text-slate-900">Sign in to ask about meetings</h2>
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center">
+      <h2 className="text-lg font-semibold text-slate-900">Contact us</h2>
+      <p className="max-w-sm text-sm text-slate-600">Email a person, no sign-in needed.</p>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <a
+          href={contactMailto('Question about CommunityOne Navigator')}
+          data-testid="chat-email-us"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+        >
+          <EnvelopeIcon className="h-4 w-4" aria-hidden="true" />
+          Email us
+        </a>
+        <Link to="/corrections" className="text-sm font-semibold text-teal-800 underline underline-offset-2">
+          Ask for a correction or removal
+        </Link>
+      </div>
+      <hr className="my-2 w-full max-w-sm border-slate-200" />
+      <h3 className="text-base font-semibold text-slate-900">Ask the meeting chat</h3>
       <p className="max-w-sm text-sm text-slate-600">
         The chat answers questions from meeting records ({label}). Sign in to use it; you&apos;ll come straight back here.
       </p>

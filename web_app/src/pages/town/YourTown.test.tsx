@@ -29,7 +29,7 @@ describe('Pick your town', () => {
     expect(html).toContain('data-testid="pick-your-town"')
     expect(html).toContain('Pick your town')
     expect(html).toMatch(/<input[^>]*>/)
-    expect(html).toMatch(/type="submit"[^>]*>Find my town</)
+    expect(html).toMatch(/type="submit"[^>]*>Find your town</)
     expect(html).toContain('href="/jurisdictions"')
   })
   it('says when we have no page for a place, and keeps the box', () => {
