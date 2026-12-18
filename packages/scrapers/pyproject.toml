@@ -32,6 +32,9 @@ ocr = ["pymupdf>=1.24", "rapidocr-onnxruntime>=1.3"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+scrapers = ["discovery/sql/*.sql", "youtube/sql/*.sql"]
+
 [tool.uv.sources]
 core-lib = { workspace = true }
 communityone-hosting = { workspace = true }

@@ -337,6 +337,29 @@ def test_vendor_page_must_name_government_and_state():
     assert not sms.vendor_page_matches("<title>Invalid parameters</title>", "https://abilenetx.legistar.com/", abilene)
 
 
+def test_vendor_host_state_al_never_maps_to_another_state():
+    """#4439: a portal host that carries a state (``-al.``) never maps to another state."""
+    madison_mo = _gov("Madison", st="MO", state="Missouri")
+    madison_al = _gov("Madison", st="AL", state="Alabama")
+    al_portal = "https://madison-al.municodemeetings.com/"
+    page = "<title>City of Madison - Meetings</title>"
+
+    assert sms.vendor_host_state_code(al_portal) == "AL"
+    assert sms.vendor_host_agrees_with_state(al_portal, madison_al)
+    assert not sms.vendor_host_agrees_with_state(al_portal, madison_mo)
+
+    # Page names the city; host still wins when it encodes a different state.
+    assert sms.vendor_page_matches(page, al_portal, madison_al)
+    assert not sms.vendor_page_matches(page, al_portal, madison_mo)
+    # Probe for Missouri must not keep an Alabama final URL after a same-name redirect.
+    assert not sms.vendor_page_matches(
+        page, "https://madison-mo.municodemeetings.com/", madison_mo, portal_url=al_portal
+    )
+    assert sms.vendor_page_matches(
+        page, "https://madison-al.municodemeetings.com/", madison_al, portal_url=al_portal
+    )
+
+
 def test_bronze_rows_record_nothing_found_as_none():
     gov = _gov("Abilene")
     gov.site_ids = ["z", "a"]

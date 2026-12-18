@@ -204,7 +204,10 @@ places, 31,687 guesses, about 5 hours.
 guesses the address of 75 and accepts 73. It sends Calumet City, Illinois to the report, because Calumet Park shares
 the name `calumet`, and turns down Urbana, Illinois, whose portal now redirects to the city's own site. The 2 not
 guessed are a second Upper Marlboro portal (`uppermarlboro-committees`) and Madison, Alabama's portal, which the
-survey had recorded against Madison, Missouri (#4439).
+survey had recorded against Madison, Missouri (#4439). That misfile is fixed: the survey rejects a vendor host that
+encodes another state (a `-al.` portal never maps to Missouri), and
+`python -m scrapers.discovery.repair_madison_al_municode --apply` re-keys the bronze meeting-source row and any
+meetings already loaded from `madison-al.municodemeetings.com` onto Madison, Alabama.
 
 **When the network fails.** A name the server turns down (a certificate error) means no portal. A timeout or a
 refused or reset connection means we couldn't tell: that place is not recorded as checked, and 10 places in a row
