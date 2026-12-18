@@ -75,6 +75,9 @@ describe('Ticketmaster listings (#4556)', () => {
     expect(renderToStaticMarkup(<LocalEventList events={[tm]} />)).toContain('Concert')
     expect(renderToStaticMarkup(<LocalEventSource events={[tm]} />)).toContain('listed from Ticketmaster')
     expect(renderToStaticMarkup(<LocalEventSource events={[ev('v')]} />)).not.toContain('Ticketmaster')
+    // A list of only Ticketmaster shows never says it came from the hosts' own calendars.
+    expect(renderToStaticMarkup(<LocalEventSource events={[tm]} />)).not.toContain('hosts’ own calendars')
+    expect(renderToStaticMarkup(<LocalEventSource events={[tm, ev('v')]} />)).toContain('hosts’ own calendars')
   })
 })
 

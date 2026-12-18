@@ -140,7 +140,8 @@ export function LocalEventSource({ events }: { events: LocalEvent[] }) {
   if (!read) return null
   return (
     <p className="mt-4 text-sm text-gray-600" data-testid="local-events-source">
-      From the hosts’ own calendars, {read}. Check with the host before you go. A listing is not an endorsement. The kind of
+      {events.every((e) => e.host_kind === 'ticketmaster') ? 'From Ticketmaster' : 'From the hosts’ own calendars'}, {read}.
+      Check with the host before you go. A listing is not an endorsement. The kind of
       event is our best guess from its title.
       {events.some((e) => e.date_inferred) && ' Some calendars print no year, so we worked it out from the date.'}
       {/* #4556: Ticketmaster listings are credited, and only ever at public venues. */}

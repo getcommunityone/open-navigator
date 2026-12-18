@@ -19,6 +19,7 @@ Needs TICKETMASTER_API_KEY. One request a second at most; a 401, 403 or 429 stop
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import sys
 from datetime import UTC, datetime
 
@@ -30,13 +31,17 @@ from ingestion.ticketmaster.parse import parse_event, parse_venue
 
 RESEARCH_DAYS = 30
 
-# Public venues to search for: on our list, in the state (and town), not searched lately.
+# Public venues to search for: only those a name-and-place match may use (a city or town venue with a known operator,
+# i.e. curated or on the city's own facility pages), in the state (and town), not searched lately. A venue named only in
+# meetings could be a business, so it is matched by a person in public_venue_ticketmaster_seed, never by search.
 VENUES_TO_SEARCH_SQL = f"""
 SELECT v.venue_id, v.venue_name
 FROM gold.public_venue v
 JOIN gold.jurisdictions j ON j.jurisdiction_id = v.jurisdiction_id
 LEFT JOIN {bronze.SEARCH_TABLE} s ON s.venue_id = v.venue_id
 WHERE v.state_code = %(state)s
+  AND v.operator IS NOT NULL
+  AND j.jurisdiction_type IN ('city', 'town')
   AND (%(city)s::text IS NULL OR lower(j.name) = lower(%(city)s))
   AND (s.searched_at IS NULL OR s.searched_at < now() - interval '{RESEARCH_DAYS} days')
 ORDER BY v.meeting_count DESC NULLS LAST, v.venue_id
@@ -88,8 +93,11 @@ def read_events(
     total = 0
     for tm_venue_id in venue_ids:
         now = datetime.now(UTC)
+        # Each event is stored under the venue we asked about, so it lines up with that venue's read below.
         events = [
-            e for e in (parse_event(o) for o in client.venue_events(tm_venue_id)) if e
+            dataclasses.replace(e, ticketmaster_venue_id=tm_venue_id)
+            for e in (parse_event(o) for o in client.venue_events(tm_venue_id))
+            if e
         ]
         total += len(events)
         logger.info("{}: {} events", tm_venue_id, len(events))
@@ -145,13 +153,24 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     import psycopg2
 
-    with psycopg2.connect(bronze.local_dsn(args.dsn)) as conn, conn.cursor() as cur:
+    try:
+        dsn = bronze.local_dsn(args.dsn)
+    except RuntimeError as exc:
+        logger.error("{}", exc)
+        return 2
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute(bronze.CREATE_SQL)
-        conn.commit()
+        if not args.dry_run:
+            conn.commit()
         if args.step == "remove":
+            if args.dry_run:
+                conn.rollback()
+                logger.info("Dry run: {} would be taken down.", args.event_id)
+                return 0
             cur.execute(
                 bronze.REMOVE_SQL, (args.event_id, args.reason, datetime.now(UTC))
             )
+            conn.commit()
             logger.success(
                 "{} is taken down and won't be stored again; rebuild ticketmaster_event and local_event.",
                 args.event_id,
@@ -180,6 +199,9 @@ def main(argv: list[str] | None = None) -> int:
             except TicketmasterError as exc:
                 logger.error("{} after {} requests; stopping.", exc, client.requests)
                 return 1
+            finally:
+                if args.dry_run:
+                    conn.rollback()
     return 0
 
 

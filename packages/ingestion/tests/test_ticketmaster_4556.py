@@ -144,7 +144,7 @@ def test_events_are_asked_for_only_at_matched_public_venues() -> None:
         "tmTestEvent2",
     ]
     # The read is logged even when it returns nothing, so dbt stops serving events the venue no longer lists.
-    assert [p for s, p in cur.sql if s == bronze.VENUE_READ_UPSERT][0][:2] == (
+    assert next(p for s, p in cur.sql if s == bronze.VENUE_READ_UPSERT)[:2] == (
         "tmTestVenue1",
         2,
     )
@@ -158,3 +158,72 @@ def test_only_a_local_warehouse_is_written() -> None:
     with pytest.raises(RuntimeError, match="local warehouse only"):
         bronze.local_dsn("postgresql://u:p@example.neon.tech/db")
     assert bronze.local_dsn("postgresql://u:p@localhost:5433/db").endswith("/db")
+
+
+def test_events_are_stored_under_the_venue_we_asked_about() -> None:
+    # An event listing several venues is stored under the one we read, so it lines up with that venue's read log.
+    multi = json.loads(json.dumps(PAGE))
+    multi["_embedded"]["events"][0]["_embedded"]["venues"].insert(
+        0, {"id": "tmOtherVenue"}
+    )
+    cur = _Cur(["tmTestVenue1"])
+    discovery.read_events(
+        _client(lambda r: httpx.Response(200, json=multi)),
+        cur,
+        state="AL",
+        city=None,
+        dry_run=False,
+    )
+    stored = [p for s, p in cur.sql if s == bronze.EVENT_UPSERT]
+    assert {p["ticketmaster_venue_id"] for p in stored} == {"tmTestVenue1"}
+
+
+def test_only_venues_a_government_runs_are_searched() -> None:
+    assert "v.operator IS NOT NULL" in discovery.VENUES_TO_SEARCH_SQL
+    assert "jurisdiction_type IN ('city', 'town')" in discovery.VENUES_TO_SEARCH_SQL
+
+
+def test_an_answer_that_is_not_json_stops_the_run() -> None:
+    c = _client(lambda r: httpx.Response(200, text="<html>maintenance</html>"))
+    with pytest.raises(TicketmasterError, match="not JSON") as err:
+        list(c.venue_events("tmTestVenue1"))
+    assert KEY not in str(err.value)
+
+
+def test_a_dry_run_takedown_writes_nothing(monkeypatch) -> None:
+    class _Conn:
+        def __init__(self) -> None:
+            self.cur, self.commits, self.rollbacks = _Cur([]), 0, 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a) -> None:
+            pass
+
+        def cursor(self):
+            return self
+
+        def execute(self, sql, params=None) -> None:
+            self.cur.execute(sql, params)
+
+        def commit(self) -> None:
+            self.commits += 1
+
+        def rollback(self) -> None:
+            self.rollbacks += 1
+
+    conn = _Conn()
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr("psycopg2.connect", lambda *a, **k: conn)
+    rc = discovery.main(
+        [
+            "remove",
+            "tmTestEvent1",
+            "--dry-run",
+            "--dsn",
+            "postgresql://u:p@localhost:5433/db",
+        ]
+    )
+    assert rc == 0 and conn.commits == 0 and conn.rollbacks == 1
+    assert not any(s == bronze.REMOVE_SQL for s, _ in conn.cur.sql)

@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from typing import Any, Self
 
 import httpx
+from loguru import logger
 
 BASE_URL = "https://app.ticketmaster.com/discovery/v2"
 USER_AGENT = "open-navigator/1.0 (communityone.com/about)"
@@ -61,6 +62,7 @@ class DiscoveryClient:
         self._min_interval_s = min_interval_s
         self._last = 0.0
         self.requests = 0
+        self.truncated = False
 
     def close(self) -> None:
         self._client.close()
@@ -85,14 +87,25 @@ class DiscoveryClient:
             raise TicketmasterError(0, path, type(exc).__name__) from None
         if r.status_code != 200:
             raise TicketmasterError(r.status_code, path)
-        return r.json()
+        try:
+            return r.json()
+        except ValueError:
+            raise TicketmasterError(200, path, "the answer was not JSON") from None
 
     def pages(
         self, path: str, params: dict[str, Any], embedded: str
     ) -> Iterator[dict[str, Any]]:
         """Every item under ``_embedded.<embedded>``, page by page, up to the API's 1,000-result window."""
         page = 0
-        while page * PAGE_SIZE < MAX_RESULTS:
+        self.truncated = False
+        while True:
+            if page * PAGE_SIZE >= MAX_RESULTS:
+                # Ticketmaster serves at most 1,000 results per query; say so rather than pass it off as complete.
+                self.truncated = True
+                logger.warning(
+                    "{} stopped at Ticketmaster's {:,}-result window", path, MAX_RESULTS
+                )
+                return
             body = self.get(path, {**params, "size": PAGE_SIZE, "page": page})
             yield from (body.get("_embedded") or {}).get(embedded) or []
             info = body.get("page") or {}

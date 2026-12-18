@@ -3,7 +3,8 @@
 /*
     Staging: Ticketmaster events (#4556), typed from bronze.bronze_ticketmaster_event. One row per event.
     on_latest_read is true when the venue's most recent read returned the event; an event the venue no longer lists is
-    false. A taken-down event (bronze_ticketmaster_removed) is left out.
+    false. A taken-down event (bronze_ticketmaster_removed) is left out. Genre, sub-genre, type and sub-type come from
+    the primary classification in the raw reply.
 */
 
 select
@@ -16,11 +17,23 @@ select
     lower(nullif(btrim(e.status_code), ''))::text    as status_code,
     e.ticketmaster_venue_id::text                    as ticketmaster_venue_id,
     nullif(btrim(e.classification_segment), '')::text as classification_segment,
+    nullif(btrim(c.cls #>> '{genre,name}'), '')::text     as classification_genre,
+    nullif(btrim(c.cls #>> '{subGenre,name}'), '')::text  as classification_sub_genre,
+    nullif(btrim(c.cls #>> '{type,name}'), '')::text      as classification_type,
+    nullif(btrim(c.cls #>> '{subType,name}'), '')::text   as classification_sub_type,
     (r.read_at is not null and e.venue_read_at = r.read_at) as on_latest_read,
     e.fetched_at::timestamptz                        as fetched_at,
     e.first_fetched_at::timestamptz                  as first_fetched_at
 from {{ source('bronze', 'bronze_ticketmaster_event') }} as e
 left join {{ source('bronze', 'bronze_ticketmaster_venue_read') }} as r on r.ticketmaster_venue_id = e.ticketmaster_venue_id
+-- The primary classification (or the first), from the raw reply.
+left join lateral (
+    select x as cls
+    from jsonb_array_elements(case when jsonb_typeof(e.raw -> 'classifications') = 'array'
+                                   then e.raw -> 'classifications' else '[]'::jsonb end) with ordinality as t(x, n)
+    order by (x ->> 'primary') = 'true' desc, n
+    limit 1
+) as c on true
 where not exists (
     select 1 from {{ source('bronze', 'bronze_ticketmaster_removed') }} as x
     where x.ticketmaster_event_id = e.ticketmaster_event_id

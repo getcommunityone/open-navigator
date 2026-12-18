@@ -29,9 +29,10 @@ Today it combines four tables:
 
 - `venue_event`: shows at public venues ([Venue event calendars](./venue-event-calendars.md)). A show that dropped off the
   venue's calendar is left out.
-- `ticketmaster_event`: shows Ticketmaster lists at a public venue in our registry, `host_kind = ticketmaster`
-  ([Ticketmaster shows at public venues](./ticketmaster-events.md)). Never a show at a business. A show the venue's own
-  calendar already has that day is served once, from the venue.
+- `ticketmaster_event`: shows Ticketmaster lists at a public venue a government runs, `host_kind = ticketmaster`
+  ([Ticketmaster shows at public venues](./ticketmaster-events.md)). Never a show at a business, an add-on such as
+  parking, or a religious, fundraiser or political listing. A show the venue's or the city's calendar already has at
+  that venue that day is served once, from that calendar.
 - `city_event`: a city's own events page ([City event calendars](./city-event-calendars.md)), `host_kind = city`. A show
   that card-links to a public venue and is on that venue's own calendar the same day is served once, from the venue.
 - `organization_event`: events nonprofits publish on their own sites

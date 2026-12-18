@@ -11,14 +11,27 @@
     FK  venue_id -> public_venue (null if the venue's match was later withdrawn; is_public_venue is then false and the
         event is not served).
     FK  jurisdiction_id -> jurisdictions.
-    on_latest_read: the venue's latest read still listed it. Only events with is_public_venue and on_latest_read reach
-    local_event.
+    on_latest_read: the venue's latest read still listed it.
+    is_add_on: a parking pass, VIP or premium package, suite or other add-on Ticketmaster sells as its own event.
+    is_left_out_kind: religious, fundraiser or political by its classification or title. The site lists no worship
+    services, fundraisers or events for a candidate, party or ballot measure (AGENTS.md), and when we can't tell we
+    leave it out.
+    Only events with is_public_venue and on_latest_read, and neither is_add_on nor is_left_out_kind, reach local_event.
 */
 
 with matched as (
     select distinct on (ticketmaster_venue_id) ticketmaster_venue_id, venue_id
     from {{ ref('public_venue_ticketmaster') }}
     order by ticketmaster_venue_id, match_rule desc, venue_id
+),
+
+kinds as (
+    select
+        e.*,
+        lower(concat_ws(' | ', e.classification_type, e.classification_sub_type)) as type_text,
+        lower(concat_ws(' | ', e.classification_segment, e.classification_genre, e.classification_sub_genre)) as genre_text,
+        lower(e.name) as name_text
+    from {{ ref('stg_ticketmaster_event') }} as e
 )
 
 select
@@ -30,6 +43,10 @@ select
     e.date_tbd::boolean                as date_tbd,
     e.status_code::text                as status_code,
     e.classification_segment::text     as classification_segment,
+    e.classification_genre::text       as classification_genre,
+    e.classification_sub_genre::text   as classification_sub_genre,
+    e.classification_type::text        as classification_type,
+    e.classification_sub_type::text    as classification_sub_type,
     e.ticketmaster_venue_id::text      as ticketmaster_venue_id,
     p.venue_id::text                   as venue_id,
     p.venue_name::text                 as venue_name,
@@ -38,8 +55,19 @@ select
     p.state::text                      as state,
     (p.venue_id is not null)::boolean  as is_public_venue,
     e.on_latest_read::boolean          as on_latest_read,
+    (
+        e.type_text ~ '(upsell|add-on|addon|parking|merchandise|vip|premium|package|suite|upgrade|voucher)'
+        or e.name_text ~ '^\W*(parking|vip|premium|suite|upgrade|club access|hospitality|fast lane|early entry)\M'
+        or e.name_text ~ '\m(parking pass|parking lot|vip packages?|vip experiences?|premium seating|suite rentals?|club seats?|parking passes|meet (and|&) greet)\M'
+    )::boolean                         as is_add_on,
+    (
+        e.genre_text ~ '(religio|gospel|christian|worship|spiritual|church|faith)'
+        or e.genre_text ~ '(fundrais|charity|political|politics)'
+        or e.type_text ~ '(fundrais|charity|political)'
+        or e.name_text ~ '\m(worship|revival|prayer|church|ministr\w*|crusade|sermon|gospel|praise|fundrais\w*|gala|benefit|campaign|rally|candidate|for (congress|senate|governor|mayor|president))\M'
+    )::boolean                         as is_left_out_kind,
     e.fetched_at::timestamptz          as fetched_at
-from {{ ref('stg_ticketmaster_event') }} as e
+from kinds as e
 left join matched as m on m.ticketmaster_venue_id = e.ticketmaster_venue_id
 left join {{ ref('public_venue') }} as p on p.venue_id = m.venue_id
 where e.name is not null

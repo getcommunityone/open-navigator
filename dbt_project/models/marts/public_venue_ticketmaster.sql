@@ -12,11 +12,13 @@
 
     A pair is matched when
       - a person listed it in public_venue_ticketmaster_seed (match_rule 'reviewed'), or
-      - the public venue's confidence is high or medium, its name or one of its name variants equals the Ticketmaster
-        venue's name (case, punctuation and a leading "The" ignored), the state is the same, and, for a city or town
-        venue, so is the city (match_rule 'name_and_place').
-    Low-confidence venues (names heard in meetings once) are matched only by review: a near-miss name could be a
-    business.
+      - the public venue has evidence that a government runs it (a known operator: curated in public_venue_seed or
+        listed on the city's own facility pages), it belongs to a city or town, its name or one of its name variants
+        equals the Ticketmaster venue's name (case, punctuation and a leading "The" ignored), and the state and city
+        are the same (match_rule 'name_and_place'), and no other public venue matches that Ticketmaster venue.
+    A venue named only in meetings has no operator: its confidence says the place exists, not who runs it, and some
+    are businesses (a racetrack, a hotel, a comedy club). County venues have no city to check. Both are matched only
+    by review. A Ticketmaster venue a person reviewed is never also matched automatically.
 
     PK  public_venue_ticketmaster_id = md5(venue_id | ticketmaster_venue_id).
     FK  venue_id -> public_venue.
@@ -24,7 +26,7 @@
 
 with venue as (
     select
-        v.venue_id, v.state_code, v.confidence, j.jurisdiction_type,
+        v.venue_id, v.state_code, v.operator, j.jurisdiction_type,
         {{ ticketmaster_name_key('j.name') }} as place_key,
         array_append(coalesce(v.name_variants, '{}'::text[]), v.venue_name) as names
     from {{ ref('public_venue') }} as v
@@ -32,19 +34,27 @@ with venue as (
 ),
 
 venue_name as (
-    select venue_id, state_code, confidence, jurisdiction_type, place_key, {{ ticketmaster_name_key('n') }} as name_key
+    select venue_id, state_code, operator, jurisdiction_type, place_key, {{ ticketmaster_name_key('n') }} as name_key
     from venue, unnest(names) as n
 ),
 
-auto as (
+auto_candidate as (
     select distinct c.venue_id, c.ticketmaster_venue_id
     from {{ ref('stg_ticketmaster_venue') }} as c
     inner join venue_name as v
         on v.venue_id = c.venue_id
        and v.name_key = {{ ticketmaster_name_key('c.name') }}
        and v.state_code = c.state_code
-    where v.confidence in ('high', 'medium')
-      and (v.jurisdiction_type not in ('city', 'town') or v.place_key = {{ ticketmaster_name_key('c.city') }})
+    where v.operator is not null
+      and v.jurisdiction_type in ('city', 'town')
+      and v.place_key = {{ ticketmaster_name_key('c.city') }}
+),
+
+-- One Ticketmaster venue matching two public venues is ambiguous: leave it for a person.
+auto as (
+    select venue_id, ticketmaster_venue_id
+    from auto_candidate as a
+    where (select count(*) from auto_candidate as b where b.ticketmaster_venue_id = a.ticketmaster_venue_id) = 1
 ),
 
 matched as (
@@ -55,7 +65,7 @@ matched as (
     from auto as a
     where not exists (
         select 1 from {{ ref('public_venue_ticketmaster_seed') }} as s
-        where s.venue_id = a.venue_id and s.ticketmaster_venue_id = a.ticketmaster_venue_id
+        where s.ticketmaster_venue_id = a.ticketmaster_venue_id
     )
 )
 
