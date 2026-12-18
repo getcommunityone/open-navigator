@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { PLAIN_NAMES } from './plainNames'
 
 const SRC = join(__dirname, '..')
-const OLD = /Money Moves|Show me my money|Raised Eyebrows|Where towns stand|Get help here|make you go hmm/
+// Release review v1.0.0-rc.1 (2026-12-18): the Explore path names and the old town lookup names are retired too.
+const OLD = /Money Moves|Show me my money|Raised Eyebrows|Where towns stand|Get help here|make you go hmm|Macro Path|Identify Allies|Define Success|Find my town/
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -21,7 +22,19 @@ describe('plain names (#4257)', () => {
     expect(left.map((f) => f.slice(SRC.length + 1))).toEqual([])
   })
 
+  // Release review v1.0.0-rc.1 (2026-12-18).
+  it('has one name each for the license plate topic, the town lookup and the two index pages', () => {
+    expect(PLAIN_NAMES.lpr).toBe('License plate cameras')
+    expect(PLAIN_NAMES.findTown).toBe('Find your town')
+    expect(PLAIN_NAMES.allPlaces).toBe('All places')
+    expect(PLAIN_NAMES.allTopics).toBe('All topics')
+  })
+
   it('never names a list of decisions as wrongdoing', () => {
     for (const name of Object.values(PLAIN_NAMES)) expect(name).not.toMatch(/corrupt|scandal|suspicious|misconduct|eyebrow/i)
+  })
+
+  it('names the minutes lens for what it compares: the minutes and our AI summary (#4567)', () => {
+    expect(PLAIN_NAMES.closerLook).toBe('Minutes compared with our video summary')
   })
 })

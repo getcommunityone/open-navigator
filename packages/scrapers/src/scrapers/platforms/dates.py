@@ -57,6 +57,7 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
 
 # Compact dates in file names: _12022025 (MMDDYYYY, CivicPlus style) or 20251202 (YYYYMMDD).
 _COMPACT = re.compile(r"(?<!\d)(\d{8})(?!\d)")
+_FILE_EXTENSION = re.compile(r"\.(?:pdf|docx?|rtf|odt)$", re.IGNORECASE)
 
 
 def _max_year() -> int:
@@ -126,12 +127,14 @@ def url_date(url: Optional[str]) -> Optional[date]:
     if not url:
         return None
     parts = urlsplit(url)
-    text = unquote(f"{parts.path} {parts.query}").replace("_", " ").replace("+", " ")
+    # "Minutes_12-02-2026.pdf": the dot of the extension would otherwise end the date, and the date is not found (#4572).
+    path = _FILE_EXTENSION.sub("", unquote(parts.path))
+    text = f"{path} {unquote(parts.query)}".replace("_", " ").replace("+", " ")
     found = find_date(text)
     if found is not None:
         return found
     # 8-digit stamps only in the path (file names); a query's ids and hashes stay out
-    for match in _COMPACT.finditer(unquote(parts.path)):
+    for match in _COMPACT.finditer(path):
         found = _compact(match.group(1))
         if found is not None:
             return found

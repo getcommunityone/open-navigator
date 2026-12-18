@@ -12,6 +12,13 @@ describe('contactMailto (#860)', () => {
       `mailto:${CONTACT_EMAIL}?subject=Question%20about%20CommunityOne%20Navigator%20%26%20meetings`,
     )
   })
+
+  it('encodes a body after the subject, and leaves an empty body off', () => {
+    expect(contactMailto('Hide my name', 'Quote: 12\nPage: /x?a=1&b=2')).toBe(
+      `mailto:${CONTACT_EMAIL}?subject=Hide%20my%20name&body=Quote%3A%2012%0APage%3A%20%2Fx%3Fa%3D1%26b%3D2`,
+    )
+    expect(contactMailto('Hide my name', '  ')).toBe(`mailto:${CONTACT_EMAIL}?subject=Hide%20my%20name`)
+  })
 })
 
 describe('closeChatTarget (#879)', () => {

@@ -43,7 +43,7 @@ export const COMMENT_NOTE =
   'How to read the colors: each public comment is sorted by its words, such as “support” or “oppose”. A comment can be about a project, a limit on data centers or another proposal, so a color shows the comment’s tone, not a count of who is for or against data centers.'
 /** Added where software's reading of a meeting colors or outlines a county. */
 export const READING_NOTE =
-  'Software also read each meeting’s transcript. The map shows two of its findings only: the public was mostly against, or officials sided against the public.'
+  'Software also read each meeting’s transcript. The map shows two of its findings only: the public was mostly against, or officials were for it and most public speakers against.'
 
 /**
  * A place's public comments in one sentence, naming only what was found, so no 0 is stated: "5 public comments: 2 with

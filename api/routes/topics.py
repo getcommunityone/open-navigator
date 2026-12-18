@@ -89,13 +89,34 @@ class TopicSummary(BaseModel):
 # $2 = optional 2-letter state code. $3 = optional city, normalized (core_lib.text.normalize_place_name) and
 # compared whole to the normalized jurisdiction name (#1171); $4 = the bare city, to prefer an exact name match. When $3 is set, meeting_count and the existence
 # filter come from browse_entity_place_transcript_count (city grain, #590).
-# Otherwise: browse_transcript_count (national) or browse_entity_state_… ($2).
+# Otherwise (#4567) meeting_count is the dated meetings with a state in topic_meeting_year (national, or $2's state):
+# the same count caption-facts and the topic maps use, so a topic shows one number everywhere. It is summed in one
+# grouped pass (tmy), never a per-topic correlated subquery (7.6 s live: the view has no topic_id index). The browse
+# marts (browse_transcript_count, browse_entity_state_…) are only the fallback for themes with no topic_meeting_year
+# rows. The city branch stays on the place mart: it picks one exact place (#1026).
 def _city_param(city: Optional[str]) -> Optional[str]:
     """The bound value for a city scope: the normalized place name, or None when blank (#1171)."""
     return (normalize_place_name(city) or None) if city else None
 
 
-_TOPICS_SQL = """
+_TMY_CTE = """
+    WITH tmy AS (
+        SELECT m.topic_id, sum(m.meetings)::int AS meetings
+        FROM topic_meeting_year m
+        WHERE m.state_code IS NOT NULL
+          AND $3::text IS NULL
+          AND ($2::text IS NULL OR m.state_code = $2::text)
+        GROUP BY m.topic_id
+    )"""
+# When topic_meeting_year can't be read, every count comes from the browse marts, as before #4567 (the topic maps fall
+# back the same way, _fetch_topic_state_counts). Same parameters, so the caller binds both alike.
+_NO_TMY_CTE = """
+    WITH tmy AS (
+        SELECT NULL::int AS topic_id, NULL::int AS meetings
+        WHERE $3::text IS NULL AND $2::text IS NULL AND false
+    )"""
+
+_TOPICS_BODY = """
     SELECT t.topic_id, t.name, t.query_id, t.keyword_stats, t.transcript_occurrences,
            -- Defensive read: works before the `source` column reaches Neon.
            to_jsonb(t) ->> 'source' AS source,
@@ -110,15 +131,16 @@ _TOPICS_SQL = """
                     ORDER BY (lower(p.jurisdiction_name) = lower($4::text)) DESC, p.transcript_count DESC
                     LIMIT 1
                 )
-                WHEN $2::text IS NULL THEN (
+                WHEN $2::text IS NULL THEN COALESCE(tmy.meetings, (
                     SELECT n.transcript_count FROM browse_transcript_count n
                     WHERE n.entity_type = 'topic' AND n.entity_id = t.topic_id::text
-                ) ELSE (
+                )) ELSE COALESCE(tmy.meetings, (
                     SELECT s.transcript_count FROM browse_entity_state_transcript_count s
                     WHERE s.entity_type = 'topic' AND s.entity_id = t.topic_id::text
                       AND s.state_code = $2::text
-                ) END AS meeting_count
+                )) END AS meeting_count
     FROM civicsearch_topic t
+    LEFT JOIN tmy ON tmy.topic_id = t.topic_id
     WHERE ($1::text IS NULL OR t.name ILIKE $1)
       AND ($2::text IS NULL OR $3::text IS NOT NULL OR EXISTS (
             SELECT 1 FROM browse_entity_state_transcript_count b
@@ -135,6 +157,8 @@ _TOPICS_SQL = """
       ))
     ORDER BY t.transcript_occurrences DESC NULLS LAST, t.name ASC
 """
+_TOPICS_SQL = _TMY_CTE + _TOPICS_BODY
+_TOPICS_SQL_BROWSE_ONLY = _NO_TMY_CTE + _TOPICS_BODY
 
 
 def _parse_keywords(raw) -> List[str]:
@@ -189,10 +213,15 @@ async def list_topics(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                args = (like, state_code, city_like, (city or '').strip() if city_like else None)
                 with tracer.start_as_current_span("topics-query"):
-                    rows = await conn.fetch(
-                        _TOPICS_SQL, like, state_code, city_like, (city or '').strip() if city_like else None
-                    )
+                    try:
+                        rows = await conn.fetch(_TOPICS_SQL, *args)
+                    except asyncpg.exceptions.PostgresError as e:
+                        # A database without topic_meeting_year still lists topics, on the browse-mart counts.
+                        logger.warning("topics list: topic_meeting_year unavailable ({}); falling back", e)
+                        span.set_attribute("topics.fallback", "browse_marts")
+                        rows = await conn.fetch(_TOPICS_SQL_BROWSE_ONLY, *args)
         except Exception as exc:  # noqa: BLE001
             logger.exception("topics list failed")
             span.record_exception(exc)

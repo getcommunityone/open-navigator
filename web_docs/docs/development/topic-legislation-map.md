@@ -36,8 +36,16 @@ Grain: one row per (topic_id, bill_id). PK (topic_id, bill_id); FK topic_id → 
 chapter citations) and `int_bills__session_span` (whether a session is over). Every topic in the `curated_topics` seed is
 covered with no code change.
 
-1. **Match.** A state bill (federal bills and Hawaii's "GM" governor's nominations are left out) whose lowercased OpenStates subject tags, title and abstract
-   contain one of the topic's keywords as a whole word, minus the topic's `drop_keywords`.
+1. **Match (incremental, `int_topic_bill_match`, #2698).** A state bill (federal bills and Hawaii's "GM" governor's
+   nominations are left out) whose lowercased OpenStates subject tags, title and abstract contain one of the topic's
+   keywords as a whole word, minus the topic's `drop_keywords`. Incremental runs scan only bills added or updated
+   since the last run (`bills.dbt_loaded_at`), plus all bills for any topic whose keyword or scope fingerprint
+   (`int_topic_bill_match_hash`) changed; `topic_bill_match_sync()` cleans up removed/re-scanned bills and updates
+   `int_topic_bill_match_scan`. Pass `--vars '{full_run: true}'` to rescan every bill without a table swap.
+   `bills.dbt_loaded_at` is compared in UTC (`at time zone 'UTC'`). Because `bills` is a full-table rebuild that stamps
+   `current_timestamp`, rebuilding `bills` causes `int_topic_bill_match` to rescan all bills safely; abstract-only
+   changes in `bronze.bronze_bills_openstates` are picked up when `bills` rebuilds or with `--vars '{full_run: true}'`.
+   `topic_legislation_bill` reads `int_topic_bill_match` and recomputes category and status in full.
 2. **Scope** (seed `topic_legislation_scope`). The topic's `require_pattern` must match the same text, and its
    `exclude_pattern` and the `'*'` exclude must not match the title and abstract. For water fluoridation the require
    pattern keeps fluoride **in water** (fluoridation, or fluoride within a dozen words of water / supply), and the exclude
@@ -81,10 +89,15 @@ direction not stated. The map opens on 2025–2026: 87 bills in 31 states, colou
 chamber in 5 (KY, LA, MA, NY, TN), pending in 14 and failed in 11. *(The build of 2026-11-27; every `dbt build` refreshes
 it, and the chart always reads the live table.)*
 
-### Rebuilding after the topic list changes (#2693)
+### Rebuilding after the topic list changes (#2693, #2698)
+
+Keyword and scope matching runs incrementally in `intermediate.int_topic_bill_match` (#2698): each run scans only
+state bills loaded or updated since the last run against all topics, plus all state bills for topics whose
+keyword/scope fingerprint (`int_topic_bill_match_hash`) changed. `topic_legislation_bill` reads those matches and
+recomputes category and status in full. Pass `--vars '{full_run: true}'` to rescan every bill without a table swap.
 
 `topic_legislation_bill` has a foreign key to `topic_legislation_category`, and both come from the `curated_topics`
-seed. When the seed gains topics, rebuild the two together:
+seed. When the seed gains topics, rebuild the chain together:
 
 ```bash
 ./scripts/dbt.sh run --selector topic_legislation

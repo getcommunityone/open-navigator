@@ -13,7 +13,7 @@ export default function StructuredData(): JSX.Element {
     "url": "https://www.communityone.com",
     "logo": "https://www.communityone.com/img/communityone_logo.svg",
     "description": "Track local governments and nonprofits, and analyze meeting minutes with AI. The open path to everything local.",
-    "email": "johnbowyer@communityone.com",
+    "email": "support@communityone.com",
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "5617 Lakeridge Court",
@@ -33,7 +33,7 @@ export default function StructuredData(): JSX.Element {
     ],
     "contactPoint": {
       "@type": "ContactPoint",
-      "email": "johnbowyer@communityone.com",
+      "email": "support@communityone.com",
       "contactType": "Customer Service",
       "availableLanguage": ["English"]
     }

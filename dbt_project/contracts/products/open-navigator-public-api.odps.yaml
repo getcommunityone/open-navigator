@@ -559,7 +559,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-recent_transcribed_meeting
   type: table
-  description: 'One row per video_id: a meeting from the last 180 days (and not later than today) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex) and has NOT been AI-analyzed (not in event_meeting).'
+  description: 'One row per video_id: a meeting from the last 180 days (and not later than today) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex), is not judged "not a meeting" in int_not_a_meeting_recording (recaps, ceremonies, school concerts and assemblies; #3009, #4565) and has NOT been AI-analyzed (not in event_meeting).'
 - name: mdm_organization_data_center
   version: 1.0.0
   contractId: open-navigator-public-mdm_organization_data_center
@@ -675,6 +675,11 @@ outputPorts:
   contractId: open-navigator-public-topic_upcoming
   type: table
   description: 'What is coming up on each curated topic (#1302): scheduled meetings and public hearings with a real date, each tied to the topic by evidence (an agenda that names it, a verified official hearing notice, or a scheduled meeting of a government whose recorded meeting discussed it in the two years before).'
+- name: upcoming_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-upcoming_meeting
+  type: table
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream.'
 - name: meeting_bill_link
   version: 1.0.0
   contractId: open-navigator-public-meeting_bill_link

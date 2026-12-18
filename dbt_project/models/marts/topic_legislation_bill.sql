@@ -55,41 +55,13 @@
 
 with
 
-topics as (
+-- #2698: keyword + scope matching lives in the incremental int_topic_bill_match so ~1.55M unchanged
+-- bills are not re-regexed on every rebuild; category and status are still recomputed in full here.
+scoped as (
     select
-        t.topic_id::integer as topic_id,
-        t.query_id::text    as topic_query_id,
-        lower(trim(k))      as keyword
-    from {{ ref('curated_topics') }} t
-    cross join lateral regexp_split_to_table(t.keywords, '\|') k
-    left join {{ ref('topic_legislation_scope') }} sc on sc.topic_query_id = t.query_id
-    where trim(k) <> ''
-      and lower(trim(k)) not in (
-            select lower(trim(d))
-            from regexp_split_to_table(coalesce(sc.drop_keywords, ''), '\|') d
-      )
-),
-
--- Keywords as regex alternatives: metacharacters escaped (e.g. "287(g)"), longest first.
-escaped as (
-    select topic_id, topic_query_id, keyword,
-           regexp_replace(keyword, '([.^$*+?()\[\]{}|\\-])', '\\\1', 'g') as kw_re
-    from topics
-),
-
-topic_regex as (
-    select topic_id, topic_query_id,
-           '\m(' || string_agg(kw_re, '|' order by length(kw_re) desc, kw_re) || ')(s|es)?\M' as rx
-    from escaped
-    group by topic_id, topic_query_id
-),
-
-all_regex as (
-    select '\m(' || string_agg(distinct kw_re, '|') || ')(s|es)?\M' as rx from escaped
-),
-
-bill_text as (
-    select
+        m.topic_id,
+        m.topic_query_id,
+        m.matched_term,
         b.bill_uid,
         b.ocd_bill_id,
         b.identifier,
@@ -100,51 +72,20 @@ bill_text as (
         b.latest_action_date,
         b.latest_action_description,
         b.year,
-        lower(coalesce(b.title, '') || ' ' || coalesce(a.abstract_text, '')) as cat_txt,
-        -- Subject tags first, so a short title ("Fluoride Amendments") sits next to a "Water" tag for the scope rule.
-        lower(
-            coalesce((
-                select string_agg(sj, ' ')
-                from jsonb_array_elements_text(case when jsonb_typeof(b.subject) = 'array' then b.subject else '[]'::jsonb end) sj
-            ), '')
-            || ' ' || coalesce(b.title, '') || ' ' || coalesce(a.abstract_text, '')
-        ) as txt
-    from {{ ref('bills') }} b
+        lower(coalesce(b.title, '') || ' ' || coalesce(a.abstract_text, '')) as cat_txt
+    from {{ ref('int_topic_bill_match') }} m
+    join {{ ref('bills') }} b on b.bill_uid = m.bill_uid
     left join {{ ref('stg_openstates__bill_abstract') }} a on a.ocd_bill_id = b.ocd_bill_id
     where b.state_code is not null
-      -- Hawaii's "GM" items are the governor's nominations for confirmation, not bills.
       and coalesce(b.identifier, '') !~ '^GM '
-),
-
-candidates as (
-    -- One pass over every state bill with all topics' keywords at once; per-topic matching runs on the few
-    -- thousand candidates only.
-    select bt.* from bill_text bt
-    where bt.txt ~ (select rx from all_regex)
-),
-
-matched as (
-    select c.*, tr.topic_id, tr.topic_query_id, (regexp_match(c.txt, tr.rx))[1] as matched_term
-    from candidates c
-    join topic_regex tr on c.txt ~ tr.rx
-),
-
-scoped as (
-    select m.*
-    from matched m
-    left join {{ ref('topic_legislation_scope') }} s on s.topic_query_id = m.topic_query_id
-    left join {{ ref('topic_legislation_scope') }} g on g.topic_query_id = '*'
-    where (nullif(s.require_pattern, '') is null or m.txt ~ s.require_pattern)
-      and (nullif(s.exclude_pattern, '') is null or m.cat_txt !~ s.exclude_pattern)
-      and (nullif(g.exclude_pattern, '') is null or m.cat_txt !~ g.exclude_pattern)
 ),
 
 rule_set as (
     -- Which rule set a topic uses: its own when the seed has rules for it, else the generic '*'.
-    select t.topic_query_id,
-           case when exists (select 1 from {{ ref('topic_legislation_rule') }} r where r.topic_query_id = t.topic_query_id)
-                then t.topic_query_id else '*' end as rules_for
-    from (select distinct topic_query_id from topics) t
+    select t.query_id::text as topic_query_id,
+           case when exists (select 1 from {{ ref('topic_legislation_rule') }} r where r.topic_query_id = t.query_id)
+                then t.query_id::text else '*' end as rules_for
+    from {{ ref('curated_topics') }} t
 ),
 
 categorised as (

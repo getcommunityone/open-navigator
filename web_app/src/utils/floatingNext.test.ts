@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { floatingLabel, toGoLabel } from './floatingNext'
+import { floatingLabel } from './floatingNext'
 
 // Minimal stand-ins for DOM nodes, so the test needs no browser environment: floatingLabel only reads nodeType,
 // textContent, tagName, getAttribute and childNodes.
@@ -19,15 +19,6 @@ const el = (tag: string, attrs: Record<string, string>, ...children: Child[]): F
 })
 const label = (e: FakeEl) => floatingLabel(e as unknown as Element)
 
-describe('toGoLabel', () => {
-  it('says what is left in words', () => {
-    expect(toGoLabel(3)).toBe('Three to go')
-    expect(toGoLabel(1)).toBe('One to go')
-    expect(toGoLabel(0)).toBe('Last one')
-    expect(toGoLabel(-2)).toBe('Last one')
-    expect(toGoLabel(10)).toBe('Ten to go')
-  })
-})
 
 describe('floatingLabel', () => {
   it('is the visible text of the control, without arrows or key hints', () => {

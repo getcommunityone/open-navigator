@@ -64,7 +64,16 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
    2026-12-14), with the full number on the edition ("The 10 most-discussed of 23 topics that came up"), as plain counts ("Housing came up in 2 meetings"). Words such as
    "rising" or "more than usual" appear only under the trends rule (`CLAUDE.md`, "Trends Are Shares"): at least 20
    recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
-4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link.
+4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link. Each line shows the posted start time and room when the agenda has them (`start_time`, `location`); a missing time reads "Time not posted".
+
+**On the page** (release review v1.0.0-rc.1, 2026-12-18, building on #4441):
+
+- An empty "What came up" is left out; the counts line under the week already says what was recorded.
+- "Coming up" is titled with the days it covers, counted from the reader's own day: read on 18 December, the week of
+  14 to 20 December is "Coming up 18–20 December 2026". Lines dated before that day are left out. Once the whole week
+  has passed the title is plain "Coming up".
+- When every line has passed, the section is replaced by one link, "See the next meetings in [town]", to the town's
+  Meetings tab, which lists the meetings ahead. An edition that never had lines still says "No agenda posted yet."
 
 **County roll-up:** the same sections. Every line names the government it came from ("Northport City Council"), and
 lines are grouped by government within each section.
@@ -182,6 +191,8 @@ with a recorded meeting get an edition; from the launch week on, every week does
 | `source_id` | text | the source record's key |
 | `source_url` | text | the meeting, recording or agenda link; required |
 | `start_seconds` | integer | moment in the recording, when known |
+| `start_time` | text | upcoming lines: the posted start time; null on every other line, and when the agenda posted none |
+| `location` | text | upcoming lines: the posted room or place; null on every other line, and when the agenda posted none |
 
 **Sources:** meetings from `recent_transcribed_meeting` and `meeting_browse`; decisions from
 `item_interestingness` (with `event_decision`); topics from the meeting topic links; next week from `topic_upcoming`.
@@ -303,7 +314,10 @@ government's name.
 ### Place paper (launch, #3555, 2026-12-14)
 
 Replaced on 2026-12-16 (#4204): the town's front page, `/jurisdiction/:jurisdictionId`, now leads with the same edition as
-top stories and Coming up, and no page shows `PlacePaper.tsx`. See [Your town pages](./your-town-pages.md). The box as it was:
+top stories and Coming up, and no page shows `PlacePaper.tsx`. See [Your town pages](./your-town-pages.md). Coming up on
+that front page and on home's Your town block reads `GET /api/places/{id}/upcoming-meetings`. While that load is still
+running, the page shows a skeleton for the meetings coming up and does not say the town has no meetings. If the load
+fails, it shows that the meetings coming up could not be loaded, with Try again (#4620). The box as it was:
 
 The owner asked for "a super simple place summary in local newspaper format on launch", under each place. The place
 page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens with a small box,

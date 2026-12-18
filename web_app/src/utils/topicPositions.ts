@@ -85,7 +85,8 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     forTitle: 'were for {T}',
     forMeans: 'For = buying, keeping or expanding the cameras; against = rejecting or removing them',
   },
-  // Gun control (#1237), read by the gun-control question that wrote the stored readings (question_version 48468cc5296e):
+  // Firearms (#1237; shown as "Firearms" since #4567, a name neither side uses), read by the gun-control question that wrote
+  // the stored readings (question_version 48468cc5296e):
   // mostly_supportive = asking for a limit on firearms (or objecting to a range, shop or show near homes); mostly_opposed =
   // defending gun rights, opposing the limit, or backing a Second Amendment sanctuary resolution. Two named sides, so
   // neither word can be read as "against guns" or "against gun limits".
@@ -97,8 +98,10 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: 'No reading yet',
     againstVerb: 'favored gun rights',
     forVerb: 'favored gun limits',
-    againstTitle: 'opposed {T}',
-    forTitle: 'favored {T}',
+    // Both titles name their side in the same words (#4567): "residents who spoke on firearms favored gun limits", never
+    // "favored firearms", which would read as the opposite of asking for limits.
+    againstTitle: 'on {T} favored gun rights',
+    forTitle: 'on {T} favored gun limits',
     forMeans:
       'Gun limits = a local measure restricting firearms (where they may be carried or fired, sales, ranges or shops near homes, storage). ' +
       'Gun rights = opposing such limits or backing a Second Amendment sanctuary or rights-expansion resolution. ' +

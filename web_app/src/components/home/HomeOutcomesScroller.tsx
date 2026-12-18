@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchAlprCameraStates } from '../../api/alprCameras'
@@ -9,11 +9,12 @@ import { ballotCardLine, newsCardLine, newsNotTracked, locationKind, locationCar
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, BALLOT_NEEDS_STATE, ballotNeedsState, type OutcomeCard } from '../../utils/homeOutcomes'
 import { CalendarClock, Cctv, Building2, Gavel, Newspaper, ScrollText, Vote, type LucideIcon } from 'lucide-react'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { useHoverPlace } from './homePlaceHover'
+import { useScrollEdges } from '../../hooks/useScrollEdges'
 import '../loading/loading.css'
 import './HomeOutcomesScroller.css'
 
@@ -202,18 +203,20 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballotAhead,
       pending: Boolean(stateCode) && ballot.isPending,
       line: !stateCode
-        ? 'Statewide measures are by state. Pick a state to see them.'
+        ? BALLOT_NEEDS_STATE
         : ballot.isPending
           ? ''
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : !ballot.data.available || ballot.data.total <= 0
-              ? ballotCardLine(ballot.data, subject, label)
-              : ballotAhead == null
-                ? 'Election dates are not available here yet.'
-                : ballotAhead === 0
-                  ? 'None still ahead; the ones already decided are listed above.'
-                  : `${fmt(ballotAhead)} on the ballot next.`,
+            : !ballot.data.available
+              ? NOT_TRACKED
+              : ballot.data.total <= 0
+                ? ballotCardLine(ballot.data, subject, label)
+                : ballotAhead == null
+                  ? 'Election dates are not available here yet.'
+                  : ballotAhead === 0
+                    ? 'None still ahead; the ones already decided are listed above.'
+                    : `${fmt(ballotAhead)} on the ballot next.`,
       screen: 'ballot',
       group: 'next',
     },
@@ -227,14 +230,16 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       failed: ballotDone.failed,
       pending: Boolean(stateCode) && ballot.isPending,
       line: !stateCode
-        ? 'Statewide measures are by state. Pick a state to see them.'
+        ? BALLOT_NEEDS_STATE
         : ballot.isPending
           ? ''
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : ballotDone.value == null
-              ? 'Results are not available here yet.'
-              : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
+            : !ballot.data.available
+              ? NOT_TRACKED
+              : ballotDone.value == null
+                ? 'Results are not available here yet.'
+                : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
       screen: 'ballot',
       group: 'past',
     },
@@ -296,13 +301,18 @@ export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
   const { next, past, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
+  // #4568: on a phone each row scrolls sideways; the cut-off edge fades so the next card reads as "more this way".
+  const nextRow = useRef<HTMLOListElement>(null)
+  const pastRow = useRef<HTMLOListElement>(null)
+  useScrollEdges(nextRow)
+  useScrollEdges(pastRow)
   const renderCard = (c: OutcomeCard) => {
     const body = (
       <>
         <span className="home-outcome-eyebrow">{c.eyebrow}</span>
         {/* #3687: still loading is a bar (the span stays empty); "—" means there is no number. */}
         <span className="home-outcome-num" {...pendingNum(c)}>
-          {c.pending ? '' : c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
+          {c.pending || ballotNeedsState(c) ? '' : c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
         </span>
         <span className="home-outcome-line">{c.line}</span>
       </>
@@ -330,12 +340,12 @@ export default function HomeOutcomesScroller(props: Props) {
       <p id="home-outcomes-h" className="home-outcomes-h">
         What happens next · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">{next.map(renderCard)}</ol>
+      <ol ref={nextRow} className="home-outcomes-list">{next.map(renderCard)}</ol>
       {/* #3316: what already happened sits in its own group; only what is still ahead is "What happens next". */}
       <p className="home-outcomes-h">
         So far · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">{past.map(renderCard)}</ol>
+      <ol ref={pastRow} className="home-outcomes-list">{past.map(renderCard)}</ol>
       {failed && (
         <p className="home-outcomes-h" role="alert">
           Some of these could not be loaded.{' '}

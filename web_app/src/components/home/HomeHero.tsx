@@ -59,7 +59,8 @@ export default function HomeHero({ town, query }: { town: HomeTown | null; query
               Know what’s happening where you live.
             </h1>
             <p className="mb-5 mt-2 text-pretty text-lg leading-snug text-gray-800 sm:mb-6 sm:mt-3 sm:text-xl">
-              Discover local decisions, upcoming meetings, community issues and ways to make your voice heard.
+              Discover local decisions, upcoming meetings, community issues and ways to make your voice heard. Free, from
+              CommunityOne, a nonprofit.
             </p>
             <FindMyTown />
           </div>

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { asUpcomingItem, fetchTownUpcomingMeetings, type UpcomingMeeting } from '../../api/townUpcomingMeetings'
 import type { PlaceIdentity } from '../../api/places'
+import { TIME_NOT_POSTED } from '../../utils/townFront'
 import MeetingActions from '../actions/MeetingActions'
 
 export const NONE_ON_RECORD = (name: string) => `No upcoming meetings on our records for ${name}.`
@@ -32,18 +33,18 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
         {items.map((m) => {
           const body = bodyLine(m)
           return (
-            <li key={m.topic_upcoming_id} className="py-4" data-testid="town-coming-up-item">
+            <li key={m.upcoming_meeting_id} className="py-4" data-testid="town-coming-up-item">
               <p className="text-sm font-semibold text-gray-700">
-                {[meetingDay(m.date), m.time, m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')}
+                {[meetingDay(m.date), m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')}
               </p>
               <h3 className="mt-0.5 text-base font-semibold text-gray-900">
                 {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}
                 {m.title}
               </h3>
               {(body || m.location) && <p className="text-sm text-gray-700">{[body, m.location].filter(Boolean).join(' · ')}</p>}
-              {m.source_url && (
-                <a href={m.source_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
-                  Meeting notice<span className="sr-only"> (opens in a new tab)</span>
+              {(m.agenda_url || m.source_url) && (
+                <a href={m.agenda_url || m.source_url || undefined} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
+                  {m.agenda_url ? 'Agenda' : 'Meeting notice'}<span className="sr-only"> (opens in a new tab)</span>
                 </a>
               )}
               {!m.canceled && m.source_url && place.state_code && (

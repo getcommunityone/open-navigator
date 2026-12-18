@@ -117,6 +117,14 @@ export type StageReportRow = {
   /** Discover only (#4228): failed = searched_none + not_searched. */
   searched_none?: number
   not_searched?: number
+  /** Discover only (#4593): places searched in the last 24 hours and since midnight Pacific, and the ETA for
+   * not_searched built from them. eta_hours is null when there is no pace to go on; eta_note says why. */
+  searched_24h?: number
+  searched_today?: number
+  rate_per_hour?: number | null
+  eta_hours?: number | null
+  eta_basis?: string
+  eta_note?: string
   last_at: string
   /** Optional split (#3005): discover by entity (counties, municipalities, openpublica places); transcripts by
    * source (youtube, localview, openpublica); analyses_light by reading (jev, lite). */
@@ -192,6 +200,10 @@ export type LaunchStepStatus = {
   last_at?: string
   /** What to know about a running step, in plain words (#4228). */
   note?: string
+  /** Discover while running (#4593), from its log tail: median seconds per place and the last place finished. */
+  seconds_per_place?: number | null
+  last_place?: string
+  last_place_at?: string
 }
 
 export type LaunchStatus = {

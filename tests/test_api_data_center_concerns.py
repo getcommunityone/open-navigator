@@ -71,7 +71,8 @@ def _row(concern: str, n: int, total: int, rank: int, dominant: bool, j: str | N
     if towns is None:
         towns = [j] if j else []
     return dict(concern=concern, mention_count=n, objection_count=total, share=n / total, concern_rank=rank,
-                is_dominant=dominant, jurisdiction_name=j, last_meeting_on=date(2026, 6, 10), jurisdictions=towns)
+                is_dominant=dominant, jurisdiction_name=j, first_meeting_on=date(2011, 5, 16),
+                last_meeting_on=date(2026, 6, 10), jurisdictions=towns)
 
 
 def test_city_returns_area_and_national(get) -> None:
@@ -152,3 +153,19 @@ def test_state_single_concern_lists_its_towns(get) -> None:
     item = body["items"][0]
     assert item["mention_count"] == 2 and item["share"] == 1.0
     assert item["jurisdictions"] == ["Denison", "Odessa"] and item["jurisdiction_name"] is None
+
+
+# --- #4566: each row says the months it covers, so the page can date the figure -----------
+
+
+def test_first_meeting_on_is_in_both_queries_and_the_rows(get) -> None:
+    scope = data_centers.JobClaimScope(level="state", state_code="TX", state="Texas")
+    area_sql, _, national_sql = data_centers.build_concerns_queries(scope)
+    sql = _norm(area_sql)
+    assert "first_meeting_on, last_meeting_on" in _norm(national_sql)
+    assert "min(first_meeting_on) AS first_meeting_on" in sql and "max(last_meeting_on) AS last_meeting_on" in sql
+    assert sql.count("first_meeting_on") >= 4  # scoped CTE, by_concern (min ... AS), final SELECT
+    body = get(_Conn(area=[_row("water", 3, 4, 1, True)], national=[_row("traffic", 406, 5221, 1, True, None)]), {"state": "AL", "city": "Tuscaloosa"}).json()
+    assert body["items"][0]["first_meeting_on"] == "2011-05-16"
+    assert body["national"][0]["first_meeting_on"] == "2011-05-16"
+    assert body["national"][0]["last_meeting_on"] == "2026-06-10"

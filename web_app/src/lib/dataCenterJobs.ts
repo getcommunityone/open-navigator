@@ -136,15 +136,44 @@ export function concernLabel(concern: string): string {
 }
 
 /**
- * One line on what an area objects to, from real counts:
- * "water in 3 of 4 objections (75%)". Null when there's nothing to say.
+ * One line on what an area objects to, from real counts (#4566: plain words, numbers with separators):
+ * "traffic came up most, in 406 of 5,221 objections (8%)". Null when there's nothing to say.
  */
 export function concernSummary(
   c: { concern: string; mention_count: number; objection_count: number } | null | undefined,
 ): string | null {
   if (!c || c.objection_count <= 0) return null
   const pct = Math.round((100 * c.mention_count) / c.objection_count)
-  return `${concernLabel(c.concern)} in ${c.mention_count} of ${c.objection_count} objections (${pct}%)`
+  const n = (v: number) => v.toLocaleString('en-US')
+  return `${concernLabel(c.concern)} came up most, in ${n(c.mention_count)} of ${n(c.objection_count)} objections (${pct}%)`
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** "May 2011" from an ISO date ("2011-05-16"), read as written (no time zone shift); null when it isn't one. */
+function monthYear(iso: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})/.exec(iso ?? '')
+  const month = m ? Number(m[2]) : 0
+  return m && month >= 1 && month <= 12 ? `${MONTHS[month - 1]} ${m[1]}` : null
+}
+
+/**
+ * The months a set of counts covers (#4566), "May 2011 to May 2026" ("May 2026" when both fall in one month), or null when
+ * either date is missing: a span is never guessed.
+ */
+export function spanLabel(first: string | null | undefined, last: string | null | undefined): string | null {
+  const a = monthYear(first)
+  const b = monthYear(last)
+  if (!a || !b) return null
+  return a === b ? a : `${a} to ${b}`
+}
+
+/** The span of a set of concern rows: the earliest first meeting to the latest last meeting, or null when any is missing. */
+export function concernSpan(rows: readonly { first_meeting_on?: string | null; last_meeting_on?: string | null }[]): string | null {
+  if (rows.length === 0 || rows.some((r) => !r.first_meeting_on || !r.last_meeting_on)) return null
+  const firsts = rows.map((r) => r.first_meeting_on!).sort()
+  const lasts = rows.map((r) => r.last_meeting_on!).sort()
+  return spanLabel(firsts[0], lasts[lasts.length - 1])
 }
 
 // --- company-hosted meetings and project timelines (#532) --------------------------------

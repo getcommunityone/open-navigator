@@ -35,11 +35,12 @@ describe('StanceGauge', () => {
     expect(html).not.toContain('officials-badge')
   })
   it('states the takeaway title from the counts', () => {
-    expect(html).toContain('Places were split on data centers')
+    expect(html).toContain('Of 2 ranked places, most public speakers on data centers spoke against it in 1 and for it in 1 (36 speakers in all)')
     const against = renderToStaticMarkup(<StanceGauge topicName="Data centers" places={[places[0], mk(4, 'A', {}), places[1]]} />)
-    expect(against).toContain('Most places that discussed data centers leaned against: 2 of 3')
-    const forward = renderToStaticMarkup(<StanceGauge topicName="Data centers" places={[places[1], mk(5, 'B', { shrunk_against_share: 0.2 }), places[0]]} />)
-    expect(forward).toContain('leaned for: 2 of 3')
+    expect(against).toContain('In 2 of 3 ranked places, most public speakers on data centers spoke against it (54 speakers in all)')
+    const forward = renderToStaticMarkup(<StanceGauge topicName="Data centers" places={[places[1], mk(5, 'B', { shrunk_against_share: 0.2, against_share: 0.2 }), places[0]]} />)
+    expect(forward).toContain('In 2 of 3 ranked places, most public speakers on data centers spoke for it (54 speakers in all)')
+    expect(html + against + forward).not.toContain('leaned')
   })
   it('handles zero ranked places with only light dots and no median', () => {
     const z = renderToStaticMarkup(<StanceGauge topicName="Data centers" places={[places[2]]} />)

@@ -10,7 +10,9 @@
       {'columns': ['video_id'], 'unique': True},
       {'columns': ['transcript_source'], 'type': 'btree'}
     ],
+    pre_hook=(["{{ guard_keys_snapshot('video_id') }}"] if target.name != 'neon' else []),
     post_hook=["{{ gold_pk_post_hook('video_id') }}", "{{ events_text_search_sync() }}"]
+              + (["{{ guard_no_lost_keys('video_id', excused=guard_excused_transcripts(), snapshot=true) }}"] if target.name != 'neon' else [])
   )
 }}
 {#- #2512: an incremental run reads only bronze transcripts added or updated since the last run (that predicate

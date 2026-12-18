@@ -40,3 +40,13 @@ describe('wrapperShowsNothing: a wrapper whose parts all wait is not left as an 
     expect(wrapperShowsNothing([])).toBe(false)
   })
 })
+
+describe('wrapperShowsNothing: a heading never stands alone on a phone (#4566, as #4503 on desktop)', () => {
+  it('is true when only a heading is left and its list waits', () => {
+    expect(wrapperShowsNothing([{ hidden: false, height: 24, heading: true }, { hidden: true, height: 0 }])).toBe(true)
+  })
+  it('is false for a heading alone, or a heading over a part that still shows', () => {
+    expect(wrapperShowsNothing([{ hidden: false, height: 24, heading: true }])).toBe(false)
+    expect(wrapperShowsNothing([{ hidden: false, height: 24, heading: true }, { hidden: false, height: 40 }])).toBe(false)
+  })
+})

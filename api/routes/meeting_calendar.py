@@ -7,6 +7,8 @@
     names one, ``URL`` the meeting's source page.
 
 ``meeting_id`` is either
+    - an ``upcoming_meeting_id`` (32 hex characters): a posted meeting on a place's "Coming up" list, from
+      ``public.upcoming_meeting`` (#4571);
     - a ``topic_upcoming_id`` (32 hex characters): an upcoming meeting, hearing or event on a topic page or card, from
       ``public.topic_upcoming``; or
     - an ``event_meeting_id`` (digits): a meeting page, from ``public.event_meeting``. Those carry a date but no time
@@ -20,7 +22,7 @@ answers 404: Attend is only for a meeting still to come. Design:
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import asyncpg
@@ -56,6 +58,17 @@ UPCOMING_SQL = """
     WHERE u.topic_upcoming_id = $1::text
       AND u.kind = ANY($2::text[])
       AND u.item_date >= current_date
+    LIMIT 1
+"""
+
+# A place's posted meeting (#4571). Both ids are md5 hex, so a 32-hex id is looked up here when topic_upcoming has none.
+UPCOMING_MEETING_SQL = """
+    SELECT u.upcoming_meeting_id AS topic_upcoming_id, 'meeting'::text AS kind, u.meeting_date AS item_date,
+           u.meeting_time AS item_time, u.body_name, u.title, u.location, u.source_url, u.state_code,
+           u.jurisdiction_name
+    FROM upcoming_meeting u
+    WHERE u.upcoming_meeting_id = $1::text
+      AND u.meeting_date >= current_date
     LIMIT 1
 """
 
@@ -98,7 +111,7 @@ def _as_date(value: Any) -> date | None:
 def _is_upcoming(day: date | None) -> bool:
     """On or after today, where today is the date in the westernmost US zone (UTC-10), so a meeting later today in
     Hawaii still counts."""
-    today = (datetime.now(timezone.utc) - timedelta(hours=10)).date()
+    today = (datetime.now(UTC) - timedelta(hours=10)).date()
     return day is not None and day >= today
 
 
@@ -129,6 +142,14 @@ def event_from_event_meeting(row: Any) -> MeetingCalendarEvent | None:
     )
 
 
+async def _fetch_upcoming_meeting(conn: Any, meeting_id: str) -> Any:
+    """The place-list meeting with this id, or None where ``upcoming_meeting`` isn't published yet."""
+    try:
+        return await conn.fetchrow(UPCOMING_MEETING_SQL, meeting_id)
+    except asyncpg.exceptions.UndefinedTableError:
+        return None
+
+
 async def _load(meeting_id: str) -> MeetingCalendarEvent | None:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
@@ -137,6 +158,8 @@ async def _load(meeting_id: str) -> MeetingCalendarEvent | None:
                 row = await conn.fetchrow(
                     UPCOMING_SQL, meeting_id, list(ATTENDABLE_KINDS)
                 )
+                if row is None:
+                    row = await _fetch_upcoming_meeting(conn, meeting_id)
                 return event_from_upcoming(row) if row else None
             row = await conn.fetchrow(EVENT_MEETING_SQL, int(meeting_id))
             return event_from_event_meeting(row) if row else None
@@ -157,7 +180,8 @@ async def _load(meeting_id: str) -> MeetingCalendarEvent | None:
 )
 async def meeting_calendar(
     meeting_id: str = Path(
-        ..., description="topic_upcoming_id (32 hex) or event_meeting_id (digits)"
+        ...,
+        description="upcoming_meeting_id or topic_upcoming_id (32 hex), or event_meeting_id (digits)",
     ),
 ) -> Response:
     """The meeting as an ``.ics`` file, for "Add to calendar"."""
@@ -167,7 +191,7 @@ async def meeting_calendar(
     if not (_UPCOMING_ID.match(meeting_id) or is_event_meeting):
         raise HTTPException(
             status_code=400,
-            detail="meeting_id must be a topic_upcoming_id or an event_meeting_id",
+            detail="meeting_id must be an upcoming_meeting_id, a topic_upcoming_id or an event_meeting_id",
         )
     with tracer.start_as_current_span("meeting-calendar-ics") as span:
         span.set_attribute("meeting.id", meeting_id)

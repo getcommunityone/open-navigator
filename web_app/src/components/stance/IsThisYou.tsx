@@ -1,6 +1,7 @@
 import { useOfferedProviders } from '../../hooks/useOfferedProviders'
 import { useId, useState } from 'react'
 import { useOptionalAuth } from '../../contexts/AuthContext'
+import { contactMailto } from '../../utils/contact'
 import {
   EMPTY_SPEAKER_CLAIM_FORM,
   SPEAKER_CLAIM_ACTIONS,
@@ -21,7 +22,8 @@ const SIGN_IN_PROVIDERS: readonly { id: string; label: string }[] = [
 /**
  * "Is this you?" under a quoted public comment (#1064). The quote is the way in: we never look a resident up or
  * contact them. A signed-in reader asks to claim, correct, hide or remove the quote, or sends feedback; the request is
- * stored pending and a moderator decides. A reader who isn't signed in is asked to sign in first.
+ * stored pending and a moderator decides. A reader who isn't signed in can hide their name or remove the quote by email,
+ * with no sign-in or proof; showing or correcting a full name needs sign-in, so only the speaker can change it.
  */
 export default function IsThisYou({ commentId, initialPhase = 'closed' }: { commentId: string; initialPhase?: 'closed' | 'open' }) {
   // #4086: only the sign-in methods set up on this site.
@@ -58,8 +60,20 @@ export default function IsThisYou({ commentId, initialPhase = 'closed' }: { comm
     return (
       <div className="is-this-you-panel mt-2 rounded-lg border border-gray-200 bg-white p-3 text-sm" data-testid="is-this-you-signin">
         <p className="text-gray-700">
-          If you said this, you can show your full name, correct it, hide your name or remove the quote. Sign in first, so
-          only you can change it. We don't look you up or contact you.
+          If you said this, you can hide your name or remove the quote without signing in. To show your full name or
+          correct it, sign in so only you can change it. We don't look you up or contact you.
+        </p>
+        <p className="mt-2">
+          <a
+            className="folio-link-btn"
+            data-testid="is-this-you-email"
+            href={contactMailto(
+              'Hide my name or remove a quote',
+              `Quote: ${commentId}\nPage: ${returnTo ?? ''}\nWhat I'd like: hide my name / remove the quote`,
+            )}
+          >
+            Hide my name or remove this quote: email us
+          </a>
         </p>
         {auth ? (
           <p className="mt-2 flex flex-wrap gap-2">

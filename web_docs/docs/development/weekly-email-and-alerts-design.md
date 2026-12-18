@@ -241,8 +241,8 @@ Both run on GitHub Actions (free), never on paid compute.
   `email_subscription_daily_count` already counts `topic_alert` (topic follows with alerts on), with no identities.
 - **A topic follow turns its alerts on.** `POST /api/follows` for a topic stores `notify = true` and answers
   `topic_alerts`, read back from the row, as places do with `weekly_email`. A topic followed before this shipped stays
-  off. The button says so before the click: "Follow · you'll get an alert when [topic] is on an agenda in a place you
-  follow". Once followed, the switch "Alerts for [topic]: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
+  off. The button says so before the click: "Follow · you'll get an alert when an agenda in a place you follow lists
+  [topic]" (#4566). Once followed, the switch "Alerts for [topic]: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
   the reader follows no place, "Follow a place to get alerts for this topic" links to the places list. The button sits
   in the Overview of every story page (`TopicStory.tsx`, `DataStory.tsx`), without a count.
 - **API.** One topic's alerts go on or off with `PUT /api/follows/notify` (built in #3577). The issue's

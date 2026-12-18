@@ -18,6 +18,7 @@ import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import { topicPhrase } from '../utils/rankings'
 import { newsletterFor } from '../utils/newsletter'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
 import TopicAlertSwitch from './TopicAlertSwitch'
@@ -50,6 +51,8 @@ export interface FollowTargetButtonProps {
   emailSwitch?: boolean
   /** Outlined instead of filled before following: another action on the page leads (#4252). */
   quiet?: boolean
+  /** The word before following, in place of "Follow" ("Get Our Town Weekly", where following is how the email comes). */
+  label?: string
 }
 
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
@@ -61,7 +64,8 @@ export function weeklyEmailPromise(name?: string | null): string {
 /** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function topicAlertPromise(name?: string | null): string {
-  return `you'll get an alert when ${name || 'this topic'} is on an agenda in a place you follow`
+  // #4566: the topic reads mid-sentence in lower case ("data centers", "ICE detainers" keeps its capitals).
+  return `you'll get an alert when an agenda in a place you follow lists ${name ? topicPhrase(name) : 'this topic'}`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -122,6 +126,7 @@ export default function FollowTargetButton({
   following: knownFollowing,
   emailSwitch = true,
   quiet = false,
+  label,
 }: FollowTargetButtonProps) {
   // #4086: only the sign-in methods set up on this site.
   const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
@@ -151,7 +156,7 @@ export default function FollowTargetButton({
   const alerts = targetType === 'topic' && emailSwitch
   const promise = weekly ? weeklyEmailPromise(name) : alerts ? topicAlertPromise(name) : null
   const promiseId = `follow-email-${targetType}-${targetId}`
-  const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
+  const word = following ? (hover ? 'Unfollow' : 'Following') : (label ?? 'Follow')
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
   const size = compact ? 'px-4 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
   const tone = following
@@ -170,7 +175,7 @@ export default function FollowTargetButton({
           onClick={onClick}
           disabled={authLoading || f.busy}
           aria-pressed={isAuthenticated ? following : undefined}
-          aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
+          aria-label={following ? `Unfollow${who}` : label ? `${label} · ${name || `this ${NOUN[targetType]}`}` : `Follow${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
           aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}

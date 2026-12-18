@@ -64,8 +64,8 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
   (`/stories/:storyId`, a topic follow with no count, #3578). Settings → Following lists followed places, topics and
   leaders, each with Unfollow, each place with its weekly email switch (#3577) and each topic with its alerts switch,
   under the reader's email settings (#3578).
-- **Topic alerts (#3578):** on a story page, the button reads "Follow · you'll get an alert when [topic] is on an agenda
-  in a place you follow" before the click. Once the reader follows, the switch "Alerts for [topic]: on/off"
+- **Topic alerts (#3578):** on a story page, the button reads "Follow · you'll get an alert when an agenda in a place
+  you follow lists [topic]" before the click (the topic in lower case mid-sentence, #4566). Once the reader follows, the switch "Alerts for [topic]: on/off"
   (`TopicAlertSwitch.tsx`) shows under it, and "Follow a place to get alerts for this topic" when the reader follows no
   place. Those alerts show on the website (`/alerts` and the header's bell, #4295), and by email unless the reader chose
   "Only on this website".

@@ -9,6 +9,18 @@ export function isTouchOnly(): boolean {
 }
 
 /**
+ * True on a narrow screen (640px or less), whatever the pointer (#4566). A phone can report a hover pointer, and a narrow
+ * mouse window can still click, so the story maps' hints say "Tap or click" there, never "Hover" alone.
+ */
+export function isNarrowScreen(): boolean {
+  try {
+    return typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches
+  } catch {
+    return false
+  }
+}
+
+/**
  * True when the reader asked for less motion or less data (#1277): `prefers-reduced-motion: reduce`, `prefers-reduced-data:
  * reduce`, or the browser's Save-Data hint. The map hover card then shows the recording's still image instead of playing it.
  */

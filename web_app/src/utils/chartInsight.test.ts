@@ -24,18 +24,18 @@ describe('pickInsight', () => {
   it('does not call thin heat data a headline', () => {
     expect(pickInsight({ ...base, heatByYear: [{ year: '2025', mean: 1, rated: 3 }, { year: '2026', mean: 3, rated: 4 }] }).kind).toBe('volume')
   })
-  it('names officials siding against the public', () => {
+  it('names officials for it where most public speakers were against (#4566)', () => {
     const r = pickInsight({ ...base, officials: { meetings: 6, read: 9 } })
     expect(r.kind).toBe('officials')
-    expect(r.title).toBe('Florida officials sided against the public in 6 of 9 short-term rentals meetings')
+    expect(r.title).toBe('In 6 of 9 short-term rentals meetings, Florida officials were for it and most public speakers against')
   })
   it('names the nation\'s officials in a sentence that reads as one (#1760)', () => {
     // The place is "the United States" for the nation: dropped in as it stands, the title began "the United States officials".
     const r = pickInsight({ subject: 'data centers', place: 'the United States', officials: { meetings: 23 } })
     expect(r.kind).toBe('officials')
-    expect(r.title).toBe('U.S. officials sided against the public in 23 meetings on data centers')
+    expect(r.title).toBe('In 23 meetings on data centers, U.S. officials were for it and most public speakers against')
     const read = pickInsight({ subject: 'data centers', place: 'the United States', officials: { meetings: 23, read: 60 } })
-    expect(read.title).toBe('U.S. officials sided against the public in 23 of 60 data centers meetings')
+    expect(read.title).toBe('In 23 of 60 data centers meetings, U.S. officials were for it and most public speakers against')
   })
   it('ignores officials below the minimum', () => {
     expect(pickInsight({ ...base, officials: { meetings: 2, read: 3 } }).kind).toBe('volume')

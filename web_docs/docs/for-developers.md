@@ -461,4 +461,4 @@ Adjust rate limits in `config/settings.py`.
 - **GitHub Issues**: [Report bugs or request features](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 - **Documentation**: Browse the sidebar
 - **API Docs**: http://localhost:8001/docs
-- **Email**: johnbowyer@communityone.com
+- **Email**: support@communityone.com

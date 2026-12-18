@@ -6,7 +6,7 @@ import { bodyLine, meetingDay, NONE_ON_RECORD, TownComingUpList } from './TownCo
 
 const PLACE = { name: 'Testville', state: 'Alabama', state_code: 'AL' }
 const m = (over: Partial<UpcomingMeeting> = {}): UpcomingMeeting => ({
-  topic_upcoming_id: 'a'.repeat(32), date: '2031-04-01', time: '6:00 PM', body_name: 'City Council', title: 'City Council Meeting',
+  upcoming_meeting_id: 'a'.repeat(32), date: '2031-04-01', time: '6:00 PM', body_name: 'City Council', title: 'City Council Meeting',
   location: 'Test Hall', source_url: 'https://example.gov/cal', tentative: false, canceled: false, ...over,
 }) // prettier-ignore
 
@@ -20,6 +20,11 @@ describe('TownComingUpList', () => {
     expect(out).toContain('City Council Meeting')
     expect(out).toContain('href="https://example.gov/cal"')
     expect(out).toContain('Add to calendar')
+  })
+
+  it('says "Time not posted" when the notice gives no time, as the front page does (release review 2026-12-18)', () => {
+    expect(html([m({ time: null })])).toContain('Tue, Apr 1 · Time not posted')
+    expect(html([m({ time: null, tentative: true })])).toContain('Tue, Apr 1 · date expected, not yet posted')
   })
 
   it('marks a canceled meeting and offers no calendar entry for it', () => {

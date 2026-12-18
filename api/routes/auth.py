@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from api.auth import create_access_token, generate_state_token, is_admin_email
 from api.database import get_db
+from api.error_pages import SUPPORT_EMAIL
 from api.models import OAuthState, User
 from api.origins import is_safe_redirect
 
@@ -295,7 +296,7 @@ async def oauth_login(
             detail=(
                 f"{provider.title()} sign-in is temporarily unavailable "
                 f"(server is missing {missing}). Please try another sign-in method "
-                "or contact johnbowyer@communityone.com."
+                f"or contact {SUPPORT_EMAIL}."
             ),
         )
 
@@ -320,7 +321,7 @@ async def oauth_login(
             detail=(
                 f"{provider.title()} sign-in is temporarily unavailable "
                 "(could not start the login session). Please try again shortly "
-                "or contact johnbowyer@communityone.com."
+                f"or contact {SUPPORT_EMAIL}."
             ),
         )
     

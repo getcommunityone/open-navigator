@@ -170,3 +170,34 @@ def test_bad_id_is_400(monkeypatch) -> None:
         _get(monkeypatch, _Conn(), "/api/meetings/99999999999/calendar.ics").status_code
         == 400
     )
+
+
+def test_a_place_list_meeting_is_found_in_upcoming_meeting(monkeypatch) -> None:
+    """#4571: a 32-hex id topic_upcoming doesn't hold is looked up in upcoming_meeting."""
+
+    class _Two(_Conn):
+        async def fetchrow(self, sql: str, *args: Any):
+            self.calls.append((sql, args))
+            return self.row if sql is mc.UPCOMING_MEETING_SQL else None
+
+    conn = _Two(_upcoming(item_time=None, location=None))
+    r = _get(monkeypatch, conn, f"/api/meetings/{UID}/calendar.ics")
+    assert r.status_code == 200 and "DTSTART;VALUE=DATE:20270112" in r.text
+    assert [c[0] for c in conn.calls] == [mc.UPCOMING_SQL, mc.UPCOMING_MEETING_SQL]
+    assert (
+        conn.calls[1][1] == (UID,)
+        and "meeting_date >= current_date" in conn.calls[1][0]
+    )
+
+
+def test_upcoming_meeting_not_published_is_404_not_500(monkeypatch) -> None:
+    class _Old(_Conn):
+        async def fetchrow(self, sql: str, *args: Any):
+            self.calls.append((sql, args))
+            if sql is mc.UPCOMING_MEETING_SQL:
+                raise asyncpg.exceptions.UndefinedTableError("upcoming_meeting")
+
+    assert (
+        _get(monkeypatch, _Old(), f"/api/meetings/{UID}/calendar.ics").status_code
+        == 404
+    )

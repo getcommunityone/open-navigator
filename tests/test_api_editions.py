@@ -42,7 +42,8 @@ def _line(section, kind, rank, source_id, *, frm="sherborn_2501761380", frm_name
         "start_seconds": kw.get("start_seconds"), "occurred_on": kw.get("occurred_on", date(2026, 12, 1)),
         "body_name": kw.get("body_name"), "outcome": kw.get("outcome"), "votes_yes": kw.get("votes_yes"),
         "votes_no": kw.get("votes_no"), "decision_count": kw.get("decision_count"),
-        "meeting_count": kw.get("meeting_count"), "subject": kw.get("subject"),
+        "meeting_count": kw.get("meeting_count"), "start_time": kw.get("start_time"),
+        "location": kw.get("location"), "subject": kw.get("subject"),
     }
     return row
 
@@ -145,7 +146,8 @@ def test_full_week_groups_lines_by_section(monkeypatch) -> None:
         _line("meetings", "meeting", 1, "m1", decision_count=3),
         _line("meetings", "meeting", 2, "m2", decision_count=None),
         _line("topics", "topic", 1, "t1", meeting_count=2, summary="the <mark>housing</mark> plan", start_seconds=95),
-        _line("next_week", "upcoming", 1, "u1", source_url="https://example.gov/agenda.pdf", occurred_on=date(2026, 12, 8)),
+        _line("next_week", "upcoming", 1, "u1", source_url="https://example.gov/agenda.pdf", occurred_on=date(2026, 12, 8),
+              start_time="5:30 PM", location="Council Chamber"),
     ]
     conn = FakeConn(edition=_edition(date(2026, 11, 30), prev=date(2026, 11, 23), nxt=None), lines=lines)
     r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
@@ -159,6 +161,9 @@ def test_full_week_groups_lines_by_section(monkeypatch) -> None:
     assert s["decisions"][0]["votes_yes"] == 5 and s["decisions"][0]["outcome"] == "approved"
     assert s["decisions"][0]["subject"] == "Zoning and Land Use" and s["meetings"][0]["subject"] is None
     assert s["topics"][0]["meeting_count"] == 2 and s["next_week"][0]["occurred_on"] == "2026-12-08"
+    assert s["next_week"][0]["start_time"] == "5:30 PM" and s["next_week"][0]["location"] == "Council Chamber"
+    assert s["decisions"][0]["start_time"] is None and s["decisions"][0]["location"] is None
+    assert s["meetings"][0]["start_time"] is None and s["topics"][0]["location"] is None
     assert s["analysed_since"] == []
     assert conn.calls[0][1] == ("sherborn_2501761380", date(2026, 11, 30))
 

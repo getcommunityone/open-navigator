@@ -148,6 +148,15 @@ class StageReportRow(BaseModel):
     # Discover only (#4228): ``failed`` split into places searched with nothing found and places not searched yet.
     searched_none: int = 0
     not_searched: int = 0
+    # Discover only (#4593): places whose search finished in the last 24 hours and since midnight Pacific, and the
+    # ETA for ``not_searched`` at the last 24 hours' pace (api/batch_jobs/discover_eta.py). ``eta_hours`` is null
+    # when there is no pace to go on, and ``eta_note`` says why.
+    searched_24h: int = 0
+    searched_today: int = 0
+    rate_per_hour: float | None = None
+    eta_hours: float | None = None
+    eta_basis: str = ""
+    eta_note: str = ""
     last_at: str = ""
     # Optional per-entity split (only populated for the discover stage today).
     breakdown: List[StageBreakdownEntry] = Field(default_factory=list)
@@ -266,6 +275,7 @@ def _load_dashboard(
         build_dashboard_data,
         build_dashboard_summary,
     )
+    from api.batch_jobs.discover_eta import apply_discover_eta
 
     if detail == "summary":
         payload = build_dashboard_summary(limit=batch_limit, cohort=cohort)
@@ -279,7 +289,7 @@ def _load_dashboard(
             video_mode=video_mode,
             cohort=cohort,
         )
-    return _sanitize_dashboard_payload(payload)
+    return apply_discover_eta(_sanitize_dashboard_payload(payload), _discover_quota_out_today())
 
 
 @router.get("/stream", dependencies=[Depends(require_admin)])
@@ -1070,6 +1080,38 @@ def _discover_search_note(lines: List[str]) -> str:
     return ""
 
 
+def _last_midnight_pacific() -> datetime:
+    """The start of the YouTube quota day: the latest midnight in America/Los_Angeles, as an aware datetime."""
+    from zoneinfo import ZoneInfo
+
+    now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _discover_quota_out_today() -> bool:
+    """True when the newest Discover log says today's YouTube searches are used up (#4593).
+
+    The log must have a line from today's quota day (since midnight Pacific): an old log saying the searches were used
+    up says nothing about today. Reads only the log tail. This checks that the log's newest line is from today's
+    quota day, not the quota-skip line itself: it relies on the scraper logging "YouTube API search resumes" on the
+    first search after the reset, which clears ``_discover_search_note``.
+    """
+    log = _latest_launch_log("discover")
+    if log is None:
+        return False
+    lines = _tail_lines(log, 2000)
+    if not _discover_search_note(lines):
+        return False
+    _current, since = _parse_current(lines)
+    iso = _log_ts_to_utc_iso(since)
+    if not iso:
+        return False
+    try:
+        return datetime.fromisoformat(iso) >= _last_midnight_pacific()
+    except ValueError:
+        return False
+
+
 def _launch_log_signals(step: str, *, lines: int = 80) -> Dict[str, Any]:
     """Last activity + VPN / billing hints from the newest launch log for ``step``."""
     path = _latest_launch_log(step)
@@ -1179,6 +1221,10 @@ class LaunchStepStatus(BaseModel):
     last_at: str = ""
     # What the owner should know about a running step, in plain words (#4228): today, YouTube searches used up.
     note: str = ""
+    # Discover while running (#4593), from its log tail: median seconds per place, and the last place it finished.
+    seconds_per_place: float | None = None
+    last_place: str = ""
+    last_place_at: str = ""
 
 
 class LaunchStatusResponse(BaseModel):
@@ -1723,6 +1769,8 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
     for step in _steps_running_outside():
         by_step[step] = {"state": "running", "ended_reason": _OUTSIDE_NOTE}
 
+    from api.batch_jobs.discover_eta import discover_log_pace
+
     rows: List[LaunchStepStatus] = []
     for step in _LAUNCH_STEPS:
         item = by_step.get(step)
@@ -1730,6 +1778,8 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
             continue
         last_line, last_at = _log_last_line_and_at(step)
         log = _latest_launch_log(step) if step == "discover" and item["state"] == "running" else None
+        tail = _tail_lines(log, 2000) if log else []
+        pace = discover_log_pace(tail) if tail else {}
         rows.append(
             LaunchStepStatus(
                 step=step,
@@ -1737,7 +1787,10 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
                 ended_reason=item["ended_reason"],
                 last_line=last_line,
                 last_at=last_at,
-                note=_discover_search_note(_tail_lines(log, 2000)) if log else "",
+                note=_discover_search_note(tail) if tail else "",
+                seconds_per_place=pace.get("seconds_per_place"),
+                last_place=str(pace.get("last_place") or ""),
+                last_place_at=_log_ts_to_utc_iso(str(pace.get("last_place_at") or "")),
             )
         )
     return rows

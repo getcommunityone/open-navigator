@@ -59,6 +59,10 @@ pixels the buttons go under the words.
   don't tell us the kind, so the rules read the title, then the host: Civic (council meetings, public hearings), Festival,
   Sports (golf, races, games), Concert (concert and music words, and a music venue's own calendar). Anything else a
   nonprofit puts on is Community, and the rest is a plain Event. The page says the kind is a guess.
+- **Scope** ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)): `/events?state=&city=` shows that
+  place. With neither, it opens on the reader's saved place, and the heading names it ("Events · Testville, AL") with a
+  "See events everywhere" link to `/events?scope=all`. Every place reads "Events · Every place we read calendars for", and
+  the count line names the states the events come from when the whole list is on the page.
 - **Pills** above the list (`All events` and each kind present) narrow it in the page, on the Events tab and `/events`. A kind
   no event has gets no pill, and with only one kind there are no pills. The town front page shows rows without pills.
 - **Add to calendar** works in the browser; nothing is sent to us. Google Calendar opens with the event filled in, and

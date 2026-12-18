@@ -393,7 +393,7 @@
     'topic_company', 'topic_company_mention',
     'topic_legislation_bill', 'topic_legislation_category',
     'public_school',
-    'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
+    'topic_upcoming', 'upcoming_meeting', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
     'topic_organization_serving', 'topic_organization_count', 'organization_event', 'local_event',
     'organization_meeting_mention',
     'conference', 'conference_topic_link', 'alpr_local_group', 'place_photo',

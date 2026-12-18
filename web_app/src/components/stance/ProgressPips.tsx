@@ -1,5 +1,3 @@
-import { toGoLabel } from '../../utils/floatingNext'
-
 interface Props {
   /** How many screens there are. */
   count: number
@@ -18,7 +16,7 @@ const pipClass = (i: number, active: number, done?: boolean[]) =>
 
 /**
  * Progress at a glance (#915): one segment per screen along the lower edge of the top bar. The segment in view fills, the ones
- * behind it stay filled, an answered round pops, and what is left is said in words ("Three to go").
+ * behind it stay filled, an answered round pops, and the place is said as "3 of 11" (#4566), the same words as the pager.
  *
  * With `onJump` (the data story on a wide screen, #1192) the segments are buttons: each is named for its screen ("3 of 11:
  * Sites"), the current one is `aria-current="step"`, and a click moves with the story's own screen navigation. The bar is
@@ -29,7 +27,8 @@ export default function ProgressPips({ count, active, done, labels, onJump }: Pr
   if (count <= 1) return null
   const left = (
     <span className="stance-pips-left" key={active}>
-      {toGoLabel(count - 1 - active)}
+      {/* #4566: one counter in one form, the same "1 of 16" as the pager (was "Fifteen to go"). */}
+      {`${active + 1} of ${count}`}
     </span>
   )
   if (onJump) {

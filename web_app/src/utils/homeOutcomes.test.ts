@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kpiRowReading, NOT_TRACKED, outcomeCardHref, rowIsLink, type OutcomeCard } from './homeOutcomes'
+import { BALLOT_NEEDS_STATE, kpiRowReading, NOT_TRACKED, outcomeCardHref, rowIsLink, type OutcomeCard } from './homeOutcomes'
 
 const AL = { stateCode: 'AL', city: null }
 
@@ -83,6 +83,15 @@ describe('kpiRowReading (#3481)', () => {
   it('past bills say how many passed and failed in one phrase', () => {
     expect(kpiRowReading(card({ key: 'bills-past', eyebrow: 'State bills passed \u00b7 failed', value: 5, passed: 3, failed: 2 }))).toEqual({ num: '3', label: 'state bills passed, 2 failed' })
     expect(kpiRowReading(card({ key: 'bills-past', eyebrow: 'State bills passed \u00b7 failed', value: 0, passed: 0, failed: 0 }))).toEqual({ num: '0', label: 'state bills passed, 0 failed' })
+  })
+  it('nationally, the ballot rows ask for a state instead of a dash (release review 2026-12-18)', () => {
+    const ballot = (key: 'ballot' | 'ballot-past', line: string) => card({ key, eyebrow: key, value: null, line, screen: 'ballot' })
+    expect(kpiRowReading(ballot('ballot', BALLOT_NEEDS_STATE))).toEqual({ num: '', label: 'Ballot measures ahead: pick a state' })
+    expect(kpiRowReading(ballot('ballot-past', BALLOT_NEEDS_STATE))).toEqual({ num: '', label: 'Past ballot measures: pick a state' })
+    // Loading, a failed load, or no election dates are not "pick a state": they keep the dash.
+    expect(kpiRowReading(ballot('ballot', '')).num).toBe('\u2014')
+    expect(kpiRowReading(ballot('ballot', 'Could not be loaded right now. Try again below.')).num).toBe('\u2014')
+    expect(kpiRowReading(ballot('ballot', 'Election dates are not available here yet.')).num).toBe('\u2014')
   })
   it('a row still loading keeps the dash, never a made-up 0', () => {
     expect(kpiRowReading(card({ value: null }))).toEqual({ num: '\u2014', label: 'votes' })

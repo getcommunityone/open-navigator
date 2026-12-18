@@ -94,18 +94,18 @@ describe('pickCaption (a) a count of public-against meetings with no share to te
 })
 
 describe('pickCaption (b) divided', () => {
-  it('officials sided against the public at volume (AI reading)', () => {
+  it('officials mostly for, most public speakers against, at volume (AI reading)', () => {
     const c = pickCaption('data-centers', facts({ lean_meetings: 1828, public_against_meetings: 20, disagreement_meetings: 23, disagreement_states: 10 }), nat)
     expect(c.kind).toBe('disagreement')
     expect(captionText(c, 'data centers')).toBe('America’s public and officials are divided on data centers.')
-    expect(c.basis).toBe('In 23 meetings across 10 states, officials backed data centers while the public pushed back.')
+    expect(c.basis).toBe('In 23 meetings across 10 states, officials were mostly for data centers while most public speakers were against.')
     expect(c.ai).toBe(true)
   })
 
   it('in a state, and for another topic', () => {
     const c = pickCaption('guns', facts({ disagreement_meetings: 12, public_against_meetings: 40 }, ga), ga)
     expect(captionText(c, 'guns')).toBe('Georgia’s public and officials are divided on guns.')
-    expect(c.basis).toBe('In 12 meetings in Georgia, officials sided against the public on gun control.')
+    expect(c.basis).toBe('In 12 meetings in Georgia, officials were mostly for local limits on firearms while most public speakers were against them.')
   })
 
   it('or counted speakers split with both sides substantial', () => {
@@ -197,7 +197,7 @@ describe('pickCaption (c) state gap', () => {
     const c = pickCaption('guns', facts({ states }), nat)
     expect(captionText(c, 'gun control')).toBe('America’s most talkative states on gun control are California and North Carolina.')
     expect(c.place).toBe('America')
-    expect(c.basis).toMatch(/^America took up gun control in 1,000 meetings\. Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
+    expect(c.basis).toMatch(/^America took up firearms in 1,000 meetings\. Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
   })
 
   it('national: a near tie that does not clearly lead the third state gives no state gap', () => {
@@ -367,8 +367,8 @@ describe('the title says what the map shows (#1182)', () => {
     expect(captionText(c, 'water fluoridation')).not.toMatch(/hates|lean/)
     expect(c.basis).toBe("In 81 meetings across 19 states, the public mostly opposed water fluoridation.")
     const g = pickCaption('guns', facts({ public_against_meetings: 400 }), nat)
-    expect(captionText(g, 'gun control')).toBe('What residents said about gun control in America.')
-    expect(g.basis).toBe("In 400 meetings nationwide, the public mostly opposed local gun-control measures.")
+    expect(captionText(g, 'firearms')).toBe('What residents said about firearms in America.')
+    expect(g.basis).toBe("In 400 meetings nationwide, the public mostly opposed local limits on firearms.")
     const az: StoryScope = { stateCode: 'AZ', stateName: 'Arizona', city: null }
     const r = pickCaption('short-term-rentals', facts({ public_against_meetings: 12 }, az), az)
     expect(captionText(r, 'short-term rentals')).toBe('What residents said about short-term rentals in Arizona.')
@@ -392,7 +392,7 @@ describe('the title says what the map shows (#1182)', () => {
 describe('storyStartLabel (#1182)', () => {
   it('names the topic, and the place unless national', () => {
     expect(storyStartLabel('data-centers', 'Tuscaloosa, Alabama')).toBe('Start the data center story for Tuscaloosa, Alabama')
-    expect(storyStartLabel('license-plate-readers', 'National')).toBe('Start the Flock and license plate readers story')
+    expect(storyStartLabel('license-plate-readers', 'National')).toBe('Start the license plate cameras story')
     expect(storyStartLabel('homelessness', 'Georgia', 'Homelessness and shelters')).toBe('Start the homelessness and shelters story for Georgia')
   })
 })

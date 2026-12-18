@@ -206,6 +206,8 @@ raw_hit_candidates as materialized (
               select 1 from {{ scan_log }} sl
               where sl.video_id = e.video_id and sl.doc_created_at >= e.created_at
           )
+          -- #4582: with var keyword_scan_batch, only that many of them, newest first.
+          {{ keyword_scan_batch(scan_log, 'e.video_id') }}
         {% endif %}
     ) e
     join {{ ref('int_topic_phrase') }} vp

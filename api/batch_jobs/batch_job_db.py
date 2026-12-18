@@ -609,31 +609,46 @@ def _stage_timing(
 
 
 def discover_last_at_sql(conn: Any) -> str:
-    """Per-row SQL for Discover's Last activity on the scraped-jurisdiction tables (#770).
+    """Per-row SQL for Discover's Last activity on the scraped-jurisdiction tables (#770, #4593).
 
-    ``GREATEST(discovered_at, channel_checked_at)`` when both tables have
-    ``channel_checked_at`` (stamped for each jurisdiction a Discover run tries),
-    else ``discovered_at``. Read-only: the column is added by the writers, never here.
+    The latest of ``discovered_at`` (a channel found), ``channel_checked_at`` (the site check and the YouTube search
+    both done) and ``site_checked_at`` (the website check done). A run whose YouTube searches are used up for the
+    day still checks each place's website, but stamps only ``site_checked_at``; leaving it out stopped the clock for
+    the rest of the day (#4593). Each stamp is read only when both core tables have it. Read-only: the columns are
+    added by the writers, never here.
     """
     try:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT COUNT(*)
+                SELECT column_name, COUNT(*)
                 FROM information_schema.columns
                 WHERE table_schema = 'bronze'
                   AND table_name IN ('bronze_jurisdictions_counties_scraped',
                                      'bronze_jurisdictions_municipalities_scraped')
-                  AND column_name = 'channel_checked_at'
+                  AND column_name IN ('channel_checked_at', 'site_checked_at')
+                GROUP BY column_name
                 """
             )
-            row = cur.fetchone()
-        if row and int(row[0]) == 2:
-            return "GREATEST(discovered_at, channel_checked_at)"
+            rows = cur.fetchall()
+        on_both = {str(r[0]) for r in rows or [] if r and int(r[1]) == 2}
+        return _discover_activity_expr(on_both)
     except Exception as exc:
         conn.rollback()
         logger.debug("discover_last_at_sql: column lookup failed: %s", exc)
     return "discovered_at"
+
+
+def _discover_activity_expr(stamp_cols: set[str]) -> str:
+    """``GREATEST`` over ``discovered_at`` and whichever Discover stamps a table has (#4593); NULLs are skipped."""
+    cols = ["discovered_at"] + [c for c in ("channel_checked_at", "site_checked_at") if c in stamp_cols]
+    return cols[0] if len(cols) == 1 else f"GREATEST({', '.join(cols)})"
+
+
+# The YouTube API quota day starts at midnight Pacific (#4228, #4593).
+_MIDNIGHT_PACIFIC_SQL = (
+    "(date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'America/Los_Angeles')"
+)
 
 
 _PIPELINE_REPORT_ATTEMPTED_PREDICATE = (
@@ -1165,7 +1180,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                   AND table_name IN ('bronze_jurisdictions_townships_scraped',
                                      'bronze_jurisdictions_school_districts_scraped',
                                      'bronze_jurisdictions_special_districts_scraped')
-                  AND column_name IN ('youtube_channel_id', 'youtube_channel_url', 'channel_checked_at')
+                  AND column_name IN ('youtube_channel_id', 'youtube_channel_url', 'channel_checked_at',
+                                      'site_checked_at')
                 """
             )
             extra_cols: Dict[str, set[str]] = {}
@@ -1192,11 +1208,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             ):
                 cols_present = extra_cols.get(tbl_name, set())
                 if {"youtube_channel_id", "youtube_channel_url"}.issubset(cols_present):
-                    leg_activity = (
-                        "GREATEST(discovered_at, channel_checked_at)"
-                        if "channel_checked_at" in cols_present
-                        else "discovered_at"
-                    )
+                    leg_activity = _discover_activity_expr(cols_present)
                     leg_checked = (
                         "channel_checked_at" if "channel_checked_at" in cols_present else "NULL::timestamptz"
                     )
@@ -1246,7 +1258,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                                    OR h.jurisdiction_id IS NOT NULL)
                           AND s.checked_at IS NOT NULL
                     )::int AS searched_none,
-                    MAX(s.activity_at) AS last_at
+                    MAX(s.activity_at) AS last_at,
+                    -- #4593: places whose search finished in the last 24 hours, and since the quota day began.
+                    COUNT(*) FILTER (WHERE s.checked_at >= now() - interval '24 hours')::int AS searched_24h,
+                    COUNT(*) FILTER (WHERE s.checked_at >= {_MIDNIGHT_PACIFIC_SQL})::int AS searched_today
                 FROM govs j
                 LEFT JOIN scraped s
                   ON s.jtype = j.jurisdiction_type
@@ -1271,13 +1286,15 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 """,
                 (jf_a, jf_b, sf_a, sf_b),
             )
-            for st, entity, total, done, searched_none, last_at in cur.fetchall():
+            for st, entity, total, done, searched_none, last_at, searched_24h, searched_today in cur.fetchall():
                 rec = discover_by_state.setdefault(
                     str(st), {"total": 0, "done": 0, "searched_none": 0, "last_at": "", "breakdown": {}}
                 )
                 rec["total"] += int(total)
                 rec["done"] += int(done)
                 rec["searched_none"] += int(searched_none)
+                rec["searched_24h"] = int(rec.get("searched_24h") or 0) + int(searched_24h or 0)
+                rec["searched_today"] = int(rec.get("searched_today") or 0) + int(searched_today or 0)
                 rec["last_at"] = _max_iso(rec["last_at"], _iso(last_at))
                 rec["breakdown"][str(entity)] = {
                     "entity": str(entity), "total": int(total), "done": int(done),
@@ -1437,6 +1454,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             "failed": failed, "last_at": d["last_at"],
             # #4228: the two halves of failed. A place whose search was skipped for quota is not searched yet.
             "searched_none": searched_none, "not_searched": failed - searched_none,
+            # #4593: the Discover pace; the route turns these into the row's ETA (api/batch_jobs/discover_eta.py).
+            "searched_24h": int(d.get("searched_24h") or 0),
+            "searched_today": int(d.get("searched_today") or 0),
             "breakdown": breakdown,
         }
 
@@ -1638,6 +1658,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             disc_all["total"] += d["total"]
             disc_all["done"] += d["done"]
             disc_all["searched_none"] += int(d.get("searched_none") or 0)
+            for k in ("searched_24h", "searched_today"):
+                disc_all[k] = int(disc_all.get(k) or 0) + int(d.get(k) or 0)
             disc_all["last_at"] = _max_iso(disc_all["last_at"], d["last_at"])
             for e, b in (d.get("breakdown") or {}).items():
                 agg = disc_all["breakdown"].setdefault(

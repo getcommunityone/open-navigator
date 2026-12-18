@@ -11,7 +11,8 @@ import { RecordingList } from '../../components/place/PastRecordings'
 import { MoneyAndTalkChart, moneyTalkTitle } from '../../components/place/PlaceMoneyAndTalk'
 import type { PlaceMoneyTalk } from '../../api/moneyTalk'
 import TownFollow from '../../components/place/TownFollow'
-import { cardTitle, comingUp, frontWeeks, storyLink, topStories, storyWeeks, weekAgo } from '../../utils/townFront'
+import { cardTitle, comingUp, frontWeeks, linesComingUp, meetingsComingUp, storyLink, topStories, storyWeeks, TIME_NOT_POSTED, weekAgo } from '../../utils/townFront'
+import type { UpcomingMeeting } from '../../api/townUpcomingMeetings'
 import { shortDate, townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
@@ -198,14 +199,16 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the date, the name as the heading, a link per tab, alerts and follow', () => {
+  it('has the date, the name as the heading, a link per tab, and one subscribe action (release review 2026-12-18)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
-    expect(html).toContain('Get alerts')
-    expect(html).toContain('aria-label="Follow Testville"')
+    expect(html.match(/Get Our Town Weekly/g)).toHaveLength(1)
+    // Follow and topic alerts are in the box Get Our Town Weekly opens (TownFollow), not beside it.
+    expect(html).not.toContain('aria-label="Follow Testville"')
+    expect(html).not.toContain('Get alerts')
   })
 
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
@@ -220,7 +223,7 @@ describe('the masthead', () => {
   it('links to no weekly edition when the town has none', () => {
     const html = draw(<TownMasthead place={town} photo={null} front weekly={false} today={at} />, '/jurisdiction/testville_0100001')
     expect(html).not.toContain('/this-week/')
-    expect(html).toContain('Get alerts')
+    expect(html).toContain('Get Our Town Weekly')
   })
 
   it('draws no photo when there is none, and leaves the heading to a section page', () => {
@@ -319,8 +322,35 @@ describe('the front page', () => {
     const e = edition({ next_week: [line({ title: 'Past', occurred_on: '2026-01-01' }), line({ title: 'Later', occurred_on: '2026-01-09' }), line({ title: 'Now', occurred_on: '2026-01-06' })] })
     const up = comingUp(e, '2026-01-06')
     expect(up.map((l) => l.title)).toEqual(['Now', 'Later'])
-    expect(draw(<ComingUp lines={up} today="2026-01-06" place={town} rollup={false} />)).toContain('Today')
-    expect(draw(<ComingUp lines={[]} today="2026-01-06" place={town} rollup={false} />)).toBe('')
+    expect(draw(<ComingUp items={linesComingUp(up)} today="2026-01-06" place={town} />)).toContain('Today')
+    expect(draw(<ComingUp items={[]} today="2026-01-06" place={town} />)).toBe('')
+  })
+
+  // Release review 2026-12-18: a place's Coming up is its posted meetings, with the time (or that none is posted) and room.
+  const meeting = (over: Partial<UpcomingMeeting> = {}): UpcomingMeeting => ({
+    upcoming_meeting_id: 'm1', date: '2026-12-22', time: null, body_name: 'City Council', title: 'City Council Meeting',
+    location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
+  }) // prettier-ignore
+
+  it('lists posted meetings with their time, or "Time not posted", and their room', () => {
+    const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
+    const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
+    expect(html).toContain('22 December 2026 · Time not posted · Council Chamber')
+    expect(html).toContain('29 December 2026 · 5:30 PM')
+    expect(html).toContain('href="https://example.gov/notice"')
+    expect(TIME_NOT_POSTED).toBe('Time not posted')
+  })
+
+  it('drops a meeting before today, and marks a canceled one', () => {
+    const items = meetingsComingUp([meeting({ date: '2026-12-15', title: 'Past' }), meeting({ upcoming_meeting_id: 'm3', canceled: true })], '2026-12-18')
+    expect(items.map((m) => m.title)).toEqual(['City Council Meeting'])
+    expect(draw(<ComingUp items={items} today="2026-12-18" place={town} />)).toContain('Canceled')
+    expect(meetingsComingUp(undefined, '2026-12-18')).toEqual([])
+  })
+
+  it('a county edition keeps its agenda items, each naming its place', () => {
+    const items = linesComingUp([line({ title: 'Board', occurred_on: '2026-12-22', from_name: 'Testville, Alabama' })])
+    expect(draw(<ComingUp items={items} today="2026-12-18" place={town} />)).toContain('22 December 2026 · Testville, Alabama')
   })
 
   it('leads with the newest week that had meetings', () => {
@@ -332,6 +362,8 @@ describe('the front page', () => {
 describe('what each tab ends in', () => {
   it('Front Page: the weekly email, with links to the editions', () => {
     const html = draw(<TownFollow place={town} kind="weekly" />)
+    expect(html).toContain('Set up alerts') // moved here from the masthead (release review 2026-12-18)
+    expect(html).toContain('href="/settings?section=account&amp;tab=following"')
     expect(html).toContain('What&#x27;s happening in Testville?')
     expect(html).toContain('every Monday')
     expect(html).toContain('href="/this-week/testville_0100001/archive"')

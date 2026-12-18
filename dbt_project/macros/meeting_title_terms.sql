@@ -13,3 +13,20 @@
 {% macro meeting_title_regex() -%}
 \y(meetings?|council|commissions?|commissioners?|boards?|committees?|subcommittees?|sessions?|hearings?|workshops?|trustees|trust|selectboard|select board|selectmen|aldermen|alderpersons|supervisors|assembly|authority|agenda|planning|zoning|budget|caucus|legislature|legislative|special called|eda)\y
 {%- endmacro %}
+
+{#-
+    event_title_regex / event_title_meeting_word_regex (#4565): a title that names a school or community event
+    (a concert, recital, choir, band or music assembly, a graduation, ceremony, parade, banquet, awards, celebration,
+    tree lighting, students or graders) is not a meeting unless it also has a meeting word. Used by
+    int_not_a_meeting_recording (matched_by = 'event_title'); "WEMS Winter Concert Assembly" passed
+    meeting_title_regex on "assembly" and was served as a recent meeting. The meeting-word list is wider than
+    meeting_title_regex's own on purpose: any doubt keeps the recording a meeting.
+-#}
+
+{% macro event_title_regex() -%}
+\y(concerts?|recitals?|musicals?|choirs?|chorus|band|music|veterans day|graduations?|commencements?|ceremony|ceremonies|parade|pep rally|banquets?|awards?|celebration|tree lighting|graders|students?)\y
+{%- endmacro %}
+
+{% macro event_title_meeting_word_regex() -%}
+\y(meetings?|council|commissions?|commissioners?|boards?|committees?|subcommittees?|sessions?|hearings?|workshops?|trustees|selectboard|select board|selectmen|aldermen|supervisors|legislature|legislative|agenda|budget|planning|zoning|town halls?|forums?|caucus)\y
+{%- endmacro %}

@@ -242,32 +242,54 @@ def is_outside_meeting_document(url: str, text: str, page_url: str, site_url: st
     return _MEETING_DOCUMENT.search(_slug(page_url)) is not None
 
 
+@dataclass(frozen=True)
+class AgendaFile:
+    """One link that is an agenda or minutes file (or a dated link to one) on a government's own site (#4379, #4572)."""
+
+    url: str
+    text: str
+    when: date | None  # the date written in the link text or its address, if any
+    is_file: bool
+
+
+def agenda_file(url: str, text: str, page_url: str, site_url: str) -> AgendaFile | None:
+    """``url`` (with link ``text``) as an agenda or minutes file on the government's own site, or None.
+
+    A link counts when it is a file, or has a date, and its words, its address or the page's own address say agenda or
+    minutes. A menu link to "Agendas" is neither, and neither are a calendar, a news story, a form or a template.
+    """
+    if not same_site(url, site_url) and not same_site(url, page_url):
+        return None
+    page_says = _MEETING_DOCUMENT.search(_slug(page_url)) is not None
+    path = urlsplit(url).path.lower()
+    if (path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or _CALENDAR_PATH.search(path)
+            or classify_url(url) or _FORM_TEXT.search(text) or _NOT_A_RECORD.search(text)):
+        return None
+    is_file = path.endswith(_DOCUMENT_EXTENSIONS) or "/documentcenter/view/" in path
+    when = find_date(text) or url_date(url)
+    named = (_MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", text))
+             or _MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", _slug(url))))
+    if not ((is_file and named) or (when and (named or page_says) and (is_file or named))):
+        return None
+    return AgendaFile(url, text, when, is_file)
+
+
 def agenda_page(nodes: Iterable[tuple[str, str]], page_url: str, site_url: str) -> PageLink | None:
     """The page itself, when its ``(url, text)`` links include agenda or minutes files on the government's own site (#4379).
 
-    A link counts when it is a file, or has a date, and its words, its address or the page's own address say agenda or
-    minutes. A menu link to "Agendas" is neither. One such link is enough only on a page whose address says agendas or
-    minutes; any other page needs two, so a home page that links one agenda isn't taken for the agendas page. The saved
-    text is the newest dated file's, so a stale page shows.
+    One such link is enough only on a page whose address says agendas or minutes; any other page needs two, so a home
+    page that links one agenda isn't taken for the agendas page. The saved text is the newest dated file's, so a stale
+    page shows.
     """
     page_says = _MEETING_DOCUMENT.search(_slug(page_url)) is not None
     best: tuple[date, str] | None = None
     hits: set[str] = set()
     for url, text in nodes:
-        if not same_site(url, site_url) and not same_site(url, page_url):
-            continue
-        path = urlsplit(url).path.lower()
-        if (path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or _CALENDAR_PATH.search(path)
-                or classify_url(url) or _FORM_TEXT.search(text) or _NOT_A_RECORD.search(text)):
-            continue
-        is_file = path.endswith(_DOCUMENT_EXTENSIONS) or "/documentcenter/view/" in path
-        when = find_date(text) or url_date(url)
-        named = (_MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", text))
-                 or _MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", _slug(url))))
-        if not ((is_file and named) or (when and (named or page_says) and (is_file or named))):
+        link = agenda_file(url, text, page_url, site_url)
+        if link is None:
             continue
         hits.add(url)
-        found = (when or date.min, text)
+        found = (link.when or date.min, text)
         if best is None or found[0] > best[0]:
             best = found
     if best is None or len(hits) < (1 if page_says else 2):

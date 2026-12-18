@@ -1,8 +1,16 @@
 import AddToAssistant from '../components/actions/AddToAssistant';
 import { mcpUrl } from '../utils/aiAssistant';
+import CoverageLine from '../components/stance/CoverageLine';
+import { useNationalStats } from '../hooks/useNationalStats';
+import { formatLiveStat, statsAsOf } from '../utils/liveStats';
 import { CodeBracketIcon, RocketLaunchIcon, BookOpenIcon, CubeIcon, ServerIcon, CircleStackIcon } from '@heroicons/react/24/outline';
 
 export default function Developers() {
+  // Data counts are read live from /api/stats; a missing count drops its line, never a typed-in figure.
+  const { data: nationalStats } = useNationalStats();
+  const nonprofits = formatLiveStat({ key: 'nonprofits', noun: 'nonprofits' }, nationalStats);
+  const meetings = formatLiveStat({ key: 'events', noun: 'meetings' }, nationalStats);
+  const asOf = nonprofits || meetings ? statsAsOf(nationalStats) : null;
   return (
     <div className="w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* w-full: in the layout's flex column, mx-auto alone sizes the page to its widest line (the code sample), wider than a phone (#2381). */}
@@ -100,11 +108,12 @@ export default function Developers() {
               <h3 className="text-lg font-bold text-gray-900">Data</h3>
             </div>
             <ul className="space-y-2 text-sm text-gray-600">
-              <li>• 925 jurisdictions</li>
-              <li>• 43,726 nonprofits</li>
-              <li>• 6,913 meeting pages</li>
+              {nonprofits ? <li>• {nonprofits}</li> : null}
+              {meetings ? <li>• {meetings}</li> : null}
               <li>• Medallion architecture</li>
             </ul>
+            <CoverageLine scope={{ stateName: null, city: null }} className="mt-3 text-xs text-gray-500" />
+            {asOf ? <p className="mt-1 text-xs text-gray-500">{asOf}</p> : null}
           </div>
         </div>
       </div>
@@ -188,22 +197,20 @@ export default function Developers() {
           API Example
         </h2>
         <pre className="bg-gray-800 rounded-lg p-4 overflow-x-auto text-sm">
-          <code>{`# Search meeting transcripts
+          <code>{`# Search meeting records
 import requests
 
 response = requests.get(
-  '/api/search/',
-  params={
-    'q': 'dental health',
-    'state': 'AL',
-    'limit': 10
-  }
+  'https://www.communityone.com/api/search/',
+  params={'q': 'dental health', 'state': 'AL', 'types': 'meetings', 'limit': 10},
+  timeout=30,
 )
 
-for result in response.json()['results']:
-  print(f"{result['title']} - {result['date']}")
-  print(f"Score: {result['score']}")
-  print(result['snippet'])
+# results is keyed by type; description may contain <mark> highlights
+for result in response.json()['results']['meetings']:
+  print(result['title'], result['metadata'].get('date'))
+  print(result['description'])
+  print(result['url'])
   print()`}</code>
         </pre>
       </div>
