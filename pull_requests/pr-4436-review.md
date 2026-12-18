@@ -5,7 +5,7 @@ title: "fix(stories): headlines speak for the meetings we have read, never for a
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 198256681b8df9aa20687e18dc343da4521ea739
+head_sha: 1c5047e7bcddfddae2c43c52a833cd79da0a0da5
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4436 on `fix/4419-neutral-story-titles`. Heurist
 
 ## Scope of Change
 
+- `pull_requests/pr-4436-review.md`
 - `web_app/src/components/home/HomeCandidateTopicCard.tsx`
 - `web_app/src/components/home/HomeDataStories.tsx`
 - `web_app/src/components/home/HomeShapeMap.tsx`
@@ -28,6 +29,7 @@ Automated review (#648) for PR #4436 on `fix/4419-neutral-story-titles`. Heurist
 - `web_app/src/components/home/topicMapProps.tsx`
 - `web_app/src/components/stance/StoryScreenView.tsx`
 - `web_app/src/components/stance/crashLayer.test.tsx`
+- `web_app/src/components/stance/stationsLayer.test.tsx`
 - `web_app/src/components/stance/venueLayer.test.tsx`
 - `web_app/src/pages/DataStory.tsx`
 - `web_app/src/pages/TopicStory.tsx`
@@ -52,7 +54,7 @@ Automated review (#648) for PR #4436 on `fix/4419-neutral-story-titles`. Heurist
 
 ## CI Status
 
-See the PR checks on `198256681b8d`.
+See the PR checks on `1c5047e7bcdd`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
