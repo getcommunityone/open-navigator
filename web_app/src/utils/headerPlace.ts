@@ -203,7 +203,11 @@ export type PhonePlaceState =
 type Saved = { state?: string | null; city?: string | null } | null | undefined
 
 /** What the phone header's selector shows on `pathname`: the ZIP field, or the town and which side is active. */
-export function phonePlaceState(pathname: string, search: URLSearchParams, saved: Saved): PhonePlaceState {
+export function phonePlaceState(pathname: string, search: URLSearchParams, saved: Saved, pagePlace?: HeaderPlace | null): PhonePlaceState {
+  // A town page or its weekly edition (`headerPlaceState`'s `pagePlace`): the control names that town, never the saved
+  // one or "Find your town" over it. The page has no National side, so the town half only (#4576).
+  const pageLabel = pagePlace ? headerPlaceLabel(pagePlace) : null
+  if (pageLabel) return { mode: 'toggle', place: pageLabel, active: 'place', canToggle: false }
   const fromUrl = headerPlace(search, null)
   const savedPlace = headerPlace(new URLSearchParams(), saved)
   // #2719: a drilled state is the page's place on home, with National not selected.

@@ -469,7 +469,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </Link>
 
         <div className="sh-place-slot">
-          <HeaderPlaceScope onPickPlace={openPicker} />
+          <HeaderPlaceScope onPickPlace={openPicker} pagePlace={pagePlace} />
         </div>
 
         <nav className="sh-nav" aria-label="Main">
