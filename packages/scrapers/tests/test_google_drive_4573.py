@@ -19,7 +19,7 @@ from scrapers.platforms.store import MEETING_COLS, PORTAL_COLS, meeting_row, por
 TODAY = date(2026, 12, 18)
 FOLDER_ID = "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs"
 FOLDER_ID_2 = "2CyiNWt1YSB6oGNeLwCeCakhmVVrqumct"
-FAKE_KEY = "AIzaSyFakeTestKeyForUnitTestsOnly0000"
+FAKE_KEY = "fake-drive-key-for-unit-tests-only-0000"
 
 
 def _file(
