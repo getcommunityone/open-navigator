@@ -388,3 +388,26 @@ def test_mentions_per_meeting_helper_minimums() -> None:
     assert mpm(90, 30, 30, None) is None
     assert mpm(90, 31, 30, 100) is None  # counted above topic meetings: broken join
     assert mpm(None, 3, 3, 100) is None
+
+
+def test_missing_mentions_columns_degrade_to_null_not_503(monkeypatch) -> None:
+    """#2559: the API may deploy before topic_meeting_year is rebuilt: retry the old SQL, mentions null."""
+
+    class _OldMartConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            self.calls.append((sql, params))
+            if "mentions_total" in sql:
+                raise asyncpg.exceptions.UndefinedColumnError('column "mentions_total" does not exist')
+            return self.rows
+
+    conn = _OldMartConn([_row(100002, "guns", 40, 60, 1000, 1200)])
+
+    async def pool():
+        return _Pool(conn)
+
+    r = _get(monkeypatch, pool)
+    assert r.status_code == 200
+    t = r.json()["topics"][0]
+    assert t["comparable"] is True and t["share_b"] == round(60 / 1200, 6)
+    assert t["mentions_per_meeting_a"] is None and t["mentions_per_meeting_b"] is None
+    assert "mentions_total" not in ty.yoy_sql(build_scope(None, None), 2025, 2026, None, with_mentions=False)[0]

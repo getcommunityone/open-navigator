@@ -109,10 +109,12 @@ def _and(w: list[str]) -> str:
     return "".join(f" AND {x}" for x in w)
 
 
-def yoy_sql(scope: TimelineScope, ya: int, yb: int, source: str | None = None) -> tuple[str, list[Any]]:
+def yoy_sql(
+    scope: TimelineScope, ya: int, yb: int, source: str | None = None, with_mentions: bool = True
+) -> tuple[str, list[Any]]:
     """Per topic in civicsearch_topic: meetings in each year from ``topic_meeting_year``, the scope's recorded
     meetings in each year from ``recorded_meeting_year``, shares, ``has_story``, and the latest dated meeting in
-    year_b."""
+    year_b. ``with_mentions=False`` is the old SQL for a serving copy that lacks the #2559 mentions columns."""
     params: list[Any] = [ya, yb]
     mw = _where(scope, "m.state_code", ("m.jurisdiction_name",), params)
     rw = _where(scope, "r.state_code", ("r.jurisdiction_name",), params)
@@ -122,23 +124,33 @@ def yoy_sql(scope: TimelineScope, ya: int, yb: int, source: str | None = None) -
     if source is not None:
         params.append(source)
         source_where = f"WHERE c.source = ${len(params)}"
+    mt_cols = ", m.mentions_total, m.mentions_counted_meetings" if with_mentions else ""
+    t_cols = (
+        """,
+           sum(mentions_total) FILTER (WHERE meeting_year = $1)::bigint AS mentions_total_a,
+           sum(mentions_total) FILTER (WHERE meeting_year = $2)::bigint AS mentions_total_b,
+           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $1), 0)::int AS counted_a,
+           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $2), 0)::int AS counted_b"""
+        if with_mentions else ""
+    )
+    sel_cols = (
+        "\n       t.mentions_total_a, t.mentions_total_b, coalesce(t.counted_a, 0) AS counted_a, "
+        "coalesce(t.counted_b, 0) AS counted_b,"
+        if with_mentions else ""
+    )
     sql = f"""
 WITH live_ids AS (
     SELECT DISTINCT topic_id FROM topic_transcript_link
     UNION
     SELECT topic_id FROM civicsearch_topic WHERE query_id = {dc_slug}
 ), m_scoped AS (
-    SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date, m.mentions_total, m.mentions_counted_meetings
+    SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date{mt_cols}
     FROM topic_meeting_year m
     WHERE m.meeting_year IN ($1, $2){_and(mw)}
 ), t AS (
     SELECT topic_id,
            coalesce(sum(meetings) FILTER (WHERE meeting_year = $1), 0)::int AS meetings_a,
-           coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS meetings_b,
-           sum(mentions_total) FILTER (WHERE meeting_year = $1)::bigint AS mentions_total_a,
-           sum(mentions_total) FILTER (WHERE meeting_year = $2)::bigint AS mentions_total_b,
-           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $1), 0)::int AS counted_a,
-           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $2), 0)::int AS counted_b
+           coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS meetings_b{t_cols}
     FROM m_scoped
     GROUP BY topic_id
 ), r AS (
@@ -154,7 +166,7 @@ SELECT c.topic_id, c.query_id AS slug, c.name, c.source,
        (c.source = 'curated' AND live_ids.topic_id IS NOT NULL) AS has_story,
        coalesce(t.meetings_a, 0) AS meetings_a, coalesce(t.meetings_b, 0) AS meetings_b,
        r.recorded_a, r.recorded_b,
-       t.mentions_total_a, t.mentions_total_b, coalesce(t.counted_a, 0) AS counted_a, coalesce(t.counted_b, 0) AS counted_b,
+{sel_cols}
        CASE WHEN r.recorded_a > 0 THEN round(coalesce(t.meetings_a, 0)::numeric / r.recorded_a, 6)::float8 END AS share_a,
        CASE WHEN r.recorded_b > 0 THEN round(coalesce(t.meetings_b, 0)::numeric / r.recorded_b, 6)::float8 END AS share_b,
        thru.through
@@ -269,7 +281,15 @@ async def topics_yoy(
             async with pool.acquire() as conn:
                 scope = await resolve_canonical_city(conn, scope)
                 sql, p = yoy_sql(scope, ya, yb, norm_source)
-                rows = [dict(r) for r in await conn.fetch(sql, *p)]
+                try:
+                    rows = [dict(r) for r in await conn.fetch(sql, *p)]
+                except asyncpg.exceptions.UndefinedColumnError as e:
+                    # #2559: the API deployed before topic_meeting_year was rebuilt and republished with the mentions
+                    # columns. The page still answers, with no mentions per meeting.
+                    logger.warning("topics yoy: mentions per meeting unavailable ({})", e)
+                    span.set_attribute("mentions.unavailable", True)
+                    sql, p = yoy_sql(scope, ya, yb, norm_source, with_mentions=False)
+                    rows = [dict(r) for r in await conn.fetch(sql, *p)]
                 heat_rows: list[dict[str, Any]] | None = None
                 try:
                     h_sql, h_p = heat_sql(scope)
