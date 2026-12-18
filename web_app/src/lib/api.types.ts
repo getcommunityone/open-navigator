@@ -14840,6 +14840,8 @@ export interface components {
          *     null), no decision/question counts, and links to its ``video_url``.
          */
         MeetingCard: {
+            /** Agenda Url */
+            agenda_url?: string | null;
             /**
              * Analyzed
              * @default true
@@ -14881,17 +14883,29 @@ export interface components {
             jurisdiction?: string | null;
             /** Meeting Id */
             meeting_id?: number | null;
+            /** Minutes Url */
+            minutes_url?: string | null;
             /** Openpublica Meeting Id */
             openpublica_meeting_id?: string | null;
             /** Openpublica Url */
             openpublica_url?: string | null;
+            /** Platform */
+            platform?: string | null;
+            /** Platform Label */
+            platform_label?: string | null;
+            /** Platform Meeting Id */
+            platform_meeting_id?: string | null;
             /**
              * Question Count
              * @default 0
              */
             question_count: number;
+            /** Record Label */
+            record_label?: string | null;
             /** Source */
             source?: string | null;
+            /** Source Url */
+            source_url?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
