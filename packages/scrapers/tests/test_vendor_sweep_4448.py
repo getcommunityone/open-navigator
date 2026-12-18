@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 from scrapers.discovery import vendor_sweep as vs
 from scrapers.discovery.municode_sweep import Guess, Place, name_index
 
@@ -251,3 +252,114 @@ def test_escribe_host_whose_robots_disallow_us_is_skipped(tmp_path: Path):
     summary = run_sweep(tmp_path, handler, [Place("o", "Orinda", "CA", "city")], vendor="escribe", resolver=resolver)
     assert summary["by_result"] == {"none": 1}
     assert set(asked) == {"/robots.txt"}
+
+
+# ----------------------------------------------------------------------------------------------------- Legistar
+
+SEATTLE_LEGISTAR = (
+    "<html><head><title>SEATTLE CITY COUNCIL - Welcome!</title>"
+    "<style>.hidden{display:none}</style><script>var secret='Oregon';</script></head>"
+    "<body><h1>Seattle City Council</h1><p>City of Seattle, WA 98104 &amp; Public Records</p></body></html>"
+)
+
+
+def legistar_tenants(place: Place) -> list[str]:
+    return [g.host for g in vs.legistar_guesses(place)]
+
+
+def test_legistar_guesses_follow_known_tenant_names():
+    assert legistar_tenants(Place("s", "Seattle", "WA", "city")) == [
+        "seattle", "seattlewa", "seattle-wa", "cityofseattle",
+    ]
+    assert legistar_tenants(Place("t", "Amherst", "MA", "town")) == [
+        "amherst", "amherstma", "amherst-ma", "townofamherst",
+    ]
+    assert legistar_tenants(Place("k", "King County", "WA", "county")) == [
+        "kingcounty", "king", "kingwa", "kingcountywa", "countyofking",
+    ]
+    assert all(g.kind == "exact" for g in vs.legistar_guesses(Place("k", "King County", "WA", "county")))
+    assert vs.legistar_guesses(Place("x", "", "WA", "city")) == []
+    assert vs.legistar_guesses(Place("x", "Seattle", "", "city")) == []
+
+
+def test_legistar_read_handles_stub_html_and_errors():
+    assert vs.legistar_read(httpx.Response(200, text="Invalid parameters!")) is None
+    assert vs.legistar_read(httpx.Response(200, text="<html><title>Invalid parameters</title></html>")) is None
+    assert vs.legistar_read(httpx.Response(200, text="   ")) is None
+    assert vs.legistar_read(httpx.Response(404, text="Not Found")) is None
+    assert vs.legistar_read(httpx.Response(302, headers={"location": "https://legistar.com/"})) is None
+    text = vs.legistar_read(httpx.Response(200, text=SEATTLE_LEGISTAR))
+    assert text is not None
+    assert "SEATTLE CITY COUNCIL - Welcome!" in text
+    assert "City of Seattle, WA 98104 & Public Records" in text
+    assert "Oregon" not in text
+    assert "display:none" not in text
+    with pytest.raises(vs.VendorError, match="HTTP 500"):
+        vs.legistar_read(httpx.Response(500, text="error"))
+
+
+def legistar_page_judge(place: Place, tenant: str, html_body: str, others: list[Place] = ()) -> str:
+    text = vs.legistar_read(httpx.Response(200, text=html_body)) or ""
+    return vs.judge_page(place, vs.LEGISTAR, Guess(tenant, "exact"), text, name_index([place, *others]))[0]
+
+
+def test_legistar_page_must_name_the_place_and_its_state():
+    seattle = Place("s", "Seattle", "WA", "city", population=750000)
+    assert legistar_page_judge(seattle, "seattle", SEATTLE_LEGISTAR) == "found"
+    # Bare name with no state in the page must be rejected.
+    no_state = "<html><title>SEATTLE CITY COUNCIL - Welcome!</title><body>City of Seattle</body></html>"
+    assert legistar_page_judge(seattle, "seattle", no_state) == "rejected"
+    # Wrong state in page or host must be rejected.
+    assert legistar_page_judge(Place("s2", "Seattle", "OR", "city"), "seattle", SEATTLE_LEGISTAR) == "rejected"
+    assert legistar_page_judge(seattle, "seattle-or", SEATTLE_LEGISTAR) == "rejected"
+    # Wrong place must be rejected.
+    assert legistar_page_judge(Place("t", "Tacoma", "WA", "city"), "seattle", SEATTLE_LEGISTAR) == "rejected"
+    # School board page must not match a county.
+    county = Place("k", "King County", "WA", "county", population=2200000)
+    school = "<title>King County Public Schools</title><p>Seattle, Washington</p>"
+    assert legistar_page_judge(county, "kingcounty", school) == "rejected"
+
+
+def test_legistar_sweep_uses_portal_host_and_tolerates_404_robots(tmp_path: Path):
+    assert vs.VENDORS["legistar"] is vs.LEGISTAR
+    assert vs.LEGISTAR.found_on == "legistar_sweep"
+    assert vs.LEGISTAR.page_names_place is True
+    assert vs.LEGISTAR.portal_url("seattle") == "https://seattle.legistar.com/"
+    assert vs.build_parser().parse_args(["--vendor", "legistar"]).vendor == "legistar"
+
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(f"{request.url.host}{request.url.path}")
+        assert request.url.host != "webapi.legistar.com"
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404, text="")
+        if request.url.host == "seattle.legistar.com":
+            return httpx.Response(200, text=SEATTLE_LEGISTAR, headers={"content-type": "text/html"})
+        return httpx.Response(200, text="Invalid parameters!", headers={"content-type": "text/html"})
+
+    places = [Place("s", "Seattle", "WA", "city", population=750000), Place("n", "Nowhere", "WA", "town")]
+    summary = run_sweep(tmp_path, handler, places, vendor="legistar")
+    assert summary["by_result"] == {"found": 1, "none": 1}
+    assert summary["found"][0]["tenant"] == "seattle"
+    assert asked[0] == "seattle.legistar.com/robots.txt"
+    # Robots is read once at start, not per tenant; Seattle resolves on the first guess.
+    assert asked.count("seattle.legistar.com/robots.txt") == 1
+    assert sum(a.endswith("/robots.txt") for a in asked) == 1
+    assert asked[1] == "seattle.legistar.com/"
+    assert summary["written"] == []
+    assert not (tmp_path / "legistar" / "checked.jsonl").read_text()
+
+
+def test_legistar_robots_disallow_stops_before_any_probe(tmp_path: Path):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        seen.append(str(request.url))
+        return httpx.Response(200, text=SEATTLE_LEGISTAR, headers={"content-type": "text/html"})
+
+    summary = run_sweep(tmp_path, handler, [Place("s", "Seattle", "WA", "city")], vendor="legistar")
+    assert summary["stopped"] == "robots" and seen == []
+
