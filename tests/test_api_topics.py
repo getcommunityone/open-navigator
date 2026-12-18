@@ -122,9 +122,24 @@ def test_every_topic_gets_the_scoped_count_not_only_curated_ones(get):
     sql, params = conn.calls[0]
     assert params == (None, "AL", None, None)
     count_expr = sql[sql.index("CASE"):sql.index("END AS meeting_count")]
-    assert "browse_entity_state_transcript_count" in count_expr
-    assert "browse_transcript_count n" in count_expr
+    assert "COALESCE(tmy.meetings, (\n                    SELECT s.transcript_count FROM browse_entity_state_transcript_count s" in count_expr
+    assert "COALESCE(tmy.meetings, (\n                    SELECT n.transcript_count FROM browse_transcript_count n" in count_expr
     assert "source" not in count_expr and "curated" not in count_expr  # no per-source branch
+
+
+def test_topic_count_is_dated_meetings_with_a_state_like_caption_facts(get):
+    """#4567: national and state counts read topic_meeting_year (dated, with a state), the same count caption-facts
+    and the maps use, in one grouped pass; the browse marts are only the fallback."""
+    conn = _Conn(rows=[])
+    get(conn, "/api/topics", {"include_inactive": "true"})
+    sql, _ = conn.calls[0]
+    cte = sql[sql.index("WITH tmy AS"):sql.index("SELECT t.topic_id")]
+    assert "FROM topic_meeting_year m" in cte
+    assert "m.state_code IS NOT NULL" in cte
+    assert "GROUP BY m.topic_id" in cte
+    assert "LEFT JOIN tmy ON tmy.topic_id = t.topic_id" in sql
+    # Performance guard: no per-topic correlated subquery over the unindexed view (7.6 s live).
+    assert "m.topic_id = t.topic_id" not in sql
 
 
 def test_topic_list_city_grain_uses_place_transcript_counts(get):
@@ -161,6 +176,26 @@ def test_topic_list_query_failure_is_503_not_an_empty_list(get):
     resp = get(_Broken(), "/api/topics")
     assert resp.status_code == 503
     assert resp.json()["detail"] == "Topics are unavailable right now."
+
+
+def test_topic_list_falls_back_to_browse_counts_without_topic_meeting_year(get):
+    """Review of #4581: a database without topic_meeting_year still lists topics, on the browse-mart counts."""
+
+    class _NoTmy(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM topic_meeting_year" in sql:
+                raise asyncpg.exceptions.UndefinedTableError('relation "topic_meeting_year" does not exist')
+            return await super().fetch(sql, *params)
+
+    conn = _NoTmy(rows=[dict(topic_id=51, name="Education, schools, students", query_id="education",
+                             keyword_stats="[]", transcript_occurrences=10, source="civicsearch", meeting_count=7)])
+    r = get(conn, "/api/topics", {"state": "ga", "include_inactive": "true"})
+    assert r.status_code == 200
+    assert r.json()[0]["meeting_count"] == 7
+    sql, params = conn.calls[-1]
+    assert "topic_meeting_year" not in sql
+    assert "browse_entity_state_transcript_count" in sql
+    assert params == (None, "GA", None, None)
 
 
 def test_topic_list_source_defaults_when_column_missing(get):

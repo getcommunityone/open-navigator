@@ -25,6 +25,8 @@ import {
   type QuestionInstance,
 } from '../api/policyQuestions'
 import DecisionCardList from '../components/DecisionCardList'
+import { decisionListTitle } from '../utils/decisionSort'
+import type { DecisionSort } from '../api/decisions'
 import { PictureNote } from '../components/StoryPicture'
 import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import JevQuestionReading from '../components/JevQuestionReading'
@@ -258,9 +260,11 @@ export default function PolicyQuestionsPage() {
     [pickQuestion, selectedQuestion],
   )
 
-  const listTitle = selectedQuestion
-    ? `${outcomeParam ? `${OUTCOME_LABEL[outcomeParam]} decisions` : 'Decisions'} on this question · ${scopeLabel}`
-    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+  // The heading follows the list's sort: Most disputed lists only disputed decisions (#4567).
+  const listTitle = (sort: DecisionSort) =>
+    selectedQuestion
+      ? `${outcomeParam ? `${OUTCOME_LABEL[outcomeParam]} decisions` : 'Decisions'} on this question${sort === 'contested' ? ', disputed, past two years' : ''} · ${scopeLabel}`
+      : decisionListTitle(sort, null, placeLabel ?? '')
 
   // Empty scoped list → one click to the same question (and outcome) nationwide.
   const broadenLink = (noun: string, n: number): ReactNode =>

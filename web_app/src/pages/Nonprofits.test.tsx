@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
 import { nonprofitQuery, placeFromLink } from '../utils/nonprofitPlace'
 
-vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), useSavedLocation: () => null }))
 
 import Nonprofits, { NonprofitName } from './Nonprofits'
 

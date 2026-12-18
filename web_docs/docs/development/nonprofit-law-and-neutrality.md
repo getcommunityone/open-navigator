@@ -1,6 +1,6 @@
 ---
 title: Nonprofit law and neutrality
-description: Why everything we publish is for information and research only, with no position on legislation, candidates or religion, and the nonprofit laws behind the rule.
+description: Why everything we publish is for information and research only, with no position on legislation, ballot measures, candidates, parties or religion, and the nonprofit laws behind the rule.
 sidebar_label: Nonprofit law and neutrality
 ---
 
@@ -44,15 +44,24 @@ first for all four states.
 
 ### Alabama: the steps
 
-1. Fill in the [Charitable Organization Registration Exemption](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-AL-Charitable-Organization-Exemption.pdf)
-   form. It asks for the fiscal year-end, legal name, addresses, state and date of incorporation, and EIN.
-2. Tick **box G**. It covers a charity that takes in no more than $25,000 in a fiscal year and pays nobody to raise money. In
-   the space for why we qualify, say both of those things, if they are true.
-3. Sign it in front of a notary.
-4. Send it to the Attorney General's Consumer Protection office, 501 Washington Avenue, PO Box 300152, Montgomery, AL
-   36130-0152. Questions: (334) 242-7335. Ask whether the exemption has to be renewed and when asking may begin; the form
-   says neither.
-5. Keep the reply, and add its date here.
+This is the only filing the four states need: Missouri, South Dakota and Texas need none. It is one form, signed once.
+
+**Online, with no notary (the easier way).** The Attorney General's
+[Exempt Charity Application](https://ago.igovsolution.net/online/Initialapplication/AGO_ExemptCharity.aspx) takes it online
+(linked from the [charitable organizations page](https://www.alabamaag.gov/consumer-protection/charitable-organizations/),
+read 18 December 2026). The page shows no fee.
+
+1. Enter the addresses, phone, email, website, EIN, fiscal year-end, and the state and date of incorporation.
+2. Tick the exemption for a charity that takes in no more than $25,000 in a fiscal year and pays nobody to raise money
+   (box G on the paper form). In the space for why we qualify, say both of those things, if they are true.
+3. Sign by typing your name and title, which affirms the answers are true, and submit.
+4. Keep the confirmation, and add its date here. Questions: (334) 242-7335. Ask whether the exemption has to be renewed;
+   the application doesn't say.
+
+**On paper, with a notary.** The same questions are on the
+[paper form](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-AL-Charitable-Organization-Exemption.pdf),
+which is signed in front of a notary and mailed to the Attorney General's Consumer Protection office, 501 Washington Avenue,
+PO Box 300152, Montgomery, AL 36130-0152.
 
 **If gifts pass $25,000 in a fiscal year**, register within 30 days. If anyone is paid to raise money, box G no longer
 applies.
@@ -122,6 +131,10 @@ with the facts laid out fully and fairly. It can't be aimed only at people on on
 | "Communities are saying no." | "Where residents spoke against a data center" |
 | "Projects are being stopped." | "Where a data center was tabled, denied or paused" |
 | "The prevailing view" (with no vote that went that way) | "One view" |
+| "Gun control" (one side's name for the topic) | "Firearms", with both sides named: "favored gun limits", "favored gun rights" (#4567) |
+| "Opposing views", "heated debates" | "Views raised", "differing views raised" (#4567) |
+| "Minutes that differ from the video" | "Minutes compared with our video summary": the check compares the minutes with our AI summary, not with the recording (#4567) |
+| "Most disputed" for a 5–0 vote | "Disputed" only for a split vote in the past two years, or, with no vote on record, at least two differing views raised (`_CONTESTED_WHERE`, `api/routes/decision_browse.py`, #4567) |
 
 **No strong or loaded words in our own voice (owner, 2026-12-17, #4493).** "Hates", "loves", "slams", "fights",
 "furious", "backlash", "saying no" and "being stopped" take a side, even when the count behind them is real. So does a
@@ -136,8 +149,11 @@ we choose: show both sides where both spoke.
 
 ## The line on the page
 
-> For information and research only. CommunityOne is a nonprofit and takes no position on legislation, candidates or
-> religion.
+> For information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures,
+> candidates, parties or religion.
+
+The owner added ballot measures and parties on 2026-12-18 (#4570), after the release review of v1.0.0-rc.1 noted the
+line left out two things the rules cover.
 
 New and changed pages about legislation, ballot measures, candidates, places of worship or giving to others show it where a
 reader will see it. The line doesn't excuse slanted words on the same page. The Flock groups screen says its list covers

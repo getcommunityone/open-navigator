@@ -28,8 +28,12 @@ GitHub's `author_association` on the pull request decides:
 | Author | Passes |
 | --- | --- |
 | `OWNER`, `MEMBER` (org member) or `COLLABORATOR` | Yes |
+| A trusted approver (`TRUSTED_APPROVERS`, today `jcbowyer`), whatever the association | Yes (#4591) |
 | A bot account (Dependabot, Copilot) | Yes |
 | Anyone else (`CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, `FIRST_TIMER`, `NONE`) | Only after the owner adds `external-approved` |
+
+GitHub reports the owner as `CONTRIBUTOR` on the org's pull requests while their org membership is private, so the
+association alone failed the owner's own pull requests (#4591). The approvers are therefore trusted as authors too.
 
 ## The `Trusted author` check
 
@@ -53,10 +57,19 @@ For an outside author, the check reads the pull request's label events:
 
 **Agents** treat a failing `Trusted author` check as blocking. They never add the label, approve the PR or merge it.
 
-## Making it required
+## The Actions policy that lets it run (#4591)
 
-The check only blocks an admin merge once branch protection lists `Trusted author` as a required status check. Only
-the owner can change branch protection: Settings → Branches → `main` → Require status checks.
+GitHub blocks `pull_request_target` in public repositories by default. Until an Actions policy allowed it, every run of
+the check ended in `startup_failure` (55 runs on 2026-12-18) and no pull request was checked. The repository policy
+"Trusted author gate may run on pull_request_target" (Settings → Actions → Policies, id 35830) allows that event for
+`.github/workflows/author-trust.yml` only. No other workflow may use `pull_request_target`. A new one would need its own
+policy, and the owner's yes, because a workflow on that event runs with the base branch's token next to a stranger's
+pull request.
 
-Also set Settings → Actions → General → "Require approval for all external contributors", so CI doesn't run a
-stranger's PR until the owner has looked at it.
+## Required on `main`
+
+At the owner's request (2026-12-18, #4591), `Trusted author` is a required status check on `main`, next to the four
+build and test checks, so even an admin merge stops at it. Settings → Branches → `main` → Require status checks.
+
+Settings → Actions → General is set to "Require approval for all external contributors" (2026-12-18), so CI doesn't
+run a stranger's pull request until the owner has looked at it.

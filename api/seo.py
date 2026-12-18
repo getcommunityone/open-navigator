@@ -337,7 +337,7 @@ def city_label(raw: str | None, state_code: str | None) -> str | None:
 
 
 def story_page_title(topic_title: str, state_name: str | None = None) -> str:
-    """``"Gun control in Alabama — Data story"`` (the app's ``storyPageTitle``)."""
+    """``"Firearms in Alabama — Data story"`` (the app's ``storyPageTitle``)."""
     where = f" in {state_name}" if state_name else ""
     return f"{cap(topic_title)}{where} — Data story"
 

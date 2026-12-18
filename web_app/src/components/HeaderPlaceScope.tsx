@@ -3,11 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { PLACE_PICK_STATE } from '../hooks/usePlacePick'
-import { phonePlaceState, placePickRemounts, searchForScope } from '../utils/headerPlace'
+import { phonePlaceState, placePickRemounts, searchForScope, type HeaderPlace } from '../utils/headerPlace'
 import { PlaceScopeToggle } from './PlaceScopeToggle'
 
-/** The place/National toggle wired to the router and the saved location (#1331); the picker is the header's. */
-export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => void }) {
+/**
+ * The place/National toggle wired to the router and the saved location (#1331); the picker is the header's. `pagePlace`
+ * is the town a town page or its weekly edition is about, which the toggle names over the saved town (#4576).
+ */
+export default function HeaderPlaceScope({ onPickPlace, pagePlace = null }: { onPickPlace: () => void; pagePlace?: HeaderPlace | null }) {
   const routerLocation = useLocation()
   const navigate = useNavigate()
   const { location: saved } = useLocationContext()
@@ -18,7 +21,7 @@ export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => v
   // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves a new ?state= back into the path.
   const here = queryFormLocation(routerLocation.pathname, routerLocation.search)
   const search = here.search
-  const state = phonePlaceState(here.pathname, search, town)
+  const state = phonePlaceState(here.pathname, search, town, pagePlace)
   // A pick changes the saved place; the place left for National is no longer the one to return to.
   useEffect(() => setBack(null), [saved])
 
