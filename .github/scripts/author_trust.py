@@ -48,15 +48,19 @@ def decide(
     )
 
 
-def _label_adders(repo: str, number: int, token: str) -> list[str]:
-    """Logins that added the approval label, from the issue's timeline events (oldest first)."""
+def _label_adders(repo: str, number: int) -> list[str]:
+    """Logins that added the approval label, from the issue's timeline events (oldest first).
+
+    The token is read here and only goes into the request header; nothing derived from it is returned or printed.
+    """
+    auth = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
     adders: list[str] = []
     page = 1
     while True:
         req = urllib.request.Request(
             f"https://api.github.com/repos/{repo}/issues/{number}/events?per_page=100&page={page}",
             headers={
-                "Authorization": f"Bearer {token}",
+                **auth,
                 "Accept": "application/vnd.github+json",
             },
         )
@@ -91,9 +95,7 @@ def main() -> int:
     author_type = (pr.get("user") or {}).get("type", "")
     adders: list[str] = []
     if association.upper() not in TRUSTED_ASSOCIATIONS and author_type.lower() != "bot":
-        adders = _label_adders(
-            os.environ["GITHUB_REPOSITORY"], int(pr["number"]), os.environ["GH_TOKEN"]
-        )
+        adders = _label_adders(os.environ["GITHUB_REPOSITORY"], int(pr["number"]))
     ok, reason = decide(association, author_type, adders, approvers)
     print(("PASS: " if ok else "FAIL: ") + reason)
     return 0 if ok else 1
