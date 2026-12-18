@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { editionTitle, groupArchive, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
+import ThisWeek, { EditionView, editionTitle, groupArchive, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
@@ -162,7 +162,7 @@ describe('This week page (#3514)', () => {
     })
     const html = render(`/this-week/${SHERBORN}/2026-11-23`, SHERBORN, list([e]), [e])
     expect(html).toContain('No meetings were recorded in Sherborn this week.')
-    expect(html).toContain('Coming up next week')
+    expect(html).toContain('Coming up 30 November – 6 December 2026')
     expect(html).toContain('No agenda posted yet.')
     expect(html).toContain(`/this-week/${SHERBORN}/2026-11-09`)
     expect(html).not.toContain('Meetings held')
@@ -259,5 +259,58 @@ describe('past newsletters (#4130)', () => {
       'No Our Town Weekly for Sherborn, Massachusetts yet.',
     )
     expect(render('/this-week?view=archive', SHERBORN, list([]))).toContain('Pick a place to see its past newsletters.')
+  })
+})
+
+describe('Coming up names its dates and skips days that have passed (#4441)', () => {
+  const view = (e: EditionDetail, today: string) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <EditionView edition={e} archive={[]} today={today} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const upcoming = (rank: number, occurred_on: string | null, title: string) =>
+    line('next_week', 'upcoming', rank, { title, occurred_on, source_url: 'https://example.gov/agenda.pdf' })
+
+  it('titles the section with the dates of the following week', () => {
+    const html = view(edition({ week_start: '2026-12-07' }), '2026-12-10')
+    expect(html).toContain('Coming up 14–20 December 2026')
+    expect(html).not.toContain('next week')
+  })
+  it('names a week that crosses months', () => {
+    const html = view(edition({ week_start: '2026-11-23' }), '2026-11-25')
+    expect(html).toContain('Coming up 30 November – 6 December 2026')
+  })
+  it('hides a line that has passed and keeps one that has not', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: {
+        decisions: [],
+        meetings: [],
+        topics: [],
+        next_week: [upcoming(1, '2026-12-15', 'Past Board'), upcoming(2, '2026-12-18', 'Future Board'), upcoming(3, null, 'Undated Board')],
+        analysed_since: [],
+      },
+    })
+    const html = view(e, '2026-12-17')
+    expect(html).not.toContain('Past Board')
+    expect(html).toContain('Future Board')
+    expect(html).toContain('Undated Board')
+  })
+  it('says the meetings have been held when every line has passed', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: { decisions: [], meetings: [], topics: [], next_week: [upcoming(1, '2026-12-15', 'Past Board')], analysed_since: [] },
+    })
+    const html = view(e, '2026-12-17')
+    expect(html).toContain('These meetings have now been held.')
+    expect(html).not.toContain('No agenda posted yet.')
+  })
+  it('still says no agenda is posted when there were no lines', () => {
+    const html = view(edition({ week_start: '2026-12-07' }), '2026-12-17')
+    expect(html).toContain('No agenda posted yet.')
+    expect(html).not.toContain('These meetings have now been held.')
   })
 })
