@@ -5,7 +5,7 @@ title: "fix(counts): one topic count, a real disputed rule, per-tab search total
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 525af7ba70e6760a92aad17077da0e9d63ce87be
+head_sha: 42bf1cdcdb0d2a78f896e37c96d80af1015fc12a
 verdict: approve-with-nits
 ---
 
@@ -22,6 +22,7 @@ Automated review (#648) for PR #4581 on `fix/4567-counts-search-neutral-names`. 
 - `api/routes/lenses.py`
 - `api/routes/topics.py`
 - `api/seo.py`
+- `pull_requests/pr-4581-review.md`
 - `tests/test_api_decision_browse_contested.py`
 - `tests/test_api_lenses_money_unavailable.py`
 - `tests/test_api_lenses_neutral_4440.py`
@@ -57,12 +58,11 @@ Automated review (#648) for PR #4581 on `fix/4567-counts-search-neutral-names`. 
 - `web_app/src/utils/storyCaptionPosition.test.ts`
 - `web_app/src/utils/storyIndex.test.ts`
 - `web_app/src/utils/storyIndex.ts`
-- `web_app/src/utils/storyNav.test.ts`
-- …and 13 more
+- …and 14 more
 
 ## CI Status
 
-See the PR checks on `525af7ba70e6`.
+See the PR checks on `42bf1cdcdb0d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
