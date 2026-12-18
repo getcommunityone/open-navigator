@@ -79,6 +79,98 @@ lists the `nightly_safe` models (`dbt ls --selector nightly_safe`), runs `check-
 `compare` against that list (`--models-file`), then `dbt build --selector nightly_safe`. Step 5 waits for the
 owner's word in the session before any Neon sync.
 
+## What a nightly build refreshes, and what it doesn't (#4487)
+
+Checked on 2026-12-18 with `dbt ls` on `main` (nothing built):
+
+| Selection | Models |
+| --- | --- |
+| Old step 4, `+meeting_browse +event_decision +event_meeting_document +job_claim +data_center_site +data_center_agenda_item +area_concern` | 86 |
+| `--selector nightly_safe` | 33 |
+| `--select tag:serving` (built later in step 4) | 108 |
+| In the old selection, but in neither of the two that run now | 52 |
+| Of those, tagged `protected_after_drop` | 52 (all) |
+
+**None of the seven end models is rebuilt on a normal night.** Each is tagged `protected_after_drop`, so `nightly_safe`
+leaves it out, and none is tagged `serving`, so the `tag:serving` build doesn't reach it either. This is what the
+protection is for: since the 2026-11-30 bronze drop, rebuilding them from lossy bronze could empty or shrink tables that
+are right now. The cost is that they stop moving. On 2026-12-18 `public.meeting_browse` held 5,392 meetings, the latest
+dated 2026-12-08, while `bronze.bronze_event_youtube` held 6,264 videos published after that date (not all of them
+meetings). New meetings and decisions reach these tables only when someone rebuilds them by hand. What to do about it
+is [#4523](https://github.com/getcommunityone/open-navigator/issues/4523).
+
+The other 45 models in the gap are their protected inputs (the `*_from_ai` bronze models, `event_*`, `jurisdictions`,
+`item_interestingness`, the LocalView and YouTube attribution models and others):
+
+<details>
+<summary>The 52 models no nightly build reaches</summary>
+
+- `area_concern`
+- `bronze_decisions_from_ai`
+- `bronze_financial_items_from_ai`
+- `bronze_meetings_from_ai`
+- `bronze_places_from_ai`
+- `bronze_public_participation_from_ai`
+- `bronze_topics_from_ai`
+- `data_center_agenda_item`
+- `data_center_site`
+- `event`
+- `event_decision`
+- `event_decision_place`
+- `event_documents`
+- `event_financial_item`
+- `event_meeting`
+- `event_meeting_document`
+- `event_place`
+- `event_place_geocoded`
+- `event_topic`
+- `events_text_search`
+- `int_civic__item_signal_norms`
+- `int_civic__item_signals`
+- `int_data_center_facility_registry__site`
+- `int_decision_topic`
+- `int_event_youtube__jurisdiction_resolved`
+- `int_events_localview`
+- `int_events_localview_enriched`
+- `int_jurisdiction_websites`
+- `int_localview_jurisdiction_geography`
+- `int_meeting_topic_civicsearch`
+- `int_policy_question_rollup`
+- `int_preferred_event_analysis`
+- `int_wikidata__jurisdictions_enriched`
+- `int_youtube__attribution_override`
+- `item_interestingness`
+- `job_claim`
+- `jurisdiction_county_crosswalk`
+- `jurisdictions`
+- `meeting_browse`
+- `meeting_question_link`
+- `meeting_topic_link`
+- `policy_question`
+- `question_instance`
+- `stg_bronze_event_youtube_transcript`
+- `stg_bronze_events_cdp`
+- `stg_bronze_platform_meeting`
+- `stg_bronze_platform_meeting_caption`
+- `stg_data_center_facility_registry`
+- `stg_job_claim_ai`
+- `stg_platform_meeting_documents`
+- `stg_question_instance`
+- `stg_wikidata__enrichment`
+
+</details>
+
+To list them again:
+
+```bash
+cd dbt_project
+dbt ls --select +meeting_browse +event_decision +event_meeting_document +job_claim +data_center_site \
+  +data_center_agenda_item +area_concern --resource-type model --output name -q | sort > /tmp/old.txt
+dbt ls --selector nightly_safe --resource-type model --output name -q > /tmp/safe.txt
+dbt ls --select tag:serving --resource-type model --output name -q > /tmp/serving.txt
+comm -23 /tmp/old.txt <(sort -u /tmp/safe.txt /tmp/serving.txt)
+```
+
 ## Still to do (#1825)
 
 - A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them (owner / laptop).
