@@ -107,3 +107,22 @@ def test_full_run_reads_every_row(seeded_db: str) -> None:
             assert {r[1] for r in cur.fetchall()} == {"v_old", "v_new"}
     finally:
         conn.close()
+
+
+@pytest.mark.db
+def test_incremental_heals_a_missing_eligible_row_without_a_timestamp_bump(seeded_db: str) -> None:
+    """#1974: a sync delete left the row out; without a bronze timestamp bump, watermark alone never restores it."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SETUP)
+            # Simulate a prior sync delete: v_old is still eligible but absent, timestamps unchanged.
+            cur.execute("DELETE FROM tmp_this WHERE video_id = 'v_old'")
+            cur.execute(_model(incremental=True))
+            assert {r[1] for r in cur.fetchall()} == {"v_new", "v_old"}
+            _merge_and_sync(cur, _model(incremental=True))
+            cur.execute("SELECT video_id, event_id FROM tmp_this ORDER BY video_id")
+            # v_junk stays gated-out; v_empty stays filter-failed; v_old is healed.
+            assert cur.fetchall() == [("v_new", 12), ("v_old", 99)]
+    finally:
+        conn.close()
