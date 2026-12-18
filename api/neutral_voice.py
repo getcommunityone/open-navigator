@@ -26,7 +26,10 @@ SITE_VOICE_FIELDS: tuple[str, ...] = ("why_it_matters", "big_picture")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _QUOTED = re.compile(r"[\"“”]")
 _ATTRIBUTED = re.compile(r"\b(said|says|told|argued|according to)\b", re.IGNORECASE)
-_TRAILING_CLAUSE = re.compile(r",\s*(ensuring|thereby|while ensuring|helping to ensure)\b[^.!?]*", re.IGNORECASE)
+# The clause runs to the end of the sentence, so a decimal inside it ("covers 2.5 years") is not cut in half.
+_TRAILING_CLAUSE = re.compile(
+    r",\s*(ensuring|thereby|while ensuring|helping to ensure)\b.*?(?=[.!?]?$)", re.IGNORECASE | re.DOTALL
+)
 _JUDGEMENT = re.compile(
     r"\b("
     r"ensur(e|es|ing)"
@@ -74,4 +77,17 @@ def drop_site_voice_sentences(smart_brevity: Any) -> Any:
     for field in SITE_VOICE_FIELDS:
         if field in out and isinstance(out[field], str):
             out[field] = neutral_sentences(out[field])
+    # When nothing is left to show, say so: a dict of empty fields would draw bare headings on the page.
+    if not any(_has_text(v) for v in out.values()):
+        return None
     return out
+
+
+def _has_text(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, dict)):
+        return bool(value)
+    return True

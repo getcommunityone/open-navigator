@@ -104,3 +104,20 @@ def test_route_serves_the_filtered_smart_brevity(monkeypatch) -> None:
     assert sb["why_it_matters"] == "Residents will pay $12 more a month."
     assert sb["big_picture"] is None
     assert sb["one_big_thing"] == "Hancock County is forming a committee on data center rules."
+
+
+def test_trailing_clause_with_a_decimal_keeps_the_number_whole() -> None:
+    # Review of #4578: the clause stopped at the "." in "2.5" and served "$4.50.5 years of repairs."
+    s = "The fee rises to $4.50, ensuring the fund covers 2.5 years of repairs."
+    assert neutral_sentences(s) == "The fee rises to $4.50."
+
+
+def test_trailing_clause_keeps_the_following_sentence() -> None:
+    s = "The fee rises to $4.50, ensuring the fund covers 2.5 years. Residents will pay $12 more a month."
+    assert neutral_sentences(s) == "The fee rises to $4.50. Residents will pay $12 more a month."
+
+
+def test_smart_brevity_with_nothing_left_is_none() -> None:
+    # Review of #4578: a dict of emptied fields is not empty to the page, which drew bare "Why It Matters" headings.
+    assert drop_site_voice_sentences({"why_it_matters": HANCOCK_WHY, "big_picture": HANCOCK_BIG}) is None
+    assert drop_site_voice_sentences({"why_it_matters": HANCOCK_WHY, "one_big_thing": "", "whats_next": None}) is None
