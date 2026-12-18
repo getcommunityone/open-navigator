@@ -5,7 +5,7 @@ title: "feat(events): read the city's whole LivePlay calendar, keeping only even
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 5a3600d9aff93f55e3c8284ee5eabcb69f5dfc72
+head_sha: 071240989fbbd4678188461aef5149e57f4d7196
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4435 on `feat/4426-city-calendar-filter`. Heuris
 
 ## Scope of Change
 
+- `api/routes/local_events.py`
 - `dbt_project/models/marts/_schema_city_event.yml`
 - `dbt_project/models/marts/city_event.sql`
 - `dbt_project/models/marts/city_event_calendar.sql`
@@ -30,11 +31,16 @@ Automated review (#648) for PR #4435 on `feat/4426-city-calendar-filter`. Heuris
 - `packages/scrapers/tests/fixtures/venues/liveplay_calendar_widget.html`
 - `packages/scrapers/tests/test_city_calendar_4397.py`
 - `pull_requests/pr-4435-review.md`
+- `tests/test_api_local_events_4223.py`
+- `web_app/src/components/place/LocalEventList.test.tsx`
+- `web_app/src/components/place/LocalEventList.tsx`
+- `web_app/src/lib/api.types.ts`
 - `web_docs/docs/development/city-event-calendars.md`
+- `web_docs/docs/development/local-events.md`
 
 ## CI Status
 
-See the PR checks on `5a3600d9aff9`.
+See the PR checks on `071240989fbb`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
