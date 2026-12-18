@@ -121,7 +121,9 @@ meeting as not materialized (
         a.decision_count::integer                               as decision_count,
         null::integer                                           as meeting_count,
         null::integer                                           as decision_rank,
-        null::double precision                                  as sort_score
+        null::double precision                                  as sort_score,
+        null::text                                              as start_time,
+        null::text                                              as location
     from recorded as r
     left join analysed as a on a.meeting_key = r.meeting_key
     left join recent_title as rt on rt.meeting_key = r.meeting_key
@@ -175,7 +177,9 @@ decision as (
             partition by d.jurisdiction_id, date_trunc('week', d.occurred_at)
             order by d.interestingness_score desc nulls last, d.event_decision_id
         )::integer                                              as decision_rank,
-        d.interestingness_score                                 as sort_score
+        d.interestingness_score                                 as sort_score,
+        null::text                                              as start_time,
+        null::text                                              as location
     from decision_base as d
 ),
 
@@ -227,7 +231,9 @@ topic as (
         null::integer                                           as decision_count,
         c.meeting_count,
         null::integer                                           as decision_rank,
-        c.meeting_count::double precision                       as sort_score
+        c.meeting_count::double precision                       as sort_score,
+        null::text                                              as start_time,
+        null::text                                              as location
     from topic_best as b
     inner join topic_meetings as c using (jurisdiction_id, week_start, topic_id)
     inner join {{ ref('civicsearch_topic') }} as t on t.topic_id = b.topic_id
@@ -288,7 +294,9 @@ upcoming as (
         null::integer                                           as decision_count,
         null::integer                                           as meeting_count,
         null::integer                                           as decision_rank,
-        null::double precision                                  as sort_score
+        null::double precision                                  as sort_score,
+        nullif(trim(u.item_time), '')                           as start_time,
+        nullif(trim(u.location), '')                            as location
     from upcoming_ranked as u
     where u.clean_title is not null
       and lower(u.clean_title) is distinct from lower(trim(u.body_name))
@@ -320,5 +328,7 @@ select
     decision_count::integer             as decision_count,
     meeting_count::integer              as meeting_count,
     decision_rank::integer              as decision_rank,
-    sort_score::double precision        as sort_score
+    sort_score::double precision        as sort_score,
+    start_time::text                    as start_time,
+    location::text                      as location
 from unioned

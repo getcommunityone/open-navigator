@@ -29,6 +29,8 @@ function line(kind: EditionLine['source_kind'], rank: number, over: Partial<Edit
     votes_no: null,
     decision_count: null,
     meeting_count: null,
+    start_time: null,
+    location: null,
     ...over,
   }
 }

@@ -11754,6 +11754,11 @@ export interface components {
              */
             from_name?: string | null;
             /**
+             * Location
+             * @description Upcoming lines: the posted room or place; null when none was posted.
+             */
+            location?: string | null;
+            /**
              * Meeting Count
              * @description Topic lines: meetings that week it came up in.
              */
@@ -11784,6 +11789,11 @@ export interface components {
              * @description Moment in the recording, when known.
              */
             start_seconds?: number | null;
+            /**
+             * Start Time
+             * @description Upcoming lines: the posted start time; null when none was posted.
+             */
+            start_time?: string | null;
             /**
              * Subject
              * @description Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing.
@@ -21848,10 +21858,7 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
-            /**
-             * Thumbnail Url
-             * @description A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when the meeting has none; the map popup then shows no image box (never a stand-in).
-             */
+            /** Thumbnail Url */
             thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
