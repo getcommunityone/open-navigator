@@ -15,7 +15,7 @@ import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
 import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
-import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
+import { askedStory as askedStoryOf, homeDataCenterQueriesActive, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
@@ -100,24 +100,27 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // up to its state, a state with fewer to the country, and the subtitle says why. Title, counts, quotes and map follow it.
   const asked = { stateCode, stateName, city: stateCode ? city : null }
   const q = scopeQuery(asked)
-  const placeScope = useStoryScope('data-centers', CAPTION_COPY['data-centers']!.topic, stateCode, asked.city)
-  const scope = { ...placeScope.effective, stateCode: placeScope.effective.stateCode }
-  const label = storyScopeLabel(scope)
   const topicId = STORY.topicId
   const [sp, setSp] = useSearchParams()
-  // #2421: while another topic's card is shown, the data-centers map's reads sit idle (they would read that topic's
-  // `?proposition=`). #3077: the map reads the checked Claude meeting reads (useQuestionReads, below), never Jev's (#3044).
-  const otherStory = showsOtherStory(askedStoryOf(sp))
+  // #2421 / #3479: while another topic's card is shown, data-centers caption, map, quotes, timeline and question reads
+  // wait — only the shown topic's card fetches. #3077: the map reads checked Claude meeting reads, never Jev's (#3044).
+  const askedStoryParam = askedStoryOf(sp)
+  const dcActive = homeDataCenterQueriesActive(askedStoryParam)
+  const placeScope = useStoryScope('data-centers', CAPTION_COPY['data-centers']!.topic, stateCode, asked.city, dcActive)
+  const scope = { ...placeScope.effective, stateCode: placeScope.effective.stateCode }
+  const label = storyScopeLabel(scope)
   // The title (#1125): the caption picker over the caption facts for the scope used, shared with the story header.
   const dcFacts = useQuery({
     queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? ''],
     queryFn: () => fetchTopicCaptionFacts('data-centers', scope.stateCode, scope.city, { side: DEFAULT_SIDE }),
     // #3077: no Jev reading reaches the caption (#3044); it says what our own records show.
     select: withoutJevReadings,
+    enabled: dcActive,
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const pending = dcFacts.isPending
+  // Disabled queries stay pending with no data; only the data-centers card reads this flag (#3479).
+  const pending = dcActive && dcFacts.isPending
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
   // #2626: on a wide screen the map title says the shown state's count ("89 meetings where data centers came up · Alabama"), so
   // the hero line that says it again ("Alabama had 89 meetings on data centers.") is dropped there. A phone keeps it: its map
@@ -238,7 +241,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const national = useQuery({
     queryKey: ['home', 'story-map', 'meeting-mentions', 'quotes-per-state', 3],
     queryFn: () => fetchDataCenterMeetingMentions({ quotesPerState: 3 }),
-    enabled: !mapState,
+    enabled: dcActive && !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -247,7 +250,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     // Up to 3 quotes per state and side, named speakers ("Rob D.") first, so most states' cards can say who spoke.
     queryKey: ['home', 'story-map', 'positions', 'per-state', 3],
     queryFn: () => fetchDataCenterPositions({ limit: 10, perState: 3 }),
-    enabled: !mapState,
+    enabled: dcActive && !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -258,6 +261,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     // same entry the hero prefetch warms, and a much smaller payload than the 3-per-state read.
     queryKey: ['topic-story', topicId, 'states', 0],
     queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 0 }),
+    enabled: dcActive,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -313,9 +317,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }, [national.data, speakers.data, stateCode, scope.city, scope.stateCode])
   // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and its state's
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
-  const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
-  const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
-  const reads = useQuestionReads({ topic: otherStory ? '' : 'data-centers', subject: dcTopic, mapState: mapState ?? null, sp, setSp })
+  const dcYears = useInsightYears(dcActive ? 'data-centers' : undefined, scope.stateCode ?? undefined)
+  const dcHeatConcern = useInsightHeatConcern(dcActive ? 'data-centers' : undefined, scope.stateCode ?? undefined)
+  const reads = useQuestionReads({ topic: dcActive ? 'data-centers' : '', subject: dcTopic, mapState: mapState ?? null, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null

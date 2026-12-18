@@ -25,6 +25,21 @@ const FACTS = { meetings: 2, states: [{ state_code: 'FL', meetings: 58 }] }
 const EMPTY_TOPO = { type: 'Topology', objects: { counties: { type: 'GeometryCollection', geometries: [] } }, arcs: [] }
 
 describe('useStoryScope settled (#1564)', () => {
+  it('is settled at once when the topic is idle (#3479)', () => {
+    let settled: boolean | null = null
+    function Probe() {
+      settled = useStoryScope('data-centers', 'data centers', 'FL', 'Tallahassee', false).settled
+      return null
+    }
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <Probe />
+      </QueryClientProvider>,
+    )
+    // No place asked fetches fire; a state with enabled=false is not waiting on caption facts.
+    expect(settled).toBe(true)
+  })
+
   it('is settled at once for the whole country', () => {
     expect(settledWith(new QueryClient(), undefined, null)).toBe(true)
   })
