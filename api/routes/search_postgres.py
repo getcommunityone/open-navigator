@@ -4357,3 +4357,189 @@ async def search_news_pg(
         ))
     logger.info(f"PostgreSQL news search: {len(results)} results")
     return results
+
+
+NEWSLETTER_CANDIDATE_CAP = 300
+# The text the GIN index on weekly_edition_item covers (#4415). Keep it byte for byte the same as the index in
+# weekly_edition_item.sql, or Postgres reads every line instead.
+NEWSLETTER_LINE_TSV = "to_tsvector('english', coalesce(i.title, '') || ' ' || coalesce(i.summary, ''))"
+
+
+def newsletter_matches_sql(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: DateRange | None = None,
+    count_only: bool = False,
+    cap: int = NEWSLETTER_CANDIDATE_CAP,
+) -> tuple[str, list[Any]]:
+    """The SQL and its values for past Our Town Weekly editions in scope (#4415), best match first.
+
+    With words: one row per (place, week) whose own lines match, from ``public.weekly_edition_item`` through its text
+    index. A line counts only in the edition of the place it comes from (``from_jurisdiction_id = jurisdiction_id``), so
+    a city's line isn't found twice, once more in its county's roll-up. ``snippet`` is the best line (title and summary)
+    with the words in ``<mark>``. With no words: the newest editions in scope that had a meeting. ``state`` and ``city``
+    scope through ``jurisdictions``; ``dates`` keep ``week_start``. ``count_only`` gives one row, ``n``: every edition
+    in scope, with no cap. ``cap`` is how many editions the list returns, best first.
+    """
+    from core_lib.text import normalize_place_name, place_name_sql
+
+    state = normalize_state_input(state)
+    params: list[Any] = []
+
+    def _p(value: Any) -> str:
+        params.append(value)
+        return f"${len(params)}"
+
+    has_query = bool(query and query.strip())
+    scope: list[str] = []
+    if state:
+        scope.append(f"j.state_code = {_p(state.upper())}")
+    if city and city.strip():
+        scope.append(f"{place_name_sql('j.name', _p(normalize_place_name(city.strip())) + '::text')}")
+    if has_query:
+        qi = _p(query.strip())
+        tsq = f"plainto_tsquery('english', {qi}::text)"
+        where = [
+            f"{NEWSLETTER_LINE_TSV} @@ {tsq}",
+            "i.from_jurisdiction_id = i.jurisdiction_id",
+            *date_range_where(text_day("i.week_start", True), dates, params),
+            *scope,
+        ]
+        if count_only:
+            return f"""
+                SELECT count(*) AS n FROM (
+                    SELECT 1 FROM weekly_edition_item i
+                    JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
+                    WHERE {" AND ".join(where)}
+                    GROUP BY i.jurisdiction_id, i.week_start
+                ) x
+            """, params
+        cap_p = _p(max(int(cap), 1))
+        sql = f"""
+            WITH hit AS (
+                SELECT i.jurisdiction_id, i.week_start,
+                       rtrim(coalesce(i.title, ''), '. ') || CASE WHEN i.summary IS NULL THEN '' ELSE '. ' || i.summary END AS line,
+                       ts_rank({NEWSLETTER_LINE_TSV}, {tsq}) AS rank
+                FROM weekly_edition_item i
+                JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
+                WHERE {" AND ".join(where)}
+            ), best AS (
+                SELECT jurisdiction_id, week_start, count(*) AS matching_lines, max(rank) AS rank,
+                       (array_agg(line ORDER BY rank DESC, line))[1] AS line
+                FROM hit
+                GROUP BY jurisdiction_id, week_start
+                ORDER BY max(rank) DESC, week_start DESC, jurisdiction_id
+                LIMIT {cap_p}::int
+            )
+            SELECT b.jurisdiction_id, b.week_start, b.matching_lines, e.display_name, j.name AS jurisdiction_name,
+                   j.state_code,
+                   ts_headline('english', b.line, {tsq},
+                               'MaxFragments=1, MinWords=5, MaxWords=40, StartSel=<mark>, StopSel=</mark>') AS snippet
+            FROM best b
+            JOIN weekly_edition e ON e.jurisdiction_id = b.jurisdiction_id AND e.week_start = b.week_start
+            JOIN jurisdictions j ON j.jurisdiction_id = b.jurisdiction_id
+            ORDER BY b.rank DESC, b.week_start DESC, b.jurisdiction_id
+        """
+    else:
+        where = ["NOT e.is_quiet", *date_range_where("e.week_start", dates, params), *scope]
+        if count_only:
+            return f"""
+                SELECT count(*) AS n FROM weekly_edition e
+                JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
+                WHERE {" AND ".join(where)}
+            """, params
+        cap_p = _p(max(int(cap), 1))
+        sql = f"""
+            SELECT e.jurisdiction_id, e.week_start, NULL::bigint AS matching_lines, e.display_name,
+                   j.name AS jurisdiction_name, j.state_code, NULL::text AS snippet
+            FROM weekly_edition e
+            JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
+            WHERE {" AND ".join(where)}
+            ORDER BY e.week_start DESC, e.jurisdiction_id
+            LIMIT {cap_p}::int
+        """
+    return sql, params
+
+
+async def newsletter_matches(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: DateRange | None = None,
+    cap: int = NEWSLETTER_CANDIDATE_CAP,
+) -> list[dict]:
+    """Past editions in scope (see ``newsletter_matches_sql``); empty when the edition tables aren't built."""
+    sql, params = newsletter_matches_sql(query, state, city, dates, cap=cap)
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
+    except asyncpg.exceptions.UndefinedTableError as e:
+        logger.warning(f"public.weekly_edition_item not found, skipping newsletter search: {e}")
+        return []
+    return [dict(r) for r in rows]
+
+
+async def count_newsletter_matches(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    dates: DateRange | None = None,
+) -> int:
+    """How many past editions are in scope (#4415), with no cap; 0 when the edition tables aren't built."""
+    sql, params = newsletter_matches_sql(query, state, city, dates, count_only=True)
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            return int(await conn.fetchval(sql, *params) or 0)
+    except asyncpg.exceptions.UndefinedTableError as e:
+        logger.warning(f"public.weekly_edition not found, skipping newsletter count: {e}")
+        return 0
+
+
+def newsletter_result(r: dict) -> "SearchResult":
+    """One past edition as a search result (#4415). The link is the edition's own page."""
+    week = r["week_start"]
+    week_str = week.isoformat() if hasattr(week, "isoformat") else str(week)
+    place = r.get("display_name") or r.get("jurisdiction_name") or ""
+    lines = r.get("matching_lines")
+    subtitle = " • ".join(
+        p for p in (f"{lines:,} matching {'line' if lines == 1 else 'lines'}" if lines else None, place) if p
+    )
+    return SearchResult(
+        result_type="newsletter",
+        title=f"Our Town Weekly · {place.split(',')[0]} · week of {f'{week:%b} {week.day}, {week.year}' if hasattr(week, 'day') else week_str}",
+        subtitle=subtitle,
+        description=r.get("snippet") or "",
+        url=f"/this-week/{quote(r['jurisdiction_id'], safe='')}/{week_str}",
+        score=1.0,
+        metadata={
+            "jurisdiction_id": r["jurisdiction_id"],
+            "week_start": week_str,
+            "date": week_str,
+            "state_code": r.get("state_code"),
+            "jurisdiction": place or None,
+            "matching_lines": lines,
+        },
+    )
+
+
+async def search_newsletters_pg(
+    query: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    limit: int = 10,
+    offset: int = 0,
+    dates: DateRange | None = None,
+) -> list[SearchResult]:
+    """Past Our Town Weekly editions as search results (``result_type='newsletter'``, #4415)."""
+    try:
+        # Enough rows for the page asked for, so every page the count promises has its editions.
+        rows = await newsletter_matches(query, state, city, dates, cap=max(offset, 0) + max(limit, 0))
+    except Exception as e:  # noqa: BLE001 - one search leg failing must not fail the whole search
+        logger.error(f"PostgreSQL newsletter search error: {e}")
+        return []
+    results = [newsletter_result(r) for r in rows[max(offset, 0): max(offset, 0) + limit]]
+    logger.info(f"PostgreSQL newsletter search: {len(results)} results")
+    return results

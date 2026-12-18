@@ -10,9 +10,9 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 
 | Mark | Meaning | Items |
 |---|---|---|
-| ✅ | On the site: built, in the current code | 253 |
+| ✅ | On the site: built, in the current code | 254 |
 | 🟡 | Partly there: some of it is built | 31 |
-| ⬜ | New: not built | 23 |
+| ⬜ | New: not built | 22 |
 
 *(added)* marks 109 items that were missing from the original proposal. "On the site" was read from the code; each page was
 not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
@@ -302,7 +302,7 @@ Search and browse the records.
   - 🟡 Local news articles: "News" is already a result type
   - ⬜ Community events
   - ⬜ Public notices
-  - ⬜ Archived newsletters: the editions exist but aren't searchable
+  - ✅ Archived newsletters: past Our Town Weekly editions, found by their words (#4415)
 - ✅ **Record pages**
   - ✅ Meeting `/meetings/…`
   - ✅ Recording not yet analyzed `/meetings/video/…` *(added)*
@@ -326,7 +326,7 @@ Search and browse the records.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Result types** | Any mix of 14 types, with Select all and Clear | ✅ |
+| **Result types** | Any mix of 15 types, with Select all and Clear | ✅ |
 | **State** | All 50 states and DC | ✅ |
 | **City and board or council** | Boards listed once a place is chosen | ✅ |
 | **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ |
