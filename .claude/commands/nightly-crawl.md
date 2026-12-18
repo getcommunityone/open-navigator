@@ -199,6 +199,22 @@ The first dry run says how many rows the catalog moved; the second command repai
 If it doesn't, report the count and stop before step 4. Run only this named operation, never a model build here.
 Report the number of rows repaired.
 
+## 3e. Government catalog month counts (#4332)
+
+After the catalog and attribution repair, check that no government channel lost videos in a past calendar month
+(Tuscaloosa Jul–Oct 2026 emptied twice while newer months stayed; the 45-day freshness test only watches the newest
+video):
+
+```bash
+.venv/bin/python -m scrapers.youtube.check_channel_catalog_months --fail
+```
+
+It compares `bronze.bronze_event_youtube` month counts to `data/cache/youtube_catalog_month_counts.json` and names
+each channel and month that went down. Exit 1: report every drop, open or update a `bug` issue, and still go on with
+the rebuild — a drop is a data loss to investigate, not a reason to skip publishing what remains. The first night
+only writes the baseline snapshot (no drops). Also run the dbt hole test when step 4's freshness tests run:
+`assert_government_channel_catalog_month_holes` (warn) lists mid-catalog zero months.
+
 ## 3c. For/against readings of new meetings (v4, #1987)
 
 ```bash
