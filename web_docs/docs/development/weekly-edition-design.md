@@ -295,7 +295,10 @@ government's name.
 ### Place paper (launch, #3555, 2026-12-14)
 
 Replaced on 2026-12-16 (#4204): the town's front page, `/jurisdiction/:jurisdictionId`, now leads with the same edition as
-top stories and Coming up, and no page shows `PlacePaper.tsx`. See [Your town pages](./your-town-pages.md). The box as it was:
+top stories and Coming up, and no page shows `PlacePaper.tsx`. See [Your town pages](./your-town-pages.md). Coming up on
+that front page and on home's Your town block reads `GET /api/places/{id}/upcoming-meetings`. While that load is still
+running, the page shows a skeleton for the meetings coming up and does not say the town has no meetings. If the load
+fails, it shows that the meetings coming up could not be loaded, with Try again (#4620). The box as it was:
 
 The owner asked for "a super simple place summary in local newspaper format on launch", under each place. The place
 page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens with a small box,
