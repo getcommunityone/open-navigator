@@ -1027,7 +1027,7 @@ async def count_events(
 
             q_like_idx = q_fts_idx = None
             if has_query:
-                params.append(f"%{q}%")
+                params.append(search_postgres.like_pattern(q))
                 q_like_idx = len(params)
                 params.append(q)
                 q_fts_idx = len(params)
@@ -1076,7 +1076,7 @@ async def count_events(
                     f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
                     f"OR EXISTS (SELECT 1 FROM event_decision d "
                     f"WHERE d.c1_event_id = em.c1_event_id "
-                    f"AND d.search_tsv @@ plainto_tsquery('english', ${q_fts_idx})))"
+                    f"AND d.search_tsv @@ {search_postgres.text_tsquery(q, q_fts_idx)}))"
                 )
             if state_idx:
                 em_where.append(f"em.state_code = ${state_idx}")
@@ -1147,7 +1147,7 @@ async def count_events(
             # #1007: meetings found only through a verbatim meeting passage (data_center_meeting_mention),
             # the same third leg search_events_pg returns, so the tab total matches the list.
             if has_query:
-                _match = f"plainto_tsquery('english', ${q_fts_idx})"
+                _match = search_postgres.text_tsquery(q, q_fts_idx)
             elif topic_idx:
                 _match = f"to_tsquery('english', ${topic_idx})"
             else:
@@ -1178,7 +1178,7 @@ async def count_events(
                 SELECT
                     (SELECT count(*) FROM event_meeting em WHERE {em_where_sql})
                   + (SELECT count(DISTINCT {ed_key})
-                       FROM {search_postgres.transcript_rows_sql(q_like_idx, q_fts_idx)} WHERE {ed_where_k})
+                       FROM {search_postgres.transcript_rows_sql(q_like_idx, q_fts_idx, search_postgres.is_phrase_query(q))} WHERE {ed_where_k})
                   {dm_count_sql}
             """
 
@@ -1492,7 +1492,7 @@ async def count_documents(
 
             if has_query:
                 where_clauses.append(
-                    f"to_tsvector('english', content) @@ plainto_tsquery('english', ${idx})"
+                    f"to_tsvector('english', content) @@ {search_postgres.text_tsquery(q, idx)}"
                 )
                 params.append(q)
                 idx += 1
@@ -1582,7 +1582,7 @@ async def count_meeting_documents(
                 where_clauses.append(
                     "to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
                     "|| ' ' || coalesce(body_name, '')) "
-                    f"@@ plainto_tsquery('english', ${idx})"
+                    f"@@ {search_postgres.text_tsquery(q, idx)}"
                 )
                 params.append(q)
                 idx += 1
