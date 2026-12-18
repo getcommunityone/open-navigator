@@ -118,7 +118,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
         >
           <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
         </Link>
-        <Link to={SUBSCRIPTIONS_PATH} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900 hover:underline">
+        <Link to={SUBSCRIPTIONS_PATH} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-gray-900 hover:underline">
           <BellIcon className="h-4 w-4" aria-hidden="true" /> Get alerts
         </Link>
         <div className="flex flex-wrap items-start gap-3 sm:ml-auto">

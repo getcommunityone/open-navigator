@@ -67,7 +67,7 @@ describe('pill colour and the 0-meeting state (#1137)', () => {
     expect(fill).toBeTruthy()
     // Alabama, with the same count, has boxes in that same colour.
     expect(html).toMatch(new RegExp(`data-state="AL"[^>]*fill="${fill}"`))
-    expect(prPill).toContain('aria-label="Puerto Rico: 30 meetings"')
+    expect(prPill).toContain('aria-label="PR, Puerto Rico: 30 meetings"')
   })
 
   it('shows a place with no meetings muted, "0 meetings", not clickable and with no colour', () => {
