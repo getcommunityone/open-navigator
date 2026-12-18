@@ -1113,25 +1113,17 @@ def vendor_host_label(url_or_host: str) -> str:
 def vendor_host_state_code(url_or_host: str) -> Optional[str]:
     """Two-letter state encoded in a vendor host, if the host carries one.
 
-    Hyphen form is unambiguous (``madison-al``, ``wallercounty-tx``). Trailing letters on a
-    concatenated slug (``abilenetx``) count only when the slug was built as ``name + state``
-    (the label without the trailing code is still a place-length token). A bare place name that
-    happens to end in state letters (``franklin`` / ``IN``) is not treated as encoding a state.
+    Only the hyphen form is used (``madison-al``, ``wallercounty-tx``). Concatenated slugs
+    (``abilenetx``) still satisfy the positive state check via ``host.endswith(state)`` in
+    :func:`vendor_page_matches`, but are not treated as an encoded state for rejection: a bare
+    place name like ``franklin`` must not be read as Indiana.
     """
     label = vendor_host_label(url_or_host)
-    if not label:
+    if not label or "-" not in label:
         return None
-    if "-" in label:
-        tail = label.rsplit("-", 1)[-1]
-        if len(tail) == 2 and tail.upper() in STATE_NAMES:
-            return tail.upper()
-        return None
-    # Concatenated vendor slugs: abilenetx, fultoncountyga, cityofmadisonwi.
-    if len(label) >= 6:
-        tail = label[-2:].upper()
-        head = label[:-2]
-        if tail in STATE_NAMES and len(head) >= 4 and not head.endswith(tail.lower()):
-            return tail
+    tail = label.rsplit("-", 1)[-1]
+    if len(tail) == 2 and tail.upper() in STATE_NAMES:
+        return tail.upper()
     return None
 
 
