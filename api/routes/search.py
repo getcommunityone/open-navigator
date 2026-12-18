@@ -989,7 +989,7 @@ async def count_events(
 
     1. ANALYZED — public.event_meeting: the same state_code filter, the same
        exact-name city scope (jurisdiction_name OR city), and the same
-       body/jurisdiction/summary/city ILIKE (+ child-decision FTS) for a query.
+       body/jurisdiction/summary/city whole-word match (word_pattern, + child-decision FTS) for a query.
     2. UNANALYZED — DISTINCT video_id from public.event_documents where
        event_id IS NULL, same state/city scope, query = a match in the
        title or the text (search_postgres.transcript_rows_sql), EXCLUDING video_ids
@@ -1025,12 +1025,14 @@ async def count_events(
             # $n, so each value is registered once and its index reused.
             params: List[Any] = []
 
-            q_like_idx = q_fts_idx = None
+            q_like_idx = q_fts_idx = q_word_idx = None
             if has_query:
                 params.append(search_postgres.like_pattern(q))
                 q_like_idx = len(params)
                 params.append(q)
                 q_fts_idx = len(params)
+                params.append(search_postgres.word_pattern(q))
+                q_word_idx = len(params)
 
             state_idx = None
             if norm_state:
@@ -1072,8 +1074,8 @@ async def count_events(
                 # matches OR when a child decision (linked by c1_event_id) matches
                 # the same English-FTS used by count_decisions.
                 em_where.append(
-                    f"(em.body_name ILIKE ${q_like_idx} OR em.jurisdiction_name ILIKE ${q_like_idx} "
-                    f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
+                    f"(em.body_name ~* ${q_word_idx} OR em.jurisdiction_name ~* ${q_word_idx} "
+                    f"OR em.meeting_summary ~* ${q_word_idx} OR em.city ~* ${q_word_idx} "
                     f"OR EXISTS (SELECT 1 FROM event_decision d "
                     f"WHERE d.c1_event_id = em.c1_event_id "
                     f"AND d.search_tsv @@ {search_postgres.text_tsquery(q, q_fts_idx)}))"

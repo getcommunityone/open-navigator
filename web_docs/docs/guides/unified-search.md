@@ -94,6 +94,8 @@ GET /api/search?q=dental&types=meetings,organizations&state=AL
 
 **Changed 18 Dec 2026 (#4634):** Meetings have three sorts: Relevance (the default), Newest first and Oldest first. Under Relevance a meeting whose title holds the searched words together, as whole words, comes first; then one whose AI summary does; then one whose place name or a decision taken at it matches; then every other match (a transcript, or a word found only inside a longer word, such as "oral health" inside "behavioral health"). Ties go to meetings we have read, then to the newest. The list of matches and its count are the same under all three sorts: each word must appear, and quotes ("oral health") ask for the words together. The transcript pool (the newest matching transcripts the search reads) now follows the sort, so Oldest first reaches the oldest transcripts, and under Relevance transcripts with the words in their title join the pool first.
 
+**Changed 18 Dec 2026 (#4638):** The AI-read meeting leg (`search_events_pg` and `count_events`) now matches whole words (`word_pattern` with Postgres `~*` and `\m`/`\M`) on body name, place name, AI summary and city instead of substring `ILIKE '%q%'`, so a search like "oral health" no longer matches or counts "Behavioral Health Committee" meetings unless a decision or transcript matches.
+
 ### Organization sub-types (`org_type`)
 
 Organization search reads the golden org master `mdm_organization`, left-joined to the
