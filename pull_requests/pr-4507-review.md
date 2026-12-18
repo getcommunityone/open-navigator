@@ -4,49 +4,34 @@ branch: docs/4505-openpublica-sponsor
 title: "docs(readme): list OpenPublica as a sponsor for free API access (#4505)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 97f8a55444812fa4601d2b712bdd5a4b67f942df
 verdict: approve
 ---
 
-# PR Review: docs(readme): list OpenPublica as a sponsor for free API access (#4505)
+# PR Review: list OpenPublica as a sponsor (#4505)
 
 ## Summary
 
-Automated review (#648) for PR #4507 on `docs/4505-openpublica-sponsor`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+One README line: OpenPublica joins the Sponsors list of organizations that already give us software or access, for
+free access to its public meeting API (owner, 2026-12-17).
 
-## Scope of Change
+## Rules
 
-- `README.md`
-
-## CI Status
-
-See the PR checks on `97f8a5544481`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- AGENTS.md (#4308) lets the README's Sponsors section list support; this is support given, in the same plain form as
+  the other lines. No private records, balances or keys.
+- No neutrality, privacy or data impact. OpenPublica is already credited on the citations page.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+None.
