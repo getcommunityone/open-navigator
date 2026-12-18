@@ -73,8 +73,8 @@ A found portal goes to `bronze.bronze_jurisdiction_meeting_source` with `found_o
 Every place settled in a run that writes goes to `data/cache/vendor_sweep/<vendor>/checked.jsonl`, and a re-run skips
 it (`--recheck` to try again). Each run writes a report beside it with every found and ambiguous portal.
 
-The meeting-source survey still keeps only `municode_sweep` rows when it surveys a place again; widening that to every
-`*_sweep` row is a one-line change in `survey_meeting_sources.py` that is still to be made (#4448).
+The meeting-source survey keeps every `*_sweep` row when it surveys a place again (`municode_sweep`,
+`civicclerk_sweep`, `escribe_sweep`), because it can't confirm those portals from their pages (#4448, 2026-12-18).
 
 ## Size (AGENTS.md, Big jobs)
 
