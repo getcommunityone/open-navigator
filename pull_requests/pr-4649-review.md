@@ -5,7 +5,7 @@ title: "perf(home): gate drilled per-state quotes and offload redaction (#3479)"
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 9eb5fb827da7eec8b432924cab3d23f0e88e9bf6
+head_sha: ac81a5d4c9618feba8919514dcab5e91a5b15da6
 verdict: approve
 ---
 
@@ -20,6 +20,7 @@ Automated review (#648) for PR #4649 on `perf/3479-home-topic-load`. Heuristic r
 
 - `api/privacy_redaction.py`
 - `api/routes/topic_outcomes.py`
+- `pull_requests/pr-4649-review.md`
 - `tests/test_privacy_redaction_event_loop_3479.py`
 - `web_app/src/components/home/HomeCandidateTopicCard.tsx`
 - `web_app/src/components/home/HomeTopicStoryCard.tsx`
@@ -29,7 +30,7 @@ Automated review (#648) for PR #4649 on `perf/3479-home-topic-load`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `9eb5fb827da7`.
+See the PR checks on `ac81a5d4c961`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
