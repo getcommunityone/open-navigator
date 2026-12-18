@@ -61,9 +61,15 @@ def test_stg_question_instance_deduplicates_with_curated_winning(seeded_db: str)
                 );
                 CREATE TEMP TABLE tmp_event_decision (
                     event_decision_id text,
+                    analysis_id integer,
                     headline text,
                     decision_statement text,
                     extracted_at timestamptz
+                );
+                CREATE TEMP TABLE tmp_event_meeting (
+                    event_meeting_id integer,
+                    meeting_date text,
+                    event_date text
                 );
 
                 -- Same (local_decision, dec-1, q-dc) in BOTH bronze and curated with different outcomes/scores:
@@ -74,18 +80,30 @@ def test_stg_question_instance_deduplicates_with_curated_winning(seeded_db: str)
 
                 INSERT INTO tmp_curated_question_instance VALUES
                     ('q-dc', 'dec-1', 'GA', 'Camden County', '', 'Moratorium adopted', '2026-05-29 04:48:35');
+
+                -- Meeting dates so #4191 join succeeds; curated seed date still wins via priority.
+                INSERT INTO tmp_event_meeting VALUES
+                    (1, '2026-05-20', NULL),
+                    (2, '2026-06-01', NULL);
+                INSERT INTO tmp_event_decision VALUES
+                    ('dec-1', 1, 'Moratorium', 'A moratorium was adopted.', '2026-05-29 04:00:00+00'),
+                    ('dec-2', 2, 'Approved', 'Approved the request.', '2026-06-05 05:00:00+00');
                 """
             )
             cur.execute(sql)
-            rows = {r[3]: r for r in cur.fetchall()}
+            cols = [d[0] for d in cur.description]
+            rows = {r[cols.index("source_id")]: r for r in cur.fetchall()}
 
         assert len(rows) == 2
         # Curated row won for dec-1: assign_score=1.0 and outcome_normalized='moratorium'.
-        assert rows["dec-1"][7] == "Moratorium adopted"
-        assert rows["dec-1"][10] == 1.0
-        assert rows["dec-1"][11] == "moratorium"
-        # Non-colliding bronze row dec-2 kept intact.
-        assert rows["dec-2"][7] == "Approved"
-        assert rows["dec-2"][11] == "approved"
+        assert rows["dec-1"][cols.index("outcome_raw")] == "Moratorium adopted"
+        assert rows["dec-1"][cols.index("assign_score")] == 1.0
+        assert rows["dec-1"][cols.index("outcome_normalized")] == "moratorium"
+        # #4191: occurred_at is the meeting date, not bronze extraction / curated seed clock.
+        assert rows["dec-1"][cols.index("occurred_at")].date().isoformat() == "2026-05-20"
+        # Non-colliding bronze row dec-2 kept intact (outcome) with meeting date.
+        assert rows["dec-2"][cols.index("outcome_raw")] == "Approved"
+        assert rows["dec-2"][cols.index("outcome_normalized")] == "approved"
+        assert rows["dec-2"][cols.index("occurred_at")].date().isoformat() == "2026-06-01"
     finally:
         conn.close()

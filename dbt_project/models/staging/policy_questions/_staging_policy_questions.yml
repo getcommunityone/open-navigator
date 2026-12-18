@@ -87,7 +87,10 @@ models:
       - name: outcome_raw
         description: "Outcome as the source gave it (decision outcome or bill status)."
       - name: occurred_at
-        description: "When the decision or bill action happened (extraction time for clustered decisions)."
+        description: >
+          When the decision was made or the bill was last acted on (#4191): meeting
+          date for local decisions when event_meeting has one; otherwise the
+          bronze/seed timestamp (bills keep latest action date).
       - name: session
         description: "Legislative session for a bill; null for local decisions."
       - name: assign_score

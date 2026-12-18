@@ -133,7 +133,7 @@ schema:
     name: occurred_at
     logicalType: timestamp
     physicalType: timestamp with time zone
-    description: 'Timestamp carried from the source: when the decision was extracted (not the meeting date), a bill''s latest action date, or the curated seed''s date.'
+    description: 'When the decision was made or the bill was last acted on (#4191): the local decision''s meeting date (event_meeting.meeting_date, else event_date) when known; otherwise the bronze/seed timestamp. For state bills, the latest action date. For curated rows without a meeting join, the seed''s date. Not the LLM extraction time.'
   - id: session
     name: session
     logicalType: string
