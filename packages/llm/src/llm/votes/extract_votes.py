@@ -127,7 +127,12 @@ _RESULT_TALLY = re.compile(
     re.IGNORECASE,
 )
 _TALLY_WORDS = re.compile(
-    rf"\b{_N}\s+(?:ayes?|yeas?|yes|in favor|for)\b[\s,]*(?:and\s+)?{_N}\s+(?:nays?|noes?|nos?|opposed|against)\b",
+    rf"\b{_N}\s+(?:ayes?|yeas?|yays?|yes|in favor|for)\b[\s,]*(?:and\s+)?{_N}\s+(?:nays?|noes?|nos?|opposed|against)\b",
+    re.IGNORECASE,
+)
+# Athens AL clerk style (#3230): Whisper often hears "Four yeas, zero nays" as "For yay, zero nays".
+_TALLY_FOR_YAY = re.compile(
+    rf"\b(for|four)\s+yays?\b[\s,]*(?:and\s+)?{_N}\s+(?:nays?|noes?|nos?|opposed|against)\b",
     re.IGNORECASE,
 )
 _ABSTAIN = re.compile(
@@ -232,6 +237,9 @@ def _cues(text: str) -> list[_Cue]:
     """Every vote cue as (start, end, kind): call, close (any _VOTE_CLOSE hit) or result (a strict result phrase)."""
     out: list[_Cue] = [(m.start(), m.end(), "call") for m in _VOTE_CALL.finditer(text)]
     out += [(m.start(), m.end(), "close") for m in _VOTE_CLOSE.finditer(text)]
+    # Spoken tallies close the roll-call window so names after "roll call" stay in the vote (#3230).
+    out += [(m.start(), m.end(), "close") for m in _TALLY_WORDS.finditer(text)]
+    out += [(m.start(), m.end(), "close") for m in _TALLY_FOR_YAY.finditer(text)]
     out += [(m.start(), m.end(), "result") for m in _CARRIED.finditer(text)]
     out += [(m.start(), m.end(), "result") for m in _FAILED.finditer(text)]
     return sorted(out)
@@ -296,7 +304,15 @@ def _tally(
     spoken = _RESULT_TALLY.search(seg)  # a tally said next to the result wins over any counted answers
     if spoken:
         ayes, nays = _num(spoken.group(1)), _num(spoken.group(2))
-    m = None if spoken else _TALLY_WORDS.search(seg) or _TALLY_TO.search(seg)
+    for_yay = None if spoken else _TALLY_FOR_YAY.search(seg)
+    if for_yay:
+        # "For yay" / "four yay" is Whisper of "four yeas" (#3230). Prefer the roll-call Yes count when present.
+        nays = _num(for_yay.group(2))
+        roll = _ROLL.search(seg)
+        body = seg[roll.end() : for_yay.start()] if roll else ""
+        ay = len(_AYE.findall(body))
+        ayes = ay if 3 <= ay <= 15 else 4
+    m = None if spoken or for_yay else _TALLY_WORDS.search(seg) or _TALLY_TO.search(seg)
     # With no result said, a bare "8 to 8" is too easily a caption fragment: it needs "vote" just before it.
     if m and (
         result != "not_stated"
@@ -306,7 +322,7 @@ def _tally(
     a = _ABSTAIN.search(seg)
     if a:
         abst = _num(a.group(1) or a.group(2))
-    if not spoken and (ayes is None or nays is None):
+    if not spoken and not for_yay and (ayes is None or nays is None):
         ayes = nays = None
         roll = _ROLL.search(seg)
         if roll:
