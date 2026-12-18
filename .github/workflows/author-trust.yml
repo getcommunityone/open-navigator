@@ -1,0 +1,32 @@
+# Trusted author gate (#4510). Only the owner, org members, collaborators and bots get a pull request merged; an
+# outside author's PR fails until the owner adds the `external-approved` label (AGENTS.md, "Branches and pull requests").
+# pull_request_target runs this file and the script from the BASE branch, and nothing here checks out the PR's code,
+# so a fork can't edit the gate to pass. The token is read-only.
+name: Trusted author
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  trusted-author:
+    name: Trusted author
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the base branch (never the PR's code)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts/author_trust.py
+          sparse-checkout-cone-mode: false
+      - name: Check who opened the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRUSTED_APPROVERS: jcbowyer
+        run: python .github/scripts/author_trust.py
