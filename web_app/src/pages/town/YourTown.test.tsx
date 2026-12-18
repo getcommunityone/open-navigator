@@ -11,7 +11,7 @@ import appSource from '../../App.tsx?raw'
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: vi.fn() }) }))
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
 
-import YourTown from './YourTown'
+import YourTown, { yourTownDestination } from './YourTown'
 
 function draw(at: string, seed?: [unknown[], unknown], el: JSX.Element = <YourTown />) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
@@ -68,5 +68,22 @@ describe('YourTown asks for a town (#4565)', () => {
     for (const src of [flyoutsSource, exploreSource]) {
       expect(src).not.toMatch(/Budget Watch|Budget Analysis|rhetoric|only talked about|line items shift/i)
     }
+  })
+})
+
+describe('yourTownDestination (#4619)', () => {
+  it('redirects ?tab=weekly to the town latest weekly edition', () => {
+    expect(yourTownDestination('atlanta_1304000', undefined, 'weekly')).toBe('/this-week/atlanta_1304000')
+    expect(yourTownDestination('place/with space', undefined, 'weekly')).toBe('/this-week/place%2Fwith%20space')
+  })
+
+  it('keeps an explicit section prop ahead of ?tab=weekly', () => {
+    expect(yourTownDestination('atlanta_1304000', 'government', 'weekly')).toBe('/jurisdiction/atlanta_1304000/government')
+  })
+
+  it('opens known tabs and falls back to the front page for unknown tabs', () => {
+    expect(yourTownDestination('atlanta_1304000', undefined, 'schools')).toBe('/jurisdiction/atlanta_1304000/schools')
+    expect(yourTownDestination('atlanta_1304000', undefined, 'old-tab')).toBe('/jurisdiction/atlanta_1304000')
+    expect(yourTownDestination('atlanta_1304000', undefined, null)).toBe('/jurisdiction/atlanta_1304000')
   })
 })

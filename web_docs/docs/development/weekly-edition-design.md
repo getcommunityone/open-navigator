@@ -289,8 +289,11 @@ recent earlier week with a meeting.
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
 `/this-week/<jurisdiction_id>`. The edition is the Our Town Weekly tab of the place's pages ([Your town pages](./your-town-pages.md)); the picker
-link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
-government's name.
+link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. Picking another town in the header on
+`/this-week/<jurisdiction_id>`, `/this-week/<jurisdiction_id>/<week_start>` or `/this-week/<jurisdiction_id>/archive`
+routes through `/your-town?state=&city=&tab=weekly` (`townPickPath` in `web_app/src/utils/townPaths.ts`, #4619), which
+redirects to the picked town's latest edition (`/this-week/<new_id>`) so the edition and the header both move to the new
+town. A county roll-up groups its lines under each government's name.
 
 ### Place paper (launch, #3555, 2026-12-14)
 
