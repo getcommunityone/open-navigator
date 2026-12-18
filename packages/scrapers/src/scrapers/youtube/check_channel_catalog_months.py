@@ -95,7 +95,12 @@ def load_snapshot(path: Path) -> dict[str, dict[str, int]]:
 
 
 def save_snapshot(path: Path, counts: Sequence[MonthCount], *, previous: dict[str, dict[str, int]]) -> None:
-    """Write the new snapshot. Keeps months we no longer see only when their last count was 0."""
+    """Write the new snapshot.
+
+    Merges current counts onto the previous map so a vanished month (absent from
+    the GROUP BY result) keeps its last non-zero count and the next night still
+    alerts until the catalog is refilled or an operator edits the JSON.
+    """
     merged: dict[str, dict[str, int]] = {cid: dict(months) for cid, months in previous.items()}
     for row in counts:
         merged.setdefault(row.channel_id, {})[row.calendar_month] = row.video_count
