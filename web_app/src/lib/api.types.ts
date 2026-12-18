@@ -13027,6 +13027,13 @@ export interface components {
              */
             clusters: components["schemas"]["HealthCluster"][];
             /**
+             * Kinds
+             * @default [
+             *       "health_center"
+             *     ]
+             */
+            kinds: string[];
+            /**
              * Points
              * @default []
              */
@@ -13036,6 +13043,11 @@ export interface components {
              * @default https://data.hrsa.gov/data/download
              */
             source_url: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["KindSource"][];
             /** State Code */
             state_code?: string | null;
             /**
@@ -13055,6 +13067,11 @@ export interface components {
             address?: string | null;
             /** City */
             city?: string | null;
+            /**
+             * Kind
+             * @default health_center
+             */
+            kind: string;
             /** Lat */
             lat: number;
             /** Lon */
@@ -13065,6 +13082,8 @@ export interface components {
             phone?: string | null;
             /** Resource Id */
             resource_id: string;
+            /** Source */
+            source?: string | null;
             /** State Code */
             state_code?: string | null;
             /** Website Url */
@@ -13076,6 +13095,11 @@ export interface components {
         HealthCluster: {
             /** Count */
             count: number;
+            /**
+             * Kind
+             * @default health_center
+             */
+            kind: string;
             /** Lat */
             lat: number;
             /** Lon */
@@ -13666,6 +13690,15 @@ export interface components {
             status: string;
             /** Videos */
             videos?: components["schemas"]["VideoResultModel"][];
+        };
+        /** KindSource */
+        KindSource: {
+            /** Attribution */
+            attribution: string;
+            /** Kind */
+            kind: string;
+            /** Source Url */
+            source_url: string;
         };
         /** LaunchDeploymentRequest */
         LaunchDeploymentRequest: {
@@ -29611,6 +29644,8 @@ export interface operations {
                 zoom: number;
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
+                /** @description Comma list of care location kinds: health_center, hospital. Default health_center. */
+                kinds?: string | null;
             };
             header?: never;
             path?: never;
