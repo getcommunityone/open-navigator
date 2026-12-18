@@ -60,10 +60,29 @@ Counts are from the local warehouse on 2026-12-18; every placed row has coordina
 - **Before `care_location` is published** (a server that hasn't run `publish_public_serving` since #3128), health
   centers are read from `homeless_resource` as before and `kinds` says `health_center` only. A hospitals-only request
   then answers `available: false`.
-- `GET /api/health/center-states` still fits a state's map to its health centers.
+- `GET /api/health/center-states` gives each state's `centers` and `hospitals` with their bounds, and the totals
+  `total` (health centers) and `hospitals_total`. Before `care_location` is published, `hospitals` is 0.
+
+## The map (2026-12-18)
+
+The Access to health care story's locations layer is named **Care locations** (the URL stays `?layer=health`).
+
+- **Two kinds, each its own mark.** Health centers are round and grey (`HEALTH_COLOR`, the locations ink); hospitals are
+  square and dark magenta (`HOSPITAL_COLOR`, 6.3:1 on white). Both constants live in
+  `web_app/src/components/stance/healthColor.ts`, and the legend reads them through `POINT_LAYERS.health`
+  (`pointLayers.ts`). The key names a kind only when the map draws one.
+- **Counts.** A state's circle on the national map counts both kinds, and the line over the map says, for example,
+  "217 health centers and 131 hospitals in Alabama." A kind with none is left out of the words. The ⓘ says what is and
+  isn't counted (other clinics, urgent care and treatment centers aren't).
+- **Street map** (`HealthClusterMap.tsx`). Both kinds, merged each on its own, so a number never mixes kinds. A pin's
+  popup gives the name, the kind, the address, phone and website as the source has them.
+- **Hospital ER times (#3136).** A hospital that CMS reports an OP-18b figure for shows, in this order: "In an
+  emergency, call 911. Don't choose an ER by wait time.", then "Typical ER visit: N minutes (median, Jan–Dec 2025)" with
+  an ⓘ saying it is the median time patients spent in the emergency department before going home, over a past period,
+  not a live wait, and a link to CMS Care Compare. A hospital without a figure (or with a missing period) says nothing
+  about the ER, never 0. The figures come from the API once #4547 is served; until then no hospital shows one.
+- **Credits** under the map: HRSA for health centers and HIFLD for hospitals, each with its link.
 
 ## Still to do
 
-- The UI: rename the layer Care locations, give each kind a colour from one palette constant the legend reads, and add a
-  popup with the name, kind, address, phone, website and source credit. `?layer=health` keeps working.
 - The SAMHSA kind, after #2588.
