@@ -7,9 +7,9 @@ export const PLAIN_NAMES = {
   spending: 'Government spending',
   /** Was Show me my money. */
   taxes: 'Where your taxes go',
-  /** Was Raised Eyebrows, then "Meetings worth a closer look" (lens `flags`). Since #4440 it holds only meetings whose minutes
-   *  and recording differ; it never says anyone did wrong. */
-  closerLook: 'Minutes that differ from the video',
+  /** Was Raised Eyebrows, then "Meetings worth a closer look", then "Minutes that differ from the video" (lens `flags`).
+   *  It compares the official minutes with our AI summary of the recording (#4440, #4567); it never says anyone did wrong. */
+  closerLook: 'Minutes compared with our video summary',
   /** Was Contested (lens `contested`). */
   disputed: 'Disputed decisions',
   /** Was What's New. It lists meetings, some with no decision yet, so it isn't called decisions. */

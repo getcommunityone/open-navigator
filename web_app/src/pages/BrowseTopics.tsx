@@ -12,6 +12,8 @@ import { fetchTopics, type TopicSummary } from '../api/topics'
 import { topicPicture } from '../utils/storyPictures'
 import { topicCountTitle, topicMeetingCountLabel } from '../utils/topicCounts'
 import DecisionCardList from '../components/DecisionCardList'
+import { decisionListTitle } from '../utils/decisionSort'
+import type { DecisionSort } from '../api/decisions'
 import { PictureNote } from '../components/StoryPicture'
 import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import TopicMeetingList from '../components/TopicMeetingList'
@@ -128,9 +130,8 @@ export default function BrowseTopics() {
   const topicCountHint = (): string => topicCountTitle(stateCode, scopedCity)
 
   // Full catalog filtered by the flyout keyword search.
-  const listTitle = selectedTopic
-    ? `Decisions on ${selectedTopic.name}${placeLabel ? ` in ${placeLabel}` : ''}`
-    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+  // The heading follows the list's sort: Most disputed lists only disputed decisions (#4567).
+  const listTitle = (sort: DecisionSort) => decisionListTitle(sort, selectedTopic?.name ?? null, placeLabel ?? '')
 
   return (
     <div className="min-h-screen page-bg py-8">

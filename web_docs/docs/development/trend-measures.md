@@ -27,6 +27,10 @@ A plain statement of size is not a trend, and may use the count: "Homelessness c
 lists and rankings of the most-discussed topics. A count must never be compared across periods or places, and must
 never be read as a rise.
 
+**One count per topic (#4567).** Topic meeting counts on `/api/topics` (Browse Topics, `/stories`), caption-facts and
+the maps are the dated meetings with a state in `topic_meeting_year`, so a topic shows the same number on every page. A
+theme with no `topic_meeting_year` rows falls back to the browse marts; a city count stays on the place mart.
+
 ## Minimums
 
 A share is only shown when both sides rest on enough meetings. Otherwise a single meeting could swing it:

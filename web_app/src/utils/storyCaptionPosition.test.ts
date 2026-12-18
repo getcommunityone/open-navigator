@@ -50,9 +50,18 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const c = pickCaption('guns', facts({ against: 10, for: 41, split: 12, silent: 0 }, oh, { meetings: 100 }), oh)
     expect(c.kind).toBe('position')
     expect(c.ai).toBe(true)
-    expect(captionText(c, 'gun control')).toBe("In most meetings we've read in Ohio, residents who spoke favored gun control.")
+    expect(captionText(c, 'firearms')).toBe("In most meetings we've read in Ohio, residents who spoke on firearms favored gun limits.")
     expect(c.basis).toMatch(/^Most meetings favored gun limits: 41 of 63 where the public spoke\. /)
-    expect(captionText(c, 'gun control')).not.toMatch(/proposal/)
+    expect(captionText(c, 'firearms')).not.toMatch(/proposal/)
+  })
+
+  it('both firearms titles name their side in the same words, never "favored firearms" (#4567)', () => {
+    const forC = pickCaption('guns', facts({ against: 1, for: 5, split: 1, silent: 40 }, oh, { meetings: 60 }), oh)
+    const againstC = pickCaption('guns', facts({ against: 5, for: 1, split: 1, silent: 40 }, oh, { meetings: 60 }), oh)
+    expect(captionText(againstC, 'firearms')).toBe("In most meetings we've read in Ohio, residents who spoke on firearms favored gun rights.")
+    for (const t of [captionText(forC, 'firearms'), captionText(againstC, 'firearms')]) {
+      expect(t).not.toMatch(/(favored|opposed) firearms/)
+    }
   })
 
   it('national majority for short-term rentals: wanted limits (topic_lean: against = restricting)', () => {
@@ -99,7 +108,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const c = pickCaption('guns', facts({ against: 0, for: 1, split: 0, silent: 19 }), nat)
     expect(c.kind).toBe('state_gap')
     expect(captionText(c, 'gun control')).toBe('America’s most talkative states on gun control are California and North Carolina.')
-    expect(c.basis).toMatch(/20 of 700 meetings have a reading so far; the public spoke on gun control in 1, too few for a conclusion\.$/)
+    expect(c.basis).toMatch(/20 of 700 meetings have a reading so far; the public spoke on firearms in 1, too few for a conclusion\.$/)
   })
 
   it('readings in labels outside the question are said, never counted as a side (#1204)', () => {
@@ -210,7 +219,7 @@ describe('pickCaption (p) lower tier: the place named from 5 meetings where the 
 
   it('a majority for, in the topic words', () => {
     const c = pickCaption('guns', facts({ against: 1, for: 5, split: 1, silent: 40 }, oh, { meetings: 60 }), oh)
-    expect(captionText(c, 'gun control')).toBe("In most meetings we've read in Ohio, residents who spoke favored gun control.")
+    expect(captionText(c, 'gun control')).toBe("In most meetings we've read in Ohio, residents who spoke on gun control favored gun limits.")
   })
 
   it('no majority from 5 meetings is split', () => {
@@ -351,7 +360,7 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
       facts({ against: 0, for: 1, split: 0, silent: 19 }, nat, { reading: 'v4', side: 'all' }),
       nat,
     )
-    expect(thinC.basis).toMatch(/the public or officials took a side on gun control in 1, too few for a conclusion\.$/)
+    expect(thinC.basis).toMatch(/the public or officials took a side on firearms in 1, too few for a conclusion\.$/)
 
     const alRed = { level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 40, public_against_meetings: 12, public_against_states: 1, public_for_meetings: 1, public_split_meetings: 1, public_silent_meetings: 26, disagreement_meetings: 0 }
     const widerC = pickCaption(

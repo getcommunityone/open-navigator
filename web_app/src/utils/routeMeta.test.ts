@@ -24,10 +24,10 @@ describe('routeMeta (#1430)', () => {
 
   it('names a topic story by its curated title, with its lede', () => {
     const m = routeMeta('/stories/guns')
-    expect(m.title).toBe('Gun control — Data story | CommunityOne')
+    expect(m.title).toBe('Firearms — Data story | CommunityOne')
     expect(m.description).toMatch(/^Firearm rules/)
     expect(m.canonical).toBe(`${BASE}/stories/guns`)
-    expect(m.breadcrumbs.map((b) => b.name)).toEqual(['CommunityOne', 'Data stories', 'Gun control'])
+    expect(m.breadcrumbs.map((b) => b.name)).toEqual(['CommunityOne', 'Data stories', 'Firearms'])
   })
 
   it('names the Data Center Story from the registry', () => {
@@ -36,7 +36,7 @@ describe('routeMeta (#1430)', () => {
 
   it('a state-scoped story (?state=) names the state, canonical to the path URL (#2216)', () => {
     const m = routeMeta('/stories/guns', '?state=al&screen=overview')
-    expect(m.title).toBe('Gun control in Alabama — Data story | CommunityOne')
+    expect(m.title).toBe('Firearms in Alabama — Data story | CommunityOne')
     expect(m.canonical).toBe(`${BASE}/stories/guns/alabama`)
     expect(m.description).toMatch(/^Alabama: /)
     expect(m.breadcrumbs[m.breadcrumbs.length - 1]).toEqual({ name: 'Alabama', url: `${BASE}/stories/guns/alabama` })
@@ -45,23 +45,23 @@ describe('routeMeta (#1430)', () => {
   it('the path URL has the same meta as ?state= (#2216)', () => {
     const path = routeMeta('/stories/guns/new-york')
     const query = routeMeta('/stories/guns', '?state=NY')
-    expect(path.title).toBe('Gun control in New York — Data story | CommunityOne')
+    expect(path.title).toBe('Firearms in New York — Data story | CommunityOne')
     expect(path).toEqual(query)
     expect(path.canonical).toBe(`${BASE}/stories/guns/new-york`)
     // A path segment that isn't a state names no state.
-    expect(routeMeta('/stories/guns/atlantis').title).toBe('Gun control — Data story | CommunityOne')
+    expect(routeMeta('/stories/guns/atlantis').title).toBe('Firearms — Data story | CommunityOne')
   })
 
   it('ignores a malformed or unknown state', () => {
     expect(routeMeta('/stories/guns', '?state=Alabama!').canonical).toBe(`${BASE}/stories/guns`)
     const zz = routeMeta('/stories/guns', '?state=ZZ')
-    expect(zz.title).toBe('Gun control — Data story | CommunityOne')
+    expect(zz.title).toBe('Firearms — Data story | CommunityOne')
     expect(zz.canonical).toBe(`${BASE}/stories/guns`)
   })
 
   it('a state with no meetings for the story is noindex with the story as canonical', () => {
     const m = routeMeta('/stories/guns', '?state=WY', { storyStates: ['AL'] })
-    expect(m.title).toBe('Gun control in Wyoming — Data story | CommunityOne')
+    expect(m.title).toBe('Firearms in Wyoming — Data story | CommunityOne')
     expect(m.robots).toBe('noindex, follow')
     expect(m.canonical).toBe(`${BASE}/stories/guns`)
     expect(routeMeta('/stories/guns', '?state=AL', { storyStates: ['AL'] }).robots).toBe('index, follow')
@@ -133,13 +133,13 @@ describe('routeMeta (#1430)', () => {
 
   it('a city-scoped story names the city in a real state, keeps the state canonical and is not indexed (#1939)', () => {
     const m = routeMeta('/stories/guns/alabama', '?city=Tuscaloosa&screen=overview')
-    expect(m.title).toBe('Gun control in Tuscaloosa, Alabama — Data story | CommunityOne')
+    expect(m.title).toBe('Firearms in Tuscaloosa, Alabama — Data story | CommunityOne')
     expect(m.description).toMatch(/^Tuscaloosa, Alabama: /)
     expect(m.canonical).toBe(`${BASE}/stories/guns/alabama`)
     expect(m.robots).toBe('noindex, follow')
     // No state, or a value that isn't shaped like a place name: the city is not named.
-    expect(routeMeta('/stories/guns', '?city=Tuscaloosa').title).toBe('Gun control — Data story | CommunityOne')
-    expect(routeMeta('/stories/guns/alabama', '?city=<b>x</b>').title).toBe('Gun control in Alabama — Data story | CommunityOne')
+    expect(routeMeta('/stories/guns', '?city=Tuscaloosa').title).toBe('Firearms — Data story | CommunityOne')
+    expect(routeMeta('/stories/guns/alabama', '?city=<b>x</b>').title).toBe('Firearms in Alabama — Data story | CommunityOne')
     expect(cityLabel("  Coeur  d'Alene ", 'ID')).toBe("Coeur d'Alene, Idaho")
     expect(cityLabel('Tuscaloosa', 'ZZ')).toBeNull()
   })

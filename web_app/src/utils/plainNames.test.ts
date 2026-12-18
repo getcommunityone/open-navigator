@@ -24,4 +24,8 @@ describe('plain names (#4257)', () => {
   it('never names a list of decisions as wrongdoing', () => {
     for (const name of Object.values(PLAIN_NAMES)) expect(name).not.toMatch(/corrupt|scandal|suspicious|misconduct|eyebrow/i)
   })
+
+  it('names the minutes lens for what it compares: the minutes and our AI summary (#4567)', () => {
+    expect(PLAIN_NAMES.closerLook).toBe('Minutes compared with our video summary')
+  })
 })
