@@ -11,7 +11,7 @@ older pages at ``?page=1``, ``?page=2`` and so on. Each row gives:
 - a video link, which points at the meeting's own page on the portal, not at a video file;
 - "View Details", the meeting's own page. Its address is the meeting's id: ``meeting_uid`` is
   ``<host>:<md5(detail url)[:16]>``, the same id the generic link reader gave these rows before, so a re-read
-  updates them instead of adding copies.
+  updates them instead of adding copies. A row with no page of its own (rare) is keyed by its first file instead.
 
 A meeting is logged from its agenda or minutes whether or not it has a video. Nothing is guessed: a field the row
 doesn't carry stays ``None``. The body is not on the page apart from the meeting name, so ``body_name`` stays empty
@@ -116,6 +116,12 @@ def _file_link(cell: Any, base: str) -> str | None:
     return None
 
 
+def table_rows(html: str) -> int:
+    """How many meeting rows the page's table lists, whether or not each has a link we keep."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    return sum(1 for row in soup.find_all("tr") if _cell(row, "title") is not None)
+
+
 def meetings_from_municode(
     html: str,
     portal_url: str,
@@ -190,6 +196,7 @@ async def read_meetings(
     for page in range(max_pages):
         html = (await http.get(page_url(portal_url, page))).text
         rows = meetings_from_municode(html, portal_url, jurisdiction_id=jurisdiction_id, state_code=state_code)
+        listed = table_rows(html)
         new = [m for m in rows if m.meeting_uid not in seen]
         if not new:
             break
@@ -198,7 +205,7 @@ async def read_meetings(
         dated = [m.meeting_date for m in new if m.meeting_date]
         if since and dated and max(dated) < since:
             break
-        if len(rows) < PAGE_SIZE:
+        if listed < PAGE_SIZE:  # a short page is the last; counted before rows without a link are dropped
             break
     else:
         logger.warning("municode {}: stopped at max_pages={} with more pages available", portal_url, max_pages)

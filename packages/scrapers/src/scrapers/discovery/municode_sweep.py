@@ -21,8 +21,9 @@ So this sweep guesses each government's portal address from its name and state a
 
 A found portal is written to ``bronze.bronze_jurisdiction_meeting_source`` as ``municode_meetings`` with
 ``found_on = 'municode_sweep'``, so ``python -m scrapers.platforms.run --known-sources --platform municode_meetings``
-reads its meetings. Every place checked goes to ``data/cache/municode_sweep/checked.jsonl``; a re-run skips those
-(``--recheck`` to try them again).
+reads its meetings. Every place settled in a run with ``--apply`` goes to ``data/cache/municode_sweep/checked.jsonl``
+and a re-run skips it (``--recheck`` to try again). A dry run, or a place that got no answer, is not recorded, and 10
+places in a row with no answer stop the sweep.
 
 Order is best first (AGENTS.md, Big jobs): counties and cities by population, largest first, then towns.
 On 2026-12-17 that was 35,445 places and 108,500 guesses, about 17 hours.
@@ -59,6 +60,9 @@ TABLE = "bronze.bronze_jurisdiction_meeting_source"
 FOUND_ON = "municode_sweep"
 DEFAULT_GAP_S = 0.4
 HANDSHAKE_TIMEOUT_S = 10.0
+# Places in a row with no answer (timeouts, refused or reset connections) before the sweep stops: the network is down
+# or the server is refusing us, and AGENTS.md says a refusal means stop.
+MAX_ERRORS_IN_A_ROW = 10
 # Vendors whose portal a government already has: a government on one of these does not use Municode Meetings too.
 OTHER_VENDORS = (
     "legistar", "granicus", "civicclerk", "iqm2", "primegov", "escribe", "civicweb", "novusagenda", "boarddocs",
@@ -119,6 +123,8 @@ def core_name(place: Place) -> str:
     """The place's own name: no "City of", no "County" (``Huerfano County`` -> ``Huerfano``)."""
     # "Indianapolis city (balance)": the Census name of a consolidated city-county.
     name = _PREFIX.sub("", re.sub(r"\s*\([^)]*\)", "", place.name or "").strip())
+    # The Census writes its descriptor in lower case ("Indianapolis city"); a real name is capitalised ("Calumet City").
+    name = re.sub(r"\s+(city|town|village|borough)$", "", name)
     if place.is_county:
         return _COUNTY_SUFFIX.sub("", name).strip()
     return name.strip()
@@ -142,7 +148,9 @@ def guesses(place: Place) -> list[Guess]:
         names.append((base, "exact"))
         plain = _alnum(_SUFFIX.sub("", core_name(place)))
         if plain and plain != base:
-            names.append((plain, "exact"))  # "Calumet City" -> calumet is still the place's own name
+            # "Calumet City" -> calumet-il. It can be another place's name too (a town called Calumet), so it is
+            # judged like a first word: the client code must fit and no rival may share it.
+            names.append((plain, "first_word"))
         # Both endings for every city and town: our city/town label doesn't follow each state's legal class
         # (Bladensburg, Maryland is a town, labelled a city, at bladensburgtown-md).
         typed = ["town", "city"] if place.jurisdiction_type == "town" else ["city", "town"]
@@ -232,13 +240,20 @@ def judge(
     return "found", code, f"address and page agree; {note}"
 
 
-async def handshake(host: str, timeout: float = HANDSHAKE_TIMEOUT_S) -> bool:
-    """Whether ``host`` presents a valid certificate on port 443. No HTTP request is sent."""
+async def handshake(host: str, timeout: float = HANDSHAKE_TIMEOUT_S) -> bool | None:
+    """Whether ``host`` presents a valid certificate on port 443. No HTTP request is sent.
+
+    ``False`` only when the server answers and turns the name down (a certificate error: no such portal).
+    ``None`` when we can't tell: a timeout, a refused or reset connection, a DNS failure. A run of those means the
+    network or the server is in trouble, and the place is not recorded as checked.
+    """
     ctx = ssl.create_default_context()
     try:
         _, writer = await asyncio.wait_for(asyncio.open_connection(host, 443, ssl=ctx, server_hostname=host), timeout)
-    except (TimeoutError, ssl.SSLError, ssl.CertificateError, OSError):
+    except (ssl.SSLError, ssl.CertificateError):
         return False
+    except (TimeoutError, OSError):
+        return None
     writer.close()
     try:
         await writer.wait_closed()
@@ -268,15 +283,17 @@ async def check_place(
     for g in guesses(place):
         await pacer.wait()
         out.tried.append(g.host)
-        if not await handshake(g.host):
+        answered = await handshake(g.host)
+        if answered is None:
+            return Outcome(place.jurisdiction_id, "error", g.host, tried=out.tried, detail="no answer to the handshake")
+        if not answered:
             continue
         try:
             html = (await http.get(municode.portal_root(g.host))).text
         except Blocked as exc:
             return Outcome(place.jurisdiction_id, "blocked", g.host, tried=out.tried, detail=str(exc)[:300])
         except PlatformFetchError as exc:
-            out.result, out.host, out.detail = "error", g.host, str(exc)[:300]
-            continue
+            return Outcome(place.jurisdiction_id, "error", g.host, tried=out.tried, detail=str(exc)[:300])
         result, code, why = judge(place, g, html, index)
         logger.info("{} ({}): {} {} ({})", place.name, place.state_code, g.host, result, why)
         if result in ("found", "ambiguous"):
@@ -305,9 +322,18 @@ def load_places(cur: Any, states: Sequence[str] = ()) -> tuple[list[Place], list
     return every, todo
 
 
-def write_found(conn: Any, place: Place, outcome: Outcome, has_video: bool) -> None:
+def write_found(conn: Any, place: Place, outcome: Outcome) -> None:
     """Record the portal for the place. Insert or update only: rows the survey wrote are left as they are."""
     url = municode.portal_root(outcome.host or "")
+    try:
+        _insert_found(conn, place, url)
+    except Exception:
+        conn.rollback()
+        raise
+    conn.commit()
+
+
+def _insert_found(conn: Any, place: Place, url: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
             f"INSERT INTO {TABLE} (jurisdiction_id, geoid, state_code, jurisdiction_type, platform, url, media, "
@@ -316,9 +342,8 @@ def write_found(conn: Any, place: Place, outcome: Outcome, has_video: bool) -> N
             "found_on = EXCLUDED.found_on, surveyed_at = EXCLUDED.surveyed_at",
             (place.jurisdiction_id, place.geoid, place.state_code,
              "county" if place.is_county else "municipality", municode.PLATFORM, url,
-             "both" if has_video else "documents", FOUND_ON),
+             "documents", FOUND_ON),
         )
-    conn.commit()
 
 
 def checked_ids(path: Path) -> set[str]:
@@ -352,18 +377,26 @@ async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
     started = time.monotonic()
     async with PoliteClient(min_interval_s=1.0) as http:
         with log_path.open("a") as log:
+            errors_in_a_row = 0
             for i, place in enumerate(todo, 1):
                 outcome = await check_place(place, http, pacer, index)
                 tally[outcome.result] += 1
-                if outcome.result != "blocked":
+                # Only a settled answer marks a place checked, and only in a run that writes: a dry run or a place
+                # we couldn't reach is tried again next time.
+                if args.apply and outcome.result not in ("blocked", "error"):
                     log.write(json.dumps(outcome.as_json()) + "\n")
                     log.flush()
                 if outcome.result in ("found", "ambiguous"):
                     found.append({**outcome.as_json(), "name": place.name, "state_code": place.state_code})
                 if outcome.result == "found" and args.apply:
-                    write_found(conn, place, outcome, has_video=False)
+                    write_found(conn, place, outcome)
                 if outcome.result == "blocked":
                     logger.warning("Municode answered with a block ({}); stopping the sweep", outcome.detail)
+                    break
+                errors_in_a_row = errors_in_a_row + 1 if outcome.result == "error" else 0
+                if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
+                    logger.warning("{} places in a row got no answer (last: {}); stopping the sweep",
+                                   errors_in_a_row, outcome.detail)
                     break
                 if i % 250 == 0:
                     rate = i / max(time.monotonic() - started, 1) * 3600

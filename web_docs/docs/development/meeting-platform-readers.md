@@ -174,7 +174,8 @@ Municode portal page never does (it shows a logo). Kingsport was missed that way
 1. The guesses come from the patterns of the portals we already knew: `kingsport-tn`, `wallercounty-tx` and
    `wallerco-tx` for a county, `bladensburgtown-md` and `<name>city-<st>` for every city and town (our city/town
    label doesn't follow each state's legal class: Bladensburg, Maryland is a town we label a city), and `calumet-il`
-   for Calumet City. A first word is tried for a longer name.
+   for Calumet City. A first word is tried for a longer name. `calumet` could be another place's name too, so it is
+   judged like a first word (step 4).
 2. **TLS handshake only.** Municode's server presents a certificate only for a portal that exists. A made-up name
    fails the handshake in about 0.15 s and no web request is sent. One handshake at a time, 0.4 s apart, since every
    portal is on one server.
@@ -200,11 +201,15 @@ those already on another meeting vendor, 35,445 remain to check, with 108,500 gu
 places, 31,687 guesses, about 5 hours.
 
 **Checked against the portals we knew (2026-12-17).** Of the 77 Municode rows already in the warehouse, the sweep
-guesses the address of 74 and would accept 73 of them. The one turned down, Urbana, Illinois, now redirects to the
-city's own site. The 3 not guessed are a second Upper Marlboro portal (`uppermarlboro-committees`), Madison,
-Alabama's portal, which the survey had recorded against Madison, Missouri, and Bladensburg, before the `town` ending
-was tried for cities. The order is best first: counties and cities by population, then towns,
-which have no population on record.
+guesses the address of 75 and accepts 73. It sends Calumet City, Illinois to the report, because Calumet Park shares
+the name `calumet`, and turns down Urbana, Illinois, whose portal now redirects to the city's own site. The 2 not
+guessed are a second Upper Marlboro portal (`uppermarlboro-committees`) and Madison, Alabama's portal, which the
+survey had recorded against Madison, Missouri (#4439).
+
+**When the network fails.** A name the server turns down (a certificate error) means no portal. A timeout or a
+refused or reset connection means we couldn't tell: that place is not recorded as checked, and 10 places in a row
+like that stop the sweep, since a refusal means stop. A dry run records nothing either, so a later `--apply` run
+checks the same places.
 
 **First run, Tennessee (2026-12-17).** 405 places in 9 minutes (about 2,900 an hour). It found Kingsport
 (`KINGSPRTTN`) and Bedford County. Reading Tennessee's three portals back to 2023 took 4 minutes and logged 557

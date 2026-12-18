@@ -107,7 +107,8 @@ def test_guesses_follow_known_portal_names():
     calumet = Place("calumet", "Calumet City", "IL", "city")
     hosts = {g.host: g.kind for g in sweep.guesses(calumet)}
     assert hosts["calumetcity-il.municodemeetings.com"] == "exact"
-    assert hosts["calumet-il.municodemeetings.com"] == "exact"  # "City" is not part of the name
+    # "City" dropped is still the place's name, but another place may own it: judged like a first word.
+    assert hosts["calumet-il.municodemeetings.com"] == "first_word"
     indy = Place("indianapolis", "Indianapolis city (balance)", "IN", "city")
     assert {g.host: g.kind for g in sweep.guesses(indy)}["indianapolis-in.municodemeetings.com"] == "exact"
 
@@ -169,3 +170,55 @@ def test_first_word_guess_needs_a_fitting_client_code():
     assert sweep.judge(place, guess, _page(None), index)[0] == "rejected"
     assert sweep.judge(place, guess, _page("KINGSPRTTN"), index)[0] == "rejected"
     assert sweep.judge(place, guess, _page("FTEXAMPLETX"), index)[0] == "found"
+
+
+def test_a_plain_name_portal_never_goes_to_two_places():
+    """Review of #4438: Calumet City and a town called Calumet must not both get calumet-il."""
+    city = Place("calumet_city", "Calumet City", "IL", "city", population=36000)
+    town = Place("calumet_town", "Calumet", "IL", "town")
+    index = sweep.name_index([city, town])
+    guess = Guess("calumet-il.municodemeetings.com", "first_word")
+    assert sweep.judge(city, guess, _page(None), index)[0] == "rejected"  # no client code to back it
+    results = {p.jurisdiction_id: sweep.judge(p, guess, _page("CALUMETIL"), index)[0] for p in (city, town)}
+    assert list(results.values()).count("found") <= 1
+
+
+def test_no_answer_is_an_error_not_a_miss(monkeypatch):
+    """A timeout or reset is not "no portal": the place is not recorded as checked (review of #4438)."""
+    async def silent(host, timeout=0):
+        return None
+
+    monkeypatch.setattr(sweep, "handshake", silent)
+
+    async def go():
+        async with PoliteClient(httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))),
+                                use_vpn_bypass=False) as http:
+            return await sweep.check_place(KINGSPORT, http, sweep.Pacer(0), sweep.name_index([KINGSPORT]))
+
+    out = asyncio.run(go())
+    assert out.result == "error"
+
+
+def test_handshake_turned_down_is_a_miss(monkeypatch):
+    async def refused(host, timeout=0):
+        return False
+
+    monkeypatch.setattr(sweep, "handshake", refused)
+
+    async def go():
+        async with PoliteClient(httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))),
+                                use_vpn_bypass=False) as http:
+            return await sweep.check_place(KINGSPORT, http, sweep.Pacer(0), sweep.name_index([KINGSPORT]))
+
+    out = asyncio.run(go())
+    assert out.result == "none" and len(out.tried) == len(sweep.guesses(KINGSPORT))
+
+
+def test_a_full_page_with_a_linkless_row_still_reads_the_next_page():
+    """Review of #4438: the page size counts the table's rows, not the meetings kept from them."""
+    html = _html()
+    first = html.index('<td class="views-field views-field-view-node"')
+    end = html.index("</td>", first) + len("</td>")
+    stripped = html[:first] + '<td class="views-field views-field-view-node"></td>' + html[end:]
+    assert municode.table_rows(stripped) == 25
+    assert municode.table_rows(_html()) == 25
