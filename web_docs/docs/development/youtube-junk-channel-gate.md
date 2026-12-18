@@ -72,6 +72,17 @@ Evidence resolved 2026-12-18 (YouTube oEmbed + channel page, User-Agent `open-na
 
 Offline fixture mirror: `packages/scrapers/tests/fixtures/youtube_wrong_channels_3788.py`.
 
+**Done on the local warehouse, 2026-12-18.**
+- Step 1 confirmed the two channels: Alicia's has 97 stored videos and Benson's has 1.
+- Step 2 wrote `manual_seed` verdicts for both, and for a third channel from the same run: Bantam, Connecticut's
+  `UCUq70k9GIfKgO34VI-IhmGw`, an orthopedic clinic's channel ("Spine Specialist Litchfield County Ortho").
+  - The insert used `ON CONFLICT DO NOTHING`; none of the three had a verdict before.
+  - Dickey County, North Dakota's `UCW61-ayRt5r98zsEqgmS0bA` (a Bible-study series) already had a `jev` verdict
+    (not a government).
+- Step 3: 62 of the 3,954 places with stored YouTube videos have only gated channels.
+- Step 4 returns 0 rows. After `meeting_video_jurisdiction` was rebuilt, it holds none of the four channels' videos.
+  - One transcript from them is still in `event_documents`, a protected table that isn't rebuilt nightly (#4523).
+
 ### 1. Confirm which channel is stored under each place
 
 ```sql
