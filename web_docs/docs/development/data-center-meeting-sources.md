@@ -280,17 +280,19 @@ its reader waits for the owner (#538).
 
 ## Agendas on the government's own website (#4379)
 
-This is the larger gap. In a random sample of 285 governments recorded as `none` whose site answered (2026-12-17):
+This is the larger gap. We read again a random sample of 290 governments recorded as `none` whose site had answered,
+with the rules below (2026-12-18, dry run):
 
-| | Sites read | Agendas or minutes on their own site | On an outside site we had no reader for |
-|---|---|---|---|
-| Counties | 79 | 39 | 5 |
-| Cities and towns | 101 | 48 | 6 |
-| Townships | 53 | 25 | 12 |
-| School districts | 52 | 19 | 10 |
+| | Sample | Site answered | Own agendas page | Agendas on an outside site |
+|---|---|---|---|---|
+| Counties | 80 | 73 | 35 | 4 |
+| Cities and towns | 100 | 64 | 23 | 4 |
+| Townships | 55 | 45 | 18 | 8 |
+| School districts | 55 | 48 | 7 | 9 |
 
-A government counts once, as outside when it uses both. The other sites showed no agenda link on the pages read. The sample
-is small, so a scaled-up figure is only a rough guide.
+Scaled to the 15,514 governments in that group, that is roughly 5,200 with their own agendas page and 1,800 with agendas on
+an outside site. The sample is small, so these are rough. The outside sites were mostly Google Docs and Drive, ParentSquare,
+website builders' file stores and TownCloud. None used PowerDMS.
 
 The survey now saves the page itself as kind `agenda_page`, from pages it already reads. A page counts when it links agenda or
 minutes files, or dated agenda pages, on the government's own site. `link_text` is the newest dated file's, so a page that

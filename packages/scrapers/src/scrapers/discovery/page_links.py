@@ -251,7 +251,7 @@ def agenda_page(nodes: Iterable[tuple[str, str]], page_url: str, site_url: str) 
         if not same_site(url, site_url) and not same_site(url, page_url):
             continue
         path = urlsplit(url).path.lower()
-        if path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or classify_url(url):
+        if path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or classify_url(url) or _FORM_TEXT.search(text):
             continue
         is_file = path.endswith(_DOCUMENT_EXTENSIONS) or "/documentcenter/view/" in path
         when = find_date(text) or url_date(url)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from scrapers.discovery import page_links as pl
 
 SITE = "https://www.examplecounty.com/"
@@ -35,6 +34,7 @@ def test_files_and_dated_pages_count(html):
     ('<a href="https://drive.google.com/x">Agenda December 2, 2026</a>', PAGE),  # somebody else's site
     ('<a href="/trails">10 minutes away</a>', PAGE),
     ('<a href="/calendar/2026-12-02">December 2, 2026</a>', PAGE),
+    ('<a href="/files/agenda-request.pdf">Agenda Request Form</a>', SITE),
 ])
 def test_other_pages_do_not(html, page):
     assert _page(html, page) is None
