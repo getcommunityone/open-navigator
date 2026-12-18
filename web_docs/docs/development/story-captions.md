@@ -98,14 +98,14 @@ side in the site's own voice, and it must not speak for a whole place.
 
 - **No strong verbs, no "mostly".** `CaptionCopy.hates` and `loves`, `isStrongLean`, `hasStrongVerb` and `strongVerbNote`
   are gone. The note under the map that printed "[Place]" and "[topic]" is gone with them.
-- **A lean title** reads "In most meetings we've read in [place], residents who spoke {predicate}." The predicate comes
+- **A lean title** reads `In most meetings we've read in [place], residents who spoke {predicate}.` The predicate comes
   from `TopicPositions.againstTitle` / `forTitle` in `topicPositions.ts`: past tense, no "mostly", with `{T}` where the topic
-  control sits ("wanted limits on {T}", "were against {T}", "wanted {T} ended"). A topic with no words of its own reads
-  "were against {T}" or "were for {T}". Traffic safety reads "on {T} wanted traffic slowed", never "wanted traffic safety".
+  control sits (`wanted limits on {T}`, `were against {T}`, `wanted {T} ended`). A topic with no words of its own reads
+  `were against {T}` or `were for {T}`. Traffic safety reads `on {T} wanted traffic slowed`, never "wanted traffic safety".
 - **The group is named.** Officials' readings say "officials who voted". The combined reading says "residents and officials
   who spoke".
 - **A split title** reads "In meetings we've read in [place], residents who spoke were divided on [topic]." A chosen question
-  keeps its own words ("on {T} were divided over plans to …", #2133).
+  keeps its own words (`on {T} were divided over plans to …`, #2133).
 - **Two gates for a lean title.** `LEAN_MIN_READ_SHARE` = **0.5**: at least half of the scope's meetings on the topic have
   been read. `LEAN_MIN_SHARE` = **0.6**: the winning side is at least 60% of the meetings where residents spoke. A scope
   that lacks either count fails the gate. Nothing is guessed.
