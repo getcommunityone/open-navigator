@@ -11,7 +11,7 @@
       the 911 note (web_docs/docs/development/health-wait-times-sources.md).
     - Only reported figures: a row whose minutes CMS didn't report ("Not Available") is left out, so a hospital
       without a figure shows nothing, never 0.
-    - ccn will reference the hospital mart (#2623) once it exists. Until then care_location_id links the row to the
+    - ccn references the hospital mart (#2623). care_location_id links the row to the
       Care Locations layer's hospital point (#3128): same state and 5-digit ZIP, and the same normalized street
       address or the same normalized name, with exactly one point matching. Otherwise it is null, never guessed.
 */

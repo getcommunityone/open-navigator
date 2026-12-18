@@ -1,0 +1,119 @@
+version: 2
+
+# #2623: every Medicare-certified hospital, from CMS Care Compare's Hospital General Information file. Built into gold,
+# published to public (publish_public_serving's served list).
+
+models:
+  - name: hospital
+    description: >
+      One row per Medicare-certified hospital (PK ccn, its CMS certification number), from CMS Care Compare's Hospital
+      General Information file (ingestion.cms.hospitals): name, address, county, phone, hospital type, ownership and
+      whether it has emergency services, as CMS publishes them. care_location_id links the Care Locations layer's
+      hospital point when exactly one matches; jurisdiction_id is the county, from that point or, failing it, the
+      county holding most of the ZIP code's residents (county_from says which).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [ccn]
+    columns:
+      - name: ccn
+        description: "CMS certification number (Care Compare Facility ID, 6 characters, may include letters). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null, unique]
+      - name: hospital_name
+        description: "Hospital name as CMS lists it."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: address
+        description: "Street address as CMS lists it."
+        data_type: text
+      - name: city
+        description: "City as CMS lists it."
+        data_type: text
+      - name: state_code
+        description: "2-letter state or territory code."
+        data_type: varchar(2)
+      - name: state
+        description: "Full state name, from the jurisdictions mart; null when the code isn't a state there."
+        data_type: text
+      - name: zip_code
+        description: "ZIP code as CMS lists it."
+        data_type: text
+      - name: county_name
+        description: "County or parish name as CMS lists it (upper case in the source)."
+        data_type: text
+      - name: jurisdiction_id
+        description: >
+          FK -> jurisdictions.jurisdiction_id: the hospital's county. From the matched Care Locations point's county
+          when there is one (county_from = 'point'), else the county holding most of the ZIP code's residents in the
+          HUD ZIP-county crosswalk ('zip'). Null when neither gives a county.
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: county_from
+        description: "Where jurisdiction_id came from: 'point' (the map point's county) or 'zip' (the ZIP's main county); null when none."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['point', 'zip']
+      - name: phone
+        description: "Main telephone number as CMS lists it."
+        data_type: text
+      - name: hospital_type
+        description: "CMS hospital type (for example Acute Care Hospitals, Critical Access Hospitals, Psychiatric)."
+        data_type: text
+      - name: ownership
+        description: "CMS hospital ownership category."
+        data_type: text
+      - name: emergency_services
+        description: "True when CMS lists emergency services, false when it says no, null when it doesn't say."
+        data_type: boolean
+      - name: care_location_id
+        description: >
+          FK -> care_location.care_location_id: the Care Locations layer's hospital point (#3128), matched on state,
+          5-digit ZIP and the normalized street address or name, only when exactly one point matches and that point
+          matches no other hospital. Null otherwise.
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('care_location')
+            to_columns: [care_location_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('care_location')
+                field: care_location_id
+      - name: dataset_id
+        description: "Provider Data Catalog dataset id the file came from (xubh-q36u)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: release_date
+        description: "The dataset's release date from the catalog, as text."
+        data_type: text
+      - name: source_url
+        description: "The file or dataset page the row was loaded from (credit and provenance)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: fetched_at
+        description: "When the file was fetched (freshness)."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
