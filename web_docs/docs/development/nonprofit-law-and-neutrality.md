@@ -65,8 +65,8 @@ read 18 December 2026). The page shows no fee.
 2. Tick the exemption for a charity that takes in no more than $25,000 in a fiscal year and pays nobody to raise money
    (box G on the paper form). In the space for why we qualify, say both of those things, if they are true.
 3. Sign by typing your name and title, which affirms the answers are true, and submit.
-4. Keep the confirmation, and add its date here. Questions: (334) 242-7335. Ask whether the exemption has to be renewed;
-   the application doesn't say.
+4. Keep the confirmation, and add its date here. Questions: (334) 242-7335. The exemption is one-time: the approval says
+   it needs no annual filings (see below).
 
 **On paper, with a notary.** The same questions are on the
 [paper form](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-AL-Charitable-Organization-Exemption.pdf),
@@ -77,7 +77,13 @@ PO Box 300152, Montgomery, AL 36130-0152.
 applies.
 
 **Filed:** 18 December 2026, online, claiming the exemption for a charity that takes in no more than $25,000 a year and
-pays nobody to raise money. The owner keeps the confirmation.
+pays nobody to raise money.
+
+**Approved:** received 18 December 2026 (#4631). The Office of the Alabama Attorney General approved the exemption. Its
+letter says this "is a onetime application, and does not require additional annual filings", and that we have no further
+obligation to the Attorney General unless CommunityOne changes its structure in a way that ends the exemption. The owner
+keeps the letter. The two limits above still apply: if gifts pass $25,000 in a fiscal year, or anyone is paid to raise
+money, we register within 30 days.
 
 ### Does PayPal handle this for us?
 
