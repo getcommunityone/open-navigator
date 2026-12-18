@@ -21,12 +21,23 @@ Common Core of Data. Closed, inactive and future schools are left out.
 | `jurisdiction_id` | The city or town in the school's street address, matched by name within its state. |
 | `school_district_jurisdiction_id` | The district that runs it, by NCES district id. Empty for a charter or other operator with no district page. |
 | `county_jurisdiction_id` | The town's county when it has only one, else the county with most of the district's land. |
+| `latitude`, `longitude` | The school's point, from the NCES EDGE public school geocodes for the same school year (#4222). Null when the file has no point. |
 | `school_year_start` | The first calendar year of the directory's school year. |
 
 A postal city can reach past the city limits, so "Schools in Tuscaloosa" means schools with a Tuscaloosa address. The page
 says so. Private schools aren't in this directory, and the page says that too.
 
 The table is about buildings and offices. It holds nothing about students.
+
+### Where the points come from (#4222)
+
+`python -m ingestion.nces.school_geocodes` loads the NCES EDGE "Public School Geocodes, 2024-25" file
+(`https://nces.ed.gov/programs/edge/data/EDGE_GEOCODE_PUBLICSCH_2425.zip`, public domain) into
+`bronze.bronze_nces_school_geocode`, one row per school (PK `schoolyear, ncessch`), as text. The zip is fetched once as
+`open-navigator` and kept in `data/cache/nces/edge_geocode_publicsch_2425/`. Its `.TXT` has no header row; the columns are
+the ones its `.xlsx` names, and a name holding a pipe is quoted. On 2026-12-18 it gave a point for all 102,178 schools, and
+every one of the 100,237 open schools in `public_school` has one, so no Census geocoder pass was needed. The map layer and
+the town's Schools map come next under #4222.
 
 ## The addresses
 
