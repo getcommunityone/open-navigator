@@ -4,49 +4,27 @@ branch: docs/3788-channel-verdicts
 title: "docs(youtube): record the #3788 channel verdicts and counts"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
+reviewer: claude-opus-5-5 (/pr-review)
 head_sha: 7af24126664998a406f45b4991d32fbfc6b7eeab
 verdict: approve
 ---
 
-# PR Review: docs(youtube): record the #3788 channel verdicts and counts
+# PR Review: #3788 channel verdicts (docs)
 
 ## Summary
 
-Automated review (#648) for PR #4540 on `docs/3788-channel-verdicts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Docs only: records the warehouse verdicts, the gated-place count and the served check for #3788.
 
-## Scope of Change
+## Checks
 
-- `web_docs/docs/development/youtube-junk-channel-gate.md`
+- Verdict insert was additive (`ON CONFLICT DO NOTHING`), no bronze delete, per the page's own rule.
+- `event_meeting` and `meeting_video_jurisdiction` hold none of the gated channels' videos.
 
-## CI Status
+## Rules
 
-See the PR checks on `7af241266649`.
+- Scraping/privacy: no new fetches; channel names are businesses or public channels, no private person named.
+- The one protected leftover (`event_documents`) is named with its issue (#4523).
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- None.
