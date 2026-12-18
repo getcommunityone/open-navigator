@@ -47,7 +47,15 @@ SHAPEFILE_URLS = {
     "places": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_place_500k.zip",  # Incorporated places, cities, towns, CDPs
     # County subdivisions: towns, townships and census county divisions (which town governs a community, #2753)
     "cousubs": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_cousub_500k.zip",
+    # State senate, state house and congressional districts, for "which district am I in" (#4404).
+    # The congressional file carries the Congress number (cd119 for the 119th, published from 2024).
+    "sldu": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_sldu_500k.zip",
+    "sldl": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_sldl_500k.zip",
+    "cd": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_cd119_500k.zip",
 }
+
+# Census asks automated clients to say who they are (AGENTS.md: identify as open-navigator).
+HEADERS = {"User-Agent": "open-navigator (civic data; https://github.com/getcommunityone/open-navigator)"}
 
 
 # Alternative: Full TIGER/Line files (higher detail, larger files)
@@ -102,7 +110,7 @@ def download_shapefile(shapefile_type: str, year: int = 2023, extract: bool = Fa
     logger.info(f"   Destination: {output_path}")
     
     try:
-        response = requests.get(url, stream=True, timeout=30)
+        response = requests.get(url, stream=True, timeout=30, headers=HEADERS)
         response.raise_for_status()
         
         # Get file size for progress
@@ -239,6 +247,9 @@ Available types:
   zcta     - ZIP Code Tabulation Areas (postal codes, 2020 Census vintage)
   places   - Incorporated places: cities, towns, villages, CDPs
   cousubs  - County subdivisions: towns, townships, census county divisions
+  sldu     - State senate (upper chamber) districts
+  sldl     - State house (lower chamber) districts
+  cd       - Congressional districts (current Congress)
         """
     )
     
