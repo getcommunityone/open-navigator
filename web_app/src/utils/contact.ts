@@ -1,5 +1,5 @@
 /** The one address the site's contact links use (#860). */
-export const CONTACT_EMAIL = 'johnbowyer@communityone.com'
+export const CONTACT_EMAIL = 'support@communityone.com'
 
 /** A mailto link to the contact address, with an optional subject and body (each left off when empty). */
 export function contactMailto(subject?: string, body?: string): string {

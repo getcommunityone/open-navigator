@@ -23,6 +23,7 @@ import {
   type StoryScope,
 } from '../utils/dataStory'
 import { HOUSE_STYLE } from '../utils/houseTheme'
+import { PLAIN_NAMES } from '../utils/plainNames'
 import { storyStartLabel } from '../utils/storyCaption'
 import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -183,6 +184,13 @@ export default function DataStories() {
           )
         })}
       </ul>
+      {/* Topics fold into Data stories (owner, 2026-12-18, #4588): the full topic list is reached from here, for this place. */}
+      <p className="stance-note" data-testid="stories-all-topics">
+        <Link to={`/browse-topics${q}`}>
+          {PLAIN_NAMES.allTopics}
+          {label === 'National' ? '' : ` in ${label}`} <span aria-hidden="true">→</span>
+        </Link>
+      </p>
     </div>
   )
 }

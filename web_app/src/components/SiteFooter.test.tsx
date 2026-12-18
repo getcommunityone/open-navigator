@@ -19,7 +19,8 @@ it('names the About section Our aims, still at #impact', () => {
   expect(html).not.toMatch(/>Impact</)
 })
 
-it('labels the topic index All topics and the place list All places', () => {
-  expect(html).toContain('All topics')
+it('names the place list All places and folds Topics into Data stories (#4588)', () => {
   expect(html).toContain('All places')
+  expect(html).toContain('Data stories')
+  expect(html).not.toContain('href="/browse-topics"')
 })

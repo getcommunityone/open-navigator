@@ -39,7 +39,7 @@ An obituary you sent us, or a request to remove one, isn't part of your account.
 
 If you cannot access your account or prefer email:
 
-**Email:** johnbowyer@communityone.com
+**Email:** support@communityone.com
 **Subject:** Data Deletion Request
 **Include:**
 - Your name
@@ -108,7 +108,7 @@ If you logged in with Google:
 
 1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [Google Account Permissions](https://myaccount.google.com/permissions)
-3. Email us to request data deletion: johnbowyer@communityone.com
+3. Email us to request data deletion: support@communityone.com
 
 ### GitHub Login Users
 
@@ -116,7 +116,7 @@ If you logged in with GitHub:
 
 1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [GitHub Settings → Applications](https://github.com/settings/applications)
-3. Email us to request data deletion: johnbowyer@communityone.com
+3. Email us to request data deletion: support@communityone.com
 
 ### HuggingFace Login Users
 
@@ -124,7 +124,7 @@ If you logged in with HuggingFace:
 
 1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [HuggingFace Settings → Connected Apps](https://huggingface.co/settings/connected-applications)
-3. Email us to request data deletion: johnbowyer@communityone.com
+3. Email us to request data deletion: support@communityone.com
 
 ## Verification & Confirmation
 
@@ -161,7 +161,7 @@ Under the California Consumer Privacy Act, you have the right to:
 - Opt-out of sale of personal information (we do NOT sell data)
 
 **To exercise CCPA rights:**
-- Email: johnbowyer@communityone.com
+- Email: support@communityone.com
 - Subject: "CCPA Data Deletion Request"
 
 ### European Residents (GDPR)
@@ -173,7 +173,7 @@ Under the General Data Protection Regulation, you have the right to:
 - Object to processing
 
 **To exercise GDPR rights:**
-- Email: johnbowyer@communityone.com
+- Email: support@communityone.com
 - Subject: "GDPR Data Deletion Request"
 
 **Supervisory Authority:** You may lodge a complaint with your local data protection authority.
@@ -194,7 +194,7 @@ After account deletion:
 
 If you have trouble requesting deletion or have questions:
 
-**Email:** johnbowyer@communityone.com
+**Email:** support@communityone.com
 **Subject:** Data Deletion Assistance
 **GitHub Issues:** [Report a problem](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 
