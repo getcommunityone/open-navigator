@@ -70,6 +70,12 @@ pixels the buttons go under the words.
 | `GET /api/places/{jurisdiction_id}/events` | One place's events dated today or later, soonest first |
 | `GET /api/events?state=&city=&kind=` | The same for a town, a state or everywhere. An unknown city returns nothing; it never falls back to the state |
 
+A repeating event is listed once (#4426). Rows with the same title from the same host in the same place are one series:
+the list shows its next date, and `more_dates` counts its later dates ("and 52 more dates" on the row). The days inside a
+run the host prints as a range (Holidays on the Plaza) belong to that run and are not counted. `total` counts events after
+this, so Tuscaloosa's 166 calendar rows read as 11 events on 2026-12-17. A featured card and the calendar's entry for the
+same day are one event even when the card puts the city's name in front ("Tuscaloosa Mayor's Cup 5K for Pre-K").
+
 ## Build it
 
 ```bash

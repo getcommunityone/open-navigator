@@ -118,3 +118,15 @@ def test_a_table_not_published_yet_is_an_empty_list(get) -> None:
 def test_the_mart_leaves_out_religious_hosts_and_shows_off_the_calendar() -> None:
     sql = (Path(__file__).parents[1] / "dbt_project/models/marts/local_event.sql").read_text()
     assert "not like 'X%'" in sql and "v.on_calendar" in sql
+
+
+def test_a_repeating_event_is_listed_once_with_its_more_dates_4426(get) -> None:
+    conn = _Conn(CITY, [{**ROW, "title": "Farmers Market", "more_dates": 52}])
+    body = get(conn, "/api/places/testville_0100001/events").json()
+    sql, _ = conn.fetched[0]
+    flat = " ".join(sql.split())
+    # One row per series (host, place, title), its next date first; later dates are counted, a run's own days are not.
+    assert "PARTITION BY e.host_kind, e.host_name, coalesce(e.jurisdiction_id, ''), lower(e.title)" in flat
+    assert "WHERE series_n = 1" in flat
+    assert "count(*) FILTER (WHERE up.event_date > up.series_first_end)" in flat
+    assert body["events"][0]["more_dates"] == 52

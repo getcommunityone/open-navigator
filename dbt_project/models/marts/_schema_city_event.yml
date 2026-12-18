@@ -68,7 +68,8 @@ models:
       One row per event on a city's own events page (PK city_event_id = md5(city_calendar_id | event_date |
       normalised title)), read by `python -m scrapers.venues.city_calendar`. event_end_date keeps a printed range.
       venue_id is set when the card links to a public venue's own website, so local_event can show the show once.
-      Links are stored, never fetched.
+      Links are stored, never fetched. Calendar-widget entries (#4426) are here only when the rules keep them
+      (a resident can go to it); reservations, closures, worship, political events and the unclassifiable stay in bronze.
     config:
       materialized: table
       on_schema_change: fail
@@ -141,6 +142,9 @@ models:
       - name: source_url
         data_type: text
         description: "The event's own page when the card links within the city site, else the calendar page."
+      - name: location_text
+        data_type: text
+        description: "The place a calendar-widget entry prints (#4426); null for a card, which prints none."
       - name: venue_id
         data_type: text
         description: "FK -> public_venue.venue_id when the card links to that venue's website; else null."

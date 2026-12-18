@@ -14134,6 +14134,12 @@ export interface components {
             /** Location */
             location?: string | null;
             /**
+             * More Dates
+             * @description Later dates of the same event, by the same host, in this scope (a weekly market, a nightly show). The list shows a repeating event once, on its next date (#4426).
+             * @default 0
+             */
+            more_dates: number;
+            /**
              * Place Name
              * @description The city or town it is in, when known.
              */

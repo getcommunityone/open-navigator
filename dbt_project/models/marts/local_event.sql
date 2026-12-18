@@ -78,7 +78,7 @@ union all
 
 -- City calendars (#4397): the city's own events page. A show on a public venue's own calendar on the same day is
 -- served once, from the venue (it carries the venue's times and ticket link); a card that links to a venue names it
--- as the location, otherwise the location is left empty (the page prints none).
+-- as the location, a calendar-widget entry (#4426, kept rows only) its printed place, otherwise it is left empty.
 select
     md5('city|' || ce.city_event_id)::text,
     'city'::text,
@@ -92,7 +92,7 @@ select
     ce.event_end_date::date,
     false,
     to_char(ce.start_time, 'HH24:MI')::text,
-    pv.venue_name::text,
+    coalesce(pv.venue_name, ce.location_text)::text,
     ce.ticket_url::text,
     ce.source_url::text,
     ce.last_seen_at::timestamptz

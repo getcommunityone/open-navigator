@@ -18,6 +18,7 @@ const ev = (id: string, over: Partial<LocalEvent> = {}): LocalEvent => ({
   jurisdiction_id: 'tuscaloosa_0177256',
   place_name: 'Tuscaloosa',
   state_code: 'AL',
+  more_dates: 0,
   ...over,
 })
 
@@ -43,6 +44,14 @@ describe('LocalEventList as calendar rows (#4387)', () => {
     )
     expect(h).toContain('Through Sun, Jan 3')
     expect(h).toContain('City of Tuscaloosa')
+  })
+
+  it('shows a repeating event once, with how many more dates it has (#4426)', () => {
+    const h = renderToStaticMarkup(
+      <LocalEventList events={[ev('a', { host_kind: 'city', host_name: 'City of Tuscaloosa', title: 'Tuscaloosa Farmers Market', more_dates: 52 }), ev('b', { title: 'One night', more_dates: 0 })]} />,
+    )
+    expect(h).toContain('and 52 more dates')
+    expect(h.match(/more date/g)).toHaveLength(1)
   })
 
   it('draws pills only for the kinds present, and none when there is only one kind', () => {

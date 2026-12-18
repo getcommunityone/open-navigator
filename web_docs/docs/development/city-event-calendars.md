@@ -17,7 +17,7 @@ The dbt seed `dbt_project/seeds/city_event_calendar_seed.csv` is the single sour
 file. One row per calendar: `city_calendar_id` (primary key), `jurisdiction_id` (foreign key to `jurisdictions`),
 `state_code`, `state`, `operator`, `website_url`, `calendar_url`, `read_method`. Today `read_method` is `cards` (the
 events are listed as cards, one per event). The mart `city_event_calendar` adds when the page was last read
-(`last_read_at`) and how many dated events the latest read lists (`events_listed`).
+(`last_read_at`) and how many served (kept) dated events the latest read lists (`events_listed`).
 
 It starts with Tuscaloosa. **Other cities are candidates, not crawled.** List the cities whose own website links an events
 calendar (found by the city-site discovery layer, `bronze.bronze_venue_city_site`) with:
@@ -60,8 +60,32 @@ Build with named models only:
 ~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select city_event_calendar_seed stg_city_event city_event city_event_calendar local_event
 ```
 
-## Not read yet
+## The calendar widget: what is kept and dropped (#4426)
 
-The page also carries a calendar widget with hundreds of dated entries (weekly farmers markets, facility reservations,
-weather closures). It lists places (for example Government Plaza) but mixes in private bookings, so only the events cards are
-read. Reading the widget is a separate decision.
+The page also embeds a calendar widget (Elementor "Event Calendar", a Google Calendar export) whose entries sit as JSON in
+the same page, about 700 of them. They are read from the **same single fetch**, with no request per entry, when the
+calendar's `read_method` is `cards+widget`. The widget appears twice on the page (grid and list); an entry is counted once
+(`google_event_id`, start, end). An all-day entry's end is exclusive in Google Calendar, so the last day is the day before;
+`source_event_key` is `<google_event_id>:<start date>`.
+
+Every entry lands in `bronze.bronze_city_event` with `kept boolean` and `drop_reason text`, so nothing is lost and a rule can
+be changed later. `city_event` (and so `local_event`) reads only `kept` rows. The rules use the entry's own title,
+description and place, in this order, and no model:
+
+| `drop_reason` | Dropped when |
+| --- | --- |
+| `closure_or_cancellation` | the title says closed, cancelled, postponed, weather, delayed, rescheduled |
+| `reservation_or_rental` | the title says reserved, reservation, rental, private event, staff only, setup, maintenance |
+| `religious_service` | a worship service or class: the title says worship, church, prayer, Bible, sermon and so on, or the description says it is hosted by a church, ministry, mosque, synagogue or temple (AGENTS.md "Nonprofit and neutral") |
+| `political_event` | the title or description names a candidate, campaign, ballot measure, referendum, election or a political party |
+| `recurrence_beyond_horizon` | a title that repeats five times or more falls more than a year after the fetch: the calendar expands the weekly market ten years ahead, and that is a rule, not a schedule |
+| `unclassified` | none of the above, and nothing in the entry names a public kind of event (festival, concert, market, parade, race, ribbon cutting, free or open to the public, tickets, and so on) |
+| `no_date` | no readable start date |
+
+What is left is kept: the Saturday and Tuesday farmers markets and Live at the Plaza on the dates the widget gives, concerts,
+parades, races and city events. The time of day is the "Show Time" or the first printed range ("6:00pm-8:00pm", "7am until
+noon"); when the text prints none, the time stays empty. `location_text` is the place the entry prints. Each run logs the
+widget's kept count and the dropped count by reason. A card and a widget entry for one title and day are one `city_event`
+(the card wins, it carries the link).
+
+A new city's widget needs its own check of the dropped entries before its `read_method` is switched to `cards+widget`.

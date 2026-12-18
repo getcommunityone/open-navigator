@@ -13,7 +13,7 @@ listed as (
     select s.city_calendar_id, count(distinct s.source_event_key) as events_listed
     from {{ ref('stg_city_event') }} s
     join read r on r.city_calendar_id = s.city_calendar_id and r.last_read_at = s.fetched_at
-    where s.event_date is not null
+    where s.event_date is not null and s.kept
     group by 1
 )
 

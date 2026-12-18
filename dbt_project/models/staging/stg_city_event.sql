@@ -19,5 +19,8 @@ select
     source_url::text                        as source_url,
     listing_url::text                       as listing_url,
     fetched_at::timestamptz                 as fetched_at,
-    first_fetched_at::timestamptz           as first_fetched_at
+    first_fetched_at::timestamptz           as first_fetched_at,
+    coalesce(kept, true)::boolean           as kept,
+    nullif(btrim(drop_reason), '')::text    as drop_reason,
+    nullif(btrim(location_text), '')::text  as location_text
 from {{ source('bronze', 'bronze_city_event') }}

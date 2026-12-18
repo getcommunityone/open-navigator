@@ -7,6 +7,10 @@
     venue_id: set when the card links to a public venue's own website (matched by host to public_venue.website_url),
     so the show can be matched to that venue's own calendar; null otherwise. Nothing else is inferred: no location,
     no end time.
+    #4426: the page's calendar widget is read too. Only entries the rules keep (kept = true) are here; reservations,
+    closures, worship, political events and what cannot be classified stay in bronze with their drop_reason. A card and
+    a widget entry for the same title and day are one event (the card wins, it carries the link). location_text is the
+    place a widget entry prints.
 */
 
 with listing as (
@@ -21,7 +25,7 @@ first_read as (
 
 last_read as (
     select distinct on (city_calendar_id, source_event_key)
-        city_calendar_id, source_event_key, ticket_url, linked_url, source_url
+        city_calendar_id, source_event_key, ticket_url, linked_url, source_url, location_text, kept
     from listing
     order by city_calendar_id, source_event_key, fetched_at desc, raw_html_sha256
 ),
@@ -48,8 +52,15 @@ one_venue_per_host as (
     select host, min(venue_id) as venue_id from venue_host group by 1 having count(*) = 1
 )
 
+,
+events as (
 select
-    md5(f.city_calendar_id || '|' || f.event_date::text || '|' || lower(regexp_replace(f.title, '\W+', ' ', 'g')))::text as city_event_id,
+    -- The title as a key: words only, and without the city's own name in front, so the featured card "Tuscaloosa
+    -- Mayor's Cup 5K for Pre-K" and the calendar's "Mayor's Cup 5K for Pre-K" on the same day are one event (#4426).
+    md5(f.city_calendar_id || '|' || f.event_date::text || '|' || btrim(regexp_replace(
+        regexp_replace(lower(f.title), '^' || lower(regexp_replace(c.operator, '^(city|town|village|county) of ', '', 'i'))
+            || '(''s)?\s+', ''),
+        '\W+', ' ', 'g')))::text as city_event_id,
     f.city_calendar_id::text                 as city_calendar_id,
     c.jurisdiction_id::text                  as jurisdiction_id,
     c.state_code::text                       as state_code,
@@ -62,6 +73,7 @@ select
     l.ticket_url::text                       as ticket_url,
     l.linked_url::text                       as linked_url,
     l.source_url::text                       as source_url,
+    l.location_text::text                    as location_text,
     vh.venue_id::text                        as venue_id,
     s.first_seen_at::timestamp               as first_seen_at,
     s.last_seen_at::timestamp                as last_seen_at,
@@ -73,3 +85,9 @@ join latest lt on lt.city_calendar_id = f.city_calendar_id
 join last_read l on l.city_calendar_id = f.city_calendar_id and l.source_event_key = f.source_event_key
 left join one_venue_per_host vh
     on vh.host = regexp_replace(lower(l.linked_url), '^https?://(www\.)?([^/]+).*$', '\2')
+where l.kept
+)
+
+select distinct on (city_event_id) *
+from events
+order by city_event_id, (linked_url is null), location_text nulls first, first_seen_at

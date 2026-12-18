@@ -17,6 +17,7 @@ const ev = (over: Partial<LocalEvent> = {}): LocalEvent => ({
   jurisdiction_id: 'tuscaloosa_0177256',
   place_name: 'Tuscaloosa',
   state_code: 'AL',
+  more_dates: 0,
   ...over,
 })
 
