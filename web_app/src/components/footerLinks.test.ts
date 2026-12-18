@@ -11,4 +11,10 @@ describe('EXPLORE_LINKS', () => {
     }
     expect(new Set(EXPLORE_LINKS.map((l) => l.href)).size).toBe(EXPLORE_LINKS.length)
   })
+
+  it('folds Topics into Data stories (owner, 2026-12-18, #4588)', () => {
+    const hrefs = EXPLORE_LINKS.map((l) => l.href)
+    expect(hrefs).toContain('/stories')
+    expect(hrefs).not.toContain('/browse-topics')
+  })
 })

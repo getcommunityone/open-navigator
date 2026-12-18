@@ -1,10 +1,11 @@
 """
 A town's next public meetings (#4400): ``GET /api/places/{jurisdiction_id}/upcoming-meetings``.
 
-Reads ``public.topic_upcoming``, which already lists every posted meeting and hearing of a place once per topic it
-touches. Here each meeting is listed once, soonest first, with the ``topic_upcoming_id`` that
-``GET /api/meetings/{id}/calendar.ics`` turns into a calendar entry. Two sources that post the same body's meeting on
-the same day (a Legistar calendar and an agenda page) count as one. A meeting whose title says it was canceled is kept
+Reads ``public.upcoming_meeting`` (#4571): every posted future meeting we hold for the place, whatever its topic, from
+a meeting platform's calendar, a posted agenda or a scheduled livestream, once per place, date and body. Each comes with
+the ``upcoming_meeting_id`` that ``GET /api/meetings/{id}/calendar.ics`` turns into a calendar entry, and its agenda link
+once one is posted. Where ``upcoming_meeting`` isn't published yet, the list falls back to ``public.topic_upcoming``
+(only meetings tied to a topic), as before #4571. A meeting whose title says it was canceled is kept
 and marked, so a reader who planned to go learns it is off. An empty list means we hold none, not that none are planned.
 """
 
@@ -14,6 +15,7 @@ import re
 from datetime import date
 from typing import Any
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -30,7 +32,7 @@ _CANCELED = re.compile(r"\bcancel+ed\b", re.IGNORECASE)
 
 
 class UpcomingMeeting(BaseModel):
-    topic_upcoming_id: str = Field(
+    upcoming_meeting_id: str = Field(
         ...,
         description="Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.",
     )
@@ -43,7 +45,11 @@ class UpcomingMeeting(BaseModel):
     title: str
     location: str | None = None
     source_url: str | None = Field(
-        None, description="The notice or calendar page the meeting was read from."
+        None,
+        description="The agenda, meeting page or livestream the meeting was read from.",
+    )
+    agenda_url: str | None = Field(
+        None, description="The posted agenda; null until one is posted."
     )
     tentative: bool = Field(
         False, description="The date is expected but not yet posted."
@@ -64,12 +70,24 @@ class UpcomingMeetings(BaseModel):
 # The date suffix some calendars add to a title ("Board of Appeals Hearing - 12/17/2026") doesn't make it a new meeting.
 _SAME = r"lower(regexp_replace(coalesce(nullif(body_name, ''), title), '\s*-\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', ''))"
 
+# $1 jurisdiction_id, $2 limit. upcoming_meeting already holds each meeting once per place, date and body (#4571).
+UPCOMING_SQL = """
+    SELECT upcoming_meeting_id, meeting_date AS item_date, meeting_time AS item_time, body_name, title, location,
+           source_url, agenda_url, false AS tentative, count(*) OVER ()::int AS total
+    FROM upcoming_meeting
+    WHERE jurisdiction_id = $1::text
+      AND meeting_date >= current_date
+    ORDER BY meeting_date, meeting_time NULLS LAST, body_name, title, upcoming_meeting_id
+    LIMIT $2
+"""
+
+# Before upcoming_meeting is published: topic_upcoming, which lists a place's meeting once per topic it touches.
 # $1 jurisdiction_id, $2 limit.
-UPCOMING_SQL = f"""
+TOPIC_UPCOMING_SQL = f"""
     WITH one AS (
         SELECT DISTINCT ON (u.item_key)
                u.topic_upcoming_id, u.item_date, u.item_time, u.body_name, u.title, u.location, u.source_url,
-               coalesce(u.tentative, false) AS tentative
+               u.source_label, coalesce(u.tentative, false) AS tentative
         FROM topic_upcoming u
         WHERE u.jurisdiction_id = $1::text
           AND u.kind IN ('meeting', 'hearing')
@@ -80,7 +98,8 @@ UPCOMING_SQL = f"""
         FROM one
         ORDER BY item_date, {_SAME}, (body_name IS NULL OR body_name = ''), item_time NULLS LAST, topic_upcoming_id
     )
-    SELECT topic_upcoming_id, item_date, item_time, body_name, title, location, source_url, tentative,
+    SELECT topic_upcoming_id AS upcoming_meeting_id, item_date, item_time, body_name, title, location, source_url,
+           CASE WHEN source_label = 'Agenda' THEN source_url END AS agenda_url, tentative,
            count(*) OVER ()::int AS total
     FROM same
     ORDER BY item_date, item_time NULLS LAST, body_name, title, topic_upcoming_id
@@ -105,18 +124,28 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
         title = (r["title"] or "").strip() or (r["body_name"] or "Meeting")
         out.append(
             UpcomingMeeting(
-                topic_upcoming_id=r["topic_upcoming_id"],
+                upcoming_meeting_id=r["upcoming_meeting_id"],
                 date=day.isoformat() if isinstance(day, date) else str(day),
                 time=(str(r["item_time"]).strip() or None) if r["item_time"] else None,
                 body_name=(r["body_name"] or "").strip() or None,
                 title=title,
                 location=clean_location(r["location"]),
                 source_url=r["source_url"] or None,
+                agenda_url=r["agenda_url"] or None,
                 tentative=bool(r["tentative"]),
                 canceled=bool(_CANCELED.search(title)),
             )
         )
     return out
+
+
+async def fetch_upcoming(conn: Any, jurisdiction_id: str, limit: int) -> list[Any]:
+    """The place's posted meetings, or its topic-tied ones where ``upcoming_meeting`` isn't published yet."""
+    try:
+        return await conn.fetch(UPCOMING_SQL, jurisdiction_id, limit)
+    except asyncpg.exceptions.UndefinedTableError:
+        logger.warning("upcoming_meeting not published; using topic_upcoming")
+        return await conn.fetch(TOPIC_UPCOMING_SQL, jurisdiction_id, limit)
 
 
 @router.get(
@@ -146,7 +175,7 @@ async def place_upcoming_meetings(
                 place = await place_by_id(conn, jid)
                 if place is None:
                     raise HTTPException(status_code=404, detail="No place matches")
-                rows = await conn.fetch(UPCOMING_SQL, place["jurisdiction_id"], limit)
+                rows = await fetch_upcoming(conn, place["jurisdiction_id"], limit)
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001

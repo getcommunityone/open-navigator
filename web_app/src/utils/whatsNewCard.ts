@@ -9,10 +9,10 @@ import { AI_SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 // are shown only when there's a genuine count (no fabricated/zero filler).
 //
 // A meeting that is transcribed but not analyzed yet (analyzed === false, #509)
-// says so ("Not yet analyzed"), shows no decision/topic counts (none exist yet),
+// says so ("Not read yet", #4566), shows no decision/topic counts (none exist yet),
 // links to its recording (there is no meeting page), and — when its transcript
 // matched a curated topic or question — quotes that verbatim <mark>ed passage.
-export const NOT_ANALYZED = 'Not yet analyzed'
+export const NOT_ANALYZED = 'Not read yet'
 
 /** A meeting read from a meeting platform (#4605): agenda, minutes or video on the government's own platform. */
 export function isPlatformMeeting(m: MeetingCard): boolean {

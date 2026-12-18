@@ -165,7 +165,7 @@ function UpcomingLine({ line }: { line: EditionLine }) {
         {line.title ?? 'Agenda item'}
       </a>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
     </li>
   )
 }

@@ -74,7 +74,7 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-map { position: relative; }
 /* #2639: readable sizes for the words around the map and in its card (were 11-12px). The map's controls grow on a wide
    screen only, where the row has room; the card's rows and "What happens next" grow everywhere. */
-/* #2669: the phone too: the controls at 14px; the Compare row's checkbox reads "Exclude neutral" and fits the row. */
+/* #2669: the phone too: the controls at 14px; the Compare row's checkbox reads "Leave no-side places grey" and fits the row. */
 .v9 .home-story-map .topic-question-menu, .v9 .home-story-map .topic-compare-menu { font-size: 14px; }
 .v9 .home-story-map .topic-question-menu .folio-select, .v9 .home-story-map .topic-compare-menu .folio-select { font-size: 14px; }
 @media (min-width: 768px) {
@@ -193,8 +193,8 @@ const TRUST_LINKS = [
   { to: '/how-it-works/sources', label: 'Where our information comes from' },
   { to: '/how-it-works/coverage', label: 'What we cover' },
   { to: '/how-it-works/ai', label: 'How we use AI' },
-  { to: '/about#impact', label: 'Our impact' },
-  { to: '/explore', label: 'Ways to take part' },
+  { to: '/about#impact', label: 'Our aims' },
+  { to: '/explore', label: 'Take action' },
   { to: '/corrections', label: 'Ask for a correction' },
 ]
 

@@ -7676,6 +7676,11 @@ export interface components {
             concern: string;
             /** Concern Rank */
             concern_rank: number;
+            /**
+             * First Meeting On
+             * @description Earliest meeting with this concern in scope (#4566).
+             */
+            first_meeting_on?: string | null;
             /** Is Dominant */
             is_dominant: boolean;
             /** Jurisdiction Name */
@@ -11754,6 +11759,11 @@ export interface components {
              */
             from_name?: string | null;
             /**
+             * Location
+             * @description Upcoming lines: the posted room or place; null when none was posted.
+             */
+            location?: string | null;
+            /**
              * Meeting Count
              * @description Topic lines: meetings that week it came up in.
              */
@@ -11784,6 +11794,11 @@ export interface components {
              * @description Moment in the recording, when known.
              */
             start_seconds?: number | null;
+            /**
+             * Start Time
+             * @description Upcoming lines: the posted start time; null when none was posted.
+             */
+            start_time?: string | null;
             /**
              * Subject
              * @description Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing.
@@ -13959,10 +13974,22 @@ export interface components {
              */
             last_line: string;
             /**
+             * Last Place
+             * @default
+             */
+            last_place: string;
+            /**
+             * Last Place At
+             * @default
+             */
+            last_place_at: string;
+            /**
              * Note
              * @default
              */
             note: string;
+            /** Seconds Per Place */
+            seconds_per_place?: number | null;
             /**
              * State
              * @default running
@@ -20046,6 +20073,18 @@ export interface components {
              */
             done: number;
             /**
+             * Eta Basis
+             * @default
+             */
+            eta_basis: string;
+            /** Eta Hours */
+            eta_hours?: number | null;
+            /**
+             * Eta Note
+             * @default
+             */
+            eta_note: string;
+            /**
              * Failed
              * @default 0
              */
@@ -20060,13 +20099,25 @@ export interface components {
              * @default 0
              */
             not_searched: number;
+            /** Rate Per Hour */
+            rate_per_hour?: number | null;
             /** Scope */
             scope: string;
+            /**
+             * Searched 24H
+             * @default 0
+             */
+            searched_24h: number;
             /**
              * Searched None
              * @default 0
              */
             searched_none: number;
+            /**
+             * Searched Today
+             * @default 0
+             */
+            searched_today: number;
             /** Stage */
             stage: string;
             /**
@@ -21862,10 +21913,7 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
-            /**
-             * Thumbnail Url
-             * @description A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when the meeting has none; the map popup then shows no image box (never a stand-in).
-             */
+            /** Thumbnail Url */
             thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
@@ -23344,6 +23392,11 @@ export interface components {
         /** UpcomingMeeting */
         UpcomingMeeting: {
             /**
+             * Agenda Url
+             * @description The posted agenda; null until one is posted.
+             */
+            agenda_url?: string | null;
+            /**
              * Body Name
              * @description The board or council that meets.
              */
@@ -23363,7 +23416,7 @@ export interface components {
             location?: string | null;
             /**
              * Source Url
-             * @description The notice or calendar page the meeting was read from.
+             * @description The agenda, meeting page or livestream the meeting was read from.
              */
             source_url?: string | null;
             /**
@@ -23380,10 +23433,10 @@ export interface components {
             /** Title */
             title: string;
             /**
-             * Topic Upcoming Id
+             * Upcoming Meeting Id
              * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
              */
-            topic_upcoming_id: string;
+            upcoming_meeting_id: string;
         };
         /** UpcomingMeetings */
         UpcomingMeetings: {
@@ -31591,7 +31644,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description topic_upcoming_id (32 hex) or event_meeting_id (digits) */
+                /** @description upcoming_meeting_id or topic_upcoming_id (32 hex), or event_meeting_id (digits) */
                 meeting_id: string;
             };
             cookie?: never;

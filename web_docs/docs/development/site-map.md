@@ -68,6 +68,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 Explore the issues shaping communities.
 
 - ✅ **All data stories** `/stories`: one card per topic, for the chosen place
+  - ✅ All topics `/browse-topics`, linked at the foot of the page for the same place. Topics fold into Data stories: the footer and the site menus name only Data stories (owner, 2026-12-18, #4588)
 - 🟡 **Topics**: 3 on staging; all 8 are active in the local database
   - ✅ Data centers
   - ✅ Short-term rentals
@@ -273,7 +274,7 @@ Search and browse the records.
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
 - ✅ **Browse**
-  - ✅ Topics `/browse-topics`
+  - ✅ All topics `/browse-topics`, reached from Data stories (#4588)
   - ✅ All topics, this year against last `/browse-topics/all` *(added)*
   - ✅ Compare communities `/where-towns-stand` *(added)*
   - ✅ Causes `/browse-causes`
@@ -413,7 +414,7 @@ On every page, and the front door.
   - ✅ Phone menu *(added)*
   - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
-  - ✅ Find my town: a ZIP, or a city or county (#4306)
+  - ✅ Find your town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town
   - ✅ Three doors: Your Town, Data Stories, Search
   - ✅ Data stories
@@ -426,7 +427,7 @@ On every page, and the front door.
   - ✅ Government spending *(added)*
   - ✅ How we know *(added)*: links to How it works and the sources
 - ✅ **Footer** *(added)*
-  - ✅ Explore links *(added)*
+  - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works
   - ✅ Chat, About, Corrections, Our impact *(added)*
   - ✅ Privacy, terms and data provider terms *(added)*

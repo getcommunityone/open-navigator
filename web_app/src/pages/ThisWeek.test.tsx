@@ -29,6 +29,8 @@ function line(section: string, kind: EditionLine['source_kind'], rank: number, o
     votes_no: null,
     decision_count: null,
     meeting_count: null,
+    start_time: null,
+    location: null,
     ...over,
   }
 }
@@ -325,6 +327,25 @@ describe('Coming up names its dates and skips days that have passed (#4441)', ()
       sections: { decisions: [], meetings: [], topics: [], next_week: [upcoming(1, '2026-12-19', 'Future Board')], analysed_since: [] },
     })
     expect(view(e, '2026-12-18')).toContain('Coming up 18–20 December 2026')
+  })
+  it('shows the posted start time and room on a Coming up line (#4577)', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: {
+        decisions: [],
+        meetings: [],
+        topics: [],
+        next_week: [line('next_week', 'upcoming', 1, {
+          title: 'Council',
+          occurred_on: '2026-12-18',
+          source_url: 'https://example.gov/agenda.pdf',
+          start_time: '5:30 PM',
+          location: 'Council Chamber',
+        })],
+        analysed_since: [],
+      },
+    })
+    expect(view(e, '2026-12-18')).toContain('5:30 PM · Council Chamber')
   })
   it('hides an empty topics section; the counts line already says what was recorded', () => {
     const html = view(edition({ week_start: '2026-12-07' }), '2026-12-10')

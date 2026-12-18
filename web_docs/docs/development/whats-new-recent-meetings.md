@@ -9,7 +9,7 @@ description: How the homepage What's New rail includes recent meetings that are 
 The homepage "What's New" rail listed only AI-analyzed meetings (`public.meeting_browse`). Analysis stopped in early
 June 2026, so the rail froze there while hundreds of newer meetings were transcribed. Since
 [#509](https://github.com/getcommunityone/open-navigator/issues/509) the rail also shows those meetings, labelled
-**Not yet analyzed**.
+**Not read yet** (was "Not yet analyzed" until #4566).
 
 ## How it works
 
@@ -21,7 +21,7 @@ June 2026, so the rail froze there while hundreds of newer meetings were transcr
   `meeting_id: null`, no counts, their `video_url`, and when they matched a curated topic or question, `evidence`,
   `evidence_label` and `jump_url`. A video that `meeting_browse` already serves is never repeated, so a meeting
   switches to its analyzed card as soon as it is analyzed. Dates later than today are left out on both legs.
-- **Card**: a "Not yet analyzed" pill, title, date, place and the recording link. No decision or topic counts.
+- **Card**: a "Not read yet" pill, title, date, place and the recording link. No decision or topic counts.
 
 ## Decisions
 
@@ -34,6 +34,14 @@ June 2026, so the rail froze there while hundreds of newer meetings were transcr
   meeting (`meeting_title_regex`: council, board, commission, committee, hearing, workshop...). This is precision
   first: a real meeting with an unusual title is left off the rail rather than a parade shown as a meeting. On
   November 17, 2026 it kept 1,166 of 1,452 recent transcripts.
+- **And the one "not a meeting" model.** "Assembly" is a meeting word (a borough or state assembly), so "WEMS Winter
+  Concert Assembly", a school concert, passed the title test and was served as a recent meeting (release review
+  v1.0.0-rc.1, [#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). The model also drops every video
+  in `int_not_a_meeting_recording` ([#3009](https://github.com/getcommunityone/open-navigator/issues/3009): recaps,
+  highlight reels, ceremonies, and since #4565 school and community events with no meeting word), and applies that
+  model's `event_title` rule to the title it serves. On December 18, 2026 that took 39 recaps and 4 school assemblies
+  out of 6,782 rows. The singular test `assert_recent_transcribed_meeting_excludes_not_a_meeting` checks both, and
+  that titles such as "Assembly Meeting" and "Village Board - 14 December 2026" stay.
 - **180 days.** It covers the gap since analysis stopped and keeps the table small (about 0.4 MB with indexes). The
   rail only needs the newest few, and a `dbt_utils.recency` warning fires when nothing in it is newer than 14 days.
 - **Only the unfiltered recent list.** Topic, theme and question filters are keyed on analyzed meetings

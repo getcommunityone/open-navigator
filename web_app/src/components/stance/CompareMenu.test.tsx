@@ -20,7 +20,8 @@ describe('CompareMenu', () => {
       const h = html(c)
       expect(h).not.toMatch(/<input[^>]*disabled/)
       expect(h).toMatch(/<input[^>]*checked/)
-      expect(h).toContain('Exclude neutral<span class="compare-neutral-aside"> (no side)</span>')
+      expect(h).toContain('<span>Leave no-side places grey</span>')
+      expect(h).not.toContain('Exclude neutral')
       expect(html(c, 'include')).not.toMatch(/<input[^>]*checked/)
     }
   })

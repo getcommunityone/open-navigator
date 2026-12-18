@@ -109,7 +109,7 @@ Jan–Dec 2025)" with an ⓘ and the CMS credit. See [Care locations layer](./he
 **Request text for the owner to send (do not send automatically):** "CommunityOne is a nonprofit civic data platform.
 We show local health care options for residents. May we display your current ER and urgent care wait times on our
 site, with attribution and a direct link to your page? We would use an API or data feed you provide, subject to
-your terms. Contact: johnbowyer@communityone.com."
+your terms. Contact: support@communityone.com."
 
 ---
 

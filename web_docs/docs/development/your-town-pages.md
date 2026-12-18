@@ -64,9 +64,10 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 |---|---|---|---|
 | Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
-| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place | None are left |
+| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place. A failed load says the meetings coming up could not be loaded, with Try again; it is not shown as none left (#4620) | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
+| | Animal shelter in the town's meetings: the newest three meetings of this government whose captions use the topic's words, each with the quote and a "Watch at m:ss" link to that second ("Open the meeting" when we hold no time), linked to the topic's story (#4632). The ⓘ says these are phrase matches in automatic captions; residents show as "First L." | `GET /api/topics/100017/meetings-by-place?jurisdiction_ids=`, from `topic_transcript_link` | None of the town's own meetings match |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
 | | Money, Government and Community teasers, data stories | Links | Never |
 | Local News | Headlines, newest first, each naming its newsroom and opening the newsroom's page. A story we hold only as a headline says "Search for this story" instead | `GET /api/news?jurisdiction_id=` | The tab isn't drawn when we hold no story; the address says so |
@@ -174,5 +175,8 @@ and EMS stations under one code, so the page lists them together. A city or town
 and a county the stations anywhere in it.
 
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
-([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
+([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and
+it says what the tab shows (each subject's share of the town's spending beside its share of the decisions in its
+meetings), not the generic "Pick your town"; the links into it use the same words and never promise a "Budget Watch" or a
+check of "rhetoric" ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

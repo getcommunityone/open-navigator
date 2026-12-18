@@ -1,6 +1,7 @@
-"""Every Google Drive path this repository names sits under ``My Drive/CommunityOne/`` (#622).
+"""Every Google Drive path this repository names sits under ``My Drive/CommunityOne/`` (#622), except the
+confidential folders the owner keeps at the top of My Drive (#4609).
 
-A path straight under ``My Drive`` makes a new folder at the top of the owner's Drive, beside personal ones.
+Any other path straight under ``My Drive`` makes a new folder at the top of the owner's Drive, beside personal ones.
 """
 
 from __future__ import annotations
@@ -15,8 +16,10 @@ REPO = Path(__file__).resolve().parents[3]
 
 # "My Drive/<folder>" (Drive for Desktop), "MyDrive/<folder>" (Colab), and a rclone remote "gdrive:<folder>".
 DRIVE_PATH = re.compile(r"(?:My ?Drive[/\\]+|\bgdrive(?:-work)?:)(?P<folder>[A-Za-z0-9][\w.-]*)")
-# The owner's own folder for sign-in files (YouTube cookies). It stays apart from CommunityOne, which may be shared.
-ALLOWED = {"CommunityOne", "secrets-collab"}
+# The owner's own folder for sign-in files (YouTube cookies), and the confidential folders the owner keeps at the top
+# of My Drive (owner, 2026-12-18, #4609). None of them is ever moved into CommunityOne.
+CONFIDENTIAL = {"open-navigator-backups", "open-navigator-private", "open-navigator-screenshots"}
+ALLOWED = {"CommunityOne", "secrets-collab"} | CONFIDENTIAL
 # Reviews record what was checked on the day, so they keep the old paths.
 SKIP = ("pull_requests/",)
 
@@ -29,9 +32,12 @@ def drive_folders_outside_communityone(text: str) -> list[str]:
     ("text", "bad"),
     [
         ('"/content/drive/MyDrive/open-navigator/crawl"', ["MyDrive/open-navigator"]),
-        ("/mnt/i/My Drive/open-navigator-backups", ["My Drive/open-navigator-backups"]),
-        (r"I:\My Drive\open-navigator-backups", [r"My Drive\open-navigator-backups"]),
-        ("gdrive-work:open-navigator-backups/db", ["gdrive-work:open-navigator-backups"]),
+        ("/mnt/i/My Drive/open-navigator-backups", []),
+        (r"I:\My Drive\open-navigator-backups", []),
+        ("gdrive-work:open-navigator-backups/db", []),
+        ("/mnt/i/My Drive/open-navigator-private", []),
+        ("/mnt/i/My Drive/open-navigator-exports", ["My Drive/open-navigator-exports"]),
+        ("gdrive:open-navigator-cache/x", ["gdrive:open-navigator-cache"]),
         ("/content/drive/MyDrive/CommunityOne/open-navigator/crawl", []),
         ("gdrive:CommunityOne/youtube_audio", []),
         ("/mnt/g/My Drive", []),

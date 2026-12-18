@@ -34,6 +34,8 @@ GitHub's `author_association` on the pull request decides:
 
 GitHub reports the owner as `CONTRIBUTOR` on the org's pull requests while their org membership is private, so the
 association alone failed the owner's own pull requests (#4591). The approvers are therefore trusted as authors too.
+When the event payload says `CONTRIBUTOR` or `NONE`, the check asks the REST API for the pull request's
+`author_association` before it fails (#4598). An outside author still needs `external-approved`.
 
 ## The `Trusted author` check
 

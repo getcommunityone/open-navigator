@@ -57,7 +57,7 @@ The home topic map draws one question at a time, from the meetings read (#3346).
 - **The headline.** It takes the meetings in the scope where the public took a side. When the smaller side, counting a
   meeting where people spoke both ways on each side, is under 20% of the residents who took a side (of those meetings where residents were not counted), it says "Hardly anyone disagreed
   about the question in the meetings we read in Alabama." instead of "Most were for it: 15 of 15", and adds the two counts of residents, larger first, so a reader sees which way they agreed. From 20% up to 30% it names the larger side and gives both counts ("On the question, most residents spoke against it in the meetings we read in [place]", then the two counts). At 30% or more it says
-  "Alabama was divided on the question: 5 meetings against building it here, 3 both, 1 for building it here." Below 5 such meetings it says the
+  "In the 30 meetings we read in Alabama, residents who spoke were divided on the question: 5 meetings against building it here, 3 both, 1 for building it here." (#4566: never a verdict for the place, and the number of meetings read is given) Below 5 such meetings it says the
   count and that it is too few to say. With none it keeps the "took no side" line. The counts and the 20% and 30% lines are behind
   the headline's ⓘ. The API opens on the question where the public split most (`default_reason` `most_divided`).
 - **The Question menu (#3400).** It lists only the questions where residents took a side (for, against or both) in the

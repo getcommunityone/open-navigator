@@ -91,7 +91,7 @@ has every slide's words, for reading on a phone or searching.
 
 Where it stands: live and useful, and still uneven. Meeting analysis is deep in a few states and thin elsewhere, and
 it is a small nonprofit project with one maintainer. Data, review and pilot communities help most. Contact:
-johnbowyer@communityone.com.
+support@communityone.com.
 
 To edit the deck, change a slide in `web_docs/deck/slides/` and run `node web_docs/scripts/build-deck.mjs`.
 </details>
@@ -250,4 +250,4 @@ Sources: U.S. Census Bureau, [Government Organization Summary Report: 2022 & 202
 Datasets and research used here: [CITATIONS.md](CITATIONS.md) (including MeetingBank, Hu et al., ACL 2023).
 All generated content should be reviewed by a person before use in advocacy.
 Issues: [github.com/getcommunityone/open-navigator/issues](https://github.com/getcommunityone/open-navigator/issues) ·
-johnbowyer@communityone.com · MIT License, see [LICENSE](LICENSE).
+support@communityone.com · MIT License, see [LICENSE](LICENSE).

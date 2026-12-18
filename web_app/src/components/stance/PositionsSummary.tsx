@@ -19,7 +19,7 @@ import { DrillValue, KpiDrillSheet } from './KpiDrill'
 /**
  * Who took which side, named by who (#1330, owner: "I thought we were counting all speakers and highlighting where they
  * disagree"): the public's positions read, officials' positions read with their recorded votes and the people named on each
- * side of a decision, and where officials sided against the public, with a tap through to those meetings. Every number is
+ * side of a decision, and where officials were for it and most public speakers against, with a tap through to those meetings. Every number is
  * from the caption facts and the decisions list for exactly this scope; a line with nothing behind it is left out.
  */
 export default function PositionsSummary({
@@ -78,8 +78,8 @@ export default function PositionsSummary({
       {!only && showOfficials && officials && <p className="stance-positions-who">{officials}</p>}
       {showOfficials && dis && headlined && (
         <p className="stance-positions-disagree" data-testid="positions-disagreement">
-          <DrillValue text label="meetings where officials sided against the public" open={open} controls={sheetId} onToggle={() => setOpen((o) => !o)}>
-            {`Show the ${n.toLocaleString('en-US')} ${n === 1 ? 'meeting' : 'meetings'} where officials sided against the public`}
+          <DrillValue text label="meetings where officials were for it and most public speakers against" open={open} controls={sheetId} onToggle={() => setOpen((o) => !o)}>
+            {`Show the ${n.toLocaleString('en-US')} ${n === 1 ? 'meeting' : 'meetings'} where officials were for it and most public speakers against`}
           </DrillValue>
         </p>
       )}
@@ -87,7 +87,7 @@ export default function PositionsSummary({
         <p className="stance-positions-disagree" data-testid="positions-disagreement">
           {/* The count is the tap target; the sentence reads the same with or without it. */}
           {parts!.before}
-          <DrillValue text label="meetings where officials sided against the public" open={open} controls={sheetId} onToggle={() => setOpen((o) => !o)}>
+          <DrillValue text label="meetings where officials were for it and most public speakers against" open={open} controls={sheetId} onToggle={() => setOpen((o) => !o)}>
             {parts!.count}
           </DrillValue>
           {parts!.after}
@@ -97,7 +97,7 @@ export default function PositionsSummary({
         <KpiDrillSheet
           id={sheetId}
           drill={{ kind: 'disagreement' }}
-          title="Officials sided against the public"
+          title="Officials for, most public speakers against"
           scope={{ stateCode: scope.stateCode, city: scope.city }}
           scopeLabel={label}
           onClose={() => setOpen(false)}

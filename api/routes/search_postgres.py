@@ -1933,6 +1933,58 @@ def meeting_passage_where(
     return " AND ".join(where)
 
 
+def word_pattern(q: str) -> str:
+    """The whole query as whole words, for a case-blind ``~*`` match (#4634): "oral health" matches "Oral Health
+    Coalition" but not "Behavioral Health". Quote marks are dropped and any run of spaces matches any run."""
+    words = [re.sub(r"([\\.^$*+?()\[\]{}|])", r"\\\1", w) for w in q.replace(chr(34), " ").split()]
+    body = r"\s+".join(words)
+    if not body:
+        return "$^"
+    start = r"\m" if re.match(r"\w", words[0]) else ""
+    end = r"\M" if re.search(r"\w$", words[-1]) else ""
+    return f"{start}{body}{end}"
+
+
+def meeting_relevance_sql(
+    alias: str, word_idx: int | None, *, summary: bool, decision_match: str | None = None
+) -> str:
+    """An analyzed meeting's relevance to the query (#4634), from the ``word_pattern`` parameter at ``word_idx``.
+
+    3 when its title (body name) holds the whole query as whole words, 2 when its AI summary does, 1 when a decision
+    taken at it matches (``decision_match``, the tsquery) or the place's name holds the query, else 0: a meeting that
+    matched only on part of a word ("oral health" inside "behavioral health") ranks with the transcripts. 0 with no
+    query.
+    """
+    if not word_idx:
+        return "0"
+    summary_leg = f"WHEN {alias}.meeting_summary ~* ${word_idx} THEN 2 " if summary else ""
+    place_leg = f"{alias}.jurisdiction_name ~* ${word_idx} OR {alias}.city ~* ${word_idx}"
+    decision_leg = (
+        f" OR EXISTS (SELECT 1 FROM event_decision d WHERE d.c1_event_id = {alias}.c1_event_id "
+        f"AND d.search_tsv @@ {decision_match})"
+        if decision_match
+        else ""
+    )
+    return f"(CASE WHEN {alias}.body_name ~* ${word_idx} THEN 3 {summary_leg}WHEN {place_leg}{decision_leg} THEN 1 ELSE 0 END)"
+
+
+def meeting_order_sql(date_dir: str | None) -> str:
+    """The Meetings order (#1009, #4634): a date sort by date alone; Relevance by ``rel``, analyzed first, newest."""
+    if date_dir:
+        return f"iso_date {date_dir} NULLS LAST, row_id {date_dir}"
+    return "rel DESC, is_analyzed DESC, iso_date DESC NULLS LAST, row_id DESC"
+
+
+def transcript_pool_order_sql(date_dir: str | None, word_idx: int | None) -> str:
+    """How the bounded transcript pool is chosen (#4634). A date sort takes the newest (or oldest) matches. Relevance
+    takes the transcripts named for the query first, from any date, then the newest, so an older meeting titled
+    "Oral Health Coalition" isn't cut by the pool before it is ordered."""
+    by_date = f"ed.event_date {date_dir or 'DESC'} NULLS LAST, ed.event_document_id {date_dir or 'DESC'}"
+    if date_dir or not word_idx:
+        return by_date
+    return f"(ed.event_title ~* ${word_idx}) DESC, {by_date}"
+
+
 async def search_events_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -1999,12 +2051,14 @@ async def search_events_pg(
         # so we register each value once and reuse its index across both legs.
         params: List[Any] = []
 
-        q_like_idx = q_fts_idx = None
+        q_like_idx = q_fts_idx = q_word_idx = None
         if has_query:
             params.append(like_pattern(q))
             q_like_idx = len(params)   # %q% for ILIKE (both legs)
             params.append(q)
             q_fts_idx = len(params)    # raw q for plainto_tsquery (both legs)
+            params.append(word_pattern(q))
+            q_word_idx = len(params)   # the whole query as whole words, for relevance (#4634)
 
         state_idx = None
         if state:
@@ -2240,13 +2294,17 @@ async def search_events_pg(
         else:
             em_snippet = "LEFT(COALESCE(meeting_summary, agenda_summary, ''), 200)"
 
-        # Default: analyzed meetings first, then newest. A date sort (#1009) orders every leg by date alone.
+        # A date sort (#1009) orders every leg by date alone. Relevance (#4634): `rel` first (meeting_relevance_sql),
+        # then analyzed meetings, then newest. Without a query every rel is 0, so a browse keeps analyzed-then-newest.
         _dir = date_sort_direction(sort)
-        meeting_order_by = (
-            f"iso_date {_dir} NULLS LAST, row_id {_dir}"
-            if _dir
-            else "is_analyzed DESC, iso_date DESC NULLS LAST, row_id DESC"
+        meeting_order_by = meeting_order_sql(_dir)
+        em_rel = meeting_relevance_sql(
+            "em", q_word_idx, summary=True, decision_match=text_tsquery(q, q_fts_idx) if q_fts_idx else None
         )
+        ed_rel = "(CASE WHEN ed.title_hit THEN 3 ELSE 0 END)" if q_word_idx else "0"
+        # The transcript pool keeps title matches first, from any date, under Relevance (#4634).
+        ed_pool_order = transcript_pool_order_sql(_dir, q_word_idx)
+        ed_title_hit = f"(ed.event_title ~* ${q_word_idx})" if q_word_idx else "FALSE"
 
         dm_leg_sql = (
             f"""
@@ -2270,7 +2328,8 @@ async def search_events_pg(
                         NULL::text                    AS agenda_summary,
                         dm.video_id,
                         dm.video_url,
-                        NULL::varchar                 AS c1_event_id
+                        NULL::varchar                 AS c1_event_id,
+                        0                             AS rel
                     FROM data_center_meeting_mention dm
                     WHERE {dm_where_sql}
                     ORDER BY dm.video_id, dm.passage_index
@@ -2306,7 +2365,8 @@ async def search_events_pg(
                     em.agenda_summary,
                     em.video_id,
                     NULL::text                    AS video_url,
-                    em.c1_event_id
+                    em.c1_event_id,
+                    {em_rel}                      AS rel
                 FROM event_meeting em
                 WHERE {em_where_sql}
 
@@ -2330,7 +2390,8 @@ async def search_events_pg(
                         NULL::text                    AS agenda_summary,
                         ed.video_id,
                         ed.video_url,
-                        NULL::varchar                 AS c1_event_id
+                        NULL::varchar                 AS c1_event_id,
+                        {ed_rel}                      AS rel
                     FROM (
                         -- Bounded pool of the most-RECENT matching transcripts, so
                         -- DISTINCT ON never sorts the full ~72k-row match set of a
@@ -2340,13 +2401,14 @@ async def search_events_pg(
                             ed.event_document_id, ed.event_title, ed.jurisdiction_name,
                             ed.jurisdiction_type, ed.state_code, ed.state, ed.city,
                             ed.event_date, ed.video_id, ed.video_url,
-                            {ed_key} AS meeting_key
+                            {ed_key} AS meeting_key,
+                            {ed_title_hit} AS title_hit
                         FROM {ed_rows}
                         WHERE {ed_where_k}
-                        ORDER BY ed.event_date DESC NULLS LAST, ed.event_document_id DESC
+                        ORDER BY {ed_pool_order}
                         LIMIT {meeting_pool_size}
                     ) ed
-                    ORDER BY ed.meeting_key, (ed.video_id = ed.meeting_key) DESC,
+                    ORDER BY ed.meeting_key, (ed.video_id = ed.meeting_key) DESC, ed.title_hit DESC,
                         ed.event_date DESC NULLS LAST, ed.event_document_id DESC
                 ) ed_distinct
                 {dm_leg_sql}

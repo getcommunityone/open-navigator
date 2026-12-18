@@ -6,6 +6,7 @@ import { track } from '../../lib/analytics'
 import { answeredTown, findTown, type TownAnswer, type TownChoice } from '../../utils/findMyTown'
 import { looksLikeStreetAddress, NO_STREET_ADDRESS } from '../../utils/resolvePlace'
 import { townPath } from '../../utils/townPaths'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 import ZipSplitQuestions from '../ZipSplitQuestions'
 
 /** Where a found place opens: the town's own page, or the list of a state's places when only a state was typed. */
@@ -121,7 +122,7 @@ export default function FindMyTown() {
             aria-disabled={phase.step === 'looking' || undefined}
             className="min-h-[52px] shrink-0 rounded-xl bg-[#0f766e] px-7 text-lg font-bold text-white hover:bg-[#115e59] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900"
           >
-            {phase.step === 'looking' ? 'Finding…' : 'Find my town'}
+            {phase.step === 'looking' ? 'Finding…' : PLAIN_NAMES.findTown}
           </button>
         </div>
         {problem && (

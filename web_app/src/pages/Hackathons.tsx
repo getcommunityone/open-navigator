@@ -206,9 +206,8 @@ export default function Hackathons() {
           <div>
             <h3 className="font-semibold text-gray-900 mb-2">Data Access</h3>
             <ul className="space-y-1 text-gray-700">
-              <li>• 925 jurisdiction records</li>
-              <li>• 43,726 nonprofit organizations</li>
-              <li>• 6,913 meeting pages with transcripts</li>
+              <li>• Local government records, with recorded meetings</li>
+              <li>• Nonprofit filings (IRS)</li>
               <li>• API access and bulk downloads</li>
             </ul>
           </div>

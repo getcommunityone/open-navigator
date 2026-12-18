@@ -319,12 +319,12 @@ describe('the front page', () => {
 
   // Release review 2026-12-18: a place's Coming up is its posted meetings, with the time (or that none is posted) and room.
   const meeting = (over: Partial<UpcomingMeeting> = {}): UpcomingMeeting => ({
-    topic_upcoming_id: 'm1', date: '2026-12-22', time: null, body_name: 'City Council', title: 'City Council Meeting',
+    upcoming_meeting_id: 'm1', date: '2026-12-22', time: null, body_name: 'City Council', title: 'City Council Meeting',
     location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
   }) // prettier-ignore
 
   it('lists posted meetings with their time, or "Time not posted", and their room', () => {
-    const items = meetingsComingUp([meeting(), meeting({ topic_upcoming_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
+    const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
     const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
     expect(html).toContain('22 December 2026 · Time not posted · Council Chamber')
     expect(html).toContain('29 December 2026 · 5:30 PM')
@@ -333,7 +333,7 @@ describe('the front page', () => {
   })
 
   it('drops a meeting before today, and marks a canceled one', () => {
-    const items = meetingsComingUp([meeting({ date: '2026-12-15', title: 'Past' }), meeting({ topic_upcoming_id: 'm3', canceled: true })], '2026-12-18')
+    const items = meetingsComingUp([meeting({ date: '2026-12-15', title: 'Past' }), meeting({ upcoming_meeting_id: 'm3', canceled: true })], '2026-12-18')
     expect(items.map((m) => m.title)).toEqual(['City Council Meeting'])
     expect(draw(<ComingUp items={items} today="2026-12-18" place={town} />)).toContain('Canceled')
     expect(meetingsComingUp(undefined, '2026-12-18')).toEqual([])

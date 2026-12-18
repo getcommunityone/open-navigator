@@ -19,6 +19,8 @@ export interface Summary {
   ranked: number
   against: number
   for: number
+  /** Speakers who took a side, summed over the ranked places (#4566). */
+  speakers: number
   medianShrunk: number | null
 }
 
@@ -30,22 +32,29 @@ export function summarize(places: RankingPlace[]): Summary {
   const median = sorted.length === 0 ? null : sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
   return {
     ranked: ranked.length,
-    against: ranked.filter((p) => p.shrunk_against_share > 0.5).length,
-    for: ranked.filter((p) => p.shrunk_against_share < 0.5).length,
+    // #4566: a place counts on a side only when its raw share and its shrunk share agree, so "most public speakers" is
+    // literally true of the speakers on record there.
+    against: ranked.filter((p) => p.shrunk_against_share > 0.5 && p.against_share > 0.5).length,
+    for: ranked.filter((p) => p.shrunk_against_share < 0.5 && p.against_share < 0.5).length,
+    speakers: ranked.reduce((n, p) => n + sided(p), 0),
     medianShrunk: median,
   }
 }
 
-/** The gauge title: the takeaway in words, from real counts. */
-export function takeaway(name: string, ranked: number, against: number, forCount: number): string {
+/**
+ * The gauge title: the takeaway in words, from real counts. It says what most public speakers did in each place, with the
+ * speakers behind it, never a verdict for a place (#4493, #4566).
+ */
+export function takeaway(name: string, ranked: number, against: number, forCount: number, speakers: number): string {
   const t = topicPhrase(name)
   if (ranked <= 0) return `Too few speakers to rank any place yet on ${t}`
-  const places = ranked === 1 ? 'place' : 'places'
-  if (against === ranked) return `${ranked === 1 ? 'The one ranked place' : `All ${ranked} ranked ${places}`} that discussed ${t} leaned against`
-  if (forCount === ranked) return `${ranked === 1 ? 'The one ranked place' : `All ${ranked} ranked ${places}`} that discussed ${t} leaned for`
-  if (against > forCount) return `Most places that discussed ${t} leaned against: ${against} of ${ranked}`
-  if (forCount > against) return `Most places that discussed ${t} leaned for: ${forCount} of ${ranked}`
-  return `Places were split on ${t}: ${against} leaned against and ${forCount} leaned for, of ${ranked}`
+  const sp = `${speakers.toLocaleString('en-US')} ${speakers === 1 ? 'speaker' : 'speakers'} in all`
+  const all = ranked === 1 ? 'the one ranked place' : `all ${ranked} ranked places`
+  if (against === ranked) return `In ${all}, most public speakers on ${t} spoke against it (${sp})`
+  if (forCount === ranked) return `In ${all}, most public speakers on ${t} spoke for it (${sp})`
+  if (against > forCount) return `In ${against} of ${ranked} ranked places, most public speakers on ${t} spoke against it (${sp})`
+  if (forCount > against) return `In ${forCount} of ${ranked} ranked places, most public speakers on ${t} spoke for it (${sp})`
+  return `Of ${ranked} ranked places, most public speakers on ${t} spoke against it in ${against} and for it in ${forCount} (${sp})`
 }
 
 /** 0 = all against (left), 1 = all for (right). Ranked places use the shrunk share, unranked the raw share. */

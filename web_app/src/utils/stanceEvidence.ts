@@ -42,7 +42,7 @@ export interface RecordedEvidence {
   officialAgainst: number | null
   officialFor: number | null
   officialDivided: number | null
-  /** Meetings where officials sided against the public. */
+  /** Meetings where officials were mostly for it and most public speakers against it. */
   disagreement: number | null
   /** #1391: speakers' own words read by a classifier (confident readings only); null when none read in scope. */
   classifier: { for: number; against: number; concernsOnly: number; noPosition: number; meetings: number } | null
@@ -109,7 +109,8 @@ const fmtN = (n: number) => n.toLocaleString('en-US')
 const meetings = (n: number) => `${fmtN(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 
 /**
- * "In Georgia, officials sided against the public in 11 of 27 meetings where both took a side." (#1330), or null when they
+ * "In Georgia, in 11 of 27 meetings where both took a side, officials were mostly for it and most public speakers against it."
+ * (#1330, #4566), or null when they
  * never did or the reading isn't loaded. `where` is "In Georgia" / "Across America".
  */
 export function disagreementLine(e: RecordedEvidence, where: string): string | null {
@@ -124,9 +125,9 @@ export function disagreementParts(e: RecordedEvidence, where: string): { before:
   const of = both != null && both >= e.disagreement ? ` of ${fmtN(both)}` : ''
   const noun = (of ? both! : e.disagreement) === 1 ? 'meeting' : 'meetings'
   return {
-    before: `${where}, officials sided against the public in `,
+    before: `${where}, in `,
     count: fmtN(e.disagreement),
-    after: `${of} ${noun}${of ? ` where both took a side` : ''}.`,
+    after: `${of} ${noun}${of ? ` where both took a side` : ''}, officials were mostly for it and most public speakers against it.`,
   }
 }
 

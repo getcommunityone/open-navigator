@@ -58,7 +58,7 @@ export function meetingsComingUp(meetings: UpcomingMeeting[] | undefined, today:
   return (meetings ?? [])
     .filter((m) => m.title && m.date && m.date.slice(0, 10) >= today)
     .map((m) => ({
-      key: m.topic_upcoming_id,
+      key: m.upcoming_meeting_id,
       title: m.title,
       href: m.source_url ?? null,
       date: m.date.slice(0, 10),

@@ -3,10 +3,18 @@
 
 Outputs a CSV suitable for manual review and downstream catalog loading.
 
-With ``--load``, each state's CSV is immediately fed to
-``load_channel_candidates_to_catalog.py`` so bronze scraped-channel columns
-(and ``discovered_at``) update as loads land — the Discover dashboard clock
-(#740).
+With ``--load``, found channels are fed to ``load_channel_candidates_to_catalog.py`` in batches (every
+``--load-batch-size`` channels or ``--load-batch-seconds``, at the end of each state and on exit), so bronze
+scraped-channel columns (and ``discovered_at``) update as loads land — the Discover dashboard clock (#740, #4586).
+
+Speed (#4586): each place's own website is read first, several places at once (``--site-pool``, one request at a
+time per host); a channel the site gives ends the place, with no guessed handles and no API search. Places come
+best first within each state: population descending. States still run one after another, so a big place in a later
+state waits for every place in the states before it; ``--order launch-first`` puts the launch set (counties and cities
+at or above ``--launch-min-population``) of every state first.
+
+The dashboard's Stop sends SIGTERM; :func:`install_stop_handler` turns it into the same stop as Ctrl-C, so the waiting
+batch is loaded and stamped before the run ends.
 """
 
 from __future__ import annotations
@@ -14,10 +22,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import json
 import re
+import signal
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Awaitable, Callable, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -44,6 +55,16 @@ from scrapers.youtube.discover_progress import (
     ensure_site_checked_column,
     stamp_channel_checked,
     stamp_site_checked,
+)
+from scrapers.youtube.discover_speed import (
+    DEFAULT_LOAD_BATCH_ROWS,
+    DEFAULT_LOAD_BATCH_SECONDS,
+    DEFAULT_SITE_POOL,
+    DiscoverTimer,
+    FoundBatch,
+    SiteReadPool,
+    is_malformed_website_url,
+    is_youtube_url,
 )
 from scrapers.youtube.vpn_guard import (
     VpnRequiredError,
@@ -160,12 +181,8 @@ def missing_jurisdictions_sql(
         return special_districts_sql(with_cohort=with_cohort, recheck_after_days=recheck_after_days, launch=launch)
     jtype, scraped_table = _ENTITY_SPEC[key]
     gov_scoped = key in ("cities", "municipalities", "townships", "school_districts")
-    need_public_join = bool(launch) or gov_scoped
-    launch_join = (
-        "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id"
-        if need_public_join
-        else ""
-    )
+    # public.jurisdictions gives the population for the best-first order (#4586), the launch set and is_government.
+    launch_join = "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id"
     sql = f"""
         SELECT
             j.jurisdiction_id,
@@ -175,7 +192,9 @@ def missing_jurisdictions_sql(
             COALESCE(s.payload->'youtube_channels', '[]'::jsonb) AS scraped_youtube_channels,
             s.homepage_url AS scraped_homepage_url,
             s.discovered_at,
-            s.site_checked_at
+            s.site_checked_at,
+            p.population,
+            s.channel_checked_at
         FROM intermediate.int_jurisdictions j
         LEFT JOIN LATERAL (
             SELECT iw.website_url
@@ -212,7 +231,12 @@ def missing_jurisdictions_sql(
         sql += f"          AND ({launch_set_sql('p')})\n"
     elif launch == "exclude":
         sql += f"          AND NOT COALESCE(({launch_set_sql('p')}), false)\n"
-    sql += "        ORDER BY s.channel_checked_at ASC NULLS FIRST, j.name"
+    # Best first (#4586): never-checked before rechecks, then the most people first, so a run that stops early has
+    # done the places that matter. Ties (and places with no population) keep the old oldest-check, then name order.
+    sql += (
+        "        ORDER BY (s.channel_checked_at IS NOT NULL), p.population DESC NULLS LAST,"
+        " s.channel_checked_at ASC NULLS FIRST, j.name"
+    )
     return sql
 
 
@@ -235,7 +259,9 @@ def special_districts_sql(*, with_cohort: bool, recheck_after_days: int, launch:
             COALESCE(s.payload->'youtube_channels', '[]'::jsonb) AS scraped_youtube_channels,
             s.homepage_url AS scraped_homepage_url,
             s.discovered_at,
-            s.site_checked_at
+            s.site_checked_at,
+            NULL::bigint AS population,
+            s.channel_checked_at
         FROM public.special_districts sd
         LEFT JOIN {SPECIAL_DISTRICTS_TABLE} s
           ON s.usps = sd.state_code
@@ -258,9 +284,10 @@ def special_districts_sql(*, with_cohort: bool, recheck_after_days: int, launch:
         sql += "          AND sd.jurisdiction_id = ANY(%(jids)s)\n"
     if launch == "only":
         sql += "          AND false\n"
+    # No population for a district: its full-time staff (Census of Governments) is the best size we hold (#4586).
     sql += (
         "        ORDER BY (s.channel_checked_at IS NOT NULL), (NULLIF(sd.website_url, '') IS NULL),"
-        " s.channel_checked_at ASC NULLS FIRST, sd.name"
+        " sd.full_time_employees DESC NULLS LAST, s.channel_checked_at ASC NULLS FIRST, sd.name"
     )
     return sql
 
@@ -325,9 +352,30 @@ def fetch_missing_jurisdictions(
             "scraped_homepage_url": r[5] or "",
             "scraped_discovered_at": r[6].isoformat() if r[6] else "",
             "site_checked_at": r[7],
+            "population": int(r[8]) if r[8] is not None else None,
+            "channel_checked_at": r[9],
         }
         for r in rows
     ]
+
+
+def best_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A state's places across entity types, best first (#4586).
+
+    Never-checked places before rechecks, then population descending; a place with no population (townships without
+    an estimate, special districts) keeps its queue order after those with one. Stable, so each type's own SQL order
+    holds among ties.
+    """
+
+    def key(row: dict[str, Any]) -> tuple[bool, bool, int]:
+        population = row.get("population")
+        return (
+            row.get("channel_checked_at") not in (None, ""),
+            population is None,
+            -int(population or 0),
+        )
+
+    return sorted(rows, key=key)
 
 
 def fetch_missing_counties(
@@ -715,8 +763,16 @@ async def discover_channels(
     on_found: Callable[[dict[str, Any], dict[str, Any]], bool] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     issues: DiscoverIssueStats | None = None,
+    site_pool_size: int = DEFAULT_SITE_POOL,
+    found_batch: FoundBatch | None = None,
+    timer: DiscoverTimer | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
+
+    Each place's own website is read first, and up to ``site_pool_size`` upcoming places' websites are read at once,
+    one request at a time per host (#4586). A channel the website gives ends the place: no guessed handles and no
+    API search. A ``website_url`` that can't be an address (street text, no dot in the host) is skipped unread.
+    With ``found_batch``, a found channel waits for a batched load, and its checks are reported once it is loaded.
 
     ``on_checked(row)`` runs when the site check and the YouTube search are both done (#770).
     ``on_site_checked(row)`` runs when the website check finishes, including when the search
@@ -792,9 +848,51 @@ async def discover_channels(
         if issues is not None:
             issues.record_reject(jurisdiction_id, reason, count=count)
 
+    timer = timer if timer is not None else DiscoverTimer()
+
+    def row_key(row: dict[str, Any]) -> str:
+        return f"{row.get('entity')}:{row.get('jurisdiction_id')}:{row.get('geoid')}"
+
+    def wants_site_read(row: dict[str, Any]) -> bool:
+        """True when the place's website will be read this run, so the pool can read it ahead (#4586)."""
+        if skip_homepage_scrape or row.get("scraped_youtube_channels"):
+            return False
+        url = str(row.get("website_url") or "").strip()
+        if not url or is_malformed_website_url(url) or is_youtube_url(url):
+            return False  # a youtube.com "website" is read in the loop, so youtube.com stays one request at a time
+        return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+
+    async def flush_found_if_due() -> None:
+        if found_batch is None or not found_batch.due():
+            return
+        before = found_batch.load_seconds
+        # Off the event loop: website reads in flight keep going while the batch loads (#4586).
+        await asyncio.to_thread(found_batch.flush)
+        timer.add("load", found_batch.load_seconds - before)
+
     async with YouTubeChannelDiscovery() as discovery:
         if issues is not None and not discovery.key_pool.has_keys:
             issues.note_missing_api_key()
+
+        read_site = getattr(discovery, "read_site", None)
+        pool: SiteReadPool[Any] | None = (
+            SiteReadPool(read_site, size=site_pool_size) if callable(read_site) and int(site_pool_size) > 0 else None
+        )
+        upcoming = [r for r in rows if wants_site_read(r)] if pool is not None else []
+        upcoming_at = 0
+        taken: set[str] = set()
+
+        def feed_pool() -> None:
+            """Keep up to twice the pool size of upcoming places' website reads started (#4586)."""
+            nonlocal upcoming_at
+            if pool is None:
+                return
+            while pool.pending < pool.size * 2 and upcoming_at < len(upcoming):
+                nxt = upcoming[upcoming_at]
+                upcoming_at += 1
+                key = row_key(nxt)
+                if key not in taken:
+                    pool.prefetch(key, str(nxt.get("website_url") or "").strip())
 
         async def resolve_channel_identity(channel: dict[str, Any], *, fallback_method: str) -> dict[str, Any]:
             """Resolve missing channel_id from channel_url for resilient downstream loading."""
@@ -848,210 +946,271 @@ async def discover_channels(
                     yield row
 
         total = len(rows)
-        for idx, row in enumerate(places(), 1):
-            county_name = str(row["county_name"]).strip()
-            raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
-            if raw_type in ("municipality", "municipalities", "city", "cities"):
-                jtype = "municipality"
-            elif raw_type in ("township", "townships", "town", "towns"):
-                jtype = "township"
-            elif raw_type in ("school_district", "school_districts"):
-                jtype = "school_district"
-            elif raw_type in ("special_district", "special_districts"):
-                jtype = "special_district"
-            else:
-                jtype = "county"
-            is_municipality = jtype != "county"
-            raw_website = str(row.get("website_url") or "").strip()
-            website = raw_website or None
-            if skip_homepage_scrape:
-                website = None
+        try:
+            for idx, row in enumerate(places(), 1):
+                county_name = str(row["county_name"]).strip()
+                raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
+                if raw_type in ("municipality", "municipalities", "city", "cities"):
+                    jtype = "municipality"
+                elif raw_type in ("township", "townships", "town", "towns"):
+                    jtype = "township"
+                elif raw_type in ("school_district", "school_districts"):
+                    jtype = "school_district"
+                elif raw_type in ("special_district", "special_districts"):
+                    jtype = "special_district"
+                else:
+                    jtype = "county"
+                is_municipality = jtype != "county"
+                raw_website = str(row.get("website_url") or "").strip()
+                website = raw_website or None
+                if skip_homepage_scrape:
+                    website = None
+                feed_pool()
+                # Street text or a host with no dot can't be read: skip it without a request, and count it (#4586).
+                malformed = bool(website) and is_malformed_website_url(raw_website)
+                if malformed:
+                    website = None
+                    timer.malformed_urls += 1
+                    note_reject(row.get("jurisdiction_id"), "malformed_website_url")
+                    logger.info("Not reading {}'s website: {!r} isn't a web address", county_name, raw_website)
 
-            rejected_scraped: list[dict[str, Any]] = []
-            post_reject: tuple[str, str] | None = None
-            scraped_top = choose_scraped_channel(
-                row.get("scraped_youtube_channels"),
-                jurisdiction_name=county_name,
-                jurisdiction_type=jtype,
-                state_code=state_code,
-                website_url=raw_website,
-                rejected_out=rejected_scraped,
-            )
-            record_probe = getattr(discovery, "_record_channel_probe", None)
-            if callable(record_probe):
-                for probe in rejected_scraped:
-                    record_probe(probe)
-            if scraped_top:
-                scraped_top = await _run_with_vpn_wait(
-                    f"discover {county_name}, {state_code}",
-                    lambda st=scraped_top: resolve_channel_identity(
-                        st,
-                        fallback_method=str(st.get("discovery_method") or "").strip()
-                        or "website_scrape",
-                    ),
-                )
-                post_reject = _scraped_channel_rejection(
-                    scraped_top,
+                rejected_scraped: list[dict[str, Any]] = []
+                post_reject: tuple[str, str] | None = None
+                scraped_top = choose_scraped_channel(
+                    row.get("scraped_youtube_channels"),
                     jurisdiction_name=county_name,
                     jurisdiction_type=jtype,
                     state_code=state_code,
                     website_url=raw_website,
+                    rejected_out=rejected_scraped,
                 )
-                if post_reject is not None:
-                    outcome, reason = post_reject
-                    if callable(record_probe):
-                        record_probe(
-                            {
-                                "channel_url": str(scraped_top.get("channel_url") or ""),
-                                "checked_at": datetime.now(UTC).isoformat(),
-                                "discovery_method": str(scraped_top.get("discovery_method") or "pattern_match"),
-                                "outcome": outcome,
-                                "http_status": None,
-                                "reason": reason,
-                                "channel_id": scraped_top.get("channel_id"),
-                                "channel_title": str(scraped_top.get("channel_title") or "")[:500],
-                            }
+                record_probe = getattr(discovery, "_record_channel_probe", None)
+                if callable(record_probe):
+                    for probe in rejected_scraped:
+                        record_probe(probe)
+                if scraped_top:
+                    scraped_top = await _run_with_vpn_wait(
+                        f"discover {county_name}, {state_code}",
+                        lambda st=scraped_top: resolve_channel_identity(
+                            st,
+                            fallback_method=str(st.get("discovery_method") or "").strip()
+                            or "website_scrape",
+                        ),
+                    )
+                    post_reject = _scraped_channel_rejection(
+                        scraped_top,
+                        jurisdiction_name=county_name,
+                        jurisdiction_type=jtype,
+                        state_code=state_code,
+                        website_url=raw_website,
+                    )
+                    if post_reject is not None:
+                        outcome, reason = post_reject
+                        if callable(record_probe):
+                            record_probe(
+                                {
+                                    "channel_url": str(scraped_top.get("channel_url") or ""),
+                                    "checked_at": datetime.now(UTC).isoformat(),
+                                    "discovery_method": str(scraped_top.get("discovery_method") or "pattern_match"),
+                                    "outcome": outcome,
+                                    "http_status": None,
+                                    "reason": reason,
+                                    "channel_id": scraped_top.get("channel_id"),
+                                    "channel_title": str(scraped_top.get("channel_title") or "")[:500],
+                                }
+                            )
+                        scraped_top = {}
+                if scraped_top:
+                    out.append(
+                        {
+                            "jurisdiction_id": row["jurisdiction_id"],
+                            "county_name": county_name,
+                            "jurisdiction_type": jtype,
+                            "website_url": website or "",
+                            "channel_id": scraped_top.get("channel_id", "") or "",
+                            "channel_url": scraped_top.get("channel_url", "") or "",
+                            "channel_title": title_fallback(scraped_top),
+                            "video_count": scraped_top.get("video_count", "") or "",
+                            "subscriber_count": scraped_top.get("subscriber_count", "") or "",
+                            "view_count": scraped_top.get("view_count", "") or "",
+                            "latest_upload": scraped_top.get("latest_upload", "") or "",
+                            "policy_score": scraped_top.get("policy_score", "") or "",
+                            "discovery_method": scraped_top.get("discovery_method", "website_scrape") or "website_scrape",
+                            "candidate_count": len(row.get("scraped_youtube_channels") or []),
+                            "top_candidates": summarize_candidates(row.get("scraped_youtube_channels") or [scraped_top]),
+                            "source_priority": "scraped_official_website",
+                            "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
+                        }
+                    )
+                    if found_batch is not None and out[-1].get("channel_id"):
+                        found_batch.add(row, out[-1], lambda r=row: report_checked(r))
+                    elif channel_is_stored(row, out[-1]):
+                        report_checked(row)
+                    note_reject(row.get("jurisdiction_id"), "channel_gate:refused", len(rejected_scraped))
+                    if idx % 10 == 0 or idx == total:
+                        logger.info("Progress: {}/{}", idx, total)
+                    timer.place_done()
+                    await flush_found_if_due()
+                    continue
+
+                reuse_site = bool(website) and site_check_is_fresh(
+                    row.get("site_checked_at"), recheck_after_days
+                )
+                if reuse_site:
+                    logger.info(
+                        "Website and guessed handles already checked for {}; searching YouTube only",
+                        county_name,
+                    )
+                skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
+                site_finished = False
+
+                def own_channel(
+                    channel: dict[str, Any], cn: str = county_name, jt: str = jtype, site_url: str = raw_website
+                ) -> bool:
+                    """A candidate this place keeps; the search ends at the first one (#4586)."""
+                    return (
+                        _searched_channel_rejection(
+                            channel,
+                            jurisdiction_name=cn,
+                            jurisdiction_type=jt,
+                            state_code=state_code,
+                            website_url=site_url,
                         )
-                    scraped_top = {}
-            if scraped_top:
+                        is None
+                    )
+
+                try:
+                    site_read = None
+                    if pool is not None and website and not reuse_site:
+                        key = row_key(row)
+                        taken.add(key)
+                        waited = time.monotonic()
+                        site_read = await _run_with_vpn_wait(
+                            f"read {county_name}'s website, {state_code}",
+                            lambda k=key, u=website: pool.get(k, u),
+                        )
+                        timer.add("site_wait", time.monotonic() - waited)
+                        timer.add("site_read", float(getattr(site_read, "seconds", 0.0) or 0.0))
+                    channels = await _run_with_vpn_wait(
+                        f"discover {county_name}, {state_code}",
+                        lambda cn=county_name, ws=website, muni=is_municipality, skip_site=reuse_site, sr=site_read: (
+                            discovery.discover_channels(
+                                city_name=cn if muni else None,
+                                county_name=None if muni else cn,
+                                state_code=state_code,
+                                homepage_url=ws,
+                                skip_website_scrape=skip_site,
+                                # A guessed handle is only ever accepted with a website to check it against.
+                                skip_handle_patterns=skip_site or not ws,
+                                site=sr,
+                                is_own_channel=own_channel,
+                            )
+                        ),
+                    )
+                    phases = getattr(discovery, "last_phase_seconds", None)
+                    if isinstance(phases, dict):
+                        timer.add_all(phases)
+                    # A malformed address is a finished website check too: a rerun needs only the search (#4586).
+                    site_finished = (bool(website) and not reuse_site) or malformed
+                except VpnRequiredError:
+                    note_reject(row.get("jurisdiction_id"), "vpn_wait_exhausted")
+                    raise
+                except Exception as exc:  # noqa: BLE001 - a failed place is counted and the run continues
+                    reason = "homepage_timeout" if is_homepage_timeout(exc) else f"discovery_error:{type(exc).__name__}"
+                    note_reject(row.get("jurisdiction_id"), reason)
+                    logger.warning("Discovery failed for {}: {}", county_name, exc)
+                    channels = []
+
+                rejected_search: list[dict[str, Any]] = []
+                top = choose_searched_channel(
+                    channels,
+                    jurisdiction_name=county_name,
+                    jurisdiction_type=jtype,
+                    state_code=state_code,
+                    website_url=raw_website,
+                    rejected_out=rejected_search,
+                )
+                if rejected_search and not top:
+                    logger.info(
+                        "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
+                    )
+                gate_refused = len(rejected_scraped) + len(rejected_search) + (1 if post_reject is not None else 0)
+                note_reject(row.get("jurisdiction_id"), "channel_gate:refused", gate_refused)
+                if top:
+                    top = await _run_with_vpn_wait(
+                        f"discover {county_name}, {state_code}",
+                        lambda t=top: resolve_channel_identity(
+                            t,
+                            fallback_method=str(t.get("discovery_method") or "").strip()
+                            or "fallback_discovery",
+                        ),
+                    )
                 out.append(
                     {
                         "jurisdiction_id": row["jurisdiction_id"],
                         "county_name": county_name,
                         "jurisdiction_type": jtype,
                         "website_url": website or "",
-                        "channel_id": scraped_top.get("channel_id", "") or "",
-                        "channel_url": scraped_top.get("channel_url", "") or "",
-                        "channel_title": title_fallback(scraped_top),
-                        "video_count": scraped_top.get("video_count", "") or "",
-                        "subscriber_count": scraped_top.get("subscriber_count", "") or "",
-                        "view_count": scraped_top.get("view_count", "") or "",
-                        "latest_upload": scraped_top.get("latest_upload", "") or "",
-                        "policy_score": scraped_top.get("policy_score", "") or "",
-                        "discovery_method": scraped_top.get("discovery_method", "website_scrape") or "website_scrape",
-                        "candidate_count": len(row.get("scraped_youtube_channels") or []),
-                        "top_candidates": summarize_candidates(row.get("scraped_youtube_channels") or [scraped_top]),
-                        "source_priority": "scraped_official_website",
+                        "channel_id": top.get("channel_id", "") or "",
+                        "channel_url": top.get("channel_url", "") or "",
+                        "channel_title": title_fallback(top),
+                        "video_count": top.get("video_count", "") or "",
+                        "subscriber_count": top.get("subscriber_count", "") or "",
+                        "view_count": top.get("view_count", "") or "",
+                        "latest_upload": top.get("latest_upload", "") or "",
+                        "policy_score": top.get("policy_score", "") or "",
+                        "discovery_method": top.get("discovery_method", "") or "",
+                        "candidate_count": len(channels),
+                        "top_candidates": summarize_candidates(channels),
+                        "rejected_candidates": " || ".join(
+                            f"{title_fallback(c)} | {c['reason']}" for c in rejected_search[:5]
+                        ),
+                        "source_priority": "fallback_discovery",
                         "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
                     }
                 )
-                if channel_is_stored(row, out[-1]):
-                    report_checked(row)
-                note_reject(row.get("jurisdiction_id"), "channel_gate:refused", len(rejected_scraped))
+                quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
+                if quota_skipped:
+                    note_reject(row.get("jurisdiction_id"), "quotaExceeded")
+                if found_batch is not None and out[-1].get("channel_id"):
+                    # Stamped once the batch holding it is loaded; a stop before that repeats the place (#4108).
+                    def after_load(r: dict[str, Any] = row, sf: bool = site_finished) -> None:
+                        if sf:
+                            report_site_checked(r)
+                        report_checked(r)
+
+                    found_batch.add(row, out[-1], after_load)
+                else:
+                    stored = channel_is_stored(row, out[-1])
+                    if site_finished and stored:
+                        # The website and guessed handles are done: a rerun needs only the search (#3693, #4586).
+                        report_site_checked(row)
+                    if quota_skipped and not top:
+                        # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
+                        # and the next run (after the reset) tries the search again (#3563). The website check, when
+                        # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
+                        logger.warning(
+                            "Not marking {} as channel-checked: its YouTube API search was skipped (quota)",
+                            county_name,
+                        )
+                    elif stored:
+                        report_checked(row)
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
-                continue
+                timer.place_done()
+                await flush_found_if_due()
 
-            reuse_site = bool(website) and site_check_is_fresh(
-                row.get("site_checked_at"), recheck_after_days
-            )
-            if reuse_site:
+            if left_for_search:
+                for row in left_for_search:
+                    note_reject(row.get("jurisdiction_id"), "quotaExceeded")
                 logger.info(
-                    "Website and guessed handles already checked for {}; searching YouTube only",
-                    county_name,
+                    "Left {} place(s) in {} for the next run: they need only the YouTube search, and no key can search now",
+                    len(left_for_search),
+                    state_code,
                 )
-            skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
-            site_finished = False
-            try:
-                channels = await _run_with_vpn_wait(
-                    f"discover {county_name}, {state_code}",
-                    lambda cn=county_name, ws=website, muni=is_municipality, skip_site=reuse_site: (
-                        discovery.discover_channels(
-                            city_name=cn if muni else None,
-                            county_name=None if muni else cn,
-                            state_code=state_code,
-                            homepage_url=ws,
-                            skip_website_scrape=skip_site,
-                            # A guessed handle is only ever accepted with a website to check it against.
-                            skip_handle_patterns=skip_site or not ws,
-                        )
-                    ),
-                )
-                site_finished = bool(website) and not reuse_site
-            except VpnRequiredError:
-                note_reject(row.get("jurisdiction_id"), "vpn_wait_exhausted")
-                raise
-            except Exception as exc:  # noqa: BLE001 - a failed place is counted and the run continues
-                reason = "homepage_timeout" if is_homepage_timeout(exc) else f"discovery_error:{type(exc).__name__}"
-                note_reject(row.get("jurisdiction_id"), reason)
-                logger.warning("Discovery failed for {}: {}", county_name, exc)
-                channels = []
-
-            rejected_search: list[dict[str, Any]] = []
-            top = choose_searched_channel(
-                channels,
-                jurisdiction_name=county_name,
-                jurisdiction_type=jtype,
-                state_code=state_code,
-                website_url=raw_website,
-                rejected_out=rejected_search,
-            )
-            if rejected_search and not top:
-                logger.info(
-                    "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
-                )
-            gate_refused = len(rejected_scraped) + len(rejected_search) + (1 if post_reject is not None else 0)
-            note_reject(row.get("jurisdiction_id"), "channel_gate:refused", gate_refused)
-            if top:
-                top = await _run_with_vpn_wait(
-                    f"discover {county_name}, {state_code}",
-                    lambda t=top: resolve_channel_identity(
-                        t,
-                        fallback_method=str(t.get("discovery_method") or "").strip()
-                        or "fallback_discovery",
-                    ),
-                )
-            out.append(
-                {
-                    "jurisdiction_id": row["jurisdiction_id"],
-                    "county_name": county_name,
-                    "jurisdiction_type": jtype,
-                    "website_url": website or "",
-                    "channel_id": top.get("channel_id", "") or "",
-                    "channel_url": top.get("channel_url", "") or "",
-                    "channel_title": title_fallback(top),
-                    "video_count": top.get("video_count", "") or "",
-                    "subscriber_count": top.get("subscriber_count", "") or "",
-                    "view_count": top.get("view_count", "") or "",
-                    "latest_upload": top.get("latest_upload", "") or "",
-                    "policy_score": top.get("policy_score", "") or "",
-                    "discovery_method": top.get("discovery_method", "") or "",
-                    "candidate_count": len(channels),
-                    "top_candidates": summarize_candidates(channels),
-                    "rejected_candidates": " || ".join(
-                        f"{title_fallback(c)} | {c['reason']}" for c in rejected_search[:5]
-                    ),
-                    "source_priority": "fallback_discovery",
-                    "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
-                }
-            )
-            stored = channel_is_stored(row, out[-1])
-            if site_finished and stored:
-                report_site_checked(row)
-            quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
-            if quota_skipped:
-                note_reject(row.get("jurisdiction_id"), "quotaExceeded")
-            if quota_skipped and not top:
-                # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
-                # and the next run (after the reset) tries the search again (#3563). The website check, when
-                # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
-                logger.warning(
-                    "Not marking {} as channel-checked: its YouTube API search was skipped (quota)",
-                    county_name,
-                )
-            elif stored:
-                report_checked(row)
-            if idx % 10 == 0 or idx == total:
-                logger.info("Progress: {}/{}", idx, total)
-
-        if left_for_search:
-            for row in left_for_search:
-                note_reject(row.get("jurisdiction_id"), "quotaExceeded")
-            logger.info(
-                "Left {} place(s) in {} for the next run: they need only the YouTube search, and no key can search now",
-                len(left_for_search),
-                state_code,
-            )
+        finally:
+            if pool is not None:
+                await pool.close()
     return out
 
 
@@ -1102,8 +1261,13 @@ def load_candidates_for_state(
     min_duration_seconds: int = 120,
     jurisdiction_type: str = "county",
     days: int = DEFAULT_DAYS,
+    results_path: Path | None = None,
 ) -> int:
-    """Load a state's candidate CSV into bronze; return subprocess exit code."""
+    """Load a state's candidate CSV into bronze; return subprocess exit code.
+
+    With ``results_path``, the loader loads every row in its one process (``--in-process``, #4586) and writes the
+    jurisdiction ids it loaded there as JSON.
+    """
     if not _LOAD_SCRIPT.is_file():
         logger.error("Load script missing: {}", _LOAD_SCRIPT)
         return 2
@@ -1128,8 +1292,22 @@ def load_candidates_for_state(
         "--python",
         python,
     ]
+    if results_path is not None:
+        argv += ["--in-process", "--results", str(results_path)]
     logger.info("Loading candidates for {} from {}", state_code, csv_path)
     return subprocess.run(argv, check=False, cwd=str(_REPO_ROOT)).returncode
+
+
+def read_loaded_ids(path: Path) -> set[str] | None:
+    """Jurisdiction ids the in-process loader wrote to ``path`` (#4586); ``None`` when it wrote nothing readable."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ids = data.get("loaded") if isinstance(data, dict) else data
+    if not isinstance(ids, list):
+        return None
+    return {str(i) for i in ids if str(i or "").strip()}
 
 
 def discover_one_state(
@@ -1150,12 +1328,18 @@ def discover_one_state(
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
     issues: DiscoverIssueStats | None = None,
+    site_pool_size: int = DEFAULT_SITE_POOL,
+    load_batch_size: int = DEFAULT_LOAD_BATCH_ROWS,
+    load_batch_seconds: float = DEFAULT_LOAD_BATCH_SECONDS,
+    timer: DiscoverTimer | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
-    When ``load`` is true, each channel is cataloged as soon as it is found, before its place is marked
-    checked, so a run that stops keeps every channel it found (#740, #4108). Without ``load``, a place
-    with a channel stays in the queue until something loads the CSV; the loader marks it checked.
+    When ``load`` is true, found channels are cataloged in batches of ``load_batch_size`` (or after
+    ``load_batch_seconds``, at the end of the state, and on exit), and a place is marked checked only after
+    its channel is loaded, so a run that stops keeps every channel it found (#740, #4108, #4586). Without
+    ``load``, a place with a channel stays in the queue until something loads the CSV; the loader marks it checked.
+    Places come best first across the state's entity types (#4586).
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     ``issues``, when set, collects operator blocks and noise for the run summary (#710).
     """
@@ -1176,6 +1360,7 @@ def discover_one_state(
         scope = f" ({'launch set' if launch == 'only' else 'outside the launch set'})" if launch else ""
         logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
         missing.extend(entity_rows)
+    missing = best_first(missing)
     if not missing:
         logger.success("No missing jurisdiction mappings for {}", state_code)
         return 0
@@ -1208,25 +1393,38 @@ def discover_one_state(
     out_path = _state_output_path(output, state_code, multi)
     default_jtype = _ENTITY_SPEC[entity_list[0]][0] if len(entity_list) == 1 else "county"
 
-    def on_found(row: dict[str, Any], result: dict[str, Any]) -> bool:
-        if not load:
-            return False
-        one_path = out_path.with_name(f"{out_path.stem}_found{out_path.suffix}")
-        write_csv(one_path, [result])
+    def load_batch(results: list[dict[str, Any]]) -> bool | set[str]:
+        """One loader process for a batch of found channels; the ids it loaded (#4586)."""
+        batch_path = out_path.with_name(f"{out_path.stem}_found{out_path.suffix}")
+        done_path = out_path.with_name(f"{out_path.stem}_found_loaded.json")
+        write_csv(batch_path, results)
+        done_path.unlink(missing_ok=True)
         ec = load_candidates_for_state(
-            one_path,
+            batch_path,
             state_code,
             python=python or sys.executable,
             max_videos=max_videos,
             min_duration_seconds=min_duration_seconds,
             jurisdiction_type=default_jtype,
             days=days,
+            results_path=done_path,
         )
+        loaded = read_loaded_ids(done_path)
+        if loaded is None:
+            if ec != 0:
+                logger.warning("Load of {} found channel(s) exited {}", len(results), ec)
+            return ec == 0
         if ec != 0:
-            logger.warning(
-                "Load for {} exited {}; the place stays in the queue for the next run", row.get("county_name"), ec
-            )
-        return ec == 0
+            logger.warning("Load of {} found channel(s) exited {}; {} loaded", len(results), ec, len(loaded))
+        return loaded
+
+    found_batch = (
+        FoundBatch(load_batch, max_rows=load_batch_size, max_wait_seconds=load_batch_seconds) if load else None
+    )
+
+    def on_found(_row: dict[str, Any], _result: dict[str, Any]) -> bool:
+        # Without --load a found channel waits in the CSV for its loader, which marks the place checked.
+        return False
 
     try:
         results = asyncio.run(
@@ -1239,11 +1437,20 @@ def discover_one_state(
                 on_found=on_found,
                 recheck_after_days=recheck_after_days,
                 issues=issues,
+                site_pool_size=site_pool_size,
+                found_batch=found_batch,
+                timer=timer,
             )
         )
     finally:
-        if progress_conn is not None:
-            progress_conn.close()
+        try:
+            if found_batch is not None and len(found_batch):
+                # The end of the state, or a stop: load what was found, then stamp it (#4108, #4586).
+                logger.info("Loading the last {} found channel(s) for {}", len(found_batch), state_code)
+                found_batch.flush()
+        finally:
+            if progress_conn is not None:
+                progress_conn.close()
     write_csv(out_path, results)
 
     with_channel = sum(1 for r in results if r.get("channel_id"))
@@ -1254,6 +1461,18 @@ def discover_one_state(
         with_channel,
     )
     return with_channel
+
+
+def install_stop_handler() -> None:
+    """Make SIGTERM (the dashboard's Stop) raise ``KeyboardInterrupt``, like Ctrl-C (#4586).
+
+    Without it Python exits at once on SIGTERM and the ``finally`` that loads the waiting batch never runs, so up to
+    ``--load-batch-size`` found channels would be searched again next run. With it, ``asyncio.run`` cancels the
+    search, the site pool closes, and :func:`discover_one_state` loads and stamps the batch before the run ends. A
+    loader child in the same process group gets the SIGTERM too; its batch reports nothing loaded and those places
+    stay queued (#4108).
+    """
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
 
 @exit_if_vpn_off
@@ -1355,6 +1574,30 @@ def main() -> int:
             f"(default: {DEFAULT_RECHECK_AFTER_DAYS}; 0 = search every jurisdiction still missing a channel)"
         ),
     )
+    p.add_argument(
+        "--site-pool",
+        type=int,
+        default=DEFAULT_SITE_POOL,
+        help=(
+            "Websites read at once, never more than one request at a time per host "
+            f"(default: {DEFAULT_SITE_POOL}; 0 = one place at a time, as before #4586)"
+        ),
+    )
+    p.add_argument(
+        "--load-batch-size",
+        type=int,
+        default=DEFAULT_LOAD_BATCH_ROWS,
+        help=f"When --load, found channels loaded per loader call (default: {DEFAULT_LOAD_BATCH_ROWS}; #4586)",
+    )
+    p.add_argument(
+        "--load-batch-seconds",
+        type=float,
+        default=DEFAULT_LOAD_BATCH_SECONDS,
+        help=(
+            "When --load, the longest a found channel waits for its batch, so the dashboard clock keeps moving "
+            f"(default: {DEFAULT_LOAD_BATCH_SECONDS:.0f}; #4586)"
+        ),
+    )
     args = p.parse_args()
 
     try:
@@ -1395,6 +1638,8 @@ def main() -> int:
     action_dir = _REPO_ROOT / "data" / "cache" / "batch_jobs"
     action_stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     issues.enable_autosave(action_dir, action_stamp)
+    timer = DiscoverTimer()
+    install_stop_handler()
     try:
         for launch, state_code, pass_entities in plan_passes(
             states, entities, order=args.order, launch_only=bool(args.launch_only)
@@ -1417,8 +1662,13 @@ def main() -> int:
                 launch=launch,
                 launch_min_population=int(args.launch_min_population),
                 issues=issues,
+                site_pool_size=int(args.site_pool),
+                load_batch_size=int(args.load_batch_size),
+                load_batch_seconds=float(args.load_batch_seconds),
+                timer=timer,
             )
     finally:
+        logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
         write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)
     return 0
 

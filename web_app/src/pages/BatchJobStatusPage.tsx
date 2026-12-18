@@ -35,6 +35,8 @@ import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
 import BudgetPanel from '../components/batch/BudgetPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
+import { DiscoverPaceDetails } from '../components/batch/DiscoverPaceDetails'
+import { discoverPaceLabel, latestIso } from '../components/batch/discoverPaceLogic'
 import {
   MAX_DAYS,
   MAX_VIDEOS_PER_PLACE,
@@ -1978,7 +1980,8 @@ export default function BatchJobStatusPage() {
                 ...stalledSteps,
               ]).map((s) => s.step),
             )
-            const discoverNote = ls?.launch_steps?.find((s) => s.step === 'discover')?.note
+            const discoverStep = ls?.launch_steps?.find((s) => s.step === 'discover')
+            const discoverNote = discoverStep?.note
             const runningStages = new Set<PipelineStage>()
             outsideSteps.forEach((s) =>
               (stepStages[s] ?? []).forEach((g) => runningStages.add(g)),
@@ -2340,8 +2343,13 @@ export default function BatchJobStatusPage() {
                   const total = r?.total ?? 0
                   const failed = r?.failed ?? 0
                   const pct = total ? (done / total) * 100 : 0
-                  const ago = data.from_saved ? null : agoFromIso(r?.last_at)
                   const running = runningStages.has(st.stage)
+                  // #4593: a running Discover's Last activity also follows its log, so the column moves even while the
+                  // page shows a saved copy (from_saved) or the searches are used up and no search stamp lands.
+                  const discoverLogAt =
+                    st.stage === 'discover' && running && discoverStep?.state === 'running' ? discoverStep.last_at : ''
+                  const activityIso = latestIso(data.from_saved ? '' : r?.last_at, discoverLogAt)
+                  const ago = agoFromIso(activityIso || undefined)
                   const stopStep = stopStepForStage(st.stage)
                   const expanded = expandedStage === st.stage
                   const tm = data.stage_report?.timing?.[st.stage]
@@ -2445,7 +2453,16 @@ export default function BatchJobStatusPage() {
                             {formatCompactNumber(done)}
                           </span>{' '}
                           / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
-                          {running && stagePaceLabel(done, total, effectiveSecs) ? (
+                          {running && st.stage === 'discover' && r && discoverPaceLabel(r) ? (
+                            <span
+                              className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
+                              data-testid="stage-pace-discover"
+                              title={r.eta_note || "This run's pace and estimated finish (expand the row for the details)"}
+                            >
+                              · {discoverPaceLabel(r)}
+                            </span>
+                          ) : null}
+                          {running && st.stage !== 'discover' && stagePaceLabel(done, total, effectiveSecs) ? (
                             <span
                               className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
                               data-testid={`stage-pace-${st.stage}`}
@@ -2642,6 +2659,14 @@ export default function BatchJobStatusPage() {
                     {expanded ? (
                       <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-600">
                         <div className="flex flex-wrap gap-x-6 gap-y-1">
+                          {st.stage === 'discover' ? (
+                            <DiscoverPaceDetails
+                              row={r ?? {}}
+                              step={discoverStep?.state === 'running' ? discoverStep : undefined}
+                              ago={agoFromIso}
+                            />
+                          ) : (
+                          <>
                           <span>
                             avg <b className="text-slate-800">{fmtSecs(avgSecs)}</b>/file
                             {effectiveSecs ? ` · ${Math.round(3600 / effectiveSecs)}/hr` : ''}
@@ -2670,6 +2695,8 @@ export default function BatchJobStatusPage() {
                             </b>
                             {tm?.last_at ? ` · ${agoFromIso(tm.last_at) ?? ''}` : ''}
                           </span>
+                          </>
+                          )}
                           {running &&
                           expandedOwnsFullRunLog &&
                           displayLog?.current ? (

@@ -448,8 +448,8 @@ make setup-backup-drive
 sudo mkdir -p /mnt/i && sudo mount -t drvfs 'I:' /mnt/i
 echo 'I: /mnt/i drvfs defaults 0 0' | sudo tee -a /etc/fstab
 # 3. Create the Drive folder and bind-mount it over the repo directory (#4377, #612):
-mkdir -p "/mnt/i/My Drive/CommunityOne/open-navigator-backups"
-sudo mount --bind "/mnt/i/My Drive/CommunityOne/open-navigator-backups" open-navigator-backups
+mkdir -p "/mnt/i/My Drive/open-navigator-backups"
+sudo mount --bind "/mnt/i/My Drive/open-navigator-backups" open-navigator-backups
 # 4. Verify (must be a mountpoint, not only an existing local directory):
 mountpoint open-navigator-backups && echo "Yes Drive backup folder ready"
 ```

@@ -26,6 +26,7 @@ import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
+import TownTopicMoments from './TownTopicMoments'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 /**
@@ -284,9 +285,10 @@ export default function TownFrontPage() {
   const edition = leadEdition.data ?? null
   const rollup = (edition ?? newestEdition.data)?.edition_kind === 'county_rollup'
   // A place's posted meetings with their time and room; a county edition's agenda items (release review 2026-12-18).
-  const upcoming = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const upcoming = comingUp.items
   const stories = topStories(edition)
-  const nothing = !loading && !failed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
+  const nothing = !loading && !failed && !comingUp.isPending && !comingUp.isError && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 
   return (
     <div data-testid="town-front">
@@ -303,12 +305,14 @@ export default function TownFrontPage() {
           }
         />
       )}
-      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || hasNews) && (
-        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || hasNews) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || hasNews || comingUp.isPending || comingUp.isError) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || hasNews || comingUp.isPending || comingUp.isError) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
             <TopStories edition={edition} place={place} today={today} weeks={weeks} onPick={setPicked} />
           )}
           <div className="space-y-8">
+            {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
+            {comingUp.isError && <LoadError what="the meetings coming up" onRetry={comingUp.refetch} />}
             <ComingUp items={upcoming} today={today} place={place} />
             <LatestNews data={news.data} place={place} />
           </div>
@@ -333,6 +337,7 @@ export default function TownFrontPage() {
         </div>
       )}
       <NextEvents data={events.data} place={place} />
+      <TownTopicMoments place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />

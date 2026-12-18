@@ -107,7 +107,7 @@ journey('01 first-time visitor finds their town', async (page) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/where you live/i)
   await page.getByRole('textbox', { name: /ZIP code/i }).fill('35401')
-  await page.getByRole('button', { name: 'Find my town' }).click()
+  await page.getByTestId('find-my-town').getByRole('button', { name: 'Find your town' }).click()
   await page.waitForURL(/\/jurisdiction\/tuscaloosa_/, { timeout: 60_000 })
   await expect(page.getByRole('heading', { level: 1, name: 'Tuscaloosa' })).toBeVisible({ timeout: 60_000 })
   await noSidewaysScroll(page)
@@ -295,7 +295,7 @@ journey('13 visitor searches for a decision and acts', async (page) => {
 journey('14 returning visitor sees their town', async (page) => {
   await page.goto('/')
   await page.getByRole('textbox', { name: /ZIP code/i }).fill('35401')
-  await page.getByRole('button', { name: 'Find my town' }).click()
+  await page.getByTestId('find-my-town').getByRole('button', { name: 'Find your town' }).click()
   await page.waitForURL(/\/jurisdiction\/tuscaloosa_/, { timeout: 60_000 })
   await settle(page)
   // A new visit in the same browser.

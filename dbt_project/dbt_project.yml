@@ -395,7 +395,6 @@ models:
       pending_mdm_person: {+tags: [protected_after_drop]}
       person_government: {+tags: [protected_after_drop]}
       person_government_term: {+tags: [protected_after_drop]}
-      platform_meeting: {+tags: [protected_after_drop]}
       policy_question: {+tags: [protected_after_drop]}
       policy_question_trend: {+tags: [protected_after_drop]}
       public_comment: {+tags: [protected_after_drop]}
