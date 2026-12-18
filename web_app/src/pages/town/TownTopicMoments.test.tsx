@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { TopicPlaceMeeting, TopicPlaceMeetings } from '../../api/topics'
-import { TopicMomentsBody } from './TownTopicMoments'
+import { basisCaption, TopicMomentsBody } from './TownTopicMoments'
 import { ANIMAL_SHELTERS, momentLink, ownRows } from '../../utils/townTopicMoments'
 
 const place = { jurisdiction_id: 'testville_0100001', name: 'Testville', state_code: 'AL', jurisdiction_type: 'city' }
@@ -89,9 +89,11 @@ describe('TownTopicMoments (#4632)', () => {
     expect(out).not.toContain('2809263')
     expect(out).toContain('href="https://public.powerdms.com/TuscaloosaAL/documents/2797703"')
     expect(out).toContain('target="_blank"')
-    expect(out).toContain('meeting minutes and agendas')
     expect(out).toContain('More on this topic →')
     expect(out).not.toContain('All 4 meetings')
+    const docs = [doc('1', '2026-11-04', 'minutes', 'https://public.powerdms.com/TuscaloosaAL/documents/2979701')]
+    expect(basisCaption(place.name, ANIMAL_SHELTERS, docs, 4)).toContain('meeting minutes and agendas')
+    expect(basisCaption(place.name, ANIMAL_SHELTERS, [...docs, row('aaaaaaaaaaa')], 5)).toContain('captions or meeting minutes and agendas')
   })
 
   it('blocks non-http document URLs and keeps agendas from different bodies on the same day (#4636)', () => {

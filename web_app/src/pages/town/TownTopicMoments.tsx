@@ -14,7 +14,7 @@ import { shortDate } from '../../utils/townPaths'
 const SHOWN = 3
 const FETCH_LIMIT = 10
 
-function basisCaption(placeName: string, topic: TopicRef, rows: ReturnType<typeof ownRows>, total: number): string {
+export function basisCaption(placeName: string, topic: TopicRef, rows: ReturnType<typeof ownRows>, total: number): string {
   const hasDocs = rows.some((r) => r.kind === 'document')
   const hasMeetings = rows.some((r) => r.kind !== 'document')
   const where =
