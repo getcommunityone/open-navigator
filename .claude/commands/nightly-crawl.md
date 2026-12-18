@@ -325,11 +325,14 @@ table, or `--vars '{allow_shrink: true}'`). Any other failure is handled like th
 Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until
 2026-12-10 they ran only by hand, and the served links fell 897,514 behind the topic tagger. Both are incremental
 (#2510): a quiet night scans only the new transcripts. The build runs
-`assert_topic_transcript_link_covers_keyword_topic`, which fails if the served links miss any tagged meeting:
+`assert_topic_transcript_link_covers_keyword_topic`, which fails if the served links miss any tagged meeting. Since
+#4582 the `topic-nightly` timer does this, and the weekly edition, every morning at 5:30 (`python -m hosting.topic_nightly`);
+if the last line of `data/cache/topic_nightly/runs.jsonl` is from today with `"status": "ok"`, skip this build. Keep the
+batch: without it one run scans every unscanned transcript and spills past `temp_file_limit`:
 
 ```bash
 cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_topic_keyword_hash int_transcript_keyword_topic \
-  int_transcript_keyword_scan topic_transcript_link
+  int_transcript_keyword_scan topic_transcript_link --vars '{keyword_scan_batch: 30000}'
 ```
 
 A failure here is handled like the rebuild above: stop before publishing, report the node and its error line.

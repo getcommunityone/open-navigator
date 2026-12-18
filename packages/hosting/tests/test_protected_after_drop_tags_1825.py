@@ -26,6 +26,14 @@ RETIRED = {
 # bronze_platform_meeting, which the platform readers write and which only grows (398,272 rows against gold's 37,889
 # on 2026-12-18), so it is rebuilt every night.
 RELEASED = {"platform_meeting"}
+# #4582 (owner, 2026-12-18, option 1): the incremental topic models only add, re-tag and merge rows for transcripts
+# they scan, so a run can't wipe them the way a table swap can. hosting.topic_nightly builds them by name each morning,
+# after the guarded nightly_meetings build; they stay out of nightly_safe, which runs before event_documents moves.
+RELEASED_TOPIC = {
+    "int_transcript_keyword_topic",
+    "int_transcript_keyword_scan",
+    "topic_transcript_link",
+}
 NIGHTLY_END_MODELS = {
     "meeting_browse",
     "event_decision",
@@ -65,7 +73,7 @@ def tagged_models() -> set[str]:
 def test_every_model_on_the_plan_is_tagged_and_nothing_else():
     names = plan_list()
     assert len(names) == len(set(names)) == 316
-    assert tagged_models() == set(names) - RETIRED - RELEASED
+    assert tagged_models() == set(names) - RETIRED - RELEASED - RELEASED_TOPIC
 
 
 def test_nightly_safe_is_the_nightly_selection_minus_the_tag():
@@ -91,3 +99,11 @@ def test_released_models_are_built_every_night():
     named = {u["value"] for u in union if u.get("method") == "fqn"}
     assert RELEASED <= named
     assert not (RELEASED & tagged_models())
+
+
+def test_released_topic_models_are_built_by_the_topic_nightly():
+    from hosting.topic_nightly import NIGHTLY_MODELS
+
+    assert RELEASED_TOPIC <= set(NIGHTLY_MODELS)
+    assert not (RELEASED_TOPIC & tagged_models())
+    assert not (set(NIGHTLY_MODELS) & tagged_models())

@@ -209,6 +209,45 @@ and the night stops before publishing. A deliberate removal, on the owner's word
 transcribed meetings without analysis show in `recent_transcribed_meeting`. The live site changes only after step 5,
 which still waits for the owner to say "publish".
 
+## Topics are tagged each morning (#4582)
+
+**Choice (owner, 2026-12-18, option 1 on #4582):** take the incremental topic models off `protected_after_drop` and build
+a named list each morning, from a timer. The topic scan had last run by hand, so the week of 2026-12-07's editions went
+out with no topics. The other options were a `+` walk with a row-count check (80 models, 33 of them protected), or
+waiting for #4523.
+
+**Released:** `int_transcript_keyword_topic`, `int_transcript_keyword_scan` and `topic_transcript_link`. They are
+incremental (delete+insert or merge on their keys): a run touches only the transcripts it scans, and their sync hooks
+remove only transcripts that left `event_documents`. This differs from #4523's reasoning ("untagging would open them to
+every other selection"): these three can't be emptied by a rebuild, so being in other selections costs nothing. They stay
+out of `nightly_safe`, which runs before `event_documents` moves.
+
+**What runs:** `topic-nightly.timer` at 5:30 a.m. Central starts `python -m hosting.topic_nightly`
+(`packages/hosting/src/hosting/topic_nightly.py`):
+
+1. `dbt parse` into `target/topic_nightly`; the run stops if any listed model is tagged `protected_after_drop` again.
+2. Row counts of the listed tables (gold and intermediate).
+3. `dbt build --selector nightly_meetings` (the #4523 build above, with its guards), so the night's transcripts are in
+   `event_documents`.
+4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 30000}'`: the topic
+   phrase and hash tables, the three released models, the edition's meeting list (`student_event_video`,
+   `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
+   finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the local `public`
+   views.
+5. Row counts again. A table that lost more than 10% of its rows fails the run.
+6. Moves the local API's data version (`hosting.warm_api`).
+
+Every dbt call goes through `hosting.dbt_guard` with no wait: when another build holds the lock, the morning is
+skipped. It names no dbt target, so it never builds Neon or Lakebase. A failure sends one job alert (step and time
+only). Each run adds a line to `data/cache/topic_nightly/runs.jsonl`.
+
+**Batch:** on 2026-12-18 about 345,200 transcripts were not yet in the scan log. Newest first, 30,000 a morning, the
+backlog clears in about 12 mornings; the new week's meetings are tagged on the first. Each run's minutes are in the
+runs file; if one goes past two hours, lower `--batch`.
+
+**What it does not do:** an edition already published keeps what it had, so the week of 2026-12-07 stays without
+topics. `topic_upcoming`, `item_interestingness` and the other protected tables the edition reads are not rebuilt here.
+
 ## Still to do (#1825)
 
 - A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them (owner / laptop).

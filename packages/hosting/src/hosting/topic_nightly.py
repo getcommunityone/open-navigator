@@ -1,0 +1,362 @@
+"""Tag the night's new transcripts with topics and append the finished week's edition (#4582).
+
+New transcripts reach bronze every night, but nothing turned them into topics on a schedule: the topic scan last ran
+by hand, and the week of 2026-12-07's editions went out with no topics. This command runs from
+``topic-nightly.timer`` (``packages/hosting/systemd/``) each morning, on the local warehouse only:
+
+1. ``dbt parse``, then refuse if any model in ``NIGHTLY_MODELS`` is tagged ``protected_after_drop`` (the owner released
+   these on #4582, option 1; a model tagged again later must not be rebuilt here without a new decision).
+2. Row counts of the listed tables (``hosting.nightly_guard``), before.
+3. ``dbt build --selector nightly_meetings``: the guarded meeting and transcript rebuild the owner chose on #4523, so the
+   night's transcripts are in ``event_documents`` before they are tagged. Each of its models rolls its own rebuild
+   back rather than lose rows.
+4. ``dbt build --select <NIGHTLY_MODELS>`` with ``keyword_scan_batch``: the topic scan (newest transcripts first),
+   its links, the meeting list the edition reads, and the weekly edition. ``weekly_edition`` only appends a finished
+   week, so the Monday run adds last week with its topics. The ``on-run-end`` hook republishes the ``public`` views
+   (``publish_public_serving``, view mode, this database only).
+5. Row counts after; a table that lost more than 10% of its rows is reported as a failure.
+6. Moves the local API's data version (``hosting.warm_api``), so the site drops its cached answers.
+
+Every dbt step goes through ``hosting.dbt_guard`` with ``--wait-minutes 0``: when another build holds the lock, the
+night is skipped (exit 0). It never names a dbt target, so it can't publish to Neon or Lakebase. A failure sends a job
+alert through ntfy (``core_lib.job_watch.send_ntfy``) with the step name and time only, never log text. Each run
+appends one JSON line (steps, minutes, counts) to ``data/cache/topic_nightly/runs.jsonl``.
+
+    python -m hosting.topic_nightly
+    python -m hosting.topic_nightly --dry-run
+    python -m hosting.topic_nightly --batch 30000
+
+Docs: ``web_docs/docs/development/start-all.md`` (Nightly timers) and ``nightly-rebuild-guard.md``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from loguru import logger
+
+from hosting import dbt_guard, nightly_guard
+
+#: The models rebuilt each night, by name and in build order (#4582). Never a ``+model`` walk. None may be tagged
+#: ``protected_after_drop``; the incremental topic models were released from it on #4582 (owner, option 1).
+NIGHTLY_MODELS: tuple[str, ...] = (
+    "int_topic_phrase",  # must carry is_multi_word (#3896), which the scan reads
+    "int_topic_keyword_hash",  # topic fingerprints: an edited topic is scanned again
+    "int_transcript_keyword_topic",  # incremental: tags transcripts not yet in the scan log
+    "int_transcript_keyword_scan",  # incremental: logs what was scanned, same run and same batch
+    "topic_transcript_link",  # incremental: the served quote links
+    "student_event_video",
+    "int_recorded_meeting",
+    "meeting_source_map",
+    "int_weekly_edition__meeting",
+    "int_weekly_edition__meeting_copy",
+    "int_weekly_edition__member",
+    "int_weekly_edition__source",
+    "int_weekly_edition__spine",
+    "weekly_edition",  # incremental append: adds a finished week, never rewrites one
+    "weekly_edition_item",  # incremental append: that week's lines
+    "weekly_edition_live_item",  # this week so far, on the town page (#4600)
+)
+
+#: The guarded meeting and transcript rebuild (#4523, dbt_project/selectors.yml).
+MEETINGS_SELECTOR = "nightly_meetings"
+
+#: Unscanned transcripts tagged per night, newest first (macros/keyword_scan_batch.sql).
+DEFAULT_BATCH = 30000
+
+#: Schemas whose tables are counted before and after (the scan tables are in ``intermediate``).
+COUNTED_SCHEMAS: tuple[str, ...] = ("gold", "intermediate")
+
+EXIT_OK = 0
+EXIT_FAIL = 1
+
+RUNS_FILE = Path("data") / "cache" / "topic_nightly" / "runs.jsonl"
+
+#: Where ``dbt parse`` writes this run's manifest, so it never overwrites ``target/`` under a build that is running.
+PARSE_TARGET = Path("target") / "topic_nightly"
+
+
+@dataclass
+class RunRecord:
+    started_at: str
+    status: str = "running"  # ok | skipped | failed
+    failed_step: str | None = None
+    exit_code: int | None = None
+    minutes: float | None = None
+    batch: int = DEFAULT_BATCH
+    steps: dict[str, float] = field(default_factory=dict)  # step name → minutes
+    counts_before: dict[str, int | None] = field(default_factory=dict)
+    counts_after: dict[str, int | None] = field(default_factory=dict)
+    shrunk: list[str] = field(default_factory=list)
+
+
+def repo_root(start: Path | None = None) -> Path:
+    """Checkout root that holds ``dbt_project/`` (worktree or main)."""
+    here = (start or Path.cwd()).resolve()
+    for root in (here, *here.parents):
+        if (root / "dbt_project" / "dbt_project.yml").is_file():
+            return root
+    raise FileNotFoundError("dbt_project/dbt_project.yml not found above " + str(here))
+
+
+def build_steps(batch: int) -> list[tuple[str, list[str]]]:
+    """The dbt calls, in order: (step name, dbt args)."""
+    return [
+        ("meetings", ["build", "--selector", MEETINGS_SELECTOR]),
+        (
+            "topics",
+            [
+                "build",
+                "--select",
+                *NIGHTLY_MODELS,
+                "--vars",
+                json.dumps({"keyword_scan_batch": int(batch)}),
+            ],
+        ),
+    ]
+
+
+def _run_guarded(
+    dbt_args: Sequence[str], *, cwd: Path, wait_minutes: float = 0.0
+) -> int:
+    """``python -m hosting.dbt_guard --wait-minutes N -- …``; returns its exit code (dbt's own, or 75 when busy)."""
+    cmd = [
+        sys.executable,
+        "-m",
+        "hosting.dbt_guard",
+        "--wait-minutes",
+        str(wait_minutes),
+        "--",
+        *dbt_args,
+    ]
+    env = dict(os.environ)
+    env.setdefault("DBT_PROFILES_DIR", str(cwd))
+    logger.info("{}", " ".join(cmd))
+    return subprocess.run(cmd, cwd=str(cwd), env=env, check=False).returncode
+
+
+def _parse(project: Path) -> int:
+    """``dbt parse`` (no lock) into its own target path, so the manifest carries today's tags."""
+    return _run_guarded(["parse", "--target-path", str(PARSE_TARGET)], cwd=project)
+
+
+def _manifest(project: Path) -> dict:
+    return nightly_guard.load_manifest(project / PARSE_TARGET / "manifest.json")
+
+
+def _count(project: Path, names: Sequence[str]) -> dict[str, int | None]:
+    """Exact row counts of the named tables on the local warehouse; empty when it can't count."""
+    url = nightly_guard.database_url()
+    if not url:
+        logger.warning(
+            "No LOCAL_DATABASE_URL or OPEN_NAVIGATOR_DATABASE_URL: row counts skipped"
+        )
+        return {}
+    manifest = _manifest(project)
+    tables = nightly_guard.counted_tables_for_names(manifest, names, COUNTED_SCHEMAS)
+    return nightly_guard.count_rows(tables, nightly_guard._psycopg2_connect(url))
+
+
+def _protected(project: Path, names: Sequence[str]) -> list[str]:
+    manifest = _manifest(project)
+    return nightly_guard.protected_in_selection(
+        names, nightly_guard.protected_models(manifest)
+    )
+
+
+def _clear_cache() -> bool:
+    from hosting import warm_api
+
+    return warm_api.move_cache_version(
+        os.getenv("API_BASE_URL", "http://localhost:8001"), None
+    )
+
+
+def _alert(title: str, text: str) -> None:
+    """One ntfy job alert: step names and times only, never log text. A failed send is logged, not raised."""
+    try:
+        from core_lib.job_watch import send_ntfy
+
+        if not send_ntfy(title, text, urgent=True):
+            logger.info("No JOB_WATCH_NTFY_TOPIC set: alert not sent")
+    except OSError as exc:
+        logger.warning("Job alert not sent ({})", type(exc).__name__)
+
+
+def _write_record(root: Path, record: RunRecord) -> None:
+    path = root / RUNS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(asdict(record), sort_keys=True) + "\n")
+
+
+def run_topic_nightly(
+    *,
+    root: Path | None = None,
+    batch: int = DEFAULT_BATCH,
+    max_shrink: float = nightly_guard.DEFAULT_MAX_SHRINK,
+    dry_run: bool = False,
+    run_guarded: Callable[..., int] = _run_guarded,
+    parse: Callable[[Path], int] = _parse,
+    protected: Callable[[Path, Sequence[str]], list[str]] = _protected,
+    count: Callable[[Path, Sequence[str]], Mapping[str, int | None]] = _count,
+    clear_cache: Callable[[], bool] = _clear_cache,
+    alert: Callable[[str, str], None] = _alert,
+    write_record: Callable[[Path, RunRecord], None] = _write_record,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    clock: Callable[[], float] = time.monotonic,
+) -> int:
+    """One night's run. Busy lock → exit 0 (skipped). Any failure → alert and exit 1."""
+    checkout = root or repo_root()
+    project = checkout / "dbt_project"
+    if not (project / "dbt_project.yml").is_file():
+        logger.error("No dbt project at {}", project)
+        return EXIT_FAIL
+    if batch < 1:
+        logger.error("--batch must be at least 1 (got {})", batch)
+        return EXIT_FAIL
+
+    steps = build_steps(batch)
+    if dry_run:
+        logger.info(
+            "dry-run: dbt parse; refuse if any listed model is protected_after_drop"
+        )
+        for name, args in steps:
+            logger.info("dry-run: {}: dbt {}", name, " ".join(args))
+        logger.info(
+            "dry-run: counts before/after (max shrink {:.0%}), then clear the API cache",
+            max_shrink,
+        )
+        return EXIT_OK
+
+    started = clock()
+    record = RunRecord(started_at=now().isoformat(timespec="seconds"), batch=batch)
+
+    def fail(step: str, code: int | None, why: str) -> int:
+        record.status, record.failed_step, record.exit_code = "failed", step, code
+        record.minutes = round((clock() - started) / 60, 1)
+        logger.error("Topic nightly failed at {}: {}", step, why)
+        alert(
+            "topic-nightly failed",
+            f"Step {step} failed at {now().astimezone().strftime('%H:%M')} after {record.minutes} minutes"
+            + (f" (exit {code})." if code is not None else "."),
+        )
+        write_record(checkout, record)
+        return EXIT_FAIL
+
+    def skipped(step: str) -> int:
+        record.status, record.failed_step = "skipped", step
+        record.minutes = round((clock() - started) / 60, 1)
+        logger.warning(
+            "Topic nightly skipped at {}: another dbt build holds the lock (exit {}). Tomorrow's run catches up.",
+            step,
+            dbt_guard.EXIT_BUSY,
+        )
+        write_record(checkout, record)
+        return EXIT_OK
+
+    code = parse(project)
+    if code != 0:
+        return fail("parse", code, f"dbt parse exit {code}")
+    try:
+        held = protected(project, NIGHTLY_MODELS)
+    except (OSError, ValueError) as exc:
+        return fail("check", None, f"can't read the manifest ({type(exc).__name__})")
+    if held:
+        return fail("check", None, "tagged protected_after_drop: " + ", ".join(held))
+
+    try:
+        record.counts_before = dict(count(project, NIGHTLY_MODELS))
+    except Exception as exc:  # noqa: BLE001 — a count problem must not stop the build; logged by type only
+        logger.warning("Row counts before skipped ({})", type(exc).__name__)
+
+    for name, args in steps:
+        step_started = clock()
+        code = run_guarded(args, cwd=project, wait_minutes=0.0)
+        record.steps[name] = round((clock() - step_started) / 60, 1)
+        if code == dbt_guard.EXIT_BUSY:
+            return skipped(name)
+        if code != 0:
+            return fail(name, code, f"dbt {args[0]} exit {code}")
+
+    try:
+        record.counts_after = dict(count(project, NIGHTLY_MODELS))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Row counts after skipped ({})", type(exc).__name__)
+    shrunk = nightly_guard.shrunk_tables(
+        record.counts_before, record.counts_after, max_shrink
+    )
+    record.shrunk = [s.describe() for s in shrunk]
+    for line in record.shrunk:
+        logger.error("Shrank: {}", line)
+
+    if not clear_cache():
+        logger.warning("API cache version not moved (is the API local and running?)")
+
+    if shrunk:
+        return fail(
+            "counts", None, f"{len(shrunk)} table(s) shrank more than {max_shrink:.0%}"
+        )
+
+    record.status = "ok"
+    record.minutes = round((clock() - started) / 60, 1)
+    for table in sorted(record.counts_after):
+        before, after = record.counts_before.get(table), record.counts_after[table]
+        logger.info(
+            "{}: {} → {}",
+            table,
+            before if before is not None else "—",
+            after if after is not None else "—",
+        )
+    logger.success(
+        "Topic nightly done in {:.1f} minutes (batch {:,})", record.minutes, batch
+    )
+    write_record(checkout, record)
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m hosting.topic_nightly",
+        description="Tag new transcripts with topics and append the finished week's edition (#4582).",
+    )
+    parser.add_argument(
+        "--batch",
+        type=int,
+        default=DEFAULT_BATCH,
+        help=f"unscanned transcripts to tag this run, newest first (default {DEFAULT_BATCH:,})",
+    )
+    parser.add_argument(
+        "--max-shrink",
+        type=float,
+        default=nightly_guard.DEFAULT_MAX_SHRINK,
+        help="share of rows a table may lose before the run counts as failed (default 0.10)",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        help="checkout that holds dbt_project/ (default: found from here)",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="print the steps; run nothing"
+    )
+    opts = parser.parse_args(argv)
+    return run_topic_nightly(
+        root=opts.root,
+        batch=opts.batch,
+        max_shrink=opts.max_shrink,
+        dry_run=opts.dry_run,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
