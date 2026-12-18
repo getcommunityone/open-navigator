@@ -106,6 +106,62 @@ GRANT_COUNT_CAP = 5000
 # True to restore full people search once storage allows.
 PERSONS_SEARCH_ENABLED = False
 
+# Search types backed by tables that may be absent from a serving database
+# (for example NON_SERVING on Lakebase / Neon, #4330). Checked via one cached
+# to_regclass catalog lookup before dispatching sub-searches so missing tables
+# report unserved_types instead of silently returning 0 results.
+TYPE_REQUIRED_TABLES: Dict[str, tuple[str, ...]] = {
+    'organizations': ('public.mdm_organization', 'public.mdm_organization_nonprofit'),
+    'grants': ('public."grant"',),
+}
+TABLE_PRESENCE_TTL_S = 60.0
+_table_presence_cache: Dict[str, tuple[datetime, bool]] = {}
+
+
+async def _find_unserved_types(requested_types: List[str]) -> set[str]:
+    """Return requested types whose required serving tables are missing (#4330).
+
+    Uses a single ``to_regclass`` query with a short TTL cache so a newly
+    published table is picked up within a minute. Fails open (returns no
+    unserved types and skips caching) if the database pool cannot be reached.
+    """
+    needed_types = [t for t in requested_types if t in TYPE_REQUIRED_TABLES]
+    if not needed_types:
+        return set()
+
+    needed_tables = sorted({tbl for t in needed_types for tbl in TYPE_REQUIRED_TABLES[t]})
+    now = datetime.now()
+    presence: Dict[str, bool] = {}
+    to_check: List[str] = []
+    for tbl in needed_tables:
+        cached = _table_presence_cache.get(tbl)
+        if cached and (now - cached[0]).total_seconds() < TABLE_PRESENCE_TTL_S:
+            presence[tbl] = cached[1]
+        else:
+            to_check.append(tbl)
+
+    if to_check:
+        try:
+            pool = await search_postgres.get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT t, to_regclass(t) IS NOT NULL FROM unnest($1::text[]) AS t",
+                    to_check,
+                )
+            for row in rows:
+                exists = bool(row[1])
+                presence[row[0]] = exists
+                _table_presence_cache[row[0]] = (now, exists)
+        except Exception as e:
+            logger.warning(f"Skipping unserved-type table check: {_format_exc(e)}")
+            return set()
+
+    return {
+        t
+        for t in needed_types
+        if any(presence.get(tbl) is False for tbl in TYPE_REQUIRED_TABLES[t])
+    }
+
 # Every.org API config (fallback only)
 EVERYORG_API_KEY = os.getenv('EVERYORG_API_KEY', '')
 EVERYORG_API_BASE = "https://partners.every.org/v0.2"
@@ -2202,7 +2258,10 @@ async def unified_search(
         # neither search_persons_pg nor count_persons runs, so the heavy mdm_person
         # graph is never touched. 'people'/'person' aliases already normalized to
         # 'persons' above, so they're covered too. See PERSONS_SEARCH_ENABLED.
+        unserved_types: set[str] = set()
         if not PERSONS_SEARCH_ENABLED:
+            if types and 'persons' in requested_types:
+                unserved_types.add('persons')
             requested_types = [t for t in requested_types if t != 'persons']
 
         # #4268: a type with no date can't answer "since June", so it is left out rather than shown whole.
@@ -2276,13 +2335,18 @@ async def unified_search(
         if jurisdiction_levels:
             jurisdiction_levels_list = [level.strip() for level in jurisdiction_levels.split(',')]
         
+        unserved_types.update(await _find_unserved_types(requested_types))
+        active_types = [t for t in requested_types if t not in unserved_types]
+        if unserved_types:
+            logger.info(f"ℹ️ Unserved types skipped: {sorted(unserved_types)}")
+
         logger.info(f"📋 Requested types: {requested_types}, calculated offset: {offset}")
         
         all_results = []
         
         # Optimize for single-type browse mode (no query)
         # Let database handle pagination for efficiency
-        use_db_pagination = not q and len(requested_types) == 1
+        use_db_pagination = not q and len(active_types) == 1
         
         if use_db_pagination:
             # Single-type browse: pass offset to DB for efficient pagination
@@ -2320,13 +2384,13 @@ async def unified_search(
         if 'meetings' in requested_types:
             search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort, body_type=body_type, dates=dates)))
 
-        if 'organizations' in requested_types:
+        if 'organizations' in active_types:
             search_tasks.append(('organizations', search_postgres.search_organizations_pg(q, state, city, ntee_code, ein, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset, sort=sort, county_fips=county_fips, org_types=org_types)))
 
         if 'bills' in requested_types:
             search_tasks.append(('bills', search_postgres.search_bills_pg(q, state, session, city=city, limit=search_limit, offset=search_offset, dates=dates)))
 
-        if 'grants' in requested_types:
+        if 'grants' in active_types:
             # Nonprofit grants (public.grant) — ILIKE over grantor/grantee/purpose,
             # ordered by amount DESC. Location filter is by GRANTOR geography
             # (jurisdiction_id via the org bridge, else state/city direct).
@@ -2396,7 +2460,7 @@ async def unified_search(
         org_type_totals: Optional[Dict[str, int]] = None
         organizations_total: Optional[int] = None
 
-        if not q and len(requested_types) == 1 and 'organizations' in requested_types and not want_org_type_facets:
+        if not q and len(active_types) == 1 and 'organizations' in active_types and not want_org_type_facets:
             # Single-type org browse without facets: accurate count (when
             # want_org_type_facets is True, count_organization_types already
             # computes the exact selected total, avoiding a duplicate scan of
@@ -2410,7 +2474,7 @@ async def unified_search(
         # for this query/place scope, plus the exact org total for the selected
         # sub-types (replaces the capped fetched-length estimate). Time-boxed inside
         # count_organization_types; None (timeout) omits the facet.
-        if want_org_type_facets and 'organizations' in requested_types:
+        if want_org_type_facets and 'organizations' in active_types:
             count_tasks.append(('__org_type_facets', count_organization_types(
                 state=state, ntee_code=ntee_code, query=q, city=city,
                 county_fips=county_fips, jurisdiction_id=jurisdiction_id, org_types=org_types,
@@ -2474,7 +2538,7 @@ async def unified_search(
 
         # Grants: public.grant is ~6.7M rows with NO full-text index, so an
         # UNSCOPED count is a ~10s seq-scan. Only run when location-scoped.
-        if 'grants' in requested_types and (state or city or jurisdiction_id):
+        if 'grants' in active_types and (state or city or jurisdiction_id):
             count_tasks.append(('grants', count_grants(
                 query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
             )))
@@ -2641,6 +2705,10 @@ async def unified_search(
         for label in failed_searches:
             if label not in counted_ok:
                 type_totals.pop(label, None)
+        # #4330: a type not served on this site (missing table or disabled) is
+        # omitted from type_totals so callers never read it as 0 results.
+        for label in unserved_types:
+            type_totals.pop(label, None)
         # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
         if failed_searches or any(isinstance(o, Exception) for o in counted):
             search_cache.mark_degraded()
@@ -2680,6 +2748,7 @@ async def unified_search(
             q and q.strip()
             and offset == 0
             and not _SPELL_RETRY.get()
+            and active_types
             and not failed_searches
             and not failed_counts
             and _as_typed_total(type_totals, all_results) == 0
@@ -2714,6 +2783,8 @@ async def unified_search(
             "type_totals": type_totals,  # Add per-type totals
             # #4162: types asked for whose list timed out (their rows are missing, not zero). Empty when none did.
             "timed_out_types": sorted(timed_out_types),
+            # #4330: requested types not served on this site yet (missing table or disabled); never 0.
+            "unserved_types": sorted(unserved_types),
             "results": grouped_results,
             "pagination": {
                 "page": page if offset == 0 or offset == (page - 1) * limit else (offset // limit) + 1,

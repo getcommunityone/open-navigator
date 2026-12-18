@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel, defaultTab, tabNoun } from './searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel, defaultTab, tabNoun, unservedTabMessage } from './searchTabState'
 
 const TABS = [
   { key: 'decisions', label: 'Decisions' },
@@ -55,6 +55,16 @@ describe('resultListState (#4162)', () => {
     expect(resultListState({ total_results: 0 }, 'meetings')).toBe('empty')
     expect(resultListState({ total_results: 0, timed_out_types: ['bills'] }, 'meetings')).toBe('empty')
     expect(resultListState({ total_results: 5, timed_out_types: [] }, 'meetings')).toBe('results')
+  })
+
+  it('reports an unserved type instead of empty or timed_out (#4330)', () => {
+    expect(resultListState({ total_results: 0, unserved_types: ['organizations'] }, 'organizations')).toBe('unserved')
+    expect(resultListState({ total_results: 0, unserved_types: ['organizations'], timed_out_types: ['organizations'] }, 'organizations')).toBe('unserved')
+    expect(resultListState({ total_results: 0, unserved_types: ['grants'] }, 'organizations')).toBe('empty')
+    expect(unservedTabMessage('organizations')).toContain("Organizations aren't available on this site yet")
+    expect(unservedTabMessage('grants')).toContain("Grants aren't available on this site yet")
+    expect(unservedTabMessage('persons')).toContain("People aren't available on this site yet")
+    expect(unservedTabMessage('other')).toContain("isn't available on this site yet")
   })
 })
 
