@@ -10,6 +10,7 @@
         ],
         pre_hook=[
           "{{ keyword_topic_scan_table() }}",
+          "{{ keyword_scan_table() }}",
           "set local enable_bitmapscan = off",
           "set local max_parallel_workers_per_gather = 4",
           "set local jit = off",
@@ -26,14 +27,12 @@
 {#- #2510: an incremental run scans only new or re-fetched transcripts (against every topic) and every transcript for
     topics whose keyword fingerprint changed. --vars '{full_run: true}' scans everything without a table swap. -#}
 {%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
-{#- #3648: the newest doc_created_at already scanned, read once when the model compiles and written into the SQL as a
-    literal. As a subquery inside the detoast-once subquery it became an InitPlan, and Postgres 16 won't run a
-    subquery with an InitPlan on parallel workers, so leg 1 went serial. -#}
-{%- set scanned_through = "'1900-01-01'::timestamp" -%}
-{%- if execute and not full_scan -%}
-  {%- set hw = run_query("select coalesce(max(doc_created_at), '1900-01-01'::timestamp)::text from " ~ this) -%}
-  {%- set scanned_through = "'" ~ hw.columns[0].values()[0] ~ "'::timestamp" -%}
-{%- endif -%}
+{#- #2620: leg 1 picks the transcripts the video scan log (int_transcript_keyword_scan) doesn't hold at this
+    created_at, whatever their created_at. A high-water mark on created_at skipped every backfill older than the newest
+    scanned transcript, so those never got a topic. The log is read by schema and name, not ref(), so this model doesn't
+    depend on the model that writes it (that one depends on this one). It is a NOT EXISTS the planner turns into an
+    anti-join: not an InitPlan, so the scan keeps its parallel workers (#3648). -#}
+{%- set scan_log = this.schema ~ '.int_transcript_keyword_scan' -%}
 {#- #2660: topics whose hash differs from the one recorded at their last scan (the scan log), with no link carrying the
     current hash. -#}
 {%- set changed_topics -%}
@@ -108,9 +107,11 @@ TARGET : gold.int_transcript_keyword_topic (consumed by
          int_browse_entity_transcripts).
 
 INCREMENTAL (#2510): each link carries topic_keyword_hash (int_topic_keyword_hash), doc_created_at (the transcript's
-event_documents.created_at) and _scanned_at (this run). An incremental run scans transcripts newer than the highest
-doc_created_at already scanned, against every topic, plus every transcript for topics whose hash changed or that have no
-links yet. keyword_topic_sync() then removes links that a full rebuild would not produce (transcript gone or non-public,
+event_documents.created_at) and _scanned_at (this run). An incremental run scans the transcripts the video scan log
+holds no row for (int_transcript_keyword_scan, #2620: one row per video scanned, matches or not, so a backfill with an
+old created_at is picked up and a video with no topic isn't re-scanned), against every topic, plus every transcript for
+topics whose hash changed or that have no links yet. The log is written by int_transcript_keyword_scan, built after
+this model in the same run; if that run fails, the next run re-scans the same transcripts, which is safe. keyword_topic_sync() then removes links that a full rebuild would not produce (transcript gone or non-public,
 old hash, re-fetched transcript) and refreshes the place. --vars '{full_run: true}' scans everything through the same
 path, with no table swap.
 
@@ -197,9 +198,14 @@ raw_hit_candidates as materialized (
         from {{ ref('event_documents') }} e
         where e.document_type = 'transcript'
           and e.video_id is not null
+          and e.content_tsv is not null
         {% if not full_scan %}
-          -- #2660 leg 1: transcripts newer than the newest one already scanned, against every phrase.
-          and e.created_at > {{ scanned_through }}
+          -- #2660 leg 1, #2620: transcripts the scan log doesn't hold (new, backfilled with any created_at, or
+          -- re-fetched), against every phrase.
+          and not exists (
+              select 1 from {{ scan_log }} sl
+              where sl.video_id = e.video_id and sl.doc_created_at >= e.created_at
+          )
         {% endif %}
     ) e
     join {{ ref('int_topic_phrase') }} vp
@@ -225,7 +231,12 @@ raw_hit_candidates as materialized (
         from {{ ref('event_documents') }} e
         where e.document_type = 'transcript'
           and e.video_id is not null
-          and e.created_at <= {{ scanned_through }}
+          and e.content_tsv is not null
+          -- #2620: scanned already (the scan log holds this transcript at this created_at).
+          and exists (
+              select 1 from {{ scan_log }} sl
+              where sl.video_id = e.video_id and sl.doc_created_at >= e.created_at
+          )
           -- A one-time filter: with no changed topic, no transcript is read (the unnest would detoast every one).
           and cardinality({{ changed_topics }}) > 0
     ) e

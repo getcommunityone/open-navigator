@@ -61,6 +61,12 @@ YouTube transcripts only, so OpenPublica raised topic counts but not the denomin
 than recorded meetings. A share is also only as good as the tagging behind it: a source the keyword tagger hasn't scanned
 lowers that year's share and fakes a rise the next year (#2620).
 
+*2026-12-18 (#2620):* the cause was in the tagger: it scanned only transcripts newer than the newest one it had tagged, so
+a backfill with an older `created_at` was never scanned. It now scans the transcripts its scan log
+(`int_transcript_keyword_scan`) doesn't hold, whatever their `created_at`, and a dbt test fails when a source has
+transcripts in a year and no topic row. Shares built before the one-time re-scan still carry the gap. See
+[incremental nightly build](incremental-nightly-build.md).
+
 Any new trend (a chart, a caption, a ranking by change, an alert) reads `recorded_meeting_year` (or the same
 denominator for its grain) and shows the share, or mentions per meeting once #2559 lands. A pull request that compares
 raw counts across periods or places is asked to change in review.

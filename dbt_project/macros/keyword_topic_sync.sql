@@ -73,3 +73,38 @@ create table if not exists {{ this.schema }}.int_transcript_keyword_topic_scan (
     scanned_at timestamptz not null
 )
 {%- endmacro %}
+
+{% macro keyword_scan_table() -%}
+{#- #2620: the video scan log, one row per (video, vocabulary fingerprint). Read by int_transcript_keyword_topic's
+    leg 1 and written by int_transcript_keyword_scan. Created here, before either model runs, so the topic model can
+    read it on the very first run (an empty log means every transcript is unscanned). -#}
+create table if not exists {{ this.schema }}.int_transcript_keyword_scan (
+    video_id text not null,
+    topic_keyword_hash text not null,
+    doc_created_at timestamp not null,
+    scanned_at timestamptz not null,
+    primary key (video_id, topic_keyword_hash)
+)
+{%- endmacro %}
+
+{% macro keyword_scan_sync() -%}
+{#- #2620: post-hook of int_transcript_keyword_scan. dbt's own table swap (a first build or --full-refresh) creates the
+    table without a key, so the primary key is added if it is missing; log rows for transcripts that left
+    event_documents are removed so the log stays equal to the transcript universe. -#}
+do $$
+begin
+    if not exists (
+        select 1 from pg_constraint
+        where conrelid = '{{ this }}'::regclass and contype = 'p'
+    ) then
+        alter table {{ this }} add primary key (video_id, topic_keyword_hash);
+    end if;
+end
+$$;
+
+delete from {{ this }} s
+where not exists (
+    select 1 from {{ ref('event_documents') }} d
+    where d.video_id = s.video_id and d.document_type = 'transcript' and d.content_tsv is not null
+)
+{%- endmacro %}
