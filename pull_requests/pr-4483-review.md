@@ -5,7 +5,7 @@ title: "fix(hosting): rebuild Open Publica serving models after nightly pull (#4
 author: cursoragent
 reviewed_at: 2026-12-18
 reviewer: the authoring agent (no separate reviewer)
-head_sha: pending
+head_sha: 0e944c21804d99b2d1c16d732f810e75966be584
 verdict: approve-with-nits
 ---
 
