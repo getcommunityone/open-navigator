@@ -294,3 +294,52 @@ def test_address_mask_keeps_the_words_after_the_street():
     assert redact_person_names("Mike Smith of 1200 Oak Ridge Drive said the road floods.") == (
         f"Mike S. of {ADDRESS_MASK} said the road floods."
     )
+
+
+# #4616: a speaker whose surname is also a business or place word ("Church", "Plant") still loses their home address,
+# while a real church, plant, or business keeps its address.
+def test_speaker_with_place_word_surname_loses_address():
+    for text in (
+        "Mike Church of 45 Elm Street spoke.",
+        "Robert Plant, 45 Elm Street, spoke.",
+        "Mike Plant at 45 Elm Street spoke.",
+        "Mike Church at 45 Elm Street spoke.",
+        "Mike Church from 45 Elm Street spoke.",
+        "Mike Church on 45 Elm Street spoke.",
+        "Mike Church 45 Elm Street spoke.",
+        "At City Hall, Mike Church of 45 Elm Street spoke.",
+        "Mike Church, 45 Elm Street, spoke about the plant.",
+        "Robert Plant, 45 Elm Street, spoke about the church.",
+        "Mike A. Church, 45 Elm Street, spoke.",
+        "Robert A. Plant of 45 Elm Street spoke.",
+        "Mr. Church of 45 Elm Street spoke.",
+        "Mrs. Plant, 45 Elm Street, spoke.",
+        "Sarah Bank, 22 Pine Road, spoke.",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK in out, out
+        assert "Elm Street" not in out and "Pine Road" not in out, out
+
+
+def test_real_place_with_church_plant_or_business_word_keeps_address():
+    for text in (
+        "Main Street Grill, 45 Broad Street",
+        "the First Baptist Church at 45 Elm Street",
+        "First Baptist Church, 100 Main Street, was approved.",
+        "The First Baptist Church, 100 Main Street, was approved.",
+        "Acme Paving LLC of 300 Industrial Parkway.",
+        "St. Mary Church, 100 Main Street, was approved.",
+        "St. Paul Church at 45 Elm Street",
+        "St. Mary's Church, 100 Main Street",
+        "Mt. Zion Church, 100 Main Street",
+        "Grace Church, 100 Main Street",
+        "Power Plant, 500 Industrial Blvd.",
+        "the Power Plant at 500 Industrial Blvd.",
+        "Water Plant, 50 River Road, needs repair.",
+        "Joe's Grill, 45 Broad Street",
+        "City Bank, 100 Main Street",
+        "Chase Bank, 100 Main Street",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK not in out, out
+

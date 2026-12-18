@@ -115,6 +115,16 @@ hearing") count only in the name just before the address, not anywhere in the se
 the address is a public place and it ends its sentence, the next sentence's words don't decide it; for any other address
 they still can ("John Smith at 45 Elm Street. We live there." loses it). The dbt twin is unchanged.
 
+**Surnames that are also place words (#4616).** A two-word capitalised name ending in a business word that is also a
+surname (`church`, `plant`, `bank`, `store`, `shop`, `grill`, `cafe`, `bar`, `tavern`, `plaza`) counts as a speaker —
+so the address is removed — when the first word is a known unambiguous given name (not a place-modifier word such as
+`Power`, `Baptist`, `Grace`, `Bethany`, `Ford`, `Lake`, `Chapel`, `Temple`, `Realty` or `Utilities`, not a possessive
+like `Joe's`, and not preceded by a place prefix such as `St.`, `Mt.`, `Ft.` or an article such as `the` or `a`).
+"Mike Church of 45 Elm Street spoke.", "Robert Plant, 45 Elm Street, spoke." and "Mike Plant at 45 Elm Street spoke."
+lose the address, as do "Mr. Church" / "Mrs. Plant" and "Mike A. Church" (middle initial). Longer place phrases and
+real places ("the First Baptist Church at 45 Elm Street", "Main Street Grill, 45 Broad Street", "St. Mary Church, 100
+Main Street", "Power Plant, 500 Industrial Blvd.") keep theirs.
+
 **Business addresses (owner, 2026-12-17, #4420):** "we dont want personal adresses. In general business addresses i think
 are ok." The rule is in `core_lib.privacy.names` (`_business_address`): a business or public-place word in the same
 sentence, and no word about a home, a household or the speaker (I, my, we, live, residence, house, fence, yard,
