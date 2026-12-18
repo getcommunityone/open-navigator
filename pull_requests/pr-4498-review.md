@@ -5,7 +5,7 @@ title: "feat(api): mentions per meeting by year in topic_meeting_year, timeline 
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: e4582ef73b50d11256ae20fa288942318378a880
+head_sha: 32b04341a32a50b63a2190aee22734a076807f67
 verdict: approve
 ---
 
@@ -23,6 +23,8 @@ Automated review (#648) for PR #4498 on `fix/2559-mentions-per-meeting-api`. Heu
 - `dbt_project/contracts/topic_meeting_year.odcs.yaml`
 - `dbt_project/models/marts/_schema_topic_meeting_year.yml`
 - `dbt_project/models/marts/topic_meeting_year.sql`
+- `pull_requests/pr-4498-review.md`
+- `tests/db/test_student_event_exclusions_2030.py`
 - `tests/test_api_topic_timeline.py`
 - `tests/test_api_topic_yoy.py`
 - `web_app/src/lib/api.types.ts`
@@ -30,7 +32,7 @@ Automated review (#648) for PR #4498 on `fix/2559-mentions-per-meeting-api`. Heu
 
 ## CI Status
 
-See the PR checks on `e4582ef73b50`.
+See the PR checks on `32b04341a32a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
