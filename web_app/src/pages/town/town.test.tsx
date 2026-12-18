@@ -14,7 +14,7 @@ import TownFollow from '../../components/place/TownFollow'
 import { cardTitle, comingUp, frontWeeks, storyLink, topStories, storyWeeks, weekAgo } from '../../utils/townFront'
 import { shortDate, townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
-import { ComingUp, LatestNews, TopStories } from './TownFrontPage'
+import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
@@ -498,5 +498,25 @@ describe('public safety (#4225)', () => {
     expect(directionsHref({ lat: null, lon: null, address: '1 Main St', city: 'Testville', zip: null })).toBe(
       'https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Testville',
     )
+  })
+})
+
+describe('NextEvents credits Ticketmaster (#4556)', () => {
+  const show = (id: string, host_kind: string) => ({
+    local_event_id: id, host_kind, host_name: 'Test Amphitheater', master_org_id: null, jurisdiction_id: 'testville_0100001',
+    state_code: 'AL', state: 'Alabama', title: 'A Test Band', event_date: '2099-04-01', end_date: null, date_inferred: false,
+    start_time: null, location_text: 'Test Amphitheater', ticket_url: 'https://www.ticketmaster.com/event/TEST1',
+    source_url: 'https://www.ticketmaster.com/event/TEST1', fetched_at: '2099-03-01T00:00:00Z', more_dates: [],
+  })
+  const place = { jurisdiction_id: 'testville_0100001', name: 'Testville' }
+  const html = (kind: string) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <NextEvents data={{ events: [show('a', kind)], total: 1 } as never} place={place} />
+      </MemoryRouter>,
+    )
+  it('only when a Ticketmaster show is listed', () => {
+    expect(html('ticketmaster')).toContain('listed from Ticketmaster')
+    expect(html('venue')).not.toContain('Ticketmaster')
   })
 })

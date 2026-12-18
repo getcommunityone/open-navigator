@@ -120,6 +120,16 @@ def test_the_mart_leaves_out_religious_hosts_and_shows_off_the_calendar() -> Non
     assert "not like 'X%'" in sql and "v.on_calendar" in sql
 
 
+def test_ticketmaster_shows_are_served_only_at_public_venues_4556(get) -> None:
+    # Owner, 2026-12-18: Ticketmaster events only at our public venues, never at a business.
+    sql = (Path(__file__).parents[1] / "dbt_project/models/marts/local_event.sql").read_text()
+    branch = sql[sql.index("'ticketmaster'::text") :]
+    assert "t.is_public_venue" in branch and "t.on_latest_read" in branch
+    assert "'canceled'" in branch and "ve.on_calendar" in branch
+    conn = _Conn(rows=[{**ROW, "host_kind": "ticketmaster"}])
+    assert get(conn, "/api/events?state=AL&kind=ticketmaster").status_code == 200
+
+
 def test_a_repeating_event_is_listed_once_with_its_more_dates_4426(get) -> None:
     conn = _Conn(CITY, [{**ROW, "title": "Farmers Market", "more_dates": 52}])
     body = get(conn, "/api/places/testville_0100001/events").json()

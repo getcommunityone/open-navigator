@@ -1,0 +1,151 @@
+version: 2
+
+# #4556: Ticketmaster shows at public venues only (owner, 2026-12-18). Built into gold; served only through local_event.
+
+models:
+  - name: public_venue_ticketmaster
+    description: >
+      Which Ticketmaster venues are one of our public venues, one row per Ticketmaster venue. Every row is reviewed by a
+      person in public_venue_ticketmaster_seed (a government runs the venue; same building by address). Nothing is
+      matched by name alone. Only these venues' events are asked for.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: public_venue_ticketmaster_id
+        description: "Primary key: md5(venue_id || '|' || ticketmaster_venue_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: venue_id
+        description: "FK -> public_venue.venue_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('public_venue')
+            to_columns: [venue_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('public_venue')
+                field: venue_id
+      - name: ticketmaster_venue_id
+        description: "Ticketmaster's venue id. Unique: one Ticketmaster venue is one public venue."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: match_rule
+        description: "Always reviewed: a person confirmed the match in public_venue_ticketmaster_seed."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['reviewed']
+
+  - name: ticketmaster_event
+    description: >
+      Ticketmaster events at our public venues, one row per event (PK ticketmaster_event_id). Only rows with
+      is_public_venue and on_latest_read, and neither is_add_on nor is_left_out_kind, reach local_event. Ticketmaster's terms allow storing event content only for
+      reasonable periods; see web_docs/docs/development/ticketmaster-events.md.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: ticketmaster_event_id
+        description: "Primary key: Ticketmaster's event id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: event_url
+        description: "The event's Ticketmaster page, as the API returned it (no affiliate code)."
+        data_type: text
+      - name: local_date
+        data_type: date
+      - name: local_time
+        description: "HH:MM local start time; null when Ticketmaster hasn't announced it."
+        data_type: text
+      - name: date_tbd
+        data_type: boolean
+      - name: status_code
+        description: "onsale | offsale | canceled | postponed | rescheduled, as Ticketmaster gives it."
+        data_type: text
+      - name: classification_segment
+        description: "Ticketmaster's segment, for example Music or Sports."
+        data_type: text
+      - name: classification_genre
+        data_type: text
+      - name: classification_sub_genre
+        data_type: text
+      - name: classification_type
+        data_type: text
+      - name: classification_sub_type
+        data_type: text
+      - name: ticketmaster_venue_id
+        data_type: text
+      - name: venue_id
+        description: "FK -> public_venue.venue_id; null if the venue's match was withdrawn."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('public_venue')
+            to_columns: [venue_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('public_venue')
+                field: venue_id
+      - name: venue_name
+        data_type: text
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (the public venue's place)."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        data_type: text
+      - name: state
+        data_type: text
+      - name: is_public_venue
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: on_latest_read
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: is_add_on
+        description: "A parking pass, VIP or premium package, suite or other add-on sold as its own event. Never served."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: is_left_out_kind
+        description: "Religious, fundraiser or political by classification or title. Never served (AGENTS.md)."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: fetched_at
+        data_type: timestamptz

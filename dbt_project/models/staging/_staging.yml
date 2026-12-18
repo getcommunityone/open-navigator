@@ -2246,6 +2246,19 @@ sources:
           source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.crawl`. Keeps the raw title, date
           text and times; event_date is the next occurrence on or after fetched_at when the page prints no year
           (date_inferred). The ticket link is stored, never fetched.
+      - name: bronze_ticketmaster_venue
+        description: >
+          Venues the Ticketmaster Discovery API returned when searched by the name of one of our public venues (#4556),
+          PK (venue_id, ticketmaster_venue_id). Landed by `python -m ingestion.ticketmaster.discovery venues`.
+      - name: bronze_ticketmaster_event
+        description: >
+          Ticketmaster events at Ticketmaster venues matched to a public venue (#4556), one row per event
+          (PK ticketmaster_event_id). Landed by `python -m ingestion.ticketmaster.discovery events`; only matched public
+          venues are ever asked for. venue_read_at is the venue read that last returned the event.
+      - name: bronze_ticketmaster_venue_read
+        description: "The last Discovery API read of each Ticketmaster venue and how many events it returned (#4556)."
+      - name: bronze_ticketmaster_removed
+        description: "Ticketmaster events taken down at their owner's request (#4556); never stored or served again."
       - name: bronze_city_event
         description: >
           Events on a city's own events page (#4397), one row per card per page version (PK city_calendar_id,

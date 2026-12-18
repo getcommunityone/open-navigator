@@ -14351,7 +14351,7 @@ export interface components {
              * Host Kind
              * @enum {string}
              */
-            host_kind: "venue" | "nonprofit" | "city";
+            host_kind: "venue" | "ticketmaster" | "nonprofit" | "city";
             /**
              * Host Name
              * @description The venue, nonprofit or city putting it on.
@@ -29157,7 +29157,7 @@ export interface operations {
                 /** @description Place name within the state. */
                 city?: string | null;
                 /** @description Only events put on by this kind of host. */
-                kind?: ("venue" | "nonprofit" | "city") | null;
+                kind?: ("venue" | "ticketmaster" | "nonprofit" | "city") | null;
                 limit?: number;
             };
             header?: never;

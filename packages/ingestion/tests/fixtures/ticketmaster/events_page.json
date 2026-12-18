@@ -1,0 +1,12 @@
+{"_embedded": {"events": [
+ {"name": "Test Band Live", "type": "event", "id": "tmTestEvent1", "test": false, "url": "https://www.ticketmaster.com/event/TEST0001",
+  "dates": {"start": {"localDate": "2027-04-01", "localTime": "19:30:00", "dateTBD": false, "dateTBA": false, "timeTBA": false, "noSpecificTime": false}, "timezone": "America/Chicago", "status": {"code": "onsale"}},
+  "classifications": [{"primary": true, "segment": {"id": "seg1", "name": "Music"}}],
+  "_embedded": {"venues": [{"name": "Test Amphitheater", "type": "venue", "id": "tmTestVenue1", "test": false, "postalCode": "00000", "city": {"name": "Testville"}, "state": {"name": "Alabama", "stateCode": "AL"}, "address": {"line1": "1 Test Way"}, "location": {"longitude": "-87.5", "latitude": "33.2"}}]}},
+ {"name": "Test Game Night", "type": "event", "id": "tmTestEvent2", "test": false, "url": "https://www.ticketmaster.com/event/TEST0002",
+  "dates": {"start": {"localDate": "2027-04-02", "timeTBA": true, "noSpecificTime": false}, "status": {"code": "onsale"}},
+  "classifications": [{"primary": true, "segment": {"id": "seg2", "name": "Sports"}}],
+  "_embedded": {"venues": [{"name": "Test Amphitheater", "id": "tmTestVenue1"}]}},
+ {"name": "A test entity", "type": "event", "id": "tmTestEvent3", "test": true, "url": "https://www.ticketmaster.com/event/TEST0003",
+  "dates": {"start": {"localDate": "2027-04-03"}, "status": {"code": "onsale"}}}
+]}, "page": {"size": 200, "totalElements": 3, "totalPages": 1, "number": 0}}
