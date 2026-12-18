@@ -78,6 +78,7 @@ const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ 
 const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
 const AlertsPage = lazy(() => import('./pages/AlertsPage'))
 const TownSchools = lazy(() => import('./pages/town/TownSchools')) // #4221
+const TownPublicSafety = lazy(() => import('./pages/town/TownPublicSafety')) // #4225
 const TownNews = lazy(() => import('./pages/town/TownNews')) // #4219
 const TownEvents = lazy(() => import('./pages/town/TownEvents')) // #4223
 const YourTown = lazy(() => import('./pages/town/YourTown'))
@@ -406,6 +407,7 @@ function App() {
           <Route path="news" element={<TownNews />} />
           <Route path="events" element={<TownEvents />} />
           <Route path="schools" element={<TownSchools />} />
+          <Route path="public-safety" element={<TownPublicSafety />} />
         </Route>
         {/* Our Town Weekly, the weekly edition (#3514, #4213): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />
