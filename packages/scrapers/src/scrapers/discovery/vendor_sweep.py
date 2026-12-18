@@ -18,24 +18,30 @@ Vendors so far:
   (``pub-cityofbaraboo``). A made-up name has no DNS record, so a guess costs a DNS lookup and no web request; a name
   that resolves is read once, and its page must name the government and its state ("City of Orinda", "Orinda, CA"),
   because a bare name is shared by places in many states.
+- **Legistar** (``legistar``). A portal is ``<tenant>.legistar.com/``. We do not sweep ``webapi.legistar.com``,
+  which returns HTTP 403 (Akamai "Access Denied") for unknown tenants. A made-up portal name returns HTTP 200 with
+  ``"Invalid parameters!"`` instead of a 404 or DNS miss, so each guess is read once on the portal host and its page
+  text must name the government and its state.
 
 How a guess is judged:
 
-1. **The vendor says the portal exists** (an API answer with a list of events, even an empty one). A 404 is a miss.
+1. **The vendor says the portal exists** (an API answer with a list of events, even an empty one; or, for Legistar, a
+   200 HTML page rather than the ``"Invalid parameters!"`` stub). A 404 is a miss.
 2. **The address is this place's** (CivicClerk). An exact guess is the place's whole name and state, so it is the place's unless
    another government in the state has the same name; then the one with a population on record owns it, as in
    #4433, and otherwise it goes to the report for a person, never to a place. A shortened guess ("Agawam Town" ->
    ``agawamma``) also needs the portal's own events to name the government ("Town of Agawam"), or it goes to the report.
    So does a portal whose events are a school board's (``hanovercova`` is Hanover County Public Schools).
-3. **The page names the place and its state** (eScribe), and the address carries no other state. A county page that is
-   its schools' ("Gloucester County Public Schools") doesn't count as naming the county.
+3. **The page names the place and its state** (eScribe, Legistar), and the address carries no other state. A county page
+   that is its schools' ("Gloucester County Public Schools") doesn't count as naming the county.
 
 Rules (AGENTS.md "Scraping", "Public meeting platforms"): we identify as ``open-navigator``; one request at a time to
 the vendor, ``--gap`` seconds apart (2 s by default), because every tenant is one service; no login and no bot check.
 CivicClerk's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
-tenant), so it is read once at the start and the sweep stops if it disallows us; eScribe's is read for each portal host
-that resolves, and a host whose robots.txt disallows us is skipped. A 403, 429 or bot check stops the
-sweep, and so do 10 places in a row with no answer.
+tenant), so it is read once at the start and the sweep stops if it disallows us; Legistar's robots.txt returned 404
+(checked 2026-12-18 on ``seattle.legistar.com/robots.txt``: no restrictions, no Crawl-delay) and is checked once at
+the start too; eScribe's is read for each portal host that resolves, and a host whose robots.txt disallows us is
+skipped. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer.
 
 A found portal is written to ``bronze.bronze_jurisdiction_meeting_source`` with ``found_on = '<vendor>_sweep'``, and
 the meeting-source survey keeps it when it surveys the place again. Every place settled in a run that writes goes to
@@ -55,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import os
 import re
@@ -241,7 +248,58 @@ ESCRIBE = Vendor(
     page_names_place=True,
 )
 
-VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK, ESCRIBE)}
+# -------------------------------------------------------------------------------------------------------- Legistar
+
+
+def legistar_guesses(place: Place) -> list[Guess]:
+    """Tenant names to try on ``<tenant>.legistar.com``, most likely first.
+
+    ``webapi.legistar.com`` returns Akamai 403 for unknown tenants, so we probe the portal host directly.
+    Every guess is judged by the page text (``page_names_place=True``), so every kind is ``exact``.
+    """
+    st = place.state_code.lower()
+    base = base_name(place)
+    if not base or not st:
+        return []
+    if place.is_county:
+        names = [f"{base}county", base, f"{base}{st}", f"{base}county{st}", f"countyof{base}"]
+    else:
+        lead = "townof" if place.jurisdiction_type == "town" else "cityof"
+        names = [base, f"{base}{st}", f"{base}-{st}", f"{lead}{base}"]
+    seen: set[str] = set()
+    out: list[Guess] = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            out.append(Guess(n, "exact"))
+    return out
+
+
+def legistar_read(resp: httpx.Response) -> str | None:
+    """The page's readable text when it is a portal; None for 404, 3xx, or the ``Invalid parameters!`` stub."""
+    if resp.status_code == 404 or 300 <= resp.status_code < 400:
+        return None
+    if resp.status_code != 200:
+        raise VendorError(f"HTTP {resp.status_code}")
+    body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", resp.text, flags=re.IGNORECASE | re.DOTALL)
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
+    if not text or (len(text) < 200 and "invalid parameters" in text.lower()):
+        return None
+    return text
+
+
+LEGISTAR = Vendor(
+    name="legistar",
+    platform="legistar",
+    robots_url="https://seattle.legistar.com/robots.txt",
+    guesses=legistar_guesses,
+    probe_url=lambda tenant: f"https://{tenant}.legistar.com/",
+    portal_url=lambda tenant: f"https://{tenant}.legistar.com/",
+    read=legistar_read,
+    page_names_place=True,
+)
+
+VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK, ESCRIBE, LEGISTAR)}
 
 
 # --------------------------------------------------------------------------------------------------------- judging
@@ -319,7 +377,7 @@ _SCHOOL_NAME = re.compile(
 def judge_page(
     place: Place, vendor: Vendor, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]],
 ) -> tuple[str, str]:
-    """(result, why) for a portal page whose address alone doesn't say which place it is (eScribe)."""
+    """(result, why) for a portal page whose address alone doesn't say which place it is (eScribe, Legistar)."""
     gov = _government(place)
     # "Gloucester County Public Schools" names the schools, not the county.
     text = _SCHOOL_NAME.sub(" ", text)

@@ -26,8 +26,9 @@ python -m scrapers.discovery.vendor_sweep --vendor civicclerk                   
 |---|---|---|
 | eScribe | `pub-<tenant>.escribemeetings.com`; the tenant is often the bare name (`pub-orinda`), sometimes with the state (`pub-marvinnc`, `pub-alamance-nc`) or "city of" (`pub-cityofbaraboo`); counties also `pub-<name>county` | A made-up name has no DNS record, so most guesses cost one DNS lookup and no web request. A name that resolves is read once (its robots.txt first), and its page must name the government and its state ("City of Orinda", "Orinda, CA"), because a bare name is shared by places in many states |
 | CivicClerk | `<tenant>.portal.civicclerk.com`; the tenant is the name and state: `abbevillela` for a city or town, `adamscowa` or `adamscountywa` for a county (`<name>parishla` too in Louisiana) | The tenant's API, `<tenant>.api.civicclerk.com/v1/Events`, answers with a list of events; it answers 404 for a tenant that doesn't exist. The portal page itself is the same for every name, so it can't confirm anything |
+| Legistar | `<tenant>.legistar.com/`; counties try `<name>county`, `<name>`, `<name><st>`, `<name>county<st>`, `countyof<name>`; municipalities try `<name>`, `<name><st>`, `<name>-<st>`, `cityof<name>` / `townof<name>` | We do not sweep `webapi.legistar.com` (HTTP 403 Akamai "Access Denied" for unknown tenants). A made-up portal name returns HTTP 200 with `"Invalid parameters!"` instead of a 404 or DNS miss, so each guess is read once on the portal host and its page text (title and body, without scripts or styles) must name the government and its state |
 
-Still to come, one pull request each: Legistar, NovusAgenda, BoardDocs and CivicPlus Agenda Center. Two wait on the
+Still to come, one pull request each: NovusAgenda, BoardDocs and CivicPlus Agenda Center. Two wait on the
 owner (checked 2026-12-18):
 
 - **IQM2** asks for 60 seconds between requests in its robots.txt (`Crawl-delay: 60`). A full sweep of about 70,000
@@ -47,10 +48,11 @@ county's school board (`hanovercova` is Hanover County Public Schools).
   ("Town of Agawam"), and no other government in the state may have the short name.
 - **A school board's portal**: when the events read as a school board's and don't name the government, the guess goes
   to the report, never to the place.
-- **eScribe**: the page must name the government ("City of Orinda", "Gloucester County"; a school system's name such as
-  "Gloucester County Public Schools" doesn't count) and its state ("Orinda, CA", "California"), and the address may
-  carry no other state. Shared names in the state follow the population rule above. Middlesex County, New Jersey is
-  rejected for `pub-middlesexcounty`, which is Middlesex County, Ontario's.
+- **eScribe and Legistar**: the page must name the government ("City of Orinda", "Gloucester County", "Seattle City
+  Council"; a school system's name such as "Gloucester County Public Schools" doesn't count) and its state ("Orinda,
+  CA", "Washington"), and the address may carry no other state. Shared names in the state follow the population rule
+  above. Middlesex County, New Jersey is rejected for `pub-middlesexcounty`, which is Middlesex County, Ontario's.
+  For Legistar, a 404, redirect, or `"Invalid parameters!"` stub body counts as a miss.
 
 ## Rules
 
@@ -61,7 +63,9 @@ The sweep follows AGENTS.md "Scraping" and "Public meeting platforms":
   looked up fully qualified (with a trailing dot): otherwise the resolver also tries it under the local search domain,
   and a missing name took 10 to 23 seconds instead of 0.01.
 - CivicClerk's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
-  tenant), so it is read once at the start; if it disallows us, nothing else is sent. eScribe's is read for each host
+  tenant), so it is read once at the start; if it disallows us, nothing else is sent. Legistar's robots.txt returned
+  404 (checked 2026-12-18 on `seattle.legistar.com/robots.txt`: no restrictions, no `Crawl-delay`) and is also checked
+  once at the start so the sweep stops if Legistar later adds a disallow rule. eScribe's is read for each host
   that resolves, and a host that disallows us is skipped. CivicClerk's allows every agent
   except named AI crawlers, and says `ai-train=no`: we never train a model on it.
 - No login and no bot check. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer.
@@ -74,7 +78,7 @@ Every place settled in a run that writes goes to `data/cache/vendor_sweep/<vendo
 it (`--recheck` to try again). Each run writes a report beside it with every found and ambiguous portal.
 
 The meeting-source survey keeps every `*_sweep` row when it surveys a place again (`municode_sweep`,
-`civicclerk_sweep`, `escribe_sweep`), because it can't confirm those portals from their pages (#4448, 2026-12-18).
+`civicclerk_sweep`, `escribe_sweep`, `legistar_sweep`), because it can't confirm those portals from their pages (#4448, 2026-12-18).
 
 ## Size (AGENTS.md, Big jobs)
 
