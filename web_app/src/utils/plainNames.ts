@@ -7,8 +7,9 @@ export const PLAIN_NAMES = {
   spending: 'Government spending',
   /** Was Show me my money. */
   taxes: 'Where your taxes go',
-  /** Was Raised Eyebrows (lens `flags`). It asks for a second look; it never says anyone did wrong. */
-  closerLook: 'Meetings worth a closer look',
+  /** Was Raised Eyebrows, then "Meetings worth a closer look" (lens `flags`). Since #4440 it holds only meetings whose minutes
+   *  and recording differ; it never says anyone did wrong. */
+  closerLook: 'Minutes that differ from the video',
   /** Was Contested (lens `contested`). */
   disputed: 'Disputed decisions',
   /** Was What's New. It lists meetings, some with no decision yet, so it isn't called decisions. */

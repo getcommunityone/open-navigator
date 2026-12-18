@@ -323,9 +323,9 @@ function MeetingDetailBody() {
                       </p>
                       {isHighlight && (
                         <div className="mt-2 rounded-md border border-[#e9ddfb] bg-[#efe7ff] px-2.5 py-2 text-[11.5px] leading-snug text-[#4f3f80]">
-                          <p className="font-semibold text-[#5d46a5]">Flagged item</p>
-                          <p className="mt-0.5">Sits just under the approval limit.</p>
-                          <p className="mt-1 font-semibold text-[#5d46a5]">Manual human review recommended.</p>
+                          {/* #4440: the link that opened this item no longer says why it was picked: the old flag used a
+                              default $50,000 limit, not the town's own, so nothing is claimed about the amount. */}
+                          <p className="font-semibold text-[#5d46a5]">The item you followed</p>
                         </div>
                       )}
                     </div>
