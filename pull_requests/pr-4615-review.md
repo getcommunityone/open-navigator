@@ -6,7 +6,7 @@ author: claude
 reviewed_at: 2026-12-18
 reviewer: thread (self-review)
 head_sha: see branch head
-verdict: approve-with-owner-merge
+verdict: approve-with-nits
 ---
 
 # PR Review: rebuild the meeting list each night with a no-lost-rows check
@@ -33,4 +33,4 @@ Secrets, fabricated data, personal data: none. Destructive changes: none; the ch
   `allow_lost_rows` pass.
 
 ## Verdict
-**approve-with-owner-merge**: the owner asked to review it before merge; do not self-merge.
+**approve-with-nits**, on hold for the owner: he asked to review it before merge, so no one self-merges it.
