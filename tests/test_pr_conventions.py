@@ -28,6 +28,24 @@ def test_a_pr_that_follows_the_rules_passes(pc):
     assert pc.check("feat/300-money-sankey", "Closes #300", issue(FULL)) == []
 
 
+def test_a_cursor_cloud_agent_branch_passes(pc):
+    # Cursor cloud agents must use cursor/<type>-<issue>-<slug>-c8ad (#4451).
+    assert pc.check("cursor/fix-4411-job-watch-flake-c8ad", "Closes #4411", issue(FULL, number=4411)) == []
+    assert pc.check("cursor/chore-4451-cursor-cloud-branches-c8ad", "Closes #4451", issue(FULL, number=4451)) == []
+
+
+def test_a_cursor_cloud_branch_must_still_match_the_linked_issue(pc):
+    problems = pc.check("cursor/fix-4411-job-watch-flake-c8ad", "Closes #9999", issue(FULL, number=9999))
+    assert any("#4411" in p and "#9999" in p for p in problems)
+
+
+def test_an_invalid_cursor_cloud_branch_fails(pc):
+    problems = pc.check("cursor/job-watch-flake-c8ad", "Closes #4411", issue(FULL, number=4411))
+    assert problems and "cursor/<type>-<issue>-<slug>-c8ad" in problems[0]
+    problems = pc.check("cursor/fix-4411-job-watch-flake", "Closes #4411", issue(FULL, number=4411))
+    assert problems  # missing -c8ad suffix
+
+
 def test_branch_without_an_issue_number_fails_and_says_why(pc):
     problems = pc.check("feat/money-sankey", "Closes #300", issue(FULL))
     assert problems and "<type>/<issue>-<slug>" in problems[0]
