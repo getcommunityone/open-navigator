@@ -163,7 +163,7 @@ selectors:
   - name: nightly_safe
     description: >
       The nightly rebuild's selection (+meeting_browse +event_decision +event_meeting_document +job_claim
-      +data_center_site +data_center_agenda_item +area_concern) minus every model tagged protected_after_drop (#1825).
+      +data_center_site +data_center_agenda_item +area_concern, plus upcoming_meeting) minus every model tagged protected_after_drop (#1825).
     definition:
       union:
         - method: fqn
@@ -191,6 +191,10 @@ selectors:
         # every night. Its input stg_bronze_platform_meeting is a view and needs no build.
         - method: fqn
           value: platform_meeting
+        # Every posted upcoming meeting (#4571): rebuilt nightly from the tables it reads, so a meeting that has
+        # passed drops off and a newly posted one appears.
+        - method: fqn
+          value: upcoming_meeting
         - exclude:
             - method: tag
               value: protected_after_drop
