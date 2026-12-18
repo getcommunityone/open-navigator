@@ -227,3 +227,15 @@ def test_a_full_page_with_a_linkless_row_still_reads_the_next_page():
     stripped = html[:first] + '<td class="views-field views-field-view-node"></td>' + html[end:]
     assert municode.table_rows(stripped) == 25
     assert municode.table_rows(_html()) == 25
+
+
+def test_places_on_other_vendors_are_checked_only_when_asked_and_last():
+    """#4492: a place on Legistar can still keep meetings on Municode; it is checked with --include-other-vendors."""
+    plain = Place("a", "Alpha", "TN", "city", population=100)
+    on_legistar = Place("b", "Beta", "TN", "city", population=90000)
+    on_municode = Place("c", "Gamma", "TN", "city", population=5000)
+    platforms = {"b": {"legistar"}, "c": {"municode_meetings"}}
+    every = [plain, on_legistar, on_municode]
+    assert [p.jurisdiction_id for p in sweep.select_places(every, platforms)] == ["a"]
+    assert [p.jurisdiction_id for p in sweep.select_places(every, platforms, include_other_vendors=True)] == ["a", "b"]
+    assert sweep.select_places(every, platforms, states=["GA"], include_other_vendors=True) == []

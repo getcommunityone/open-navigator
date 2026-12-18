@@ -33,6 +33,7 @@ Usage::
     python -m scrapers.discovery.municode_sweep --limit 50              # dry run: check 50 places, write nothing
     python -m scrapers.discovery.municode_sweep --state TN --apply      # one state
     python -m scrapers.discovery.municode_sweep --apply                 # every place, resumable
+    python -m scrapers.discovery.municode_sweep --apply --include-other-vendors   # and places on other vendors
 """
 
 from __future__ import annotations
@@ -305,7 +306,37 @@ async def check_place(
 # ---------------------------------------------------------------------------------------------------- warehouse
 
 
-def load_places(cur: Any, states: Sequence[str] = ()) -> tuple[list[Place], list[Place]]:
+def select_places(
+    every: Sequence[Place],
+    platforms: dict[str, set[str]],
+    states: Sequence[str] = (),
+    include_other_vendors: bool = False,
+) -> list[Place]:
+    """The places to check, best first.
+
+    A place already on Municode Meetings is never checked again. A place on another meeting vendor is skipped
+    unless ``include_other_vendors``: it can still keep a board, or its newer meetings, on Municode (owner,
+    2026-12-17, #4492). Those come after the rest, as they are the less likely to have one.
+    """
+    wanted = {s.upper() for s in states}
+    todo: list[Place] = []
+    for p in every:
+        on = platforms.get(p.jurisdiction_id, set())
+        if municode.PLATFORM in on or (wanted and p.state_code not in wanted):
+            continue
+        if on & set(OTHER_VENDORS) and not include_other_vendors:
+            continue
+        todo.append(p)
+    # Best first: places with no vendor, then counties and cities by population, then towns (no population on
+    # record), then by name.
+    todo.sort(key=lambda p: (bool(platforms.get(p.jurisdiction_id, set()) & set(OTHER_VENDORS)),
+                             p.jurisdiction_type == "town", -(p.population or 0), p.state_code, p.name))
+    return todo
+
+
+def load_places(
+    cur: Any, states: Sequence[str] = (), include_other_vendors: bool = False,
+) -> tuple[list[Place], list[Place]]:
     """(every government city, town and county; those to check, best first)."""
     cur.execute(
         "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, name, state_code, jurisdiction_type, geoid, population "
@@ -313,13 +344,11 @@ def load_places(cur: Any, states: Sequence[str] = ()) -> tuple[list[Place], list
         "AND state_code IS NOT NULL ORDER BY jurisdiction_id"
     )
     every = [Place(r[0], r[1], r[2], r[3], r[4], r[5]) for r in cur.fetchall()]
-    cur.execute(f"SELECT DISTINCT jurisdiction_id FROM {TABLE} WHERE platform = ANY(%s)", (list(OTHER_VENDORS),))
-    has_vendor = {r[0] for r in cur.fetchall()}
-    wanted = {s.upper() for s in states}
-    todo = [p for p in every if p.jurisdiction_id not in has_vendor and (not wanted or p.state_code in wanted)]
-    # Best first: counties and cities by population, then towns (no population on record), then by name.
-    todo.sort(key=lambda p: (p.jurisdiction_type == "town", -(p.population or 0), p.state_code, p.name))
-    return every, todo
+    cur.execute(f"SELECT DISTINCT jurisdiction_id, platform FROM {TABLE} WHERE platform = ANY(%s)", (list(OTHER_VENDORS),))
+    platforms: dict[str, set[str]] = defaultdict(set)
+    for jid, platform in cur.fetchall():
+        platforms[jid].add(platform)
+    return every, select_places(every, platforms, states, include_other_vendors)
 
 
 def write_found(conn: Any, place: Place, outcome: Outcome) -> None:
@@ -360,7 +389,7 @@ def checked_ids(path: Path) -> set[str]:
 
 async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
     with conn.cursor() as cur:
-        every, todo = load_places(cur, args.state or ())
+        every, todo = load_places(cur, args.state or (), args.include_other_vendors)
     index = name_index(every)
     log_path = Path(args.out_dir) / "checked.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -417,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=0, help="check at most this many places")
     p.add_argument("--gap", type=float, default=DEFAULT_GAP_S, help="seconds between handshakes")
     p.add_argument("--recheck", action="store_true", help="check places already in checked.jsonl again")
+    p.add_argument("--include-other-vendors", action="store_true",
+                   help="also check places that already have another meeting vendor (Legistar, Granicus, ...), last")
     p.add_argument("--apply", action="store_true", help="write found portals to the local warehouse")
     p.add_argument("--out-dir", default=str(cache_dir()))
     p.add_argument("--dsn", help="warehouse DSN (default: the local warehouse, never Neon)")
