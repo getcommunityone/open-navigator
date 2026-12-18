@@ -1,0 +1,11 @@
+# The daily coverage email (#4445). How to install, check and stop it: web_docs/docs/development/coverage-daily-report.md
+[Unit]
+Description=Build today's coverage snapshot and email the owner how complete our record is
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator
+EnvironmentFile=%h/projects/open-navigator/.env
+ExecStart=%h/projects/open-navigator/.venv/bin/python -m core_lib.coverage_report --send
+Nice=10
+TimeoutStartSec=30min

@@ -1,0 +1,10 @@
+[Unit]
+Description=Email the coverage report every morning at 07:30 Central
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 America/Chicago
+# a laptop that was asleep at 07:30 sends it when it wakes
+Persistent=true
+
+[Install]
+WantedBy=timers.target
