@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../lib/api'
 import { fetchPlacePhoto, type PlacePhoto } from '../api/placePhoto'
-import PlacePhotoHeader, { spotlightAt } from './PlacePhotoHeader'
+import PlacePhotoHeader from './PlacePhotoHeader'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
@@ -66,11 +66,9 @@ describe('the banner (#4326)', () => {
     expect(h).not.toContain('Wikimedia')
   })
 
-  it('puts the spotlight at the pointer, as percentages kept inside the banner', () => {
-    const box = { left: 100, top: 50, width: 800, height: 400 }
-    expect(spotlightAt(500, 150, box)).toEqual({ mx: '50.0%', my: '25.0%' })
-    expect(spotlightAt(0, 900, box)).toEqual({ mx: '0.0%', my: '100.0%' })
-    expect(spotlightAt(5, 5, { left: 0, top: 0, width: 0, height: 0 })).toEqual({ mx: '0.0%', my: '0.0%' })
+  it('has no spotlight that follows the pointer (#4393)', () => {
+    expect(css).not.toContain('var(--mx')
+    expect(renderToStaticMarkup(<PlacePhotoHeader placeName="Testville" photo={undefined} />)).not.toContain('--mx')
   })
 
   it('lets clicks through the scrim and stops all three animations for reduced motion', () => {
@@ -78,6 +76,14 @@ describe('the banner (#4326)', () => {
     const still = css.slice(css.indexOf('(prefers-reduced-motion: reduce)'))
     for (const part of ['__scrim', '__text', '__eyebrow::before']) expect(still).toContain(`.place-banner${part}`)
     expect(still).toContain('animation: none')
+  })
+
+  it('answers the pointer the way a story card does (#4384)', () => {
+    const card = readFileSync(new URL('./place/StoryCard.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.place-banner:hover \.place-banner__photo \{ transform: scale\(1\.03\)/)
+    expect(card).toMatch(/\.story-card:hover \.story-card__picture \{ transform: scale\(1\.03\)/)
+    expect(css).toMatch(/\.place-banner:hover \.place-banner__scrim \{ opacity: 0\.45/)
+    expect(card).toMatch(/\.story-card:hover \.story-card__scrim \{ opacity: 0\.45/)
   })
 })
 

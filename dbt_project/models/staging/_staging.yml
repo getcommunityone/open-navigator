@@ -159,6 +159,14 @@ sources:
           Each place's Wikimedia Commons photo (#2327), landed by ingestion.wikidata.place_images: one row per Wikidata
           item (PK wikidata_id), the banner (P948) preferred over the main image (P18), with the Commons author,
           licence, licence URL, size and a 1600 px thumbnail URL.
+      - name: bronze_wikidata_place_nickname
+        description: >
+          Each place's English nicknames on Wikidata (P1449, #4212), landed by ingestion.wikidata.place_nicknames: one
+          row per (wikidata_id, nickname) ever seen, fetched_at = the last answer it was in. Nothing is removed.
+      - name: bronze_wikidata_place_nickname_check
+        description: >
+          One row per Wikidata item ingestion.wikidata.place_nicknames asked about (PK wikidata_id), with the time of
+          its last answer and how many nicknames that answer held.
       - name: bronze_cms_timely_care
         description: >
           CMS Care Compare "Timely and Effective Care - Hospital" ER visit times (#3136), landed by
@@ -2067,6 +2075,25 @@ sources:
             description: "The site name this timeline row belongs to (Epoch's 'Data center' link)."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_census_block_group
+        description: >
+          U.S. Census Bureau block group polygons (cb_<year>_us_bg_500k; public domain), one row per (geoid, vintage), as
+          PostGIS MultiPolygon (SRID 4326, stored from NAD83). Loaded by `python -m ingestion.census.block_groups` (#4216)
+          from data/cache/census/block_groups. Needs the postgis extension.
+        columns:
+          - name: geoid
+            description: "12-digit block group GEOID; with vintage, the primary key."
+          - name: vintage
+            description: "Census vintage year (integer)."
+          - name: state_code
+            description: "2-letter state code, from the first two digits of geoid (the file has no state abbreviation)."
+          - name: county_geoid
+            description: "5-digit county GEOID, the first five digits of geoid."
+          - name: geom
+            description: "The boundary."
+          - name: loaded_at
+            description: "When the row was loaded."
+
       - name: bronze_census_boundary
         description: >
           U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for
@@ -2146,6 +2173,13 @@ sources:
           source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.crawl`. Keeps the raw title, date
           text and times; event_date is the next occurrence on or after fetched_at when the page prints no year
           (date_inferred). The ticket link is stored, never fetched.
+      - name: bronze_city_event
+        description: >
+          Events on a city's own events page (#4397), one row per card per page version (PK city_calendar_id,
+          source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.city_calendar`. A card that prints
+          a range keeps both ends (event_date, event_end_date); a card with no calendar date is not landed.
+          linked_url is where the card links, ticket_url the same link when the card's button is a ticket button;
+          neither is fetched.
       - name: bronze_venue_candidate
         description: >
           Venue candidates found for a state's cities (#3380 part 2), one row per source and candidate (PK source,
@@ -2248,6 +2282,17 @@ sources:
           (layer_id, feature_id) (#3102). Landed by `python -m ingestion.law_areas.boundaries` from the government's own
           ArcGIS layers in the `law_area_boundary_layer` seed. A feature the government removed keeps its old
           last_seen_at; only each layer's latest read is used downstream.
+      - name: bronze_usgs_structure
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 120, period: day}
+            error_after: {count: 400, period: day}
+        description: >
+          Fire, EMS and police stations from the USGS National Structures Dataset, one row per (layer_id, feature_id)
+          (#4220). Landed by `python -m ingestion.usgs.structures` from The National Map's structures service (layer 16,
+          Fire Stations/EMS Stations, as layer_id fire_ems; layer 18, Police Stations, as police). feature_id is USGS's
+          permanent identifier. properties and geometry are the service's GeoJSON as published (WGS84). Public domain.
       - name: bronze_place_license_count
         description: >
           Counts of licenses in use that a city gave a reader and the review queue confirmed, one row per
@@ -5636,6 +5681,25 @@ models:
         description: "When USAspending last modified the award (Last Modified Date)."
       - name: ingested_at
         description: "When the row was loaded into bronze (bronze ingestion_date)."
+
+  - name: stg_wikidata__place_nickname
+    description: >
+      Each place's current Wikidata nicknames (#4212): the nicknames in the item's last answer
+      (bronze_wikidata_place_nickname joined to bronze_wikidata_place_nickname_check on the answer's time), with the
+      Census geoid the place joins on (the same rule as stg_wikidata__place_image).
+    columns:
+      - name: wikidata_id
+        description: "Wikidata item id of the place."
+      - name: nickname
+        description: "The nickname, as Wikidata gives it in English."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: place_kind
+        description: "county or city, from the Wikidata download."
+      - name: geoid
+        description: "5-digit county FIPS for a county, 7-digit state + place FIPS for a city; null otherwise."
+      - name: fetched_at
+        description: "When Wikidata last answered for this item."
 
   - name: stg_wikidata__place_image
     description: >

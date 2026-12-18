@@ -2,9 +2,11 @@
 
 # Start All Services for CommunityOne Navigator (#787)
 #
-#   ./start-all.sh            clear ports 3000/5173/8001, start API + web app + docs, check they answer
+#   ./start-all.sh            clear ports 3000/5173/8001, start API + web app, check they answer.
+#                             The docs site stays off (#4382): port 3000 shows a page with a Start docs button
 #   ./start-all.sh --attach   same, then attach to the tmux session (interactive)
-#   ./start-all.sh --no-docs  skip the Docusaurus docs site (port 3000)
+#   ./start-all.sh --with-docs  start the docs site (Docusaurus, several GB of memory) straight away
+#   ./start-all.sh --no-docs  leave port 3000 empty: no docs and no button page
 #
 # It never asks a question, so it can run from a script or a phone session. It exits 0 only when
 # the API (8001) and the web app (5173) both answer; docs (3000) is reported but never fails the run.
@@ -17,12 +19,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 ATTACH=0
-WITH_DOCS=1
+WITH_DOCS=1      # something answers on the docs port
+DOCS_NOW=""      # --start-now: the docs themselves, not the button page
 for arg in "$@"; do
     case "$arg" in
         --attach)  ATTACH=1 ;;
         --no-docs) WITH_DOCS=0 ;;
-        -h|--help) sed -n '3,12p' "$0"; exit 0 ;;
+        --with-docs) DOCS_NOW="--start-now" ;;
+        -h|--help) sed -n '3,14p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg (try --help)" >&2; exit 2 ;;
     esac
 done
@@ -35,6 +39,9 @@ DOCS_PORT="${START_ALL_DOCS_PORT:-3000}"
 # before it starts (even with START_ALL_NO_TMUX=1), so a test that kept the real name ended the developer's
 # running session (#1753).
 SESSION="${START_ALL_SESSION:-open-navigator}"
+# The button page, or the docs at once with --with-docs. It installs the docs' own packages when they are missing.
+DOCS_COMMAND="python -m hosting.docs_launcher --port $DOCS_PORT --docs-dir web_docs $DOCS_NOW"
+export PYTHONPATH="$SCRIPT_DIR/packages/hosting/src${PYTHONPATH:+:$PYTHONPATH}"
 WAIT_SECONDS="${START_ALL_WAIT_SECONDS:-90}"
 
 echo "🚀 Starting CommunityOne Navigator"
@@ -61,11 +68,6 @@ fi
 if [ ! -d "web_app/node_modules" ]; then
     echo -e "${YELLOW}Installing web_app dependencies...${NC}"
     (cd web_app && npm install) || { echo -e "${RED}npm install failed in web_app${NC}"; exit 1; }
-fi
-
-if [ "$WITH_DOCS" = "1" ] && [ ! -d "web_docs/node_modules" ]; then
-    echo -e "${YELLOW}Installing documentation site dependencies...${NC}"
-    (cd web_docs && npm install) || { echo -e "${RED}npm install failed in web_docs${NC}"; exit 1; }
 fi
 
 echo -e "${GREEN}✅ Dependencies OK${NC}"
@@ -114,7 +116,7 @@ free_port() {
 # during startup never binds 5173, so freeing ports alone would miss it. Only processes whose working
 # directory is inside this repository are touched, and never this script.
 stop_stale_processes() {
-    local pattern="vite|npm run dev|npm start|main\\.py serve|uvicorn api\\.main|docusaurus"
+    local pattern="vite|npm run dev|npm start|main\\.py serve|uvicorn api\\.main|hosting\\.docs_launcher|docusaurus"
     local pid cwd victims=""
     for pid in $(pgrep -f "$pattern" 2>/dev/null); do
         [ "$pid" = "$$" ] && continue
@@ -208,7 +210,11 @@ verify_services() {
     echo ""
     echo "  • 🚀 MAIN APP:       http://localhost:$WEB_PORT"
     echo "  • 🔥 API Backend:    http://localhost:$API_PORT   (docs: http://localhost:$API_PORT/docs)"
-    [ "$WITH_DOCS" = "1" ] && echo "  • 📚 Documentation:  http://localhost:$DOCS_PORT"
+    if [ -n "$DOCS_NOW" ]; then
+        echo "  • 📚 Documentation:  http://localhost:$DOCS_PORT"
+    elif [ "$WITH_DOCS" = "1" ]; then
+        echo "  • 📚 Documentation:  off. Open http://localhost:$DOCS_PORT and press Start docs"
+    fi
     echo ""
     echo "  Logs:      tail -f logs/api.log logs/dashboard.log"
     echo "  Stop all:  ./stop-all.sh"
@@ -225,7 +231,7 @@ start_with_tmux() {
     tmux new-window -t "$SESSION" -n "Dashboard" "cd '$SCRIPT_DIR/web_app' && echo '⚛️  Starting React Dashboard...' && npm run dev 2>&1 | tee -a '$SCRIPT_DIR/logs/dashboard.log'; read"
 
     if [ "$WITH_DOCS" = "1" ]; then
-        tmux new-window -t "$SESSION" -n "Docs" "cd '$SCRIPT_DIR/web_docs' && echo '📚 Starting Documentation Site...' && npm start 2>&1 | tee -a '$SCRIPT_DIR/logs/docs.log'; read"
+        tmux new-window -t "$SESSION" -n "Docs" "cd '$SCRIPT_DIR' && source .venv/bin/activate && PYTHONPATH='$PYTHONPATH' $DOCS_COMMAND 2>&1 | tee -a '$SCRIPT_DIR/logs/docs.log'; read"
     fi
 
     tmux new-window -t "$SESSION" -n "Shell" "cd '$SCRIPT_DIR' && source .venv/bin/activate && bash"
@@ -248,7 +254,8 @@ start_without_tmux() {
     echo $! > logs/dashboard.pid
 
     if [ "$WITH_DOCS" = "1" ]; then
-        (cd web_docs && exec $launcher npm start > ../logs/docs.log 2>&1 < /dev/null) &
+        # shellcheck disable=SC2086
+        $launcher $DOCS_COMMAND > logs/docs.log 2>&1 < /dev/null &
         echo $! > logs/docs.pid
     fi
     echo -e "${GREEN}✅ Services launched${NC}"

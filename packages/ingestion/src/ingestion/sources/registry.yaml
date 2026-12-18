@@ -210,7 +210,7 @@
   bronze_tables: [bronze_usda_rucc]
 - key: wikidata
   label: Wikidata place details and photos
-  bronze_tables: [bronze_jurisdiction_wikidata_enrichment, bronze_wikidata_place_image]
+  bronze_tables: [bronze_jurisdiction_wikidata_enrichment, bronze_wikidata_place_image, bronze_wikidata_place_nickname]
 - key: wikipedia
   label: Wikipedia government websites
   bronze_tables: [bronze_wikipedia_jurisdiction_website]

@@ -1,5 +1,8 @@
 {# The PK weekly_edition_item_id comes from the enforced contract in _schema_weekly_edition.yml, so there is no
-   separate unique index entry for it here: it built a second, identical index (#3663). #}
+   separate unique index entry for it here: it built a second, identical index (#3663).
+   The GIN index lets search find past editions by their words (#4415, search_postgres.NEWSLETTER_LINE_TSV): keep its
+   expression the same as the query's. An incremental run doesn't add an index to a table that exists, so the local
+   warehouse got it by hand, as weekly_edition_item_text_fts_idx. #}
 {{
     config(
         materialized='incremental',
@@ -11,6 +14,7 @@
         indexes=[
             {'columns': ['jurisdiction_id', 'week_start', 'section', 'rank_in_section']},
             {'columns': ['from_jurisdiction_id', 'source_kind', 'source_id']},
+            {'columns': ["to_tsvector('english', coalesce(title, '') || ' ' || coalesce(summary, ''))"], 'type': 'gin'},
         ]
     )
 }}

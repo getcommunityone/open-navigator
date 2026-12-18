@@ -13,7 +13,7 @@ function facts(lean: { against: number; for: number; split: number; silent: numb
     topic: 'x',
     topic_id: 1,
     scope: { level: 'national', state_code: null, state: null, city: null },
-    meetings: 3000,
+    meetings: lean.against + lean.for + lean.split + lean.silent + 100,
     states: [],
     top_state: null,
     ratio_to_next: null,
@@ -35,14 +35,14 @@ function facts(lean: { against: number; for: number; split: number; silent: numb
 const title = (slug: string, f: TopicCaptionFacts) => captionText(pickCaption(slug, f, nat), CAPTION_COPY[slug].topic)
 
 const colour = { against: 7, for: 64, split: 13, silent: 483 }
-const wanted = (t: string) => expect(t).toMatch(/loves|wants/)
+const wanted = (t: string) => expect(t).toMatch(/residents who spoke were for /)
 const opposed = (t: string) => {
-  expect(t).not.toMatch(/loves|wants/)
-  expect(t).toMatch(/hates|opposes/)
+  expect(t).not.toMatch(/were for /)
+  expect(t).toMatch(/residents who spoke were against /)
 }
 
 describe('All questions headline uses the topic\'s own sides (#2839)', () => {
-  it('Flock: red is against the cameras (#3534), so a red majority is never "loves" (#4365)', () => {
+  it('Flock: red is against the cameras (#3534), so a red majority is never "were for" (#4365)', () => {
     for (const slug of ['flock', 'license-plate-readers']) {
       const f = facts({ against: 70, for: 7, split: 13, silent: 502 }, { proposition: ALL_QUESTIONS })
       opposed(title(slug, f))
@@ -51,15 +51,15 @@ describe('All questions headline uses the topic\'s own sides (#2839)', () => {
     }
   })
   it('short-term rentals: teal is the rules side, so a teal majority wants limits', () => {
-    expect(title('short-term-rentals', facts({ against: 47, for: 98, split: 42, silent: 1531 }, { proposition: ALL_QUESTIONS }))).toBe('America mostly wants limits on short-term rentals.')
+    expect(title('short-term-rentals', facts({ against: 20, for: 160, split: 42, silent: 1531 }, { proposition: ALL_QUESTIONS }))).toBe("In most meetings we've read in America, residents who spoke wanted limits on short-term rentals.")
   })
   it('Flock on one question is unchanged: for there is for that question', () => {
     const t = title('flock', facts(colour, { proposition: 'license-plate-readers.p1-procure' }))
-    expect(t).toMatch(/loves|wants/)
+    expect(t).toMatch(/residents who spoke were for /)
   })
   it('data centers under All questions are unchanged: teal is for the data center', () => {
     const t = title('data-centers', facts({ against: 64, for: 7, split: 13, silent: 483 }, { proposition: ALL_QUESTIONS }))
-    expect(t).toMatch(/hates|opposes/)
+    expect(t).toMatch(/residents who spoke were against /)
   })
   it('swaps official and wider counts too, and leaves other answers as they are', () => {
     const f = facts(colour, {

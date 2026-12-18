@@ -138,8 +138,8 @@ Each meeting-mentions item carries `related_bills` (`api/routes/topic_related_bi
 centers from `topic_legislation_bill` (#1130; data centers are topic 100001), in the meeting's state, where the
 meeting falls between a year before the bill was introduced and a year after its last action. Up to three, closest in
 time first, each with `category` (`restrict` for a ban, moratorium or restriction; `incentive`; `protect`; other
-categories such as `study` are not shown), `status`, `url` and `aligns_with_title` (the story says "America hates data
-centers", so a restricting bill agrees with it and an incentive doesn't). The full card lists them as links; the
+categories such as `study` are not shown), `status`, `url` and `aligns_with_title` (under a title that says residents spoke
+against data centers, a restricting bill agrees with it and an incentive doesn't). The full card lists them as links; the
 compact map hover card names the closest one as plain text, with "N more". When the table isn't in the database the
 list is empty. Ballot measures are not shown: `event_ballot_measure` isn't built yet.
 
@@ -162,6 +162,11 @@ So only "public mostly opposed" (about 7 of 8 right) and the refined disagreemen
 
 ## Decision: the headline gates on confident "against" only (#1134)
 
+**Replaced on 17 Dec 2026** by [#4419](https://github.com/getcommunityone/open-navigator/issues/4419) and
+[#4493](https://github.com/getcommunityone/open-navigator/issues/4493): no title says "hates" or "loves", and a lean title
+speaks only for the meetings we have read (gates in [Story captions](story-captions.md)). The record below is kept as it
+was decided.
+
 The data-center story's **America hates data centers.** used to rest only on 29 hand-counted speakers in 4 states. It
 may now also pass on this reading: confident (p ≥ 0.7) "public mostly opposed" meetings of at least **50 nationally,
 10 for a state and 3 for a city or other single place** (a single government holds few data center meetings, so 3
@@ -175,7 +180,7 @@ they were 14, 7 and 304 nationally; the 1,449 confident "no public comment" meet
 ## Decision: one title from the caption picker (#1134, #1125)
 
 The title for every view of the story (home hero, story header, Overview) comes from one function, `pickCaption`
-(`web_app/src/utils/storyCaption.ts`; thresholds in [Story captions](story-captions.md)): "hates" first (the gates
+(`web_app/src/utils/storyCaption.ts`; thresholds in [Story captions](story-captions.md)). Until 17 Dec 2026 (#4419): "hates" first (the gates
 above, or the speaker gate), then "is divided on" (officials sided against the public in at least 10 meetings, or counted
 speakers split with both sides substantial), then volume and the question. A place gets exactly one title. "Divided" and
 "hates" never rest on the "supported" or "mixed" readings. On 26 Nov 2026 no Alabama scope reached a conclusion: the

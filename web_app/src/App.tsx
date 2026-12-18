@@ -13,7 +13,6 @@ import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
 import BrowseCauses from './pages/BrowseCauses'
 import DataCenters from './pages/DataCenters'
-import MoneyTalk from './pages/MoneyTalk'
 import Nonprofits from './pages/Nonprofits'
 import Efile990Viewer from './pages/Efile990Viewer'
 import Settings from './pages/Settings'
@@ -79,6 +78,7 @@ const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ 
 const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
 const AlertsPage = lazy(() => import('./pages/AlertsPage'))
 const TownSchools = lazy(() => import('./pages/town/TownSchools')) // #4221
+const TownNews = lazy(() => import('./pages/town/TownNews')) // #4219
 const TownEvents = lazy(() => import('./pages/town/TownEvents')) // #4223
 const YourTown = lazy(() => import('./pages/town/YourTown'))
 // How it works (#4239): the guides, each at its own address.
@@ -326,7 +326,8 @@ function App() {
             </LazyRouteBoundary>
           }
         />
-        <Route path="money-and-talk" element={<MoneyTalk />} />
+        {/* #4226: Money and Talk is on each town's Government tab now; old links open it there. */}
+        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" /></LazyRouteBoundary>} />
         <Route path="census-map/county/:vintage/:metric" element={<CensusCountyAliasRedirect />} />
         <Route path="census-map/*" element={<LegacyCensusMapRedirect />} />
         <Route path="data-explorer" element={<DataExplorerLayout />}>
@@ -402,6 +403,7 @@ function App() {
           <Route path="government" element={<TownGovernment />} />
           <Route path="money" element={<TownMoney />} />
           <Route path="community" element={<TownCommunity />} />
+          <Route path="news" element={<TownNews />} />
           <Route path="events" element={<TownEvents />} />
           <Route path="schools" element={<TownSchools />} />
         </Route>

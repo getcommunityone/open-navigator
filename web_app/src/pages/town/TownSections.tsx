@@ -14,9 +14,11 @@ import OpenPublicaMeetingsSection from '../../components/OpenPublicaMeetingsSect
 import GiveLine from '../../components/actions/GiveLine'
 import { OfficeContactLine, OfficialList } from '../../components/actions/OfficialActions'
 import TownFollow from '../../components/place/TownFollow'
+import TownComingUp from '../../components/place/TownComingUp'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
 import PastRecordings from '../../components/place/PastRecordings'
+import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
@@ -50,6 +52,8 @@ function MeetingsPage() {
   return (
     <div data-testid="town-meetings">
       <SectionTitle>Meetings in {place.name}</SectionTitle>
+      {/* #4400: the next meetings first, each with Add to calendar; the record of past ones follows. */}
+      <TownComingUp place={place} />
       {/* The latest list reaches back 180 days; a place recorded only before that still has recordings (#4221). */}
       {none && (
         <PastRecordings
@@ -194,6 +198,7 @@ export function TownGovernment() {
       </div>
       <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
       {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}
+      <PlaceMoneyAndTalk jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       {contacts.data && <ContactOfficials contacts={contacts.data} place={place} />}
     </div>
   )

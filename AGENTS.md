@@ -36,6 +36,13 @@ conflict, the rule wins: stop and ask the owner.
   another organization's money. Places of worship don't have to file a yearly return with the IRS, so a missing one is
   "not required to file", never a warning. A new way to give, or a new kind of recipient, waits for the owner's yes and a
   written check of the state fundraising rules.
+- **Plain, measured words in our own voice (owner, 2026-12-17, #4493).** When we say what people or places think, we
+  never use strong, emotional or loaded words: not "hates", "loves", "slams", "fights", "furious", "backlash", "saying
+  no" or "being stopped", and no verdict for a whole place ("America wants…", "America opposes…"). Say what the record
+  shows and how much of it we have read: "In 70 of the 90 meetings we've read, residents who spoke opposed the cameras."
+  Neutral verbs only: spoke for, spoke against, asked for, voted, approved, denied, tabled, discussed. This covers
+  headlines, titles, labels, alerts, newsletters, chat and AI answers, prompts and API docs. A quote keeps the speaker's
+  own words, shown as a quote. Four AI reviewers scored our neutrality 3 of 10 on these words in release v1.0.0-rc.1.
 - **Say it on the page.** New or changed pages about legislation, ballot measures, candidates, places of worship or giving
   to others show this line where a reader will see it, not only behind the ⓘ: "For information and research only.
   CommunityOne is a nonprofit and takes no position on legislation, candidates or religion."
@@ -147,6 +154,7 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 - **Branch:** `<type>/<issue>-<slug>`, for example `fix/71-ct-county-map`. The type is a Conventional Commit type
   (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`, `revert`), then the issue number, then
   a lowercase slug of at most 40 characters. Branches a tool names (`dependabot/*`, `renovate/*`) stay as they are.
+  Cursor cloud agents use `cursor/<type>-<issue>-<slug>-c8ad` (same type, issue and slug rules; #4451).
 - **Remove your linked worktree after its PR merges.** Confirm the PR merged and its head matches the worktree's
   HEAD. Check `git worktree list --porcelain` and run `git status --short --untracked-files=all --ignored` there.
   Keep it if anyone is using it, it is locked, it has unsaved edits or unmerged work, anyone needs untracked or
@@ -269,6 +277,11 @@ conflict, the rule wins: stop and ask the owner.
   grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is
   tied to a living person. The redaction runs in code before a notice is served; see
   [Obituary privacy](web_docs/docs/development/obituary-privacy.md).
+- **Officials' own published biographies (owner, 2026-12-17, #4403).** A biography an official published about
+  themselves on their government's own site may be shown as published, family mentions included: it is their own
+  public statement, not us enriching a private person. A biography that mentions family is flagged
+  (`biography_names_family`) for review, never hidden for that alone. Relatives named there are never linked, tagged,
+  searched or added to from anywhere else.
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
   stance and outcome. They may not infer a person's sensitive traits, motives or identity beyond the record. Speaker
   names stay "First L." in served data.
@@ -383,6 +396,18 @@ not seen the plan. Nothing of value was lost, but the same path could have delet
   that needs it removed goes to the owner first.
 - The owner's Claude Code guard hook blocks these commands on this machine. A block is not a puzzle to work around
   (another tool, a script, a wrapper): stop and ask.
+
+## The local docs site stays off until someone needs it
+
+The local docs site (Docusaurus, port 3000) held 6.2 GB of the owner's 23 GB machine on 2026-12-17, and backups and tests
+failed for lack of memory. So (owner, 2026-12-17, #4382):
+
+- **Off by default.** `./start-all.sh` starts the API and the web app. Port 3000 shows a small page with a **Start docs**
+  button, which starts the docs on demand.
+- **Agents don't start it to check their work.** Read the Markdown, or run `npm run build` in `web_docs` once, or let the
+  Documentation Build check in CI do it. If you do need the running site, stop it when you finish.
+
+How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
 
 ## Big jobs: do the arithmetic first
 

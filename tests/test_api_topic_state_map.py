@@ -144,6 +144,13 @@ def test_lean_sql_reads_the_topic_and_counts_meetings():
     assert "officials_sided_against_public" in sql
 
 
+def test_lean_sql_excludes_undated_and_future_meetings():
+    """#2005: state-map lean counts share topic_meeting_year's dating filter."""
+    sql = topics._TOPIC_LEAN_BY_STATE_SQL
+    assert "l.meeting_date IS NOT NULL" in sql
+    assert "l.meeting_date <= current_date" in sql
+
+
 def test_silent_meetings_are_missing_not_split(get):
     """#1200: a meeting read where the public didn't speak is counted as silent, never as split."""
     lean = [{**LEAN[0], "lean_meetings": 10, "public_against_meetings": 0, "public_for_meetings": 0, "silent_meetings": 10, "no_side_meetings": 0}]

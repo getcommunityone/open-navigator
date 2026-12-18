@@ -692,6 +692,24 @@ seeds:
       - name: website_url
         description: "Full site URL (https://…); normalized like other sources"
 
+  - name: usagov_directory_overrides
+    description: >
+      Hand-checked state local-government directory URLs that replace dead or missing USAGov
+      local-governments seeds (#2555). The state-directory crawler
+      (`python -m scrapers.state_directories.crawl`) reads this CSV from the repo and applies it
+      on top of bronze.bronze_usagov_directory_link before crawling. dbt seed loads the same rows for
+      operators who want them in the warehouse.
+    columns:
+      - name: state_code
+        description: "Two-letter state or territory code (uppercase)"
+        tests: [not_null, unique]
+      - name: directory_url
+        description: "Current directory URL to crawl (https://…)"
+        tests: [not_null]
+      - name: reason
+        description: "Why the USAGov seed was replaced or added (404, missing NM link, …)"
+        tests: [not_null]
+
   - name: data_center_operators
     config:
       column_types:

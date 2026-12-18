@@ -37,6 +37,7 @@ These organizations already give us software or a nonprofit discount:
 - [Microsoft 365 for Nonprofits](https://www.microsoft.com/en-us/nonprofits/microsoft-365) — Office apps and SharePoint
 - [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
 - [GitHub for Nonprofits](https://github.com/solutions/industry/nonprofits) — code hosting, and free automated checks because our code is public
+- [OpenPublica](https://www.openpublica.com) — free access to its public meeting API
 
 We have asked these organizations for support and are waiting for an answer:
 
@@ -195,7 +196,7 @@ change things.
 (`dbt_project/`: bronze → staging → intermediate → marts), shared Python libraries in `packages/` (a uv workspace).
 `scripts/` is legacy and frozen: new Python goes in `packages/`. Rules: [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-**Run it locally** (API on 8001, app on 5173, docs on 3000):
+**Run it locally** (API on 8001, app on 5173, docs on 3000, off until you press Start docs there):
 
 ```bash
 git clone https://github.com/getcommunityone/open-navigator.git && cd open-navigator

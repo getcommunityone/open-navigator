@@ -65,13 +65,12 @@ export interface FollowTheMoneyProps {
 
 type LensKey = 'spending' | 'grants' | 'economy' | 'government'
 /**
- * The lenses a page about one government offers (#4204): those with figures of its own. Public spending is left out there.
- * It adds up every decision with a dollar amount, including ones that were denied and private projects, so as a total for
- * one town it would claim spending that never happened (#4217).
+ * The lenses a page about one government offers (#4204): those with figures of its own.
+ * Public spending is included once the API counts only approved public money (#4217).
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function placeTabs(lenses: Record<LensKey, Pick<FlowLens, 'placeholder'>>): { key: LensKey; label: string }[] {
-  return TABS.filter((t) => t.key !== 'spending' && !lenses[t.key].placeholder)
+  return TABS.filter((t) => !lenses[t.key].placeholder)
 }
 
 const TABS: { key: LensKey; label: string }[] = [
@@ -94,7 +93,10 @@ const LENS_BLURB: Record<LensKey, React.ReactNode> = {
     </>
   ),
   spending: (
-    <>Real budget decisions local government made — each flow is one vote, sized by the dollars involved. Click a flow for the decision.</>
+    <>
+      Approved public-money decisions — denied, withdrawn, only-presented, and private developer costs are left out.
+      Each flow is one vote, sized by the dollars involved. Click a flow for the decision.
+    </>
   ),
   grants: (
     <>

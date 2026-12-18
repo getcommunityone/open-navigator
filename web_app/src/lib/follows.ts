@@ -21,7 +21,8 @@ import api from './api'
 import { siteAlertsKey } from './siteAlerts'
 import { track, type FollowKind } from './analytics'
 
-export type FollowTargetType = FollowKind
+/** A neighborhood is saved on its own (`lib/myNeighborhood.ts`): it has no public follower count. */
+export type FollowTargetType = Exclude<FollowKind, 'neighborhood'>
 
 export interface FollowState {
   target_type: FollowTargetType

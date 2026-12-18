@@ -53,16 +53,16 @@ const ZERO = /\b0 /
 beforeEach(() => { captionFlags.gap = true })
 afterEach(() => { captionFlags.gap = false })
 
-describe('pickCaption (a) hates', () => {
+describe('pickCaption (a) a count of public-against meetings with no share to test (#4419)', () => {
   it('nationally: confident public-against meetings at volume, plus the counted speakers', () => {
     const c = pickCaption(
       'data-centers',
-      facts({ lean_meetings: 1828, public_against_meetings: 283, public_against_states: 32, disagreement_meetings: 23, disagreement_states: 10, speakers: { for: 3, against: 18, question: 1, neutral: 7, states: 4 } }),
+      facts({ lean_meetings: 1828, public_against_meetings: 283, public_against_states: 32, disagreement_meetings: 0, disagreement_states: 0, speakers: { for: 3, against: 18, question: 1, neutral: 7, states: 4 } }),
       nat,
     )
-    expect(c.kind).toBe('sentiment')
-    // #1711: this legacy path has a count of public-against meetings but no share, so never "hates".
-    expect(captionText(c, 'data centers')).toBe('America mostly opposes data centers.')
+    expect(c.kind).toBe('neutral')
+    // #4419: this legacy path has a count of public-against meetings but no share, so the title takes no side.
+    expect(captionText(c, 'data centers')).toBe('What residents said about data centers in America.')
     expect(c.ai).toBe(true)
     expect(c.basis).toBe(
       "In 283 meetings across 32 states, the public mostly opposed data centers. 29 speakers counted by hand in 4 states: 18 against and 3 for.",
@@ -71,25 +71,25 @@ describe('pickCaption (a) hates', () => {
 
   it('uses the scope thresholds: 50 national, 10 state, 3 city', () => {
     expect(HATES_MIN_MEETINGS).toEqual({ national: 50, state: 10, city: 3 })
-    expect(pickCaption('data-centers', facts({ public_against_meetings: 49 }), nat).kind).not.toBe('sentiment')
+    expect(pickCaption('data-centers', facts({ public_against_meetings: 49 }), nat).kind).not.toBe('neutral')
     const g = pickCaption('data-centers', facts({ public_against_meetings: 10, lean_meetings: 118 }, ga), ga)
-    expect(captionText(g, 'data centers')).toBe('Georgia mostly opposes data centers.')
+    expect(captionText(g, 'data centers')).toBe('What residents said about data centers in Georgia.')
     const tus: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' }
     const t = pickCaption('data-centers', facts({ public_against_meetings: 3 }, tus), tus)
-    expect(captionText(t, 'data centers')).toBe('Tuscaloosa, Alabama mostly opposes data centers.')
-    expect(pickCaption('data-centers', facts({ public_against_meetings: 2 }, tus), tus).kind).not.toBe('sentiment')
+    expect(captionText(t, 'data centers')).toBe('What residents said about data centers in Tuscaloosa, Alabama.')
+    expect(pickCaption('data-centers', facts({ public_against_meetings: 2 }, tus), tus).kind).not.toBe('neutral')
   })
 
   it('counted speakers alone give no stance title (#1711), and never print a zero side', () => {
     const c = pickCaption('data-centers', facts({ speakers: { for: 0, against: 11, question: 1, neutral: 0 } }, az), az)
-    expect(c.kind).not.toBe('sentiment')
+    expect(c.kind).not.toBe('neutral')
     expect(captionText(c, 'data centers')).not.toMatch(/hates|loves|oppos/)
     expect(c.basis).not.toMatch(ZERO)
   })
 
-  it('ignores the unreliable "for" readings; "hates" only for data centers, Flock / plate readers and pickleball', () => {
-    expect(pickCaption('data-centers', facts({ public_for_meetings: 500 }), nat).kind).not.toBe('sentiment')
-    expect(captionText(pickCaption('pickleball', facts({ public_against_meetings: 60 }), nat), 'pickleball')).toBe('America mostly opposes pickleball.')
+  it('ignores the unreliable "for" readings; every topic takes no side from a count alone', () => {
+    expect(pickCaption('data-centers', facts({ public_for_meetings: 500 }), nat).kind).not.toBe('neutral')
+    expect(captionText(pickCaption('pickleball', facts({ public_against_meetings: 60 }), nat), 'pickleball')).toBe('What residents said about pickleball in America.')
   })
 })
 
@@ -102,7 +102,7 @@ describe('pickCaption (b) divided', () => {
     expect(c.ai).toBe(true)
   })
 
-  it('in a state, and for a topic without a "hates" verb', () => {
+  it('in a state, and for another topic', () => {
     const c = pickCaption('guns', facts({ disagreement_meetings: 12, public_against_meetings: 40 }, ga), ga)
     expect(captionText(c, 'guns')).toBe('Georgia’s public and officials are divided on guns.')
     expect(c.basis).toBe('In 12 meetings in Georgia, officials sided against the public on gun control.')
@@ -306,9 +306,9 @@ describe('captionSubhead', () => {
   const cap = (kind: Caption['kind']): Caption => ({ kind, template: [], place: 'x', basis: null, ai: false })
   // #1781: the story's own national line ("... a fever pitch of data center opposition") was written for "hates". The
   // sentiment title reads "mostly opposes" (#1711), so it gets the plain line, for the nation as for a state.
-  it('gives the sentiment title the plain line, for the nation as for a state', () => {
-    expect(captionSubhead(cap('sentiment'), 'data-centers', { stateName: null, city: null })).toBe('At local meetings across the country, the public has mostly spoken against data centers.')
-    expect(captionSubhead(cap('sentiment'), 'data-centers', al)).toBe('At local meetings in Alabama, the public has mostly spoken against data centers.')
+  it('gives the neutral title the plain line on how the readings lean, for the nation as for a state (#4419)', () => {
+    expect(captionSubhead(cap('neutral'), 'data-centers', { stateName: null, city: null })).toBe("How the public leaned on data centers at local meetings, read from each meeting's transcript.")
+    expect(captionSubhead(cap('neutral'), 'data-centers', al)).toBe("How the public leaned on data centers at local meetings in Alabama, read from each meeting's transcript.")
   })
   it('names the place for every other kind, and nothing for the question', () => {
     expect(captionSubhead(cap('volume'), 'data-centers', tus)).toBe('Where data centers came up at local meetings in Tuscaloosa, Alabama, in the words said there.')
@@ -326,23 +326,16 @@ describe('the title says what the map shows (#1182)', () => {
   const STATE_THIN = { level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 71, public_against_meetings: 6, public_against_states: 1, disagreement_meetings: 0 }
   const STATE_RED = { ...STATE_THIN, public_against_meetings: 12 }
 
-  it('a national red map from a count alone (no share to test): "America mostly opposes data centers." (#1711)', () => {
+  it('a national red map from a count alone (no share to test): the title takes no side (#4419)', () => {
     const c = pickCaption('data-centers', facts({ lean_meetings: 1828, public_against_meetings: 283, public_against_states: 32 }), nat)
-    expect(captionText(c, 'data centers')).toBe('America mostly opposes data centers.')
+    expect(captionText(c, 'data centers')).toBe('What residents said about data centers in America.')
   })
 
-  it('a city with thin readings in a red state names the state, never a bare city claim', () => {
+  it('a city with thin readings in a red state: with no counts to gate on, the place keeps its own volume title (#4419)', () => {
     const c = pickCaption('data-centers', facts({ meetings: 2, lean_meetings: 2, public_against_meetings: 0, wider: [STATE_RED, NATIONAL_RED] }, tus), tus)
-    expect(c.kind).toBe('wider_sentiment')
-    expect(c.widerPlace).toBe('Alabama')
-    expect(captionText(c, 'data centers')).toBe('Alabama mostly opposes data centers.')
-    expect(c.ai).toBe(true)
-    expect(c.basis).toBe(
-      "Tuscaloosa, Alabama talked about data centers in 2 meetings. Of its 2 meetings read, none had a public mostly opposed. In 12 meetings in Alabama, the public mostly opposed data centers.",
-    )
-    expect(c.basis).not.toMatch(ZERO)
-    // The place blank stays the scope's own place, so the label and the place picker still name Tuscaloosa.
-    expect(c.place).toBe('Tuscaloosa, Alabama')
+    expect(c.kind).toBe('volume')
+    expect(c.widerPlace).toBeUndefined()
+    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
   })
 
   // #1316 (owner, 27 Nov 2026) supersedes the national fallback here: the step-up chain ends at the state, so a thin state
@@ -356,14 +349,11 @@ describe('the title says what the map shows (#1182)', () => {
     const none = pickCaption('data-centers', facts({ meetings: 2, lean_meetings: null, public_against_meetings: null, wider: [NATIONAL_RED] }, tus), tus)
     expect(captionText(none, 'data centers')).not.toMatch(/^America/)
     // A state name missing from the API's broader entry comes from the scope, never a bare code.
-    const unnamed = pickCaption('data-centers', facts({ meetings: 2, public_against_meetings: 0, wider: [{ ...STATE_RED, state: null }] }, tus), tus)
-    expect(unnamed.widerPlace).toBe('Alabama')
-    expect(unnamed.basis).toMatch(/In 12 meetings in Alabama, /)
   })
 
   it("the place's own reading still wins when it passes", () => {
     const c = pickCaption('data-centers', facts({ public_against_meetings: 3, wider: [STATE_RED, NATIONAL_RED] }, tus), tus)
-    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama mostly opposes data centers.')
+    expect(captionText(c, 'data centers')).toBe('What residents said about data centers in Tuscaloosa, Alabama.')
   })
 
   it('no broader reading passes: the place keeps its own volume title', () => {
@@ -371,17 +361,17 @@ describe('the title says what the map shows (#1182)', () => {
     expect(c.kind).toBe('volume')
   })
 
-  it('a topic not allowed "hates" says plainly what the public mostly opposed (#1190)', () => {
+  it('a count of public-against meetings with no share states the count in the basis, never a side (#1190, #4419)', () => {
     const c = pickCaption('water-fluoridation', facts({ lean_meetings: 526, public_against_meetings: 81, public_against_states: 19 }), nat)
-    expect(captionText(c, 'water fluoridation')).toBe('America mostly opposes water fluoridation.')
+    expect(captionText(c, 'water fluoridation')).toBe('What residents said about water fluoridation in America.')
     expect(captionText(c, 'water fluoridation')).not.toMatch(/hates|lean/)
     expect(c.basis).toBe("In 81 meetings across 19 states, the public mostly opposed water fluoridation.")
     const g = pickCaption('guns', facts({ public_against_meetings: 400 }), nat)
-    expect(captionText(g, 'gun control')).toBe('America mostly opposes local gun-control measures.')
+    expect(captionText(g, 'gun control')).toBe('What residents said about gun control in America.')
     expect(g.basis).toBe("In 400 meetings nationwide, the public mostly opposed local gun-control measures.")
     const az: StoryScope = { stateCode: 'AZ', stateName: 'Arizona', city: null }
     const r = pickCaption('short-term-rentals', facts({ public_against_meetings: 12 }, az), az)
-    expect(captionText(r, 'short-term rentals')).toBe('Arizona mostly opposes short-term rentals.')
+    expect(captionText(r, 'short-term rentals')).toBe('What residents said about short-term rentals in Arizona.')
     const w = pickCaption('short-term-rentals', facts({ meetings: 40, public_against_meetings: 1, wider: [{ ...NATIONAL_RED, public_against_meetings: 60 }] }, fl), fl)
     // #1316: Florida is the scope chosen, so it keeps its own title rather than America's.
     expect(captionText(w, 'short-term rentals')).toBe('Florida took up short-term rentals in 40 meetings.')
@@ -390,12 +380,12 @@ describe('the title says what the map shows (#1182)', () => {
   it('plain wording edge cases: one meeting, one state, and counted speakers alone never make a plain title (#1190)', () => {
     const tusc: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' }
     const one = pickCaption('water-fluoridation', facts({ public_against_meetings: 3, lean_meetings: 4 }, tusc), tusc)
-    expect(captionText(one, 'water fluoridation')).toBe('Tuscaloosa, Alabama mostly opposes water fluoridation.')
+    expect(captionText(one, 'water fluoridation')).toBe('What residents said about water fluoridation in Tuscaloosa, Alabama.')
     const w = pickCaption('water-fluoridation', facts({ meetings: 1, lean_meetings: 1, public_against_meetings: 0, wider: [{ ...NATIONAL_RED, public_against_meetings: 50, public_against_states: 1 }] }, tusc), tusc)
     // #1316: a city never borrows the country's title.
     expect(captionText(w, 'water fluoridation')).toBe('Tuscaloosa, Alabama took up water fluoridation in 1 meeting.')
     const sp = pickCaption('water-fluoridation', facts({ meetings: 30, public_against_meetings: 2, speakers: { for: 1, against: 40, question: 0, neutral: 0, states: 3 } }), nat)
-    expect(sp.kind).not.toBe('sentiment')
+    expect(sp.kind).not.toBe('neutral')
   })
 })
 
@@ -518,9 +508,9 @@ describe('conclusion headlines (#2464)', () => {
     expect(pickCaption('short-term-rentals', yearFacts({ meetings: 4, place: 'Columbus', places: [{ name: 'Columbus', meetings: 4 }] }, col), col).kind).toBe('volume')
   })
 
-  it('a strong lean outranks a rise', () => {
+  it('a count of public-against meetings outranks a rise', () => {
     const c = pickCaption('data-centers', yearFacts({ lean_meetings: 1828, public_against_meetings: 283, public_against_states: 32 }), nat)
-    expect(c.kind).toBe('sentiment')
+    expect(c.kind).toBe('neutral')
   })
 
   // 50 states, each with a population; Ohio has the lowest rate and enough meetings of its own.

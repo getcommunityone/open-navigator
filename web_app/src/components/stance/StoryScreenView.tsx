@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { summaryStats } from '../../utils/storySummary'
-import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, ENTERTAINMENT_SLUG } from './mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, ENTERTAINMENT_SLUG, stationKindOf } from './mapLayer'
 import { useQuery } from '@tanstack/react-query'
 import type { StoryData, StoryScope, StoryScreen, ScreenText, StoryStatus } from '../../utils/dataStory'
 import { chartScopeLabel, contextSourceFor, positionsLoaded, statsScopeNote, storyScopeLabel, storyStats } from '../../utils/dataStory'
@@ -51,8 +51,6 @@ interface Props {
   onNext: () => void
   /** Broaden the place: to the state (null when none is chosen) or to the whole country. */
   onBroaden: (stateCode: string | null, city: string | null) => void
-  /** When the story's title may say "hates" / "loves" (#1711, `strongVerbNote(storyId)`): shown under the Overview map. */
-  strongVerbNote?: string | null
   onRetry: () => void
   /** #1694: the story's one notice is offering "Try again" for every failed part, so this screen's button steps back and
    * its failed line stays quiet. */
@@ -226,6 +224,7 @@ export default function StoryScreenView(p: Props) {
       healthLayer={p.topicSlug === HEALTH_SLUG}
       crashLayer={p.topicSlug === TRAFFIC_SLUG}
       venueLayer={p.topicSlug === ENTERTAINMENT_SLUG}
+      stationKind={stationKindOf(p.topicSlug)}
       byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={scope.stateCode ?? null}
@@ -241,7 +240,6 @@ export default function StoryScreenView(p: Props) {
       stanceLoading={reading?.loading ?? false}
       stanceUnit="meetings"
       positions={reading?.chosenQuestion ? questionPositions(topicPositions(p.topicSlug), reading.chosenQuestion) : topicPositions(p.topicSlug)}
-      strongVerbNote={null}
     />
   )
 
@@ -349,12 +347,6 @@ export default function StoryScreenView(p: Props) {
                         scopeLabel={storyScopeLabel(scope)}
                         pageData={pageChart('meeting-mentions')}
                       />
-                    )}
-                    {/* The rule behind the title's verb, stated where the map is read (#1711). */}
-                    {!summary && p.strongVerbNote && (
-                      <p className="stance-note" data-testid="strong-verb-note">
-                        {p.strongVerbNote}
-                      </p>
                     )}
                     {!summary && (<>
                     {/* The period dumbbell (#1192, owner: "earlier in every story"): last year against this year, by state, or

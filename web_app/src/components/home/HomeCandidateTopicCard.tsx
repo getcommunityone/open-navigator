@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
-import { strongVerbNote } from '../../utils/storyCaption'
 import PlaceControl from '../stance/PlaceControl'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -185,7 +184,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               cardSlot,
               kpiSlot,
               href: where,
-              strongVerbNote: strongVerbNote(topic.slug),
               // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.
               reads,
               rows: { city: stateCode && stateCode === mapState ? city ?? null : null },

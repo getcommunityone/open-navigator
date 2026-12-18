@@ -244,7 +244,6 @@ export function voteSide(e: RecordedEvidence): 'for' | 'against' | null {
  * or claims it for a broader scope (wider_*: that scope's votes are checked where the caption is built, #1807).
  */
 export function stanceSide(c: Pick<Caption, 'kind' | 'verdict'>): 'for' | 'against' | null {
-  if (c.kind === 'sentiment') return 'against'
   if (c.kind === 'position' && (c.verdict === 'for' || c.verdict === 'against')) return c.verdict
   return null
 }

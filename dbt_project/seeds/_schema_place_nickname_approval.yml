@@ -1,0 +1,29 @@
+version: 2
+
+seeds:
+  - name: place_nickname_approval
+    description: >
+      A person's pick of which Wikidata nickname a place shows (#4212, #4425). Every Wikidata nickname shows without a
+      row here (owner, 2026-12-17); when a place has several, the first in alphabetical order shows unless a row here
+      picks another. Add a row in a pull request: the Wikidata item, the nickname exactly as Wikidata gives it, when and
+      by whom it was picked, and a note if useful. To take a nickname down, use place_nickname_hidden. After editing:
+      dbt seed --select place_nickname_approval.
+    columns:
+      - name: wikidata_id
+        description: "The place's Wikidata item (Q…)."
+        data_tests:
+          - not_null
+      - name: nickname
+        description: "The nickname, exactly as stg_wikidata__place_nickname has it."
+        data_tests:
+          - not_null
+      - name: approved_at
+        description: "When the person approved it."
+        data_tests:
+          - not_null
+      - name: approved_by
+        description: "Who approved it (a role, such as owner, not an email)."
+        data_tests:
+          - not_null
+      - name: note
+        description: "Optional: why, or which of several nicknames was chosen."

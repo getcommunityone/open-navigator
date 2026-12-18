@@ -198,6 +198,7 @@ database is the first of `NEON_DATABASE_URL_DEV`, `NEON_DATABASE_URL`, `DATABASE
 | `/api/lenses` | [lenses.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/lenses.py) | `item_interestingness` |
 | `/api/policy-question` | [policy_questions.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/policy_questions.py) | `policy_question` and its arguments |
 | `/api/money-and-talk` | [money_and_talk.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/money_and_talk.py) | `topic_money_and_talk` |
+| `/api/money-and-talk/place` | [money_and_talk.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/money_and_talk.py) | `place_money_and_talk` |
 | `/api/stats` | [stats_neon.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/stats_neon.py) | `jurisdiction_state_aggregate` |
 
 - Start: [api/main.py](https://github.com/getcommunityone/open-navigator/blob/main/api/main.py) registers the routers;

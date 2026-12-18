@@ -105,7 +105,7 @@ services, each in its own window:
 .\install.ps1 # Python backend: creates .venv, installs deps, seeds .env
 cd web_app; npm install; cd ..
 cd web_docs; npm install; cd ..
-.\start-all.ps1 # API (8001) + App (5173) + Docs (3000), one window each
+.\start-all.ps1 # API (8001) + App (5173) + a Start docs page (3000), one window each
 ```
 
 If you see *"running scripts is disabled on this system"*, PowerShell's execution
@@ -222,7 +222,7 @@ After the restore, refresh http://localhost:5173 — search, maps, and the heatm
 
 ** Local development:**
 - ** Main App:** http://localhost:5173
-- ** Documentation:** http://localhost:3000
+- ** Documentation:** http://localhost:3000 (press Start docs there first)
 - ** API Docs:** http://localhost:8001/docs
 
 ** Live application:**
@@ -428,16 +428,18 @@ make backup-public VERSION=snapshot-20260609 # local public, personal tables exc
 ### Google Drive folder (one-time setup)
 
 `make backup` writes into a folder synced by **Google Drive for Desktop**, reached in WSL
-through a symlink named `open-navigator-backups` in the repo root.
+through the repo's `open-navigator-backups/` directory with that Drive folder bind-mounted
+over it (#4377). Do not `ln -sfn` into `open-navigator-backups/`: it is a tracked directory,
+so the link nests inside it and dumps stay on the local disk while the setup still looks ready.
 
 **Keep this folder private.** `make backup` writes the whole local warehouse into it, accounts and other app tables
 included. Never turn on link sharing for the folder or anything above it: every file inside would open too. What each
 command copies is in [Backups](deployment/backups.md).
 
-Set up the local symlink once per machine:
+Set up the bind mount once per machine:
 
 ```bash
-# One command (mounts I:, updates /etc/fstab, creates the folder, links the symlink):
+# One command (mounts I:, updates /etc/fstab, creates the Drive folder, bind-mounts it):
 make setup-backup-drive
 
 # Or manually:
@@ -445,16 +447,17 @@ make setup-backup-drive
 # 2. Mount I: into WSL and make it persist across restarts:
 sudo mkdir -p /mnt/i && sudo mount -t drvfs 'I:' /mnt/i
 echo 'I: /mnt/i drvfs defaults 0 0' | sudo tee -a /etc/fstab
-# 3. Create the Drive folder and link it into the repo (the symlink is gitignored):
+# 3. Create the Drive folder and bind-mount it over the repo directory (#4377, #612):
 mkdir -p "/mnt/i/My Drive/open-navigator-backups"
-ln -sfn "/mnt/i/My Drive/open-navigator-backups" open-navigator-backups
-# 4. Verify:
-test -d open-navigator-backups/ && echo "Yes Drive backup folder ready"
+sudo mount --bind "/mnt/i/My Drive/open-navigator-backups" open-navigator-backups
+# 4. Verify (must be a mountpoint, not only an existing local directory):
+mountpoint open-navigator-backups && echo "Yes Drive backup folder ready"
 ```
 
 > Different Drive letter? `make setup-backup-drive DRIVE_LETTER=H` (or swap `I:` / `/mnt/i`
-> in the manual steps). No Drive for Desktop? Point `BACKUP_DIR`
-> at any folder and sync it with [`rclone`](https://rclone.org/drive/) instead.
+> in the manual steps). No Drive for Desktop? Point `BACKUP_DIR` at a path under your synced
+> Drive tree (so `backup-preflight` accepts it) or sync another folder with
+> [`rclone`](https://rclone.org/drive/).
 
 ### Create a backup
 

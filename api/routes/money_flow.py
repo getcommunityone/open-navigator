@@ -3,8 +3,8 @@
 
 Returns Sankey-flow data for three lenses, ALL traced to the warehouse (no
 fabricated numbers, per CLAUDE.md):
-  - spending : real money-flagged decisions (public.item_interestingness,
-               net_dollar_impact), jurisdiction -> decision.
+  - spending : approved public-money decisions only (#4217; denied / private /
+               duplicate subjects left out), jurisdiction -> decision.
   - grants   : real 990 Schedule I grant flows (public.grant), grantor -> grantee.
   - economy  : a real decomposition of nonprofit sector revenue into its 990
                components (contributions / program-service / other) — an honest
@@ -16,6 +16,7 @@ is a chart magnitude, not a bare number rendered to the user.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
@@ -25,8 +26,13 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from api.place_scope import COUNTY_OF_SQL, clean_place_id, place_by_id, place_meeting_ids_sql, shares_city_name
-from api.routes.search_postgres import get_db_pool, normalize_state_input
+from api.place_scope import (
+    COUNTY_OF_SQL,
+    clean_place_id,
+    place_by_id,
+    place_meeting_ids_sql,
+    shares_city_name,
+)
 from api.routes.local_finance import (
     _CITY_SQL,
     _COUNTY_SQL,
@@ -36,6 +42,7 @@ from api.routes.local_finance import (
     _fetch_categories,
     _strip_county,
 )
+from api.routes.search_postgres import get_db_pool, normalize_state_input
 
 router = APIRouter(prefix="/api/money-flow", tags=["money-flow"])
 tracer = trace.get_tracer(__name__)
@@ -161,12 +168,83 @@ class MoneyFlowResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Per-lens builders (each defensive: failure -> placeholder, never a 500)
 # ---------------------------------------------------------------------------
+# Public-spending lens (#4217): only approved public money, never denied /
+# withdrawn / presented / discussed, never a developer's private project cost,
+# and at most one row per subject_key so a funding agreement and a bond for the
+# same road are not added together.
+#
+# Outcome polarity mirrors dbt `civic_outcome_polarity` = 1 (interestingness.sql).
+# Public-money EXISTS mirrors the amount_type vocabulary in prompts/policy_analysis.md
+# and drops Estimate/Bid plus developer/private/applicant funding sources.
+
+_OUTCOME_APPROVED_RE = (
+    r"(approv|adopt|pass|authoriz|award|grant|ratif|confirm|accept)"
+)
+_OUTCOME_NOT_RECOMMEND_RE = r"recommend"
+# amount_type values that are government money moving (not a private bid/estimate)
+_PUBLIC_AMOUNT_TYPE_RE = (
+    r"(appropriat|expenditure|contract|grant|loan|bond|fee|fine|tax|levy|"
+    r"reimburs|budget|capital|personnel)"
+)
+# Postgres POSIX regex (not Python): plain alternation; "private" also catches
+# "privately funded" / "private party", which is what we want to leave out.
+_PRIVATE_FUNDING_RE = r"(developer|private|applicant|property owner|owner.?funded)"
+
+
+def outcome_is_approved(outcome: Any) -> bool:
+    """True when the decision's outcome is an approval (dbt civic_outcome_polarity = 1)."""
+    text = (str(outcome) if outcome is not None else "").strip().lower()
+    if not text:
+        return False
+    if re.search(_OUTCOME_NOT_RECOMMEND_RE, text):
+        return False
+    return bool(re.search(_OUTCOME_APPROVED_RE, text))
+
+
+def dedupe_spending_by_subject(rows: list[Any]) -> list[Any]:
+    """Keep the largest |amount| per subject_key (or per decision when no key)."""
+    best: dict[str, Any] = {}
+    order: list[str] = []
+    for r in rows:
+        key = (str(r["subject_key"]).strip() if r.get("subject_key") else "") or str(
+            r["event_decision_id"]
+        )
+        amount = abs(float(r["net_dollar_impact"] or 0))
+        if key not in best:
+            best[key] = r
+            order.append(key)
+        elif amount > abs(float(best[key]["net_dollar_impact"] or 0)):
+            best[key] = r
+    return [best[k] for k in order]
+
+
 # Decision-grain spending. The text filter ($3) and date window ($4) are NULL-able
 # so the default homepage view (no query, 'auto'/'all' window) keeps the original
-# "top 6 biggest decisions" behaviour; a search query or a WHEN selection narrows it.
-_SPENDING_SQL = """
+# "top N biggest decisions" behaviour; a search query or a WHEN selection narrows it.
+# LIMIT is an over-fetch so Python can drop non-approved / private rows and dedupe
+# subjects without under-filling the Sankey.
+_PUBLIC_SPEND_EXISTS = f"""
+      EXISTS (
+        SELECT 1
+        FROM event_decision d
+        CROSS JOIN LATERAL jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(d.financial_item_refs) = 'array'
+                 THEN d.financial_item_refs ELSE '[]'::jsonb END
+        ) AS refs(fin_ref)
+        JOIN event_financial_item f
+          ON f.analysis_id = d.analysis_id
+         AND f.financial_item_id = refs.fin_ref
+         AND f.amount IS NOT NULL AND f.amount <> 0
+        WHERE d.event_decision_id = item_interestingness.event_decision_id
+          AND lower(trim(coalesce(f.amount_type, ''))) ~ '{_PUBLIC_AMOUNT_TYPE_RE}'
+          AND lower(coalesce(f.funding_source, '')) !~ '{_PRIVATE_FUNDING_RE}'
+      )
+"""
+
+_SPENDING_SQL = f"""
     SELECT event_decision_id, title, net_dollar_impact, outcome, occurred_at,
-           votes_yes, votes_no, total_votes, jurisdiction_id
+           votes_yes, votes_no, total_votes, jurisdiction_id, subject_key,
+           {_PUBLIC_SPEND_EXISTS} AS is_public_spend
     FROM item_interestingness
     WHERE net_dollar_impact IS NOT NULL AND net_dollar_impact <> 0
       AND ($1::text IS NULL OR state_code = $1)
@@ -215,18 +293,32 @@ async def _spending(
     # #4204: one government is matched by its id, never by part of its name.
     city_like = f"%{city}%" if city and not jurisdiction_id else None
     limit = 10 if q_like else 6
+    # Over-fetch so approved/public filters and subject dedupe still fill the lens (#4217).
+    fetch_limit = max(limit * 5, 30)
     days = _window_days(window)
     try:
-        rows = await conn.fetch(_SPENDING_SQL, state_code, city_like, q_like, days, limit, jurisdiction_id)
+        rows = await conn.fetch(
+            _SPENDING_SQL, state_code, city_like, q_like, days, fetch_limit, jurisdiction_id
+        )
     except Exception as exc:  # noqa: BLE001
         logger.warning("money-flow spending failed: {}", exc)
         return lens
 
+    # #4217: approved outcomes only, public money only, one row per subject.
+    kept: List[Any] = []
+    for r in rows:
+        if not outcome_is_approved(r["outcome"]):
+            continue
+        if not r["is_public_spend"]:
+            continue
+        kept.append(r)
+    kept = dedupe_spending_by_subject(kept)
+
     # A uniform item shape so decisions and contracts can be ranked together by
     # dollar magnitude before the Sankey is built.
     items: List[Dict[str, Any]] = []
-    juris_ids = {r["jurisdiction_id"] for r in rows if r["jurisdiction_id"]}
-    for r in rows:
+    juris_ids = {r["jurisdiction_id"] for r in kept if r["jurisdiction_id"]}
+    for r in kept:
         sub_parts = []
         if r["outcome"]:
             sub_parts.append(r["outcome"])
@@ -302,7 +394,8 @@ async def _spending(
         ))
     lens.nodes, lens.links, lens.placeholder = nodes, links, False
     lens.head_amount = money_fmt(total)
-    lens.head_label = "in tracked spending" + ("" if n_contracts else " decisions")
+    # #4217: the total is approved public money only (denied / private / duplicate subjects left out).
+    lens.head_label = "in approved public spending" + ("" if n_contracts else " decisions")
     lens.head_url = f"/decisions-map?state={quote(state_code)}" if state_code else "/decisions-map"
     n_dec = len(links) - n_contracts
     count = f"{n_dec} decisions" if n_dec else ""

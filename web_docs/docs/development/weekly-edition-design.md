@@ -269,7 +269,7 @@ recent earlier week with a meeting.
 
 - `/this-week/<jurisdiction_id>` shows the latest edition.
 - `/this-week/<jurisdiction_id>/<week_start>` shows a given week, with previous and next links and the archive.
-- `/this-week/<jurisdiction_id>/archive` lists every past week, newest first (#4130).
+- `/this-week/<jurisdiction_id>/archive` lists every past week, newest first (#4130), under its year and then its month (#4412).
 - The place page and the header's place picker link to "This week".
 - The account menu, signed in or out, links to "Past newsletters" (the archive of the reader's place) and to
   "Newsletter and alerts" (Settings → Following, where the weekly email and topic alerts are switched on or off; signed

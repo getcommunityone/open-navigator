@@ -1,0 +1,187 @@
+"""A town's next meetings (#4400): one line per meeting, soonest first, canceled ones marked, and the empty answers.
+
+The DB layer is mocked; names and dates are test stand-ins, not warehouse values.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+from typing import Any, Self
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from api.routes import town_upcoming_meetings as tum
+
+CITY = {
+    "jurisdiction_id": "testville_0100001",
+    "name": "Testville",
+    "jurisdiction_type": "city",
+    "state_code": "AL",
+}
+
+
+def row(**over: Any) -> dict[str, Any]:
+    base = {
+        "topic_upcoming_id": "a" * 32, "item_date": date(2031, 4, 1), "item_time": "6:00 PM", "body_name": "City Council",
+        "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/cal", "tentative": False,
+        "total": 3,
+    }  # fmt: skip
+    return {**base, **over}
+
+
+class _Conn:
+    def __init__(
+        self,
+        place: Any = None,
+        rows: list[Any] | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.place, self.rows, self.error = place, rows or [], error
+        self.fetched: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def fetchrow(self, sql: str, *params: Any) -> Any:
+        return self.place
+
+    async def fetch(self, sql: str, *params: Any) -> Any:
+        self.fetched.append((sql, params))
+        if self.error:
+            raise self.error
+        return self.rows
+
+    def acquire(self) -> _Conn:
+        return self
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
+
+
+@pytest.fixture
+def get(monkeypatch):
+    def _get(
+        conn: _Conn, path: str, params: dict[str, Any] | None = None
+    ) -> httpx.Response:
+        async def pool() -> _Conn:
+            return conn
+
+        monkeypatch.setattr(tum, "get_db_pool", pool)
+        app = FastAPI()
+        app.include_router(tum.router, prefix="/api")
+
+        async def call() -> httpx.Response:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                return await client.get(path, params=params)
+
+        return asyncio.run(call())
+
+    return _get
+
+
+def test_lists_meetings_with_the_id_the_calendar_route_takes(get) -> None:
+    conn = _Conn(
+        CITY,
+        [
+            row(),
+            row(
+                topic_upcoming_id="b" * 32,
+                item_time=None,
+                body_name=None,
+                title="Design Committee",
+            ),
+        ],
+    )
+    r = get(conn, "/api/places/testville_0100001/upcoming-meetings", {"limit": 2})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 3 and body["jurisdiction_id"] == "testville_0100001"
+    first, second = body["items"]
+    assert first == {
+        "topic_upcoming_id": "a" * 32, "date": "2031-04-01", "time": "6:00 PM", "body_name": "City Council",
+        "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/cal",
+        "tentative": False, "canceled": False,
+    }  # fmt: skip
+    assert second["time"] is None and second["body_name"] is None
+    sql, params = conn.fetched[0]
+    assert params == ("testville_0100001", 2)
+    assert (
+        "kind IN ('meeting', 'hearing')" in sql and "item_date >= current_date" in sql
+    )
+
+
+@pytest.mark.parametrize(
+    ("title", "canceled"),
+    [
+        ("CANCELED - City Council Meeting", True),
+        ("Canceled - Board of Appeals Hearing - 12/24/2026", True),
+        ("Planning Commission (Cancelled)", True),
+        ("Hearing on the cancellation fee schedule", False),
+        ("Planning Commission Meeting", False),
+    ],
+)
+def test_marks_a_canceled_meeting(get, title: str, canceled: bool) -> None:
+    r = get(
+        _Conn(CITY, [row(title=title)]),
+        "/api/places/testville_0100001/upcoming-meetings",
+    )
+    assert r.json()["items"][0]["canceled"] is canceled
+
+
+def test_none_on_record_is_an_empty_list_not_an_error(get) -> None:
+    r = get(_Conn(CITY, []), "/api/places/testville_0100001/upcoming-meetings")
+    assert r.status_code == 200 and r.json() == {
+        "jurisdiction_id": "testville_0100001",
+        "items": [],
+        "total": 0,
+    }
+
+
+def test_unknown_place_is_404_and_a_bad_id_is_422(get) -> None:
+    assert (
+        get(_Conn(None), "/api/places/nowhere_0000000/upcoming-meetings").status_code
+        == 404
+    )
+    assert (
+        get(_Conn(CITY), "/api/places/bad%20id;drop/upcoming-meetings").status_code
+        == 422
+    )
+
+
+def test_a_database_failure_is_500_and_names_no_detail(get) -> None:
+    r = get(
+        _Conn(CITY, error=RuntimeError("connection reset by 10.0.0.1")),
+        "/api/places/testville_0100001/upcoming-meetings",
+    )
+    assert r.status_code == 500 and "10.0.0.1" not in r.text
+
+
+def test_the_limit_is_bounded(get) -> None:
+    assert (
+        get(
+            _Conn(CITY), "/api/places/testville_0100001/upcoming-meetings", {"limit": 0}
+        ).status_code
+        == 422
+    )
+    assert (
+        get(
+            _Conn(CITY),
+            "/api/places/testville_0100001/upcoming-meetings",
+            {"limit": 51},
+        ).status_code
+        == 422
+    )
+
+
+def test_a_venue_said_twice_is_said_once() -> None:
+    assert (
+        tum.clean_location("311 Test St, 311 Test St, Testville, CA")
+        == "311 Test St, Testville, CA"
+    )
+    assert tum.clean_location("Test Hall") == "Test Hall"
+    assert tum.clean_location(" , ") is None

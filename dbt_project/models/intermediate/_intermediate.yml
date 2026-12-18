@@ -684,17 +684,6 @@ models:
         description: "Date of the channel's earliest LocalView event; NULL when none"
       - name: latest_video_date
         description: "Date of the channel's most recent LocalView event; NULL when none"
-        tests:
-          - not_null
-      - name: full_name_normalized
-        description: "Normalized name for matching"
-        tests:
-          - not_null
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - full_name_normalized
-            - org_id
 
   - name: int_localview_channel_geography
     description: >
@@ -2717,7 +2706,8 @@ models:
       Keyword (full-text phrase) topic tags for every public meeting transcript, with no LLM. One row per
       (video_id, topic_id). CivicSearch topics need at least 2 distinct multi-word phrase hits in the video's chosen
       (longest) transcript; curated topics need 1, or curated_topic_link_rule.min_phrase_hits where set. Recordings
-      screened as not a public meeting are left out. Incremental: new transcripts, and topics whose keyword hash
+      screened as not a public meeting are left out. Incremental: transcripts the video scan log
+      (int_transcript_keyword_scan) doesn't hold, whatever their created_at (#2620), and topics whose keyword hash
       changed, are rescanned. Consumed by int_browse_entity_transcripts and topic_transcript_link.
     columns:
       - name: video_id
@@ -2737,7 +2727,7 @@ models:
           md5 fingerprint of the topic's phrases and minimum hits (int_topic_keyword_hash) at scan time; a change
           triggers a rescan of that topic.
       - name: doc_created_at
-        description: "created_at of the chosen transcript in event_documents; the incremental high-water mark."
+        description: "created_at of the chosen transcript in event_documents when it was scanned; a newer created_at means it was re-fetched."
       - name: _scanned_at
         description: "Start time of the dbt run that wrote this row (timestamptz)."
 

@@ -9,12 +9,12 @@
 /*
     Mart: local_event (#4223, contract from #4329): things to go to in a place, one row per host, date and title.
 
-    Sources: venue_event (shows at public venues, from the venue's own calendar) and organization_event (events nonprofits
+    Sources: venue_event (shows at public venues, from the venue's own calendar), city_event (a city's own events page, #4397) and organization_event (events nonprofits
     publish on their own sites). Public meetings never come here: they stay under Meetings (owner, 2026-12-16).
 
     PK  local_event_id = md5(host_kind | the source table's own key).
     FK  jurisdiction_id -> jurisdictions; null when a nonprofit's city matches no city or town we know.
-    FK  master_org_id -> mdm_organization; null for a venue.
+    FK  master_org_id -> mdm_organization; null for a venue or a city.
 
     Nothing is inferred here. A show that dropped off its venue's calendar is left out. The API shows event_date >= today.
 */
@@ -38,6 +38,7 @@ select
     v.state::text                             as state,
     v.title::text                             as title,
     v.event_date::date                        as event_date,
+    null::date                                as event_end_date,
     v.date_inferred::boolean                  as date_inferred,
     to_char(v.start_time, 'HH24:MI')::text    as start_time,
     p.venue_name::text                        as location,
@@ -60,6 +61,7 @@ select
     o.state::text,
     o.title::text,
     o.event_date::date,
+    null::date,
     false,
     substring(o.event_time from '^([0-2][0-9]:[0-5][0-9])')::text,
     o.location::text,
@@ -71,3 +73,33 @@ inner join {{ ref('mdm_organization_nonprofit') }} as n on n.master_org_id = o.m
 left join city as c on c.state_code = o.state_code and c.city_key = lower(o.city)
 -- NTEE X is religion: AGENTS.md lists no worship services, classes or fundraisers, and a title can't rule those out.
 where coalesce(n.ntee_code, '') not like 'X%'
+
+union all
+
+-- City calendars (#4397): the city's own events page. A show on a public venue's own calendar on the same day is
+-- served once, from the venue (it carries the venue's times and ticket link); a card that links to a venue names it
+-- as the location, a calendar-widget entry (#4426, kept rows only) its printed place, otherwise it is left empty.
+select
+    md5('city|' || ce.city_event_id)::text,
+    'city'::text,
+    ce.host_name::text,
+    null::text,
+    ce.jurisdiction_id::text,
+    ce.state_code::text,
+    ce.state::text,
+    ce.title::text,
+    ce.event_date::date,
+    ce.event_end_date::date,
+    false,
+    to_char(ce.start_time, 'HH24:MI')::text,
+    coalesce(pv.venue_name, ce.location_text)::text,
+    ce.ticket_url::text,
+    ce.source_url::text,
+    ce.last_seen_at::timestamptz
+from {{ ref('city_event') }} as ce
+left join {{ ref('public_venue') }} as pv on pv.venue_id = ce.venue_id
+where ce.on_calendar
+  and not exists (
+      select 1 from {{ ref('venue_event') }} as ve
+      where ve.venue_id = ce.venue_id and ve.event_date = ce.event_date and ve.on_calendar
+  )

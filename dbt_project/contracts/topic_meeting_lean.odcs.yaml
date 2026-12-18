@@ -114,7 +114,14 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
-    description: 'Meeting date (null when the source date is in the future, #472).'
+    description: Meeting date. Undated and future-dated meetings are excluded from this model (#2005), matching topic_meeting / topic_meeting_year / topic_place_meeting.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
   - id: public_lean
     name: public_lean
     logicalType: string

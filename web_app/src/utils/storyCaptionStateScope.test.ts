@@ -43,6 +43,6 @@ describe('a state-scoped story never shows America (#1316)', () => {
 
   it('nationally, America keeps its own conclusion', () => {
     const c = pickCaption('license-plate-readers', facts(nat, { meetings: 1300, lean_meetings: 1216, public_against_meetings: 186, public_for_meetings: 19, public_split_meetings: 29, public_silent_meetings: 982, wider: null }), nat)
-    expect(text(c)).toMatch(/^America /)
+    expect(text(c)).toMatch(/^In most meetings we've read in America, /)
   })
 })

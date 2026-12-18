@@ -75,6 +75,10 @@ def sandbox(tmp_path):
     (repo / "web_app" / "node_modules").mkdir(parents=True)
     (repo / "web_docs" / "node_modules").mkdir(parents=True)
     shutil.copy(SCRIPT, repo / "start-all.sh")
+    hosting = repo / "packages" / "hosting" / "src" / "hosting"
+    hosting.mkdir(parents=True)
+    for name in ("__init__.py", "docs_launcher.py"):
+        shutil.copy(ROOT / "packages/hosting/src/hosting" / name, hosting / name)
     (repo / "main.py").write_text(FAKE_MAIN)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -132,7 +136,8 @@ def test_starts_everything_unattended_and_reports_ok(sandbox):
     assert "OK" in done.stdout and "FAILED" not in done.stdout
     assert _status(ports["API"]) == "200"
     assert _status(ports["WEB"]) == "200"
-    assert _status(ports["DOCS"]) == "200"
+    assert _status(ports["DOCS"]) == "503"  # the button page, not the docs (#4382)
+    assert "press Start docs" in done.stdout
 
 
 def test_clears_a_stale_process_holding_a_port(sandbox):
@@ -164,11 +169,21 @@ def test_a_dead_web_app_fails_loudly_with_its_log(sandbox):
     assert "cannot find module x" in done.stdout  # the log lines are shown
 
 
+def test_with_docs_starts_the_docs_and_stopping_the_launcher_stops_them(sandbox):
+    repo, env, ports = sandbox
+    done = _run(repo, env, "--with-docs")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _status(ports["DOCS"]) == "200"
+    os.kill(int((repo / "logs" / "docs.pid").read_text()), signal.SIGTERM)
+    time.sleep(2)
+    assert _status(ports["DOCS"]) == "000"
+
+
 def test_no_docs_flag_skips_docs(sandbox):
     repo, env, ports = sandbox
     done = _run(repo, env, "--no-docs")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert _status(ports["DOCS"]) != "200"
+    assert _status(ports["DOCS"]) == "000"
 
 
 def test_running_twice_replaces_the_first_copy(sandbox):

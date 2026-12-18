@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: stg_city_event
+    description: "City event calendar listings typed from bronze.bronze_city_event (#4397), one row per (city_calendar_id, source_event_key, raw_html_sha256)."
+    columns:
+      - name: city_calendar_id
+        description: "The calendar's id in the city_event_calendar_seed registry."
+        data_tests: [not_null]
+      - name: source_event_key
+        description: "The card's key: the last part of its link, else a slug of title and date."
+        data_tests: [not_null]
+      - name: raw_html_sha256
+        description: "SHA-256 of the fetched page; a changed page gives new rows."
+      - name: title
+        data_tests: [not_null]
+      - name: event_date
+        description: "First day the card prints."
+      - name: event_end_date
+        description: "Last day of a printed range; null for a single day."
+      - name: start_time
+        description: "Clock time printed after the first date; null when none."
+      - name: kept
+        description: "True when a resident can go to the entry (#4426). Calendar-widget entries carry the rule's verdict; cards are always kept."
+      - name: drop_reason
+        description: "Why a widget entry is not served: closure_or_cancellation, reservation_or_rental, religious_service, political_event, recurrence_beyond_horizon, unclassified or no_date. Null when kept."
+      - name: location_text
+        description: "The place a widget entry prints (null for cards, which print none)."

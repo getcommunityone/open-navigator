@@ -478,6 +478,7 @@ from api.routes import social as social_routes
 from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import email_prefs as email_prefs_routes
+from api.routes import my_neighborhood as my_neighborhood_routes
 from api.routes import site_alerts as site_alerts_routes
 from api.routes import phone as phone_routes
 from api.routes import account as account_routes
@@ -490,6 +491,7 @@ from api.routes import documents as documents_routes
 from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
+from api.routes import council_districts as council_districts_routes
 from api.routes import community_sites as community_sites_routes
 from api.routes import community_site_claims as community_site_claims_routes
 from api.routes import event_bills as event_bills_routes
@@ -571,6 +573,8 @@ app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(site_alerts_routes.router, prefix="/api")
+# #4216: the neighborhood a signed-in reader follows; never cached (no-store, not on the allowlist above).
+app.include_router(my_neighborhood_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
 app.include_router(account_routes.router, prefix="/api")  # #4294: a reader deletes their own account
 # #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
@@ -592,6 +596,7 @@ app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
+app.include_router(council_districts_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
 app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
 app.include_router(documents_routes.router, prefix="/api")
@@ -701,6 +706,7 @@ from api.routes import recorded_coverage as recorded_coverage_routes
 from api.routes import places as places_routes  # Your town pages (#4204)
 from api.routes import local_events as local_events_routes  # the Events tab and /events (#4223)
 from api.routes import place_schools as place_schools_routes  # a town's schools and older recordings (#4221)
+from api.routes import town_upcoming_meetings as town_upcoming_meetings_routes  # a town's next meetings (#4400)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -713,6 +719,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Fire, EMS and police stations on the Fire and EMS and Police staffing maps, grouped on the server (#4220).
+from api.routes import public_safety_station_points as public_safety_station_points_routes
+
+app.include_router(public_safety_station_points_routes.router, prefix="/api")
 # Venues and parks on the Entertainment map, grouped on the server (#3978).
 from api.routes import entertainment_locations as entertainment_locations_routes
 
@@ -781,6 +791,7 @@ app.include_router(version_routes.router, prefix="/api")
 app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(local_events_routes.router, prefix="/api")  # #4223
 app.include_router(place_schools_routes.router, prefix="/api")  # #4221
+app.include_router(town_upcoming_meetings_routes.router, prefix="/api")  # #4400
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
@@ -1700,7 +1711,12 @@ async def search_nonprofits(
                     filtered_results.append(org)
             
             results = filtered_results
-        
+
+        # #4409: say which results have a page here, where the record and the give button are.
+        from api.routes.organizations import with_org_pages
+
+        results = await with_org_pages(results)
+
         return {
             "location": location,
             "keyword": keyword,

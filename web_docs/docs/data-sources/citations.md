@@ -47,7 +47,7 @@ This page documents all data sources, standards, and research contributions used
  </a>
  <a href="#meeting-agenda-and-video-platforms" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #009688'}}>
  <strong> Meeting agenda &amp; video platforms</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams, Municode</span>
  </a>
  <a href="#help-tools-helplines-and-places-to-get-help" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00796B'}}>
  <strong> Help tools: helplines &amp; places to get help</strong><br/>
@@ -2132,6 +2132,7 @@ industrial, government and others), floor area, height and address. Checked for 
 - [Granicus](#granicus)
 - [CivicPlus / CivicClerk](#civicplus--civicclerk)
 - [Town Hall Streams](#town-hall-streams)
+- [Municode (CivicPlus)](#municode-civicplus)
 
 Municipalities and school boards often publish **official agendas, packets, and meeting video** through commercial agenda/streaming platforms. We cite these vendors as **friendly reference** for where public meeting video commonly lives. Public agenda and minutes content remains government records; follow each vendor's and jurisdiction's terms when linking or fetching. Discovery tips below help operators find the official player for a city or county.
 
@@ -2193,6 +2194,36 @@ Municipalities and school boards often publish **official agendas, packets, and 
  title = {Town Hall Streams},
  url = {https://www.townhallstreams.com/},
  note = {Meeting streams for smaller towns and school districts; reference for discovery.}
+}
+```
+
+### Municode (CivicPlus)
+
+**Organization:** Municode, part of CivicPlus
+**What they do:** Two products local governments use. **Municode Meetings** publishes a government's agendas, agenda
+packets, minutes and meeting video, one portal per government. **Municode Library** publishes the codified municipal and
+county codes of thousands of U.S. local governments.
+
+- **Website:** https://www.municode.com/
+- **Municode Meetings:** each government's portal is at `<place>-<st>.municodemeetings.com` (for example
+  https://kingsport-tn.municodemeetings.com/). We read the portal's meeting table and its agenda, packet and minutes
+  files with `scrapers.platforms.municode`, and find portals with `scrapers.discovery.municode_sweep`
+  ([Meeting platform readers](../development/meeting-platform-readers.md#municode-meetings-4433)).
+- **Municode Library:** https://library.municode.com/. We link to a code section there. We don't read it automatically:
+  every page answers with a bot check, so we ask the publisher for access instead
+  ([Code publishers and zoning sources](../development/code-publishers-and-zoning-sources.md)).
+- **License / use:** Vendor platform. A government's agendas, minutes and video are its public record, and the text of
+  its laws can't be copyrighted (`AGENTS.md`, Public meeting platforms and Public laws). We identify as open-navigator
+  and keep to each portal's robots.txt Crawl-delay. A bot check, 403 or 429 stops that host. We take the law's text,
+  not Municode's own annotations, and never use it to train a model.
+
+**BibTeX:**
+```bibtex
+@misc{municode,
+ author = {{Municode (CivicPlus)}},
+ title = {Municode Meetings and Municode Library},
+ url = {https://www.municode.com/},
+ note = {Public meeting portals (municodemeetings.com) read for agendas, packets and minutes; Municode Library code sections linked.}
 }
 ```
 
@@ -4801,3 +4832,10 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   files need the author, the licence and a link, so every place photo shows a credit line linking to its Commons page
   ("[author] · [licence] · via Wikimedia Commons"). The files are chosen through Wikidata (P948 page banner, then P18
   image), and Wikidata itself is CC0. Loader: `python -m ingestion.wikidata.place_images`. Date reviewed: 15 Dec 2026.
+
+### Wikidata place nicknames (#4212)
+
+- **Wikidata**: https://www.wikidata.org/ , the nickname property P1449, read through the Wikidata Query Service
+  https://query.wikidata.org/sparql . Wikidata is CC0. Every nickname shows unless a person hid it, and it links to
+  its Wikidata item (#4425). Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
+  [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.

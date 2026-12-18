@@ -139,6 +139,8 @@ RUNTIME_OWNED = frozenset(
         # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
         "user_phone",
         "text_send",
+        # the neighborhood a reader follows (#4216: written by the app)
+        "user_neighborhood",
         # pending email-only sign-ups for Our Town Weekly, with the reader's address (#4251: written by the app)
         "newsletter_signup",
         # mistakes readers report, in their own words (#4284: written by the app)
@@ -335,6 +337,7 @@ CIVIC_SERVING = frozenset(
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
         "topic_money_and_talk",
+        "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",
         # decision detail + arguments
         "decision_speakers",
@@ -495,6 +498,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
+        "census_block_group",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
@@ -518,16 +523,19 @@ LAKEBASE_SERVING = frozenset(
         "local_legislation",
         "local_legislation_action",
         "place_law_area",
+        "council_district",  # a city's council districts from its own map (#4218), a few hundred KB
         # offices' own contact details (never a private person's), the town photo and special districts
         "jurisdiction_contact",
         "place_topic_contact",
         "place_photo",
+        "place_nickname",  # the approved Wikidata nickname, "Around [nickname]" (#4212)
         "special_districts",
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
         "facility_care_link",
         "job_resource",
         "entertainment_location",
+        "public_safety_station",
         "fatal_crash",
         "data_center_site_structure",
         "data_center_openpublica_comment",

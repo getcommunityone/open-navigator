@@ -49,6 +49,7 @@ import SurveyMap from '../stance/SurveyMap'
 import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import { PointCredit, PointLine, PointMarks, PointStatus, PointStreet } from '../stance/PointLayer'
+import type { StationKind } from '../../api/publicSafetyStations'
 import { POINT_LAYERS, pointLayerOf, pointMarks, pointStateBubbles, pointStateKey, streetFocus, usePointGroups, usePointStates, type StreetFocus } from '../stance/pointLayers'
 import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
@@ -189,6 +190,8 @@ interface Props {
   crashLayer?: boolean
   /** #3978: the Entertainment story's locations layer, clustered music venues and parks. */
   venueLayer?: boolean
+  /** #4220: the Fire and EMS or Police staffing story: the switch offers Stations of this kind, drawn as clustered pins. */
+  stationKind?: StationKind | null
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
    *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
   stanceLoading?: boolean
@@ -219,8 +222,6 @@ interface Props {
   layerPaint?: LayerPaint | null
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
   readingNotes?: ReactNode
-  /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
-  strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
    *  None → under the legend. The card never covers the map. */
   cardSlot?: HTMLElement | null
@@ -444,7 +445,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, stationKind = null, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -457,7 +458,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const location = useLocation()
   // #2233: one layer at a time; the data-centers maps can show every mapped site instead of the comment colours.
   const [layerParams, setLayerParams] = useSearchParams()
-  const requestedLayer = ownLayer(parseLayer(layerParams), shelterLayer ? 'shelters' : jobLayer ? 'jobs' : cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), shelterLayer ? 'shelters' : jobLayer ? 'jobs' : cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : stationKind ? 'stations' : siteLayer ? 'sites' : null)
   const locationsOn = siteLayer || shelterLayer || jobLayer
   // #2784: data center sites come from the shared query, the same cache entry and shape the drilled shape map reads.
   const sitePoints = useQuery({
@@ -537,7 +538,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
 
   // #3978: venues, crashes, health centers and cameras are grouped by the server and drawn on these same shapes. Above the
   // loading returns, as hooks must be; `ownLayer` has already dropped a layer the topic doesn't have.
-  const pointLayer = requestedLayer ? pointLayerOf(requestedLayer) : null
+  const pointLayer = requestedLayer ? pointLayerOf(requestedLayer, stationKind) : null
   const pointState = grid?.zoomed ? zoom?.stateCode ?? null : null
   const pointUnit = grid ? (grid.frame[2] - grid.frame[0]) / 640 : 1
   const pointStates = usePointStates(pointLayer)
@@ -675,7 +676,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2233: the layer shown. Only the data-centers maps switch; other topics keep their comment map.
   const siteList = locationsOn ? sitePoints.data ?? [] : []
   const hasSides = (boxes ?? []).some((b) => b.side === 'for' || b.side === 'against') || (stance ?? []).some((s) => (s.public_against_meetings ?? 0) > 0)
-  const choice: LayerChoice = locationsOn && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : cameraLayer || healthLayer || crashLayer || venueLayer ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: false, hasCameras: cameraLayer, hasHealth: healthLayer, hasCrashes: crashLayer, hasVenues: venueLayer }) : { layer: 'comments', fellBack: false }
+  const choice: LayerChoice = locationsOn && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : cameraLayer || healthLayer || crashLayer || venueLayer || stationKind ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: false, hasCameras: cameraLayer, hasHealth: healthLayer, hasCrashes: crashLayer, hasVenues: venueLayer, hasStations: Boolean(stationKind) }) : { layer: 'comments', fellBack: false }
   const showSites = choice.layer === 'sites' || pointLayer != null
   const points = pointLayer && pointState && pointGroups.data ? pointMarks(pointLayer, pointGroups.data.groups, albersPoint, pointUnit * 7) : []
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
@@ -1137,7 +1138,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {...keyNav.stageProps}
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
-      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{pointControls}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{pointControls}</>) : crashLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}{pointControls}</>) : venueLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}{pointControls}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{pointControls}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{pointControls}</>) : crashLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}{pointControls}</>) : venueLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}{pointControls}</>) : stationKind ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="stations" />}{pointControls}</>) : compareControl}>
       <div
         ref={mapBoxRef}
         style={{ position: 'relative' }}
@@ -1416,11 +1417,6 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           {words ? `${split.length > 0 ? ` ${SPLIT_NOTE}` : ''} Grey: ${missingLegend(words).charAt(0).toLowerCase()}${missingLegend(words).slice(1)}.${words.forMeans ? ` ${words.forMeans}.` : ''}` : ''}
         </p>
         )}
-        {strongVerbNote ? (
-          <p className="mt-1 text-xs text-stone-500" data-testid="strong-verb-note">
-            {strongVerbNote}
-          </p>
-        ) : null}
 
         {listed.length === 0 ? (
           <p className="mt-1 text-stone-500">No meetings found.</p>

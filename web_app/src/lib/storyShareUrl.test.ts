@@ -7,6 +7,11 @@ describe('buildStoryShareUrl', () => {
       'https://x.org/stories/data-centers?state=AL&city=Tuscaloosa&screen=voices',
     )
   })
+  it('keeps the county a reader drilled into on the map (#4269, #4392)', () => {
+    expect(buildStoryShareUrl('https://x.org', '/stories/data-centers/alabama', '?county=01125&utm_source=a')).toBe(
+      'https://x.org/stories/data-centers/alabama?county=01125',
+    )
+  })
   it('drops utm_* and unknown parameters', () => {
     expect(
       buildStoryShareUrl('https://x.org', '/stories/data-centers', '?utm_source=a&state=TX&fbclid=1&foo=bar&utm_medium=b&screen=map'),

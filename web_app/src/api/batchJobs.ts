@@ -228,9 +228,12 @@ export type LaunchResult = {
   detail: string
 }
 
+/** How long the Run buttons wait for the launch check: it took 20 to 40 s on a busy machine, and a 10 s cut-off hid them (#4514). */
+export const LAUNCH_STATUS_TIMEOUT_MS = 60_000
+
 export async function fetchLaunchStatus(): Promise<LaunchStatus> {
   const r = await tracedFetch('/api/batch-jobs/launch', {
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(LAUNCH_STATUS_TIMEOUT_MS),
   })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return (await r.json()) as LaunchStatus

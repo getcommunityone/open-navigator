@@ -15,12 +15,12 @@ describe('heroPoints', () => {
   it('builds three numbered points with thousands separators', () => {
     const p = heroPoints(lean, speakers)
     expect(p.map((x) => [x.n, x.icon, x.title])).toEqual([
-      [1, 'quote', 'Communities are saying no.'],
-      [2, 'stop', 'Projects are being stopped.'],
-      [3, 'scale', "Officials don't always listen."],
+      [1, 'quote', 'Where residents spoke against data centers'],
+      [2, 'stop', 'Where a data center was tabled, denied or paused'],
+      [3, 'scale', 'Where officials and speakers differed'],
     ])
     // Short, so it never repeats the title's basis line word for word (#1134).
-    expect(p[0]!.line).toBe('1,234 meetings across 17 states where the public mostly opposed data centers.')
+    expect(p[0]!.line).toBe('1,234 meetings across 17 states where the public spoke against data centers.')
     expect(p[1]!.line).toBe('42 meetings tabled, denied or paused a data center.')
     expect(p[2]!.line).toBe('Officials sided against the public in 9 meetings across 4 states.')
   })
@@ -30,7 +30,7 @@ describe('heroPoints', () => {
       { public_against_meetings: 1, public_against_states: 1, stopped_meetings: 1, disagreement_meetings: 1, disagreement_states: 1 },
       { speakers_against: 1 },
     )
-    expect(p[0]!.line).toBe('1 meeting across 1 state where the public mostly opposed data centers.')
+    expect(p[0]!.line).toBe('1 meeting across 1 state where the public spoke against data centers.')
     expect(p[1]!.line).toBe('1 meeting tabled, denied or paused a data center.')
     expect(p[2]!.line).toBe('Officials sided against the public in 1 meeting across 1 state.')
   })
@@ -59,10 +59,11 @@ describe('heroPoints', () => {
     const p = heroPoints(lean, speakers, {
       place: { label: 'Arizona', lean: { public_against_meetings: 14, stopped_meetings: 0, disagreement_meetings: 1 }, speakers: null },
     })
+    // Disagreement 1 is under the 5 a place's own figure needs (#4419), so it reads nationally.
     expect(p.map((x) => x.line)).toEqual([
-      '14 meetings in Arizona where the public mostly opposed data centers.',
+      '14 meetings in Arizona where the public spoke against data centers.',
       'Nationally: 42 meetings tabled, denied or paused a data center.',
-      'Officials sided against the public in 1 meeting in Arizona.',
+      'Nationally: Officials sided against the public in 9 meetings across 4 states.',
     ])
   })
   it("falls back to the place's hand count, then to the national reading", () => {
@@ -70,6 +71,11 @@ describe('heroPoints', () => {
     expect(p[0]!.line).toBe('6 speakers counted by hand in Texas: 2 for and 1 against.')
     const q = heroPoints(lean, speakers, { place: { label: 'Tuscaloosa, Alabama', lean: { public_against_meetings: 0 }, speakers: null } })
     expect(q.every((x) => x.line.startsWith('Nationally: '))).toBe(true)
+    // A place's own figure under 5 meetings is not used (#4419): 4 reads nationally, 5 is the place's.
+    const r = heroPoints(lean, speakers, { place: { label: 'Tuscaloosa, Alabama', lean: { public_against_meetings: 4 }, speakers: null } })
+    expect(r[0]!.line.startsWith('Nationally: 1,234 meetings')).toBe(true)
+    const u = heroPoints(lean, speakers, { place: { label: 'Tuscaloosa, Alabama', lean: { public_against_meetings: 5 }, speakers: null } })
+    expect(u[0]!.line).toBe('5 meetings in Tuscaloosa, Alabama where the public spoke against data centers.')
   })
 })
 
@@ -85,7 +91,7 @@ describe('splitHeroPoints: a state list holds only the state numbers (#1708)', (
   const place = { label: 'Texas', lean: { public_against_meetings: 14, stopped_meetings: 0, disagreement_meetings: 0 }, speakers: null }
   it('puts national fallbacks in a separate group, without the Nationally lead, and numbers each group', () => {
     const { own, across } = splitHeroPoints(heroPoints(lean, speakers, { place }))
-    expect(own.map((x) => [x.n, x.line])).toEqual([[1, '14 meetings in Texas where the public mostly opposed data centers.']])
+    expect(own.map((x) => [x.n, x.line])).toEqual([[1, '14 meetings in Texas where the public spoke against data centers.']])
     expect(across.map((x) => [x.n, x.line])).toEqual([
       [1, '42 meetings tabled, denied or paused a data center.'],
       [2, 'Officials sided against the public in 9 meetings across 4 states.'],
@@ -121,7 +127,7 @@ describe('storyHeroPoints reads the topic\'s readings for the map\'s meetings (#
       national: { public_against_meetings: 55, public_against_states: 9, disagreement_meetings: 6, disagreement_states: 3 },
       place: null,
     })
-    expect(p[0]!.line).toBe('55 meetings across 9 states where the public mostly opposed data centers.')
+    expect(p[0]!.line).toBe('55 meetings across 9 states where the public spoke against data centers.')
     expect(p[1]!.line).toBe('42 meetings tabled, denied or paused a data center (counted from recorded decisions, a different set from the map’s).')
     expect(p[2]!.line).toBe('Officials sided against the public in 6 meetings across 3 states.')
   })
@@ -144,15 +150,15 @@ describe('heroPoints names the group whose readings it counts (#2103)', () => {
   const read = (who?: 'public' | 'all' | 'council') => ({ who, national: { public_against_meetings: 55, public_against_states: 9 }, place: null })
 
   it('says the public for the public side, and by default', () => {
-    expect(storyHeroPoints(positions, null, null, read('public'))[0]!.line).toBe('55 meetings across 9 states where the public mostly opposed data centers.')
-    expect(heroPoints({ public_against_meetings: 4 }, null)[0]!.line).toBe('4 meetings where the public mostly opposed data centers.')
+    expect(storyHeroPoints(positions, null, null, read('public'))[0]!.line).toBe('55 meetings across 9 states where the public spoke against data centers.')
+    expect(heroPoints({ public_against_meetings: 4 }, null)[0]!.line).toBe('4 meetings where the public spoke against data centers.')
   })
   it('says the public or officials under side=all', () => {
-    expect(storyHeroPoints(positions, null, null, read('all'))[0]!.line).toBe('55 meetings across 9 states where the public or officials mostly opposed data centers.')
+    expect(storyHeroPoints(positions, null, null, read('all'))[0]!.line).toBe('55 meetings across 9 states where the public or officials spoke against data centers.')
   })
   it('says voting officials under side=council, for a place and nationally', () => {
-    expect(storyHeroPoints(positions, null, null, read('council'))[0]!.line).toBe('55 meetings across 9 states where voting officials mostly opposed data centers.')
-    const p = heroPoints({ public_against_meetings: 9 }, null, { who: 'council', place: { label: 'Texas', lean: { public_against_meetings: 3 } } })
-    expect(p[0]!.line).toBe('3 meetings in Texas where voting officials mostly opposed data centers.')
+    expect(storyHeroPoints(positions, null, null, read('council'))[0]!.line).toBe('55 meetings across 9 states where voting officials voted against data centers.')
+    const p = heroPoints({ public_against_meetings: 9 }, null, { who: 'council', place: { label: 'Texas', lean: { public_against_meetings: 5 } } })
+    expect(p[0]!.line).toBe('5 meetings in Texas where voting officials voted against data centers.')
   })
 })

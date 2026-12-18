@@ -7,9 +7,9 @@ const web = resolve(__dirname, '../..')
 const decision = (title: string, subject: string | null = null) => storyPicture({ title, subject, source_kind: 'decision' })
 
 describe('story pictures', () => {
-  it('has one drawing for each name, and no drawing nothing uses', () => {
-    const files = readdirSync(resolve(web, 'public/story-pictures')).map((f) => f.replace(/\.svg$/, ''))
-    expect(files.sort()).toEqual([...STORY_PICTURES].sort())
+  it('has a large and a small picture for each name, and none that nothing uses', () => {
+    const files = readdirSync(resolve(web, 'public/story-photos'))
+    expect(files.sort()).toEqual(STORY_PICTURES.flatMap((n) => [`${n}.webp`, `${n}-400.webp`]).sort())
   })
 
   it('has a picture for every curated topic', () => {
@@ -19,11 +19,9 @@ describe('story pictures', () => {
     expect(ids.filter((id) => !TOPIC_PICTURES[id])).toEqual([])
   })
 
-  it('loads nothing from outside and runs no script', () => {
-    for (const name of STORY_PICTURES) {
-      const svg = readFileSync(resolve(web, `public/story-pictures/${name}.svg`), 'utf8')
-      expect(svg.replace('http://www.w3.org/2000/svg', '')).not.toMatch(/https?:|<script|<image|<text|on\w+=/i)
-    }
+  it('has a scene to make each picture from', () => {
+    const maker = readFileSync(resolve(web, '../packages/llm/src/llm/gemini/story_pictures.py'), 'utf8')
+    expect([...maker.matchAll(/^ {4}"([a-z-]+)": "/gm)].map((m) => m[1]).sort()).toEqual([...STORY_PICTURES].sort())
   })
 
   it("goes by the title's own words, the most specific first", () => {

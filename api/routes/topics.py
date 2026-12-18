@@ -515,6 +515,8 @@ _LEAN_V1_CTE = """    lean AS (
                END AS vote
         FROM topic_meeting_lean t
         WHERE t.topic_id = $1 AND t.video_id IN (SELECT video_id FROM scoped)
+          AND t.meeting_date IS NOT NULL
+          AND t.meeting_date <= current_date
     ),
 """
 
@@ -1345,6 +1347,8 @@ _TOPIC_LEAN_BY_STATE_SQL = """
            count(*) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_meetings
     FROM topic_meeting_lean l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL
+      AND l.meeting_date IS NOT NULL
+      AND l.meeting_date <= current_date
       AND ($2::text IS NULL OR l.state_code = $2::text)
     GROUP BY l.state_code
 """

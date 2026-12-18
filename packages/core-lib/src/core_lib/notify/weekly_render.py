@@ -135,7 +135,10 @@ def _text_line(line: Line) -> list[str]:
 
 
 def _text_place(place: PlaceWeek, site: str, week: date) -> list[str]:
-    out = [place.name.upper(), place.headline, ""]
+    out = [place.name.upper()]
+    if place.nickname:
+        out.append(f"Around {place.nickname}")
+    out += [place.headline, ""]
     for title, lines in (
         ("Decisions made", place.decisions),
         ("Meetings held", place.meetings),
@@ -166,7 +169,12 @@ def text_body(
     for place in lay.with_news:
         out += _text_place(place, site, week)
     for place in lay.quiet:
-        out.append(f"{place.name}: no meetings recorded this week.")
+        if place.nickname:
+            out.append(f"{place.name}")
+            out.append(f"Around {place.nickname}")
+            out.append("No meetings recorded this week.")
+        else:
+            out.append(f"{place.name}: no meetings recorded this week.")
     if lay.quiet:
         out.append("")
     if lay.more:
@@ -203,8 +211,15 @@ def _html_place(place: PlaceWeek, site: str, week: date) -> str:
     parts = [
         '<div style="border:2px solid #1f2937;padding:16px;margin:0 0 16px">',
         f'<p style="margin:0 0 8px;font-size:13px;font-weight:bold;color:{MUTED}">{html.escape(place.name)}</p>',
-        f'<h2 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:{INK}">{html.escape(place.headline)}</h2>',
     ]
+    if place.nickname:
+        parts.append(
+            f'<p style="margin:0 0 8px;font-size:13px;color:{MUTED}">'
+            f"Around {html.escape(place.nickname)}</p>"
+        )
+    parts.append(
+        f'<h2 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:{INK}">{html.escape(place.headline)}</h2>',
+    )
     for title, lines in (
         ("Decisions made", place.decisions),
         ("Meetings held", place.meetings),
@@ -239,7 +254,13 @@ def html_body(
             f'<ul style="margin:0 0 16px;padding-left:18px;font-size:14px;color:{MUTED}">'
         )
         parts += [
-            f'<li style="margin:4px 0">{html.escape(p.name)}: no meetings recorded this week.</li>'
+            (
+                f'<li style="margin:4px 0">{html.escape(p.name)}'
+                f'<br>Around {html.escape(p.nickname)}'
+                f"<br>No meetings recorded this week.</li>"
+                if p.nickname
+                else f'<li style="margin:4px 0">{html.escape(p.name)}: no meetings recorded this week.</li>'
+            )
             for p in lay.quiet
         ]
         parts.append("</ul>")

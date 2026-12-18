@@ -203,35 +203,48 @@ function Section({
   )
 }
 
-function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }: { jurisdictionId: string; editions: EditionSummary[]; current?: string | null; title?: string }) {
-  if (editions.length === 0) return null
-  const years: { year: string; weeks: EditionSummary[] }[] = []
+/** Past editions by year, then by month (#4412), in the order given (newest first). The month is the one its week starts in. */
+export function groupArchive(editions: EditionSummary[]): { year: string; months: { month: string; weeks: EditionSummary[] }[] }[] {
+  const years: { year: string; months: { month: string; weeks: EditionSummary[] }[] }[] = []
   for (const e of editions) {
     const y = e.week_start.slice(0, 4)
-    const last = years[years.length - 1]
-    if (last && last.year === y) last.weeks.push(e)
-    else years.push({ year: y, weeks: [e] })
+    const m = MONTHS[Number(e.week_start.slice(5, 7)) - 1] ?? e.week_start.slice(5, 7)
+    let year = years[years.length - 1]
+    if (!year || year.year !== y) years.push((year = { year: y, months: [] }))
+    const month = year.months[year.months.length - 1]
+    if (month && month.month === m) month.weeks.push(e)
+    else year.months.push({ month: m, weeks: [e] })
   }
+  return years
+}
+
+function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }: { jurisdictionId: string; editions: EditionSummary[]; current?: string | null; title?: string }) {
+  if (editions.length === 0) return null
   return (
     <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid="archive">
       <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
-      {years.map(({ year, weeks }) => (
+      {groupArchive(editions).map(({ year, months }) => (
         <details key={year} open={year === (current ?? editions[0]!.week_start).slice(0, 4)} className="mb-2">
           <summary className="cursor-pointer font-semibold text-gray-700">{year}</summary>
-          <ul className="mt-1 grid gap-1 sm:grid-cols-2">
-            {weeks.map((w) => (
-              <li key={w.week_start} className="text-sm">
-                {w.week_start === current ? (
-                  <span className="font-semibold text-gray-900">{weekLabel(w.week_start)}</span>
-                ) : (
-                  <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}/${w.week_start}`} className="text-[#1d6b5f] hover:underline">
-                    {weekLabel(w.week_start)}
-                  </Link>
-                )}{' '}
-                <span className="text-gray-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
-              </li>
-            ))}
-          </ul>
+          {months.map(({ month, weeks }) => (
+            <div key={month} className="mt-2">
+              <h3 className="text-sm font-semibold text-gray-600">{month}</h3>
+              <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                {weeks.map((w) => (
+                  <li key={w.week_start} className="text-sm">
+                    {w.week_start === current ? (
+                      <span className="font-semibold text-gray-900">{weekLabel(w.week_start)}</span>
+                    ) : (
+                      <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}/${w.week_start}`} className="text-[#1d6b5f] hover:underline">
+                        {weekLabel(w.week_start)}
+                      </Link>
+                    )}{' '}
+                    <span className="text-gray-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </details>
       ))}
     </section>
@@ -266,7 +279,14 @@ function GetByEmail({ jurisdictionId, place }: { jurisdictionId: string; place: 
   )
 }
 
-export function EditionView({ edition, archive }: { edition: EditionDetail; archive: EditionSummary[] }) {
+/** The reader's own calendar date as YYYY-MM-DD (local, not UTC), so "today" matches their wall clock (#4441). */
+function localToday(): string {
+  const n = new Date()
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`
+}
+
+export function EditionView({ edition, archive, today }: { edition: EditionDetail; archive: EditionSummary[]; today?: string }) {
   const id = edition.jurisdiction_id
   const rollup = edition.edition_kind === 'county_rollup'
   const label = weekLabel(edition.week_start)
@@ -274,6 +294,12 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   const shortPlace = place.split(',')[0] ?? place
   const s = edition.sections
   const section = (key: EditionSectionKey) => s[key] ?? []
+  // "Coming up" names the dates it covers and drops days that have passed since the edition was published (#4441).
+  const readerToday = today ?? localToday()
+  const nextWeekAll = section('next_week')
+  const nextWeekLines = nextWeekAll.filter((l) => !l.occurred_on || l.occurred_on >= readerToday)
+  const nextWeekTitle = `Coming up ${weekLabel(new Date(parseIsoDate(edition.week_start).getTime() + 7 * 86400000).toISOString().slice(0, 10))}`
+  const nextWeekEmpty = nextWeekAll.length > 0 ? 'These meetings have now been held.' : 'No agenda posted yet.'
   const topicLines = section('topics').length
   const topicNote =
     edition.topic_count > topicLines
@@ -321,7 +347,7 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
 
       {edition.is_quiet ? (
         <>
-          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
           {edition.last_meeting_week_start && (
             <p className="mb-6 text-sm" data-testid="last-meeting-week">
@@ -336,7 +362,7 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
           <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
           <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
-          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
         </>
       )}

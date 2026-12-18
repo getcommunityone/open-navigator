@@ -56,21 +56,21 @@ describe.each(SCOPES)('divided and one-sided titles name the group, for %s', (_n
     expect(text('data-centers', g, scope, 'data centers')).toBe(`${place}’s public and its recorded votes are divided on data centers.`)
   })
 
-  it('the public split within itself: "The public in [Place] is divided on [topic]."', () => {
+  it('residents who spoke, split within themselves: "were divided on [topic]"', () => {
     const f = facts({ against: 30, for: 30, split: 10, silent: 0 }, scope)
-    expect(text('short-term-rentals', f, scope, 'short-term rentals')).toBe(`The public in ${place} is divided on short-term rentals.`)
+    expect(text('short-term-rentals', f, scope, 'short-term rentals')).toBe(`In meetings we've read in ${place}, residents who spoke were divided on short-term rentals.`)
   })
 
   it('Compare: All names both groups; Officials names officials (split and one-sided)', () => {
     const split = { against: 30, for: 30, split: 10, silent: 0 }
     const all = facts(split, scope, { reading: 'v4', side: 'all' })
     const council = facts(split, scope, { reading: 'v4', side: 'council' })
-    expect(text('short-term-rentals', all, scope, 'short-term rentals')).toBe(`The public and officials in ${place} are divided on short-term rentals.`)
-    expect(text('short-term-rentals', council, scope, 'short-term rentals')).toBe(`Officials in ${place} are divided on short-term rentals.`)
+    expect(text('short-term-rentals', all, scope, 'short-term rentals')).toBe(`In meetings we've read in ${place}, residents and officials who spoke were divided on short-term rentals.`)
+    expect(text('short-term-rentals', council, scope, 'short-term rentals')).toBe(`In meetings we've read in ${place}, officials who voted were divided on short-term rentals.`)
     const lean = { against: 40, for: 5, split: 5, silent: 0 }
-    const allLean = facts(lean, scope, { reading: 'v4', side: 'all' })
-    const councilLean = facts(lean, scope, { reading: 'v4', side: 'council' })
-    expect(text('short-term-rentals', allLean, scope, 'short-term rentals')).toMatch(new RegExp(`^The public and officials in ${place} (mostly )?(oppose|want|back)`))
-    expect(text('short-term-rentals', councilLean, scope, 'short-term rentals')).toMatch(new RegExp(`^Officials in ${place} (mostly )?(oppose|want|back)`))
+    const allLean = facts(lean, scope, { reading: 'v4', side: 'all', meetings: 60 })
+    const councilLean = facts(lean, scope, { reading: 'v4', side: 'council', meetings: 60 })
+    expect(text('short-term-rentals', allLean, scope, 'short-term rentals')).toBe(`In most meetings we've read in ${place}, residents and officials who spoke wanted limits on short-term rentals.`)
+    expect(text('short-term-rentals', councilLean, scope, 'short-term rentals')).toBe(`In most meetings we've read in ${place}, officials who voted wanted limits on short-term rentals.`)
   })
 })

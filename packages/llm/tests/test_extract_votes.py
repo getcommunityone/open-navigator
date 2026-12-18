@@ -329,3 +329,21 @@ def test_clerk_roll_call_six_ayes_zero_nays_still_reads_six_to_zero():
     (v,) = extract_votes(real(rows))
     assert v.result == "carried" and (v.ayes, v.nays) == (6, 0)
     assert v.start_seconds == 4497.0
+
+
+def test_athens_for_yay_zero_nays_roll_call_is_four_to_zero():
+    """#3230: Athens AL 2026-04-27 (eNWbpVhnGDk) — Whisper hears 'Four yeas' as 'For yay'."""
+    rows = [
+        (6100, "I move that we approve data centers as a conditional use in the M-2 district."),
+        (6105, "Second."),
+        (6110, "We will have a roll call vote."),
+        (6120, "Mr. Cressey? Yes."),
+        (6121, "Mrs. Golden? Yes."),
+        (6122, "Mr. Lucas? Yes."),
+        (6123, "And Mr. Seibert? Yes."),
+        (6124, "For yay, zero nays."),
+        (6125, "The motion carries."),
+    ]
+    (v,) = extract_votes(real(rows))
+    assert v.result == "carried" and (v.ayes, v.nays) == (4, 0)
+    assert "conditional use" in (v.motion_text or "")

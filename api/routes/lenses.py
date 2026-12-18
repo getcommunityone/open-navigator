@@ -35,6 +35,11 @@ from api.place_scope import clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 
+
+# #4440: the threshold flags compare every contract with one default $50,000 limit (dbt var civic_approval_limit), not
+# each government's own limit, so they are not served. #4442 brings them back with each town's real limit and source.
+SERVE_THRESHOLD_FLAGS = False
+
 router = APIRouter(prefix="/api/lenses", tags=["lenses"])
 
 tracer = trace.get_tracer(__name__)
@@ -404,7 +409,7 @@ def _build_flag_card(row: Any) -> LensCard:
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=None,
-        badge="Worth a closer look",
+        badge="Near a $50,000 amount",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -419,8 +424,8 @@ def _build_gap_flag_card(row: Any) -> LensCard:
     exactly the framing of this lens. Links to the side-by-side compare page.
     """
     gap = _parse_json(row["gap_json"]) or {}
-    # The editorially interesting signal: what was discussed (in the video recap)
-    # that the OFFICIAL record left out — possible selective recording / bias.
+    # What the video recap holds that the official minutes don't, and corrections to our summary (#4440: a difference
+    # in the record, never presented as a finding about anyone).
     omissions = gap.get("minutes_omissions") or []
     corrections = gap.get("corrections") or []
     doc_type = (row["document_type"] or "document").lower()
@@ -428,9 +433,9 @@ def _build_gap_flag_card(row: Any) -> LensCard:
 
     stats: List[LensStat] = []
     if omissions:
-        stats.append(LensStat(value=str(len(omissions)), label="Left out of record", tone="amber"))
+        stats.append(LensStat(value=str(len(omissions)), label="In the recording, not the minutes", tone="amber"))
     if corrections:
-        stats.append(LensStat(value=str(len(corrections)), label="AI facts corrected", tone="blue"))
+        stats.append(LensStat(value=str(len(corrections)), label="Corrections to our summary", tone="blue"))
 
     # Drill down to the side-by-side compare view for this meeting + document.
     # jurisdictionId in that route is the Census geoid (how the page is reached
@@ -445,11 +450,11 @@ def _build_gap_flag_card(row: Any) -> LensCard:
         url = None
 
     return LensCard(
-        headline=f"What the official {doc_type} left out — {body}",
+        headline=f"Where the {doc_type} and the video differ — {body}",
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=_iso_date(row["doc_date"] or row["meeting_date"]),
-        badge="Worth a closer look",
+        badge="Minutes and video differ",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -777,7 +782,9 @@ async def get_lenses(
                     # not be built in every warehouse. If it's absent, degrade the
                     # flags lens to an honest empty placeholder rather than 500-ing
                     # the whole feed.
-                    if await conn.fetchval("SELECT to_regclass('public.item_flags')"):
+                    # #4440: item_flags measures every contract against one default $50,000 limit, not the town's own, so
+                    # "just under the approval limit" isn't a fact we hold. Not served until real limits exist (#4442).
+                    if SERVE_THRESHOLD_FLAGS and await conn.fetchval("SELECT to_regclass('public.item_flags')"):
                         flag_rows = await conn.fetch(
                             flag_sql, *flag_params, limit_per_lens
                         )
@@ -851,7 +858,7 @@ async def get_lenses(
                     flag_cards += [_build_gap_flag_card(r) for r in gap_rows]
                     flags_lens = Lens(
                         id="flags",
-                        label="Meetings worth a closer look",
+                        label="Minutes that differ from the video",
                         placeholder=len(flag_cards) == 0,
                         cards=flag_cards,
                     )

@@ -23,15 +23,16 @@ from api.routes.search_postgres import get_db_pool
 router = APIRouter(tags=["events"])
 tracer = trace.get_tracer(__name__)
 
-HostKind = Literal["venue", "nonprofit"]
+HostKind = Literal["venue", "nonprofit", "city"]
 
 
 class LocalEvent(BaseModel):
     local_event_id: str
     host_kind: HostKind
-    host_name: str = Field(..., description="The venue or nonprofit putting it on.")
+    host_name: str = Field(..., description="The venue, nonprofit or city putting it on.")
     title: str
     event_date: date
+    event_end_date: date | None = Field(None, description="The last day of a multi-day event the source prints as a range; event_date is the first day.")
     date_inferred: bool = Field(False, description="The source printed no year; we worked it out from the weekday and the day we read it.")
     start_time: str | None = Field(None, description="HH:MM, local time, as the source prints it.")
     location: str | None = None
@@ -41,6 +42,11 @@ class LocalEvent(BaseModel):
     jurisdiction_id: str | None = None
     place_name: str | None = Field(None, description="The city or town it is in, when known.")
     state_code: str
+    more_dates: int = Field(
+        0,
+        description="Later dates of the same event, by the same host, in this scope (a weekly market, a nightly show). "
+        "The list shows a repeating event once, on its next date (#4426).",
+    )
 
 
 class LocalEvents(BaseModel):
@@ -50,26 +56,47 @@ class LocalEvents(BaseModel):
 
 
 _COLS = """
-    e.local_event_id, e.host_kind, e.host_name, e.title, e.event_date, e.date_inferred, e.start_time, e.location,
+    e.local_event_id, e.host_kind, e.host_name, e.title, e.event_date, e.event_end_date, e.date_inferred, e.start_time, e.location,
     e.ticket_url, e.source_url, e.fetched_at, e.jurisdiction_id, j.name AS place_name, e.state_code
 """
+
+# One event, many dates: the same title from the same host in the same place (#4426).
+_SERIES = "e.host_kind, e.host_name, coalesce(e.jurisdiction_id, ''), lower(e.title)"
+_ORDER = "e.event_date, e.start_time NULLS LAST, e.title, e.local_event_id"
 
 
 def events_sql(
     *, jurisdiction_id: str | None, state: str | None, kind: str | None, limit: int
 ) -> tuple[str, list[Any]]:
-    """The list query and its parameters. ``total`` is counted over the whole scope, before the limit."""
-    where, params = ["e.event_date >= current_date"], []
+    """The list query and its parameters.
+
+    A repeating event (a weekly market, a nightly show) is listed once, on its next date, with ``more_dates`` counting
+    its later dates; dates inside a run the host prints as a range are part of that run, not more dates. ``total``
+    counts the events after that, over the whole scope, before the limit.
+    """
+    where, params = ["coalesce(e.event_end_date, e.event_date) >= current_date"], []
     for column, value in (("jurisdiction_id", jurisdiction_id), ("state_code", state), ("host_kind", kind)):
         if value:
             params.append(value)
             where.append(f"e.{column} = ${len(params)}")
     params.append(limit)
     sql = (
-        f"SELECT {_COLS}, count(*) OVER () AS total FROM local_event e "
-        "LEFT JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id "
-        f"WHERE {' AND '.join(where)} "
-        f"ORDER BY e.event_date, e.start_time NULLS LAST, e.title, e.local_event_id LIMIT ${len(params)}"
+        "WITH up AS ("
+        f"SELECT {_COLS}, "
+        f"row_number() OVER (PARTITION BY {_SERIES} ORDER BY {_ORDER}) AS series_n, "
+        f"first_value(coalesce(e.event_end_date, e.event_date)) OVER (PARTITION BY {_SERIES} ORDER BY {_ORDER}) "
+        "AS series_first_end "
+        "FROM local_event e LEFT JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id "
+        f"WHERE {' AND '.join(where)}"
+        "), counted AS ("
+        "SELECT up.*, count(*) FILTER (WHERE up.event_date > up.series_first_end) "
+        "OVER (PARTITION BY up.host_kind, up.host_name, coalesce(up.jurisdiction_id, ''), lower(up.title)) AS more_dates "
+        "FROM up"
+        ") "
+        "SELECT local_event_id, host_kind, host_name, title, event_date, event_end_date, date_inferred, start_time, "
+        "location, ticket_url, source_url, fetched_at, jurisdiction_id, place_name, state_code, more_dates, "
+        "count(*) OVER () AS total FROM counted WHERE series_n = 1 "
+        f"ORDER BY event_date, start_time NULLS LAST, title, local_event_id LIMIT ${len(params)}"
     )
     return sql, params
 

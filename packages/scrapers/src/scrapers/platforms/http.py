@@ -82,6 +82,7 @@ _PUBLIC_MEETING_HOSTS = (
     "suiteonemedia.com",
     "boarddocs.com",
     "municode.com",
+    "municodemeetings.com",  # #4433: <place>-<st>.municodemeetings.com, a government's own meeting portal
     "townhallstreams.com",
     "vimeo.com",
 )

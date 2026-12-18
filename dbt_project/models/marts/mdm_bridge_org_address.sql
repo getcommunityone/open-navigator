@@ -9,9 +9,9 @@
       - bronze_locations (stg_locations__org + stg_locations__address): a facility
         org `located_at` a master address, as of as_of_year.
       - bronze_addresses (stg_parcels__org + stg_parcels__address): an
-        organization `parcel_owner` of a master address (the business/government
-        owners; person owners go to mdm_bridge_person_address). Parcels carry no
-        date, so as_of_year is null.
+        organization `parcel_owner` of a master address (business/government
+        owners only; private person owners are never bridged to an address, #4190).
+        Parcels carry no date, so as_of_year is null.
 
     One row per distinct (master_org_id, master_address_id); when a pair appears
     from both sources the dated (located_at) row wins the relationship label.

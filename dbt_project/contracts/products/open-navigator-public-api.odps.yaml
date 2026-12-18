@@ -255,11 +255,21 @@ outputPorts:
   contractId: open-navigator-public-topic_money_and_talk
   type: table
   description: Per (jurisdiction, canonical COFOG theme, month) rollup of the "talk" (decision_count) vs the "money" (spend_amount = SUM(ABS(net_dollar_impact))) signals, powering the topic money-vs-talk web feature.
+- name: place_money_and_talk
+  version: 1.0.0
+  contractId: open-navigator-public-place_money_and_talk
+  type: table
+  description: One government's budget by category beside how often its meetings decided on that category (#4226), for a town's Government tab.
 - name: civicsearch_topic
   version: 1.0.0
   contractId: open-navigator-public-civicsearch_topic
   type: table
   description: The CivicSearch policy-topic taxonomy CivicSearch uses to tag meeting transcript snippets.
+- name: place_nickname
+  version: 1.0.0
+  contractId: open-navigator-public-place_nickname
+  type: table
+  description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count
@@ -405,6 +415,11 @@ outputPorts:
   contractId: open-navigator-public-entertainment_location
   type: table
   description: One row per named music venue, arena or stadium, or park in OpenStreetMap that sits inside a U.S. county.
+- name: public_safety_station
+  version: 1.0.0
+  contractId: open-navigator-public-public_safety_station
+  type: table
+  description: One row per fire, EMS or police station in the USGS National Structures Dataset that sits inside a U.S. county.
 - name: facility_care_link
   version: 1.0.0
   contractId: open-navigator-public-facility_care_link
@@ -420,6 +435,11 @@ outputPorts:
   contractId: open-navigator-public-place_law_area
   type: table
   description: One row per area inside a place where the place's own law sets a rule for a topic.
+- name: council_district
+  version: 1.0.0
+  contractId: open-navigator-public-council_district
+  type: table
+  description: One row per council district of a city, from the city's own published map layer (the law_area_boundary_layer seed, boundary_kind = council_district).
 - name: place_topic_contact
   version: 1.0.0
   contractId: open-navigator-public-place_topic_contact
@@ -445,6 +465,11 @@ outputPorts:
   contractId: open-navigator-public-zip_jurisdiction_overlap
   type: table
   description: 'One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census 2020 blocks (public domain).'
+- name: census_block_group
+  version: 1.0.0
+  contractId: open-navigator-public-census_block_group
+  type: table
+  description: '#4216: the area a reader saves to follow their neighborhood, one row per Census block group (about 600 to 3,000 people), newest vintage, from the U.S. Census Bureau''s 1:500k boundary file (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim

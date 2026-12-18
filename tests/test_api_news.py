@@ -123,6 +123,18 @@ def test_sql_reads_the_gated_mart_and_scopes_by_topic_state_city():
     assert params[3] == news_routes.CANDIDATE_CAP
 
 
+def test_sql_scopes_to_one_government_by_id():
+    """#4219: a town's page asks for that government only, never every place of the same name."""
+    sql, params = news_routes.build_news_query(None, None, None, "leavenworth_20103")
+    assert "s.jurisdiction_id = $5::text" in sql and params[4] == "leavenworth_20103"
+    plain, plain_params = news_routes.build_news_query(None, None, None)
+    assert "$5" not in plain and len(plain_params) == 4
+
+
+def test_a_bad_place_id_is_rejected(monkeypatch):
+    assert _get(monkeypatch, _Conn([]), {"jurisdiction_id": "x' OR 1=1"}).status_code == 422
+
+
 def test_mark_title_wraps_the_topic_word_and_drops_foreign_markup():
     assert news_routes.mark_title("Data Center vote <mark>set</mark>", "Data Center") == "<mark>Data Center</mark> vote set"
     assert news_routes.mark_title("A title", None) == "A title"
