@@ -5,7 +5,7 @@ title: "feat(scrapers): add continuous US YouTube crawler (#4444)"
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: cb26641124977feb23b34d9d0913a84bf9ce7453
+head_sha: c4a5802ae2457c52c615f167ef39346c69698d73
 verdict: approve
 ---
 
@@ -21,11 +21,12 @@ Automated review (#648) for PR #4659 on `feat/4444-youtube-continuous`. Heuristi
 - `packages/scrapers/deploy/youtube-continuous.service`
 - `packages/scrapers/src/scrapers/youtube/continuous.py`
 - `packages/scrapers/tests/test_youtube_continuous_4444.py`
+- `pull_requests/pr-4659-review.md`
 - `web_docs/docs/development/youtube-continuous-crawl.md`
 
 ## CI Status
 
-See the PR checks on `cb2664112497`.
+See the PR checks on `c4a5802ae245`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
