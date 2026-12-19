@@ -874,6 +874,9 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+from api.routes import organization_claims as organization_claims_routes
+
+app.include_router(organization_claims_routes.router, prefix="/api")
 from api.routes import speaker_claims as speaker_claims_routes
 
 app.include_router(speaker_claims_routes.router, prefix="/api")
