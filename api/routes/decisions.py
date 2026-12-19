@@ -245,6 +245,8 @@ class DecisionMapPin(BaseModel):
     vote_tally: Optional[Any] = None
     jurisdiction_name: Optional[str] = None
     state_code: Optional[str] = None
+    # Census geoid from event_meeting_jurisdiction (exact source keys, #1158) or None.
+    geoid: Optional[str] = None
     # ISO date string (from event_meeting on c1_event_id) or None.
     event_date: Optional[str] = None
     normalized_address: Optional[str] = None
@@ -277,6 +279,7 @@ _MAP_SQL = """
         d.vote_tally,
         d.jurisdiction_name,
         g.place_state_code  AS state_code,
+        emj.geoid           AS geoid,
         CASE
             WHEN COALESCE(NULLIF(m.event_date, ''), NULLIF(m.meeting_date, ''))
                  ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
@@ -291,6 +294,8 @@ _MAP_SQL = """
         ON g.place_id = edp.place_id
     LEFT JOIN event_meeting m
         ON m.c1_event_id = d.c1_event_id
+    LEFT JOIN event_meeting_jurisdiction emj
+        ON emj.event_meeting_id = m.event_meeting_id
     WHERE g.latitude IS NOT NULL
       AND g.longitude IS NOT NULL
     __FILTERS__
@@ -413,6 +418,7 @@ async def get_decision_map(
                 vote_tally=_parse_json(r["vote_tally"]),
                 jurisdiction_name=r["jurisdiction_name"],
                 state_code=r["state_code"],
+                geoid=r.get("geoid") if isinstance(r, dict) else r["geoid"],
                 event_date=r["event_date"],
                 normalized_address=r["normalized_address"],
                 is_primary=bool(r["is_primary"]),
