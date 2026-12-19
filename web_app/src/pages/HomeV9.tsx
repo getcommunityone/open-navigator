@@ -61,7 +61,8 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
 /* Sized so a three-line title, the subhead and both buttons fit one laptop screen (#1176). */
 .v9 .home-story-headline { font-size: clamp(24px, 2.5vw, 36px); font-weight: 800; line-height: 1.12; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
-.v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 34em; }
+.v9 .home-story-text { min-width: 0; overflow-x: clip; }
+.v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 100%; overflow-wrap: anywhere; }
 .v9 .home-story-basis { margin: 8px 0 0; font-size: 14px; color: #57534e; }
 .v9 .story-basis-more { margin-top: 6px; font-size: 14px; color: #57534e; }
 .v9 .story-basis-more > summary { cursor: pointer; color: #0f766e; font-weight: 600; }
