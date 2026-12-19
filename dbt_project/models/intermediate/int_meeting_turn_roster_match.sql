@@ -204,6 +204,7 @@ roll_call_match as (
     from sequenced as s
     join roster as r on r.jurisdiction_id = s.jurisdiction_id
     where s.prev_turn_no is not null
+      and s.turn_no = s.prev_turn_no + 1
       and s.prev_speaker_role in ('official', 'staff')
       and s.speaker_role in ('official', 'staff')
       and s.speaker_label <> s.prev_speaker_label
@@ -241,6 +242,7 @@ chair_call_match as (
     from sequenced as s
     join roster as r on r.jurisdiction_id = s.jurisdiction_id
     where s.prev_turn_no is not null
+      and s.turn_no = s.prev_turn_no + 1
       and s.prev_speaker_role in ('official', 'staff')
       and s.speaker_role = 'official'
       and s.speaker_label <> s.prev_speaker_label
