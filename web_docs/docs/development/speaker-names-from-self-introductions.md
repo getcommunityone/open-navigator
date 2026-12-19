@@ -86,8 +86,9 @@ must never be shown as a first name. The rules and their tests are in
    Both shorten any resident name to "First L." again, keep `speaker_role` when a role is known without a name (never
    for suppressed speakers), and keep officials' name and title. A database without
    `meeting_passage_speaker` leaves the fields null.
-6. **UI.** `HomeTopicStoryCard` and `TopicStory` pass the fields to the `StoryStatesMap` quote card as
-   `speakerName` / `role`, as the data-center cards already did.
+6. **UI.** `HomeTopicStoryCard`, `HomeCandidateTopicCard`, `HomeShapeMap`, `TopicStory` (including county map
+   passages), `stanceGame`, `saidCards` / `TopicRecordCards`, and `CitationLink` pass and display `speaker_role` even
+   when `speaker_display_name` is absent (`speakerName` / `role`, or role alone), matching `QuoteCard`.
 
 ## Privacy
 
