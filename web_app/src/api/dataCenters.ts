@@ -201,16 +201,20 @@ export async function fetchDataCenterHearings(params: {
   )
 }
 
-/** Decisions on data center items for the scope, newest first, with whole-scope counts (#933). */
+/** Decisions on data center items for the scope, newest first, with whole-scope counts (#933, #4751). */
 export async function fetchDataCenterDecisions(params: {
   state?: string
   city?: string
+  year?: number
+  relevance?: 'on_topic' | 'in_passing'
   limit?: number
 }): Promise<DataCenterDecisionsResponse> {
   const q: Record<string, string> = {}
   if (params.limit) q.limit = String(params.limit)
   if (params.state) q.state = params.state
   if (params.city) q.city = params.city
+  if (params.year) q.year = String(params.year)
+  if (params.relevance) q.relevance = params.relevance
   const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.decisions.load',

@@ -3075,7 +3075,11 @@ class DataCenterDecisionsResponse(BaseModel):
     items: list[DataCenterDecision] = Field(default_factory=list)
 
 
-def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[Any], str, list[Any]]:
+def build_decision_queries(
+    scope: JobClaimScope,
+    limit: int,
+    year: int | None = None,
+) -> tuple[str, list[Any], str, list[Any]]:
     """(counts SQL, params, items SQL, params) over ``data_center_decision``. Which decisions are
     about a data center is decided in dbt; this only counts and lists them, newest first."""
     where: list[str] = []
@@ -3085,6 +3089,9 @@ def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[
         where.append(f"d.state_code = ${len(params)}")
     if scope.city:
         where.append(place_match("d.jurisdiction_name", scope.city, params))
+    if year is not None:
+        params.append(year)
+        where.append(f"EXTRACT(YEAR FROM d.meeting_date)::int = ${len(params)}")
     where_sql = " AND ".join(where) or "TRUE"
     counts_sql = (
         "SELECT count(*) FILTER (WHERE d.contested)::int AS contested, "
@@ -3104,7 +3111,7 @@ def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[
     return counts_sql, params, items_sql, item_params
 
 
-def decision_headlines_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
+def decision_headlines_sql(scope: JobClaimScope, year: int | None = None) -> tuple[str, list[Any]]:
     """Every decision headline in scope, for the on-topic / in-passing counts (#1293)."""
     where: list[str] = []
     params: list[Any] = []
@@ -3113,6 +3120,9 @@ def decision_headlines_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
         where.append(f"d.state_code = ${len(params)}")
     if scope.city:
         where.append(place_match("d.jurisdiction_name", scope.city, params))
+    if year is not None:
+        params.append(year)
+        where.append(f"EXTRACT(YEAR FROM d.meeting_date)::int = ${len(params)}")
     return f"SELECT d.headline FROM data_center_decision d WHERE {' AND '.join(where) or 'TRUE'}", params
 
 
@@ -3164,6 +3174,8 @@ def mark_decision_relevance(counts: "DataCenterDecisionCounts", items: list["Dat
 async def data_center_decisions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
+    year: int | None = Query(None, ge=1990, le=2100, description="Filter decisions to a single calendar year (#4751)."),
+    relevance: Literal["on_topic", "in_passing"] | None = Query(None, description="Filter decisions by relevance classification (#4751)."),
     limit: int = Query(DECISIONS_DEFAULT, ge=1, le=DECISIONS_MAX, description="Decisions to list, newest first."),
 ) -> DataCenterDecisionsResponse:
     """
@@ -3175,7 +3187,7 @@ async def data_center_decisions(
     ``available`` is false and every count null when the mart isn't loaded.
 
     Example:
-        GET /api/data-centers/decisions?state=GA
+        GET /api/data-centers/decisions?state=GA&year=2025&relevance=on_topic
     """
     scope = build_scope(state, city, None)
     applied = JobClaimScope(
@@ -3184,11 +3196,15 @@ async def data_center_decisions(
         state=scope.state,
         city=scope.city,
     )
-    counts_sql, params, items_sql, item_params = build_decision_queries(applied, limit)
+    # When filtering by relevance, fetch the full capped window so `limit` applies after filtering.
+    fetch_limit = DECISIONS_MAX if relevance is not None else limit
+    counts_sql, params, items_sql, item_params = build_decision_queries(applied, fetch_limit, year=year)
     with tracer.start_as_current_span("data-centers.decisions") as span:
         span.set_attribute("decisions.scope_level", applied.level)
         span.set_attribute("decisions.state_code", applied.state_code or "")
         span.set_attribute("decisions.city", applied.city or "")
+        span.set_attribute("decisions.year", year or 0)
+        span.set_attribute("decisions.relevance", relevance or "")
         span.set_attribute("decisions.limit", limit)
         try:
             pool = await get_db_pool()
@@ -3196,7 +3212,7 @@ async def data_center_decisions(
                 with tracer.start_as_current_span("data-centers.decisions.query"):
                     count_rows = await conn.fetch(counts_sql, *params)
                     item_rows = await conn.fetch(items_sql, *item_params)
-                    head_sql, head_params = decision_headlines_sql(applied)
+                    head_sql, head_params = decision_headlines_sql(applied, year=year)
                     headlines = [r["headline"] for r in await conn.fetch(head_sql, *head_params)]
         except asyncpg.exceptions.UndefinedTableError as e:
             span.set_attribute("decisions.relation_missing", True)
@@ -3209,6 +3225,8 @@ async def data_center_decisions(
         counts = DataCenterDecisionCounts(**dict(count_rows[0])) if count_rows else DataCenterDecisionCounts()
         items = [DataCenterDecision(**dict(r)) for r in item_rows]
         mark_decision_relevance(counts, items, headlines)
+        if relevance is not None:
+            items = [it for it in items if it.relevance == relevance][:limit]
         await _decision_people(items)
         span.set_attribute("decisions.items", len(items))
         span.set_attribute("decisions.on_topic", counts.on_topic or 0)
