@@ -2167,7 +2167,7 @@ export interface paths {
          *     ``available`` is false and every count null when the mart isn't loaded.
          *
          *     Example:
-         *         GET /api/data-centers/decisions?state=GA
+         *         GET /api/data-centers/decisions?state=GA&year=2025&relevance=on_topic
          */
         get: operations["data_center_decisions_api_data_centers_decisions_get"];
         put?: never;
@@ -5241,6 +5241,26 @@ export interface paths {
          *         GET /api/places/lookup?state=AL&city=Tuscaloosa
          */
         get: operations["lookup_place_api_places_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Decisions
+         * @description List every decided agenda item recorded for a place, newest first (#3354).
+         */
+        get: operations["get_place_decisions_api_places__jurisdiction_id__decisions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16786,6 +16806,83 @@ export interface components {
              */
             decision_share_pct?: number | null;
         };
+        /** PlaceDecisionItem */
+        PlaceDecisionItem: {
+            /**
+             * Amount Usd
+             * @description Largest dollar amount spoken in the item title or served turns; null when none.
+             */
+            amount_usd?: number | null;
+            /** Ayes */
+            ayes?: number | null;
+            /** Businesses */
+            businesses?: string[];
+            /**
+             * Is Split
+             * @default false
+             */
+            is_split: boolean;
+            /** Item Id */
+            item_id: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Location Lat */
+            location_lat?: number | null;
+            /** Location Lon */
+            location_lon?: number | null;
+            /** Location Text */
+            location_text?: string[];
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Decision Item Id */
+            meeting_decision_item_id: string;
+            /** Nays */
+            nays?: number | null;
+            /** Result */
+            result?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Query Id */
+            topic_query_id?: string | null;
+            /** Topic Title */
+            topic_title?: string | null;
+            /** Video Id */
+            video_id: string;
+            /** Video Url */
+            video_url?: string | null;
+        };
+        /** PlaceDecisionsResponse */
+        PlaceDecisionsResponse: {
+            /**
+             * Close Count
+             * @description Count of failed, tabled, continued, withdrawn, or split (nays > 0) items for this place.
+             * @default 0
+             */
+            close_count: number;
+            /**
+             * Filter
+             * @enum {string}
+             */
+            filter: "all" | "close";
+            /** Items */
+            items?: components["schemas"]["PlaceDecisionItem"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Total
+             * @description Total matching decided items before limit.
+             * @default 0
+             */
+            total: number;
+        };
         /**
          * PlaceHit
          * @description One real geocoder hit for the place typeahead.
@@ -27773,6 +27870,10 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description Filter decisions to a single calendar year (#4751). */
+                year?: number | null;
+                /** @description Filter decisions by relevance classification (#4751). */
+                relevance?: ("on_topic" | "in_passing") | null;
                 /** @description Decisions to list, newest first. */
                 limit?: number;
             };
@@ -32811,6 +32912,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_place_decisions_api_places__jurisdiction_id__decisions_get: {
+        parameters: {
+            query?: {
+                /** @description Show all decided items or only failed/tabled/continued/withdrawn/split votes. */
+                filter?: "all" | "close";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDecisionsResponse"];
                 };
             };
             /** @description Validation Error */
