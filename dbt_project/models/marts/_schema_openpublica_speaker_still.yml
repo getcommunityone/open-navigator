@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: openpublica_speaker_still
+    description: >
+      Archive.org one-a-minute speaker stills for official/staff turns in Open Publica meetings (#4241).
+      One row per (meeting_id, speaker_number). Excludes residents, minors, and school board meetings;
+      accepts only https://archive.org/ URLs. Stays local (not tagged serving) until the 30-card eye check.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [meeting_id, speaker_number]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+    columns:
+      - name: meeting_id
+        data_type: text
+        description: "Open Publica meeting id (meeting_openpublica)."
+        constraints: [{type: not_null}]
+      - name: speaker_number
+        data_type: integer
+        description: "Open Publica speaker number within the meeting."
+        constraints: [{type: not_null}]
+      - name: still_url
+        data_type: text
+        description: "https://archive.org/ thumbnail URL taken while this official/staff speaker spoke."
+        constraints: [{type: not_null}]
+      - name: still_seconds
+        data_type: integer
+        description: "Recording timestamp (seconds) of the chosen thumbnail."
+        constraints: [{type: not_null}]
+      - name: turn_start_seconds
+        data_type: integer
+        description: "Start timestamp (seconds) of the matched speaking turn."
+        constraints: [{type: not_null}]
+      - name: turn_end_seconds
+        data_type: integer
+        description: "End timestamp (seconds) of the matched speaking turn."
+        constraints: [{type: not_null}]
+
+unit_tests:
+  - name: openpublica_speaker_still_filters_school_boards_and_urls
+    model: openpublica_speaker_still
+    given:
+      - input: source('bronze', 'bronze_openpublica_speaker_still')
+        rows:
+          - {meeting_id: 'm_ok', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
+          - {meeting_id: 'm_sb', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
+          - {meeting_id: 'm_ok', speaker_number: 2, still_url: 'https://evil.example/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
+          - {meeting_id: 'm_ok', speaker_number: 3, still_url: 'https://archive.org/download/it/a_000200.jpg', still_seconds: 200, turn_start_seconds: 90, turn_end_seconds: 150}
+          - {meeting_id: 'm_orphan', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
+      - input: ref('meeting_openpublica')
+        rows:
+          - {meeting_id: 'm_ok', video_id: 'vid_ok'}
+          - {meeting_id: 'm_sb', video_id: null}
+      - input: ref('int_school_board_recording')
+        rows:
+          - {video_id: 'openpublica:m_sb'}
+    expect:
+      rows:
+        - {meeting_id: 'm_ok', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}

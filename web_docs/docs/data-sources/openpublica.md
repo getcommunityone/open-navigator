@@ -104,6 +104,9 @@ trailing digits give the second in the recording). `ingestion.openpublica.speake
   `https://archive.org/metadata/<item>` politely (default 1.0s between requests, `core_lib.http.USER_AGENT`, stops on
   403, honours 429 `Retry-After`) and writes JSONL to `data/cache/openpublica_speaker_stills.jsonl` (`--apply` upserts
   into local `bronze.bronze_openpublica_speaker_still`).
+- **dbt mart:** `gold.openpublica_speaker_still` (PK `(meeting_id, speaker_number)`, FK `meeting_id -> meeting_openpublica`)
+  enforces `https://archive.org/`, `still_seconds` inside the turn, and `NOT EXISTS` against
+  `int_school_board_recording`. It has no `serving` tag and stays local until the 30-card eye check on #4241.
 
 ## The nightly pull (#4206)
 
