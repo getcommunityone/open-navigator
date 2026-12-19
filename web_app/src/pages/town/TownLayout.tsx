@@ -99,7 +99,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
       </PlacePhotoHeader>
 
       <nav aria-label={`${place.name} sections`} className="relative mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
-        <ul ref={strip} className="flex gap-x-1 overflow-x-auto sm:flex-wrap sm:justify-center">
+        <ul ref={strip} className="flex gap-x-1 overflow-x-auto pr-8 sm:flex-wrap sm:justify-center sm:pr-0">
           {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
@@ -116,6 +116,11 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
             </li>
           ))}
         </ul>
+        <div
+          aria-hidden="true"
+          data-testid="town-tabs-fade"
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#fafaf9] to-transparent sm:hidden"
+        />
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
