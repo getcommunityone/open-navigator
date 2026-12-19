@@ -561,8 +561,25 @@ Section **4.1 Ownership** states:
 
 The #4379 re-read found school districts posting board agendas on BoardBook (`meetings.boardbook.org`, 119
 governments) and eBoard (`eboardsolutions.com`, 50). The owner added both to the `AGENTS.md` public meeting platforms
-on 2026-12-18 (#4681), so their public meeting pages, agendas and minutes are read like the other vendors here. The
-readers themselves are #4575.
+on 2026-12-18 (#4681).
+
+- **BoardBook (`scrapers.platforms.boardbook`, `platform = 'boardbook'`):** reads the public HTML table at
+  `https://meetings.boardbook.org/Public/Organization/<org_id>` (one request per district). Strictly respects
+  `robots.txt`: links only `/Public/Agenda/<org>?meeting=<id>`, `/Public/Minutes/<org>?meeting=<id>`, and
+  `/Public/PublicNotice/<org>?meeting=<id>`, and never emits or requests disallowed paths (`/Public/DownloadAgenda/`,
+  `/Public/DownloadMinutes/`, `/Public/FileViewer/`, `/Documents/`, `/Public/Book/`, `/Public/Projector/`, `/Search/`).
+  Manual run: `python -m scrapers.platforms.run --boardbook-org <org_id> --apply` or `--known-sources --platform boardbook`.
+- **eBoard / Simbli (`scrapers.platforms.eboard`, `platform = 'eboard'`):** reads the public HTML table at
+  `https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=<site_id>` (one request per district). Keeps
+  only published public meetings (`ViewMeeting` status `"1"`), linking `ViewMeeting.aspx?S=<site_id>&MID=<meeting_id>`
+  as the agenda/detail URL and appending `&T=1` for `minutes_url` only when `ViewMinutes` reports `PUBLISHED`.
+  Manual run: `python -m scrapers.platforms.run --eboard-site <site_id> --apply` or `--known-sources --platform eboard`.
+- Both platforms are registered in `doctext.PLATFORMS`, `discover.load_survey_rows` (`bronze_jurisdiction_page_link`
+  where `kind = 'meeting_documents'`, excluding eBoard `/SB_ePolicy/` and `/Policy/` paths), `run.py`,
+  `stg_platform_meetings` / `event_meeting_document` `accepted_values`, and `place_platform_meeting` labels.
+- **Privacy:** collects public board meeting metadata and public agenda/minutes/notice URLs only — never closed-session
+  files, student directories, or minor/student names. Requests run politely through `PoliteClient` (one request at a
+  time per host, honest user agent, immediate stop on 403/429/bot check).
 
 ## Governments that post meetings only on Facebook (#538)
 

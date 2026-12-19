@@ -35,6 +35,12 @@ from scrapers.discovery.survey_meeting_sources import (
 )
 from scrapers.platforms.http import PlatformFetchError, PoliteClient
 from scrapers.platforms.legistar import client_is_configured
+from scrapers.platforms.boardbook import PLATFORM as BOARDBOOK
+from scrapers.platforms.boardbook import org_id as boardbook_org_id
+from scrapers.platforms.boardbook import portal_name as boardbook_portal
+from scrapers.platforms.eboard import PLATFORM as EBOARD
+from scrapers.platforms.eboard import portal_name as eboard_portal
+from scrapers.platforms.eboard import site_id as eboard_site_id
 from scrapers.platforms.powerdms import PLATFORM as POWERDMS
 from scrapers.platforms.powerdms import portal_name as powerdms_portal
 from scrapers.platforms.powerdms import site_key as powerdms_site_key
@@ -152,6 +158,16 @@ def survey_targets(rows: Iterable[dict[str, Any]]) -> list[PortalTarget]:
             if not library:
                 continue
             key = (POWERDMS, powerdms_portal(library))
+        elif r["platform"] == BOARDBOOK:
+            oid = boardbook_org_id(r["url"])
+            if not oid:
+                continue
+            key = (BOARDBOOK, boardbook_portal(oid))
+        elif r["platform"] == EBOARD:
+            sid = eboard_site_id(r["url"])
+            if not sid:
+                continue
+            key = (EBOARD, eboard_portal(sid))
         elif r["platform"] in PUBLIC_PORTALS:
             host = _host(r["url"])
             if not host:
@@ -170,7 +186,7 @@ def survey_targets(rows: Iterable[dict[str, Any]]) -> list[PortalTarget]:
             found_via="survey",
             data_center=dc,
             granicus_host=granicus_by_gov.get(r["jurisdiction_id"]) if key[0] == "legistar" else None,
-            url=r["url"] if key[0] in PUBLIC_PORTALS or key[0] in PUBLIC_VIDEO or key[0] == POWERDMS else None,
+            url=r["url"] if key[0] in PUBLIC_PORTALS or key[0] in PUBLIC_VIDEO or key[0] in (POWERDMS, BOARDBOOK, EBOARD) else None,
         )
     return sorted(targets.values(), key=lambda t: (t.platform, t.portal))
 
@@ -302,6 +318,19 @@ def load_survey_rows(cur: Any) -> list[dict[str, Any]]:
         cur.execute(
             f"SELECT jurisdiction_id, state_code, '{POWERDMS}' AS platform, url, NULL AS data_center_site_id "
             f"FROM {LINK_TABLE} WHERE kind = 'meeting_documents' AND url ILIKE 'https://public.powerdms.com/%%' "
+            "ORDER BY jurisdiction_id, url", ()
+        )
+        rows += [dict(zip(cols, r)) for r in cur.fetchall()]
+        cur.execute(
+            f"SELECT jurisdiction_id, state_code, '{BOARDBOOK}' AS platform, url, NULL AS data_center_site_id "
+            f"FROM {LINK_TABLE} WHERE kind = 'meeting_documents' AND url ILIKE 'https://meetings.boardbook.org/Public/%%' "
+            "ORDER BY jurisdiction_id, url", ()
+        )
+        rows += [dict(zip(cols, r)) for r in cur.fetchall()]
+        cur.execute(
+            f"SELECT jurisdiction_id, state_code, '{EBOARD}' AS platform, url, NULL AS data_center_site_id "
+            f"FROM {LINK_TABLE} WHERE kind = 'meeting_documents' AND url ILIKE 'https://%%eboardsolutions.com/%%' "
+            "AND url NOT ILIKE '%%/SB_ePolicy/%%' AND url NOT ILIKE '%%/Policy/%%' "
             "ORDER BY jurisdiction_id, url", ()
         )
         rows += [dict(zip(cols, r)) for r in cur.fetchall()]
