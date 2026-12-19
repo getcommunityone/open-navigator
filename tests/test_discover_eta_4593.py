@@ -160,3 +160,28 @@ def test_response_models_carry_the_new_fields():
     assert row.eta_hours == 12.5 and row.searched_today == 0
     step = LaunchStepStatus(step="discover", seconds_per_place=97.0, last_place="A, AZ")
     assert step.seconds_per_place == 97.0
+
+
+def test_split_site_and_search_counts_and_etas_4686():
+    src = inspect.getsource(bj.pipeline_stage_report)
+    assert "AS site_checked" in src and "AS waiting_for_search" in src and "AS site_checked_24h" in src
+    payload = {
+        "stage_report": {
+            "rows": [
+                {
+                    "scope": "ALL",
+                    "stage": "discover",
+                    "total": 1000,
+                    "not_searched": 600,
+                    "searched_24h": 240,
+                    "site_checked": 400,
+                    "waiting_for_search": 120,
+                    "site_checked_24h": 200,
+                }
+            ]
+        }
+    }
+    apply_discover_eta(payload, quota_out=False)
+    row = payload["stage_report"]["rows"][0]
+    assert row["site_eta_hours"] == pytest.approx(600 / (200 / 24.0), abs=0.1)
+    assert row["search_eta_hours"] == pytest.approx(120 / (240 / 24.0), abs=0.1)

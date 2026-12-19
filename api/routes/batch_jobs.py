@@ -153,6 +153,12 @@ class StageReportRow(BaseModel):
     # when there is no pace to go on, and ``eta_note`` says why.
     searched_24h: int = 0
     searched_today: int = 0
+    # Discover only (#4686): free website/handle checks done, places waiting only for a YouTube search, and their ETAs.
+    site_checked: int = 0
+    waiting_for_search: int = 0
+    site_checked_24h: int = 0
+    site_eta_hours: float | None = None
+    search_eta_hours: float | None = None
     rate_per_hour: float | None = None
     eta_hours: float | None = None
     eta_basis: str = ""

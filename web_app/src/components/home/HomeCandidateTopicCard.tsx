@@ -80,6 +80,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         meeting: m.title ?? null,
         url: m.video_url ?? null,
         videoId: m.youtube_id ?? m.video_id ?? null,
+        audioUrl: m.audio_url ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
         startSeconds: m.start_seconds ?? null,
         // Keep role when known without a name (#3064); QuoteCard displays role alone.

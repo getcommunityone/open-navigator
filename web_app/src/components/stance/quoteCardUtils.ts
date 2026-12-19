@@ -13,6 +13,37 @@ export function resolveVideoId(videoId: string | null | undefined, ...urls: (str
   return null
 }
 
+/** Strictly accept https://archive.org/ media URLs (#3064). Rejects http:, javascript:, and other hosts. */
+export function safeArchiveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  if (!trimmed.startsWith('https://archive.org/')) return null
+  try {
+    const u = new URL(trimmed)
+    return u.protocol === 'https:' && u.hostname === 'archive.org' ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
+/** An archive.org media URL with optional W3C media fragment `#t=<secs>` for direct playback seeking (#3064). */
+export function archiveMediaSrc(url: string | null | undefined, startSeconds: number | null | undefined): string | null {
+  const safe = safeArchiveMediaUrl(url)
+  if (!safe) return null
+  if (startSeconds != null && Number.isFinite(startSeconds) && startSeconds > 0) {
+    const base = safe.split('#', 1)[0]!
+    return `${base}#t=${Math.floor(startSeconds)}`
+  }
+  return safe
+}
+
+/** True when the archive.org URL looks like an audio-only file rather than a video container (#3064). */
+export function isArchiveAudioOnly(url: string | null | undefined): boolean {
+  const safe = safeArchiveMediaUrl(url)
+  if (!safe) return false
+  return /\.(mp3|m4a|ogg|oga|wav|opus|flac)(?:[?#]|$)/i.test(safe)
+}
+
 /** Seconds from a YouTube URL's `t=` / `start=` ("7747", "7747s", "2h9m7s"), or null when it has none. */
 export function startFromUrl(url: string | null | undefined): number | null {
   if (!url) return null

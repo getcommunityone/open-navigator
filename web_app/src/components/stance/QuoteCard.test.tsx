@@ -484,3 +484,63 @@ describe('QuoteCard stance reason (#2457)', () => {
     }
   })
 })
+
+describe('QuoteCard archive.org audio_url fallback (#3064)', () => {
+  const base = { place: 'Testville, GA', quote: 'a <mark>data center</mark> passage' }
+
+  it('renders a native video player with controls and #t= when YouTube is absent', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard {...base} layout="media-meta-quote" compact videoId={null} audioUrl="https://archive.org/download/op-test/clip.mp4" startSeconds={95.6} />,
+    )
+    expect(html).toContain('data-archive-media="video"')
+    expect(html).toContain('<video')
+    expect(html).toContain('src="https://archive.org/download/op-test/clip.mp4#t=95"')
+    expect(html).toContain('controls=""')
+    expect(html).not.toContain('data-no-video')
+    expect(html).not.toContain('<iframe')
+  })
+
+  it('renders a native audio element for audio-only archive.org files', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard {...base} videoId={null} audioUrl="https://archive.org/download/op-test/clip.mp3" startSeconds={30} />,
+    )
+    expect(html).toContain('data-archive-media="audio"')
+    expect(html).toContain('<audio')
+    expect(html).toContain('src="https://archive.org/download/op-test/clip.mp3#t=30"')
+  })
+
+  it('keeps YouTube when both videoId and audioUrl are present', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard {...base} videoId="7VghnjHd_1w" audioUrl="https://archive.org/download/op-test/clip.mp4" startSeconds={15} />,
+    )
+    expect(html).toContain('i.ytimg.com/vi/7VghnjHd_1w/hqdefault.jpg')
+    expect(html).not.toContain('data-archive-media')
+  })
+
+  it('shows a play button in click mode before loading the archive.org element', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard {...base} inlineVideo="click" videoId={null} audioUrl="https://archive.org/download/op-test/clip.mp4" startSeconds={120} />,
+    )
+    expect(html).toContain('qcard-media--archive-btn')
+    expect(html).toContain('Hear it at 2:00')
+    expect(html).not.toContain('<video')
+  })
+
+  it('rejects insecure or non-archive.org URLs and falls back to No video', () => {
+    for (const bad of ['http://archive.org/download/op-test/clip.mp4', 'https://evil.example/clip.mp4', 'javascript:alert(1)']) {
+      const html = renderToStaticMarkup(<QuoteCard {...base} layout="media-meta-quote" compact videoId={null} audioUrl={bad} />)
+      expect(html).toContain('data-no-video=""')
+      expect(html).not.toContain('data-archive-media')
+      expect(html).not.toContain('<video')
+      expect(html).not.toContain('<audio')
+    }
+  })
+
+  it('does not replace a still-only popup card with an archive.org player', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard {...base} videoId={null} thumbnailUrl="https://op.example/m1.jpg" audioUrl="https://archive.org/download/op-test/clip.mp4" />,
+    )
+    expect(html).toContain('data-still-media=""')
+    expect(html).not.toContain('data-archive-media')
+  })
+})

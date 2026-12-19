@@ -4,7 +4,7 @@ import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl } from '../../lib/yout
 import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import type { Stance } from '../../utils/boxSplit'
 import { speakerRole, type SpeakerRoleKind } from '../../utils/speakerRole'
-import { aiSummary, dateBesideTitle, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate, stanceReason } from './quoteCardUtils'
+import { aiSummary, archiveMediaSrc, dateBesideTitle, isArchiveAudioOnly, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate, stanceReason } from './quoteCardUtils'
 import './QuoteCard.css'
 
 /** A state bill on the story's subject matched to the meeting (#1136): from the record, never guessed. */
@@ -61,6 +61,8 @@ export interface QuoteCardProps {
   stanceNote?: string | null
   /** The recording's YouTube id: its real thumbnail is shown. None → no image block. */
   videoId?: string | null
+  /** Direct playable https://archive.org/ media URL fallback when there is no YouTube recording (#3064). */
+  audioUrl?: string | null
   /** Seconds into the recording where the passage starts. */
   startSeconds?: number | null
   /** The recording at that moment, opened by the image when there is no onPlay. */
@@ -182,6 +184,7 @@ export default function QuoteCard({
   meeting,
   stanceNote,
   videoId,
+  audioUrl,
   startSeconds,
   url,
   onPlay,
@@ -230,6 +233,10 @@ export default function QuoteCard({
   // #3494: a still that fails to load, or is YouTube's grey "video unavailable" placeholder, leaves no image box.
   const [stillGone, setStillGone] = useState<string | null>(null)
   const showImage = variant === 'card' && Boolean(imageSrc) && !(still && stillGone === imageSrc)
+  // #3064: direct archive.org fallback when there is no YouTube recording (and not in still-only popup mode).
+  const archiveSrc = variant === 'card' && !videoId && !still ? archiveMediaSrc(audioUrl, startSeconds) : null
+  const archiveAudioOnly = archiveSrc ? isArchiveAudioOnly(archiveSrc) : false
+  const showArchive = Boolean(archiveSrc)
   const label = playLabel(startSeconds)
   const summaryShown = compact ? null : aiSummary(summary)
   // #3161: the map card's link to our meeting page says where in the meeting it opens.
@@ -241,13 +248,15 @@ export default function QuoteCard({
   // Which recording the reader pressed play on (`click`): keyed by video and moment, so a card that moves to another
   // passage shows its still image again instead of carrying the play over.
   const [playing, setPlaying] = useState<string | null>(null)
-  const videoKey = videoId ? `${videoId}:${startSeconds ?? 0}` : null
+  const videoKey = videoId ? `${videoId}:${startSeconds ?? 0}` : archiveSrc ? `archive:${archiveSrc}` : null
   // #2975: the sound a recording starts with is fixed when it loads, so turning the sound on or off never reloads it.
   const startSound = useRef<{ key: string | null; sound: boolean }>({ key: null, sound })
   if (startSound.current.key !== videoKey) startSound.current = { key: videoKey, sound }
   const frame = useRef<HTMLIFrameElement | null>(null)
+  const archiveMediaRef = useRef<HTMLMediaElement | null>(null)
   useEffect(() => {
     frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: sound ? 'unMute' : 'mute', args: [] }), '*')
+    if (archiveMediaRef.current) archiveMediaRef.current.muted = !sound
   }, [sound])
   const embed =
     showImage && videoId && !still
@@ -299,6 +308,46 @@ export default function QuoteCard({
     </>
   ) : null
 
+  const archiveNode = archiveSrc ? (
+    inlineVideo === 'click' && playing !== videoKey ? (
+      <button type="button" className="qcard-media qcard-media--archive-btn" onClick={() => setPlaying(videoKey)} aria-label={`${label}: play the recording of the ${place} meeting here`}>
+        <span className="qcard-play" data-play-badge="">
+          <span className="qcard-play-btn">
+            <PlayGlyph />
+          </span>
+          <span className="qcard-play-label">{label}</span>
+        </span>
+      </button>
+    ) : archiveAudioOnly ? (
+      <div className="qcard-media qcard-media--audio" data-archive-media="audio">
+        <audio
+          ref={(el) => { archiveMediaRef.current = el }}
+          key={archiveSrc}
+          src={archiveSrc}
+          controls
+          preload="metadata"
+          autoPlay={inlineVideo === 'autoplay' || (inlineVideo === 'click' && playing === videoKey)}
+          muted={inlineVideo === 'autoplay' ? !startSound.current.sound : false}
+          aria-label={`Recording of the ${place} meeting${startSeconds && startSeconds > 0 ? `, from ${clockTime(startSeconds)}` : ''}`}
+        />
+      </div>
+    ) : (
+      <div className="qcard-media qcard-media--embed" data-archive-media="video">
+        <video
+          ref={(el) => { archiveMediaRef.current = el }}
+          key={archiveSrc}
+          src={archiveSrc}
+          controls
+          playsInline
+          preload="metadata"
+          autoPlay={inlineVideo === 'autoplay' || (inlineVideo === 'click' && playing === videoKey)}
+          muted={inlineVideo === 'autoplay' ? !startSound.current.sound : false}
+          aria-label={`Recording of the ${place} meeting${startSeconds && startSeconds > 0 ? `, from ${clockTime(startSeconds)}` : ''}`}
+        />
+      </div>
+    )
+  ) : null
+
   const mediaNode = showImage ? (
           still ? (
             playHref ? (
@@ -339,7 +388,7 @@ export default function QuoteCard({
           ) : (
             <div className="qcard-media">{media}</div>
           ))
-  ) : null
+  ) : archiveNode
 
   if (layout === 'media-meta-quote' && variant === 'card') {
     // #3179 (AGENTS.md "No colour without data"): with no recording there is no empty video box (#3089 kept one); the
@@ -399,7 +448,7 @@ export default function QuoteCard({
 
   return (
     <figure className={`qcard qcard--${variant}${compact ? ' qcard--compact' : ''}${speakerFirst ? ' qcard--lead' : ''}${className ? ` ${className}` : ''}`} style={style}>
-      <div className={`qcard-in${showImage ? ' has-media' : ''}`}>
+      <div className={`qcard-in${showImage || showArchive ? ' has-media' : ''}`}>
         {mediaNode}
         <div className="qcard-text">
           {/* Person-first on the map hover card (#1277, the owner's mockup): the quote leads, then who said it, then the

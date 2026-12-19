@@ -653,6 +653,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           meeting={passage.meeting_title}
           stanceNote={dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action)}
           videoId={resolveVideoId(passage.video_id, passage.jump_url, passage.video_url)}
+          audioUrl={passage.audio_url ?? null}
           startSeconds={passage.start_seconds ?? startFromUrl(passage.jump_url)}
           url={passage.jump_url ?? passage.video_url}
           speakerName={passage.speaker_display_name ?? null}

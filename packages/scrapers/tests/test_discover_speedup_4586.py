@@ -652,3 +652,57 @@ def test_a_failed_row_is_rolled_back_so_the_next_row_loads(monkeypatch) -> None:
     ]
     assert catalog.load_specs_in_process(specs, args) == (["b_1"], 1)
     assert events == ["rollback", "loaded b_1", "close"]
+
+
+# -- #4686: one YouTube search per place, entity-ranked best_first ---------------------------------------------------
+def test_one_youtube_search_per_place_domain_when_website_exists(monkeypatch) -> None:
+    d, _ = _bare_discovery(monkeypatch, existing={})
+    ran: list[str] = []
+
+    async def name_search(*_a: Any, **_k: Any) -> list[dict[str, Any]]:
+        ran.append("name")
+        return []
+
+    async def domain_search(*_a: Any, **_k: Any) -> list[dict[str, Any]]:
+        ran.append("domain")
+        return []
+
+    monkeypatch.setattr(d, "_search_youtube_api", name_search, raising=False)
+    monkeypatch.setattr(d, "_search_youtube_by_domain", domain_search, raising=False)
+    site = SiteRead(channels=[], status="", embedded_video_ids=[])
+
+    asyncio.run(d.discover_channels(city_name="Rye", state_code="AR", homepage_url="https://rye.example.gov", site=site))
+    assert ran == ["domain"], "a place with a usable website gets only the domain search"
+
+    ran.clear()
+    asyncio.run(d.discover_channels(city_name="Rye", state_code="AR", homepage_url=None, site=site))
+    assert ran == ["name"], "a place without a website gets only the name search"
+
+    ran.clear()
+    asyncio.run(d.discover_channels(city_name="Rye", state_code="AR", homepage_url="not-a-url", site=site))
+    assert ran == ["name"], "a place without a usable host falls back to the name search"
+
+
+def test_best_first_orders_entities_then_population_4686() -> None:
+    rows = [
+        {**place("SpecDist", population=999_999), "entity": "special_districts"},
+        {**place("Town", population=500_000), "entity": "townships"},
+        {**place("District", population=400_000), "entity": "school_districts"},
+        {**place("SmallCity", population=10_000), "entity": "cities"},
+        {**place("BigCity", population=200_000), "entity": "cities"},
+        {**place("County", population=5_000), "entity": "counties"},
+        {
+            **place("RecheckCounty", population=900_000),
+            "entity": "counties",
+            "channel_checked_at": datetime(2026, 9, 1, tzinfo=UTC),
+        },
+    ]
+    assert [r["county_name"] for r in mod.best_first(rows)] == [
+        "County",
+        "BigCity",
+        "SmallCity",
+        "District",
+        "Town",
+        "SpecDist",
+        "RecheckCounty",
+    ]

@@ -62,9 +62,11 @@ from scrapers.youtube.discover_speed import (
     DEFAULT_SITE_POOL,
     DiscoverTimer,
     FoundBatch,
+    SitePoolSizer,
     SiteReadPool,
     is_malformed_website_url,
     is_youtube_url,
+    parse_site_pool,
 )
 from scrapers.youtube.vpn_guard import (
     VpnRequiredError,
@@ -359,18 +361,39 @@ def fetch_missing_jurisdictions(
     ]
 
 
-def best_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A state's places across entity types, best first (#4586).
+_BEST_FIRST_ENTITY_RANK: dict[str, int] = {
+    "county": 0,
+    "counties": 0,
+    "city": 1,
+    "cities": 1,
+    "municipality": 1,
+    "municipalities": 1,
+    "school_district": 2,
+    "school_districts": 2,
+    "town": 3,
+    "towns": 3,
+    "township": 3,
+    "townships": 3,
+    "special_district": 4,
+    "special_districts": 4,
+}
 
-    Never-checked places before rechecks, then population descending; a place with no population (townships without
-    an estimate, special districts) keeps its queue order after those with one. Stable, so each type's own SQL order
-    holds among ties.
+
+def best_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A state's places across entity types, best first (#4586, #4686).
+
+    Never-checked places before rechecks; then counties, cities, school districts, towns/townships, and special
+    districts; then population descending (places with no population keep queue order after those with one). Stable,
+    so each type's own SQL order holds among ties.
     """
 
-    def key(row: dict[str, Any]) -> tuple[bool, bool, int]:
+    def key(row: dict[str, Any]) -> tuple[bool, int, bool, int]:
         population = row.get("population")
+        raw_entity = str(row.get("entity") or row.get("jurisdiction_type") or "").strip().lower()
+        rank = _BEST_FIRST_ENTITY_RANK.get(raw_entity, 5)
         return (
             row.get("channel_checked_at") not in (None, ""),
+            rank,
             population is None,
             -int(population or 0),
         )
@@ -763,7 +786,7 @@ async def discover_channels(
     on_found: Callable[[dict[str, Any], dict[str, Any]], bool] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     issues: DiscoverIssueStats | None = None,
-    site_pool_size: int = DEFAULT_SITE_POOL,
+    site_pool_size: int | None = DEFAULT_SITE_POOL,
     found_batch: FoundBatch | None = None,
     timer: DiscoverTimer | None = None,
 ) -> list[dict[str, Any]]:
@@ -875,9 +898,14 @@ async def discover_channels(
             issues.note_missing_api_key()
 
         read_site = getattr(discovery, "read_site", None)
+        # ``site_pool_size=None`` sizes the pool from free resources and re-checks it every 50 places (#4684).
+        sizer = SitePoolSizer(None if site_pool_size is None else int(site_pool_size))
+        timer.pool_note = sizer.note
         pool: SiteReadPool[Any] | None = (
-            SiteReadPool(read_site, size=site_pool_size) if callable(read_site) and int(site_pool_size) > 0 else None
+            SiteReadPool(read_site, size=sizer.size) if callable(read_site) and sizer.size > 0 else None
         )
+        if pool is not None:
+            logger.info("Website reads at once: {}", sizer.note)
         upcoming = [r for r in rows if wants_site_read(r)] if pool is not None else []
         upcoming_at = 0
         taken: set[str] = set()
@@ -1049,6 +1077,8 @@ async def discover_channels(
                     note_reject(row.get("jurisdiction_id"), "channel_gate:refused", len(rejected_scraped))
                     if idx % 10 == 0 or idx == total:
                         logger.info("Progress: {}/{}", idx, total)
+                    if sizer.place_done(pool) is not None:
+                        timer.pool_note = sizer.note
                     timer.place_done()
                     await flush_found_if_due()
                     continue
@@ -1197,6 +1227,8 @@ async def discover_channels(
                         report_checked(row)
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
+                if sizer.place_done(pool) is not None:
+                    timer.pool_note = sizer.note
                 timer.place_done()
                 await flush_found_if_due()
 
@@ -1328,7 +1360,7 @@ def discover_one_state(
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
     issues: DiscoverIssueStats | None = None,
-    site_pool_size: int = DEFAULT_SITE_POOL,
+    site_pool_size: int | None = DEFAULT_SITE_POOL,
     load_batch_size: int = DEFAULT_LOAD_BATCH_ROWS,
     load_batch_seconds: float = DEFAULT_LOAD_BATCH_SECONDS,
     timer: DiscoverTimer | None = None,
@@ -1576,11 +1608,12 @@ def main() -> int:
     )
     p.add_argument(
         "--site-pool",
-        type=int,
-        default=DEFAULT_SITE_POOL,
+        type=parse_site_pool,
+        default=None,
         help=(
-            "Websites read at once, never more than one request at a time per host "
-            f"(default: {DEFAULT_SITE_POOL}; 0 = one place at a time, as before #4586)"
+            "Websites read at once, never more than one request at a time per host: auto (default) sizes it from "
+            "the machine's free cores and memory and re-checks every 50 places (#4684); a number fixes it "
+            "(0 = one place at a time, as before #4586)"
         ),
     )
     p.add_argument(
@@ -1662,7 +1695,7 @@ def main() -> int:
                 launch=launch,
                 launch_min_population=int(args.launch_min_population),
                 issues=issues,
-                site_pool_size=int(args.site_pool),
+                site_pool_size=args.site_pool,
                 load_batch_size=int(args.load_batch_size),
                 load_batch_seconds=float(args.load_batch_seconds),
                 timer=timer,

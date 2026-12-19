@@ -14,7 +14,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard, { type RelatedBillView } from '../stance/QuoteCard'
-import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, safeArchiveMediaUrl, startFromUrl } from '../stance/quoteCardUtils'
 import {
   BOX_COLORS,
   DISAGREEMENT_LABEL,
@@ -138,6 +138,8 @@ export interface StateQuote {
   url: string | null
   /** The recording's YouTube id, when known (else derived from `url`). */
   videoId?: string | null
+  /** Direct playable https://archive.org/ media URL fallback when there is no YouTube recording (#3064). */
+  audioUrl?: string | null
   /** A still of a recording that isn't on YouTube (#3500); null: no image box. */
   thumbnailUrl?: string | null
   /** Seconds into the recording where the passage starts. */
@@ -888,6 +890,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           meeting={quote.meeting}
           stanceNote={quote.stanceNote ?? null}
           videoId={resolveVideoId(quote.videoId, quote.url)}
+          audioUrl={quote.audioUrl ?? null}
           startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
           url={quote.url}
           sound={sound}
@@ -907,7 +910,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const pillFeat = cardSlot && !touch && card && restedCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === restedCode) : undefined
   const restedList = restedCode ? preferSpoken(quotes?.get(restedCode) ?? []) : []
   const restedIdx = restedCode ? (picked?.code === restedCode ? picked.i : lastShown.current.get(restedCode) ?? 0) : 0
-  const restedHasVideo = Boolean(restedList[restedIdx] && resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url))
+  const restedHasVideo = Boolean(restedList[restedIdx] && (resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url) || safeArchiveMediaUrl(restedList[restedIdx]!.audioUrl)))
   // #3295: the side of the quote the card shows: a speaker's own side; the meeting's public stance only for a passage with
   // no speaker side at all (a speaker who asked a question gets no chip, never the meeting's stance).
   const restedQuote = restedList[Math.min(restedIdx, Math.max(0, restedList.length - 1))]
