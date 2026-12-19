@@ -1,0 +1,41 @@
+version: 2
+
+# #4660: transcript place names that do not equal jurisdictions.name for a
+# consolidated city-county or a municipality suffix. Each jurisdiction_id was
+# checked against public.jurisdictions on 2026-12-18.
+
+seeds:
+  - name: consolidated_government_alias
+    description: >
+      Hand-checked names that recorded meetings use for a government whose
+      jurisdictions row has a different official name (Indianapolis, Anchorage,
+      Butte-Silver Bow, and the other consolidated or suffix names in #2198).
+      One row per state and transcript name.
+    config:
+      column_types:
+        state_code: text
+        name: text
+        jurisdiction_id: text
+    columns:
+      - name: state_code
+        description: "Two-letter state code. With name, the primary key."
+        data_tests:
+          - not_null
+      - name: name
+        description: "Place name as the transcript or catalog gives it."
+        data_tests:
+          - not_null
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - state_code
+              - name
