@@ -113,6 +113,34 @@ changed is skipped, and its event items are not fetched again.
 - `platform_meeting` (gold): one row per meeting, FK `jurisdiction_id` to `jurisdictions`.
 - `stg_platform_meeting__whisper_queue`: videos without captions (`queued_whisper`).
 
+### Topic, question, and cause links for platform documents (#545, #4636)
+
+Platform meetings such as Legistar serve agenda and minutes text instead of video transcripts, so the
+transcript- and meeting-grained link models do not see them. Rather than changing the grain of those
+downstream models (which power `video_id`-keyed browse counts and `event_meeting_id`-keyed AI views),
+agenda and minutes text in `event_meeting_document` (`document_type in ('agenda', 'minutes')`,
+`word_count > 0`, `state_code is not null`) is matched by three sibling document link marts — with **no**
+YouTube junk-channel gate (`event_youtube_with_jurisdiction` continues to apply only to YouTube
+transcripts):
+
+| Model | Scope | Key / FK | Notes |
+|---|---|---|---|
+| `topic_document_link` (#4636, #4655) | Curated topics only (`int_topic_phrase`, `curated_topic_link_rule.min_phrase_hits`) | PK `md5(topic_id \|\| '\|' \|\| event_meeting_document_id)`; FKs to `civicsearch_topic`, `event_meeting_document`, nullable `jurisdictions` | Verbatim `<mark>` `evidence_passage` + `screen_first_person_status` (#1135); GIN head + `int_meeting_document_tail_chunk`. Served via `publish_public_serving` and `GET /api/topics/{topic}/meetings-by-place?include_documents=true`. |
+| `question_document_link` (#545) | Curated policy questions (`curated_policy_questions` aliases, 1 phrase hit) | PK `md5(question_id \|\| '\|' \|\| event_meeting_document_id)`; FKs to `policy_question`, `event_meeting_document`, nullable `jurisdictions` | Verbatim `<mark>` `evidence_passage`; first-person status screen on the immigration question (#1135); GIN head + `int_meeting_document_tail_chunk`. Built in the warehouse; serving/API wiring is a separate follow-up. |
+| `cause_document_link` (#545) | EveryOrg causes (`int_cause_phrase`, >= 2 distinct keywords) | PK `md5(cause_id \|\| '\|' \|\| event_meeting_document_id)`; FK to `event_meeting_document` and nullable `jurisdictions`; dbt `relationships` test to `stg_everyorg__cause` (view) | Link counts and metadata only (no verbatim quote); GIN head + `int_meeting_document_tail_chunk`. Built in the warehouse; serving/API wiring is a separate follow-up. |
+
+**Why existing models keep their grains:**
+
+- `int_transcript_keyword_topic` (and `topic_document_link` stays curated-only): `int_transcript_keyword_topic`
+  is `video_id`-grained and feeds `int_browse_entity_transcripts`, `topic_meeting`, and
+  `topic_place_meeting`. Non-curated CivicSearch keyword vocabulary is generic and noisier than curated
+  phrases, so `topic_document_link` stays scoped to curated topics.
+- `int_question_transcript_link__match` / `question_transcript_link`: strictly `(question_id, video_id)`
+  for transcribed recordings (with caption jump times) and gated by `event_youtube_with_jurisdiction`.
+- `int_transcript_keyword_cause`: strictly `(video_id, cause_id)` for `int_browse_entity_transcripts`.
+- `int_meeting_cause` / `meeting_cause_link`: strictly `(event_meeting_id, cause_id)` for AI-analyzed
+  meetings (almost no Legistar documents join to `event_meeting`).
+
 ## Decisions
 
 **A government's own meeting archive is read (2026-11-28).** The owner directed that
