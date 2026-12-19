@@ -281,12 +281,31 @@ div.qcard-media {
 .qcard-media--embed::after {
   content: none;
 }
-.qcard-media--embed iframe {
+.qcard-media--embed iframe,
+.qcard-media--embed video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
+}
+.qcard-media--embed video {
+  object-fit: contain;
+  background: #000;
+}
+.qcard-media--audio {
+  aspect-ratio: auto;
+  padding: 12px;
+  background: #fafaf9;
+  border-bottom: 1px solid #e7e5e4;
+  cursor: default;
+}
+.qcard-media--audio::after {
+  content: none;
+}
+.qcard-media--audio audio {
+  display: block;
+  width: 100%;
 }
 /* The story maps' hover card (#1277): tighter, the quote clamped, so it fits in the map's bottom-left corner. */
 .qcard--compact .qcard-text {

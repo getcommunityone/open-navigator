@@ -26,6 +26,8 @@ export function topicStateQuotes(newest: TopicStates['newest'] | null | undefine
       // An Open Publica transcript has no YouTube id of its own; its recording's id plays at the quote while `url` stays
       // the openpublica.com citation (#2725).
       videoId: m.youtube_id ?? m.video_id ?? null,
+      // Direct archive.org media fallback when there is no YouTube recording (#3064).
+      audioUrl: m.audio_url ?? null,
       // A still for a recording not on YouTube (#3500); only the API's real value, never a stand-in.
       thumbnailUrl: m.thumbnail_url ?? null,
       // Where the topic first comes up in the recording (#2547), from timed captions; null without timings.

@@ -104,6 +104,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         // #3077: no "where the public stood" line: that was Jev's reading of the meeting (#3044).
         url: m.video_url ?? null,
         videoId: m.youtube_id ?? m.video_id ?? null,
+        audioUrl: m.audio_url ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
         startSeconds: m.start_seconds ?? null,
         // Named only where the speaker introduced themselves on the record (#1231); keep role when known without a name (#3064).
