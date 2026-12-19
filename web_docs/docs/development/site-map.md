@@ -429,7 +429,7 @@ On every page, and the front door.
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works
-  - ✅ Chat, About, Corrections, Our impact *(added)*
+  - ✅ Chat, About, Corrections, Partners, Our impact *(added)*
   - ✅ Privacy, terms and data provider terms *(added)*
   - ✅ Social links *(added)*
 
@@ -533,6 +533,7 @@ Explain, earn trust and invite people in.
 - ✅ **Editorial standards** `/how-it-works/editorial-standards`
 - ✅ **Data coverage and limitations** `/how-it-works/coverage`
 - ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
+- ✅ **Partners** `/partners`: footer only, sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768)
 - ✅ **Frequently asked questions** `/how-it-works/questions`
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*

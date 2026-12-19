@@ -48,6 +48,7 @@ describe('needsAuth', () => {
         '/feed',
         '/follows',
         '/me',
+        '/partners',
         '/people/claim',
         '/people/comments',
         '/social',
@@ -75,6 +76,7 @@ describe('needsAuth', () => {
     '/api/donations/config',
     '/api/contact/submit',
     '/api/me/email-prefs',
+    '/api/partners/api-key',
     'https://navigator.example/api/auth/me',
   ])('sends the token to %s', (path) => {
     expect(needsAuth(path)).toBe(true)
