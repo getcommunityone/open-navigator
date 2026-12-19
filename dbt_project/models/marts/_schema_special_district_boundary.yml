@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: special_district_boundary
+    description: >
+      Special-district service-area boundary polygons matched conservatively (1:1 only) to Census
+      special_districts (#2928). One row per jurisdiction_id. Stays local (not tagged serving) until
+      WA/TX loaders and zip_jurisdiction_overlap (#2927) integration are verified.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('special_districts')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        data_type: varchar
+        description: "Primary key and FK to special_districts."
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: source
+        data_type: text
+        description: "Bronze boundary source identifier (e.g. 'co_dola')."
+        constraints: [{type: not_null}]
+      - name: source_feature_id
+        data_type: text
+        description: "Stable polygon identifier within source."
+        constraints: [{type: not_null}]
+      - name: state_code
+        data_type: varchar
+        description: "2-letter state code."
+        constraints: [{type: not_null}]
+      - name: district_name
+        data_type: text
+        description: "District name from the source boundary polygon."
+        constraints: [{type: not_null}]
+      - name: source_url
+        data_type: text
+        description: "HTTPS URL of the public government boundary download."
+        constraints: [{type: not_null}]
+      - name: match_method
+        data_type: text
+        description: "How the polygon was matched to special_districts."
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - exact_name_and_county
+                  - exact_name_state_unique
+                  - name_disambiguated_by_county
+      - name: geom
+        data_type: geometry(MultiPolygon, 4269)
+        description: "MultiPolygon service-area geometry (SRID 4269)."
+        constraints: [{type: not_null}]
+
+unit_tests:
+  - name: special_district_boundary_matches_conservatively
+    model: special_district_boundary
+    given:
+      - input: ref('special_districts')
+        rows:
+          - {jurisdiction_id: 'sd_unique_ok', state_code: 'CO', census_name: 'ADAMS COUNTY FIRE PROTECTION DISTRICT', county_jurisdiction_id: 'co_adams'}
+          - {jurisdiction_id: 'sd_mail_diff', state_code: 'CO', census_name: '(CITY OF) POUDRE FIRE AUTHORITY', county_jurisdiction_id: 'co_pueblo'}
+          - {jurisdiction_id: 'sd_dup_a', state_code: 'CO', census_name: 'HIGHLANDS METROPOLITAN DISTRICT NO. 1', county_jurisdiction_id: 'co_adams'}
+          - {jurisdiction_id: 'sd_dup_b', state_code: 'CO', census_name: 'HIGHLANDS METROPOLITAN DISTRICT NO. 1', county_jurisdiction_id: 'co_larimer'}
+          - {jurisdiction_id: 'sd_tie_1', state_code: 'CO', census_name: 'AMBIGUOUS METRO DISTRICT', county_jurisdiction_id: 'co_adams'}
+          - {jurisdiction_id: 'sd_tie_2', state_code: 'CO', census_name: 'AMBIGUOUS METRO DISTRICT', county_jurisdiction_id: 'co_adams'}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'co_adams', jurisdiction_category: 'county', geoid: '08001'}
+          - {jurisdiction_id: 'co_larimer', jurisdiction_category: 'county', geoid: '08069'}
+          - {jurisdiction_id: 'co_pueblo', jurisdiction_category: 'county', geoid: '08101'}
+      - input: ref('stg_census_boundary')
+        rows:
+          - {layer: 'county', geoid: '08001', geom: "SRID=4326;MULTIPOLYGON(((0 0, 2 0, 2 2, 0 2, 0 0)))"}
+          - {layer: 'county', geoid: '08069', geom: "SRID=4326;MULTIPOLYGON(((10 10, 12 10, 12 12, 10 12, 10 10)))"}
+          - {layer: 'county', geoid: '08101', geom: "SRID=4326;MULTIPOLYGON(((20 20, 22 20, 22 22, 20 22, 20 20)))"}
+      - input: source('bronze', 'bronze_special_district_boundary')
+        rows:
+          - {source: 'co_dola', source_feature_id: 'f1', state_code: 'CO', district_name: 'Adams County Fire District', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', geom: "SRID=4269;MULTIPOLYGON(((0.5 0.5, 1 0.5, 1 1, 0.5 1, 0.5 0.5)))"}
+          - {source: 'co_dola', source_feature_id: 'f2', state_code: 'CO', district_name: 'Poudre Fire Authority', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', geom: "SRID=4269;MULTIPOLYGON(((10.5 10.5, 11 10.5, 11 11, 10.5 11, 10.5 10.5)))"}
+          - {source: 'co_dola', source_feature_id: 'f3', state_code: 'CO', district_name: 'Highlands Metro District #1', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', geom: "SRID=4269;MULTIPOLYGON(((0.5 0.5, 1 0.5, 1 1, 0.5 1, 0.5 0.5)))"}
+          - {source: 'co_dola', source_feature_id: 'f4', state_code: 'CO', district_name: 'Highlands Metro District No. 1', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', geom: "SRID=4269;MULTIPOLYGON(((10.5 10.5, 11 10.5, 11 11, 10.5 11, 10.5 10.5)))"}
+          - {source: 'co_dola', source_feature_id: 'f5', state_code: 'CO', district_name: 'Ambiguous Metro District', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', geom: "SRID=4269;MULTIPOLYGON(((0.5 0.5, 1 0.5, 1 1, 0.5 1, 0.5 0.5)))"}
+          - {source: 'co_dola', source_feature_id: 'f6', state_code: 'CO', district_name: 'Ambiguous Metro District', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', geom: "SRID=4269;MULTIPOLYGON(((0.5 0.5, 1 0.5, 1 1, 0.5 1, 0.5 0.5)))"}
+    expect:
+      rows:
+        - {jurisdiction_id: 'sd_unique_ok', source: 'co_dola', source_feature_id: 'f1', state_code: 'CO', district_name: 'Adams County Fire District', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', match_method: 'exact_name_and_county'}
+        - {jurisdiction_id: 'sd_mail_diff', source: 'co_dola', source_feature_id: 'f2', state_code: 'CO', district_name: 'Poudre Fire Authority', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', match_method: 'exact_name_state_unique'}
+        - {jurisdiction_id: 'sd_dup_a', source: 'co_dola', source_feature_id: 'f3', state_code: 'CO', district_name: 'Highlands Metro District #1', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', match_method: 'name_disambiguated_by_county'}
+        - {jurisdiction_id: 'sd_dup_b', source: 'co_dola', source_feature_id: 'f4', state_code: 'CO', district_name: 'Highlands Metro District No. 1', source_url: 'https://storage.googleapis.com/co-publicdata/dlall.zip', match_method: 'name_disambiguated_by_county'}

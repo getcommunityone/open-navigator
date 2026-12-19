@@ -2206,6 +2206,27 @@ sources:
             description: "Boundary geometry."
           - name: loaded_at
             description: "When the row was last written."
+      - name: bronze_special_district_boundary
+        description: >
+          Public government special-district service-area boundary polygons (#2928), one row per
+          (source, source_feature_id), as PostGIS MultiPolygon (SRID 4269). Loaded by
+          `python -m ingestion.special_districts.boundaries --state <XX> --apply`. Drops all DBF
+          mailing-address and contact fields. Currently loaded for CO (`co_dola`).
+        columns:
+          - name: source
+            description: "Source dataset identifier (e.g. 'co_dola'); PK with source_feature_id."
+          - name: source_feature_id
+            description: "Stable identifier within source; PK with source."
+          - name: state_code
+            description: "2-letter state code."
+          - name: district_name
+            description: "District name from the source shapefile."
+          - name: source_url
+            description: "HTTPS URL of the public government download."
+          - name: fetched_at
+            description: "When the row was last upserted."
+          - name: geom
+            description: "MultiPolygon boundary geometry (SRID 4269)."
       - name: bronze_deflock_alpr_camera
         config:
           # Freshness (context-engineering.md, principle 5): `dbt source freshness`

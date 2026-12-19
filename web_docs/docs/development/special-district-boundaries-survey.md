@@ -45,7 +45,13 @@ to cover at least the first three states. Based on this survey:
 - **CO (`co_dola`):** `python -m ingestion.special_districts.boundaries --state CO [--apply]` downloads
   `https://storage.googleapis.com/co-publicdata/dlall.zip` (verified HTTP 200, ~16.1 MB, WGS84 shapefile, updated
   2026-12-07), keeps active polygons (`lgstatusid = 1`), drops all mailing-address fields, transforms geometries to
-  EPSG `4269` `MultiPolygon`, and upserts into `bronze.bronze_special_district_boundary`.
+  EPSG `4269` `MultiPolygon`, and upserts into `bronze.bronze_special_district_boundary` (**3,772** active polygons
+  loaded in local `dev`, all valid SRID `4269`).
+- **dbt mart (`gold.special_district_boundary`):** local (not yet tagged `serving`) contracted table, one row per
+  `jurisdiction_id` (FK to `special_districts`), matching conservatively 1:1 via `exact_name_and_county` (**2,516** CO),
+  `exact_name_state_unique` (**13** CO, where the Census mailing address is in another county, e.g. a management firm
+  or border district), and `name_disambiguated_by_county` (**20** CO) — **2,549 / 3,157 (80.7%)** Colorado Census
+  special districts matched with zero ambiguous ties guessed.
 
 ## Next steps (tracked on #2928)
 
