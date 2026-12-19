@@ -57,9 +57,18 @@ meetings" and the town Meetings tab) used to stop at the 180-day window, so a pl
 unchanged.
 
 - **Transcribed meetings from 2025 on**: dbt model `place_transcribed_meeting` (gold, published to `public`). One row
-  per `video_id`, built with the same gates as `recent_transcribed_meeting` (a transcript in `event_documents`, the
-  junk-channel gate, `meeting_title_regex`, not in `event_meeting`) for meetings dated 2025-01-01 to today whose place
-  resolves in `jurisdictions`. No transcript text and no evidence passage. Primary key `video_id`; `jurisdiction_id`
+  per `video_id`, read from `int_recorded_meeting`, the recorded-meeting catalog that `recorded_meeting_year` counts
+  (every transcript source: YouTube captions, LocalView, Granicus and Open Publica, with the junk-channel gate), with
+  `meeting_title_regex` and not in `event_meeting`, for meetings dated 2025-01-01 to today whose place resolves in
+  `jurisdictions`. An Open Publica meeting the Open Publica leg already lists is left out, so none shows twice. A
+  meeting placed only by its transcript's source (LocalView, Granicus) is listed only when its title names its own
+  place, and a title naming "[place] County" or "[place] Township" only on a county or a town: LocalView files a
+  regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College meetings) and
+  Hammond, Indiana meetings under Hammond, Illinois, which is left out until
+  [#4660](https://github.com/getcommunityone/open-navigator/issues/4660) corrects it. The YouTube catalog path stays as
+  a fallback, so no meeting the list showed before drops off. Until
+  [#4658](https://github.com/getcommunityone/open-navigator/issues/4658) it read only the YouTube catalog, which left
+  17,478 placed 2025-on meetings in 716 places (mostly LocalView videos) off their place's list. No transcript text and no evidence passage. Primary key `video_id`; `jurisdiction_id`
   (not null) is a foreign key to `jurisdictions`. The API never repeats a video the recent or the analyzed leg lists.
   The card is the same "Not yet analyzed" card, with its date and recording.
 - **Meetings read from meeting platforms**: dbt model `place_platform_meeting` (gold, published to `public`) over
