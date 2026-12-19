@@ -204,7 +204,7 @@ export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdic
           <li key={t.title}>
             <h2 className="text-xl font-bold text-gray-900">
               <Link to={t.to} className="hover:underline">
-                {t.title} →
+                {t.title} <span aria-hidden="true">→</span>
               </Link>
             </h2>
             <p className="mt-1 text-gray-700">{t.line}</p>

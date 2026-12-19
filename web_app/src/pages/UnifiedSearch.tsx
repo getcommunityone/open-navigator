@@ -3469,6 +3469,8 @@ function UnifiedSearchInner() {
                             <button
                               key={pageNum}
                               onClick={() => handlePageChange(pageNum)}
+                              aria-label={`Page ${pageNum}`}
+                              aria-current={pageNum === searchResults.pagination.page ? 'page' : undefined}
                               className={`px-3 py-1 rounded ${
                                 pageNum === searchResults.pagination.page
                                   ? 'bg-primary-600 text-white font-semibold'
