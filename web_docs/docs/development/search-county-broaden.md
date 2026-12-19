@@ -27,8 +27,11 @@ case-insensitively within the state.
 A county row with no name keeps its FIPS (`county_name` null); the toggle then can't name the county, so Search
 offers nothing rather than an unnamed scope (web_app/CLAUDE.md: the scope label names the filter).
 
-## Still to build
+## The Search page
 
-The Search page: call the lookup for a city scope, show "Include all of &lt;County&gt;" when `matched` is `one` and the county
-has a name, send `county_fips`, and name the county in the scope label while it is on (frontend tests for a city with a
-county and one without).
+`web_app/src/components/CountyBroaden.tsx` calls the lookup for a state and city scope. When `matched` is `one` and the
+county has a name, the Filters panel shows an "Include all of &lt;County&gt;" checkbox. Ticking it puts
+`county_fips=<fips>` in the address (the address is the only place a filter lives) and the page sends it to `/api/search`.
+The filter chip then reads "&lt;City&gt; and all of &lt;County&gt;", and its remove button takes the county off and keeps the
+city. A `county_fips` in the address that is not this city's county is ignored. Tests: `CountyBroaden.test.tsx` (a city
+with a county, and each case without one).
