@@ -1644,11 +1644,15 @@ class TopicPlaceCount(BaseModel):
     # no_reading, and the counts above are still the real read counts.
     publishable: Optional[bool] = None
     publish_reason: Optional[str] = None
-    # #2961: what the public said at the microphone, from topic_place_comment (adult public commenters whose own words
-    # name the topic). Each comment is in one bucket: for (+), against (-), asked a question (?) or no side; the four
-    # add up to ``comments``. 0 where nobody commented on the topic, or the mart isn't served yet.
+    # #2961 / #2982: what the public said at the microphone, from topic_place_comment (adult public commenters whose
+    # own words name the topic, from YouTube and Open Publica with meetings in both counted once as YouTube). Each
+    # comment is in one bucket: for (+), against (-), asked a question (?) or no side; the four add up to ``comments``
+    # (and youtube_comments + openpublica_comments = comments). 0 where nobody commented on the topic, or the mart
+    # isn't served yet.
     meetings_with_public_comment: int = 0
     comments: int = 0
+    youtube_comments: int = 0
+    openpublica_comments: int = 0
     comments_for: int = 0
     comments_against: int = 0
     comments_question: int = 0
@@ -1985,10 +1989,24 @@ def county_geoid_of(jurisdiction_type: Optional[str], geoid: Optional[str], coun
 
 
 _COMMENT_FIELDS = (
-    "meetings_with_public_comment", "comments", "comments_for", "comments_against", "comments_question", "comments_neutral"
+    "meetings_with_public_comment",
+    "comments",
+    "youtube_comments",
+    "openpublica_comments",
+    "comments_for",
+    "comments_against",
+    "comments_question",
+    "comments_neutral",
 )
 
 _TOPIC_PLACE_COMMENTS_SQL = """
+    SELECT jurisdiction_id, meetings_with_public_comment, comments, youtube_comments, openpublica_comments,
+           comments_for, comments_against, comments_question, comments_neutral
+    FROM topic_place_comment
+    WHERE topic_id = $1 AND state_code = $2
+"""
+
+_TOPIC_PLACE_COMMENTS_LEGACY_SQL = """
     SELECT jurisdiction_id, meetings_with_public_comment, comments, comments_for, comments_against, comments_question,
            comments_neutral
     FROM topic_place_comment
@@ -1997,13 +2015,21 @@ _TOPIC_PLACE_COMMENTS_SQL = """
 
 
 async def fetch_topic_place_comments(conn: Any, topic_id: int, state_code: str) -> dict[str, Any]:
-    """jurisdiction_id -> public comment counts for one topic in one state (#2961). Empty when topic_place_comment
-    can't be read: the places then carry zero comments and the map keeps its meetings shading."""
+    """jurisdiction_id -> public comment counts for one topic in one state (#2961, #2982). Falls back to the legacy
+    YouTube-only column list if ``youtube_comments`` / ``openpublica_comments`` are not deployed yet, and returns empty
+    when ``topic_place_comment`` can't be read."""
     try:
-        return {str(r["jurisdiction_id"]): r for r in await conn.fetch(_TOPIC_PLACE_COMMENTS_SQL, topic_id, state_code)}
+        rows = await conn.fetch(_TOPIC_PLACE_COMMENTS_SQL, topic_id, state_code)
+    except asyncpg.exceptions.UndefinedColumnError:
+        try:
+            rows = await conn.fetch(_TOPIC_PLACE_COMMENTS_LEGACY_SQL, topic_id, state_code)
+        except asyncpg.exceptions.PostgresError as e:
+            logger.warning("topic places: topic_place_comment unavailable ({})", e)
+            return {}
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic places: topic_place_comment unavailable ({})", e)
         return {}
+    return {str(r["jurisdiction_id"]): r for r in rows}
 
 
 def _recorded_of(row: Any) -> Optional[int]:
@@ -2016,7 +2042,16 @@ def _recorded_of(row: Any) -> Optional[int]:
 
 
 def _comment_counts(row: Any) -> dict[str, int]:
-    return {f: int(row[f] or 0) for f in _COMMENT_FIELDS} if row is not None else {}
+    if row is None:
+        return {}
+    out: dict[str, int] = {}
+    for f in _COMMENT_FIELDS:
+        try:
+            val = row[f]
+        except (KeyError, IndexError):
+            val = 0
+        out[f] = int(val or 0)
+    return out
 
 
 def shape_topic_places(
