@@ -40,6 +40,13 @@ to cover at least the first three states. Based on this survey:
 3. **TX (`TCEQ` / `TWDB` / `TxGIO`):** statewide water-district coverage (MUDs, WCIDs, SUDs), supplemented later by
    high-volume county appraisal districts where needed.
 
+## Loader status
+
+- **CO (`co_dola`):** `python -m ingestion.special_districts.boundaries --state CO [--apply]` downloads
+  `https://storage.googleapis.com/co-publicdata/dlall.zip` (verified HTTP 200, ~16.1 MB, WGS84 shapefile, updated
+  2026-12-07), keeps active polygons (`lgstatusid = 1`), drops all mailing-address fields, transforms geometries to
+  EPSG `4269` `MultiPolygon`, and upserts into `bronze.bronze_special_district_boundary`.
+
 ## Next steps (tracked on #2928)
 
 1. Confirm licence/terms and direct machine-readable download URLs for **CO**, **WA**, and **TX** before coding the
