@@ -18,7 +18,7 @@ in the space below the card's words, and in a layer above the card's own link, s
 fixed on the branch: `overflow: hidden` clipped the links' focus ring. Nothing is blocking: approve-with-nits.
 
 ## Scope of Change
-- Files changed: 6 (+~120 / -11, excluding this review)
+- Files changed: 6 (+106 / -12, excluding this review)
 - Areas touched: web_app, web_docs
 - Commits:
   - 8b4f7fede feat(web_app): credit AI story pictures in the corner, CC0, with a link to how they are made (#4788)
