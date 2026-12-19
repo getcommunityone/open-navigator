@@ -43,8 +43,8 @@ export default function NotFound() {
             >
               <HomeIcon className="mr-3 h-5 w-5 shrink-0 text-teal-700/80 group-hover:text-[#0f766e]" aria-hidden="true" />
               <div className="text-left">
-                <div className="text-sm font-semibold text-gray-900 group-hover:text-teal-800">Find your town</div>
-                <div className="text-xs text-gray-600">Enter your ZIP code on the home page</div>
+                <div className="text-sm font-semibold text-gray-900 group-hover:text-teal-800">Home</div>
+                <div className="text-xs text-gray-600">Go back to the front page</div>
               </div>
             </Link>
 
@@ -86,13 +86,13 @@ export default function NotFound() {
         {/* Additional Help */}
         <div className="mt-4 text-center text-sm text-gray-600 sm:mt-5">
           <p>
-            Need help? Check out our{' '}
-            <a
-              href="https://www.communityone.com/docs"
+            Need help? Visit{' '}
+            <Link
+              to="/about"
               className="font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-900"
             >
-              documentation
-            </a>{' '}
+              About CommunityOne
+            </Link>{' '}
             or{' '}
             <Link
               to="/chat"
