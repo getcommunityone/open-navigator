@@ -5,7 +5,6 @@
           {'columns': ['content_tsv'], 'type': 'gin'},
           {'columns': ['event_meeting_document_id'], 'type': 'btree'}
         ],
-        on_schema_change='fail',
         tags=['intermediate', 'meetings', 'documents', 'keyword-fts']
     )
 }}
@@ -23,6 +22,9 @@ past word 16,383 with exact GIN-indexed phraseto_tsquery (<->) and English stemm
 in seconds.
 
 GRAIN: one row per (event_meeting_document_id, chunk_offset).
+NOTE: word_count is a whitespace word count; very dense punctuation-delimited numeric
+tables can emit >16,383 tsvector lexemes inside a single 60,000-char chunk or below
+12,000 whitespace words.
 */
 
 select

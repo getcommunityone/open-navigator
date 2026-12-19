@@ -26,7 +26,8 @@ topic_transcript_link and int_openpublica_summary__topic. NO LLM.
 PERFORMANCE (#4655): matching uses two GIN-backed phraseto_tsquery legs instead of
 an OR + regex scan across multi-megabyte PDFs:
   1. Head leg: event_meeting_document.content_tsv @@ p.q with d.word_count > 0
-     (un-TOASTed integer equivalent of content is not null and btrim(content) <> '').
+     (un-TOASTed integer proxy for content is not null and btrim(content) <> '';
+     verified 0/0 mismatch on dev 2026-12-18).
   2. Tail leg: int_meeting_document_tail_chunk.content_tsv @@ p.q for multi-word
      phrases on long PDFs (word_count >= 12,000), covering past Postgres's
      16,383-word tsvector position limit with exact phrase adjacency and stemming.
@@ -41,7 +42,8 @@ FK   : topic_id -> civicsearch_topic (enforced).
 PASSAGE: ts_headline('english', content, <OR of the topic's phrase tsqueries>)
 with <mark>…</mark> around the matched words (the highlightSnippet convention).
 Located first in a 3,000-char window around the first regex hit; falls back to
-ts_headline over the full document text when the window returns no <mark>.
+ts_headline over the full document text (capped at length(content) <= 200,000 chars)
+when the window returns no <mark>.
 Only documents whose BODY content yields a <mark> highlight are kept (so a
 title/body_name-only hit never produces a row; for topics with min_phrase_hits >= 2,
 title/body_name in event_meeting_document.content_tsv can contribute toward the

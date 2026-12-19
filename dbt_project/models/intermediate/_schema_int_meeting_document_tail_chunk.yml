@@ -17,6 +17,10 @@ models:
         description: "FK -> event_meeting_document.event_meeting_document_id."
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting_document')
+                field: event_meeting_document_id
       - name: chunk_offset
         description: "1-based character offset in event_meeting_document.content."
         data_tests:
