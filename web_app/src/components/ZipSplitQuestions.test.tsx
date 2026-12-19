@@ -9,9 +9,11 @@ import {
   allRequiredAnswered,
   fetchZipLookup,
   hasSchoolQuestion,
+  keepsSchoolDistrict,
   locationFromAnswer,
   planZipLookup,
   requiredQuestions,
+  savesOnAnswer,
   sharePercent,
   type ZipLookup,
 } from '../utils/zipLookup'
@@ -142,5 +144,20 @@ describe('school district is opt-in (owner, #4674)', () => {
     expect(allRequiredAnswered(questions, { place: 't', school_district: 'sc' }, true)).toBe(true)
     // A ZIP split only by school district: nothing is required, so the reader can go on without choosing.
     expect(allRequiredAnswered(questions.slice(1), {}, false)).toBe(true)
+  })
+
+  it('the picker waits for Find My Community while the box is unticked, and saves at once otherwise', () => {
+    // Box offered, unticked: answering the town does not save; the button does, with no school district.
+    expect(savesOnAnswer(questions, { place: 't' }, false)).toBe(false)
+    expect(keepsSchoolDistrict(questions, false)).toBe(false)
+    // Box ticked: saves once both are answered, with the school district.
+    expect(savesOnAnswer(questions, { place: 't' }, true)).toBe(false)
+    expect(savesOnAnswer(questions, { place: 't', school_district: 'sc' }, true)).toBe(true)
+    expect(keepsSchoolDistrict(questions, true)).toBe(true)
+    // No school split: answering the town saves at once, and a resolved school district is kept, as before.
+    const townOnly = questions.slice(0, 1)
+    expect(savesOnAnswer(townOnly, {}, false)).toBe(false)
+    expect(savesOnAnswer(townOnly, { place: 'n' }, false)).toBe(true)
+    expect(keepsSchoolDistrict(townOnly, false)).toBe(true)
   })
 })

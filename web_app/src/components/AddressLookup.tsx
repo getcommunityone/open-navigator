@@ -15,7 +15,8 @@ import {
   type SpecialDistrictCount,
   type ZipLookup,
   allRequiredAnswered,
-  hasSchoolQuestion,
+  keepsSchoolDistrict,
+  savesOnAnswer,
 } from '../utils/zipLookup'
 import ZipSplitQuestions from './ZipSplitQuestions'
 
@@ -191,7 +192,7 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
       const picked = q?.choices.find((c) => c.jurisdiction_id === answers[layer])
       return picked ?? lookup.resolved.find((r) => r.layer === layer) ?? null
     }
-    const sd = school || !hasSchoolQuestion(lookup.questions) ? answerFor('school_district') : null
+    const sd = keepsSchoolDistrict(lookup.questions, school) ? answerFor('school_district') : null
     commitLocation(locationFromAnswer(base, answerFor('place'), sd?.name ?? null))
   }
 
@@ -199,11 +200,8 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
     if (!zipSplit) return
     const answers = { ...zipAnswers, [layer]: jurisdictionId }
     setZipAnswers(answers)
-    const { questions } = zipSplit.lookup
-    if (!allRequiredAnswered(questions, answers, wantSchool)) return
-    // With the school box offered but unticked, wait for Find My Community, so the reader can still tick it.
-    if (hasSchoolQuestion(questions) && !wantSchool) return
-    commitZipAnswers(answers, wantSchool)
+    // With the school box offered but unticked, Find My Community saves it, so the reader can still tick it.
+    if (savesOnAnswer(zipSplit.lookup.questions, answers, wantSchool)) commitZipAnswers(answers, wantSchool)
   }
 
   const chooseSchool = (next: boolean) => {

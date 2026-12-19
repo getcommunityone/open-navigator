@@ -24,6 +24,7 @@ export default function ZipSplitQuestions({
   onWantSchool,
 }: ZipSplitQuestionsProps) {
   const boxId = useId()
+  const schoolId = useId()
   const always = questions.filter((q) => !OPTIONAL_LAYERS.includes(q.layer))
   const school = onWantSchool ? questions.filter((q) => OPTIONAL_LAYERS.includes(q.layer)) : []
   const renderQuestion = (q: ZipQuestion) => (
@@ -61,13 +62,15 @@ export default function ZipSplitQuestions({
             id={boxId}
             type="checkbox"
             checked={wantSchool}
+            aria-controls={schoolId}
+            aria-expanded={wantSchool}
             onChange={(e) => onWantSchool(e.target.checked)}
             className="h-5 w-5 rounded border-gray-400 text-primary-600 focus:ring-primary-500"
           />
           Also choose my school district
         </label>
       )}
-      {wantSchool && school.map(renderQuestion)}
+      {school.length > 0 && <div id={schoolId}>{wantSchool && school.map(renderQuestion)}</div>}
     </div>
   )
 }

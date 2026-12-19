@@ -128,6 +128,20 @@ export function allRequiredAnswered(questions: ZipQuestion[], answers: Record<st
   return requiredQuestions(questions, wantSchool).every((q) => !!answers[q.layer])
 }
 
+/**
+ * Whether answering a question saves the place at once (#4674). It does once every required question is answered,
+ * except while the school box is offered and unticked: then Find My Community saves it, so the reader can still tick it.
+ */
+export function savesOnAnswer(questions: ZipQuestion[], answers: Record<string, string>, wantSchool: boolean): boolean {
+  if (!allRequiredAnswered(questions, answers, wantSchool)) return false
+  return wantSchool || !hasSchoolQuestion(questions)
+}
+
+/** Whether the school district answer (asked or resolved) goes into the saved place: not when the box went unticked. */
+export function keepsSchoolDistrict(questions: ZipQuestion[], wantSchool: boolean): boolean {
+  return wantSchool || !hasSchoolQuestion(questions)
+}
+
 /** The county behind "Tuscaloosa County (unincorporated)". */
 export function countyOf(name: string): string {
   return name.replace(UNINCORPORATED, '')
