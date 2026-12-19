@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDisputedMetadata } from './UnifiedSearch'
+import { isDisputedMetadata } from '../utils/disputed'
 
 describe('isDisputedMetadata (#4790)', () => {
   it('returns false for unanimous votes (0 against)', () => {

@@ -58,6 +58,7 @@ import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 import { newsToCardFields } from '../lib/newsSearch'
 import { StoryCard, CONTESTED_LENS, DECISION_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard } from '../components/StoryLenses'
 import { collapseDoublePeriods } from '../lib/highlight'
+import { isDisputedMetadata } from '../utils/disputed'
 import { parseSpeaker } from '../lib/speakers'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -480,19 +481,6 @@ function TopicTypeahead({
 }
 
 /** True when a search result's metadata shows a split vote, or no vote with at least two differing views raised (#4790). */
-export function isDisputedMetadata(md?: Record<string, unknown> | null): boolean {
-  if (!md) return false
-  const num = (v: unknown) => (v == null || v === 'null' ? NaN : Number(v))
-  const vy = num(md.votes_yes)
-  const vn = num(md.votes_no)
-  const hasVote = (Number.isFinite(vy) || Number.isFinite(vn)) && !(vy === 0 && vn === 0)
-  if (hasVote) {
-    return (Number.isFinite(vy) ? vy : 0) > 0 && (Number.isFinite(vn) ? vn : 0) > 0
-  }
-  const cv = num(md.competing_views_count)
-  return Number.isFinite(cv) && cv >= 2
-}
-
 // Render a ts_headline snippet (matched passage wrapped in literal
 // <mark>…</mark> markers) as highlighted React nodes WITHOUT
 // dangerouslySetInnerHTML: split on the markers and wrap the odd segments in
