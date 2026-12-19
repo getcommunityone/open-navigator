@@ -131,6 +131,11 @@ run on the local warehouse; step 5, and the Azure side of step 3, are the owner'
 3. **A separate admin API** ([#4171](https://github.com/getcommunityone/open-navigator/issues/4171)): the app factory
    flag that mounts only the admin routers or only the public ones, the test that keeps them apart, and the admin API's
    deployment next to the agile-navigator app (#3634).
+   **Done in #4171:** `api/database.py` has a second engine and the `get_admin_db` dependency, and
+   `api/routes/search_postgres.py` has `get_admin_db_pool`, both from `NEON_DATABASE_URL_ADMIN`. When that variable is
+   unset (always, on a local machine, until the roles exist) they use the main URL. The admin routes of speaker claims,
+   obituaries, obituary partners and application links use them, and `tests/test_admin_db_dependency_4171.py` fails if a
+   route depends on either without `require_admin`.
 4. **Row-level security, migration 128** ([#4172](https://github.com/getcommunityone/open-navigator/issues/4172)): the policies and `SET LOCAL app.user_id`, with tests on a throwaway Postgres
    (the `db` test marker) that a reader can't read another reader's rows and that a missing id reads nothing.
 5. **Neon and production rollout, owner** ([#4173](https://github.com/getcommunityone/open-navigator/issues/4173)): create the logins, store their URLs as secrets, run 126 to 128 on Neon dev,

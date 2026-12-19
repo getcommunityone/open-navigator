@@ -4,6 +4,7 @@ Database connection and session management
 import os
 from urllib.parse import urlparse
 
+from fastapi import Depends
 from loguru import logger
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
@@ -136,6 +137,38 @@ else:
 # Create session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# ---------------------------------------------------------------------------
+# Admin login (#4171, step 3 of #4168).
+#
+# Admin routes read and write the private `ops` tables through their own login
+# (`api_admin`), so a bug in a public route can't reach them. Until the roles
+# exist (and always on a local machine) NEON_DATABASE_URL_ADMIN is unset and the
+# admin engine uses the main URL.
+# ---------------------------------------------------------------------------
+def _admin_database_url() -> str:
+    """The admin login's URL: NEON_DATABASE_URL_ADMIN, else the main URL."""
+    url = os.getenv("NEON_DATABASE_URL_ADMIN") or DATABASE_URL
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    return url
+
+
+ADMIN_DATABASE_URL = _admin_database_url()
+
+if ADMIN_DATABASE_URL == DATABASE_URL:
+    # Same login: share the engine rather than open a second pool to one database.
+    admin_engine = engine
+else:
+    admin_engine = create_engine(
+        sqlalchemy_url(ADMIN_DATABASE_URL),
+        pool_pre_ping=True,
+        pool_size=3,
+        max_overflow=5,
+        connect_args=orm_connect_args(ADMIN_DATABASE_URL),
+    )
+
+AdminSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=admin_engine)
+
 
 def init_db():
     """Create all tables"""
@@ -153,6 +186,24 @@ def get_db() -> Generator[Session, None, None]:
             return db.query(User).all()
     """
     db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_admin_db(shared: Session = Depends(get_db)) -> Generator[Session, None, None]:
+    """
+    Database session on the admin login (``NEON_DATABASE_URL_ADMIN``).
+
+    Only for routes that also depend on ``require_admin``; a test enforces it.
+    With no separate admin URL the admin login is the main one, so the request's
+    ordinary session is reused (a session opens its connection only on first use).
+    """
+    if admin_engine is engine:
+        yield shared
+        return
+    db = AdminSessionLocal()
     try:
         yield db
     finally:

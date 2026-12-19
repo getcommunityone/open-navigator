@@ -382,6 +382,30 @@ async def get_db_pool():
     return _db_pool
 
 
+_admin_db_pool = None  # Admin-login pool (#4171); the main pool when NEON_DATABASE_URL_ADMIN is unset
+_admin_db_pool_lock = None
+
+
+async def get_admin_db_pool():
+    """Pool on the admin login (``NEON_DATABASE_URL_ADMIN``, else the main URL).
+
+    Only for routes that also depend on ``require_admin``; a test enforces it.
+    """
+    global _admin_db_pool, _admin_db_pool_lock
+    admin_url = os.getenv("NEON_DATABASE_URL_ADMIN")
+    if not admin_url or admin_url == DATABASE_URL:
+        return await get_db_pool()
+    if _admin_db_pool is not None:
+        return _admin_db_pool
+    if _admin_db_pool_lock is None:
+        _admin_db_pool_lock = asyncio.Lock()
+    async with _admin_db_pool_lock:
+        if _admin_db_pool is None:
+            logger.info("🗄️  Creating admin connection pool")
+            _admin_db_pool = await create_serving_pool(admin_url, min_size=1, max_size=5)
+    return _admin_db_pool
+
+
 # In-process cache for the county -> (city names, county name) crosswalk lookup.
 # Keyed by the 5-digit county_fips. The crosswalk is tiny + static, so a plain
 # module-level dict (no TTL) is sufficient; a process restart re-warms it.
