@@ -43,10 +43,12 @@ python -m ingestion.youtube.strip_caption_stamps --apply --batch 200 --speaker-i
 python -m ingestion.youtube.strip_caption_stamps --assume-seconds 120 --batch 2000
 ```
 
-Or call dbt through the one-build lock:
+Or call dbt through the one-build lock, from `dbt_project/` of the main checkout (the guard runs dbt in the current
+folder):
 
 ```bash
-.venv/bin/python -m hosting.dbt_guard -- run --select events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
+cd dbt_project
+../.venv/bin/python -m hosting.dbt_guard -- run --select events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
 ```
 
 **Rebuild the staging views first.** The strip lives in the model SQL. On 2026-12-19 the live view

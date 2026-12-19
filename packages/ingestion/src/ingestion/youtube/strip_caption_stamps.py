@@ -196,21 +196,6 @@ def list_stamped_video_ids(conn, *, limit: int) -> list[str]:
         return [row[0] for row in cur.fetchall()]
 
 
-def resolve_dbt_bin(root) -> str:
-    """Prefer ``DBT_BIN``, then ``.venv-dbt`` / ``dbt_project/.venv_dbt``, else PATH."""
-    explicit = os.environ.get("DBT_BIN", "").strip()
-    if explicit:
-        return explicit
-    for path in (
-        root / ".venv-dbt" / "bin" / "dbt",
-        root / "dbt_project" / ".venv_dbt" / "bin" / "dbt",
-        root / ".venv_dbt" / "bin" / "dbt",
-    ):
-        if path.is_file():
-            return str(path)
-    return "dbt"
-
-
 def dbt_batch_command(*, batch: int, wait_minutes: int = 90) -> list[str]:
     """Args for one strip batch, through the one-build-at-a-time guard (#3751)."""
     return [
@@ -234,7 +219,7 @@ def run_dbt_batch(*, batch: int, dry_run: bool = False) -> float:
     cmd = dbt_batch_command(batch=batch)
     env = dict(os.environ)
     env["DBT_PROFILES_DIR"] = str(root / "dbt_project")
-    env.setdefault("DBT_BIN", resolve_dbt_bin(root))
+    # dbt_guard picks dbt: DBT_BIN, this checkout's dbt env, the main checkout's, then PATH.
     cwd = root / "dbt_project"
     if dry_run:
         logger.info("[dry-run] would run: (cd {}) {}", cwd, " ".join(cmd))
