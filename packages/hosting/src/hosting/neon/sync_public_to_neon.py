@@ -421,6 +421,7 @@ CIVIC_SERVING = frozenset(
         "meeting_body",
         "body_membership",
         "body_recent_speaker",
+        "body_member_speaking",
         # Meetings per topic, place and year (#1361): backs /api/topics/yoy for all 95 curated + CivicSearch topics (~10 MB)
         "topic_meeting_year",
         # Which videos are real public meetings (#1240, #1258): map cards only quote these; ~1 MB, one row per video

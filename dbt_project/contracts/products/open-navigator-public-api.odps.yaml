@@ -1050,6 +1050,11 @@ outputPorts:
   contractId: open-navigator-public-body_recent_speaker
   type: table
   description: 'One row per governing body x member heard in that body''s meetings in the last 18 months: a roster member called on by the chair, answering a roll call or naming themself (bronze_meeting_official_mention), or an official self-introduction matched to our officials (meeting_speaker_intro).'
+- name: body_member_speaking
+  version: 1.0.0
+  contractId: open-navigator-public-body_member_speaking
+  type: table
+  description: 'One row per (governing_body_id, body_membership_id): how many meetings of that body have a passed speaker-turn reading (meetings_read), how many of those meetings had a rules-matched official turn for that member (meetings_spoke), and the share (null when meetings_read < 20).'
 - name: trending_term
   version: 1.0.0
   contractId: open-navigator-public-trending_term
