@@ -4,54 +4,61 @@ branch: feat/4366-zero-mentions-count
 title: "feat(search): report meetings_searched on quoted zero-result queries (#4366)"
 author: jcbowyer
 reviewed_at: 2026-12-19
-reviewer: github-actions
+reviewer: reviewer (read-only swarm reviewer)
 head_sha: a117f32a2e3bdb8d52d11406e1e320cd12167bcc
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(search): report meetings_searched on quoted zero-result queries (#4366)
 
 ## Summary
-
-Automated review (#648) for PR #4709 on `feat/4366-zero-mentions-count`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Attaches optional `meetings_searched` (`int`, 1-hour cached `count_documents(query=None, ...)`, wrapped in `asyncio.wait_for` + `try/except`) to `/api/search` responses only when a double-quoted exact-name search returns `0` matches across requested `meetings`/`documents` with no timed-out types. Wires `meetingsSearched` into `NothingFound.tsx` and `UnifiedSearch.tsx` to display `"No mentions found in N meetings we searched."`, updates `businesses-search.md`, and adds backend + Vitest unit tests. Dated Contract addition verified on `#4366`. Verdict: **approve-with-nits**.
 
 ## Scope of Change
-
-- `api/routes/search.py`
-- `tests/test_api_search_meetings_searched_4366.py`
-- `web_app/src/components/search/NothingFound.test.tsx`
-- `web_app/src/components/search/NothingFound.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_docs/docs/development/businesses-search.md`
+- Files changed: 6 (+128 / -4, excluding bot review file)
+- Areas touched: api / web_app / tests / web_docs
+- Commits: `a117f32a2` feat(search): report meetings_searched on quoted zero-result queries (#4366)
 
 ## CI Status
-
-See the PR checks on `a117f32a2e3b`.
+| Check | Status |
+|---|---|
+| Trusted author / PR conventions / CI - Build & Test / CodeQL | Pending at review time (must pass before merge) |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- **Secrets:** clean.
+- **Fabricated data:** clean (omits field on error, timeout, or 0; never invents a count).
+- **Personal data / Privacy and data ethics:** clean.
+- **Nonprofit and neutral:** clean (measured plain copy: `"No mentions found in N meetings we searched."`).
+- **Destructive or bulky data changes:** clean.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Clean graceful degradation via `asyncio.wait_for(timeout=SUBSEARCH_TIMEOUT_S)` and `try/except`.
+- Reuses existing 1-hour cached `count_documents(query=None, ...)` for matching place/date scope.
+- Never triggers on unquoted queries, non-zero results, or partial timed-out searches.
+- Zero overlap with open PR `#4699`.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
+None.
 
-None from automated heuristics.
+### 🔵 Nits / suggestions (Minor)
+- `api/routes/search.py:167-168`: `count_documents(query=None, ...)` counts transcript documents rather than distinct analyzed `event_meeting` rows when only `meetings` is requested (documented in code comment and `businesses-search.md`).
 
-### 🔵 Nit (Minor)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | Branch `feat/4366-zero-mentions-count` (slug 19 chars <= 40); `Refs #4366`; Jira Attributes table (`MAP` / `MAP-6.1`); dated Contract note on `#4366` |
+| Conventional Commits | Yes | `feat(search): ...` |
+| Docs | Yes | Updates `web_docs/docs/development/businesses-search.md` |
+| Tests | Yes | `pytest` `48 passed`, `vitest` `5 passed`, `ruff` clean |
+| Author trust | Yes | `jcbowyer` |
 
-None from automated heuristics.
+## Test Coverage
+- Reported locally: `pytest` (`48 passed`), `ruff` clean, `vitest run src/components/search/NothingFound.test.tsx` (`5 passed`).
+- Pending in CI: remaining required checks.
 
 ## Verdict
-
-**approve**
+**approve-with-nits** — Ready to squash-merge once all required CI checks are green on the latest commit.
