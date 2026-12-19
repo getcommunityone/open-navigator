@@ -1,4 +1,4 @@
-.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all deploy-dev-site
+.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh topic-nightly topic-nightly-install setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all deploy-dev-site
 
 # Azure subscriptions Terraform (infra/azure). Creds load from infra/azure/.env (ARM_*),
 # never committed. Override dir with AZURE_TF_DIR if needed.
@@ -262,6 +262,19 @@ grants-refresh:
 		. .venv/bin/activate && python -m ingestion.grants_gov.bronze
 	@. .venv/bin/activate && cd dbt_project && python -m hosting.dbt_guard -- run --select stg_grants_gov__opportunity grant_opportunity
 	@echo "✅ grant_opportunity refreshed"
+
+# Topic nightly (#4582): tag the night's new transcripts with topics and append the finished week's edition.
+# topic-nightly runs it once now; topic-nightly-install puts the 5:30 a.m. timer in the user's systemd.
+# Turn it off: systemctl --user disable --now topic-nightly.timer (web_docs/docs/development/start-all.md).
+topic-nightly:
+	@. .venv/bin/activate && python -m hosting.topic_nightly
+
+topic-nightly-install:
+	@mkdir -p $(HOME)/.config/systemd/user
+	@cp packages/hosting/systemd/topic-nightly.service packages/hosting/systemd/topic-nightly.timer $(HOME)/.config/systemd/user/
+	@systemctl --user daemon-reload
+	@systemctl --user enable --now topic-nightly.timer
+	@systemctl --user list-timers topic-nightly.timer --no-pager
 
 # --- Releases & Data Versioning -------------------------------------------------
 # Tie a semantic-version release tag to a Postgres backup of the warehouse so the

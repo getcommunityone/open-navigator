@@ -209,6 +209,70 @@ and the night stops before publishing. A deliberate removal, on the owner's word
 transcribed meetings without analysis show in `recent_transcribed_meeting`. The live site changes only after step 5,
 which still waits for the owner to say "publish".
 
+## Topics are tagged each morning (#4582)
+
+**Choice (owner, 2026-12-18, option 1 on #4582):** take the incremental topic models off `protected_after_drop` and build
+a named list each morning, from a timer. The topic scan had last run by hand, so the week of 2026-12-07's editions went
+out with no topics. The other options were a `+` walk with a row-count check (80 models, 33 of them protected), or
+waiting for #4523.
+
+**Released:** `int_transcript_keyword_topic`, `int_transcript_keyword_scan` and `topic_transcript_link`. They are
+incremental (delete+insert or merge on their keys), so a run never swaps the whole table. Their sync hooks remove rows
+only for the reasons they list: a transcript that left `event_documents` or was fetched again, a recording that isn't a
+public meeting, a topic whose phrases changed, or a link no longer in `int_transcript_keyword_topic`. This differs from
+#4523's reasoning ("untagging would open them to every other selection"): a rebuild of these three can't drop the rows
+the 2026-11-30 drop protected against, so being in other selections costs little. They stay out of `nightly_safe`,
+which runs before `event_documents` moves.
+
+**What runs:** `topic-nightly.timer` at 5:30 a.m. Central starts `python -m hosting.topic_nightly`
+(`packages/hosting/src/hosting/topic_nightly.py`):
+
+1. `dbt parse` into `target/topic_nightly`; the run stops if any listed model is tagged `protected_after_drop` again.
+2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
+   down), the run fails before building anything.
+3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without three topic tests that dbt's eager
+   test selection pulls in; they check the scan against the transcripts, so the next step runs them.
+4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
+   released models, the edition's meeting list (`student_event_video`,
+   `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
+   finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the local `public`
+   views.
+5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
+   `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
+6. Moves the local API's data version (`hosting.warm_api`).
+
+The first dbt call goes through `hosting.dbt_guard` with no wait: when another build holds the lock at 5:30, the morning
+is skipped. The topics call waits up to an hour, because the meeting half has already run; still busy after that is a
+failure. It names no dbt target, so it never builds Neon or Lakebase. A failure, or a stop by systemd at its 4-hour
+limit, writes the run's line in `data/cache/topic_nightly/runs.jsonl` and then sends one job alert (step and time only).
+
+Two changes made the nightly build possible (#4582):
+
+- **The scan-coverage test warns while batching.** `assert_keyword_scan_covers_every_transcript` fails when any
+  transcript is missing from the scan log. With `keyword_scan_batch` set, a run covers part of the backlog by design, so
+  the test is a warning; a full run without a batch keeps the error.
+- **A link a speaker row points at stays.** `topic_link_sync` removes links no longer in
+  `int_transcript_keyword_topic`, but `meeting_passage_speaker` (protected, not rebuilt nightly) holds a foreign key to
+  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build, so
+  the hook keeps such a link. It can stay for good: the speaker table rescans a recording only when its input changes,
+  and that input is built from the links. Removing both is #4667, waiting on the owner.
+
+**Topic edits are applied by hand.** The timer doesn't rebuild `int_topic_phrase` or `int_topic_keyword_hash`. An edit
+to a topic's phrases removes that topic's links on every transcript, and a batched run scans only part of them, so the
+links would be missing until the batches reached every transcript, for weeks while the backlog lasts. Apply an edit
+after the backlog is logged (about 2027-01-22): then every transcript is in the scan log, and one run of those two
+tables and the three released models, through `hosting.dbt_guard`, re-scans the edited topic on all of them.
+
+**Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
+from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy
+machine, so the default of 10,000 a morning is about 50 minutes for the scan. Newest first, the night's new transcripts
+are always in the first batch; the whole backlog is logged after about 35 mornings, near 2027-01-22. It is local work
+and costs nothing. Each run's minutes are in the runs file; if a run nears the 4-hour limit, lower `--batch`.
+
+**What it does not do:** an edition already published keeps what it had, so the week of 2026-12-07 stays without
+topics. `topic_upcoming`, `item_interestingness` and the other protected tables the edition reads are not rebuilt here.
+
 ## Still to do (#1825)
 
 - A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them (owner / laptop).

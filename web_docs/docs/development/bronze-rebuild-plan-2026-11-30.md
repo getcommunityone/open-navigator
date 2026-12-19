@@ -277,6 +277,11 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
    data-source refresh in #1623), that bronze table becomes complete again and only then is its gold model rebuilt.
 4. Parcel `owner_name` stays unrestored (AGENTS.md privacy rules).
 
+**2026-12-18 (#4582):** `int_transcript_keyword_topic`, `int_transcript_keyword_scan` and `topic_transcript_link` are
+released from protection (owner, option 1). All three are incremental: a run adds, re-tags or merges rows for the
+transcripts it scans, so it can't empty them the way a table swap can. `hosting.topic_nightly` builds them by name each
+morning. The list below is kept as written.
+
 **2026-12-18 (#4589):** `platform_meeting` is released from protection and rebuilt every night. Its one input,
 `bronze_platform_meeting`, is written by the platform readers and only grows: it held 398,272 rows against gold's 37,889
 that day. The list below is kept as written.

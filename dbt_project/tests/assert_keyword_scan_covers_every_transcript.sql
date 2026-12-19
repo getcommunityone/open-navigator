@@ -1,4 +1,9 @@
-{{ config(severity='error', tags=['topic', 'transcript', 'keyword-fts', 'freshness']) }}
+{#- #4582: while keyword_scan_batch is set, a run scans only part of the backlog on purpose, so the gap is a warning
+    (topic-nightly runs in batches); a full run, with no batch, keeps the error. -#}
+{{ config(
+    severity=('warn' if var('keyword_scan_batch', none) is not none else 'error'),
+    tags=['topic', 'transcript', 'keyword-fts', 'freshness'],
+) }}
 
 /*
 #2620: after a keyword-topic build, every transcript video is in the scan log.
