@@ -66,7 +66,8 @@ python -m scrapers.youtube.discover_offload_worker --todo todo/batch-001.jsonl -
 - It reads each site with the reader Discover uses (`YouTubeChannelDiscovery.read_site`), so the scraping rules are
   the same: the `open-navigator` user agent, one read at a time per host, and a `403`, `429` or bot check ends that
   site's read.
-- A row whose `lease_until` has passed is skipped, because this machine may be reading that host again.
+- A row whose `lease_until` has passed when its read would start is skipped (checked at the start of the batch and
+  again before each read), because this machine may be reading that host again.
 - The site timeout (`--site-timeout`, default 300 s) starts when the read starts, not while the place waits for a
   slot.
 - `done` rows also carry `embedded_video_ids` and `seconds`; `import` ignores fields it doesn't use.

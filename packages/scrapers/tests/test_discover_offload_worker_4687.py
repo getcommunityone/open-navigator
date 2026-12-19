@@ -170,3 +170,26 @@ def test_time_waiting_for_a_slot_does_not_count_against_the_timeout():
     )
     assert [d["outcome"] for d in done] == ["no_links"] * 4
     assert max(stats.seconds) < 0.1
+
+
+def test_a_lease_that_runs_out_while_waiting_skips_the_read():
+    clock = {"now": NOW}
+    reads: list[str] = []
+
+    async def read(url: str):
+        reads.append(url)
+        clock["now"] = NOW + timedelta(
+            hours=3
+        )  # the first read outlasts the second row's lease
+        return FakeSite()
+
+    rows = [
+        _row("j1", "https://a.example.gov/", lease=NOW + timedelta(hours=4)),
+        _row("j2", "https://b.example.gov/", lease=NOW + timedelta(hours=2)),
+    ]
+    done, stats = asyncio.run(
+        run_worker(rows, read, pool_size=1, now=lambda: clock["now"])
+    )
+    assert reads == ["https://a.example.gov/"]
+    assert [d["jurisdiction_id"] for d in done] == ["j1"]
+    assert stats.skipped_expired == 1

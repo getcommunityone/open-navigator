@@ -35,7 +35,6 @@ from loguru import logger
 
 from scrapers.discovery.browser_block import BLOCKED_PREFIX
 from scrapers.youtube.discover_offload import (
-    ALLOWED_OUTCOMES,
     _parse_iso_utc,
     _utc_now,
     _valid_youtube_links,
@@ -46,6 +45,10 @@ DEFAULT_POOL = 8
 DEFAULT_SITE_TIMEOUT_SECONDS = 300.0
 
 SiteReader = Callable[[str], Awaitable[Any]]
+
+
+class _LeaseRanOut(Exception):
+    """The row's lease passed before its read could start, so this machine may be reading that host again."""
 
 
 def outcome_for(status: str, links: list[str]) -> str:
@@ -112,7 +115,13 @@ async def run_worker(
     stats = WorkerStats()
     clock_now = now or (lambda: _utc_now())
 
+    leases: dict[str, datetime] = {}
+
     async def timed_read(url: str) -> tuple[Any, BaseException | None, float]:
+        # Checked again when the read starts: a long batch can outlast a lease while the place waits for a slot.
+        lease = leases.get(url)
+        if lease is not None and lease <= clock_now():
+            return None, _LeaseRanOut(url), 0.0
         # The timeout and the clock start when the read starts, not while the place waits for a pool slot or its host.
         begun = clock()
         try:
@@ -133,12 +142,18 @@ async def run_worker(
             stats.skipped_expired += 1
             continue
         live.append(row)
+        if lease is not None:
+            url = str(row["website_url"])
+            leases[url] = min(lease, leases.get(url, lease))
 
-    async def one(index: int, row: dict[str, Any]) -> dict[str, Any]:
+    async def one(index: int, row: dict[str, Any]) -> dict[str, Any] | None:
         url = str(row["website_url"])
         links: list[str] = []
         embeds: list[str] = []
         site, exc, elapsed = await pool.get(f"{index}", url)
+        if isinstance(exc, _LeaseRanOut):
+            stats.skipped_expired += 1
+            return None
         if isinstance(exc, TimeoutError):
             outcome = "timeout"
         elif exc is not None:
@@ -153,7 +168,6 @@ async def run_worker(
         stats.read += 1
         stats.outcomes[outcome] += 1
         stats.seconds.append(elapsed)
-        assert outcome in ALLOWED_OUTCOMES
         return {
             "jurisdiction_id": str(row.get("jurisdiction_id") or ""),
             "entity": str(row.get("entity") or ""),
@@ -170,7 +184,7 @@ async def run_worker(
         done = await asyncio.gather(*(one(i, r) for i, r in enumerate(live)))
     finally:
         await pool.close()
-    return list(done), stats
+    return [d for d in done if d is not None], stats
 
 
 def write_done_jsonl(rows: Iterable[Mapping[str, Any]], path: Path) -> int:
