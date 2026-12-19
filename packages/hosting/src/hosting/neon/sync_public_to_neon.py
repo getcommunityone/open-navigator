@@ -1622,6 +1622,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                     )
                     continue
                 uploaded_bytes += result.bytes_sent
+                if args.target not in NEON_TARGETS:  # Neon's size budget has no room for them
+                    built = add_warehouse_keys(local_conn, neon_conn, name)
+                    if built:
+                        logger.info("   🔑 {} — {} warehouse key(s) and index(es) built", name, built)
                 if result.sha256:
                     fingerprints[name] = {
                         "sha256": result.sha256,
@@ -1630,10 +1634,6 @@ def main(argv: Optional[List[str]] = None) -> int:
                         "published_at": datetime.now(UTC).isoformat(),
                     }
                     save_fingerprints(fp_path, fingerprints)
-                if args.target not in NEON_TARGETS:  # Neon's size budget has no room for them
-                    built = add_warehouse_keys(local_conn, neon_conn, name)
-                    if built:
-                        logger.info("   🔑 {} — {} warehouse key(s) and index(es) built", name, built)
                 logger.success(
                     "✅ [{}/{}] {} — {:,} rows ({:.1f} MB) in {:.1f}s",
                     i, len(objects), name, result.rows, result.bytes_sent / _MB, time.perf_counter() - t0,
