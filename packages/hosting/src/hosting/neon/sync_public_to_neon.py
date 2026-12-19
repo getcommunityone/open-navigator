@@ -149,6 +149,8 @@ RUNTIME_OWNED = frozenset(
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
+        # partner data-access API keys, hashed (#4768: written by the running app)
+        "partner_api_key",
         # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
         "community_site_claim",
         # a government's own links and description on its page, written under a verified claim (#3912: by the app)

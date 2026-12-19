@@ -1000,3 +1000,35 @@ class ErrorReport(Base):
     last_reported_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
     review_note = Column(Text, nullable=True)
+
+
+class PartnerApiKey(Base):
+    """Hashed data-access API key for a researcher, local official or legislature partner (#4768).
+
+    Grain: one row per issued key. Created by ``Base.metadata.create_all``, never copied by the serving sync.
+    Only the SHA-256 hash of the key is stored (``api_key_hash``), reusing the ``obituary_partner`` pattern; the raw
+    key is returned once from ``POST /api/partners/api-key``.
+    """
+
+    __tablename__ = "partner_api_key"
+    __table_args__ = (
+        CheckConstraint(
+            "partner_kind IN ('researcher', 'official', 'legislature')",
+            name="ck_partner_api_key_kind",
+        ),
+    )
+
+    partner_api_key_id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_partner_api_key_user"),
+        nullable=False,
+        index=True,
+    )
+    partner_kind = Column(Text, nullable=False)
+    api_key_hash = Column(Text, nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self):
+        return f"<PartnerApiKey {self.partner_api_key_id} {self.partner_kind}>"

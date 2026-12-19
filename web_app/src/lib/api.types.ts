@@ -2167,7 +2167,7 @@ export interface paths {
          *     ``available`` is false and every count null when the mart isn't loaded.
          *
          *     Example:
-         *         GET /api/data-centers/decisions?state=GA
+         *         GET /api/data-centers/decisions?state=GA&year=2025&relevance=on_topic
          */
         get: operations["data_center_decisions_api_data_centers_decisions_get"];
         put?: never;
@@ -5064,6 +5064,23 @@ export interface paths {
         get: operations["organization_funding_api_organizations__master_org_id__funding_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/partners/api-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Partner Api Key */
+        post: operations["create_partner_api_key_api_partners_api_key_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16351,6 +16368,24 @@ export interface components {
          * @enum {string}
          */
         ParentIncomeEnum: "low" | "middle" | "high";
+        /** PartnerApiKeyCreate */
+        PartnerApiKeyCreate: {
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+        };
+        /** PartnerApiKeyCreated */
+        PartnerApiKeyCreated: {
+            /**
+             * Api Key
+             * @description Shown once. Only its SHA-256 hash is stored.
+             */
+            api_key: string;
+            /** Partner Api Key Id */
+            partner_api_key_id: number;
+        };
         /**
          * PartnerObituaryIn
          * @description A notice as a partner sends it. Unknown fields are refused so a typo never drops data silently.
@@ -27773,6 +27808,10 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description Filter decisions to a single calendar year (#4751). */
+                year?: number | null;
+                /** @description Filter decisions by relevance classification (#4751). */
+                relevance?: ("on_topic" | "in_passing") | null;
                 /** @description Decisions to list, newest first. */
                 limit?: number;
             };
@@ -32482,6 +32521,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationFunding"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_partner_api_key_api_partners_api_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerApiKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerApiKeyCreated"];
                 };
             };
             /** @description Validation Error */
