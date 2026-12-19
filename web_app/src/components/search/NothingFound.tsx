@@ -6,18 +6,22 @@ import { expandStateName } from '../../utils/formatters'
  * A search that found nothing (#4267): what was searched for and where, then ways on. A wider place comes first, because a
  * town we hold few records for is the usual reason.
  */
-export default function NothingFound({ q, state, city, chips, onWholeState, onNationwide, onClearAll }: {
+export default function NothingFound({ q, state, city, chips, meetingsSearched, onWholeState, onNationwide, onClearAll }: {
   q: string
   state: string
   city: string
   /** The filters in force besides the place. */
   chips: FilterChip[]
+  /** Optional count of searched meetings when a quoted exact-name search finds 0 mentions (#4366). */
+  meetingsSearched?: number
   onWholeState: () => void
   onNationwide: () => void
   onClearAll: () => void
 }) {
   const stateName = state ? expandStateName(state) || state : ''
   const where = city && state ? `${city}, ${state}` : stateName
+  const isQuoted = q.includes('"')
+  const showSearched = Boolean(isQuoted && typeof meetingsSearched === 'number' && meetingsSearched > 0)
   const place = new URLSearchParams({ ...(state ? { state } : {}), ...(city ? { city } : {}) }).toString()
   const button =
     'inline-flex min-h-[44px] items-center rounded-lg border border-teal-700 px-4 py-2 text-left text-sm font-semibold text-teal-800 hover:bg-teal-50'
@@ -33,7 +37,13 @@ export default function NothingFound({ q, state, city, chips, onWholeState, onNa
         {where ? ` in ${where}` : ''}
       </h2>
       <p className="mt-1 text-gray-700">
-        {where ? `We don’t have every record for ${where} yet. Try a wider search.` : q ? 'Try fewer or different words.' : 'Try taking a filter off.'}
+        {showSearched
+          ? `No mentions found in ${meetingsSearched!.toLocaleString()} meetings we searched.`
+          : where
+            ? `We don’t have every record for ${where} yet. Try a wider search.`
+            : q
+              ? 'Try fewer or different words.'
+              : 'Try taking a filter off.'}
       </p>
       {(state || chips.length > 0) && (
         <div className="mt-4 flex flex-wrap gap-2">
