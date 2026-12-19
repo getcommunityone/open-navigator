@@ -134,6 +134,8 @@ class Vendor:
     robots_per_host: bool = False
     # The page must name the government and its state (the address alone doesn't say which place it is).
     page_names_place: bool = False
+    # The host came from the government's own website_url record (not a guessed tenant name).
+    trust_own_site: bool = False
 
     def host(self, tenant: str) -> str:
         return httpx.URL(self.probe_url(tenant)).host
@@ -299,7 +301,61 @@ LEGISTAR = Vendor(
     page_names_place=True,
 )
 
-VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK, ESCRIBE, LEGISTAR)}
+# -------------------------------------------------------------------------------------- CivicPlus Agenda Center
+
+_SKIP_OWN_SITE_HOSTS = frozenset({
+    "facebook.com", "www.facebook.com", "instagram.com", "www.instagram.com",
+    "twitter.com", "www.twitter.com", "x.com", "www.x.com", "wikipedia.org",
+    "en.wikipedia.org", "youtube.com", "www.youtube.com", "nextdoor.com",
+})
+_CIVICPLUS_MARKER_RE = re.compile(
+    r"/AgendaCenter/ViewFile/(?:Agenda|Minutes)/_\d{8}-\d+|catAgendaRow|cp-Agenda",
+    re.IGNORECASE,
+)
+
+
+def civicplus_guesses(place: Place) -> list[Guess]:
+    """Return the government's own website host (single probe: ``https://<host>/AgendaCenter``)."""
+    raw = (place.website_url or "").strip()
+    if not raw:
+        return []
+    parsed = httpx.URL(raw if "//" in raw else f"https://{raw}")
+    host = (parsed.host or "").lower().rstrip(".")
+    if not host or "." not in host or host in _SKIP_OWN_SITE_HOSTS:
+        return []
+    if any(host.endswith(f".{skip}") for skip in ("facebook.com", "instagram.com", "twitter.com", "x.com", "wikipedia.org")):
+        return []
+    return [Guess(host, "exact")]
+
+
+def civicplus_read(resp: httpx.Response) -> str | None:
+    """Confirm real CivicPlus Agenda Center markup; return None for 404, redirects, or soft-404 pages."""
+    if resp.status_code == 404 or 300 <= resp.status_code < 400:
+        return None
+    if resp.status_code != 200:
+        raise VendorError(f"HTTP {resp.status_code}")
+    raw = resp.text
+    low = raw.lower()
+    has_marker = bool(_CIVICPLUS_MARKER_RE.search(raw)) or ("cat-listing" in low and "civicplus" in low)
+    if not has_marker:
+        return None
+    body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw, flags=re.IGNORECASE | re.DOTALL)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
+
+
+CIVICPLUS = Vendor(
+    name="civicplus_agenda_center",
+    platform="civicplus_agenda_center",
+    robots_url="",
+    guesses=civicplus_guesses,
+    probe_url=lambda host: f"https://{host}/AgendaCenter",
+    portal_url=lambda host: f"https://{host}/AgendaCenter",
+    read=civicplus_read,
+    robots_per_host=True,
+    trust_own_site=True,
+)
+
+VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK, ESCRIBE, LEGISTAR, CIVICPLUS)}
 
 
 # --------------------------------------------------------------------------------------------------------- judging
@@ -471,7 +527,9 @@ async def check_place(
             return Outcome(place.jurisdiction_id, "error", g.host, tried, str(exc)[:300])
         if text is None:
             continue
-        if vendor.page_names_place:
+        if vendor.trust_own_site:
+            result, why = "found", "CivicPlus AgendaCenter confirmed on the government's own site"
+        elif vendor.page_names_place:
             result, why = judge_page(place, vendor, g, text, index)
         else:
             result, why = judge(place, g, text, index)
@@ -508,11 +566,11 @@ def select_places(
 def load_places(cur: Any, vendor: Vendor, states: Sequence[str] = (), include_other_vendors: bool = False,
                 ) -> tuple[list[Place], list[Place]]:
     cur.execute(
-        "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, name, state_code, jurisdiction_type, geoid, population "
-        "FROM public.jurisdictions WHERE jurisdiction_type IN ('city', 'town', 'county') AND is_government "
+        "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, name, state_code, jurisdiction_type, geoid, population, "
+        "website_url FROM public.jurisdictions WHERE jurisdiction_type IN ('city', 'town', 'county') AND is_government "
         "AND state_code IS NOT NULL ORDER BY jurisdiction_id"
     )
-    every = [Place(r[0], r[1], r[2], r[3], r[4], r[5]) for r in cur.fetchall()]
+    every = [Place(r[0], r[1], r[2], r[3], r[4], r[5], r[6] if len(r) > 6 else None) for r in cur.fetchall()]
     cur.execute(f"SELECT DISTINCT jurisdiction_id, platform FROM {TABLE} WHERE platform = ANY(%s)",
                 (sorted(set(OTHER_VENDORS) | {vendor.platform}),))
     platforms: dict[str, set[str]] = defaultdict(set)
