@@ -49,6 +49,7 @@ documents as (
     select distinct on (d.video_id)
         d.video_id,
         d.event_date                          as meeting_date,
+        nullif(trim(d.document_source), '')   as document_source,
         nullif(trim(d.state_code), '')        as state_code,
         nullif(trim(d.state), '')             as state,
         nullif(trim(d.jurisdiction_name), '') as jurisdiction_name,
@@ -121,6 +122,17 @@ city_when_town_also_government as (
        and count(*) filter (where jurisdiction_type = 'town' and is_government) >= 1
 ),
 
+-- #4669: hand-checked corrections when a transcript source files a place under the wrong state
+-- (e.g. LocalView and YouTube captions file Hammond, IN under Hammond, IL). Wins ahead of catalog and name matches.
+source_correction as (
+    select
+        document_source::text   as document_source,
+        state_code::text        as state_code,
+        jurisdiction_name::text as jurisdiction_name,
+        jurisdiction_id::text   as jurisdiction_id
+    from {{ ref('source_place_correction') }}
+),
+
 alias_place as (
     select state_code::text as state_code, name::text as name, jurisdiction_id::text as jurisdiction_id
     from {{ ref('consolidated_government_alias') }}
@@ -133,6 +145,7 @@ meetings as (
         d.state_code,
         coalesce(d.state, case when y.state_code = d.state_code then y.state end) as state,
         coalesce(
+            sc.jurisdiction_id,
             case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
                  then yk.jurisdiction_id end,
             op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id,
@@ -147,6 +160,10 @@ meetings as (
         coalesce(d.jurisdiction_type, y.jurisdiction_type)                      as jurisdiction_type,
         coalesce(d.title, y.title)                                              as title
     from documents as d
+    left join source_correction as sc
+        on sc.document_source = d.document_source
+       and sc.state_code = d.state_code
+       and sc.jurisdiction_name = d.jurisdiction_name
     left join youtube as y on y.video_id = d.video_id
     left join known_place as yk on yk.jurisdiction_id = y.jurisdiction_id
     left join openpublica_place as op on op.video_id = d.video_id
@@ -184,8 +201,8 @@ meetings as (
 select
     m.video_id::text                                            as video_id,
     m.meeting_date::date                                        as meeting_date,
-    m.state_code::text                                          as state_code,
-    m.state::text                                               as state,
+    coalesce(j.state_code, m.state_code)::text                  as state_code,
+    coalesce(j.state_name, m.state)::text                       as state,
     j.jurisdiction_id::text                                     as jurisdiction_id,
     m.jurisdiction_name::text                                   as jurisdiction_name,
     coalesce(j.jurisdiction_type, m.jurisdiction_type)::text    as jurisdiction_type,
