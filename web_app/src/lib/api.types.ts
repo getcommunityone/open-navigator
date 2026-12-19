@@ -22265,6 +22265,11 @@ export interface components {
              */
             meetings_with_public_comment: number;
             /**
+             * Openpublica Comments
+             * @default 0
+             */
+            openpublica_comments: number;
+            /**
              * Public Against Meetings
              * @default 0
              */
@@ -22300,6 +22305,11 @@ export interface components {
              * @default 0
              */
             speakers_question: number;
+            /**
+             * Youtube Comments
+             * @default 0
+             */
+            youtube_comments: number;
         };
         /** TopicPlaceMeeting */
         TopicPlaceMeeting: {

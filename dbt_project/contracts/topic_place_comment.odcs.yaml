@@ -61,29 +61,41 @@ schema:
     name: comments
     logicalType: integer
     physicalType: integer
-    description: 'Public comments on the topic: comments_for + comments_against + comments_question + comments_neutral.'
+    description: 'Public comments on the topic: comments_for + comments_against + comments_question + comments_neutral (and youtube_comments + openpublica_comments).'
+    required: true
+  - id: youtube_comments
+    name: youtube_comments
+    logicalType: integer
+    physicalType: integer
+    description: 'Public comments from YouTube transcripts (meeting_comment, #2982).'
+    required: true
+  - id: openpublica_comments
+    name: openpublica_comments
+    logicalType: integer
+    physicalType: integer
+    description: 'Public comments from Open Publica for meetings not already counted from YouTube (topic_openpublica_comment, #2982).'
     required: true
   - id: comments_for
     name: comments_for
     logicalType: integer
     physicalType: integer
-    description: Comments that clearly support (stance_shape clear_for).
+    description: Comments that clearly support (stance_shape clear_for or Open Publica side for).
     required: true
   - id: comments_against
     name: comments_against
     logicalType: integer
     physicalType: integer
-    description: Comments against (clear_against, against_concept_open_to_terms, for_concept_against_project).
+    description: Comments against (clear_against, against_concept_open_to_terms, for_concept_against_project, or Open Publica side against).
     required: true
   - id: comments_question
     name: comments_question
     logicalType: integer
     physicalType: integer
-    description: Comments that take no side and ask a question (meeting_comment.asks_question).
+    description: Comments that take no side and ask a question (meeting_comment.asks_question or Open Publica side asked_question).
     required: true
   - id: comments_neutral
     name: comments_neutral
     logicalType: integer
     physicalType: integer
-    description: Comments heard with no side and no question (concerns_only, conditional, unclear).
+    description: Comments heard with no side and no question (concerns_only, conditional, unclear, null).
     required: true
