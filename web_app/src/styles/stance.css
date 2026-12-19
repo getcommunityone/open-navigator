@@ -3301,7 +3301,18 @@ svg[data-hero-zoom] {
   background: var(--paper);
 }
 .stance-story[data-mode='pinned'] .stance-act .stance-grid > .stance-left {
-  padding-bottom: 72px;
+  padding-bottom: 108px;
+}
+.stance-story[data-mode='pinned'] .stance-act .stance-grid > .stance-left > .stance-left-more[data-on] {
+  position: absolute;
+  left: 0;
+  bottom: 52px;
+  z-index: 3;
+  width: calc((100% - 36px) * 0.45);
+  margin: 0;
+  padding: 8px 6px 8px 2px;
+  background: var(--paper, #fff);
+  border-top: 1px solid var(--rule, #e7e5e4);
 }
 
 /* #1768: the map's hover card goes at the lower left, in the text column beside the map, never over the map (owner, #1277). The
