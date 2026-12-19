@@ -69,6 +69,7 @@ def test_model_uses_anchor_join_and_materialized_ctes() -> None:
     assert "new_bill_text as materialized" in _MODEL_SQL
     assert "changed_bill_text as materialized" in _MODEL_SQL
     assert "all_regex as" not in _MODEL_SQL
+    assert "enable_mergejoin = off" in _MODEL_SQL
     assert "strpos(bt.txt, a.keyword) > 0" in _MODEL_SQL
 
 

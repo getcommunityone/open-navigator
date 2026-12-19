@@ -12,6 +12,7 @@
             "{{ topic_bill_match_scan_table() }}",
             "set local jit = off",
             "set local work_mem = '128MB'",
+            "set local enable_mergejoin = off",
             "set local statement_timeout = '2h'"
         ],
         post_hook=["{{ topic_bill_match_sync() }}"],
@@ -159,30 +160,32 @@ new_bill_text as materialized (
 ),
 
 new_hits as (
-    select bt.bill_uid, a.topic_id
+    -- #4724: carry bill_updated_at/txt/cat_txt directly through to avoid self-joining
+    -- new_bill_text; enable_mergejoin = off forces an in-memory Hash Join on anchors
+    -- instead of sorting ~40M token rows (which exceeded temp_file_limit = 5GB).
+    select bt.bill_uid, a.topic_id, bt.bill_updated_at, bt.txt, bt.cat_txt
     from new_bill_text bt
     cross join lateral unnest(regexp_split_to_array(bt.txt, '[^a-z0-9]+')) as tok
     join anchors a on a.anchor = tok
-    where strpos(bt.txt, a.keyword) > 0
-      and bt.txt ~ a.kw_rx
+    where case when a.anchor = tok then strpos(bt.txt, a.keyword) > 0 and bt.txt ~ a.kw_rx else false end
     union
-    select bt.bill_uid, na.topic_id
+    select bt.bill_uid, na.topic_id, bt.bill_updated_at, bt.txt, bt.cat_txt
     from new_bill_text bt
     join no_anchor_topics na on bt.txt ~ na.rx
+    where exists (select 1 from no_anchor_topics)
 ),
 
 leg_new as (
     select
         tr.topic_id,
         tr.topic_query_id,
-        bt.bill_uid,
-        (regexp_match(bt.txt, tr.rx))[1] as matched_term,
+        h.bill_uid,
+        (regexp_match(h.txt, tr.rx))[1] as matched_term,
         tr.topic_match_hash,
-        bt.bill_updated_at,
-        bt.txt,
-        bt.cat_txt
+        h.bill_updated_at,
+        h.txt,
+        h.cat_txt
     from new_hits h
-    join new_bill_text bt on bt.bill_uid = h.bill_uid
     join topic_regex tr on tr.topic_id = h.topic_id
 )
 {% if not full_scan %}
@@ -232,30 +235,29 @@ changed_bill_text as materialized (
 ),
 
 changed_hits as (
-    select bt.bill_uid, a.topic_id
+    select bt.bill_uid, a.topic_id, bt.bill_updated_at, bt.txt, bt.cat_txt
     from changed_bill_text bt
     cross join lateral unnest(regexp_split_to_array(bt.txt, '[^a-z0-9]+')) as tok
     join changed_anchors a on a.anchor = tok
-    where strpos(bt.txt, a.keyword) > 0
-      and bt.txt ~ a.kw_rx
+    where case when a.anchor = tok then strpos(bt.txt, a.keyword) > 0 and bt.txt ~ a.kw_rx else false end
     union
-    select bt.bill_uid, na.topic_id
+    select bt.bill_uid, na.topic_id, bt.bill_updated_at, bt.txt, bt.cat_txt
     from changed_bill_text bt
     join changed_no_anchor_topics na on bt.txt ~ na.rx
+    where exists (select 1 from changed_no_anchor_topics)
 ),
 
 leg_changed as (
     select
         tr.topic_id,
         tr.topic_query_id,
-        bt.bill_uid,
-        (regexp_match(bt.txt, tr.rx))[1] as matched_term,
+        h.bill_uid,
+        (regexp_match(h.txt, tr.rx))[1] as matched_term,
         tr.topic_match_hash,
-        bt.bill_updated_at,
-        bt.txt,
-        bt.cat_txt
+        h.bill_updated_at,
+        h.txt,
+        h.cat_txt
     from changed_hits h
-    join changed_bill_text bt on bt.bill_uid = h.bill_uid
     join changed_topic_regex tr on tr.topic_id = h.topic_id
 )
 {% endif %}

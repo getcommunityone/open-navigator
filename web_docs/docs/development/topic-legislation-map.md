@@ -43,8 +43,11 @@ covered with no code change.
    `new_bill_text` / `changed_bill_text` are `MATERIALIZED` once per bill so subject/abstract subplans never re-run,
    `strpos()` rejects non-matches in C before single-keyword boundary confirmation, a fallback CTE covers any
    zero-alphanumeric keyword, and `topic_regex` runs only on matched `(bill_uid, topic_id)` pairs to keep exact
-   `matched_term` parity. This replaced the 16 KB `all_regex` scan (which benchmarked at ~43 min on `title` alone and
-   ran >41 min without finishing on 1.557M bills) with a ~3.3 min projected scan (`1.253s` per 10,000 bills on `title`).
+   `matched_term` parity. `set local enable_mergejoin = off` keeps Postgres on an in-memory hash join instead of sorting
+   token rows to disk (which hit `temp_file_limit = 5 GB`). This replaced the 16 KB `all_regex` scan (which benchmarked
+   at ~43 min on `title` alone and ran >41 min without finishing on 1.557M bills) — live full `dev` build of
+   `int_topic_bill_match` completed in **`635.41s` (10m 35s)** for **`173,215` rows** across all `1,556,774` bills
+   with `subject + title + abstract`.
    Incremental runs scan only bills added or updated
    since the last run (`bills.dbt_loaded_at`), plus all bills for any topic whose keyword or scope fingerprint
    (`int_topic_bill_match_hash`) changed; `topic_bill_match_sync()` cleans up removed/re-scanned bills and updates
