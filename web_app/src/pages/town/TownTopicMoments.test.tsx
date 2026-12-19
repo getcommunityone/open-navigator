@@ -155,4 +155,11 @@ describe('TownTopicMoments (#4632)', () => {
     expect(out).toContain('fin-agenda.pdf')
     expect(out).toContain('Open the agenda')
   })
+
+  it('keeps the info trigger outside the section heading (#4782)', () => {
+    const out = html(data([row('aaaaaaaaaaa')], 1))
+    const h2 = out.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
+    expect(h2).toBe('Animal shelter in Testville’s meetings')
+    expect(out).toContain('aria-label="How this was calculated"')
+  })
 })

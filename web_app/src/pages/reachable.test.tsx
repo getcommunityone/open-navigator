@@ -36,6 +36,11 @@ describe('pages a reader can now reach (#4255)', () => {
     expect(renderToStaticMarkup(<CommunityPageLine jurisdictionId="x" placeName="X" eligible={false} />)).toBe('')
   })
 
+  it('a town’s front page hides decorative heading arrows from screen readers (#4782)', () => {
+    const out = render(<SectionTeasers place={place} />)
+    expect(out).toContain('Government <span aria-hidden="true">→</span>')
+  })
+
   it('takes death notices now that /obituaries shows them (#3244)', () => {
     expect(NOTICES_CAN_BE_READ).toBe(true)
     const html = render(<ObituarySubmitPage />)

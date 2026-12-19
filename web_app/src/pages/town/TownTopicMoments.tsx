@@ -51,10 +51,12 @@ export function TopicMomentsBody({
   return (
     <section className="mt-10 border-t-2 border-gray-900 pt-5" aria-labelledby={headingId} data-testid="town-topic-moments">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={headingId} className="text-xl font-bold text-gray-900">
-          {topic.label} in {place.name}’s meetings{' '}
+        <div className="flex items-baseline gap-2">
+          <h2 id={headingId} className="text-xl font-bold text-gray-900">
+            {topic.label} in {place.name}’s meetings
+          </h2>
           <HowCalculated caption={{ basis: basisCaption(place.name, topic, rows, data.total) }} />
-        </h2>
+        </div>
         {place.state_code && (
           <Link to={storyHref(topic.slug, place.state_code, query)} className="font-semibold text-teal-800 hover:underline">
             {hasMeetings && data.total > rows.length ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
