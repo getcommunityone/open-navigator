@@ -4339,7 +4339,19 @@ html.stance-snap .stance-intro {
 .stance-panel .fit-folded { display: none !important; }
 .stance-left-more { display: none; }
 @media (min-width: 768px) {
-  .stance-left-more[data-on] { display: inline-flex; align-self: flex-start; padding: 4px 0; min-height: 32px; font-size: 14px; }
+  .stance-left-more[data-on] {
+    display: inline-flex;
+    align-self: stretch;
+    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 8px 0 10px;
+    min-height: 36px;
+    font-size: 14px;
+    background: var(--paper, #fff);
+    border-top: 1px solid var(--rule, #e7e5e4);
+  }
   /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
   /* #1678: the progress segment names the screen. The bar's word and the box above the headline do not say it again.
