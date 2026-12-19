@@ -5,6 +5,7 @@ import { useOfferedProviders } from '../hooks/useOfferedProviders'
 // is stored pending for review — nothing is published automatically or emailed.
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import PanelSkeleton from './loading/PanelSkeleton'
 import {
   claimErrorMessage,
   claimProfile,
@@ -163,7 +164,7 @@ export default function ClaimProfile({ personId }: { personId: string }) {
       </h2>
 
       {authLoading || loading ? (
-        <p className="text-sm text-slate-600">Loading…</p>
+        <PanelSkeleton what="your profile status" minHeight={72} lines={2} />
       ) : !isAuthenticated ? (
         <>
           <p className="text-sm text-slate-600 mb-3">

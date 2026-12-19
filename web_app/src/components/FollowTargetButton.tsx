@@ -1,4 +1,5 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
+import { busyProps } from './loading/words'
 /**
  * Follow button for a place, a local leader or a topic (#3569), on the place page, the person page and People Finder.
  *
@@ -173,6 +174,10 @@ export default function FollowTargetButton({
         <button
           type="button"
           onClick={onClick}
+          {...busyProps(
+            f.busy,
+            `inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}`,
+          )}
           disabled={authLoading || f.busy}
           aria-pressed={isAuthenticated ? following : undefined}
           aria-label={following ? `Unfollow${who}` : label ? `${label} · ${name || `this ${NOUN[targetType]}`}` : `Follow${who}`}
@@ -182,13 +187,8 @@ export default function FollowTargetButton({
           onMouseLeave={() => setHover(false)}
           onFocus={() => setHover(true)}
           onBlur={() => setHover(false)}
-          className={`inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}`}
         >
-          {f.busy ? (
-            <span className="h-4 w-4 border-2 border-t-transparent border-current rounded-full animate-spin" aria-hidden="true" />
-          ) : (
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          )}
+          <Icon className="h-4 w-4" aria-hidden="true" />
           <span>{word}</span>
         </button>
         {promise && !following && (

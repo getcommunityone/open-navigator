@@ -2,6 +2,9 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Dialog, Transition } from '@headlessui/react'
+import InlineSkeleton from '../components/loading/InlineSkeleton'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import { busyProps } from '../components/loading/words'
 import {
   ArrowLeftIcon,
   MagnifyingGlassIcon,
@@ -595,7 +598,9 @@ function QuestionDetailPanel({
               </span>
             </div>
             {loading || !detail ? (
-              <div className="mt-2 h-5 w-64 animate-pulse rounded bg-gray-100" />
+              <div className="mt-2 h-5">
+                <InlineSkeleton width="16rem" />
+              </div>
             ) : (
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
                 <button
@@ -823,7 +828,7 @@ function QuestionDashboardModal({
 
                 <div className="max-h-[70vh] overflow-y-auto px-6 py-5">
                   {isLoading || !detail ? (
-                    <div className="my-4 h-5 w-5 animate-spin rounded-full border-b-2 border-indigo-600" />
+                    <PanelSkeleton what="the question" minHeight={160} />
                   ) : (
                     <>
                       {/* Plain summary — every number is a scoped count from the API. */}
@@ -940,7 +945,7 @@ function QuestionDashboardModal({
                           )}
                         </div>
                         {instancesLoading ? (
-                          <div className="my-3 h-5 w-5 animate-spin rounded-full border-b-2 border-indigo-600" />
+                          <PanelSkeleton what="the decisions" minHeight={120} />
                         ) : rows.length === 0 ? (
                           <p className="text-sm text-gray-500">No decisions in this scope.</p>
                         ) : (
@@ -1165,10 +1170,12 @@ function QuestionMeetingList({
               <button
                 type="button"
                 onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="font-medium text-indigo-600 hover:underline disabled:text-gray-400"
+                {...busyProps(
+                  isFetchingNextPage,
+                  'font-medium text-indigo-600 hover:underline disabled:text-gray-400',
+                )}
               >
-                {isFetchingNextPage ? 'Loading…' : 'Show more meetings'}
+                Show more meetings
               </button>
             )}
           </div>
