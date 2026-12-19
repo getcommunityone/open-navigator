@@ -1,0 +1,64 @@
+---
+sidebar_position: 48
+title: Offloading Discover website reads to Azure (design)
+description: Design for reading government websites in Azure Blob batches with local fallback, no database in Azure, deterministic host splitting, and owner approval before any cloud run (#4687).
+---
+
+# Offloading Discover website reads to Azure
+
+Issue: [#4687](https://github.com/getcommunityone/open-navigator/issues/4687).
+
+## Goal
+
+Reading governments' websites is Discover's slowest step (~84,000 places remaining as of 2026-12-18) and uses no
+YouTube API quota. This design lets an Azure worker read websites **without running a database in Azure**, using
+plain JSONL files in Blob Storage, while this machine stays the fallback and keeps all YouTube traffic.
+
+With Azure turned off, Discover runs identically to today.
+
+## Blob layout (`discover-sites`)
+
+| Prefix | One JSON line per place | Fields |
+|---|---|---|
+| `todo/<batch>.jsonl` | Candidate website assigned to Azure | `jurisdiction_id`, `entity`, `state_code`, `geoid`, `website_url`, `host`, `lease_until` (UTC ISO-8601) |
+| `done/<batch>.jsonl` | Result written back by the worker | `jurisdiction_id`, `entity`, `state_code`, `geoid`, `youtube_links` (`https://` YouTube URLs only), `outcome`, `read_at` (UTC ISO-8601) |
+
+Allowed `outcome` values: `ok`, `no_links`, `blocked_403`, `rate_limited_429`, `bot_check`, `timeout`, `error`.
+Only `ok` and `no_links` stamp `site_checked_at` on import; `blocked_403`, `rate_limited_429`, `bot_check`, `timeout`,
+and `error` stay unchecked so the place is never silently marked done.
+
+## Host splitting and YouTube boundary
+
+- **One host, one machine.** `scrapers.youtube.discover_offload.assign_worker()` hashes the normalized host
+  (`discover_speed.site_host`, BLAKE2b 8-byte bucket in `[0, 1)`). A host assigned to Azure (`bucket < azure_share`,
+  default `0.5`) is never read locally during that lease, and vice versa.
+- **No YouTube in Azure.** Empty URLs, malformed URLs (`is_malformed_website_url`), and `youtube.com` / `youtu.be`
+  URLs (`is_youtube_url`) always stay local (`"local"`). Guessed handles and YouTube API searches stay on this
+  machine because cloud IPs trigger more bot checks on `youtube.com`.
+- **Same scraping rules everywhere.** `open-navigator` user agent, one request at a time per host, and stop
+  immediately on `403`, `429`, or a bot check.
+
+## Lease expiry and fallback
+
+- Every exported `todo` row carries a UTC `lease_until` (default: 2 hours from export).
+- `expired_leases(todo_rows, done_rows)` returns any `todo` row without a matching `done` result whose
+  `lease_until <= now`, so this machine picks it back up cleanly.
+- Importing `done/<batch>.jsonl` defaults to dry-run; `--apply` calls the existing `stamp_site_checked()` helper
+  on the local warehouse (`OPEN_NAVIGATOR_DATABASE_URL`).
+
+## Local CLI
+
+```bash
+python -m scrapers.youtube.discover_offload export --input places.json --out todo/batch-001.jsonl
+python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl
+python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl --apply
+```
+
+## Compute choice, cost estimate, and owner gate
+
+No Azure resource, Databricks job, or Terraform change is deployed by this PR. Before any cloud run:
+
+1. Measure wall time and cost per 10,000 places on a small sample (compare a Databricks job on existing credits vs.
+   an Azure Container Apps Job).
+2. Present the measured cost per 10,000 places and the month's budget to the owner for written approval.
+3. The owner deploys any Terraform or bundle changes.
