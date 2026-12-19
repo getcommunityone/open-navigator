@@ -14,6 +14,7 @@ import {
 import { MeetingChatSidebar } from '../components/meeting-chat/MeetingChatSidebar'
 import { MeetingChatThread } from '../components/meeting-chat/MeetingChatThread'
 import { useAuth } from '../contexts/AuthContext'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 function scopeLabel(scope: MeetingChatScope): string {
   if (scope.city && scope.state) {
@@ -144,7 +145,9 @@ export default function MeetingChat() {
             </div>
           </div>
           {authLoading ? (
-            <p className="flex flex-1 items-center justify-center text-sm text-slate-500" role="status">Loading…</p>
+            <div className="flex flex-1 items-center justify-center p-4">
+              <PanelSkeleton what="the chat" minHeight={120} />
+            </div>
           ) : !isAuthenticated ? (
             <SignInToChat scopeLabel={label} />
           ) : (

@@ -7,6 +7,7 @@ import { withSpan } from '../instrumentation'
 import RecordActions from '../components/actions/RecordActions'
 import { townPath } from '../utils/townPaths'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import {
   BODY_MEETINGS_LIMIT,
   formatDay,
@@ -48,7 +49,7 @@ export default function BodyDetail() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-5xl px-4 pb-10 sm:px-6">
-        {isLoading && <p className="text-gray-600">Loading…</p>}
+        {isLoading && <PageSkeleton what="the governing body" />}
         {isError && (
           <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">This body could not be loaded.</p>
         )}

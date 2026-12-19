@@ -57,6 +57,30 @@ on this machine only and ignores a press sent by another website.
 own session name and a stand-in `tmux`. Before that, running the root tests ended the developer's real session and
 with it the API, the web app and the docs (#1753).
 
+## Nightly timers
+
+Jobs that run on this machine on their own, as systemd user timers. None of them publishes to Neon or Lakebase.
+
+| Timer | When | What it does | Docs |
+|---|---|---|---|
+| `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze | `web_docs/docs/data-sources/openpublica.md` |
+| `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
+| `job-watch` | every 15 minutes | Sends a phone alert when a long job ends or stalls | `job-alerts.md` |
+
+Install the topic timer, see when it runs next, read its last run, run it once now, and turn it off:
+
+```bash
+make topic-nightly-install
+systemctl --user list-timers topic-nightly.timer
+journalctl --user -u topic-nightly.service -n 50
+tail -n 1 data/cache/topic_nightly/runs.jsonl
+make topic-nightly
+systemctl --user disable --now topic-nightly.timer
+```
+
+When another dbt build holds the lock at 5:30, that morning is skipped and the next one catches up. A failure sends a
+job alert (set `JOB_WATCH_NTFY_TOPIC` in `~/.config/open-navigator/job-watch.env`, as in `job-alerts.md`).
+
 ## Stop it
 
 ```bash

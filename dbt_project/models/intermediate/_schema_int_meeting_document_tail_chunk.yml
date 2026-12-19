@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_meeting_document_tail_chunk
+    description: >
+      Overlapping 60,000-character tail tsvector chunks (500-char overlap, starting at
+      char 30,000) for long agenda and minutes PDFs (word_count >= 12,000), GIN-indexed
+      so topic_document_link can run exact phraseto_tsquery matching past Postgres's
+      16,383-word tsvector position limit without regex scanning (#4655).
+    columns:
+      - name: tail_chunk_id
+        description: "Primary key — md5(event_meeting_document_id || '|' || chunk_offset)."
+        data_tests:
+          - unique
+          - not_null
+      - name: event_meeting_document_id
+        description: "FK -> event_meeting_document.event_meeting_document_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting_document')
+                field: event_meeting_document_id
+      - name: chunk_offset
+        description: "1-based character offset in event_meeting_document.content."
+        data_tests:
+          - not_null
+      - name: content_tsv
+        description: "English tsvector for substr(content, chunk_offset, 60000)."
+        data_tests:
+          - not_null

@@ -6,6 +6,8 @@ import OrganizationFunding from '../components/OrganizationFunding'
 import RecordActions from '../components/actions/RecordActions'
 import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
+import PageSkeleton from '../components/loading/PageSkeleton'
+import { busyProps } from '../components/loading/words'
 
 /**
  * Organization page (#1015) at /organizations/:masterOrgId: who the organization is (from the organization master
@@ -90,7 +92,7 @@ export default function OrganizationPage() {
     enabled: false,
   })
 
-  if (q.isPending) return <div className="mx-auto max-w-4xl px-4 py-12 text-stone-500">Loading…</div>
+  if (q.isPending) return <PageSkeleton what="the organization" />
   if (q.isError) {
     const notFound = (q.error as { response?: { status?: number } })?.response?.status === 404
     return (
@@ -219,10 +221,12 @@ export default function OrganizationPage() {
             <button
               type="button"
               onClick={() => (more.data ? more.fetchNextPage() : more.refetch())}
-              disabled={more.isFetching}
-              className="mt-4 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+              {...busyProps(
+                more.isFetching,
+                'mt-4 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50',
+              )}
             >
-              {more.isFetching ? 'Loading…' : 'Show more'}
+              Show more
             </button>
           )}
         </section>

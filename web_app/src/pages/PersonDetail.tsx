@@ -16,6 +16,7 @@ import {
   DocumentTextIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
+import PageSkeleton from '../components/loading/PageSkeleton'
 
 interface PersonOrganization {
   title: string | null
@@ -117,14 +118,7 @@ export default function PersonDetail() {
   if (isLoading) {
     return (
       <div className="min-h-screen page-bg py-8">
-        <div className="max-w-4xl mx-auto px-4">
-          <div className="flex justify-center items-center h-96">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading person details...</p>
-            </div>
-          </div>
-        </div>
+        <PageSkeleton what="the person" />
       </div>
     )
   }

@@ -5,6 +5,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { looksLikeStreetAddress, NO_STREET_ADDRESS, resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
+import { busyProps } from './loading/words'
 import {
   fetchZipLookup,
   locationFromAnswer,
@@ -601,23 +602,17 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
 
           <button
             type="submit"
+            {...busyProps(
+              isLoading,
+              'w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2',
+            )}
             disabled={isLoading || needsChoice || !zipValid}
-            className="w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             style={{ backgroundColor: '#354F52' }}
             onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
             onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
           >
-            {isLoading ? (
-              <>
-                <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                <span>Finding…</span>
-              </>
-            ) : (
-              <>
-                <MagnifyingGlassIcon className="h-5 w-5" />
-                <span>Find My Community</span>
-              </>
-            )}
+            <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+            <span>Find My Community</span>
           </button>
         </form>
       ) : (
@@ -680,23 +675,16 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
 
           <button
             type="submit"
-            disabled={isLoading}
-            className="w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            {...busyProps(
+              isLoading,
+              'w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2',
+            )}
             style={{ backgroundColor: '#354F52' }}
             onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
             onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
           >
-            {isLoading ? (
-              <>
-                <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                <span>Finding…</span>
-              </>
-            ) : (
-              <>
-                <MagnifyingGlassIcon className="h-5 w-5" />
-                <span>Find My Community</span>
-              </>
-            )}
+            <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+            <span>Find My Community</span>
           </button>
         </form>
       )}

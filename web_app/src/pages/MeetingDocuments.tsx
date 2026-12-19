@@ -12,6 +12,7 @@ import {
   DocumentViewerProvider,
   useDocumentViewer,
 } from '../components/DocumentViewerContext'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 /**
  * Jurisdiction-scoped "Meeting Documents" browser.
@@ -258,12 +259,7 @@ export default function MeetingDocumentsByYear({ jurisdictionId }: { jurisdictio
         )}
 
       {/* Loading */}
-      {isLoading && (
-        <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
-          <div className="mx-auto mb-4 inline-block h-10 w-10 animate-spin rounded-full border-b-2 border-[#1d6b5f]" />
-          <p className="text-gray-600">Loading meeting documents…</p>
-        </div>
-      )}
+      {isLoading && <PanelSkeleton what="the meeting documents" minHeight={160} />}
 
       {/* Error */}
       {isError && (

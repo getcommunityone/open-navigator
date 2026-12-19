@@ -126,17 +126,18 @@ the skeletons in shadcn/ui, MUI and react-loading-skeleton are plain grey boxes,
 ## What is left
 
 This change moved the home page, the story maps and page loaders, the Batch jobs page, the admin sign-in check and the route
-loader. The rest moves in batches, one pull request each, under #3687. Each one takes its files off `STILL_TO_MOVE` in the
-guard test, which only ever gets shorter.
+loader. The rest moved in batches, one pull request each, under #3687. `STILL_TO_MOVE` in `loadingKit.guard.test.ts` is now
+empty, so the guard test rejects any new bare `Loading…`, spinner or pulse outside `components/loading/` (and the live status
+dots in `LIVE_DOTS`).
 
 | Batch | Screens |
 | --- | --- |
 | 1, the rest | Home: story lenses, nonprofit grants, companies, the data stories list |
-| 2 | Story panels and charts: news, upcoming, nonprofits, ballot measures, outcomes, timeline |
-| 3 | Location layers and other maps: cameras, health centers, sites, jurisdictions, the data explorer map |
-| 4 | Place, person, organization, bill, grant and decision pages |
-| 5 | Search and browse: search, people, topics, causes, questions, data centers |
-| 6 | Meeting and document viewers |
-| 7 | Admin pages that stay in this repo (the others move to agile-navigator first) |
+| 2 | Story panels and charts: **done** (`DecisionCardList`, `FollowTheMoney`, `MeetingCardList`, `MoneyGameModal`, `SocialStats`, `TopicMeetingList`, `KpiDrill`, `StoryVoteScreens`, `ThisWeek`, `TopicStory`, plus `AddressLookup`, `ClaimProfile`, `FollowButton`, `FollowTargetButton`, and `utils/dataStory.ts`) |
+| 3 | Location layers and other maps: cameras, health centers, sites, jurisdictions, the data explorer map (`PolicyMap` moved in batch 2) |
+| 4 | Place, person, organization, bill, grant and decision pages: **done** (`BillDetail`, `BodyDetail`, `DecisionDetail`, `EventBillDetail`, `GrantDetail`, `OrganizationPage`, `PersonDetail`, plus `MeetingBillLinks`) |
+| 5 | Search and browse: **done** (`JurisdictionsSearch`, `Nonprofits`, `PeopleFinder`, `PolicyMap`, `PolicyQuestionPage`, `PolicyQuestionsPage`, `UnifiedSearch`) |
+| 6 | Meeting and document viewers: **done** (`MeetingByVideo`, `MeetingChat`, `MeetingCompare`, `MeetingDetail`, `MeetingDocuments`, `OpenPublicaMeeting`, `OpenPublicaTranscript`) |
+| 7 | Admin pages that stay in this repo (the others move to agile-navigator first): **done** (`DataSourcesPanel`, `ApplicationLinksAdminPage`, `BatchDiscoverMissesPage`, `FacebookMeetingsAdminPage`, `LighthouseReportPage`, `MeetingKindsAdminPage`, `ReadReviewPage`) |
 | 8 | Data explorer tables |
 | 9 | Legacy routes (`/home-original`, dashboard, heatmap and others): retired in #4211, each old address redirects (`web_app/src/data/oldPageRedirects.ts`) |

@@ -393,6 +393,132 @@ and cost measurement (and checking whether nested year subfolders are common acr
 `GOOGLE_DRIVE_API_KEY`. Wiring `google_drive` into `scrapers.platforms.doctext.PLATFORMS` and downstream dbt staging/mart
 models follows once that live sample confirms quota, access rates, and direct download/export behavior.
 
+## ParentSquare (#4574)
+
+The #4379 re-read (2026-12-18) found 274 governments, nearly all school districts, in 29 states that link board agendas
+or minutes to ParentSquare (`parentsquare.com`). ParentSquare is a K–12 school messaging and communication platform, not
+a dedicated public meeting vendor.
+
+**Decision (recommended, 2026-12-18): link-only.** Fetch nothing from `parentsquare.com` and build no ParentSquare
+reader. Show the district's agendas page link from `bronze.bronze_jurisdiction_page_link` on its place page (no new
+table). Any change to read public board agenda/minutes files automatically requires explicit owner approval first (and
+an `AGENTS.md` exception, plus confirmation that only public no-sign-in agendas/minutes are read and never messages,
+posts, directories, or anything naming a student).
+
+### What was checked (2026-12-18)
+
+Fetched politely with the `open-navigator/1.0 (https://github.com/getcommunityone/open-navigator)` user agent, single
+sequential requests, no login and no bypass:
+
+| URL | Status / date | Notes |
+|---|---|---|
+| `https://www.parentsquare.com/robots.txt` | HTTP 200 (`Last-Modified: Fri, 18 Dec 2026 18:35:48 GMT`) | Disallows `User-agent: *` from `/feeds/`, `/schools/`, `/groups/`, and other core paths; no `Crawl-delay` |
+| `https://www.parentsquare.com/terms/` | HTTP 200 (`Last Updated: March 26, 2026`) | Terms of Use restrict copying/sharing public or private pages without consent and prohibit harvesting info about others |
+| `https://www.parentsquare.com/privacy/` | HTTP 200 | Confirms FERPA/COPPA scope, student/school IDs, grades, attendance, directories, and message contents |
+| `https://www.parentsquare.com/agreement/` | HTTP 200 (`Last Updated: March 26, 2026`) | Confirms District retains ownership of District Data; Section 2.8 covers COPPA/FERPA; Section 2.9 restricts copying Subscription Services |
+| `https://www.parentsquare.com/terms/smart-sites/` | HTTP 200 (`Last Updated: February 10, 2025`) | No automated-access exception for public websites |
+
+### `robots.txt` (checked 2026-12-18)
+
+Source: `https://www.parentsquare.com/robots.txt`
+
+```text
+ User-agent: *
+ Disallow: /feeds/
+ Disallow: /schools/
+ Disallow: /groups/
+ Disallow: /polls/
+ Disallow: /links/
+ Disallow: /pledges/
+ Disallow: /sections/
+ Disallow: /grades/
+ Disallow: /polls/
+ Disallow: /users/
+ Disallow: /comments/
+ Disallow: /wish_list_items/
+```
+
+The file also adds `User-agent: facebookexternalhit` with `Allow: /feeds/` (noting in a comment that this is for
+Facebook post-sharing previews) while keeping the same `Disallow` list for all other paths listed above. No
+`Crawl-delay` is set.
+
+### Relevant clauses, quoted verbatim (checked 2026-12-18)
+
+**Terms of Use** (`https://www.parentsquare.com/terms/`, Last Updated: March 26, 2026). The Terms do not contain the
+literal words "scrape", "crawler", "bot", or "automated access", and their introductory paragraph frames the Terms as
+"part of a legal agreement between ParentSquare, Inc. (“ParentSquare”) and your school, district, or other organization
+(your “District”)". Under **Use of ParentSquare Services**, they state that users may not:
+
+> "Copy, reproduce, or otherwise share any text, photos, videos, images, contacts, or any other information on a public or password-protected ParentSquare page, without prior express written consent of the owner and in any way that violates anybody’s rights."
+
+> "Harvest or otherwise collect information about others, including email addresses, without their consent."
+
+> "Download any file posted by another user of the Subscription Services that you know, or reasonably should know, cannot be legally distributed in such manner."
+
+Also under **Use of ParentSquare Services**:
+
+> "Materials uploaded to the Subscription Services may be subject to posted limitations on usage, reproduction, and/or dissemination. You are responsible for adhering to such limitations if you download the materials."
+
+Under **No Unlawful or Prohibited Use**:
+
+> "As a condition of your use of the Subscription Services, you warrant to ParentSquare that you will not use the Subscription Services for any purpose that is unlawful or prohibited by these Terms of Use. You may not use the Subscription Services in any manner which could damage, disable, overburden, or impair our services or systems, or interfere with any other party’s use and enjoyment of the Subscription Services."
+
+Under **Materials Provided to ParentSquare or Posted on Any ParentSquare Website**:
+
+> "ParentSquare does not claim ownership of the materials you provide to ParentSquare (including feedback and suggestions) or post, upload, input, or submit to any of the Subscription Services (collectively, “Submissions”). You retain ownership of your Submissions."
+
+**Privacy Policy** (`https://www.parentsquare.com/privacy/`):
+
+Under **4. How We Use Your Information**:
+
+> "We use your data to provide the services and follow the rules set by FERPA (the Family Educational Rights and Privacy Act)."
+
+Under **7. Children’s Privacy (COPPA)**:
+
+> "ParentSquare follows COPPA (the Children’s Online Privacy Protection Act)."
+
+Under **8. Visibility & Security**:
+
+> "Directories: Your name and contact info may be visible to other parents in a school directory, depending on your District’s settings."
+
+> "Social Media: If your District shares posts to social media or a District website, those photos/posts become public and are no longer covered by this Privacy Policy."
+
+Under **2. Information We Collect**, Subscription Services collect: `Identifiers` ("student and school IDs"),
+`Education Info` ("Grades, courses, attendance, teachers, group memberships, and extracurricular activities"), and
+`Sensitive Info` ("Health information, account logins and the content of certain messages sent via the Subscription
+Services").
+
+**School Agreement** (`https://www.parentsquare.com/agreement/`, Last Updated: March 26, 2026):
+
+Section **2.8 Compliance with Applicable Laws** confirms districts warrant compliance with COPPA and FERPA. Section
+**2.9 Other Restrictions** states:
+
+> "District may not ... (c) attempt to gain unauthorized access to the Subscription Services or their related systems or networks, (d) permit direct or indirect access to or use of the Subscription Services in a way that circumvents a contractual usage limit, or bypass or breach any security device or protection included in the Subscription Services, (e) copy the Subscription Services or any part, feature, function, or user interface thereof"
+
+Section **4.1 Ownership** states:
+
+> "(a) District retains all right, title, and interest, including all related intellectual property rights, in and to District Data"
+
+**Service-Specific Terms for Smart Sites** (`https://www.parentsquare.com/terms/smart-sites/`, Last Updated: February 10,
+2025), Section **3. Ownership**:
+
+> "As between the parties, (a) District retains all right, title and interest, including all related intellectual property rights, in and to District Data, including District’s name, logo and brand features, and (b) ParentSquare retains all right, title and interest, including all related intellectual property rights, in and to Smart Sites and the Website, excluding any District Data included therein."
+
+### Why link-only
+
+1. **`robots.txt` blocks core paths.** `User-agent: *` is disallowed from `/feeds/`, `/schools/`, `/groups/`, `/links/`,
+   and other school/district paths (`facebookexternalhit` alone is allowed under `/feeds/`).
+2. **Terms are restrictive and ambiguous for third-party automated access.** Even though "scraping" is not named
+   explicitly and districts own their Submissions/District Data, the Terms restrict copying, reproducing, or sharing any
+   information on a **"public or password-protected ParentSquare page, without prior express written consent of the owner
+   and in any way that violates anybody’s rights"**, and prohibit harvesting information about others. Per `AGENTS.md`
+   (Scraping), where terms restrict or are unclear about automated collection, we cite or link instead of scraping.
+3. **Not on the `AGENTS.md` public meeting platform exception list.** Unlike Granicus, Legistar, BoardDocs, or PowerDMS
+   (#538), ParentSquare is not covered by the vendor `robots.txt` exception.
+4. **FERPA/COPPA and minor-privacy risk (`AGENTS.md`, Minors and students).** ParentSquare is a K–12 messaging service
+   holding student records, directories, and classroom communications. We never name, quote, or tag a child or student.
+   Linking out avoids accidentally pulling adjacent posts or files containing student information.
+
 ## Governments that post meetings only on Facebook (#538)
 
 Tuscaloosa County's only meeting video is on its own Facebook page, and Brookwood, Alabama has no meetings page at all, only

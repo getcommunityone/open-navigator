@@ -240,3 +240,28 @@ selectors:
           value: meeting_browse
         - method: fqn
           value: recent_transcribed_meeting
+
+  # ---------------------------------------------------------------------------
+  # nightly_meetings_topic_nightly (#4582) — nightly_meetings without the three
+  # topic tests dbt's eager test selection pulls in (they read event_documents).
+  # They check the keyword scan against the transcripts, so they belong after the
+  # scan: in a meetings build the night's new transcripts aren't scanned yet and
+  # assert_keyword_scan_covers_every_transcript fails every time. The topic build
+  # that follows (hosting.topic_nightly, or /nightly-crawl's topic links step)
+  # runs them. dbt ignores --exclude next to --selector, so it lives here.
+  #   dbt build --selector nightly_meetings_topic_nightly
+  # ---------------------------------------------------------------------------
+  - name: nightly_meetings_topic_nightly
+    description: >
+      nightly_meetings minus the topic tests that belong after the keyword scan (#4582).
+    definition:
+      union:
+        - method: selector
+          value: nightly_meetings
+        - exclude:
+            - method: fqn
+              value: assert_keyword_scan_covers_every_transcript
+            - method: fqn
+              value: assert_keyword_topic_covers_every_source_year
+            - method: fqn
+              value: assert_topic_link_place_matches_keyword_topic

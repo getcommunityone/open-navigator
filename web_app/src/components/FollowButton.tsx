@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../lib/api'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { CheckIcon } from '@heroicons/react/24/solid'
+import { busyProps } from './loading/words'
 
 interface FollowButtonProps {
   // Places, leaders and topics use FollowTargetButton (/api/follows, #3569); there is no /social/follow/leader route.
@@ -78,35 +79,31 @@ export default function FollowButton({
     return (
       <button
         onClick={handleClick}
-        disabled={isLoading}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`
-          inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium
-          transition-all duration-200 border
-          ${isFollowing 
-            ? isHovered
-              ? 'bg-red-50 border-red-300 text-red-700 hover:bg-red-100'
-              : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
-            : 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-          }
-          disabled:opacity-50 disabled:cursor-not-allowed
-        `}
+        {...busyProps(
+          isLoading,
+          `inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 border ${
+            isFollowing
+              ? isHovered
+                ? 'bg-red-50 border-red-300 text-red-700 hover:bg-red-100'
+                : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+              : 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
+          } disabled:opacity-50 disabled:cursor-not-allowed`,
+        )}
       >
-        {isLoading ? (
-          <span className="h-4 w-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
-        ) : isFollowing ? (
+        {isFollowing ? (
           <>
             {isHovered ? (
-              <UserMinusIcon className="h-4 w-4" />
+              <UserMinusIcon className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <CheckIcon className="h-4 w-4" />
+              <CheckIcon className="h-4 w-4" aria-hidden="true" />
             )}
             <span>{isHovered ? 'Unfollow' : 'Following'}</span>
           </>
         ) : (
           <>
-            <UserPlusIcon className="h-4 w-4" />
+            <UserPlusIcon className="h-4 w-4" aria-hidden="true" />
             <span>Follow</span>
           </>
         )}
@@ -119,35 +116,31 @@ export default function FollowButton({
     <div className="inline-flex items-center gap-3">
       <button
         onClick={handleClick}
-        disabled={isLoading}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`
-          inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold
-          transition-all duration-200 border-2
-          ${isFollowing 
-            ? isHovered
-              ? 'bg-red-50 border-red-400 text-red-700 hover:bg-red-100'
-              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
-            : 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-          }
-          disabled:opacity-50 disabled:cursor-not-allowed shadow-sm hover:shadow-md
-        `}
+        {...busyProps(
+          isLoading,
+          `inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all duration-200 border-2 ${
+            isFollowing
+              ? isHovered
+                ? 'bg-red-50 border-red-400 text-red-700 hover:bg-red-100'
+                : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+              : 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
+          } disabled:opacity-50 disabled:cursor-not-allowed shadow-sm hover:shadow-md`,
+        )}
       >
-        {isLoading ? (
-          <span className="h-5 w-5 border-2 border-t-transparent border-current rounded-full animate-spin" />
-        ) : isFollowing ? (
+        {isFollowing ? (
           <>
             {isHovered ? (
-              <UserMinusIcon className="h-5 w-5" />
+              <UserMinusIcon className="h-5 w-5" aria-hidden="true" />
             ) : (
-              <CheckIcon className="h-5 w-5" />
+              <CheckIcon className="h-5 w-5" aria-hidden="true" />
             )}
             <span>{isHovered ? 'Unfollow' : 'Following'}</span>
           </>
         ) : (
           <>
-            <UserPlusIcon className="h-5 w-5" />
+            <UserPlusIcon className="h-5 w-5" aria-hidden="true" />
             <span>Follow</span>
           </>
         )}

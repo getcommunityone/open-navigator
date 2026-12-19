@@ -6,6 +6,7 @@ import { MagnifyingGlassIcon, MapIcon as MapIconOutline, ListBulletIcon, Adjustm
 import USMap from '../components/USMap'
 import MultiSelect from '../components/MultiSelect'
 import { formatDateOnly } from '../lib/dates'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 interface Bill {
   bill_id: string
@@ -836,12 +837,7 @@ export default function PolicyMap() {
                 <p className="text-red-700">{String(mapError)}</p>
               </div>
             ) : mapLoading ? (
-              <div className="flex justify-center items-center h-96">
-                <div className="text-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                  <p className="text-gray-600">Loading map...</p>
-                </div>
-              </div>
+              <PanelSkeleton what="the map" minHeight={384} lines={0} />
             ) : (
               <USMap
                 stateData={mapData?.states || {}}
@@ -964,10 +960,7 @@ export default function PolicyMap() {
                     </div>
                   </div>
                 ) : isLoading ? (
-                  <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-4 text-gray-600">Loading bills...</p>
-                  </div>
+                  <PanelSkeleton what="the bills" minHeight={160} />
                 ) : billsData && billsData.total === 0 ? (
                   <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-8 text-center">
                     <div className="text-yellow-600 text-5xl mb-4">📭</div>

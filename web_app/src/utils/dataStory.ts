@@ -3,6 +3,7 @@
 // description, and nothing here invents a number. Voice: contrasts, counts, rankings, shares and change over time. No causes,
 // forecasts, judgments or claims about what people in general think: the records are meeting records, not a survey.
 import { placeLoadingText, placePhase } from './placePhase'
+import { loadingText } from '../components/loading/words'
 import type {
   AreaConcernsResponse,
   CommunityEventsResponse,
@@ -968,7 +969,7 @@ function screenTextRaw(
   const key = screen.chart!
   const st = status[key] ?? 'loading'
   const neutral = chartTitle(key)
-  if (st === 'loading') return { headline: neutral, context: 'Loading…', empty: false, failed: false }
+  if (st === 'loading') return { headline: neutral, context: loadingText('this part of the data'), empty: false, failed: false }
   // The table behind "Who spoke up" may not be in the database yet: that is a quiet line, not an error.
   if (key === 'positions' && (st === 'error' || !positionsLoaded(data[key] as DataCenterPositionsResponse | null | undefined))) {
     return { headline: `${PLAIN_NAMES.comments} about data centers`, context: POSITIONS_NOT_LOADED, empty: false, failed: false }

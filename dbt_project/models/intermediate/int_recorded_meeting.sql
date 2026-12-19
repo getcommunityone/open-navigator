@@ -67,6 +67,10 @@ documents as (
 -- #2918: a transcript not in the YouTube catalog still gets its place: Open Publica's own match, then the jurisdiction
 -- with the same state, name and type, then the only jurisdiction with that state and name. In 41,766 Open Publica
 -- meetings where the crosswalk and the unique-name match both resolve, they agree in all of them.
+-- #4660: a city that shares its name with a town never matched. Transcripts also say municipality, which
+-- jurisdictions stores as city or town. After the unique matches, a city or town meeting takes the one
+-- government of that name; when the city and the town are both governments, it takes the city. Consolidated
+-- city-counties use the hand-checked seed. A school district or county name is left to the typed match.
 openpublica_place as (
     select 'openpublica:' || o.meeting_id::text as video_id, max(o.jurisdiction_id::text) as jurisdiction_id
     from {{ ref('meeting_openpublica') }} as o
@@ -94,6 +98,34 @@ named_place as (
     having count(*) = 1
 ),
 
+-- One government city or town of that name. In Massachusetts the town is often the government and the
+-- Census city is not, so this follows is_government rather than always taking the city.
+municipal_government as (
+    select state_code::text as state_code, name::text as name, min(jurisdiction_id::text) as jurisdiction_id
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type in ('city', 'town')
+      and is_government
+    group by 1, 2
+    having count(*) = 1
+),
+
+-- Norwalk, CT: the city and the town are both governments. The city is the one that holds the meetings.
+city_when_town_also_government as (
+    select state_code::text as state_code, name::text as name,
+           min(jurisdiction_id::text) filter (where jurisdiction_type = 'city') as jurisdiction_id
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type in ('city', 'town')
+    group by 1, 2
+    having count(*) filter (where jurisdiction_type = 'city' and is_government) = 1
+       and count(*) filter (where jurisdiction_type = 'city') = 1
+       and count(*) filter (where jurisdiction_type = 'town' and is_government) >= 1
+),
+
+alias_place as (
+    select state_code::text as state_code, name::text as name, jurisdiction_id::text as jurisdiction_id
+    from {{ ref('consolidated_government_alias') }}
+),
+
 meetings as (
     select
         d.video_id,
@@ -103,7 +135,13 @@ meetings as (
         coalesce(
             case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
                  then yk.jurisdiction_id end,
-            op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id
+            op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id,
+            case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                 then mg.jurisdiction_id end,
+            case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                 then cg.jurisdiction_id end,
+            case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                 then al.jurisdiction_id end
         )                                                                       as jurisdiction_id,
         d.jurisdiction_name,
         coalesce(d.jurisdiction_type, y.jurisdiction_type)                      as jurisdiction_type,
@@ -115,15 +153,31 @@ meetings as (
     left join named_typed_place as nt
         on nt.state_code = d.state_code and nt.name = d.jurisdiction_name and nt.jurisdiction_type = d.jurisdiction_type
     left join named_place as np on np.state_code = d.state_code and np.name = d.jurisdiction_name
+    left join municipal_government as mg on mg.state_code = d.state_code and mg.name = d.jurisdiction_name
+    left join city_when_town_also_government as cg on cg.state_code = d.state_code and cg.name = d.jurisdiction_name
+    left join alias_place as al on al.state_code = d.state_code and al.name = d.jurisdiction_name
 
 
     union all
 
-    select y.video_id, y.meeting_date, y.state_code, y.state, coalesce(yk2.jurisdiction_id, ynp.jurisdiction_id), y.jurisdiction_name,
-           y.jurisdiction_type, y.title
+    select y.video_id, y.meeting_date, y.state_code, y.state,
+           coalesce(
+               yk2.jurisdiction_id,
+               ynp.jurisdiction_id,
+               case when coalesce(y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                    then ymg.jurisdiction_id end,
+               case when coalesce(y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                    then ycg.jurisdiction_id end,
+               case when coalesce(y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                    then yal.jurisdiction_id end
+           ),
+           y.jurisdiction_name, y.jurisdiction_type, y.title
     from youtube as y
     left join known_place as yk2 on yk2.jurisdiction_id = y.jurisdiction_id
     left join named_place as ynp on ynp.state_code = y.state_code and ynp.name = y.jurisdiction_name
+    left join municipal_government as ymg on ymg.state_code = y.state_code and ymg.name = y.jurisdiction_name
+    left join city_when_town_also_government as ycg on ycg.state_code = y.state_code and ycg.name = y.jurisdiction_name
+    left join alias_place as yal on yal.state_code = y.state_code and yal.name = y.jurisdiction_name
     where not exists (select 1 from documents as d where d.video_id = y.video_id)
 )
 

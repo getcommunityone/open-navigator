@@ -12,6 +12,7 @@ import {
   type MeetingKindSource,
   type OverrideKind,
 } from '../api/meetingKindReviews'
+import TableSkeleton from '../components/loading/TableSkeleton'
 
 const QUERY_KEY = ['admin', 'meeting-kind-reviews'] as const
 
@@ -163,7 +164,20 @@ export default function MeetingKindsAdminPage() {
 
       <div className="min-h-0 flex-1 overflow-auto">
         {isLoading ? (
-          <p className="text-sm text-slate-600">Loading…</p>
+          <TableSkeleton
+            what="the meeting kinds"
+            columns={[
+              { head: 'Title' },
+              { head: 'State' },
+              { head: 'P(not_gov)' },
+              { head: 'Keep score' },
+              { head: 'Effective' },
+              { head: 'Override' },
+            ]}
+            rows={6}
+            gridClass="grid grid-cols-[2.5fr_0.5fr_0.8fr_0.8fr_1fr_1.5fr] items-center gap-2"
+            rowHeight={64}
+          />
         ) : !data?.items.length ? (
           <p className="text-sm text-slate-600">
             No {kind} screens for this source
