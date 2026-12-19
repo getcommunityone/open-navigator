@@ -68,8 +68,10 @@ YouTube meetings that data center mentions read, placed the way the topic counts
 `int_recorded_meeting`. A meeting whose state and name match one government city or town takes that government,
 even when a same-named town or city also exists; `municipality` counts as city or town. When the city and the town
 are both governments, the city is used. Consolidated names such as Indianapolis come from
-`consolidated_government_alias`. Hand-checked wrong-state source placements (such as Hammond, IN filed under
-Hammond, IL) are redirected first by `source_place_correction` (#4669). A school-district meeting is not placed on the city of the same name. Rebuild
+`consolidated_government_alias`. Reviewed YouTube overrides (`int_youtube__attribution_override`, including
+unattributed `NULL` rows, #4678) and hand-checked wrong-state source placements (`source_place_correction`, such as
+Hammond, IN filed under Hammond, IL, #4669, and the single-government fixes in #4678) win ahead of catalog and name
+matches. A school-district meeting is not placed on the city of the same name. Rebuild
 `recorded_meeting_year` after that placement changes (#4660). Before #2596 it counted
 YouTube transcripts only, so OpenPublica raised topic counts but not the denominator (Texas, jobs and workforce, 2026:
 "85.9%"). The dbt test `assert_topic_meetings_within_recorded` fails if any topic, state and year has more topic meetings
