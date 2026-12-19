@@ -90,8 +90,9 @@ must never be shown as a first name. The rules and their tests are in
    for suppressed speakers), and keep officials' name and title. `_SAID_CTE_TMPL` on `GET /api/topics/{id}/meetings`
    also filters `speaker_kind IS DISTINCT FROM 'suppressed'` as defense in depth. A database without
    `meeting_passage_speaker` leaves the speaker fields null.
-6. **UI.** `HomeTopicStoryCard` and `TopicStory` pass the fields to the `StoryStatesMap` quote card as
-   `speakerName` / `role`, as the data-center cards already did.
+6. **UI.** `HomeTopicStoryCard`, `HomeCandidateTopicCard`, `HomeShapeMap`, `TopicStory` (including county map
+   passages), `stanceGame`, `saidCards` / `TopicRecordCards`, and `CitationLink` pass and display `speaker_role` even
+   when `speaker_display_name` is absent (`speakerName` / `role`, or role alone), matching `QuoteCard`.
 
 ## Privacy
 
@@ -103,7 +104,7 @@ This follows [Privacy and data ethics](privacy-and-data-ethics.md) and
 - Residents are "First L." in served data, at most.
 - No name is served for a speaker who says they are a student or under 18. No resident is named at a school board
   meeting. The minor check is conservative: "a senior at", "high school" and "my daughter's elementary" all suppress.
-- No sensitive trait is attached to a name. The role is "Resident", an official's title, or nothing.
+- No sensitive trait is attached to a name. The role is "Resident", an official's title, an explicit civic/public-role title from their own introduction, or nothing.
 - A hide or remove on this name ([#1281](https://github.com/getcommunityone/open-navigator/issues/1281)) clears
   `speaker_display_name` and `speaker_role`. The request is a `speaker_claim` row whose `comment_source` is
   `passage_speaker` and whose `public_comment_id` is the `meeting_passage_speaker_id` or the

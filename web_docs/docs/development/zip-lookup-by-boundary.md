@@ -67,6 +67,12 @@ after the geocoder lookup, which still supplies the state, county and coordinate
   `population_share` as a percent ("62% of ZIP 35401"; a share under 1% shows `<1%`, never 0%). When every question is
   answered the place is saved: an "(unincorporated)" answer is county-only, a school district answer fills
   `school_board`.
+- **The school district question is opt-in (owner, 2026-12-18, #4674).** When the ZIP splits school districts, the
+  picker shows an "Also choose my school district" box under the town question, unticked. While it is unticked the
+  school district question is hidden: the reader answers the town, then Find My Community saves it with no
+  `school_board`. Ticking the box shows the school district question, and the place is saved once both are answered.
+  A ZIP split only by school district shows just the box, and Find My Community goes on without one. A ZIP with one
+  school district still fills `school_board` with no question.
 - `available: true`, no questions, a resolved `place`: saved with no question.
 - `available: false`, a failed call, or no resolved place: the geocoder choices behave exactly as before. No share is
   invented.
