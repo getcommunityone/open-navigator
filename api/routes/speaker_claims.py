@@ -37,7 +37,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.auth import require_admin, require_auth
-from api.database import SessionLocal, get_db
+from api.database import SessionLocal, get_admin_db, get_db
 from api.models import SpeakerClaim, User
 from api.routes.search_postgres import get_db_pool
 
@@ -46,6 +46,7 @@ router = APIRouter(prefix="/people/comments", tags=["speaker-claims"])
 CurrentUser = Annotated[User, Depends(require_auth)]
 AdminUser = Annotated[User, Depends(require_admin)]
 DbSession = Annotated[Session, Depends(get_db)]
+AdminDbSession = Annotated[Session, Depends(get_admin_db)]
 CommentId = Annotated[str, Path(min_length=1, max_length=200)]
 tracer = trace.get_tracer(__name__)
 
@@ -253,7 +254,7 @@ def _review_out(c: SpeakerClaim) -> SpeakerClaimReviewOut:
 @router.get("/claims", response_model=list[SpeakerClaimReviewOut])
 def review_queue(
     admin: AdminUser,
-    db: DbSession,
+    db: AdminDbSession,
     status: Annotated[ClaimStatus, Query(description="Which requests to list")] = "pending",
     limit: Annotated[int, Query(ge=1, le=MAX_REVIEW_PAGE)] = 50,
 ) -> list[SpeakerClaimReviewOut]:
@@ -273,7 +274,7 @@ def review_queue(
 
 @router.post("/claims/{speaker_claim_id}/review", response_model=SpeakerClaimReviewOut)
 def review_claim(
-    speaker_claim_id: int, body: SpeakerClaimDecisionIn, admin: AdminUser, db: DbSession
+    speaker_claim_id: int, body: SpeakerClaimDecisionIn, admin: AdminUser, db: AdminDbSession
 ) -> SpeakerClaimReviewOut:
     """Approve or reject one request and stamp ``reviewed_at``. An approved hide or remove shows on the next page load
     (:func:`approved_hide_remove`). A moderator may change an earlier decision; deciding the same way again changes

@@ -48,7 +48,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.auth import require_admin
-from api.database import get_db
+from api.database import get_admin_db, get_db
 from api.models import Obituary, ObituaryPartner
 from api.seo import STATE_NAMES, site_url
 
@@ -110,7 +110,7 @@ class ObituaryPartnerCreated(BaseModel):
 
 @admin_router.post("", response_model=ObituaryPartnerCreated, status_code=201)
 def create_obituary_partner(
-    body: ObituaryPartnerCreate, db: Session = Depends(get_db)
+    body: ObituaryPartnerCreate, db: Session = Depends(get_admin_db)
 ) -> ObituaryPartnerCreated:
     with tracer.start_as_current_span("obituary_partners.create"):
         if not body.name:

@@ -40,7 +40,7 @@ from pydantic import BaseModel, Field, StrictBool, field_validator, model_valida
 from sqlalchemy.orm import Session, undefer
 
 from api.auth import require_admin
-from api.database import get_db
+from api.database import get_admin_db, get_db
 from api.models import Obituary, ObituaryRemovalRequest, User
 from api.seo import STATE_NAMES
 
@@ -313,7 +313,7 @@ def _moderate(
 def approve_obituary(
     obituary_id: uuid.UUID,
     body: ModerationBody | None = None,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
     user: User = Depends(require_admin),
 ) -> ModerationResult:
     with tracer.start_as_current_span("obituaries.approve"):
@@ -324,7 +324,7 @@ def approve_obituary(
 def reject_obituary(
     obituary_id: uuid.UUID,
     body: ModerationBody | None = None,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
     user: User = Depends(require_admin),
 ) -> ModerationResult:
     with tracer.start_as_current_span("obituaries.reject"):
@@ -335,7 +335,7 @@ def reject_obituary(
 def archive_obituary(
     obituary_id: uuid.UUID,
     body: ModerationBody | None = None,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
     user: User = Depends(require_admin),
 ) -> ModerationResult:
     with tracer.start_as_current_span("obituaries.archive"):
@@ -435,7 +435,7 @@ def request_removal(
 def list_removal_requests(
     status: Literal["open", "archived", "dismissed"] = Query("open"),
     limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
 ) -> list[RemovalQueueItem]:
     with tracer.start_as_current_span("obituaries.admin_removal_list"):
         rows = (
@@ -492,7 +492,7 @@ def _resolve_removal(request_id: uuid.UUID, action: str, db: Session, user: User
 @admin_router.post("/removal-requests/{request_id}/archive", response_model=ModerationResult)
 def archive_from_removal_request(
     request_id: uuid.UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
     user: User = Depends(require_admin),
 ) -> ModerationResult:
     """One click: take the notice down and close the request."""
@@ -503,7 +503,7 @@ def archive_from_removal_request(
 @admin_router.post("/removal-requests/{request_id}/dismiss", response_model=ModerationResult)
 def dismiss_removal_request(
     request_id: uuid.UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
     user: User = Depends(require_admin),
 ) -> ModerationResult:
     """Close the request and leave the notice as it is."""
