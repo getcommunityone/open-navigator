@@ -245,13 +245,17 @@ def stamp_site_checked(
             )
             updated = cur.rowcount > 0
             if not updated and table in _INSERT_ON_STAMP:
+                jid = _jurisdiction_id_for(table, gid)
+                # jurisdiction_id is named only when there is one: a migration-built school-district table
+                # generates it, and a generated column takes no value, not even NULL (#4735).
+                id_col, id_val = (", jurisdiction_id", ", %s") if jid is not None else ("", "")
                 cur.execute(
                     f"""
-                    INSERT INTO {table} (usps, geoid, site_checked_at, jurisdiction_id)
-                    VALUES (%s, %s, NOW(), %s)
+                    INSERT INTO {table} (usps, geoid, site_checked_at{id_col})
+                    VALUES (%s, %s, NOW(){id_val})
                     ON CONFLICT ({_conflict_key(table)}) DO UPDATE SET site_checked_at = NOW()
                     """,
-                    (st, gid, _jurisdiction_id_for(table, gid)),
+                    (st, gid, jid) if jid is not None else (st, gid),
                 )
                 updated = True
         finally:
@@ -295,13 +299,17 @@ def stamp_channel_checked(
             )
             updated = cur.rowcount > 0
             if not updated and table in _INSERT_ON_STAMP:
+                jid = _jurisdiction_id_for(table, gid)
+                # jurisdiction_id is named only when there is one: a migration-built school-district table
+                # generates it, and a generated column takes no value, not even NULL (#4735).
+                id_col, id_val = (", jurisdiction_id", ", %s") if jid is not None else ("", "")
                 cur.execute(
                     f"""
-                    INSERT INTO {table} (usps, geoid, channel_checked_at, jurisdiction_id)
-                    VALUES (%s, %s, NOW(), %s)
+                    INSERT INTO {table} (usps, geoid, channel_checked_at{id_col})
+                    VALUES (%s, %s, NOW(){id_val})
                     ON CONFLICT ({_conflict_key(table)}) DO UPDATE SET channel_checked_at = NOW()
                     """,
-                    (st, gid, _jurisdiction_id_for(table, gid)),
+                    (st, gid, jid) if jid is not None else (st, gid),
                 )
                 updated = True
         finally:

@@ -33,6 +33,8 @@ def test_a_school_district_with_no_row_gets_one_keyed_on_geoid(monkeypatch, stam
     assert len(inserts) == 1
     assert f"INSERT INTO {SCHOOL_DISTRICTS}" in inserts[0]
     assert "ON CONFLICT (geoid)" in inserts[0]
+    # A migration-built table generates jurisdiction_id, which takes no value, not even NULL.
+    assert "jurisdiction_id" not in inserts[0]
     conn.commit.assert_called_once()
 
 
@@ -51,3 +53,12 @@ def test_townships_keep_their_two_column_key(monkeypatch):
     inserts = _inserts(cur)
     assert f"INSERT INTO {TOWNSHIPS}" in inserts[0]
     assert "ON CONFLICT (usps, geoid)" in inserts[0]
+
+
+def test_special_districts_still_carry_their_jurisdiction_id(monkeypatch):
+    conn, cur = _conn(rowcount=0)
+    monkeypatch.setattr(dp, "ensure_scraped_tables", lambda _c: None)
+    assert dp.stamp_channel_checked(conn, state_code="TX", geoid="48001", entity="special_districts") is True
+    call = next(c for c in cur.execute.call_args_list if "INSERT INTO" in c.args[0])
+    assert "jurisdiction_id" in call.args[0]
+    assert call.args[1] == ("TX", "48001", "special_district_48001")
