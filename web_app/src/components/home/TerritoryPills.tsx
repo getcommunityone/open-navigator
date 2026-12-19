@@ -57,7 +57,7 @@ export default function TerritoryPills({ pills, onPick, current = null }: Props)
         const isCurrent = current === p.code
         if (p.meetings <= 0) {
           return (
-            <li key={p.code}>
+            <li key={p.code} className="max-md:hidden">
               <span
                 className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-stone-200 px-2.5 py-1 text-xs text-stone-500"
                 title={label}

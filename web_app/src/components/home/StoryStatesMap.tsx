@@ -63,7 +63,7 @@ import { youtubeThumbnail } from '../../lib/youtubeThumbnail'
 import MapQuoteControls, { quoteCardSide, pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
-import { pickInsight, type InsightInput } from '../../utils/chartInsight'
+import { mapMeetingTotals, pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
 import type { LayerPaint } from './compareLayers'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
@@ -157,6 +157,8 @@ interface Props {
   onDrillStart?: (stateCode: string) => void
   /** Real meetings per state (meeting-mentions `counts.by_state`); null while loading. */
   byState: StateMarker[] | null | undefined
+  /** The scope's full meeting count (e.g. caption facts `meetings`), which includes meetings not yet placed in a state (#4780). */
+  totalMeetings?: number | null
   /** Each state's real passages, by state code (speakers' own words first, then meeting passages). Its boxes cycle through
    *  them; a state without one has no card. */
   quotes?: Map<string, StateQuote[]>
@@ -449,7 +451,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, stationKind = null, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, totalMeetings, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, stationKind = null, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -1075,6 +1077,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
 
   // Title and key (#1409): the most impactful finding the real counts support (utils/chartInsight), the description as caption.
   const stateTotal = byState.reduce((a, r) => a + Math.max(0, r.meetings), 0)
+  const { total: mapTotal, unplaced } = mapMeetingTotals(stateTotal, totalMeetings)
   const topStates = [...byState].sort((a, b) => b.meetings - a.meetings).filter((r) => r.meetings > 0).slice(0, 2).map((r) => r.state ?? stateName(r.state_code))
   const subjectBare = subject.replace(/^an? /, '')
   const subjectPlural = subject.startsWith('a ') ? `${subjectBare}s` : subjectBare
@@ -1083,7 +1086,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const insight = pickInsight({
     subject: subjectPlural,
     place: grid.zoomed && zoom ? stateName(zoom.stateCode) : 'the United States',
-    totalMeetings: grid.zoomed && zoom ? meetings.get(zoom.stateCode) ?? 0 : stateTotal,
+    totalMeetings: grid.zoomed && zoom ? meetings.get(zoom.stateCode) ?? 0 : mapTotal,
     topPlaces: grid.zoomed ? [] : topStates,
     years: insightExtras?.years,
     heatByYear: insightExtras?.heatByYear,
@@ -1101,7 +1104,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
-  const caption = pointLayer ? undefined : showSites ? (jobLayer ? 'American Job Centers, U.S. Department of Labor' : shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : undefined
+  // #4780: when the scope's full meeting count exceeds the sum of state rows, say how many are placed vs unplaced.
+  const unplacedNote =
+    !pointLayer && !showSites && !grid.zoomed && unplaced > 0
+      ? `${fmt(stateTotal)} placed in a state; ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map.`
+      : undefined
+  const caption = pointLayer ? undefined : showSites ? (jobLayer ? 'American Job Centers, U.S. Department of Labor' : shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : unplacedNote
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords, sideWords: positionReading.sideWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
@@ -1143,7 +1151,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {...keyNav.stageProps}
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
-      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{pointControls}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{pointControls}</>) : crashLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}{pointControls}</>) : venueLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}{pointControls}</>) : stationKind ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="stations" />}{pointControls}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && !unplacedNote && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{pointControls}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{pointControls}</>) : crashLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}{pointControls}</>) : venueLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}{pointControls}</>) : stationKind ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="stations" />}{pointControls}</>) : compareControl}>
       <div
         ref={mapBoxRef}
         style={{ position: 'relative' }}
@@ -1152,6 +1160,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         }}
       >
       {keyNav.sr}
+      {!grid.zoomed && gridPending && (
+        <div className="pointer-events-none absolute inset-0 z-10" data-testid="national-grid-skeleton">
+          <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
+        </div>
+      )}
       <svg
         ref={svgRef}
         viewBox={vb}

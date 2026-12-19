@@ -226,6 +226,7 @@ export default function StoryScreenView(p: Props) {
       venueLayer={p.topicSlug === ENTERTAINMENT_SLUG}
       stationKind={stationKindOf(p.topicSlug)}
       byState={nationalCounts.data?.states ?? national.data?.states}
+      totalMeetings={p.readMeetings ?? undefined}
       quotes={quotes}
       highlight={scope.stateCode ?? null}
       zoom={scope.stateCode ? { stateCode: scope.stateCode } : null}
