@@ -130,3 +130,13 @@ describe('the phone bar (#4138)', () => {
     expect(html).not.toContain('Open search filters')
   })
 })
+
+describe('story topic chip row (#4774)', () => {
+  it('hides the redundant .sh-trend row whenever [data-story-bar] is present, not only on phones', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/stories/data-centers')
+    expect(html).toContain('body:has([data-story-bar]) .site-header .sh-trend { display: none; }')
+    expect(html).not.toMatch(/@media\s*\(max-width:\s*767px\)\s*\{\s*body:has\(\[data-story-bar\]\)/)
+  })
+})
