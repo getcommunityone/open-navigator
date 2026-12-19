@@ -57,4 +57,17 @@ describe('Data Center Story wiring', () => {
     expect(q.get('GA')![0]!.thumbnailUrl).toBe('https://op.example/m1.jpg')
     expect(q.get('TX')![0]!.thumbnailUrl).toBeNull()
   })
+  // #3064: Open Publica passages without YouTube pass archive.org audio_url through for fallback playback.
+  it('carries archive.org audio_url, or null', () => {
+    const q = topicStateQuotes(
+      [
+        { state_code: 'GA', excerpt: 'a <mark>data center</mark>', video_id: 'openpublica:m1', audio_url: 'https://archive.org/download/op-m1/m1.mp4' },
+        { state_code: 'TX', excerpt: 'a <mark>data center</mark>', video_id: 'openpublica:m2' },
+      ] as never,
+      'data-centers',
+      'data centers',
+    )
+    expect(q.get('GA')![0]!.audioUrl).toBe('https://archive.org/download/op-m1/m1.mp4')
+    expect(q.get('TX')![0]!.audioUrl).toBeNull()
+  })
 })

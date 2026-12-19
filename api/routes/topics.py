@@ -362,6 +362,9 @@ class TopicMeeting(HeadlineFields):
     # 'openpublica:<id>' and its video_url is the openpublica.com citation page, so the card plays this recording and
     # still links the citation. None when the video_id is a YouTube id or Open Publica gives no YouTube recording.
     youtube_id: Optional[str] = None
+    # Direct playable https://archive.org/ media URL for an Open Publica meeting (#3064), keeping video_url as the
+    # openpublica.com citation page. None when there is no archive.org recording.
+    audio_url: Optional[str] = None
     # A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when
     # the meeting has none; the map popup then shows no image box (never a stand-in).
     thumbnail_url: Optional[str] = None
@@ -493,6 +496,7 @@ _SAID_CTE_TMPL = f"""
                s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
         FROM meeting_passage_speaker s
         WHERE s.topic_transcript_link_id IN (SELECT topic_transcript_link_id FROM scoped)
+          AND s.speaker_kind IS DISTINCT FROM 'suppressed'
           AND s.speaker_display_name IS NOT NULL {TIER_FILTER}
         ORDER BY s.topic_transcript_link_id, s.meeting_passage_speaker_id
     ),
@@ -669,6 +673,31 @@ async def openpublica_recordings(conn: Any, video_ids: List[str]) -> dict[str, s
         logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica recordings", e)
         return {}
     return {str(r["video_id"]): str(r["youtube_id"]) for r in rows if _YOUTUBE_ID.fullmatch(str(r["youtube_id"]))}
+
+
+_OPENPUBLICA_MEDIA_SQL = """
+    SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_url
+    FROM meeting_openpublica o
+    WHERE o.meeting_id = ANY($1::text[]) AND o.video_url ILIKE 'https://archive.org/%'
+"""
+
+
+async def openpublica_media(conn: Any, video_ids: List[str]) -> dict[str, str]:
+    """video_id ('openpublica:<id>') -> https://archive.org/ media URL from meeting_openpublica (#3064).
+    {} when none has one, or without meeting_openpublica."""
+    ids = list(dict.fromkeys(v[len(_OPENPUBLICA_PREFIX):] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)))
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(_OPENPUBLICA_MEDIA_SQL, ids)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica media URLs", e)
+        return {}
+    return {
+        str(r["video_id"]): str(r["video_url"]).strip()
+        for r in rows
+        if str(r["video_url"] or "").strip().startswith("https://archive.org/")
+    }
 
 
 _OPENPUBLICA_THUMBNAIL_SQL = """
@@ -1206,25 +1235,32 @@ _PASSAGE_SPEAKER_SQL = f"""
     SELECT s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.topic_transcript_link_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 
 
 def speaker_fields(row: Optional[Any]) -> tuple[Optional[str], Optional[str]]:
-    """(speaker_display_name, speaker_role) from a meeting_passage_speaker row (#1231). A resident's name is cut to
-    "First L." again here (AGENTS.md, Privacy), whatever the table holds; officials keep their name and title."""
+    """(speaker_display_name, speaker_role) from a meeting_passage_speaker row (#1231, #3064). A resident's name is cut
+    to "First L." again here (AGENTS.md, Privacy), whatever the table holds; officials keep their name and title. When
+    a role is known without a name (and the speaker is not suppressed), keep the role."""
     if not row:
         return None, None
+    kind = row.get("speaker_kind")
+    if kind == "suppressed":
+        return None, None
     name = " ".join(str(row.get("speaker_display_name") or "").split()) or None
-    if name and row.get("speaker_kind") != "official":
+    if name and kind != "official":
         parts = name.split(" ")
         if len(parts) > 1 and not (len(parts) == 2 and len(parts[1]) == 2 and parts[1].endswith(".")):
             last = next((ch for ch in parts[-1] if ch.isalpha()), None)
             name = f"{parts[0]} {last.upper()}." if last else parts[0]
-    if not name:
+    role = " ".join(str(row.get("speaker_role") or "").split()) or None
+    if not name and not role:
         return None, None
-    return name, (row.get("speaker_role") or None)
+    return name, role
 
 
 async def _passage_speakers(conn: Any, link_ids: List[str]) -> dict[str, dict[str, Any]]:
@@ -2343,6 +2379,7 @@ async def topic_states(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
                 )
                 recordings = await openpublica_recordings(conn, [r["video_id"] for r in newest])
+                media_urls = await openpublica_media(conn, [r["video_id"] for r in newest])
                 thumbnails = await openpublica_thumbnails(conn, [r["video_id"] for r in newest])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic states failed")
@@ -2375,6 +2412,7 @@ async def topic_states(
                     n_keyword_hits=r["n_keyword_hits"] or 0,
                     start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
                     youtube_id=recordings.get(r["video_id"]),
+                    audio_url=media_urls.get(r["video_id"]),
                     thumbnail_url=thumbnails.get(r["video_id"]),
                     speaker_display_name=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[0],
                     speaker_role=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[1],
@@ -2720,14 +2758,18 @@ _DC_PASSAGE_SPEAKER_SQL = f"""
     SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.data_center_meeting_mention_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 _TOPIC_PASSAGE_SPEAKER_SQL = f"""
     SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.topic_transcript_link_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 

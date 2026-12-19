@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiSummary, dateBesideTitle, playLabel, quoteDate, resolveVideoId, scopedMeetingHref, stanceReason, startFromUrl, titleHasDate } from './quoteCardUtils'
+import { aiSummary, archiveMediaSrc, dateBesideTitle, isArchiveAudioOnly, playLabel, quoteDate, resolveVideoId, safeArchiveMediaUrl, scopedMeetingHref, stanceReason, startFromUrl, titleHasDate } from './quoteCardUtils'
 
 describe('resolveVideoId (#1108)', () => {
   it('keeps a given id', () => {
@@ -112,6 +112,32 @@ describe('scopedMeetingHref (#1124)', () => {
     expect(scopedMeetingHref('https://example.com/x', { state: 'GA' })).toBeNull()
     expect(scopedMeetingHref('//example.com/x')).toBeNull()
     expect(scopedMeetingHref('javascript:alert(1)')).toBeNull()
+  })
+})
+
+describe('archive.org media helpers (#3064)', () => {
+  it('accepts only https://archive.org/ URLs', () => {
+    expect(safeArchiveMediaUrl('https://archive.org/download/op-test/clip.mp4')).toBe('https://archive.org/download/op-test/clip.mp4')
+    expect(safeArchiveMediaUrl('  https://archive.org/download/op-test/clip.mp3  ')).toBe('https://archive.org/download/op-test/clip.mp3')
+    expect(safeArchiveMediaUrl('http://archive.org/download/op-test/clip.mp4')).toBeNull()
+    expect(safeArchiveMediaUrl('https://archive.org.evil.example/download/x.mp4')).toBeNull()
+    expect(safeArchiveMediaUrl('https://example.com/clip.mp4')).toBeNull()
+    expect(safeArchiveMediaUrl('javascript:alert(1)')).toBeNull()
+    expect(safeArchiveMediaUrl(null)).toBeNull()
+  })
+  it('appends #t= seconds only for positive finite numbers', () => {
+    expect(archiveMediaSrc('https://archive.org/download/op-test/clip.mp4', 95.8)).toBe('https://archive.org/download/op-test/clip.mp4#t=95')
+    expect(archiveMediaSrc('https://archive.org/download/op-test/clip.mp4#t=5', 12)).toBe('https://archive.org/download/op-test/clip.mp4#t=12')
+    expect(archiveMediaSrc('https://archive.org/download/op-test/clip.mp4', 0)).toBe('https://archive.org/download/op-test/clip.mp4')
+    expect(archiveMediaSrc('https://archive.org/download/op-test/clip.mp4', -4)).toBe('https://archive.org/download/op-test/clip.mp4')
+    expect(archiveMediaSrc('https://archive.org/download/op-test/clip.mp4', null)).toBe('https://archive.org/download/op-test/clip.mp4')
+    expect(archiveMediaSrc('http://archive.org/download/op-test/clip.mp4', 12)).toBeNull()
+  })
+  it('distinguishes audio-only files from video containers', () => {
+    expect(isArchiveAudioOnly('https://archive.org/download/op-test/clip.mp3')).toBe(true)
+    expect(isArchiveAudioOnly('https://archive.org/download/op-test/clip.m4a#t=20')).toBe(true)
+    expect(isArchiveAudioOnly('https://archive.org/download/op-test/clip.mp4')).toBe(false)
+    expect(isArchiveAudioOnly('https://other.example/clip.mp3')).toBe(false)
   })
 })
 

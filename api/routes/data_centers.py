@@ -916,7 +916,14 @@ class DataCenterMeetingMention(BaseModel):
     video_id: str
     video_url: str
     jump_url: str | None = Field(
-        None, description="video_url at start_seconds (YouTube t=); null when the transcript has no timing."
+        None,
+        description="video_url at start_seconds (YouTube t=); for Open Publica rows whose meeting also has a YouTube "
+        "recording in meeting_openpublica, links to that YouTube URL (with t= when timed, #3064). Null otherwise.",
+    )
+    audio_url: str | None = Field(
+        None,
+        description="Direct playable https://archive.org/ media URL for Open Publica meetings (from video_url or "
+        "meeting_openpublica.video_url, #3064). Null otherwise.",
     )
     meeting_title: str | None = None
     meeting_date: date | None = None
@@ -1454,11 +1461,27 @@ MENTION_INTRO_SPEAKER_SQL = (
     "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role, "
     "s.meeting_passage_speaker_id, s.meeting_speaker_intro_id "
     "FROM meeting_passage_speaker s "
-    "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL "
+    "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) "
+    "AND s.speaker_kind IS DISTINCT FROM 'suppressed' "
+    "AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL) "
     f"{TIER_FILTER}"
 )
-"""Who said the passage from their self-introduction in the recording (#1231): the nearest preceding "my name is ..."
+"""Who said the passage from their self-introduction in the recording (#1231, #3064): the nearest preceding "my name is ..."
 within the same meeting (meeting_passage_speaker). Used only where the hand-counted public comments name nobody."""
+
+_OPENPUBLICA_PREFIX = "openpublica:"
+_YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_OPENPUBLICA_RECORDING_SQL = (
+    "SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_id AS youtube_id, o.video_url AS media_url "
+    "FROM meeting_openpublica o "
+    "WHERE o.meeting_id = ANY($1::text[]) AND (o.video_id IS NOT NULL OR o.video_url IS NOT NULL)"
+)
+
+
+def _archive_media_url(url: str | None) -> str | None:
+    """Only accept https://archive.org/ media URLs for Open Publica fallback playback (#3064)."""
+    u = str(url or "").strip()
+    return u if u.startswith("https://archive.org/") else None
 
 _FIRST_L = re.compile(r"^\S+( \S\.)?$")
 
@@ -1528,20 +1551,53 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
                 intro_speakers[str(r["data_center_meeting_mention_id"])] = r
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("data-centers: meeting_passage_speaker unavailable for mention cards ({}); speakers null", e)
+    openpublica_yt: dict[str, str] = {}
+    openpublica_media: dict[str, str] = {}
+    op_ids = [v[len(_OPENPUBLICA_PREFIX) :] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)]
+    if op_ids:
+        try:
+            for r in await conn.fetch(_OPENPUBLICA_RECORDING_SQL, op_ids):
+                rd = dict(r)
+                vid_key = str(rd["video_id"])
+                yt = str(rd.get("youtube_id") or "")
+                if _YOUTUBE_ID.fullmatch(yt):
+                    openpublica_yt[vid_key] = yt
+                media = _archive_media_url(rd.get("media_url"))
+                if media:
+                    openpublica_media[vid_key] = media
+        except asyncpg.exceptions.PostgresError as e:
+            logger.warning("data-centers: meeting_openpublica unavailable for mention cards ({}); no YouTube links", e)
     for r in rows:
-        meeting = meetings.get(str(r.get("video_id")))
+        vid = str(r.get("video_id") or "")
+        meeting = meetings.get(vid)
         if meeting:
             r["meeting_summary"] = meeting.get("meeting_summary") or None
             emid = meeting.get("event_meeting_id")
             r["meeting_url"] = f"/meetings/{emid}" if emid is not None else None
+        # #3064: link Open Publica passages to their matching YouTube recording via jump_url so the hover card plays
+        # video while keeping video_url as the Open Publica citation. Also expose archive.org media via audio_url.
+        yt_id = openpublica_yt.get(vid)
+        if yt_id and "youtu" not in str(r.get("jump_url") or "").lower():
+            secs = r.get("start_seconds")
+            r["jump_url"] = (
+                f"https://www.youtube.com/watch?v={yt_id}&t={int(secs)}s"
+                if secs is not None and secs >= 0
+                else f"https://www.youtube.com/watch?v={yt_id}"
+            )
+        if vid.startswith(_OPENPUBLICA_PREFIX):
+            r["audio_url"] = _archive_media_url(r.get("video_url")) or openpublica_media.get(vid)
         sp = speakers.get(str(r["data_center_meeting_mention_id"]))
         if sp:
             r["speaker_display_name"] = first_l(sp.get("speaker_display_name"))
-            r["speaker_role"] = (sp.get("speaker_role") or None) if r["speaker_display_name"] else None
+            r["speaker_role"] = " ".join(str(sp.get("speaker_role") or "").split()) or None
             r["speaker_stance"], r["stance_evidence"] = speaker_stance_fields(sp)
             continue
         intro = intro_speakers.get(str(r["data_center_meeting_mention_id"]))
         if intro:
+            if intro.get("speaker_kind") == "suppressed":
+                r["speaker_display_name"] = None
+                r["speaker_role"] = None
+                continue
             raw = intro.get("speaker_display_name")
             # Officials (matched to our officials data) keep their name; everyone else is "First L." at most.
             if intro.get("speaker_kind") == "official":
@@ -1549,7 +1605,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
             else:
                 name = first_l(raw)
             r["speaker_display_name"] = name
-            r["speaker_role"] = (intro.get("speaker_role") or None) if name else None
+            r["speaker_role"] = " ".join(str(intro.get("speaker_role") or "").split()) or None
 
 
 MENTION_LEAN_SQL = (
@@ -1750,7 +1806,7 @@ async def list_data_center_meeting_mentions(
         ]
         items = []
         for row in item_rows:
-            row["jump_url"] = jump_url(row["video_url"], row.get("start_seconds"))
+            row["jump_url"] = row.get("jump_url") or jump_url(row["video_url"], row.get("start_seconds"))
             items.append(DataCenterMeetingMention(**row))
         span.set_attribute("meeting_mentions.count", len(items))
         span.set_attribute("meeting_mentions.with_summary", sum(1 for i in items if i.meeting_summary))

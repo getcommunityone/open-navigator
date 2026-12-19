@@ -330,3 +330,24 @@ def test_story_passages_flag_implies_openpublica_scan():
     include_op = args.openpublica or args.story_passages
     assert include_op is True
     assert mod._OPENPUBLICA_PREFIX == "openpublica:"
+
+
+def test_openpublica_only_skips_youtube_scan(monkeypatch):
+    """--openpublica-only scans Open Publica without re-scanning YouTube transcripts (#3064)."""
+    from ingestion.youtube import speaker_intros as mod
+
+    called = {"yt": 0, "op": 0}
+
+    def fake_yt(*_a, **_kw):
+        called["yt"] += 1
+        yield {"video_id": "yt1", "raw_text": "", "segments": None}
+
+    def fake_op(*_a, **_kw):
+        called["op"] += 1
+        yield {"video_id": "openpublica:m1", "raw_text": "hi", "segments": None}
+
+    monkeypatch.setattr(mod, "iter_youtube_transcripts", fake_yt)
+    monkeypatch.setattr(mod, "iter_openpublica_transcripts", fake_op)
+    rows = list(mod.iter_transcripts(None, story_passages=True, video_ids=[], limit=None, openpublica_only=True))
+    assert [r["video_id"] for r in rows] == ["openpublica:m1"]
+    assert called == {"yt": 0, "op": 1}

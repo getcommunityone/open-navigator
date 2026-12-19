@@ -383,8 +383,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           evidence: m.excerpt,
           video_url: m.video_url ?? null,
           video_id: m.video_id ?? null,
+          audio_url: m.audio_url ?? null,
           speaker_display_name: m.speaker_display_name ?? null,
-          speaker_role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+          speaker_role: m.speaker_role ?? null,
         })),
     [meetings.data],
   )

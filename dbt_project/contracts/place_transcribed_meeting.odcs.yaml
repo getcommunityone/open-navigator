@@ -19,8 +19,8 @@ schema:
   name: place_transcribed_meeting
   physicalName: public.place_transcribed_meeting
   logicalType: object
-  description: 'One row per video_id: a meeting dated 2025-01-01 or later (and not later than today at build time) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex), has NOT been AI-analyzed (not in event_meeting) and whose place resolves in jurisdictions. Served by GET /api/meetings?jurisdiction_id=…&sort=recent next to meeting_browse and recent_transcribed_meeting, labelled "Not yet analyzed": title, date, place and recording only. No transcript text, no evidence passage, no counts. Not part of recorded_meeting_year or any trend denominator.'
-  dataGranularityDescription: 'One row per video_id: a meeting dated 2025-01-01 or later (and not later than today at build time) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex), has NOT been AI-analyzed (not in event_meeting) and whose place resolves in jurisdictions.'
+  description: 'One row per video_id: a meeting dated 2025-01-01 or later (and not later than today at build time) that is a recorded meeting in int_recorded_meeting (every transcript source, junk channels gated; #4658), has a title that names a public meeting (meeting_title_regex), has NOT been AI-analyzed (not in event_meeting) and whose place resolves in jurisdictions, and is not an Open Publica meeting (the town page lists those in its own section). A video in the YouTube catalog keeps that catalog''s place. A meeting placed only by its transcript source (LocalView, Granicus) is kept only when its title names its own place (#4658). Served by GET /api/meetings?jurisdiction_id=…&sort=recent next to meeting_browse and recent_transcribed_meeting, labelled "Not yet analyzed": title, date, place and recording only. No transcript text, no evidence passage, no counts. Not part of recorded_meeting_year or any trend denominator.'
+  dataGranularityDescription: 'One row per video_id: a meeting dated 2025-01-01 or later (and not later than today at build time) that is a recorded meeting in int_recorded_meeting (every transcript source, junk channels gated; #4658), has a title that names a public meeting (meeting_title_regex), has NOT been AI-analyzed (not in event_meeting) and whose place resolves in jurisdictions, and is not an Open Publica meeting (the town page lists those in its own section).'
   properties:
   - id: video_id
     name: video_id
@@ -46,12 +46,12 @@ schema:
     name: meeting_title
     logicalType: string
     physicalType: text
-    description: Meeting/video title (event_documents.event_title, else the YouTube title).
+    description: 'Meeting/video title (int_recorded_meeting.title: the transcript title, else the YouTube title).'
   - id: meeting_date
     name: meeting_date
     logicalType: date
     physicalType: date
-    description: 'Meeting date (event_documents.event_date): 2025-01-01 or later and not later than today at build time.'
+    description: 'Meeting date (int_recorded_meeting.meeting_date): 2025-01-01 or later and not later than today at build time.'
     required: true
     quality:
     - type: library
@@ -82,7 +82,7 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
-    description: Jurisdiction name (event_youtube_with_jurisdiction, else jurisdictions.name).
+    description: Jurisdiction name (int_recorded_meeting, else jurisdictions.name).
   - id: city
     name: city
     logicalType: string

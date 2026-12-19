@@ -50,10 +50,10 @@ export function positionChips(slug: string, m: Pick<TopicMeeting, 'public_stance
   return out
 }
 
-/** "Amy N. · Resident", the name as served; null when the record names nobody (the card then says so). */
+/** "Amy N. · Resident", or the role alone when the name is absent; null when the record has neither (the card then says so). */
 export function speakerLine(m: Pick<TopicMeeting, 'speaker_display_name' | 'speaker_role'>): string | null {
-  if (!m.speaker_display_name) return null
-  return [m.speaker_display_name, m.speaker_role].filter(Boolean).join(' · ')
+  const parts = [m.speaker_display_name?.trim(), m.speaker_role?.trim()].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 /** "Also spoke on it: Tracy B., Lee K. and 2 more"; null with no named commenter. */

@@ -1,0 +1,103 @@
+version: 2
+
+# gold.cause_document_link — EveryOrg cause <-> meeting agenda/minutes links (#545).
+
+models:
+  - name: cause_document_link
+    description: >
+      gold.cause_document_link — one row per (cause_id, event_meeting_document_id):
+      an EveryOrg cause whose curated keyword vocabulary (int_cause_phrase) matched at least
+      2 distinct keywords in an agenda or minutes document's text. Complements
+      int_transcript_keyword_cause and meeting_cause_link for governments that post agendas
+      or minutes without video transcripts (no YouTube junk-channel gate). Keyword signal
+      only; NO LLM.
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'civic', 'cause', 'documents', 'keyword-fts']
+      contract:
+        enforced: true
+    columns:
+      - name: cause_document_link_id
+        description: "Primary key — md5(cause_id || '|' || event_meeting_document_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: cause_id
+        description: "EveryOrg cause id (stg_everyorg__cause.cause_id; view has no DDL PK, checked via relationships test)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_everyorg__cause')
+                field: cause_id
+      - name: event_meeting_document_id
+        description: "FK -> event_meeting_document.event_meeting_document_id (enforced)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('event_meeting_document')
+            to_columns: [event_meeting_document_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting_document')
+                field: event_meeting_document_id
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (enforced); null when the document carries a legacy slug not in jurisdictions."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code (passthrough from event_meeting_document). Never null."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state
+        description: "Full state name (event_meeting_document.state, else jurisdictions.state_name)."
+        data_type: text
+      - name: document_date
+        description: "Meeting date the document is for (event_meeting_document.doc_date)."
+        data_type: date
+      - name: document_type
+        description: "Document kind — 'agenda' or 'minutes'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['agenda', 'minutes']
+      - name: document_url
+        description: "URL of the agenda or minutes document."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: n_keyword_hits
+        description: "Count of DISTINCT curated cause keywords that matched this document (always >= 2)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
