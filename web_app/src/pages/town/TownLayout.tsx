@@ -17,7 +17,8 @@ import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
-import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
+import { useLoadTimeout } from '../../hooks/useLoadTimeout'
+import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
@@ -174,19 +175,29 @@ export default function TownLayout() {
   const schools = useSchoolCount(id)
   const publicSafety = usePublicSafetyCount(id)
   const news = usePlaceNews(id)
+  const placeTimeout = useLoadTimeout(place.isPending)
+  const placeFailed = place.isError || (place.isPending && placeTimeout.timedOut)
+  const placeholderTitle = townPlaceholderTitle(jurisdictionId)
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
-        {place.isPending && (
+        {place.isPending && !placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />
-            <PageSkeleton what="this town’s page" />
+            <PageSkeleton what="this town’s page" title={placeholderTitle} />
           </>
         )}
-        {place.isError && (
+        {placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />
-            <LoadError what="this town’s page" onRetry={() => void place.refetch()} />
+            <h1 className="ld-page-title mb-4">{placeholderTitle}</h1>
+            <LoadError
+              what="this town’s page"
+              onRetry={() => {
+                placeTimeout.reset()
+                void place.refetch()
+              }}
+            />
           </>
         )}
         {place.data === null && (
