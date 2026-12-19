@@ -1,4 +1,5 @@
 // Your town pages (#4204). Names, figures and contacts here are test fixtures, not records.
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
@@ -272,6 +273,14 @@ describe('the front page', () => {
     expect(credit).toContain('/development/story-pictures#where-the-pictures-come-from')
     expect(credit).toContain('href="https://creativecommons.org/publicdomain/zero/1.0/"')
     expect(credit.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2)
+    // It sits above the card's own link (the headline's ::after fills the card from the words' layer, z-index 1), and
+    // nothing clips its links' focus ring.
+    const css = readFileSync(new URL('../../components/place/StoryCard.css', import.meta.url), 'utf8')
+    const rule = css.match(/\.story-card__credit \{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('position: absolute')
+    expect(rule).toContain('z-index: 2')
+    expect(rule).not.toContain('overflow')
+    expect(css).toMatch(/\.story-card__text \{[^}]*z-index: 1/)
   })
 
   it('leads with this week so far when the week is still going (#4584)', () => {

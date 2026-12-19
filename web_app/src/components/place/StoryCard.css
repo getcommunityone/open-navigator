@@ -34,7 +34,8 @@
 /* The words carry their own shade, as tall as they are, so the rest of the picture stays clear (#4384). Checked on all 35
    pictures: at least 4.5 to 1 for the white words (web_docs/docs/development/story-pictures.md). */
 .story-card__text {
-  z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box */
+  z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box. The z-index keeps that
+                 ::after in this layer, so the picture's credit (z-index 2) sits above it and its links work. */
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -98,9 +99,8 @@
   font-size: 0.66rem;
   line-height: 1.25;
   text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 2px; /* room for a link's focus ring */
+  white-space: nowrap; /* about 180px wide: one line on the narrowest card (315px) */
   color: rgba(255, 255, 255, 0.8);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
