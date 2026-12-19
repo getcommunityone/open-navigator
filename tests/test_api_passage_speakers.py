@@ -132,13 +132,21 @@ def test_an_official_keeps_name_and_title():
 def test_no_name_means_no_role():
     assert topics.speaker_fields({"speaker_kind": "suppressed", "speaker_display_name": None,
                                   "speaker_role": "Resident"}) == (None, None)
+    assert topics.speaker_fields({"speaker_kind": "suppressed", "speaker_display_name": "Jane D.",
+                                  "speaker_role": "Student"}) == (None, None)
+    # #3064: non-suppressed speaker keeps role even without a name; whitespace-only role becomes None.
+    assert topics.speaker_fields({"speaker_kind": "resident", "speaker_display_name": None,
+                                  "speaker_role": "Resident"}) == (None, "Resident")
+    assert topics.speaker_fields({"speaker_kind": "resident", "speaker_display_name": None,
+                                  "speaker_role": "   "}) == (None, None)
     assert topics.speaker_fields(None) == (None, None)
 
 
 def test_speaker_sql_reads_display_form_only():
-    sql = topics._PASSAGE_SPEAKER_SQL
-    assert "speaker_display_name IS NOT NULL" in sql and "name_tokens" not in sql
-    assert "meeting_passage_speaker_id" in sql and "meeting_speaker_intro_id" in sql
+    for sql in (topics._PASSAGE_SPEAKER_SQL, topics._TOPIC_PASSAGE_SPEAKER_SQL, topics._DC_PASSAGE_SPEAKER_SQL):
+        assert "speaker_display_name IS NOT NULL" in sql and "name_tokens" not in sql
+        assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in sql
+        assert "meeting_passage_speaker_id" in sql and "meeting_speaker_intro_id" in sql
     assert "comment_source = 'passage_speaker'" in HIDDEN_PASSAGE_SQL
     assert "requested_action IN ('hide', 'remove')" in HIDDEN_PASSAGE_SQL
     assert "status IN ('pending', 'approved')" in HIDDEN_PASSAGE_SQL

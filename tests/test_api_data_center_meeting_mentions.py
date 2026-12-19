@@ -25,11 +25,13 @@ class _Conn:
         self, rows=None, counts=None, error: Exception | None = None, by_state=None, by_place=None,
         lean=None, lean_error: Exception | None = None,
         meetings=None, speakers=None, extras_error: Exception | None = None,
-        lean_cols=None, bills=None,
+        lean_cols=None, bills=None, intros=None, openpublica=None,
     ):
         # #1136: the lean mart's column probe and the related-bills read are kept apart from ``calls``.
         self.lean_cols = lean_cols or []
         self.bills = bills or []
+        self.intros = intros or []
+        self.openpublica = openpublica or []
         self.probes: list[tuple[str, tuple[Any, ...]]] = []
         self.meetings = meetings or []
         self.speakers = speakers or []
@@ -50,6 +52,12 @@ class _Conn:
         if "topic_legislation_bill" in sql:
             self.probes.append((sql, params))
             return self.bills
+        if "FROM meeting_passage_speaker s" in sql:
+            self.probes.append((sql, params))
+            return self.intros
+        if "FROM meeting_openpublica o" in sql:
+            self.probes.append((sql, params))
+            return self.openpublica
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -514,3 +522,97 @@ def test_caption_by_place_counts_open_publica_comments_too():
     yt, _ = build_caption_by_place_query("GA", None, None, include_openpublica=False)
     assert "data_center_openpublica_comment" in both and "'openpublica:' || o.meeting_id" in both
     assert "data_center_openpublica_comment" not in yt and "FROM data_center_comment c" in yt
+
+
+def test_openpublica_mention_gets_youtube_jump_url_and_keeps_citation(get) -> None:
+    """#3064: Open Publica passages whose meeting also has a YouTube recording play YouTube via jump_url while
+    keeping video_url as the Open Publica citation."""
+    row = _item(
+        data_center_meeting_mention_id="m_op",
+        video_id="openpublica:abc123",
+        video_url="https://www.openpublica.com/meetings/abc123",
+        jump_url=None,
+        start_seconds=95.4,
+    )
+    conn = _Conn(
+        rows=[row],
+        counts=_COUNTS,
+        openpublica=[{"video_id": "openpublica:abc123", "youtube_id": "dQw4w9WgXcQ"}],
+    )
+    (item,) = get(conn).json()["items"]
+    assert item["jump_url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s"
+    assert item["video_url"] == "https://www.openpublica.com/meetings/abc123"
+
+
+def test_intro_speaker_keeps_role_without_name_and_hides_suppressed(get) -> None:
+    """#3064: speaker_role is served even when no name is on file, except for suppressed speakers."""
+    r1 = _item(data_center_meeting_mention_id="m_role")
+    r2 = _item(data_center_meeting_mention_id="m_sup")
+    intros = [
+        {
+            "data_center_meeting_mention_id": "m_role",
+            "speaker_kind": "resident",
+            "speaker_display_name": None,
+            "speaker_role": "Resident",
+        },
+        {
+            "data_center_meeting_mention_id": "m_sup",
+            "speaker_kind": "suppressed",
+            "speaker_display_name": None,
+            "speaker_role": "Student",
+        },
+    ]
+    conn = _Conn(rows=[r1, r2], counts=_COUNTS, intros=intros)
+    items = {i["data_center_meeting_mention_id"]: i for i in get(conn).json()["items"]}
+    assert items["m_role"]["speaker_display_name"] is None
+    assert items["m_role"]["speaker_role"] == "Resident"
+    assert items["m_sup"]["speaker_display_name"] is None
+    assert items["m_sup"]["speaker_role"] is None
+    assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in data_centers.MENTION_INTRO_SPEAKER_SQL
+
+
+def test_openpublica_jump_url_edge_cases_and_missing_table(get) -> None:
+    r_none = _item(
+        data_center_meeting_mention_id="m_none",
+        video_id="openpublica:id1",
+        video_url="https://www.openpublica.com/meetings/id1",
+        jump_url=None,
+        start_seconds=None,
+    )
+    r_neg = _item(
+        data_center_meeting_mention_id="m_neg",
+        video_id="openpublica:id2",
+        video_url="https://www.openpublica.com/meetings/id2",
+        jump_url=None,
+        start_seconds=-5.0,
+    )
+    r_bad = _item(
+        data_center_meeting_mention_id="m_bad",
+        video_id="openpublica:id3",
+        video_url="https://www.openpublica.com/meetings/id3",
+        jump_url=None,
+        start_seconds=10.0,
+    )
+    conn = _Conn(
+        rows=[r_none, r_neg, r_bad],
+        counts=_COUNTS,
+        openpublica=[
+            {"video_id": "openpublica:id1", "youtube_id": "abcdefghijk"},
+            {"video_id": "openpublica:id2", "youtube_id": "12345678901"},
+            {"video_id": "openpublica:id3", "youtube_id": "https://granicus.example/clip/9"},
+        ],
+    )
+    items = {i["data_center_meeting_mention_id"]: i for i in get(conn).json()["items"]}
+    assert items["m_none"]["jump_url"] == "https://www.youtube.com/watch?v=abcdefghijk"
+    assert items["m_neg"]["jump_url"] == "https://www.youtube.com/watch?v=12345678901"
+    assert items["m_bad"]["jump_url"] is None
+
+    class _NoOpenPublica(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM meeting_openpublica o" in sql:
+                raise asyncpg.exceptions.UndefinedTableError("no meeting_openpublica")
+            return await super().fetch(sql, *params)
+
+    resp = get(_NoOpenPublica(rows=[r_none], counts=_COUNTS))
+    assert resp.status_code == 200
+    assert resp.json()["items"][0]["jump_url"] is None

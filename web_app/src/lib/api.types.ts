@@ -10268,7 +10268,7 @@ export interface components {
             evidence: string;
             /**
              * Jump Url
-             * @description video_url at start_seconds (YouTube t=); null when the transcript has no timing.
+             * @description video_url at start_seconds (YouTube t=); for Open Publica rows whose meeting also has a YouTube recording in meeting_openpublica, links to that YouTube URL (with t= when timed, #3064). Null otherwise.
              */
             jump_url?: string | null;
             /** Jurisdiction Id */

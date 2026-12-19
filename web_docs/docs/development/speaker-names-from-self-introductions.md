@@ -37,11 +37,12 @@ must never be shown as a first name. The rules and their tests are in
 
 ## Pipeline
 
-1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--openpublica] [--video-id X]`
+1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--openpublica | --openpublica-only] [--video-id X]`
    reads `bronze.bronze_event_youtube_transcript.raw_text`. That text is `event_documents.content`, and for timed rows
    it is exactly the `segments` joined by spaces. With `--openpublica`, or whenever `--story-passages` is set (#3064),
    it also reads `bronze.bronze_openpublica_transcript` and stores rows under
    `video_id = 'openpublica:' || meeting_id`, matching home and data-center quote cards that already use that key.
+   `--openpublica-only` skips YouTube captions so Open Publica can be backfilled on its own.
    The extractor writes `bronze.bronze_meeting_speaker_intro`, one row
    per introduction, PK `(video_id, char_offset, pattern_id)`, with:
    - the character offset of the introduction;
@@ -79,8 +80,11 @@ must never be shown as a first name. The rules and their tests are in
    scan per passage.
    FKs: `meeting_speaker_intro_id`, `topic_transcript_link_id`, `data_center_meeting_mention_id`.
 5. **API.** `GET /api/topics/{id}/states` `newest[]` gains `speaker_display_name` and `speaker_role`.
-   `GET /api/data-centers/meeting-mentions` uses this as a fallback when no hand-counted comment names the passage.
-   Both shorten any resident name to "First L." again. Officials keep their name and title. A database without
+   `GET /api/data-centers/meeting-mentions` uses this as a fallback when no hand-counted comment names the passage, and
+   sets `jump_url` to the matching YouTube recording from `meeting_openpublica` when an Open Publica meeting has one
+   (#3064; `video_url` stays the Open Publica citation).
+   Both shorten any resident name to "First L." again, keep `speaker_role` when a role is known without a name (never
+   for suppressed speakers), and keep officials' name and title. A database without
    `meeting_passage_speaker` leaves the fields null.
 6. **UI.** `HomeTopicStoryCard` and `TopicStory` pass the fields to the `StoryStatesMap` quote card as
    `speakerName` / `role`, as the data-center cards already did.

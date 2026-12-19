@@ -1206,25 +1206,32 @@ _PASSAGE_SPEAKER_SQL = f"""
     SELECT s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.topic_transcript_link_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 
 
 def speaker_fields(row: Optional[Any]) -> tuple[Optional[str], Optional[str]]:
-    """(speaker_display_name, speaker_role) from a meeting_passage_speaker row (#1231). A resident's name is cut to
-    "First L." again here (AGENTS.md, Privacy), whatever the table holds; officials keep their name and title."""
+    """(speaker_display_name, speaker_role) from a meeting_passage_speaker row (#1231, #3064). A resident's name is cut
+    to "First L." again here (AGENTS.md, Privacy), whatever the table holds; officials keep their name and title. When
+    a role is known without a name (and the speaker is not suppressed), keep the role."""
     if not row:
         return None, None
+    kind = row.get("speaker_kind")
+    if kind == "suppressed":
+        return None, None
     name = " ".join(str(row.get("speaker_display_name") or "").split()) or None
-    if name and row.get("speaker_kind") != "official":
+    if name and kind != "official":
         parts = name.split(" ")
         if len(parts) > 1 and not (len(parts) == 2 and len(parts[1]) == 2 and parts[1].endswith(".")):
             last = next((ch for ch in parts[-1] if ch.isalpha()), None)
             name = f"{parts[0]} {last.upper()}." if last else parts[0]
-    if not name:
+    role = " ".join(str(row.get("speaker_role") or "").split()) or None
+    if not name and not role:
         return None, None
-    return name, (row.get("speaker_role") or None)
+    return name, role
 
 
 async def _passage_speakers(conn: Any, link_ids: List[str]) -> dict[str, dict[str, Any]]:
@@ -2720,14 +2727,18 @@ _DC_PASSAGE_SPEAKER_SQL = f"""
     SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.data_center_meeting_mention_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 _TOPIC_PASSAGE_SPEAKER_SQL = f"""
     SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.topic_transcript_link_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 
