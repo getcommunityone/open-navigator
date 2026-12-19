@@ -122,6 +122,17 @@ city_when_town_also_government as (
        and count(*) filter (where jurisdiction_type = 'town' and is_government) >= 1
 ),
 
+-- #4678: reviewed YouTube channel/video overrides (including NULL = unattributed citizen media) apply to the
+-- documents leg too, so a LocalView/transcript copy of a reviewed video never keeps its wrong source place.
+youtube_override as (
+    select
+        video_id::text        as video_id,
+        jurisdiction_id::text as jurisdiction_id,
+        state_code::text      as state_code,
+        state::text           as state
+    from {{ ref('int_youtube__attribution_override') }}
+),
+
 -- #4669: hand-checked corrections when a transcript source files a place under the wrong state
 -- (e.g. LocalView and YouTube captions file Hammond, IN under Hammond, IL). Wins ahead of catalog and name matches.
 source_correction as (
@@ -142,24 +153,27 @@ meetings as (
     select
         d.video_id,
         d.meeting_date,
-        d.state_code,
-        coalesce(d.state, case when y.state_code = d.state_code then y.state end) as state,
-        coalesce(
-            sc.jurisdiction_id,
-            case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
-                 then yk.jurisdiction_id end,
-            op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id,
-            case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
-                 then mg.jurisdiction_id end,
-            case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
-                 then cg.jurisdiction_id end,
-            case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
-                 then al.jurisdiction_id end
-        )                                                                       as jurisdiction_id,
+        case when yo.video_id is not null then yo.state_code else d.state_code end as state_code,
+        case when yo.video_id is not null then yo.state
+             else coalesce(d.state, case when y.state_code = d.state_code then y.state end) end as state,
+        case when yo.video_id is not null then yo.jurisdiction_id
+             else coalesce(
+                 sc.jurisdiction_id,
+                 case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
+                      then yk.jurisdiction_id end,
+                 op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id,
+                 case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                      then mg.jurisdiction_id end,
+                 case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                      then cg.jurisdiction_id end,
+                 case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
+                      then al.jurisdiction_id end
+             ) end                                                              as jurisdiction_id,
         d.jurisdiction_name,
         coalesce(d.jurisdiction_type, y.jurisdiction_type)                      as jurisdiction_type,
         coalesce(d.title, y.title)                                              as title
     from documents as d
+    left join youtube_override as yo on yo.video_id = d.video_id
     left join source_correction as sc
         on sc.document_source = d.document_source
        and sc.state_code = d.state_code

@@ -2348,7 +2348,7 @@ models:
       - name: state
         description: "Full state name."
       - name: jurisdiction_id
-        description: "Jurisdiction that held the meeting, only when jurisdictions knows it: source_place_correction (hand-checked wrong-state fixes, #4669), then the YouTube catalog's id, then Open Publica's match, then a unique state + name + type match, then a unique state + name match, then the one government city or town of that name (municipality counts as city or town), then the city when that city and a same-named town are both governments, then consolidated_government_alias. NULL otherwise (#4660)."
+        description: "Jurisdiction that held the meeting, only when jurisdictions knows it: reviewed YouTube overrides (int_youtube__attribution_override, including NULL unattributed overrides, #4678), then source_place_correction (hand-checked wrong-state fixes, #4669, #4678), then the YouTube catalog's id, then Open Publica's match, then a unique state + name + type match, then a unique state + name match, then the one government city or town of that name (municipality counts as city or town), then the city when that city and a same-named town are both governments, then consolidated_government_alias. NULL otherwise (#4660)."
       - name: jurisdiction_name
         description: "Jurisdiction name as the source gives it."
       - name: jurisdiction_type
