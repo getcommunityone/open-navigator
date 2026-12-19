@@ -2240,6 +2240,13 @@ sources:
           page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
           scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
           The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_deflock_group_site
+        description: >
+          What a local group's own website says about itself (#2237), one row per group per link. Landed by
+          `python -m ingestion.deflock.group_sites`, which reads only plain-website links politely (open-navigator
+          user agent, robots.txt, 2 s between requests, stops on 403/429). description is the page's meta description
+          or first paragraph (at most 300 characters); events holds schema.org Events with a real date (title,
+          start_date, url). Emails and phone numbers are stripped. group_key matches bronze_deflock_group.group_key.
       - name: bronze_venue_event
         description: >
           Events on public venues' own calendars (#3380), one row per listing per page version (PK venue_id,

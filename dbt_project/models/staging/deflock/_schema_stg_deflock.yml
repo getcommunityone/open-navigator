@@ -89,3 +89,29 @@ models:
         description: "Page the group was read from (https://deflock.org/groups)."
       - name: fetched_at
         description: "When the page copy was fetched."
+
+  - name: stg_deflock__group_site
+    description: >
+      What each local group's own website says about itself (#2237), newest read per group, one row per group
+      (group_key). Only plain-website links are read; emails and phone numbers are stripped before storing.
+    columns:
+      - name: group_key
+        description: "Primary key: the group's key in stg_deflock__group."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('stg_deflock__group')
+              field: group_key
+      - name: url
+        description: "The website that was read."
+      - name: description
+        description: "The page's meta description or first paragraph, at most 300 characters; null when it has none."
+      - name: events
+        description: "JSON list of schema.org Events with a real date: title, start_date (ISO day), url."
+      - name: http_status
+        description: "HTTP status of the read."
+      - name: source_url
+        description: "The page the text came from."
+      - name: fetched_at
+        description: "When the site was read."
