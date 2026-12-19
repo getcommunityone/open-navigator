@@ -117,6 +117,49 @@ def test_missing_speaker_table_leaves_speakers_null(get):
     assert all(n["speaker_display_name"] is None for n in r.json()["newest"])
 
 
+def test_said_cte_filters_suppressed_speakers_defense_in_depth():
+    items_sql, counts_sql = topics.said_sql(None)
+    assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in items_sql
+    assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in counts_sql
+
+
+def test_topic_states_carries_archive_audio_url_only_when_https_archive(monkeypatch):
+    class _MediaConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM meeting_openpublica o" in sql and "ILIKE 'https://archive.org/%'" in sql:
+                return [
+                    {"video_id": "openpublica:m1", "video_url": "https://archive.org/download/op-m1/m1.mp4"},
+                    {"video_id": "openpublica:m2", "video_url": "http://archive.org/download/insecure/m2.mp4"},
+                    {"video_id": "openpublica:m3", "video_url": "https://other.example/m3.mp4"},
+                ]
+            if "DISTINCT ON" in sql:
+                return [
+                    {**NEWEST[0], "topic_transcript_link_id": "t1", "video_id": "openpublica:m1", "video_url": "https://www.openpublica.com/meetings/m1"},
+                    {**NEWEST[1], "topic_transcript_link_id": "t2", "video_id": "openpublica:m2", "video_url": "https://www.openpublica.com/meetings/m2"},
+                    {**NEWEST[1], "topic_transcript_link_id": "t3", "video_id": "openpublica:m3", "video_url": "https://www.openpublica.com/meetings/m3"},
+                ]
+            return await super().fetch(sql, *params)
+
+    async def pool():
+        return _Pool(_MediaConn([]))
+
+    monkeypatch.setattr(topics, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(topics.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/topics/100001/states")
+
+    r = asyncio.run(go())
+    assert r.status_code == 200
+    by = {n["video_id"]: n for n in r.json()["newest"]}
+    assert by["openpublica:m1"]["audio_url"] == "https://archive.org/download/op-m1/m1.mp4"
+    assert by["openpublica:m1"]["video_url"] == "https://www.openpublica.com/meetings/m1"
+    assert by["openpublica:m2"]["audio_url"] is None
+    assert by["openpublica:m3"]["audio_url"] is None
+
+
 def test_a_resident_full_name_is_cut_to_first_l_again():
     assert topics.speaker_fields({"speaker_kind": "resident", "speaker_display_name": "Jane Doe",
                                   "speaker_role": None}) == ("Jane D.", None)

@@ -920,6 +920,11 @@ class DataCenterMeetingMention(BaseModel):
         description="video_url at start_seconds (YouTube t=); for Open Publica rows whose meeting also has a YouTube "
         "recording in meeting_openpublica, links to that YouTube URL (with t= when timed, #3064). Null otherwise.",
     )
+    audio_url: str | None = Field(
+        None,
+        description="Direct playable https://archive.org/ media URL for Open Publica meetings (from video_url or "
+        "meeting_openpublica.video_url, #3064). Null otherwise.",
+    )
     meeting_title: str | None = None
     meeting_date: date | None = None
     jurisdiction_id: str | None = None
@@ -1467,10 +1472,16 @@ within the same meeting (meeting_passage_speaker). Used only where the hand-coun
 _OPENPUBLICA_PREFIX = "openpublica:"
 _YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _OPENPUBLICA_RECORDING_SQL = (
-    "SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_id AS youtube_id "
+    "SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_id AS youtube_id, o.video_url AS media_url "
     "FROM meeting_openpublica o "
-    "WHERE o.meeting_id = ANY($1::text[]) AND o.video_id IS NOT NULL"
+    "WHERE o.meeting_id = ANY($1::text[]) AND (o.video_id IS NOT NULL OR o.video_url IS NOT NULL)"
 )
+
+
+def _archive_media_url(url: str | None) -> str | None:
+    """Only accept https://archive.org/ media URLs for Open Publica fallback playback (#3064)."""
+    u = str(url or "").strip()
+    return u if u.startswith("https://archive.org/") else None
 
 _FIRST_L = re.compile(r"^\S+( \S\.)?$")
 
@@ -1541,13 +1552,19 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("data-centers: meeting_passage_speaker unavailable for mention cards ({}); speakers null", e)
     openpublica_yt: dict[str, str] = {}
+    openpublica_media: dict[str, str] = {}
     op_ids = [v[len(_OPENPUBLICA_PREFIX) :] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)]
     if op_ids:
         try:
             for r in await conn.fetch(_OPENPUBLICA_RECORDING_SQL, op_ids):
-                yt = str(r["youtube_id"] or "")
+                rd = dict(r)
+                vid_key = str(rd["video_id"])
+                yt = str(rd.get("youtube_id") or "")
                 if _YOUTUBE_ID.fullmatch(yt):
-                    openpublica_yt[str(r["video_id"])] = yt
+                    openpublica_yt[vid_key] = yt
+                media = _archive_media_url(rd.get("media_url"))
+                if media:
+                    openpublica_media[vid_key] = media
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("data-centers: meeting_openpublica unavailable for mention cards ({}); no YouTube links", e)
     for r in rows:
@@ -1558,7 +1575,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
             emid = meeting.get("event_meeting_id")
             r["meeting_url"] = f"/meetings/{emid}" if emid is not None else None
         # #3064: link Open Publica passages to their matching YouTube recording via jump_url so the hover card plays
-        # video while keeping video_url as the Open Publica citation.
+        # video while keeping video_url as the Open Publica citation. Also expose archive.org media via audio_url.
         yt_id = openpublica_yt.get(vid)
         if yt_id and "youtu" not in str(r.get("jump_url") or "").lower():
             secs = r.get("start_seconds")
@@ -1567,6 +1584,8 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
                 if secs is not None and secs >= 0
                 else f"https://www.youtube.com/watch?v={yt_id}"
             )
+        if vid.startswith(_OPENPUBLICA_PREFIX):
+            r["audio_url"] = _archive_media_url(r.get("video_url")) or openpublica_media.get(vid)
         sp = speakers.get(str(r["data_center_meeting_mention_id"]))
         if sp:
             r["speaker_display_name"] = first_l(sp.get("speaker_display_name"))

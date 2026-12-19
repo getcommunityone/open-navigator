@@ -537,11 +537,48 @@ def test_openpublica_mention_gets_youtube_jump_url_and_keeps_citation(get) -> No
     conn = _Conn(
         rows=[row],
         counts=_COUNTS,
-        openpublica=[{"video_id": "openpublica:abc123", "youtube_id": "dQw4w9WgXcQ"}],
+        openpublica=[
+            {
+                "video_id": "openpublica:abc123",
+                "youtube_id": "dQw4w9WgXcQ",
+                "media_url": "https://archive.org/download/openpublica-test/dQw4w9WgXcQ.mp4",
+            }
+        ],
     )
     (item,) = get(conn).json()["items"]
     assert item["jump_url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=95s"
     assert item["video_url"] == "https://www.openpublica.com/meetings/abc123"
+    assert item["audio_url"] == "https://archive.org/download/openpublica-test/dQw4w9WgXcQ.mp4"
+
+
+def test_openpublica_audio_url_filters_non_archive_and_http(get) -> None:
+    """#3064: audio_url only accepts https://archive.org/ URLs (from row video_url or meeting_openpublica)."""
+    r_arch = _item(
+        data_center_meeting_mention_id="m_arch",
+        video_id="openpublica:a1",
+        video_url="https://archive.org/download/op-a1/clip.mp4",
+        jump_url=None,
+        start_seconds=42.0,
+    )
+    r_http = _item(
+        data_center_meeting_mention_id="m_http",
+        video_id="openpublica:a2",
+        video_url="https://www.openpublica.com/meetings/a2",
+        jump_url=None,
+        start_seconds=10.0,
+    )
+    r_yt = _item(data_center_meeting_mention_id="m_yt", video_id="dQw4w9WgXcQ")
+    conn = _Conn(
+        rows=[r_arch, r_http, r_yt],
+        counts=_COUNTS,
+        openpublica=[
+            {"video_id": "openpublica:a2", "youtube_id": None, "media_url": "http://archive.org/download/bad/x.mp4"},
+        ],
+    )
+    items = {i["data_center_meeting_mention_id"]: i for i in get(conn).json()["items"]}
+    assert items["m_arch"]["audio_url"] == "https://archive.org/download/op-a1/clip.mp4"
+    assert items["m_http"]["audio_url"] is None
+    assert items["m_yt"]["audio_url"] is None
 
 
 def test_intro_speaker_keeps_role_without_name_and_hides_suppressed(get) -> None:

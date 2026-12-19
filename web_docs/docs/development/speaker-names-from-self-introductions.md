@@ -63,8 +63,8 @@ must never be shown as a first name. The rules and their tests are in
    |---|---|---|
    | `suppressed` | The speaker said they are a student, in a grade or a school, or under 18 (`student_or_minor`); or a resident speaking at a school board meeting (`jurisdiction_type = school_district`; a jurisdiction named for a school, ISD, USD or board of education; or a title naming a school(s) board, school district, school committee, board of ed, BOE, USD/ISD or students: `school_board_meeting`) | Nothing |
    | `unrecognized` | The first word heard is not a known given name: one carried by at least 4 people in the person master (`mdm_person.given_name_norm`, an aggregate of first names only), or an official's first name. Captions are lower-case, so this is what keeps "my name is spelled wrong" from becoming "Spelled W." | Nothing |
-   | `official` | A "my name is" or "I'm … I live" introduction (never a greeting or a chair call, which can name someone else) whose first and last name equal exactly **one** current official of the meeting's own government in `person_government` (office `government`, same state, jurisdiction "*Name* Government") | Full name and title, from our officials data |
-   | `resident` | Everyone else | "First L." from the words heard (two words give "Jane D."; one or three words give the first name only, so a middle name is never shown as a surname). Role "Resident" only when they said they live here; otherwise no role |
+   | `official` | A "my name is", "I'm … I live" or "Hi, I'm …" introduction (never a greeting or a chair call, which can name someone else) whose first and last name equal exactly **one** current official of the meeting's own government in `person_government` (office `government` or `county`, same state, normalized jurisdiction name — "*Name* Government", "County of *Name*", "Parish of *Name*") | Full name and title, from our officials data |
+   | `resident` | Everyone else | "First L." from the words heard (two words give "Jane D."; one or three words give the first name only, so a middle name is never shown as a surname). Role "Resident" when they said they live here, or an explicit civic/public-role title (`Mayor`, `Councilmember`, `Commissioner`, `Chief`, `Sergeant`, etc. — never courtesy honorifics or religious titles) from the speaker's own introduction; otherwise no role |
 
    The mart has no column with a private person's full name. The raw tokens stay in bronze and staging, in the
    private warehouse.
@@ -79,13 +79,17 @@ must never be shown as a first name. The rules and their tests are in
    The nearest introduction is found in one ordered pass per recording (a running count of introductions), not by a
    scan per passage.
    FKs: `meeting_speaker_intro_id`, `topic_transcript_link_id`, `data_center_meeting_mention_id`.
-5. **API.** `GET /api/topics/{id}/states` `newest[]` gains `speaker_display_name` and `speaker_role`.
-   `GET /api/data-centers/meeting-mentions` uses this as a fallback when no hand-counted comment names the passage, and
-   sets `jump_url` to the matching YouTube recording from `meeting_openpublica` when an Open Publica meeting has one
-   (#3064; `video_url` stays the Open Publica citation).
+5. **API.** `GET /api/topics/{id}/states` `newest[]` gains `speaker_display_name`, `speaker_role`, and nullable
+   `audio_url` (an `https://archive.org/` media recording URL from `meeting_openpublica.video_url` when an Open Publica
+   meeting has one, keeping `video_url` as the citation page; #3064).
+   `GET /api/data-centers/meeting-mentions` uses `meeting_passage_speaker` as a fallback when no hand-counted comment
+   names the passage, sets `jump_url` to the matching YouTube recording from `meeting_openpublica` when an Open Publica
+   meeting has one (#3064; `video_url` stays the Open Publica citation), and sets nullable `audio_url` to the
+   `https://archive.org/` media URL when available (from `video_url` or `meeting_openpublica.video_url`).
    Both shorten any resident name to "First L." again, keep `speaker_role` when a role is known without a name (never
-   for suppressed speakers), and keep officials' name and title. A database without
-   `meeting_passage_speaker` leaves the fields null.
+   for suppressed speakers), and keep officials' name and title. `_SAID_CTE_TMPL` on `GET /api/topics/{id}/meetings`
+   also filters `speaker_kind IS DISTINCT FROM 'suppressed'` as defense in depth. A database without
+   `meeting_passage_speaker` leaves the speaker fields null.
 6. **UI.** `HomeTopicStoryCard` and `TopicStory` pass the fields to the `StoryStatesMap` quote card as
    `speakerName` / `role`, as the data-center cards already did.
 
@@ -151,8 +155,11 @@ Only 5 introductions matched an official, and none of them is next to a story qu
   introduction, without introducing themselves, would be attributed to that resident. The 2,500-character window
   and the two-fragment rule keep this rare, but it is not diarization. WhisperX diarization (GPU, on hold) would
   replace the window with real speaker turns.
-- **Officials data is thin.** Only about 550 local officials (`office = government`) are in `person_government`, so
-  most officials who introduce themselves show as "First L." with no role.
+- **Officials data coverage (2026-12-19, #3064).** `person_government` now holds 41,625 current `office = 'government'`
+  officials across 3,573 governments (plus 5,716 `office = 'county'` rows, 5,454 formatted `"County of X"` — now
+  normalized to match `event_documents.jurisdiction_name`). Earlier notes saying ~550 officials are from 2026-11-27.
+  Still, most speakers in recordings do not match a named official row, so explicit civic/public-role titles from the
+  speaker's own introduction fill `speaker_role` while keeping residents `"First L."`.
 - **Caption spelling.** Names are as the captions heard them ("Mccclure"), so only the first name and an initial are
   shown for residents.
 - **Coverage.** Only topic passages and data-center passages whose recording has an introduction nearby can be named.
