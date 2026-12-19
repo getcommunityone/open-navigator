@@ -105,19 +105,32 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
         </div>
       )}
-      {place.data && (list.data?.editions.length ?? 0) > 0 && <HomeWeekly place={place.data} />}
+      {place.data && (
+        <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />
+      )}
     </div>
   )
 }
 
-/** The town's weekly email, offered once the reader has seen what it holds (#4278). Only for a town that has an edition. */
-export function HomeWeekly({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+/** The town's weekly email or follow fallback (#4278, #4805): every town offers a way to stay notified. */
+export function HomeWeekly({
+  place,
+  hasEditions = true,
+}: {
+  place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  hasEditions?: boolean
+}) {
+  const testId = hasEditions ? 'home-weekly' : 'home-follow'
   return (
-    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby="home-weekly-h" data-testid="home-weekly">
+    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby="home-weekly-h" data-testid={testId}>
       <h2 id="home-weekly-h" className="text-xl font-bold text-gray-900">
-        Get {place.name}’s week by email
+        {hasEditions ? `Get ${place.name}’s week by email` : `Follow ${place.name} updates by email`}
       </h2>
-      <p className="mb-3 mt-1 text-gray-700">The week’s main local decisions and upcoming meetings, every Monday.</p>
+      <p className="mb-3 mt-1 text-gray-700">
+        {hasEditions
+          ? 'The week’s main local decisions and upcoming meetings, every Monday.'
+          : 'Get notified when new local meetings and decisions are published.'}
+      </p>
       <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} quiet />
     </section>
   )
