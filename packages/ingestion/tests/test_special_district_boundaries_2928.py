@@ -51,6 +51,7 @@ def test_parse_co_dola_zip_filters_active_and_wraps_multipolygon(tmp_path):
     [
         ("Hyland Hills Park and Recreation District", "Hyland Hills Park & Rec District"),
         ("Bromley Park Metropolitan District No. 2", "Bromley Park Metro District 2"),
+        ("Bromley Park Metropolitan District #2", "Bromley Park Metro District 2"),
         ("Clear Creek Water and Sanitation Dist.", "Clear Creek Water & San District"),
     ],
 )

@@ -41,7 +41,7 @@ SUPPORTED_STATES = frozenset({"CO"})
 
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 _CORP_SUFFIX_RE = re.compile(
-    r"\b(no|number|#)\s*\.?\s*(\d+)\b"
+    r"(?:\b(?:no|number)\s*\.?|#)\s*(\d+)\b"
 )
 _TYPE_EXPAND = (
     (re.compile(r"\bmetropolitan\b"), "metro"),
@@ -71,7 +71,7 @@ def normalize_district_name(name: str | None) -> str:
         return ""
     text = name.lower().strip()
     text = text.replace("&", " and ")
-    text = _CORP_SUFFIX_RE.sub(r"\2", text)
+    text = _CORP_SUFFIX_RE.sub(r"\1", text)
     for pattern, repl in _TYPE_EXPAND:
         text = pattern.sub(repl, text)
     text = _NON_ALNUM_RE.sub(" ", text)
@@ -106,6 +106,7 @@ def parse_co_dola_zip(zip_path: Path, *, active_only: bool = True) -> list[Bound
             shapefile.Reader(shp=shp_fh, dbf=dbf_fh, shx=shx_fh) as sf,
         ):
             skipped_geom = 0
+            seen_ids: set[str] = set()
             for idx in range(sf.numRecords):
                 rec = sf.record(idx).as_dict()
                 if active_only and rec.get("lgstatusid") not in (1, 1.0, None):
@@ -113,6 +114,9 @@ def parse_co_dola_zip(zip_path: Path, *, active_only: bool = True) -> list[Bound
                 name = str(rec.get("lgname") or "").strip()
                 feat_id = str(rec.get("lgid") or rec.get("gid") or "").strip()
                 if not name or not feat_id:
+                    continue
+                if feat_id in seen_ids:
+                    logger.warning("CO DOLA: skipping duplicate source_feature_id {}", feat_id)
                     continue
                 try:
                     shp = sf.shape(idx)
@@ -123,6 +127,7 @@ def parse_co_dola_zip(zip_path: Path, *, active_only: bool = True) -> list[Bound
                 if not wkt:
                     skipped_geom += 1
                     continue
+                seen_ids.add(feat_id)
                 features.append(
                     BoundaryFeature(
                         source=CO_DOLA_SOURCE,
@@ -228,7 +233,7 @@ def _upsert_bronze(dsn: str, features: list[BoundaryFeature]) -> None:
             """
             template = (
                 "(%s, %s, %s, %s, %s, "
-                "ST_CollectionExtract(ST_MakeValid(ST_Transform(ST_SetSRID(ST_GeomFromText(%s), %s), 4269)), 3)::geometry(MultiPolygon, 4269))"
+                "ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Transform(ST_SetSRID(ST_GeomFromText(%s), %s), 4269)), 3))::geometry(MultiPolygon, 4269))"
             )
             batch_size = 250
             for i in range(0, len(features), batch_size):
