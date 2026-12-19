@@ -120,6 +120,12 @@ export type StageReportRow = {
   /** Discover only (#4593): places searched in the last 24 hours and since midnight Pacific, and the ETA for
    * not_searched built from them. eta_hours is null when there is no pace to go on; eta_note says why. */
   searched_24h?: number
+  /** Discover only (#4686): free website/handle checks done, places waiting only for a search, and their ETAs. */
+  site_checked?: number
+  waiting_for_search?: number
+  site_checked_24h?: number
+  site_eta_hours?: number | null
+  search_eta_hours?: number | null
   searched_today?: number
   rate_per_hour?: number | null
   eta_hours?: number | null

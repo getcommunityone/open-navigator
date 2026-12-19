@@ -25,8 +25,7 @@ INCLUSION:
   * a meeting placed only by event_documents (LocalView, Granicus: not in the YouTube catalog, or in it under another
     place; not Open Publica) is listed only when its title names its own place, and a title naming "<place> County" only on a county: LocalView
     files a regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College
-    meetings, #4658); a title naming "<place> Township" only on a town; and none for a place a source is known to
-    name in the wrong state (source_place_known_wrong: Hammond IL, until #4669);
+    meetings, #4658); a title naming "<place> Township" only on a town;
   * not an Open Publica meeting (meeting_openpublica, not in_our_archive): the town page lists those in its own Open
     Publica section (OpenPublicaMeetingsSection, GET /api/openpublica/meetings?jurisdiction_id=…), and the meetings
     API's Open Publica leg (include_openpublica, state and city lists) drops a card whose video_id this model lists,
@@ -163,13 +162,6 @@ video as (
     from youtube_catalog as c
 ),
 
--- Places a source is known to name in the wrong state, so its event_documents placement there is not listed until
--- #4669 corrects it in int_recorded_meeting: LocalView files Hammond, Indiana (pop. 77,390) meetings, such as the
--- Hammond Redevelopment Commission, under Hammond, Illinois (pop. 546): 286 meetings from 2025 on.
-source_place_known_wrong as (
-    select 'hammond_1732499'::text as jurisdiction_id
-),
-
 placed as (
     select
         r.video_id::text                                                    as video_id,
@@ -213,7 +205,6 @@ placed as (
               and position(j_name.short_name in lower(r.title)) > 0
               and (j.jurisdiction_type = 'county' or position(j_name.short_name || ' county' in lower(r.title)) = 0)
               and (j.jurisdiction_type = 'town' or position(j_name.short_name || ' township' in lower(r.title)) = 0)
-              and r.jurisdiction_id not in (select jurisdiction_id from source_place_known_wrong)
           )
       )
 )

@@ -1,0 +1,69 @@
+version: 2
+
+# public.event_meeting_jurisdiction — exact event_meeting_id -> jurisdiction lookup (#1158).
+
+models:
+  - name: event_meeting_jurisdiction
+    description: >
+      public.event_meeting_jurisdiction — one row per event_meeting_id matched to a row in
+      jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting,
+      or event_youtube_with_jurisdiction; no name matching). Additive lookup so APIs like
+      GET /api/decision/map can carry geoid without altering protected_after_drop append-only
+      event_meeting or event_decision tables (#1158).
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'civic', 'meetings', 'jurisdictions']
+      contract:
+        enforced: true
+    columns:
+      - name: event_meeting_id
+        description: "Primary key and FK -> event_meeting.event_meeting_id (enforced)."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: primary_key
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (enforced)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: geoid
+        description: "Census geoid copied from jurisdictions.geoid (5 digits for counties, 7 for places)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "2-letter state code copied from jurisdictions.state_code."
+        data_type: text
+      - name: source
+        description: "Exact source table that supplied jurisdiction_id."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['event_meeting_document', 'int_recorded_meeting', 'event_youtube_with_jurisdiction']

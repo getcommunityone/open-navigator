@@ -24,17 +24,27 @@ export function DiscoverPaceDetails({
   ago: (iso?: string) => string | null
 }) {
   const perDay = placesPerDay(row)
-  const { eta, left, note } = discoverEtaText(row)
+  const { eta, left, note, siteLine, searchLine } = discoverEtaText(row)
   return (
     <>
       <span data-testid="discover-per-place">
         avg <b className="text-slate-800">{fmtSecs(step?.seconds_per_place)}</b>/place
         {perDay != null ? ` · ${perDay.toLocaleString('en-US')} searched a day` : ''}
       </span>
-      <span data-testid="discover-eta" title={note || undefined}>
-        ETA <b className="text-slate-800">{eta}</b> for {left}
-        {note ? <span className="ml-1 text-slate-500">({note})</span> : null}
-      </span>
+      {siteLine ? (
+        <span data-testid="discover-site-checked">{siteLine}</span>
+      ) : null}
+      {searchLine ? (
+        <span data-testid="discover-waiting-search" title={note || undefined}>
+          {searchLine}
+          {note ? <span className="ml-1 text-slate-500">({note})</span> : null}
+        </span>
+      ) : (
+        <span data-testid="discover-eta" title={note || undefined}>
+          ETA <b className="text-slate-800">{eta}</b> for {left}
+          {note ? <span className="ml-1 text-slate-500">({note})</span> : null}
+        </span>
+      )}
       <span>
         last place: <b className="text-slate-800">{step?.last_place || '—'}</b>
         {step?.last_place_at ? ` · ${ago(step.last_place_at) ?? ''}` : ''}

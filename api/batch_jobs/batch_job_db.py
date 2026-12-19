@@ -1169,6 +1169,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     # jurisdiction, whichever is later (#770). ``activity`` is SQL from discover_last_at_sql.
     activity = discover_last_at_sql(conn)
     checked = "channel_checked_at" if "channel_checked_at" in activity else "NULL::timestamptz"
+    site_chk = "site_checked_at" if "site_checked_at" in activity else "NULL::timestamptz"
     try:
         with conn.cursor() as cur:
             # Check which columns exist on optional scraped tables so pre-#3072 DBs still work.
@@ -1191,13 +1192,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 f"""
                 SELECT 'county'::text AS jtype, usps, geoid,
                        (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                       {checked} AS checked_at, {activity} AS activity_at
+                       {checked} AS checked_at, {site_chk} AS site_checked_at, {activity} AS activity_at
                   FROM bronze.bronze_jurisdictions_counties_scraped
                 """,
                 f"""
                 SELECT 'city'::text AS jtype, usps, geoid,
                        (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                       {checked} AS checked_at, {activity} AS activity_at
+                       {checked} AS checked_at, {site_chk} AS site_checked_at, {activity} AS activity_at
                   FROM bronze.bronze_jurisdictions_municipalities_scraped
                 """,
             ]
@@ -1212,11 +1213,14 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     leg_checked = (
                         "channel_checked_at" if "channel_checked_at" in cols_present else "NULL::timestamptz"
                     )
+                    leg_site_chk = (
+                        "site_checked_at" if "site_checked_at" in cols_present else "NULL::timestamptz"
+                    )
                     scraped_legs.append(
                         f"""
                         SELECT '{jtype_lit}'::text AS jtype, usps, geoid,
                                (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                               {leg_checked} AS checked_at, {leg_activity} AS activity_at
+                               {leg_checked} AS checked_at, {leg_site_chk} AS site_checked_at, {leg_activity} AS activity_at
                           FROM bronze.{tbl_name}
                         """
                     )
@@ -1261,7 +1265,24 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     MAX(s.activity_at) AS last_at,
                     -- #4593: places whose search finished in the last 24 hours, and since the quota day began.
                     COUNT(*) FILTER (WHERE s.checked_at >= now() - interval '24 hours')::int AS searched_24h,
-                    COUNT(*) FILTER (WHERE s.checked_at >= {_MIDNIGHT_PACIFIC_SQL})::int AS searched_today
+                    COUNT(*) FILTER (WHERE s.checked_at >= {_MIDNIGHT_PACIFIC_SQL})::int AS searched_today,
+                    -- #4686: free website/handle checks done, places waiting only for a search, and 24h site-check pace.
+                    COUNT(*) FILTER (
+                        WHERE COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
+                           OR h.jurisdiction_id IS NOT NULL
+                           OR s.site_checked_at IS NOT NULL
+                           OR s.checked_at IS NOT NULL
+                    )::int AS site_checked,
+                    COUNT(*) FILTER (
+                        WHERE NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
+                                   OR h.jurisdiction_id IS NOT NULL)
+                          AND s.site_checked_at IS NOT NULL
+                          AND s.checked_at IS NULL
+                    )::int AS waiting_for_search,
+                    COUNT(*) FILTER (
+                        WHERE s.site_checked_at >= now() - interval '24 hours'
+                           OR s.checked_at >= now() - interval '24 hours'
+                    )::int AS site_checked_24h
                 FROM govs j
                 LEFT JOIN scraped s
                   ON s.jtype = j.jurisdiction_type
@@ -1286,7 +1307,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 """,
                 (jf_a, jf_b, sf_a, sf_b),
             )
-            for st, entity, total, done, searched_none, last_at, searched_24h, searched_today in cur.fetchall():
+            for (
+                st, entity, total, done, searched_none, last_at,
+                searched_24h, searched_today, site_checked, waiting_for_search, site_checked_24h,
+            ) in cur.fetchall():
                 rec = discover_by_state.setdefault(
                     str(st), {"total": 0, "done": 0, "searched_none": 0, "last_at": "", "breakdown": {}}
                 )
@@ -1295,6 +1319,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 rec["searched_none"] += int(searched_none)
                 rec["searched_24h"] = int(rec.get("searched_24h") or 0) + int(searched_24h or 0)
                 rec["searched_today"] = int(rec.get("searched_today") or 0) + int(searched_today or 0)
+                rec["site_checked"] = int(rec.get("site_checked") or 0) + int(site_checked or 0)
+                rec["waiting_for_search"] = int(rec.get("waiting_for_search") or 0) + int(waiting_for_search or 0)
+                rec["site_checked_24h"] = int(rec.get("site_checked_24h") or 0) + int(site_checked_24h or 0)
                 rec["last_at"] = _max_iso(rec["last_at"], _iso(last_at))
                 rec["breakdown"][str(entity)] = {
                     "entity": str(entity), "total": int(total), "done": int(done),
@@ -1457,6 +1484,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             # #4593: the Discover pace; the route turns these into the row's ETA (api/batch_jobs/discover_eta.py).
             "searched_24h": int(d.get("searched_24h") or 0),
             "searched_today": int(d.get("searched_today") or 0),
+            # #4686: free website/handle checks vs places waiting only for a YouTube search.
+            "site_checked": int(d.get("site_checked") or 0),
+            "waiting_for_search": int(d.get("waiting_for_search") or 0),
+            "site_checked_24h": int(d.get("site_checked_24h") or 0),
             "breakdown": breakdown,
         }
 
@@ -1658,7 +1689,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             disc_all["total"] += d["total"]
             disc_all["done"] += d["done"]
             disc_all["searched_none"] += int(d.get("searched_none") or 0)
-            for k in ("searched_24h", "searched_today"):
+            for k in ("searched_24h", "searched_today", "site_checked", "waiting_for_search", "site_checked_24h"):
                 disc_all[k] = int(disc_all.get(k) or 0) + int(d.get(k) or 0)
             disc_all["last_at"] = _max_iso(disc_all["last_at"], d["last_at"])
             for e, b in (d.get("breakdown") or {}).items():

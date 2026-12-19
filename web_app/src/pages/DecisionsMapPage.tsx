@@ -1,8 +1,8 @@
 import ChartFrame from '../components/chart/ChartFrame'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
-import { MAP_POPUP_OPTIONS } from '../lib/mapPopup'
+import { DECISION_POPUP_OPTIONS, decisionMeetingsHref } from '../lib/decisionPopup'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
@@ -14,9 +14,10 @@ import 'leaflet/dist/leaflet.css'
  * A single geocoded civic-decision pin from `GET /api/decision/map`.
  *
  * NOTE: this maps the `event_decision` mart, NOT `event_policy_decision`. The
- * `/decisions/{id}` detail route resolves against a *different* mart, so the
- * popup here is intentionally display-only — do not deep-link `event_decision_id`
- * to that page (it will 404).
+ * `/decisions/{id}` detail route resolves against a *different* mart, so do not
+ * deep-link `event_decision_id` to that page (it will 404). When `geoid` is
+ * present (exact source match from `event_meeting_jurisdiction`, #1158), the
+ * popup links to `/jurisdiction/{geoid}/meetings`.
  */
 interface DecisionPin {
   event_decision_id: number | string
@@ -30,6 +31,7 @@ interface DecisionPin {
   vote_tally: string | null
   jurisdiction_name: string | null
   state_code: string | null
+  geoid?: string | null
   /** Wire calendar values can arrive as ISO date strings; treat as display text. */
   event_date: string | null
   normalized_address: string | null
@@ -228,7 +230,9 @@ export default function DecisionsMapPage() {
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            {geocoded.map((p) => (
+            {geocoded.map((p) => {
+              const meetingsHref = decisionMeetingsHref(p.geoid)
+              return (
               <CircleMarker
                 key={String(p.event_decision_id)}
                 center={[p.latitude, p.longitude]}
@@ -240,7 +244,7 @@ export default function DecisionsMapPage() {
                   weight: 2,
                 }}
               >
-                <Popup {...MAP_POPUP_OPTIONS}>
+                <Popup {...DECISION_POPUP_OPTIONS}>
                   <div className="min-w-[260px] p-1">
                     <h4 className="font-bold text-gray-900">
                       {p.headline || 'Untitled decision'}
@@ -274,10 +278,19 @@ export default function DecisionsMapPage() {
                     {p.normalized_address && (
                       <p className="mt-1 text-xs text-gray-500">{p.normalized_address}</p>
                     )}
+                    {meetingsHref && (
+                      <Link
+                        to={meetingsHref}
+                        className="mt-2.5 block rounded-md bg-teal-600 px-3 py-2 text-center text-sm font-semibold text-white no-underline hover:bg-teal-700"
+                      >
+                        Open meetings →
+                      </Link>
+                    )}
                   </div>
                 </Popup>
               </CircleMarker>
-            ))}
+              )
+            })}
           </MapContainer>
 
           {/* Overlay states — non-blocking, sit above the map chrome */}

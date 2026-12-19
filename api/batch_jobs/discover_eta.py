@@ -53,6 +53,14 @@ def discover_eta(places_left: int, searched_24h: int, quota_out: bool) -> dict[s
     }
 
 
+def _eta_hours(left: int, per_24h: int) -> float | None:
+    if left <= 0:
+        return 0.0
+    if per_24h <= 0:
+        return None
+    return round(left / (per_24h / 24.0), 1)
+
+
 def apply_discover_eta(payload: dict[str, Any], quota_out: bool) -> dict[str, Any]:
     """Fill the ETA fields on every Discover row of ``payload['stage_report']`` in place; returns ``payload``."""
     report = payload.get("stage_report") if isinstance(payload, dict) else None
@@ -60,6 +68,13 @@ def apply_discover_eta(payload: dict[str, Any], quota_out: bool) -> dict[str, An
         if not isinstance(row, dict) or row.get("stage") != "discover":
             continue
         eta = discover_eta(int(row.get("not_searched") or 0), int(row.get("searched_24h") or 0), quota_out)
+        # #4686: separate estimates for free checks left and places waiting only for a YouTube search.
+        total = max(0, int(row.get("total") or 0))
+        site_checked = max(0, int(row.get("site_checked") or 0))
+        waiting = max(0, int(row.get("waiting_for_search") or 0))
+        site_left = max(0, total - site_checked)
+        eta["site_eta_hours"] = _eta_hours(site_left, int(row.get("site_checked_24h") or 0))
+        eta["search_eta_hours"] = _eta_hours(waiting, int(row.get("searched_24h") or 0))
         # The run works one state at a time, so a state's ETA holds only if the run comes back to it.
         if row.get("scope") not in (None, "", "ALL") and eta["eta_hours"]:
             eta["eta_note"] += " Assumes the run comes back to this state."
