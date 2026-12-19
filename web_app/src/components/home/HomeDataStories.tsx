@@ -61,6 +61,7 @@ interface Props {
 }
 
 const STORY = STORIES['data-centers']!
+const RESOLVING_HEADLINE_CLASS = 'font-display home-story-headline'
 /** A state's map passages, in order (speakers' own words first, then the API's map-quote meetings, #1230), at most this many. */
 const QUOTES_PER_STATE = 12
 
@@ -359,7 +360,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         <div id="home-story-panel">
         {resolving ? (
           <div className="home-story-card" data-scope-level={scopeLevel} aria-busy={!resolveTimeout.timedOut || undefined} style={{ minHeight: 320 }}>
-            <h2 className="font-display home-story-headline">{resolvingTitle}</h2>
+            <h2 className={RESOLVING_HEADLINE_CLASS}>{resolvingTitle}</h2>
             {resolveTimeout.timedOut ? (
               <LoadError
                 what="this story"
