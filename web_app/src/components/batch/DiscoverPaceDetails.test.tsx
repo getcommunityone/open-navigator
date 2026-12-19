@@ -68,3 +68,30 @@ describe('latestIso (#4593)', () => {
     expect(latestIso('', '2026-12-18T15:52:16+00:00')).toBe('2026-12-18T15:52:16+00:00')
   })
 })
+
+describe('Discover free checks and waiting-for-search split (#4686)', () => {
+  const split = {
+    total: 5000,
+    not_searched: 3000,
+    site_checked: 3620,
+    waiting_for_search: 1620,
+    site_eta_hours: 138,
+    search_eta_hours: 120,
+    rate_per_hour: 13.5,
+    eta_hours: 222.2,
+    eta_basis: 'last_24h',
+    eta_note: "At the last 24 hours' rate (324 places).",
+  }
+
+  it('renders separate counts and estimates for free checks and waiting searches', () => {
+    const html = renderToStaticMarkup(<DiscoverPaceDetails row={split} ago={() => null} />)
+    expect(html).toContain('data-testid="discover-site-checked"')
+    expect(html).toContain('3,620 of 5,000 free checks done (ETA 6 days for 1,380 left)')
+    expect(html).toContain('data-testid="discover-waiting-search"')
+    expect(html).toContain('1,620 waiting for a YouTube search (ETA 5 days)')
+  })
+
+  it('formats the row pace label with both halves', () => {
+    expect(discoverPaceLabel(split)).toBe('1,380 left for free checks (6 days) · 1,620 waiting for search (5 days)')
+  })
+})

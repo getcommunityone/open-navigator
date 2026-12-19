@@ -458,10 +458,29 @@ class YouTubeChannelDiscovery:
 
         started = time.monotonic()
         run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own
-        # Strategy 3: YouTube API search (if a key is configured; all-out is logged as skipped, #3563). Skipped once
-        # the website or a guessed handle gave the place's own channel, so the daily search allowance goes to places
-        # still without one (#4586).
-        if run_api:
+        domain_host = re.sub(r"^www\.", "", (urlparse(homepage_url).netloc or "").lower()) if homepage_url else ""
+        use_domain_search = run_api and bool(domain_host and "." in domain_host)
+        # #4686: spend at most one YouTube search per place. A place with a usable website host gets the higher-precision
+        # domain search only; the name search runs only when there is no usable website.
+        if use_domain_search:
+            domain_channels = await self._search_youtube_by_domain(homepage_url)  # type: ignore[arg-type]
+            if domain_channels:
+                logger.info(f"Domain search returned {len(domain_channels)} channel(s) for {homepage_url}")
+            for channel in domain_channels:
+                url = channel['channel_url']
+                if url not in tested_urls:
+                    tested_urls.add(url)
+                    discovered.append(channel)
+                    logger.success(f"✓ Found via domain search: {url}")
+                else:
+                    # Already discovered via another strategy — boost its confidence since
+                    # the domain search corroborates it.
+                    for existing in discovered:
+                        if existing.get('channel_url') == url:
+                            existing['discovery_method'] = 'domain_search+' + existing.get('discovery_method', '')
+                            existing['confidence'] = max(existing.get('confidence', 0.0), 0.98)
+                            break
+        elif run_api:
             logger.info(f"Searching YouTube API for '{resolved_city_name}'...")
             api_channels = await self._search_youtube_api(resolved_city_name, state_code)
 
@@ -484,30 +503,6 @@ class YouTubeChannelDiscovery:
                     tested_urls.add(url)
                     discovered.append(channel)
                     logger.success(f"✓ Found via API: {url}")
-
-        # Strategy 4: Domain-anchored YouTube API search. Searches for the jurisdiction's
-        # bare host (e.g. "cambridgema.gov") rather than the name. Domains are unique, so
-        # any channel surfaced this way is overwhelmingly the actual jurisdiction channel
-        # — much higher precision than name-token matching (which collides with arbitrary
-        # "Adams" / "John Adams" / "Mass B TV" results).
-        if run_api and homepage_url:
-            domain_channels = await self._search_youtube_by_domain(homepage_url)
-            if domain_channels:
-                logger.info(f"Domain search returned {len(domain_channels)} channel(s) for {homepage_url}")
-            for channel in domain_channels:
-                url = channel['channel_url']
-                if url not in tested_urls:
-                    tested_urls.add(url)
-                    discovered.append(channel)
-                    logger.success(f"✓ Found via domain search: {url}")
-                else:
-                    # Already discovered via another strategy — boost its confidence since
-                    # the domain search corroborates it.
-                    for existing in discovered:
-                        if existing.get('channel_url') == url:
-                            existing['discovery_method'] = 'domain_search+' + existing.get('discovery_method', '')
-                            existing['confidence'] = max(existing.get('confidence', 0.0), 0.98)
-                            break
         phase_seconds["api"] += time.monotonic() - started
 
         # Deduplicate by channel_id
