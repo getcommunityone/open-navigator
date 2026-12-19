@@ -144,6 +144,8 @@ interface SearchResponse {
   timed_out_types?: string[]
   /** Requested types not served on this site yet (#4330): missing table or disabled; never zero. */
   unserved_types?: string[]
+  /** Optional count of searched meetings when a quoted exact-name search finds 0 mentions (#4366). */
+  meetings_searched?: number
   results: {
     leaders?: SearchResult[]
     persons?: SearchResult[]
@@ -2531,6 +2533,7 @@ function UnifiedSearchInner() {
                 state={selectedState}
                 city={selectedCity}
                 chips={otherChips.filter((c) => c.key !== 'sort')}
+                meetingsSearched={tabCountsData?.meetings_searched ?? searchResults?.meetings_searched}
                 onWholeState={removeCity}
                 onNationwide={() => changeState('')}
                 onClearAll={clearAllFilters}

@@ -2834,6 +2834,24 @@ async def unified_search(
             response_data["org_type_totals"] = org_type_totals
             response_data["organizations_total"] = organizations_total
 
+        # #4366: when a quoted exact-name search finds no mentions in meetings/transcripts,
+        # tell the reader how many meetings (transcripts) were searched (1-hour cached count).
+        if (
+            search_postgres.is_phrase_query(q)
+            and total_results == 0
+            and not timed_out_types
+            and ("meetings" in requested_types or "documents" in requested_types)
+        ):
+            try:
+                searched_n = await asyncio.wait_for(
+                    count_documents(query=None, state=state, city=city, county_fips=county_fips, dates=dates),
+                    timeout=SUBSEARCH_TIMEOUT_S,
+                )
+                if isinstance(searched_n, int) and searched_n > 0:
+                    response_data["meetings_searched"] = searched_n
+            except Exception as exc:  # noqa: BLE001 — optional zero-result context
+                logger.warning(f"meetings_searched count skipped: {_format_exc(exc, timeout_s=SUBSEARCH_TIMEOUT_S)}")
+
         logger.info(f"✅ Search complete - returning {total_results} total results, {len(paginated_results)} on this page")
         return response_data
 

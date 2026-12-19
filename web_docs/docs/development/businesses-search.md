@@ -154,8 +154,15 @@ search match those words together, whole and in order. Without quotes nothing ch
   words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
   rows are cleaned, so a few are missed.
 
-Still to do here: a mentions page that says "no mentions in N meetings searched" for a name with none. A private
-resident's name gets no mentions page, and results keep the "First L." rule.
+Still to do here: a dedicated mentions page (a private resident's name gets no mentions page, and results keep the
+"First L." rule).
+
+### Zero-mention count (`meetings_searched`, #4366 slice 3, 2026-12-19)
+
+When a quoted exact-name search (for example `"Metopio"` or `"Arcadia Analytics"`) returns `0` matches across meetings
+and transcripts (with no timed-out types), `/api/search` attaches an optional `meetings_searched` integer computed from
+the 1-hour cached `count_documents(query=None, ...)` for the same place and date scope. `NothingFound` renders
+`No mentions found in N meetings we searched.` (unquoted searches and non-zero results omit the field).
 
 ### Known spellings (`organization_spelling`, #4366 slice 2, 2026-12-19)
 
