@@ -2336,7 +2336,8 @@ models:
       YouTube captions and others) and meeting videos in event_youtube_with_jurisdiction with a transcript in
       stg_bronze_event_youtube_transcript. A meeting in both is placed by event_documents. Student-event videos and
       meetings with no date or a future date are left out. recorded_meeting_year aggregates this model, so the share
-      denominator and this meeting list are one catalog.
+      denominator and this meeting list are one catalog. After a placement change, rebuild recorded_meeting_year so
+      the shares use the same places (#4660).
     columns:
       - name: video_id
         description: "Meeting key: a video id, or 'openpublica:<meeting_id>' for Open Publica transcripts. Unique."
@@ -2347,7 +2348,7 @@ models:
       - name: state
         description: "Full state name."
       - name: jurisdiction_id
-        description: "Jurisdiction that held the meeting, only when jurisdictions knows it: the YouTube catalog's id, then Open Publica's match, then a unique state + name + type match, then a unique state + name match. NULL otherwise."
+        description: "Jurisdiction that held the meeting, only when jurisdictions knows it: the YouTube catalog's id, then Open Publica's match, then a unique state + name + type match, then a unique state + name match, then the one government city or town of that name (municipality counts as city or town), then the city when that city and a same-named town are both governments, then consolidated_government_alias. NULL otherwise (#4660)."
       - name: jurisdiction_name
         description: "Jurisdiction name as the source gives it."
       - name: jurisdiction_type

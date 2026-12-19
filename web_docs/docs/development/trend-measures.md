@@ -64,7 +64,12 @@ it is too few to compare (#3202).
 
 **The numerator and the denominator must count the same meetings (#2596, 8 Dec 2026).** `recorded_meeting_year`
 counts every dated transcript in `event_documents` (LocalView, OpenPublica, YouTube captions and the rest) plus the
-YouTube meetings that data center mentions read, placed the way the topic counts place them. Before #2596 it counted
+YouTube meetings that data center mentions read, placed the way the topic counts place them. The catalog is
+`int_recorded_meeting`. A meeting whose state and name match one government city or town takes that government,
+even when a same-named town or city also exists; `municipality` counts as city or town. When the city and the town
+are both governments, the city is used. Consolidated names such as Indianapolis come from
+`consolidated_government_alias`. A school-district meeting is not placed on the city of the same name. Rebuild
+`recorded_meeting_year` after that placement changes (#4660). Before #2596 it counted
 YouTube transcripts only, so OpenPublica raised topic counts but not the denominator (Texas, jobs and workforce, 2026:
 "85.9%"). The dbt test `assert_topic_meetings_within_recorded` fails if any topic, state and year has more topic meetings
 than recorded meetings. A share is also only as good as the tagging behind it: a source the keyword tagger hasn't scanned
