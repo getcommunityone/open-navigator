@@ -98,7 +98,12 @@ trailing digits give the second in the recording). `ingestion.openpublica.speake
   keep the first entry seen.
 - **URL allowlist:** accepts and emits only `https://archive.org/` URLs, linking back to `https://archive.org/details/<item>`.
 - **Privacy (AGENTS.md):** officials and staff only (`role` in `official`, `staff`). Residents' stills wait for the
-  owner's decision. Any speaker flagged `mentions_minor` and any school board meeting are excluded.
+  owner's decision. Any speaker flagged `mentions_minor` and any school board meeting are excluded. Religious titles
+  (`reverend`, `pastor`, `father`, `sister`, `brother`) are never classified as government roles.
+- **Fetcher CLI:** `python -m ingestion.openpublica.fetch_archive_stills --limit 20` fetches
+  `https://archive.org/metadata/<item>` politely (default 1.0s between requests, `core_lib.http.USER_AGENT`, stops on
+  403, honours 429 `Retry-After`) and writes JSONL to `data/cache/openpublica_speaker_stills.jsonl` (`--apply` upserts
+  into local `bronze.bronze_openpublica_speaker_still`).
 
 ## The nightly pull (#4206)
 
