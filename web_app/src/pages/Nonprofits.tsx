@@ -5,6 +5,8 @@ import { NEUTRAL_LINE } from '../utils/neutralLine'
 import { nonprofitQuery, placeFromLink } from '../utils/nonprofitPlace'
 import { formatCurrency, formatCityState } from '../utils/formatters'
 import { tracedFetch } from '../lib/api'
+import InlineSkeleton from '../components/loading/InlineSkeleton'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 interface Nonprofit {
   source: string
@@ -165,7 +167,7 @@ export default function Nonprofits() {
         <div className="px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
             {loading
-              ? 'Loading...'
+              ? <InlineSkeleton width="14ch" />
               : !searched
                 ? 'Enter a city and state, or a state'
                 : nonprofits.length === 0
@@ -175,7 +177,11 @@ export default function Nonprofits() {
         </div>
         
         <div className="divide-y divide-gray-200">
-          {nonprofits.length === 0 && !loading ? (
+          {loading && nonprofits.length === 0 ? (
+            <div className="p-4">
+              <PanelSkeleton what="the nonprofits" minHeight={160} />
+            </div>
+          ) : nonprofits.length === 0 ? (
             <div className="px-6 py-12 text-center text-gray-500">
               {searched ? 'Try a city and its two-letter state, such as Athens, GA, or a state code alone, such as GA.' : 'Nonprofits there will show here.'}
             </div>

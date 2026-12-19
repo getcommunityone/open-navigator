@@ -9,6 +9,7 @@ import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { townPath } from '../utils/townPaths'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import PageSkeleton from '../components/loading/PageSkeleton'
 
 /**
  * Our Town Weekly, "Our Town Weekly · <place>" (#4213; #3514, design: web_docs/docs/development/weekly-edition-design.md).
@@ -431,7 +432,7 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
   const place = list.data?.display_name
   useDocumentTitle(place ? `Past newsletters · ${place}` : 'Past newsletters')
   if (list.isError) return <Message>We couldn't load the past newsletters. Please try again.</Message>
-  if (!list.data) return <Message>Loading…</Message>
+  if (!list.data) return <Shell><PageSkeleton what="the past newsletters" /></Shell>
   if (list.data.editions.length === 0) {
     return (
       <Message testId="empty">
@@ -477,7 +478,7 @@ function ResolveSavedPlace() {
       </Message>
     )
   }
-  if (isLoading) return <Message>Loading…</Message>
+  if (isLoading) return <Shell><PageSkeleton what="this week's newsletter" /></Shell>
   if (isError) return <Message>We couldn't load this place's editions. Please try again.</Message>
   if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}${archive ? '/archive' : ''}`} replace />
   return (
@@ -509,7 +510,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
   )
 
   if (list.isError || edition.isError) return <Message>We couldn't load this edition. Please try again.</Message>
-  if (list.isLoading || (week && edition.isLoading)) return <Message>Loading…</Message>
+  if (list.isLoading || (week && edition.isLoading)) return <Shell><PageSkeleton what="this week's edition" /></Shell>
   if (list.data && list.data.editions.length === 0) {
     return (
       <Message testId="empty">
@@ -527,7 +528,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
       </Message>
     )
   }
-  if (!edition.data) return <Message>Loading…</Message>
+  if (!edition.data) return <Shell><PageSkeleton what="this week's edition" /></Shell>
   return <EditionView edition={edition.data} archive={list.data?.editions ?? []} />
 }
 

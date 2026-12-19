@@ -1,5 +1,6 @@
 import HowCalculated from '../components/stance/HowCalculated'
 import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
+import { busyProps } from '../components/loading/words'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useStorySearchParams } from '../hooks/useStorySearchParams'
@@ -956,8 +957,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 </>
               )}
               {meetings.hasNextPage && (
-                <button type="button" className="folio-btn" onClick={() => meetings.fetchNextPage()} disabled={meetings.isFetchingNextPage}>
-                  {meetings.isFetchingNextPage ? 'Loading…' : 'Show more meetings'}
+                <button type="button" onClick={() => meetings.fetchNextPage()} {...busyProps(meetings.isFetchingNextPage, 'folio-btn')}>
+                  Show more meetings
                 </button>
               )}
             </>

@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { fetchMyFollows, followKeys } from '../lib/follows'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 interface Person {
   /** The official's stable id (contact_official.id = person_government.person_id, the /person/:id id); never a list position (#3569). */
@@ -190,11 +191,7 @@ export default function PeopleFinder() {
       </div>
 
       {/* Loading State */}
-      {isLoading && (
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-      )}
+      {isLoading && <PanelSkeleton what="the people" minHeight={160} />}
 
       {/* Error State */}
       {error && (

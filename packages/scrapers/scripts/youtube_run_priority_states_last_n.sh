@@ -42,6 +42,7 @@
 #   ROUND_ROBIN=0      — process state-by-state (default: interleave states for diversity)
 #   COHORT=            — priority|data_centers|all (default unset = all jurisdictions in STATES)
 #   VPN_WAIT_POLL_SECONDS=30  — on child exit 5, poll vpn_guard this often until up, then retry (#644)
+#   YOUTUBE_LOCK_PATH=~/.cache/open-navigator/youtube.lock — shared advisory flock across YouTube crawlers (#4444)
 #   DATABASE_URL=...   — override .env
 
 set -euo pipefail
@@ -50,8 +51,30 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 
-# Keep the caller’s limit before loading repository defaults.
+STEP="${1:-all}"
+
+usage() {
+  echo "Usage: $0 [catalog|captions|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list]" >&2
+  echo "  each — round-robin: per jurisdiction, captions then light analyze/report" >&2
+  echo "  all  — catalog → captions → analyze-light → reports-light (#755)" >&2
+}
+
+case "$STEP" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  catalog|captions|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list)
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac
+
+# Keep the caller’s limit and lock override before loading repository defaults.
 requested_pipeline_n="${N-}"
+requested_youtube_lock_path="${YOUTUBE_LOCK_PATH-}"
 if [[ -f "$ROOT/.env" ]]; then
   # #3966: a pasted value with no NAME= in front ran as a command, which ended the job and printed the value in the
   # log. Skip such a line and name only its number. Every value in .env must fit on one line.
@@ -77,11 +100,11 @@ fi
 PYTHON="${PYTHON:-$ROOT/.venv/bin/python}"
 STATES="${STATES:-AL,FL,GA,IN,MA,MT,WA,WI}"
 N="${requested_pipeline_n:-${N:-10}}"
+YOUTUBE_LOCK_PATH="${requested_youtube_lock_path:-${YOUTUBE_LOCK_PATH:-}}"
 MAX_VIDEOS="${MAX_VIDEOS:-${CATALOG_N:-$N}}"
 DAYS="${DAYS:-}"
 COOKIES="${COOKIES:-youtube_cookies.txt}"
 DELAY="${DELAY:-10}"
-STEP="${1:-all}"
 MAX_JURISDICTIONS="${MAX_JURISDICTIONS:-}"
 PARALLEL="${PARALLEL:-1}"
 if ! [[ "$PARALLEL" =~ ^[0-9]+$ ]] || (( PARALLEL < 1 )); then
@@ -93,6 +116,47 @@ PROXY_ARG="${PROXY:-${YOUTUBE_TRANSCRIPT_PROXY:-}}"
 # the name carries this run's PID, so two stages running at once do not stop each other.
 ANALYZE_BILLING_STOP_FILE="${RUN_DIR:+$RUN_DIR/analyze_billing_stop}"
 ANALYZE_BILLING_STOP_FILE="${ANALYZE_BILLING_STOP_FILE:-${TMPDIR:-/tmp}/analyze_billing_stop.$$}"
+
+# Shared advisory lock across YouTube crawlers (#4444), matching
+# scrapers.youtube.continuous's default path (~/.cache/open-navigator/youtube.lock).
+# Never unlink the lock file: unlinking breaks flock mutual exclusion.
+acquire_youtube_lock() {
+  case "$STEP" in
+    catalog|captions|each|all) ;;
+    *) return 0 ;;
+  esac
+  local lock_path="${YOUTUBE_LOCK_PATH:-}"
+  if [[ -z "$lock_path" ]]; then
+    if [[ -z "${HOME:-}" ]]; then
+      if [[ -n "${DRY_RUN:-}" ]]; then
+        return 0
+      fi
+      echo "ERROR: HOME is unset and YOUTUBE_LOCK_PATH is not set; cannot determine youtube.lock path." >&2
+      exit 1
+    fi
+    lock_path="$HOME/.cache/open-navigator/youtube.lock"
+  fi
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "WARN: flock not found; proceeding without shared YouTube lock ($lock_path)." >&2
+    return 0
+  fi
+  mkdir -p "$(dirname "$lock_path")"
+  # Open in append mode (never `>`) so a contending run does not truncate the
+  # active holder's metadata before flock -n 9 fails.
+  exec 9>>"$lock_path"
+  if ! flock -n 9; then
+    echo "ERROR: YouTube lock $lock_path is already held by another YouTube crawler; exiting (75)." >&2
+    exit 75
+  fi
+  # Refresh holder metadata now that we hold the lock (matches continuous.py).
+  if [[ -w "$lock_path" ]]; then
+    : > "$lock_path" 2>/dev/null || true
+    printf '{"pid":%d,"since":"%s","argv":"youtube_run_priority_states_last_n.sh %s"}\n' \
+      "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" >&9 2>/dev/null || true
+  fi
+}
+
+acquire_youtube_lock
 
 if [[ ! -x "$PYTHON" ]]; then
   echo "Missing $PYTHON — create .venv first." >&2
@@ -708,9 +772,7 @@ case "$STEP" in
     list_jurisdictions
     ;;
   *)
-    echo "Usage: $0 [catalog|captions|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list]" >&2
-    echo "  each — round-robin: per jurisdiction, captions then light analyze/report" >&2
-    echo "  all  — catalog → captions → analyze-light → reports-light (#755)" >&2
+    usage
     exit 1
     ;;
 esac

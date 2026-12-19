@@ -248,6 +248,14 @@ PostgreSQL's `tsvector` caps lexeme positions at 16,383 (roughly 2 hours of spee
 - **Disk:** 0 extra tables, 0 extra indexes (+3 small columns on the ~1,000-row `int_topic_phrase`).
 - **Recall on long transcripts (≥90,000 chars, n = 131):** Data centers (`100001`) rose from 17/131 (12.98%) to 29/131 (22.14%, +12 meetings including `weQsRvG1wrA`, `Z2AUbYjFEcc`, `mAeYclXKwO8`); Short-term rentals (`100003`) from 26/131 (19.85%) to 29/131 (22.14%, +3); Flock and license plate readers (`100004`) from 8/131 (6.11%) to 14/131 (10.69%, +6).
 
+## Long-document phrase matching in `topic_document_link` (#4655)
+
+Unlike transcripts, only `474` of `535,333` rows in `event_meeting_document` have `word_count >= 12,000`, though individual PDFs reach `3.1 MB`. Combining `q_plain` with `content ~* kw_regex` and un-materialized `regexp_instr` / `ts_headline` expressions took `1,542.90s` (~25.7 min) on the initial `#4636` build.
+
+**Choice:** materialize a tiny tail-chunk table `intermediate.int_meeting_document_tail_chunk` (`2,376` rows, overlapping 60,000-char `tsvector` chunks with 500-char overlap starting at char 30,000, GIN-indexed on `content_tsv`, built in `33.37s`). `topic_document_link` then runs two GIN-backed `phraseto_tsquery` legs (`word_count > 0` on the head table plus the tail-chunk table for multi-word phrases), materializes `doc_pos`, `doc_win`, and `passage` so Postgres never inlines `regexp_instr`/`ts_headline` into the `Join Filter`, and caps the full-document `ts_headline` fallback at `length(content) <= 200,000` chars.
+
+**Measured result (2026-12-18, `dev`):** `topic_document_link` dropped from **`1,542.90s` to `247.39s` (6.2× faster)**, preserving `31,037` of `31,214` rows (`99.4%` parity; `165` of `183` dropped are `> 200,000`-char PDFs where `window_hl` returned no `<mark>`). All `9` Tuscaloosa County Commission `#4333` shelter minutes documents remain linked (`44` rows for topic `100017`).
+
 ## Later (owner decisions)
 
 - **The nightly builds only what changed:** `state:modified+` with source freshness, plus a `tag:daily` for models that

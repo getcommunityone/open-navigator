@@ -6,6 +6,7 @@ import { highlightSnippet } from '../lib/highlight'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 import { meetingPageHref } from '../lib/meetingHref'
 import { useNavigate } from 'react-router-dom'
+import { busyProps } from './loading/words'
 
 const VIRAL_TOPIC_ID = 100902
 
@@ -231,10 +232,12 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
               <button
                 type="button"
                 onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:border-primary-500 hover:text-primary-700 disabled:opacity-50"
+                {...busyProps(
+                  isFetchingNextPage,
+                  'rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:border-primary-500 hover:text-primary-700 disabled:opacity-50',
+                )}
               >
-                {isFetchingNextPage ? 'Loading…' : `Show more (${(total - items.length).toLocaleString()} left)`}
+                Show more ({(total - items.length).toLocaleString()} left)
               </button>
             </div>
           )}

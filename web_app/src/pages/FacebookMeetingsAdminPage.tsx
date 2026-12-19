@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDownload, fetchUnheldMeetings, isFacebookVideoLink, startDownload, type DownloadJob, type UnheldMeeting } from '../api/facebookMeetings'
 import { docsUrl } from '../utils/docsLinks'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const GUIDE_URL = docsUrl('/development/facebook-meeting-downloader')
 
@@ -145,7 +146,7 @@ export default function FacebookMeetingsAdminPage() {
         {list.data && <span className="text-slate-600">{list.data.count} left</span>}
       </form>
 
-      {list.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+      {list.isLoading && <PanelSkeleton what="the Facebook meetings" minHeight={220} />}
       {list.isError && <p className="text-sm text-rose-700">{errorText(list.error)}</p>}
       {list.data && meetings.length === 0 && (
         <p className="text-sm text-slate-600">No meetings left to find for {stateCode}.</p>

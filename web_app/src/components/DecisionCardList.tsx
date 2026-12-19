@@ -7,6 +7,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { fetchDecisions, type DecisionSort } from '../api/decisions'
+import CardsSkeleton from './loading/CardsSkeleton'
 import { DISPUTED_DEFINITION, NO_DISPUTED_DECISIONS, defaultDecisionSort } from '../utils/decisionSort'
 import { StoryCard, toRenderCards, CONTESTED_LENS, DECISION_LENS } from './StoryLenses'
 import StateSelect from './StateSelect'
@@ -357,11 +358,12 @@ export default function DecisionCardList({
 
       {/* Body — honest loading / error / empty / grid states */}
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-48 animate-pulse rounded-2xl border border-gray-200 bg-gray-100" />
-          ))}
-        </div>
+        <CardsSkeleton
+          what="the decisions"
+          count={6}
+          height={192}
+          gridClass="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        />
       ) : isError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">
           Couldn&apos;t load decisions. Please try again.

@@ -10,6 +10,7 @@ import { answerChange, optionLabel, optionTone, questionText } from '../../utils
 import ChoiceBars from './ChoiceBars'
 import KineticText from './KineticText'
 import ScreenNav from './ScreenNav'
+import PanelSkeleton from '../loading/PanelSkeleton'
 
 /** What the three vote screens share: the question, the reader's answers and how an answer is stored. */
 export interface VoteState {
@@ -105,11 +106,7 @@ function Answers({ vote, moment, label, primary }: { vote: VoteState; moment: Ch
 /** Shown in place of the answers while the question is loading, or when it could not be loaded. The story can still be read. */
 function QuestionUnavailable({ vote }: { vote: VoteState }) {
   if (vote.loading) {
-    return (
-      <p className="folio-muted" role="status">
-        Loading…
-      </p>
-    )
+    return <PanelSkeleton what="the question" minHeight={64} lines={1} />
   }
   return (
     <div className="stance-error" role="alert">

@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { tracedFetch } from '../lib/api'
 import { ApiError, apiErrorMessage } from '../utils/apiErrorMessage'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import { busyProps } from '../components/loading/words'
 
 const DEFAULT_WEBSITE_URL = 'https://www.communityone.com/'
 
@@ -212,18 +214,16 @@ export default function LighthouseReportPage() {
         </label>
         <button
           type="submit"
-          className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white shadow hover:bg-teal-800 disabled:opacity-50"
-          disabled={isFetching}
+          {...busyProps(
+            isFetching,
+            'rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white shadow hover:bg-teal-800 disabled:opacity-50',
+          )}
         >
-          {isFetching ? 'Loading…' : 'Load report'}
+          Load report
         </button>
       </form>
 
-      {isPending && (
-        <p className="text-sm text-slate-600" role="status">
-          Loading Lighthouse data…
-        </p>
-      )}
+      {isPending && <PanelSkeleton what="the Lighthouse report" minHeight={240} />}
 
       {/* No audit stored for this URL is an empty state, not a failure (#888). */}
       {isError && error instanceof ApiError && error.status === 404 && (

@@ -10,52 +10,7 @@ const LIVE_DOTS = ['components/DeploymentPanel.tsx', 'pages/BatchJobStatusPage.t
 /** The kit's own circular spinner: the one place Tailwind's spin belongs. */
 const KIT_SPINNER = 'components/loading/Spinner.tsx'
 
-const STILL_TO_MOVE = [
-  'components/AddressLookup.tsx',
-  'components/ClaimProfile.tsx',
-  'components/DecisionCardList.tsx',
-  'components/FollowButton.tsx',
-  'components/FollowTargetButton.tsx',
-  'components/FollowTheMoney.tsx',
-  'components/MeetingCardList.tsx',
-  'components/MoneyGameModal.tsx',
-  'components/OpenPublicaTranscript.tsx',
-  'components/SocialStats.tsx',
-  'components/TopicMeetingList.tsx',
-  'components/batch/DataSourcesPanel.tsx',
-  'components/bills/MeetingBillLinks.tsx',
-  'components/stance/KpiDrill.tsx',
-  'components/stance/StoryVoteScreens.tsx',
-  'pages/ApplicationLinksAdminPage.tsx',
-  'pages/BatchDiscoverMissesPage.tsx',
-  'pages/BillDetail.tsx',
-  'pages/BodyDetail.tsx',
-  'pages/DecisionDetail.tsx',
-  'pages/EventBillDetail.tsx',
-  'pages/FacebookMeetingsAdminPage.tsx',
-  'pages/GrantDetail.tsx',
-  'pages/JurisdictionsSearch.tsx',
-  'pages/LighthouseReportPage.tsx',
-  'pages/MeetingByVideo.tsx',
-  'pages/MeetingChat.tsx',
-  'pages/MeetingCompare.tsx',
-  'pages/MeetingDetail.tsx',
-  'pages/MeetingDocuments.tsx',
-  'pages/MeetingKindsAdminPage.tsx',
-  'pages/Nonprofits.tsx',
-  'pages/OpenPublicaMeeting.tsx',
-  'pages/OrganizationPage.tsx',
-  'pages/PeopleFinder.tsx',
-  'pages/PersonDetail.tsx',
-  'pages/PolicyMap.tsx',
-  'pages/PolicyQuestionPage.tsx',
-  'pages/PolicyQuestionsPage.tsx',
-  'pages/ReadReviewPage.tsx',
-  'pages/ThisWeek.tsx',
-  'pages/TopicStory.tsx',
-  'pages/UnifiedSearch.tsx',
-  'utils/dataStory.ts',
-]
+const STILL_TO_MOVE: string[] = []
 
 const SRC = new URL('../../', import.meta.url)
 const ONE_OFF = /\bLoading(?:…|\\u2026|\.\.\.)|\banimate-(?:spin|pulse)\b/

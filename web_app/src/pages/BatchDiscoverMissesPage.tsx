@@ -8,6 +8,7 @@ import {
   type DiscoverMissRow,
 } from '../api/batchJobs'
 import { formatAgoCompact } from '../utils/dateTime'
+import TableSkeleton from '../components/loading/TableSkeleton'
 
 // #1592: the page behind the red failed count on the Discover row of Batch Job Status: every jurisdiction
 // still missing a YouTube channel in the chosen Filter (cohort) and Scope (state). Both ride in the URL and
@@ -215,7 +216,15 @@ export default function BatchDiscoverMissesPage() {
         </div>
       ) : null}
 
-      {isLoading ? <p className="text-sm text-slate-500">Loading…</p> : null}
+      {isLoading ? (
+        <TableSkeleton
+          what="the discover misses"
+          columns={COLUMNS.map((c) => ({ head: c.label }))}
+          rows={8}
+          gridClass="grid grid-cols-[4rem_2fr_1fr_1.2fr_1fr_0.8fr_0.8fr_2fr] items-center gap-3"
+          rowHeight={44}
+        />
+      ) : null}
 
       {data && data.total === 0 ? (
         <div className="rounded-md border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-600">

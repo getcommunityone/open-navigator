@@ -27,6 +27,7 @@ import { useIsMobile } from '../../hooks/useMediaQuery'
 import { StanceShapeChip } from './StanceShapeChip'
 import { SpeakerName } from './SpeakerName'
 import { HeatFlames } from './HeatFlames'
+import { busyProps } from '../loading/words'
 import './KpiDrill.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -522,8 +523,8 @@ export function KpiDrillSheet({
               {rowsOf(pages)}
             </ol>
             {q.hasNextPage ? (
-              <button type="button" className="kpi-drill-more" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>
-                {q.isFetchingNextPage ? 'Loading…' : `Show more (${fmt(loaded)} of ${fmt(total ?? 0)})`}
+              <button type="button" onClick={() => q.fetchNextPage()} {...busyProps(q.isFetchingNextPage, 'kpi-drill-more')}>
+                Show more ({fmt(loaded)} of {fmt(total ?? 0)})
               </button>
             ) : (
               total != null &&

@@ -22,6 +22,8 @@ import { fetchPlace } from '../api/places'
 import { townPath } from '../utils/townPaths'
 import { stateIncomeTaxLine } from '../lib/stateIncomeTaxLine'
 import { XMarkIcon } from '@heroicons/react/24/outline'
+import CardsSkeleton from './loading/CardsSkeleton'
+import PanelSkeleton from './loading/PanelSkeleton'
 import {
   fetchCombinedFinance,
   fetchLocalFinance,
@@ -890,16 +892,7 @@ function LevelBreakdown({
   }, [is404, level, onNoData])
 
   if (isLoading) {
-    return (
-      <div className="rounded-2xl border border-[#d4e8e8] bg-white p-5" aria-hidden>
-        <div className="h-4 w-1/3 animate-pulse rounded bg-[#eef4f4]" />
-        <div className="mt-4 space-y-3">
-          {[0, 1, 2, 3].map((r) => (
-            <div key={r} className="h-3 animate-pulse rounded-full bg-[#eef4f4]" />
-          ))}
-        </div>
-      </div>
-    )
+    return <PanelSkeleton what="the budget" minHeight={160} lines={4} />
   }
 
   const noData = is404 || !data || data.categories.filter((c) => c.amount > 0).length === 0
@@ -1563,24 +1556,7 @@ function GrandkidsForecast({
 // Loading skeleton.
 // ---------------------------------------------------------------------------
 function ModalSkeleton() {
-  return (
-    <div className="grid gap-5 md:grid-cols-2" aria-hidden>
-      {[0, 1].map((col) => (
-        <div key={col} className="space-y-5">
-          {[0, 1].map((card) => (
-            <div key={card} className="rounded-2xl border border-[#d4e8e8] bg-white p-5">
-              <div className="h-4 w-1/3 animate-pulse rounded bg-[#eef4f4]" />
-              <div className="mt-4 space-y-3">
-                {[0, 1, 2, 3].map((r) => (
-                  <div key={r} className="h-3 animate-pulse rounded-full bg-[#eef4f4]" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
+  return <CardsSkeleton what="the budget" count={4} height={160} gridClass="grid gap-5 md:grid-cols-2" />
 }
 
 // ===========================================================================
