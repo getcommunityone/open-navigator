@@ -346,3 +346,47 @@ def test_iter_source_bills_respects_fetch_size():
     )
     list(ob.iter_source_bills(conn, None, None, None, fetch_size=137))
     assert conn.named_cursor.itersize == 137
+
+
+# ---------------------------------------------------------------------------
+# build_fetch_sql — single-pass hash-aggregated CTEs (#2137)
+# ---------------------------------------------------------------------------
+def test_build_fetch_sql_uses_single_pass_child_ctes_and_pushes_limit():
+    cols = {"bill_id", "abstract", "note", "title", "identifier"}
+    conn = _FakeConn(
+        {
+            "opencivicdata_billabstract": cols,
+            "opencivicdata_billtitle": cols,
+            "opencivicdata_billidentifier": cols,
+        },
+        named_rows=[],
+    )
+    sql, params = ob.build_fetch_sql(conn, state="ca", session="20252026", limit=50)
+    assert "WITH target_bills AS" in sql
+    assert "WHERE s.bill_id IN (SELECT id FROM target_bills)" in sql
+    assert "WHERE c.bill_id IN (SELECT id FROM target_bills)" in sql
+    assert "GROUP BY s.bill_id" in sql
+    assert "GROUP BY c.bill_id" in sql
+    assert "WHERE c.bill_id = b.id" not in sql
+    assert "WHERE s.bill_id = b.id" not in sql
+    assert "LIMIT %s" in sql
+    assert params == ["%/state:ca/%", "20252026", 50]
+
+
+def test_build_fetch_sql_skips_missing_child_tables_gracefully():
+    conn = _FakeConn(
+        {
+            "opencivicdata_billabstract": {"bill_id", "abstract"},
+            "opencivicdata_billtitle": set(),
+            "opencivicdata_billidentifier": set(),
+        },
+        named_rows=[],
+    )
+    sql, params = ob.build_fetch_sql(conn, state=None, session=None, limit=None)
+    assert "ab AS (" in sql
+    assert "ti AS (" not in sql
+    assert "bi AS (" not in sql
+    assert "'[]'::jsonb AS titles" in sql
+    assert "'[]'::jsonb AS identifiers" in sql
+    assert "LIMIT %s" not in sql
+    assert params == []
