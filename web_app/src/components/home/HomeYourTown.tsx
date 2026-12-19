@@ -121,9 +121,10 @@ export function HomeWeekly({
   hasEditions?: boolean
 }) {
   const testId = hasEditions ? 'home-weekly' : 'home-follow'
+  const headingId = hasEditions ? 'home-weekly-h' : 'home-follow-h'
   return (
-    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby="home-weekly-h" data-testid={testId}>
-      <h2 id="home-weekly-h" className="text-xl font-bold text-gray-900">
+    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby={headingId} data-testid={testId}>
+      <h2 id={headingId} className="text-xl font-bold text-gray-900">
         {hasEditions ? `Get ${place.name}’s week by email` : `Follow ${place.name} updates by email`}
       </h2>
       <p className="mb-3 mt-1 text-gray-700">
