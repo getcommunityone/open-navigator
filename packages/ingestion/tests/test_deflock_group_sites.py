@@ -6,7 +6,6 @@ import json
 from datetime import UTC, datetime
 
 import httpx
-
 from ingestion.deflock import group_sites as gs
 from ingestion.org_events.fetch import PoliteClient
 
