@@ -53,3 +53,20 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Agent review (Claude Code, 2026-12-19)
+
+Checked by hand against `.claude/review-rubric.md`:
+
+- **One request per host:** the host lock is still taken before a pool slot (`async with lock:` then the
+  `Condition` wait), so a bigger pool never sends two requests to one host. Tested after a resize.
+- **Shrinking:** `resize` only changes the limit; running reads finish and release their slot under the condition,
+  and waiting reads start when `_active < size`. A read cancelled while waiting never took a slot; one cancelled
+  mid-read releases it in `finally`.
+- **Defaults:** the CLI default is now `auto` (8 to 32); `discover_channels` and `discover_one_state` keep 8 for
+  callers that pass nothing. The batch launcher passes no `--site-pool`, so dashboard runs get `auto`.
+- **Load:** prefetch stays at twice the pool size, so at 32 up to 64 reads are queued ahead; they hold only the
+  fetched HTML. The scraping rules (user agent, VPN guard, 403/429 stop, browser fallback one at a time) are unchanged.
+- No data, schema, API or UI change; no paid compute.
+
+Verdict stays **approve**.
