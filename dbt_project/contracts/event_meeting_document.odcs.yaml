@@ -163,6 +163,8 @@ schema:
         - cablecast
         - vimeo
         - powerdms
+        - boardbook
+        - eboard
         - own_website
       mustBe: 0
       dimension: conformity
