@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -32,5 +33,18 @@ describe('the story\'s bar says when it carries the place and topic controls (#1
   it('is not marked when it has no such heading, so a page without the controls keeps the chips', () => {
     expect(bar()).toMatch(/<header class="stance-top">/)
     expect(bar()).not.toContain('data-story-bar')
+  })
+})
+
+describe('mobile story bar top spacing (#4783)', () => {
+  const css = readFileSync(new URL('../../styles/stance.css', import.meta.url), 'utf8')
+
+  it('gives .stance-story .stance-top comfortable top padding on phones below the sticky header', () => {
+    const mobileBlock = css.match(/@media\s*\(max-width:\s*767px\)\s*\{\s*\.stance-story \.stance-top\s*\{([^}]*)\}/s)
+    expect(mobileBlock, 'expected mobile .stance-story .stance-top rule in stance.css').toBeTruthy()
+    const body = mobileBlock![1]
+    const padTop = body.match(/padding-top:\s*(\d+)px/)
+    expect(padTop, 'expected explicit padding-top in px').toBeTruthy()
+    expect(Number(padTop![1])).toBeGreaterThanOrEqual(12)
   })
 })
