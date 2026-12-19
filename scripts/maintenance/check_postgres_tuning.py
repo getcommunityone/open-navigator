@@ -110,7 +110,7 @@ def _parse_ms(value: str, unit: str | None = None) -> int | None:
 
 
 def _format_current(raw: str, unit: str | None) -> str:
-    if not unit:
+    if not unit or raw.strip() == "-1":
         return raw
     if unit in _UNIT_BYTES and raw.lstrip("-").isdigit():
         b = int(raw) * _UNIT_BYTES[unit]
@@ -186,7 +186,8 @@ def _load_password() -> str:
     pw = os.environ.get("POSTGRES_PASSWORD", "")
     if pw:
         return pw
-    for env_path in (Path(".env"), Path.home() / "projects/open-navigator/.env"):
+    repo_env = Path(__file__).resolve().parents[2] / ".env"
+    for env_path in (Path(".env"), repo_env, Path.home() / "projects/open-navigator/.env"):
         if env_path.is_file():
             for line in env_path.read_text(encoding="utf-8").splitlines():
                 if line.startswith("POSTGRES_PASSWORD="):

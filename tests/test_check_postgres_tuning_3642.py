@@ -23,6 +23,7 @@ def test_setting_matches_handles_pg_units() -> None:
     assert _MOD.setting_matches("log_autovacuum_min_duration", "300000", "ms", "5min")
     assert _MOD.setting_matches("random_page_cost", "1.1", None, "1.1")
     assert not _MOD.setting_matches("random_page_cost", "4", None, "1.1")
+    assert _MOD._format_current("-1", "kB") == "-1"
 
 
 def test_setting_matches_shared_preload_libraries_order_insensitive() -> None:
