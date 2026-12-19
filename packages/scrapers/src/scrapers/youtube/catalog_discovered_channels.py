@@ -494,8 +494,8 @@ def _load_env_files() -> None:
         from core_lib.paths import repo_root
 
         candidates.append(repo_root(__file__) / ".env")
-    except Exception:  # noqa: BLE001 - outside the monorepo layout, stick with relative paths
-        pass
+    except Exception as exc:  # noqa: BLE001 - outside the monorepo layout, stick with relative paths
+        logger.debug("core_lib.paths.repo_root unavailable: {}", exc)
     override = (os.environ.get("OPEN_NAVIGATOR_ENV_FILE") or "").strip()
     if override:
         candidates.insert(0, Path(override).expanduser())
