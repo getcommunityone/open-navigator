@@ -23,8 +23,12 @@ SCHOOL_DISTRICTS_TABLE = "bronze.bronze_jurisdictions_school_districts_scraped"
 # Discover itself the first time it tries one (#4557).
 SPECIAL_DISTRICTS_TABLE = "bronze.bronze_jurisdictions_special_districts_scraped"
 SCRAPED_TABLES = (COUNTIES_TABLE, MUNICIPALITIES_TABLE, TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE)
-# Tables whose row Discover inserts when a stamp finds none.
-_INSERT_ON_STAMP = (TOWNSHIPS_TABLE, SPECIAL_DISTRICTS_TABLE)
+# Tables whose row Discover inserts when a stamp finds none. School districts are here because 2,742 of them had no
+# row, so their stamps were dropped and every run read them again (#4735).
+_INSERT_ON_STAMP = (TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE, SPECIAL_DISTRICTS_TABLE)
+# The unique key an inserted row conflicts on: the school-district table is keyed on geoid alone (#4735).
+_CONFLICT_KEYS = {SCHOOL_DISTRICTS_TABLE: "geoid"}
+_DEFAULT_CONFLICT_KEY = "usps, geoid"
 _ENSURED_TABLES = (TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE, SPECIAL_DISTRICTS_TABLE)
 SPECIAL_DISTRICT_ID_PREFIX = "special_district_"
 ENTITY_TABLES = {
@@ -245,7 +249,7 @@ def stamp_site_checked(
                     f"""
                     INSERT INTO {table} (usps, geoid, site_checked_at, jurisdiction_id)
                     VALUES (%s, %s, NOW(), %s)
-                    ON CONFLICT (usps, geoid) DO UPDATE SET site_checked_at = NOW()
+                    ON CONFLICT ({_conflict_key(table)}) DO UPDATE SET site_checked_at = NOW()
                     """,
                     (st, gid, _jurisdiction_id_for(table, gid)),
                 )
@@ -295,7 +299,7 @@ def stamp_channel_checked(
                     f"""
                     INSERT INTO {table} (usps, geoid, channel_checked_at, jurisdiction_id)
                     VALUES (%s, %s, NOW(), %s)
-                    ON CONFLICT (usps, geoid) DO UPDATE SET channel_checked_at = NOW()
+                    ON CONFLICT ({_conflict_key(table)}) DO UPDATE SET channel_checked_at = NOW()
                     """,
                     (st, gid, _jurisdiction_id_for(table, gid)),
                 )
@@ -314,6 +318,11 @@ def stamp_channel_checked(
             exc,
         )
         return False
+
+
+def _conflict_key(table: str) -> str:
+    """The columns of ``table``'s unique key, for an insert's ON CONFLICT (#4735)."""
+    return _CONFLICT_KEYS.get(table, _DEFAULT_CONFLICT_KEY)
 
 
 def _jurisdiction_id_for(table: str, geoid: str) -> str | None:

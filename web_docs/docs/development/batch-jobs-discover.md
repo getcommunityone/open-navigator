@@ -62,7 +62,9 @@ A run can be stopped at any point without losing work:
   searched again next time.
 - **Finished checks aren't repeated.** `site_checked_at` covers the website and the guessed channel names. A place
   with no website gets no guesses, because a guess is only accepted when it matches a website. A `website_url` that
-  isn't an address counts as a checked website too.
+  isn't an address counts as a checked website too. A place with no progress row yet gets one when it is stamped:
+  townships, school districts and special districts all do. Before #4735, 2,742 school districts had no row, so their
+  stamps were dropped and every run read their websites again.
 - **While every API key is out of searches**, a place that needs only the search waits: first until the end of its
   state, then until the next run. The run goes on to places it hasn't tried.
 
