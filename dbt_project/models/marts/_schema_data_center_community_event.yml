@@ -257,6 +257,92 @@ models:
         description: 'When it was found.'
         data_type: timestamp with time zone
 
+  - name: data_center_community_event_passage
+    description: >
+      The words said in a company-hosted data center meeting's own recording (#552). One row per (community_event_id, passage_index): a ~3-minute window of timed captions. Only recordings a youtube_search source calls 'recording'; a news channel's coverage (news_coverage) is never read as the meeting's transcript.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [community_event_id]
+        to: ref('data_center_community_event')
+        to_columns: [community_event_id]
+    columns:
+      - name: community_event_passage_id
+        description: 'Primary key: md5(community_event_id | passage_index).'
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+      - name: community_event_id
+        description: 'The company-hosted event whose own recording this is.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: video_id
+        description: 'YouTube video id of the recording.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: video_url
+        description: "The event's recording_url."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: passage_index
+        description: 'Window number: floor(start / 180 s) when timed, else the 2,500-character window number.'
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: timing_source
+        description: 'segments or caption_text_timed; null when untimed.'
+        data_type: text
+      - name: start_seconds
+        description: "Start of the window's first cue; null when untimed."
+        data_type: numeric
+      - name: watch_url
+        description: 'The video link, jumping to start_seconds when timed.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: passage_text
+        description: "The captions' own words for the window."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: event_title
+        description: "The event's title."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: event_date
+        description: "Date the event's sources state."
+        data_type: date
+      - name: host_name
+        description: 'Host company.'
+        data_type: text
+      - name: project_name
+        description: 'Project the meeting is about.'
+        data_type: text
+      - name: jurisdiction_id
+        description: "The project's government."
+        data_type: text
+      - name: city
+        description: 'Stated city.'
+        data_type: text
+      - name: state_code
+        description: '2-letter state code.'
+        data_type: text
+      - name: state
+        description: 'Full state name.'
+        data_type: text
+
 unit_tests:
   # #532: an item naming the host company, a tracked project and a meeting word is
   # confirmed, with the date only as stated after the meeting word; one missing the project

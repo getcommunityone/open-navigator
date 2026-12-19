@@ -625,6 +625,11 @@ outputPorts:
   contractId: open-navigator-public-data_center_community_event_recording
   type: table
   description: Possible recordings of company-hosted data center meetings (#532), from a YouTube search through the VPN guard.
+- name: data_center_community_event_passage
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_community_event_passage
+  type: table
+  description: The words said in a company-hosted data center meeting's own recording (#552).
 - name: ballot_measure_data_center
   version: 1.0.0
   contractId: open-navigator-public-ballot_measure_data_center
