@@ -217,10 +217,12 @@ out with no topics. The other options were a `+` walk with a row-count check (80
 waiting for #4523.
 
 **Released:** `int_transcript_keyword_topic`, `int_transcript_keyword_scan` and `topic_transcript_link`. They are
-incremental (delete+insert or merge on their keys): a run touches only the transcripts it scans, and their sync hooks
-remove only transcripts that left `event_documents`. This differs from #4523's reasoning ("untagging would open them to
-every other selection"): these three can't be emptied by a rebuild, so being in other selections costs nothing. They stay
-out of `nightly_safe`, which runs before `event_documents` moves.
+incremental (delete+insert or merge on their keys), so a run never swaps the whole table. Their sync hooks remove rows
+only for the reasons they list: a transcript that left `event_documents` or was fetched again, a recording that isn't a
+public meeting, a topic whose phrases changed, or a link no longer in `int_transcript_keyword_topic`. This differs from
+#4523's reasoning ("untagging would open them to every other selection"): a rebuild of these three can't drop the rows
+the 2026-11-30 drop protected against, so being in other selections costs little. They stay out of `nightly_safe`,
+which runs before `event_documents` moves.
 
 **What runs:** `topic-nightly.timer` at 5:30 a.m. Central starts `python -m hosting.topic_nightly`
 (`packages/hosting/src/hosting/topic_nightly.py`):
@@ -228,10 +230,11 @@ out of `nightly_safe`, which runs before `event_documents` moves.
 1. `dbt parse` into `target/topic_nightly`; the run stops if any listed model is tagged `protected_after_drop` again.
 2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
    down), the run fails before building anything.
-3. `dbt build --selector nightly_meetings` (the #4523 build above, with its guards), so the night's transcripts are in
-   `event_documents`.
-4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the topic
-   phrase and hash tables, the three released models, the edition's meeting list (`student_event_video`,
+3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without three topic tests that dbt's eager
+   test selection pulls in; they check the scan against the transcripts, so the next step runs them.
+4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
+   released models, the edition's meeting list (`student_event_video`,
    `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
    finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the local `public`
    views.
@@ -251,8 +254,15 @@ Two changes made the nightly build possible (#4582):
   the test is a warning; a full run without a batch keeps the error.
 - **A link a speaker row points at stays.** `topic_link_sync` removes links no longer in
   `int_transcript_keyword_topic`, but `meeting_passage_speaker` (protected, not rebuilt nightly) holds a foreign key to
-  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build. The
-  hook now keeps such a link until `meeting_passage_speaker` is next built and its own sync drops the row.
+  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build, so
+  the hook keeps such a link. It can stay for good: the speaker table rescans a recording only when its input changes,
+  and that input is built from the links. Removing both is #4667, waiting on the owner.
+
+**Topic edits are applied by hand.** The timer doesn't rebuild `int_topic_phrase` or `int_topic_keyword_hash`. An edit
+to a topic's phrases removes that topic's links on every transcript, and a batched run scans only part of them, so the
+links would be missing until the batches reached every transcript, for weeks while the backlog lasts. Apply an edit
+after the backlog is logged (about 2027-01-22): then every transcript is in the scan log, and one run of those two
+tables and the three released models, through `hosting.dbt_guard`, re-scans the edited topic on all of them.
 
 **Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
 from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy

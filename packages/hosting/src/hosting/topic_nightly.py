@@ -7,7 +7,7 @@ by hand, and the week of 2026-12-07's editions went out with no topics. This com
 1. ``dbt parse``, then refuse if any model in ``NIGHTLY_MODELS`` is tagged ``protected_after_drop`` (the owner released
    these on #4582, option 1; a model tagged again later must not be rebuilt here without a new decision).
 2. Row counts of the listed tables (``hosting.nightly_guard``), before. No counts, no build: the run fails instead.
-3. ``dbt build --selector nightly_meetings``: the guarded meeting and transcript rebuild the owner chose on #4523, so the
+3. ``dbt build --selector nightly_meetings_topic_nightly``: the guarded meeting and transcript rebuild the owner chose on #4523, so the
    night's transcripts are in ``event_documents`` before they are tagged. Each of its models rolls its own rebuild
    back rather than lose rows.
 4. ``dbt build --select <NIGHTLY_MODELS>`` with ``keyword_scan_batch``: the topic scan (newest transcripts first),
@@ -53,8 +53,6 @@ from hosting import dbt_guard, nightly_guard
 #: The models rebuilt each night, by name and in build order (#4582). Never a ``+model`` walk. None may be tagged
 #: ``protected_after_drop``; the incremental topic models were released from it on #4582 (owner, option 1).
 NIGHTLY_MODELS: tuple[str, ...] = (
-    "int_topic_phrase",  # must carry is_multi_word (#3896), which the scan reads
-    "int_topic_keyword_hash",  # topic fingerprints: an edited topic is scanned again
     "int_transcript_keyword_topic",  # incremental: tags transcripts not yet in the scan log
     "int_transcript_keyword_scan",  # incremental: logs what was scanned, same run and same batch
     "topic_transcript_link",  # incremental: the served quote links
@@ -71,8 +69,21 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "weekly_edition_live_item",  # this week so far, on the town page (#4600)
 )
 
-#: The guarded meeting and transcript rebuild (#4523, dbt_project/selectors.yml).
-MEETINGS_SELECTOR = "nightly_meetings"
+#: The guarded meeting and transcript rebuild (#4523), without the three topic tests dbt's eager test selection pulls in
+#: (dbt_project/selectors.yml). Those check the scan against the transcripts, so the topics step runs them; in the
+#: meetings step the night's new transcripts aren't scanned yet and the scan-coverage test would fail every morning.
+MEETINGS_SELECTOR = "nightly_meetings_topic_nightly"
+
+#: Topic definitions are not rebuilt here. int_topic_phrase and int_topic_keyword_hash change only when someone edits a
+#: topic, and an edit removes that topic's links on every transcript while a batched run scans only part of them, so
+#: the links would be missing for weeks. A topic edit is applied by hand (nightly-rebuild-guard.md).
+TOPIC_DEFINITION_MODELS: tuple[str, ...] = (
+    "int_topic_phrase",
+    "int_topic_keyword_hash",
+)
+
+#: Seconds a stopped run gives dbt to cancel its queries (SIGINT) before it is killed.
+STOP_GRACE_SECONDS = 60
 
 #: Unscanned transcripts tagged per night, newest first (macros/keyword_scan_batch.sql). PR #4627 timed 20,000 at
 #: 102 minutes under load, so 10,000 is about 50 minutes and keeps the whole run well inside the unit's 4 hours.
@@ -153,7 +164,18 @@ def _run_guarded(
     env = dict(os.environ)
     env.setdefault("DBT_PROFILES_DIR", str(cwd))
     logger.info("{}", " ".join(cmd))
-    return subprocess.run(cmd, cwd=str(cwd), env=env, check=False).returncode
+    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env)
+    try:
+        return proc.wait()
+    except Stopped:
+        # dbt cancels its own queries on SIGINT; a plain kill would leave them running with their locks.
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(timeout=STOP_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        raise
 
 
 def _parse(project: Path) -> int:
@@ -186,7 +208,7 @@ def _clear_cache() -> bool:
     from hosting import warm_api
 
     return warm_api.move_cache_version(
-        os.getenv("API_BASE_URL", "http://localhost:8001"), None
+        os.getenv("TOPIC_NIGHTLY_API_URL", "http://localhost:8001"), None
     )
 
 
@@ -395,8 +417,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     opts = parser.parse_args(argv)
     if not opts.dry_run:
-        load_env(opts.root or repo_root())
+        try:
+            load_env(opts.root or repo_root())
+        except FileNotFoundError as exc:
+            logger.error("Not a checkout: {}", exc)
+            return EXIT_FAIL
         signal.signal(signal.SIGTERM, _on_sigterm)
+        signal.signal(signal.SIGINT, _on_sigterm)
     return run_topic_nightly(
         root=opts.root,
         batch=opts.batch,

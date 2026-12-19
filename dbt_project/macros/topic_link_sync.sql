@@ -4,9 +4,9 @@
     quotes again:
       1. links no longer in int_transcript_keyword_topic (curated topics) are removed, except a link that a
          meeting_passage_speaker row still points at (#4582). That table holds a foreign key to this one and is
-         protected, so it isn't rebuilt each night, and removing such a link would fail the whole build (one link did on
-         2026-12-18). When meeting_passage_speaker is next built, its own sync drops the rows of recordings that left its
-         input, and the link goes on the following run;
+         protected, so it isn't rebuilt each night, and removing such a link would fail the whole build (one link would
+         have, on 2026-12-18). The kept link can stay for good, since the speaker table's input is built from these
+         links; removing both is #4667;
       2. state_code, jurisdiction_name and n_keyword_hits follow int_transcript_keyword_topic.
     On a first (non-incremental) build both are no-ops.
 -#}

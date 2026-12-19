@@ -2,7 +2,7 @@
 # Install, check and turn off: web_docs/docs/development/start-all.md ("Nightly timers").
 [Unit]
 Description=Topic nightly: new transcripts to topics and the weekly edition (#4582)
-After=openpublica-nightly.service
+After=openpublica-nightly.service openpublica-nightly-dbt.service
 
 [Service]
 Type=oneshot
@@ -14,3 +14,7 @@ EnvironmentFile=-%h/.config/open-navigator/job-watch.env
 ExecStart=%h/projects/open-navigator/.venv/bin/python -m hosting.topic_nightly
 Nice=10
 TimeoutStartSec=4h
+# A stop sends SIGINT: dbt cancels its queries (a killed dbt leaves them running with their locks), and the run writes
+# its line and sends the alert before systemd gives up on it.
+KillSignal=SIGINT
+TimeoutStopSec=90s

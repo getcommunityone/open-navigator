@@ -53,10 +53,7 @@ class Fakes:
         return True
 
 
-def test_named_list_no_plus_and_starts_with_the_phrase_table():
-    assert (
-        tn.NIGHTLY_MODELS[0] == "int_topic_phrase"
-    )  # is_multi_word must exist before the scan (#3896)
+def test_named_list_no_plus_and_in_build_order():
     assert all("+" not in m and "*" not in m for m in tn.NIGHTLY_MODELS)
     assert len(set(tn.NIGHTLY_MODELS)) == len(tn.NIGHTLY_MODELS)
     order = tn.NIGHTLY_MODELS.index
@@ -75,10 +72,51 @@ def test_named_list_no_plus_and_starts_with_the_phrase_table():
     )  # the town page's week so far (#4600)
 
 
+def test_topic_definitions_are_not_rebuilt_nightly():
+    # An edit would remove a topic's links on every transcript while a batch re-scans only part of them.
+    assert not set(tn.TOPIC_DEFINITION_MODELS) & set(tn.NIGHTLY_MODELS)
+
+
+def test_meetings_selector_leaves_out_the_topic_tests():
+    import yaml
+
+    selectors = Path(tn.__file__).resolve().parents[4] / "dbt_project" / "selectors.yml"
+    by_name = {s["name"]: s for s in yaml.safe_load(selectors.read_text())["selectors"]}
+    union = by_name[tn.MEETINGS_SELECTOR]["definition"]["union"]
+    assert {"method": "selector", "value": "nightly_meetings"} in union
+    excluded = {e["value"] for u in union if "exclude" in u for e in u["exclude"]}
+    assert "assert_keyword_scan_covers_every_transcript" in excluded
+
+
+def test_a_stop_asks_dbt_to_cancel_before_killing(tmp_path, monkeypatch):
+    sent = []
+
+    class FakeProc:
+        def __init__(self, *a, **k):
+            self.waits = 0
+
+        def wait(self, timeout=None):
+            self.waits += 1
+            if self.waits == 1:
+                raise tn.Stopped("signal 15")
+            return -2
+
+        def send_signal(self, sig):
+            sent.append(sig)
+
+        def kill(self):
+            sent.append("kill")
+
+    monkeypatch.setattr(tn.subprocess, "Popen", FakeProc)
+    with pytest.raises(tn.Stopped):
+        tn._run_guarded(["build"], cwd=tmp_path)
+    assert sent == [tn.signal.SIGINT]
+
+
 def test_steps_run_meetings_then_topics_with_the_batch():
     steps = tn.build_steps(30000)
     assert [name for name, _ in steps] == ["meetings", "topics"]
-    assert steps[0][1] == ["build", "--selector", "nightly_meetings"]
+    assert steps[0][1] == ["build", "--selector", "nightly_meetings_topic_nightly"]
     topics = steps[1][1]
     assert topics[:2] == ["build", "--select"]
     assert json.loads(topics[topics.index("--vars") + 1]) == {
