@@ -1,0 +1,40 @@
+version: 2
+
+# #4754: which of our jurisdictions each archive.org `community_media` uploader (the `creator` field) is.
+# Built from the 2026-12-19 survey (creator name matched to a jurisdiction, 667 rows) plus 48 uploaders
+# (TV stations and city accounts) of civic-question items, mapped where the item titles and descriptions plainly
+# name one town and state. "OpenPublica" is left out on purpose: we load Open Publica separately.
+
+seeds:
+  - name: archive_org_uploader_jurisdiction
+    description: >
+      One row per archive.org uploader (creator) mapped to one of our jurisdictions (#4754). `reviewed` is false until a
+      person has checked the match.
+    config:
+      column_types:
+        creator: text
+        jurisdiction_id: text
+        match_method: text
+        reviewed: boolean
+    columns:
+      - name: creator
+        description: "Primary key: the archive.org creator (uploader) name, exactly as archive.org gives it."
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: match_method
+        description: "How the match was made: creator_name, creator_unique_name, creator_county, title_unique_name or manual_review."
+        data_tests:
+          - not_null
+      - name: reviewed
+        description: "True once a person has checked the match. Defaults to false."
+        data_tests:
+          - not_null

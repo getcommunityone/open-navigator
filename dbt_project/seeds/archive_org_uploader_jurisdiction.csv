@@ -1,0 +1,764 @@
+creator,jurisdiction_id,match_method,reviewed
+Ames Channel 12,ames_1901855,manual_review,true
+Anne Arundel County Public Schools,anne_arundel_24003,creator_county,false
+Anoka County,anoka_27003,creator_county,false
+Arapahoe County,arapahoe_08005,creator_county,false
+Arizona4TV,show_low_0466470,title_unique_name,false
+Athens-Clarke County Unified Government,athens_clarke_county_unified_government_balance__1303440,manual_review,true
+Avon Lake Community TV,avon_lake_3903464,title_unique_name,false
+Baldwin County Alabama,baldwin_01003,creator_county,false
+Bernalillo County,bernalillo_35001,creator_county,false
+Billerica Access Television,billerica_2501705805,title_unique_name,false
+Billerica Access Television/The Lowell Sun,billerica_2501705805,title_unique_name,false
+Billerica Council On Aging,billerica_2501705805,title_unique_name,false
+Billerica Council o,billerica_2501705805,title_unique_name,false
+Boulder County,boulder_08013,creator_county,false
+Bourne Community Television,bourne_2507140,title_unique_name,false
+Bourne TV,bourne_2507140,title_unique_name,false
+Brewton TV,brewton_0109208,title_unique_name,false
+Broomfield County Government,broomfield_08014,creator_county,false
+Buncombe County,buncombe_37021,creator_county,false
+Buncombe County Public Libraries,buncombe_37021,creator_county,false
+CC4,iowa_city_1938595,manual_review,true
+CFCTV,cannon_falls_2709730,manual_review,true
+CLCTV20,las_cruces_3539380,manual_review,true
+CMTV,costa_mesa_0616532,title_unique_name,false
+CTN Coon Rapids,coon_rapids_2713114,manual_review,true
+Calvert County,calvert_24009,creator_county,false
+Cambridge Community Television,cambridge_2511000,manual_review,true
+Capital Community Media,salem_4164900,manual_review,true
+Carver County,carver_27019,creator_county,false
+Charles County,charles_24017,creator_county,false
+Charles County Public Access,charles_24017,creator_county,false
+Charles County Public Schools,charles_24017,creator_county,false
+Chaska Community Television,chaska_2710972,title_unique_name,false
+Chelmsford Government Archive Project,chelmsford_2501713135,title_unique_name,false
+"City Of DeKalb, IL",dekalb_1719161,creator_name,false
+City Of Durant OK,durant_4022050,creator_name,false
+City Of Hutchinson KS,hutchinson_2033625,creator_name,false
+City Of Westminster CA,westminster_0684550,creator_name,false
+City of 29 Palms CA,twentynine_palms_0680994,manual_review,true
+City of Agoura Hills CA,agoura_hills_0600394,creator_name,false
+"City of Aiken, SC",aiken_4500550,creator_name,false
+City of Alamogordo,alamogordo_3501780,creator_unique_name,false
+"City of Albany, OR",albany_4101000,creator_name,false
+"City of Albion, MI",albion_2600980,creator_name,false
+City of Alexandria VA,alexandria_5101000,creator_name,false
+"City of Alice, TX",alice_4801852,creator_name,false
+"City of Anderson, Indiana",anderson_1801468,creator_name,false
+City of Ankeny,ankeny_1902305,creator_unique_name,false
+City of Ansonia CT,ansonia_0901150,creator_name,false
+City of Apache Junction,apache_junction_0402830,creator_unique_name,false
+"City of Arkansas City, KS",arkansas_city_2002300,manual_review,true
+City of Arvada,arvada_0803455,manual_review,true
+"City of Asheville, NC",asheville_3702140,creator_name,false
+City of Ashland KY,ashland_2102368,creator_name,false
+City of Atascadero CA,atascadero_0603064,creator_name,false
+City of Athens Ohio,athens_3902736,creator_name,false
+City of Auburn Maine,auburn_2302060,creator_name,false
+City of Auburn WA,auburn_5303180,creator_name,false
+City of Avalon CA,avalon_0603274,creator_name,false
+"City of Bakersfield, CA",bakersfield_0603526,creator_name,false
+City of Bastrop LA,bastrop_2204685,creator_name,false
+"City of Beaumont, CA",beaumont_0604758,creator_name,false
+City of Beaverton,beaverton_4105350,manual_review,true
+City of Bellevue WA,bellevue_5305210,creator_name,false
+"City of Bellevue,NE",bellevue_3103950,creator_name,false
+City of Belvidere IL,belvidere_1705092,creator_name,false
+City of Berea KY,berea_2105842,creator_name,false
+City of Bettendorf,bettendorf_1906355,creator_unique_name,false
+City of Biddeford ME,biddeford_2304860,creator_name,false
+City of Biloxi,biloxi_2806220,creator_unique_name,false
+City of Birmingham MI,birmingham_2608640,creator_name,false
+City of Bloomington IN,bloomington_1805860,creator_name,false
+City of Bloomington MN,bloomington_2706616,creator_name,false
+"City of Bloomington, Illinois",bloomington_1706613,creator_name,false
+City of Boca Raton,boca_raton_1207300,creator_unique_name,false
+City of Boise ID,boise_city_1608830,creator_name,false
+City of Bonita Springs,bonita_springs_1207525,creator_unique_name,false
+City of Boulder CO,boulder_0807850,creator_name,false
+"City of Bowie, MD",bowie_2408775,creator_name,false
+City of Bradenton FL,bradenton_1207950,creator_name,false
+City of Brentwood CA,brentwood_0608142,creator_name,false
+"City of Brentwood, TN",brentwood_4708280,creator_name,false
+City of Bridgeport CT,bridgeport_0908000,creator_name,false
+City of Brisbane CA,brisbane_0608310,creator_name,false
+"City of Bristol, VA",bristol_5109816,creator_name,false
+"City of Broken Arrow, OK",broken_arrow_4009050,creator_name,false
+City of Brush,brush_0809555,creator_unique_name,false
+"City of Bryan, TX",bryan_4810912,creator_name,false
+City of Buena Park,buena_park_0608786,creator_unique_name,false
+City of Burien WA,burien_5308850,creator_name,false
+City of Calistoga CA,calistoga_0609892,creator_name,false
+City of Camarillo CA,camarillo_0610046,creator_name,false
+City of Campbell CA,campbell_0610345,creator_name,false
+City of Canyon Lake CA,canyon_lake_0610928,creator_name,false
+City of Cape Coral,cape_coral_1210275,creator_unique_name,false
+City of Cape Girardeau MO,cape_girardeau_2911242,creator_name,false
+City of Capitola CA,capitola_0611040,creator_name,false
+City of Caribou ME,caribou_2310565,creator_name,false
+City of Carmel IN,carmel_1810342,creator_name,false
+City of Carmel-by-the-Sea CA,carmel_by_the_sea_0611250,creator_name,false
+City of Carson CA,carson_0611530,creator_name,false
+City of Casa Grande,casa_grande_0410530,creator_unique_name,false
+"City of Casper, WY",casper_5613150,creator_name,false
+City of Cedar Park,cedar_park_4813552,creator_unique_name,false
+City of Celina TX,celina_4813684,creator_name,false
+City of Cerritos CA,cerritos_0612552,creator_name,false
+City of Champaign IL,champaign_1712385,creator_name,false
+City of Chanhassen,chanhassen_2710918,creator_unique_name,false
+"City of Charlotte, NC",charlotte_3712000,creator_name,false
+"City of Chesapeake,VA",chesapeake_5116000,creator_name,false
+City of Clarksville TN,clarksville_4715160,creator_name,false
+City of Clearlake,clearlake_0613945,creator_unique_name,false
+City of Clinton IA,clinton_1914430,creator_name,false
+City of Cloverdale CA,cloverdale_0614190,creator_name,false
+City of Clovis CA,clovis_0614218,creator_name,false
+"City of Cocoa, FL",cocoa_1213150,creator_name,false
+City of Coconut Creek,coconut_creek_1213275,creator_unique_name,false
+City of Coeur d'Alene,coeur_d_alene_1616750,creator_unique_name,false
+City of College Place WA,college_place_5313855,creator_name,false
+City of Colleyville,colleyville_4815988,creator_unique_name,false
+City of Columbus WI,columbus_5516450,creator_name,false
+"City of Columbus, OH",columbus_3918000,creator_name,false
+City of Coppell,coppell_4816612,creator_unique_name,false
+City of Coral Springs,coral_springs_1214400,creator_unique_name,false
+City of Corpus Christi,corpus_christi_4817000,creator_unique_name,false
+City of Corvallis OR,corvallis_4115800,creator_name,false
+City of Dana Point CA,dana_point_0617946,creator_name,false
+City of Danville IL,danville_1718563,creator_name,false
+City of Danville VA,danville_5121344,creator_name,false
+"City of Danville, KY",danville_2119882,creator_name,false
+City of Davis CA,davis_0618100,creator_name,false
+City of Dayton OH,dayton_3921000,creator_name,false
+City of DeSoto,desoto_4820092,creator_unique_name,false
+"City of Dearborn Heights, MI",dearborn_heights_2621020,creator_name,false
+"City of Dearborn, MI",dearborn_2621000,creator_name,false
+"City of Delaware, OH",delaware_3921434,creator_name,false
+City of Deltona,deltona_1217200,creator_unique_name,false
+City of Des Moines IA,des_moines_1921000,creator_name,false
+City of Des Moines WA,des_moines_5317635,creator_name,false
+City of Des Plaines,des_plaines_1719642,creator_unique_name,false
+City of Desert Hot Springs CA,desert_hot_springs_0618996,creator_name,false
+"City of Destin, FL",destin_1217325,creator_name,false
+City of Diamond Bar,diamond_bar_0619192,creator_unique_name,false
+City of Douglasville,douglasville_1323900,creator_unique_name,false
+City of Dubuque - Media Services,dubuque_1922395,manual_review,true
+City of Dunwoody,dunwoody_1324768,creator_unique_name,false
+City of Durham NC,durham_3719000,creator_name,false
+City of East Providence RI,east_providence_4422960,creator_name,false
+City of Eden Prairie,eden_prairie_2718116,creator_unique_name,false
+City of El Centro CA,el_centro_0621782,creator_name,false
+"City of El Paso, TX",el_paso_4824000,creator_name,false
+City of Ellensburg,ellensburg_5321240,creator_unique_name,false
+"City of Ellsworth, ME",ellsworth_2323200,creator_name,false
+City of Englewood CO,englewood_0824785,creator_name,false
+City of Enid,enid_4023950,creator_unique_name,false
+"City of Enterprise, AL",enterprise_0124184,creator_name,false
+City of Erie PA,erie_4224000,creator_name,false
+City of Escondido - The Escondido Channel,escondido_0622804,manual_review,true
+"City of Eugene, OR",eugene_4123850,creator_name,false
+City of Evanston,evanston_1724582,manual_review,true
+"City of Fairview, TN",fairview_4725440,creator_name,false
+"City of Fargo, ND",fargo_3825700,creator_name,false
+City of Farmington Hills,farmington_hills_2627440,creator_unique_name,false
+City of Fayetteville NC,fayetteville_3722920,creator_name,false
+City of Federal Way,federal_way_5323515,creator_unique_name,false
+City of Flagstaff,flagstaff_0423620,creator_unique_name,false
+City of Florence SC,florence_4525810,creator_name,false
+City of Fort Collins,fort_collins_0827425,creator_unique_name,false
+"City of Fort Morgan, CO",fort_morgan_0827810,creator_name,false
+City of Fort Worth,fort_worth_4827000,creator_unique_name,false
+City of Franklin TN,franklin_4727740,creator_name,false
+"City of Frederick, MD",frederick_2430325,creator_name,false
+"City of Freeport, IL",freeport_1727884,creator_name,false
+City of Fresno CA,fresno_0627000,creator_name,false
+City of Friendswood,friendswood_4827648,creator_unique_name,false
+City of Frisco TX,frisco_4827684,creator_name,false
+"City of Gadsden, AL",gadsden_0128696,creator_name,false
+"City of Galveston,TX",galveston_4828068,creator_name,false
+City of Geneva IL,geneva_1728872,creator_name,false
+City of Georgetown KY,georgetown_2130700,creator_name,false
+City of Glendale AZ,glendale_0427820,creator_name,false
+City of Glendora CA,glendora_0630014,creator_name,false
+City of Granbury,granbury_4830416,creator_unique_name,false
+City of Grass Valley CA,grass_valley_0630798,creator_name,false
+City of Green Bay WI,green_bay_5531000,creator_name,false
+"City of Greenville, South Carolina",greenville_4530850,creator_name,false
+"City of Griffin, GA",griffin_1335324,creator_name,false
+City of Guadalupe CA,guadalupe_0631414,creator_name,false
+City of Hagerstown MD,hagerstown_2436075,creator_name,false
+City of Hampton VA,hampton_5135000,creator_name,false
+City of Hardeeville,hardeeville_4532245,creator_unique_name,false
+City of Harrisonburg VA,harrisonburg_5135624,creator_name,false
+City of Hartford WI,hartford_5533000,creator_name,false
+City of Hemet CA,hemet_0633182,creator_name,false
+"City of Hendersonville, TN",hendersonville_4733280,creator_name,false
+City of Hermosa Beach CA,hermosa_beach_0633364,creator_name,false
+City of Highland Park IL,highland_park_1734722,creator_name,false
+City of Hilliard,hilliard_3935476,manual_review,true
+City of Hillsboro,hillsboro_4134100,manual_review,true
+City of Hoboken NJ,hoboken_3432250,creator_name,false
+City of Hollister CA,hollister_0634120,creator_name,false
+City of Homewood,homewood_0135800,manual_review,true
+"City of Hoover, AL",hoover_0135896,creator_name,false
+City of Hopkinsville,hopkinsville_2137918,creator_unique_name,false
+City of Huntington Beach Ca,huntington_beach_0636000,creator_name,false
+City of Hyattsville,hyattsville_2441250,creator_unique_name,false
+"City of Imperial Beach, CA",imperial_beach_0636294,creator_name,false
+City of Indio CA,indio_0636448,creator_name,false
+City of Inglewood CA,inglewood_0636546,creator_name,false
+City of Irondale AL,irondale_0137864,creator_name,false
+City of Issaquah,issaquah_5333805,creator_unique_name,false
+City of Jacksonville NC,jacksonville_3734200,creator_name,false
+City of Johns Creek,johns_creek_1342425,creator_unique_name,false
+"City of Johnston, IA",johnston_1939765,creator_name,false
+"City of Kalamazoo, MI",kalamazoo_2642160,creator_name,false
+City of Kankakee IL,kankakee_1738934,creator_name,false
+City of Kannapolis,kannapolis_3735200,creator_unique_name,false
+City of Keller,keller_4838632,manual_review,true
+City of Kenmore WA,kenmore_5335170,creator_name,false
+"City of Kingman, AZ",kingman_0437620,creator_name,false
+City of Kokomo IN,kokomo_1840392,creator_name,false
+"City of Kyle, TX",kyle_4839952,creator_name,false
+City of La Habra CA,la_habra_0639290,creator_name,false
+City of La Marque TX,la_marque_4841116,creator_name,false
+City of La Vergne,la_vergne_4741200,creator_unique_name,false
+City of La Vista,la_vista_3126385,creator_unique_name,false
+"City of Laconia, NH",laconia_3340180,creator_name,false
+City of Lafayette IN,lafayette_1840788,creator_name,false
+City of Lake Forest CA,lake_forest_0639496,creator_name,false
+City of Lake Havasu,lake_havasu_city_0439370,creator_unique_name,false
+City of Lake Oswego,lake_oswego_4140550,creator_unique_name,false
+"City of Lakeville, MN",lakeville_2735180,creator_name,false
+City of Laramie,laramie_5645050,creator_unique_name,false
+"City of Laredo, TX",laredo_4841464,creator_name,false
+City of Larkspur CA,larkspur_0640438,creator_name,false
+City of Las Vegas NV,las_vegas_3240000,creator_name,false
+City of Lathrop CA,lathrop_0640704,creator_name,false
+City of Lawrence KS,lawrence_2038900,creator_name,false
+"City of Lawrence, IN",lawrence_1842426,creator_name,false
+City of Lebanon NH,lebanon_3341300,creator_name,false
+City of Lebanon OH,lebanon_3942364,creator_name,false
+City of Leitchfield KY,leitchfield_2144686,creator_name,false
+City of Lewiston ME,lewiston_2338740,creator_name,false
+City of Lewisville,lewisville_4842508,manual_review,true
+"City of Liberal, KS",liberal_2039825,creator_name,false
+City of Lincoln CA,lincoln_0641474,creator_name,false
+City of Litchfield Park,litchfield_park_0441330,creator_unique_name,false
+City of Little Rock AR,little_rock_0541000,creator_name,false
+City of Livingston CA,livingston_0642006,creator_name,false
+City of Lompoc,lompoc_0642524,creator_unique_name,false
+City of Longmont,longmont_0845970,creator_unique_name,false
+City of Longview TX,longview_4843888,creator_name,false
+City of Los Altos CA,los_altos_0643280,creator_name,false
+City of Los Banos CA,los_banos_0644028,creator_name,false
+"City of Lowell, Michigan",lowell_2649540,creator_name,false
+City of Lubbock,lubbock_4845000,creator_unique_name,false
+City of Lufkin,lufkin_4845072,creator_unique_name,false
+"City of Madera, CA",madera_0645022,creator_name,false
+City of Madison WI,madison_5548000,creator_name,false
+"City of Malibu,CA",malibu_0645246,creator_name,false
+"City of Marion, IL",marion_1746916,creator_name,false
+City of Marquette MI,marquette_2651900,creator_name,false
+"City of Marshall, MN",marshall_2740688,creator_name,false
+City of Maryland Heights,maryland_heights_2946586,creator_unique_name,false
+City of Maysville KY,maysville_2151024,creator_name,false
+"City of McKinney, TX",mckinney_4845744,creator_name,false
+"City of Mentor, OH",mentor_3949056,creator_name,false
+"City of Meridian, ID",meridian_1652120,creator_name,false
+"City of Miami, FL",miami_1245000,creator_name,false
+City of Midland TX,midland_4848072,creator_name,false
+City of Milpitas CA,milpitas_0647766,creator_name,false
+City of Minneapolis,minneapolis_2743000,manual_review,true
+"City of Minneapolis, MN",minneapolis_2743000,creator_name,false
+"City of Minnetonka, MN",minnetonka_2743252,creator_name,false
+City of Minnetrista,minnetrista_2743306,creator_unique_name,false
+City of Minot ND,minot_3853380,creator_name,false
+City of Miramar,miramar_1245975,creator_unique_name,false
+"City of Mission, TX",mission_4848768,creator_name,false
+"City of Mobile, AL",mobile_0150000,creator_name,false
+City of Monroe GA,monroe_1352192,creator_name,false
+City of Montclair CA,montclair_0648788,creator_name,false
+City of Montebello CA,montebello_0648816,creator_name,false
+City of Monterey CA,monterey_0648872,creator_name,false
+City of Moose Lake,moose_lake_2743954,creator_unique_name,false
+City of Morro Bay CA,morro_bay_0649362,creator_name,false
+City of Mountain View CA,mountain_view_0649670,creator_name,false
+City of Murfreesboro TN,murfreesboro_4751560,creator_name,false
+City of Murrieta CA,murrieta_0650076,creator_name,false
+City of Muscatine,muscatine_1955110,creator_unique_name,false
+City of Nacogdoches TX,nacogdoches_4850256,creator_name,false
+City of Nampa,nampa_1656260,creator_unique_name,false
+City of Needles CA,needles_0650734,creator_name,false
+"City of New Carlisle, OH",new_carlisle_3954334,creator_name,false
+City of New Ulm MN,new_ulm_2746042,creator_name,false
+City of Newark CA,newark_0650916,creator_name,false
+"City of Newark, NJ",newark_3451000,creator_name,false
+City of Newberry FL,newberry_1248200,creator_name,false
+City of Newman CA,newman_0651140,creator_name,false
+City of Nixa MO,nixa_2952616,creator_name,false
+City of Nogales Arizona,nogales_0449640,creator_name,false
+"City of Norman, OK",norman_4052500,creator_name,false
+City of North Liberty IA,north_liberty_1957360,creator_name,false
+"City of North Port, FL",north_port_1249675,creator_name,false
+City of North Richland Hills,north_richland_hills_4852356,creator_unique_name,false
+City of Norwich CT,norwich_0956200,creator_name,false
+"City of Novi, MI",novi_2659440,creator_name,false
+City of Oakdale MN,oakdale_2747680,creator_name,false
+City of Oakland CA,oakland_0653000,creator_name,false
+City of Ojai,ojai_0653476,creator_unique_name,false
+City of Oklahoma City,oklahoma_city_4055000,manual_review,true
+"City of Olathe, KS",olathe_2052575,creator_name,false
+City of Ontario CA,ontario_0653896,creator_name,false
+City of Opelika,opelika_0157048,creator_unique_name,false
+City of Orlando FL,orlando_1253000,creator_name,false
+City of Oroville CA,oroville_0654386,creator_name,false
+City of Overland Park,overland_park_2053775,creator_unique_name,false
+City of Owensboro,owensboro_2158620,creator_unique_name,false
+City of Oxnard,oxnard_0654652,creator_unique_name,false
+City of Palm Desert CA,palm_desert_0655184,creator_name,false
+"City of Palm Springs, CA",palm_springs_0655254,creator_name,false
+City of Paramount CA,paramount_0655618,creator_name,false
+City of Pasco,pasco_5353545,creator_unique_name,false
+City of Pembroke Pines,pembroke_pines_1255775,creator_unique_name,false
+"City of Pensacola, FL",pensacola_1255925,creator_name,false
+City of Petaluma CA,petaluma_0656784,creator_name,false
+City of Pflugerville,pflugerville_4857176,creator_unique_name,false
+City of Pharr TX,pharr_4857200,creator_name,false
+City of Pinellas Park,pinellas_park_1256975,creator_unique_name,false
+"City of Pittsburg, KS",pittsburg_2056025,creator_name,false
+City of Pittsburgh,pittsburgh_4261000,creator_unique_name,false
+City of Pleasant Hill CA,pleasant_hill_0657764,creator_name,false
+"City of Plymouth, MN",plymouth_2751730,creator_name,false
+City of Pompano Beach,pompano_beach_1258050,creator_unique_name,false
+City of Port Orange,port_orange_1258575,creator_unique_name,false
+"City of Port Richey, FL",port_richey_1258600,creator_name,false
+City of Portage WI,portage_5564100,creator_name,false
+City of Porterville CA,porterville_0658240,creator_name,false
+City of Portsmouth VA,portsmouth_5164000,creator_name,false
+"City of Portsmouth, New Hampshire",portsmouth_3362900,creator_name,false
+City of Presque Isle ME,presque_isle_2360825,creator_name,false
+City of Rawlins WY,rawlins_5663900,creator_name,false
+City of Raymore,raymore_2960752,creator_unique_name,false
+City of Raytown,raytown_2960788,creator_unique_name,false
+"City of Red Wing, MN",red_wing_2753620,creator_name,false
+City of Redondo Beach CA,redondo_beach_0660018,creator_name,false
+"City of Reno, NV",reno_3260600,creator_name,false
+City of Renton WA,renton_5357745,creator_name,false
+City of Rialto CA,rialto_0660466,creator_name,false
+City of Richmond KY,richmond_2165226,creator_name,false
+City of Ridgecrest CA,ridgecrest_0660704,creator_name,false
+City of River Falls WI,river_falls_5568275,creator_name,false
+City of Riverbank CA,riverbank_0661068,creator_name,false
+City of Riverside CA,riverside_0662000,creator_name,false
+City of Rockford IL,rockford_1765000,creator_name,false
+City of Rosemount,rosemount_2755726,manual_review,true
+"City of Round Rock, TX",round_rock_4863500,creator_name,false
+City of Rowlett,rowlett_4863572,creator_unique_name,false
+City of Saco ME,saco_2364675,creator_name,false
+City of Salem OR,salem_4164900,creator_name,false
+City of Salida Colorado,salida_0867280,creator_name,false
+City of Salisbury NC,salisbury_3758860,creator_name,false
+"City of Sammamish, WA",sammamish_5361115,creator_name,false
+City of San Angelo,san_angelo_4864472,creator_unique_name,false
+"City of San Clemente, CA",san_clemente_0665084,creator_name,false
+City of San Fernando CA,san_fernando_0666140,creator_name,false
+City of San Gabriel CA,san_gabriel_0667042,creator_name,false
+"City of San Jose, CA",san_jose_0668000,creator_name,false
+City of San Luis Obispo,san_luis_obispo_0668154,creator_unique_name,false
+City of San Marcos CA,san_marcos_0668196,creator_name,false
+City of San Ramon CA,san_ramon_0668378,creator_name,false
+City of Santa Ana CA,santa_ana_0669000,creator_name,false
+City of Santa Clara CA,santa_clara_0669084,creator_name,false
+City of Santa Clarita,santa_clarita_0669088,creator_unique_name,false
+"City of Santa Maria, CA",santa_maria_0669196,creator_name,false
+City of Sarasota,sarasota_1264175,creator_unique_name,false
+"City of Satellite Beach, FL",satellite_beach_1264400,creator_name,false
+City of Sauk Centre,sauk_centre_2758648,creator_unique_name,false
+City of Scotts Valley CA,scotts_valley_0670588,creator_name,false
+City of SeaTac,seatac_5362288,creator_unique_name,false
+City of Seattle,seattle_5363000,creator_unique_name,false
+City of Sebastian FL,sebastian_1264825,creator_name,false
+"City of Sebastian, FL",sebastian_1264825,creator_name,false
+City of Selma CA,selma_0670882,creator_name,false
+City of Sheldon IA,sheldon_1972390,creator_name,false
+City of Shenandoah TX,shenandoah_4867400,creator_name,false
+City of Shoreline,shoreline_5363960,creator_unique_name,false
+City of Shreveport,shreveport_2270000,creator_unique_name,false
+City of Silverton OR,silverton_4167650,creator_name,false
+City of Sioux Falls,sioux_falls_4659020,creator_unique_name,false
+City of Solon OH,solon_3972928,creator_name,false
+City of South Fulton GA,south_fulton_1372122,creator_name,false
+City of South Lake Tahoe,south_lake_tahoe_0673108,creator_unique_name,false
+City of Southlake TX,southlake_4869032,creator_name,false
+City of Spokane,spokane_5367000,manual_review,true
+City of St. Helens,st_helens_4164600,creator_unique_name,false
+City of St. Louis,st_louis_2965000,manual_review,true
+City of St. Marys OH,st_marys_3969680,creator_name,false
+City of Stafford TX,stafford_4869908,creator_name,false
+City of Statesville NC,statesville_3764740,creator_name,false
+City of Stevens Point WI,stevens_point_5577200,creator_name,false
+"City of Sunnyside, WA",sunnyside_5368750,creator_name,false
+City of Sunnyvale CA,sunnyvale_0677000,creator_name,false
+"City of Sweetwater, FL",sweetwater_1270345,creator_name,false
+"City of Syracuse, NY",syracuse_3673000,creator_name,false
+City of Tacoma - TV Tacoma,tacoma_5370000,manual_review,true
+City of Tallahassee,tallahassee_1270600,creator_unique_name,false
+"City of Taylor, MI",taylor_2679000,creator_name,false
+City of Temple Terrace,temple_terrace_1271400,creator_unique_name,false
+City of Tipton IN,tipton_1875986,creator_name,false
+City of Titusville FL,titusville_1271900,creator_name,false
+City of Topeka,topeka_2071000,manual_review,true
+City of Toppenish WA,toppenish_5371960,creator_name,false
+City of Torrington CT,torrington_0976500,creator_name,false
+City of Tracy CA,tracy_0680238,creator_name,false
+"City of Tucker, GA",tucker_1377652,creator_name,false
+City of Tucson AZ,tucson_0477000,creator_name,false
+City of Tulare CA,tulare_0680644,creator_name,false
+City of Tumwater,tumwater_5372905,creator_unique_name,false
+City of Turlock CA,turlock_0680812,creator_name,false
+City of Tuscaloosa,tuscaloosa_0177256,creator_unique_name,false
+City of Twinsburg OH,twinsburg_3978050,creator_name,false
+City of University Place WA,university_place_5373465,creator_name,false
+City of Upper Arlington,upper_arlington_3979002,creator_unique_name,false
+City of Urbandale,urbandale_1979950,creator_unique_name,false
+City of Utica NY,utica_3676540,creator_name,false
+City of Vacaville CA,vacaville_0681554,creator_name,false
+City of Vernon CA,vernon_0682422,creator_name,false
+City of Vero Beach,vero_beach_1274150,creator_unique_name,false
+City of Victorville CA,victorville_0682590,creator_name,false
+City of Virginia MN,virginia_2767288,creator_name,false
+City of Vista CA,vista_0682996,creator_name,false
+"City of Waconia, MN",waconia_2767432,creator_name,false
+City of Washington MO,washington_2977416,creator_name,false
+City of Waterbury CT,waterbury_0980000,creator_name,false
+City of Waukegan,waukegan_1779293,creator_unique_name,false
+City of Waukesha WI,waukesha_5584250,creator_name,false
+City of Weed CA,weed_0683850,creator_name,false
+City of Wentzville,wentzville_2978442,creator_unique_name,false
+City of West Covina CA,west_covina_0684200,creator_name,false
+"City of West Fargo, ND",west_fargo_3884780,creator_name,false
+City of West Haven CT,west_haven_0982800,creator_name,false
+City of West Linn,west_linn_4180150,creator_unique_name,false
+City of West Palm Beach,west_palm_beach_1276600,creator_unique_name,false
+"City of Westbrook, Maine",westbrook_2382105,creator_name,false
+City of Westfield MA,westfield_2576030,creator_name,false
+City of Westminster CO,westminster_0883835,creator_name,false
+City of Wichita Falls,wichita_falls_4879000,creator_unique_name,false
+City of Williamsburg VA,williamsburg_5186160,creator_name,false
+City of Willmar,willmar_2770420,creator_unique_name,false
+City of Winsted MN,winsted_2771086,creator_name,false
+"City of Woodbury, MN",woodbury_2771428,creator_name,false
+City of Yuba City CA,yuba_city_0686972,manual_review,true
+City7,wichita_2079000,title_unique_name,false
+CityofMcAllen,mcallen_4845384,title_unique_name,false
+Clackamas County,clackamas_41005,creator_county,false
+Clatsop County,clatsop_41007,creator_county,false
+Clearfield City,clearfield_4913850,manual_review,true
+Cobb County Government,cobb_13067,creator_county,false
+Cobb County School District,cobb_13067,creator_county,false
+Collier County Public Schools,collier_12021,creator_county,false
+Community Media TV,san_benito_4865036,title_unique_name,false
+CoralVsion,coralville_1916230,title_unique_name,false
+Culpeper Media Network,culpeper_5120752,title_unique_name,false
+Cupertino CityChannel,cupertino_0617610,title_unique_name,false
+Currituck County Government,currituck_37053,creator_county,false
+Curry Voices,gold_beach_4129900,title_unique_name,false
+Cuyahoga County,cuyahoga_39035,creator_county,false
+DSCTV,sherborn_2501761380,title_unique_name,false
+Dare County NC,dare_37055,creator_county,false
+Denver8TV,denver_0820000,manual_review,true
+Downey City Council Meetings,downey_0619766,manual_review,true
+ESCTV,east_peoria_1722164,title_unique_name,false
+East Bridgewater Community Access Media,east_bridgewater_2502318455,title_unique_name,false
+Electric City Television,scranton_4269000,manual_review,true
+Enumclaw City Television,enumclaw_5322045,title_unique_name,false
+Enumclaw Ciy Television,enumclaw_5322045,title_unique_name,false
+Fall River Community Media,fall_river_2523000,manual_review,true
+Flagler County Government,flagler_12035,creator_county,false
+Foxborough Board of Health,foxborough_2524855,title_unique_name,false
+Foxborough Board of Library Trustees,foxborough_2524855,title_unique_name,false
+Foxborough Board of Selectmen,foxborough_2524855,title_unique_name,false
+Foxborough Planning Boa,foxborough_2524855,title_unique_name,false
+Gaithersburg TV,gaithersburg_2431175,manual_review,true
+Garrett County,garrett_24023,creator_county,false
+Gaston County,gaston_37071,creator_county,false
+Gloucester County VA,gloucester_51073,creator_county,false
+Guilford County Schools,guilford_37081,creator_county,false
+Gwinnett County Government,gwinnett_13135,creator_county,false
+Gwinnett County Public Schools,gwinnett_13135,creator_county,false
+Hennepin County,hennepin_27053,creator_county,false
+Henrico County Public School,henrico_51087,creator_county,false
+Henrico County VA,henrico_51087,creator_county,false
+Hernando County Government,hernando_12053,creator_county,false
+Hibbing Public Access Television,hibbing_2728790,title_unique_name,false
+Horry County Schools,horry_45051,creator_county,false
+Indian River County Schools,indian_river_12061,creator_county,false
+"Indian River County, FL",indian_river_12061,creator_county,false
+Jefferson County WI,jefferson_55055,creator_county,false
+KATV,st_johnsbury_5062125,title_unique_name,false
+KGOV,kern_3804142420,title_unique_name,false
+Kingdom Acccess Television,st_johnsbury_5062125,title_unique_name,false
+"Kingdom Access Television, Inc",st_johnsbury_5062125,title_unique_name,false
+"Kingdom Access Television, Inc.",st_johnsbury_5062125,title_unique_name,false
+Klamath County OR,klamath_41035,creator_county,false
+LATV,forest_lake_2721770,manual_review,true
+LTC,lowell_2537000,manual_review,true
+Larimer County,larimer_08069,creator_county,false
+Leominster Access Television,leominster_2535075,title_unique_name,false
+Lex TV,lexington_fayette_urban_2146027,manual_review,true
+Loudoun County,loudoun_51107,creator_county,false
+Loudoun County Public Schools,loudoun_51107,creator_county,false
+Louisville Metro TV,louisville_jefferson_county_metro_government_balance__2148006,manual_review,true
+MATV,malden_2537875,manual_review,true
+MCTV,millbrae_0647486,manual_review,true
+"MRVTV, Town of Waitsfield",waitsfield_5075250,title_unique_name,false
+Mad River Valley TV,waitsfield_5075250,title_unique_name,false
+Manhattan,manhattan_2044250,manual_review,true
+Marathon County Board Meetings,marathon_55073,creator_county,false
+Maricopa County,maricopa_04013,creator_county,false
+Maricopa County Clerk of Superior Court,maricopa_04013,creator_county,false
+Mendocino County,mendocino_06045,creator_county,false
+Mid-shore Community Television (MCTV),talbot_3801177900,title_unique_name,false
+Missoula Community Access Television,missoula_3050200,manual_review,true
+Monmouth County Government,monmouth_34025,creator_county,false
+"Morrison County, MN",morrison_27097,creator_county,false
+Municipality of Carlisle OH,carlisle_3912168,creator_name,false
+NBTV,newport_beach_0651182,title_unique_name,false
+NLCTV,new_lenox_1752584,title_unique_name,false
+NSTV,norwell_2502350145,title_unique_name,false
+Natick Pegasus,natick_2501743895,title_unique_name,false
+New Hanover County Schools,new_hanover_37129,creator_county,false
+Newport News TV,newport_news_5156000,title_unique_name,false
+North Brookfield Local Public Access Cable,north_brookfield_2547100,title_unique_name,false
+Oconee County GA,oconee_13219,creator_county,false
+Ottawa,ottawa_2053550,manual_review,true
+Our Los Al TV,los_alamitos_0643224,title_unique_name,false
+PAPA,port_angeles_5355365,title_unique_name,false
+PC28TV,pinole_0657288,title_unique_name,false
+PCA,petaluma_0656784,creator_name,false
+PEG Media Partners,knightdale_3736080,title_unique_name,false
+Palm Beach County Schools,palm_beach_12099,creator_county,false
+Paola,paola_2054250,title_unique_name,false
+Pasadena Media,altadena_0601290,title_unique_name,false
+Pinal County Government,pinal_04021,creator_county,false
+Pitkin County Government,pitkin_08097,creator_county,false
+Pitt County,pitt_37147,creator_county,false
+Pocatello Community Media,pocatello_1664090,title_unique_name,false
+PortMedia,newburyport_2545245,title_unique_name,false
+Porter County Government,porter_18127,creator_county,false
+Prince William County Schools,prince_william_51153,creator_county,false
+Prince William County VA,prince_william_51153,creator_county,false
+Provo Channel 17,provo_4962470,manual_review,true
+Provo City Council,provo_4962470,manual_review,true
+QATV,quincy_2555745,manual_review,true
+Richland CityView,richland_5358235,manual_review,true
+Rockdale County GA,rockdale_13247,creator_county,false
+Sacramento County CA,sacramento_06067,creator_county,false
+San Diego County Office of Education,san_diego_06073,creator_county,false
+Sarasota County Public Schools,sarasota_12115,creator_county,false
+Southborough Access Media,southborough_2502763165,title_unique_name,false
+St. Johns County Government,st_johns_12109,creator_county,false
+Temecula TV,temecula_0678120,title_unique_name,false
+The Salinas Channel,salinas_0664224,manual_review,true
+Torrance CitiCABLE,torrance_0680000,title_unique_name,false
+Town of Acushnet MA,acushnet_2500500520,creator_name,false
+Town of Albany NH,albany_3300300420,creator_name,false
+Town of Apex NC,apex_3701520,creator_name,false
+Town of Arundel ME,arundel_2303101605,creator_name,false
+Town of Ashland ME,ashland_2301675,creator_name,false
+Town of Ashland NH,ashland_3301940,creator_name,false
+Town of Bakersfield VT,bakersfield_5002425,creator_name,false
+Town of Baldwin ME,baldwin_2300502655,creator_name,false
+Town of Barnstable,barnstable_town_2503690,creator_unique_name,false
+Town of Barrington NH,barrington_3301703460,creator_name,false
+Town of Belmont MA,belmont_2505105,creator_name,false
+Town of Berlin CT,berlin_0911004300,creator_name,false
+Town of Berlin MA,berlin_2502705490,creator_name,false
+Town of Bethany CT,bethany_0917004580,creator_name,false
+Town of Bethel CT,bethel_0904790,creator_name,false
+Town of Black Mountain NC,black_mountain_3706140,creator_name,false
+Town of Bloomfield CT,bloomfield_0911005910,creator_name,false
+Town of Bradley ME,bradley_2306645,creator_name,false
+Town of Braintree VT,braintree_5001707600,creator_name,false
+Town of Brattleboro VT,brattleboro_5007975,creator_name,false
+Town of Bristol RI,bristol_4400109280,creator_name,false
+Town of Brookfield CT,brookfield_0919008980,creator_name,false
+Town of Brookline VT,brookline_5002509475,creator_name,false
+Town of Brownfield ME,brownfield_2301708150,creator_name,false
+Town of Buckfield ME,buckfield_2301708710,creator_name,false
+Town of Buxton ME,buxton_2303109410,creator_name,false
+Town of Cambridge VT,cambridge_5011425,creator_name,false
+Town of Canaan NH,canaan_3308900,creator_name,false
+Town of Canterbury CT,canterbury_0915012130,creator_name,false
+Town of Cape Elizabeth ME,cape_elizabeth_2300510180,creator_name,false
+Town of Carmel NY,carmel_3612518,creator_name,false
+Town of Carrboro,carrboro_3710620,creator_unique_name,false
+Town of Castine ME,castine_2311230,creator_name,false
+Town of Chelsea ME,chelsea_2301112350,creator_name,false
+Town of Cheshire CT,cheshire_village_0914200,creator_name,false
+Town of Chester VT,chester_5013600,creator_name,false
+Town of Chino Valley,chino_valley_0412840,creator_unique_name,false
+Town of Christiansburg VA,christiansburg_5116608,creator_name,false
+Town of Clayton NC,clayton_3712860,creator_name,false
+Town of Columbia CT,columbia_0911016400,creator_name,false
+Town of Coventry RI,coventry_4400318640,creator_name,false
+Town of Cromwell CT,cromwell_0913018080,creator_name,false
+Town of Dalton MA,dalton_2500316180,creator_name,false
+Town of Davie,davie_1216475,creator_unique_name,false
+"Town of Dennis, Massachusetts",dennis_2516740,creator_name,false
+Town of Dighton MA,dighton_2500516950,creator_name,false
+Town of Durham ME,durham_2300119105,creator_name,false
+Town of East Hampton CT,east_hampton_0922420,creator_name,false
+Town of East Windsor CT,east_windsor_0911024800,creator_name,false
+Town of Effingham NH,effingham_3300323620,creator_name,false
+Town of Emmitsburg MD,emmitsburg_2426200,creator_name,false
+Town of Erie CO,erie_0824950,creator_name,false
+Town of Exeter RI,exeter_4400925300,creator_name,false
+Town of Farmington CT,farmington_0911027600,creator_name,false
+Town of Farragut TN,farragut_4725760,creator_name,false
+Town of Fayston VT,fayston_5002325825,creator_name,false
+Town of Foster RI,foster_4400727460,creator_name,false
+Town of Fountain Hills,fountain_hills_0425300,creator_unique_name,false
+Town of Freeport ME,freeport_2326490,creator_name,false
+Town of Fuquay-Varina,fuquay_varina_3725300,creator_unique_name,false
+Town of Garner NC,garner_3725480,creator_name,false
+Town of Gorham NH,gorham_3330180,creator_name,false
+Town of Grand Island NY,grand_island_3602929828,creator_name,false
+Town of Granville VT,granville_5000129575,creator_name,false
+Town of Griswold CT,griswold_0918033900,creator_name,false
+Town of Halifax VT,halifax_5002531150,creator_name,false
+Town of Hardwick MA,hardwick_2502728740,creator_name,false
+Town of Hartford ME,hartford_2301731670,creator_name,false
+Town of Hartland VT,hartland_5032350,creator_name,false
+Town of Hiram ME,hiram_2301733315,creator_name,false
+Town of Hollis ME,hollis_2303133665,creator_name,false
+Town of Hopkinton RI,hopkinton_4435200,creator_name,false
+Town of Hull MA,hull_2531680,creator_name,false
+Town of Islesboro ME,islesboro_2302735240,creator_name,false
+Town of Johnson VT,johnson_5037000,creator_name,false
+Town of Kennebunkport ME,kennebunkport_2336710,creator_name,false
+Town of Kent CT,kent_0916040290,creator_name,false
+Town of Kiawah Island SC,kiawah_island_4538162,creator_name,false
+Town of Killingly CT,killingly_0915040500,creator_name,false
+Town of Killingworth CT,killingworth_0913040710,creator_name,false
+Town of Lancaster NH,lancaster_3340340,creator_name,false
+Town of Lansing NY,lansing_3641223,creator_name,false
+Town of Lebanon CT,lebanon_0918042390,creator_name,false
+Town of Lexington MA,lexington_2535250,creator_name,false
+Town of Lexington SC,lexington_4541335,creator_name,false
+Town of Limerick ME,limerick_2303139195,creator_name,false
+Town of Limington ME,limington_2303139405,creator_name,false
+Town of Lincolnville ME,lincolnville_2302739755,creator_name,false
+Town of Lisbon CT,lisbon_0918043230,creator_name,false
+Town of Londonderry NH,londonderry_3343140,creator_name,false
+Town of Loudon NH,loudon_3343300,creator_name,false
+Town of Mansfield CT,mansfield_0911044910,creator_name,false
+Town of Mechanic Falls ME,mechanic_falls_2344620,creator_name,false
+Town of Mendon MA,mendon_2502740255,creator_name,false
+Town of Middleton NH,middleton_3301747700,creator_name,false
+Town of Millinocket ME,millinocket_2345845,creator_name,false
+Town of Monmouth ME,monmouth_2301146405,creator_name,false
+Town of Monroe CT,monroe_0912048620,creator_name,false
+Town of Monson ME,monson_2302146580,creator_name,false
+Town of Monterey MA,monterey_2500342460,creator_name,false
+Town of Montreat NC,montreat_3744100,creator_name,false
+Town of Mooresville NC,mooresville_3744220,creator_name,false
+Town of Mount Desert ME,mount_desert_2300947630,creator_name,false
+Town of Mount Vernon ME,mount_vernon_2301147770,creator_name,false
+Town of Nantucket,nantucket_2543755,creator_unique_name,false
+Town of New Ipswich NH,new_ipswich_3301151940,creator_name,false
+Town of Newbury MA,newbury_2500945175,creator_name,false
+Town of Newcastle ME,newcastle_2348610,creator_name,false
+Town of Newfields NH,newfields_3351300,creator_name,false
+Town of Niskayuna NY,niskayuna_3651262,creator_name,false
+Town of Norridgewock ME,norridgewock_2349800,creator_name,false
+Town of North Canaan CT,north_canaan_0916054030,creator_name,false
+Town of North Haven ME,north_haven_2301351620,creator_name,false
+Town of North Providence RI,north_providence_4400751760,creator_name,false
+Town of Norwich VT,norwich_5052825,creator_name,false
+Town of Orangetown NY,orangetown_3608755211,creator_name,false
+"Town of Orleans, MA",orleans_2551405,creator_name,false
+Town of Oro Valley,oro_valley_0451600,creator_unique_name,false
+Town of Orono ME,orono_2355575,creator_name,false
+Town of Oxford CT,oxford_0914058300,creator_name,false
+Town of Parsonsfield ME,parsonsfield_2303156870,creator_name,false
+Town of Paxton MA,paxton_2502752420,creator_name,false
+Town of Peterborough NH,peterborough_3360500,creator_name,false
+Town of Pittston ME,pittston_2301159110,creator_name,false
+Town of Plainfield MA,plainfield_2501554030,creator_name,false
+Town of Plainfield NH,plainfield_3362260,creator_name,false
+Town of Portland CT,portland_0961870,creator_name,false
+Town of Pownal ME,pownal_2300560685,creator_name,false
+Town of Prescott Valley,prescott_valley_0457450,creator_unique_name,false
+Town of Putney VT,putney_5057625,creator_name,false
+Town of Queen Creek,queen_creek_0458150,creator_unique_name,false
+Town of Rangeley ME,rangeley_2361805,creator_name,false
+Town of Raymond ME,raymond_2300561945,creator_name,false
+Town of Readfield ME,readfield_2301162190,creator_name,false
+Town of Rockport ME,rockport_2301363660,creator_name,false
+Town of Royalton VT,royalton_5002760850,creator_name,false
+Town of Rutland VT,rutland_5061225,creator_name,false
+Town of Sangerville ME,sangerville_2302165865,creator_name,false
+Town of Saratoga WY,saratoga_5668685,creator_name,false
+Town of Scarborough ME,scarborough_2300566145,creator_name,false
+Town of Somers CT,somers_0969150,creator_name,false
+Town of South Berwick ME,south_berwick_2369995,creator_name,false
+Town of South Thomaston ME,south_thomaston_2301372585,creator_name,false
+"Town of Southampton, MA",southampton_2501562745,creator_name,false
+Town of Southbury CT,southbury_0914069640,creator_name,false
+Town of Southington CT,southington_0911070550,creator_name,false
+Town of St. George ME,st_george_2301365130,creator_name,false
+Town of Stafford CT,stafford_0911072090,creator_name,false
+Town of Standish ME,standish_2373635,creator_name,false
+Town of Sterling CT,sterling_0915073420,creator_name,false
+Town of Stonington CT,stonington_0973700,creator_name,false
+Town of Sumner ME,sumner_2301775035,creator_name,false
+Town of Tilton NH,tilton_3300177060,creator_name,false
+Town of Tremont ME,tremont_2300977345,creator_name,false
+Town of Tunbridge VT,tunbridge_5001773675,creator_name,false
+Town of Unity ME,unity_2378220,creator_name,false
+Town of Vernon CT,vernon_0911078250,creator_name,false
+Town of Vidalia LA,vidalia_2278470,creator_name,false
+Town of Voluntown CT,voluntown_0915078600,creator_name,false
+Town of Waldoboro ME,waldoboro_2379515,creator_name,false
+Town of Wappinger NY,wappinger_3602778157,creator_name,false
+Town of Waterford VT,waterford_5000577125,creator_name,false
+Town of Watertown CT,watertown_0980420,creator_name,false
+Town of Wayne ME,wayne_2301180880,creator_name,false
+Town of Weathersfield VT,weathersfield_5002777500,creator_name,false
+Town of Weaverville NC,weaverville_3771560,creator_name,false
+Town of West Boylston,west_boylston_2502775155,creator_unique_name,false
+Town of Weston VT,weston_5081925,creator_name,false
+Town of Westport CT,westport_village_0983586,creator_name,false
+Town of Wheatland WY,wheatland_5683040,creator_name,false
+Town of Willington CT,willington_0911085950,creator_name,false
+Town of Wilmington VT,wilmington_5084625,creator_name,false
+Town of Winchester CT,winchester_0916086440,creator_name,false
+Town of Windsor CO,windsor_0885485,creator_name,false
+Town of Winthrop ME,winthrop_2386935,creator_name,false
+Town of Woodfin,woodfin_3775280,creator_unique_name,false
+Town of Woodstock VT,woodstock_5085900,creator_name,false
+Town of Yarmouth MA,yarmouth_2500182525,creator_name,false
+Town of York ME,york_2303187985,creator_name,false
+Township of Franklin NJ,franklin_3424930,creator_name,false
+Travis County Government,travis_48453,creator_county,false
+Tuskegee Virtual TV,tuskegee_0177304,title_unique_name,false
+Village of Buffalo Grove,buffalo_grove_1709447,creator_unique_name,false
+Village of Johnson VT,johnson_5037000,creator_name,false
+Village of Lombard,lombard_1744407,creator_unique_name,false
+Village of Swanton VT,swanton_5071650,creator_name,false
+WCET TV,hudsonville_2639800,title_unique_name,false
+WFKTV4,fort_kent_2325720,title_unique_name,false
+WPMC,woburn_2581035,title_unique_name,false
+WROK Cable TV,royal_oak_2670040,title_unique_name,false
+WTV,westborough_2575050,title_unique_name,false
+Washoe County,washoe_32031,creator_county,false
+Washtenaw County,washtenaw_26161,creator_county,false
+Washtenaw County Water Resources,washtenaw_26161,creator_county,false
+Wheat Ridge Channel 8,wheat_ridge_0884440,title_unique_name,false
+Will County Board,will_17197,creator_county,false
+Win-TV,waupaca_5584375,title_unique_name,false
+city of schenectady,schenectady_3665508,creator_unique_name,false
+sierravistaaz,sierra_vista_0466820,title_unique_name,false
