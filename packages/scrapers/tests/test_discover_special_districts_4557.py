@@ -102,7 +102,10 @@ def test_site_stamp_inserts_a_special_district_row_too() -> None:
 def test_township_insert_still_carries_no_id() -> None:
     conn, cur = _conn(rowcount=0)
     assert dp.stamp_channel_checked(conn, state_code="NJ", geoid="3400100000", entity="townships")
-    assert cur.execute.call_args_list[-1].args[1] == ("NJ", "3400100000", None)
+    insert = cur.execute.call_args_list[-1]
+    # The column is left out rather than sent as NULL (#4735).
+    assert insert.args[1] == ("NJ", "3400100000")
+    assert "jurisdiction_id" not in insert.args[0]
 
 
 def test_a_loaded_special_district_is_stamped_by_its_census_id() -> None:
