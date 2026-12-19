@@ -365,10 +365,18 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
-            <h2 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={heroTitleStyle(pending, phone ? 3 : 2)}>
-              {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
-              <HomeStoryTitle caption={dcHero} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
-            </h2>
+            {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
+            <HomeStoryTitle
+              id="home-story-dc"
+              className="font-display home-story-headline"
+              ariaBusy={pending || undefined}
+              style={heroTitleStyle(pending, phone ? 3 : 2)}
+              caption={dcHero}
+              topic={dcTopic}
+              scope={scope}
+              onPlaceApply={applyPlace}
+              topicControl={topicControl}
+            />
             </>}
             rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
