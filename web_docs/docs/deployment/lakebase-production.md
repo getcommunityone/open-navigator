@@ -85,6 +85,13 @@ python -m hosting.neon.sync_public_to_neon --target lakebase
   `gold` model of the same name, which the served copy is made from). Columns the table doesn't have are skipped.
   A missing or unreadable manifest only warns; it never fails the publish. `--no-comments` skips the step. See
   [Descriptions as database comments](#descriptions-as-database-comments).
+- **Only changed tables & upload cap (#4342).** Pass `--changed-only` to skip tables whose COPY stream SHA-256
+  matches the last published fingerprint saved locally in `data/cache/publish_fingerprints_<target>.json` (only the
+  hash, byte size, row count and UTC timestamp are kept — no row data; override the path with `--fingerprint-file`).
+  Every successful swap updates that file immediately so a mid-run abort keeps completed tables recorded. Pass
+  `--max-upload-mb N` to stop before uploading a table whose COPY bytes would push the run past `N` MiB (exits 6).
+  `--dry-run` prints each object's estimated size, the total incoming MiB, and whether it exceeds `--max-upload-mb`.
+  The summary reports MiB sent and MiB skipped.
 - **No size budget.** The 480 MB budget applies to Neon targets only; Lakebase has no 512 MB cap.
 - **What is copied.** Every `public` object is on one list in `sync_public_to_neon.py` (#2416):
   - `CIVIC_SERVING`: copied to Neon and to Lakebase.
