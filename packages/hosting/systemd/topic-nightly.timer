@@ -1,0 +1,9 @@
+[Unit]
+Description=Topic nightly at 5:30 a.m. Central, after the 3:00 Open Publica pull (#4582)
+
+[Timer]
+OnCalendar=*-*-* 05:30:00 America/Chicago
+Persistent=true
+
+[Install]
+WantedBy=timers.target
