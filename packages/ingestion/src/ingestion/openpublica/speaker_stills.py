@@ -99,7 +99,7 @@ def parse_archive_thumbnails(item: str, files: Iterable[Mapping[str, Any]]) -> l
     seen: dict[int, ArchiveThumb] = {}
     for entry in files:
         name = str(entry.get("name") or "").strip().lstrip("/")
-        if not name or ".." in name.split("/"):
+        if not name or "\\" in name or ".." in name.split("/"):
             continue
         match = _THUMB_NAME_RE.match(name)
         if not match:
@@ -141,7 +141,7 @@ def select_speaker_stills(
     - Officials and staff only (``role in ALLOWED_ROLES``).
     - Skips any speaker with ``mentions_minor=True``.
     - Skips any meeting with ``is_school_board=True``.
-    - Only considers thumbnails strictly inside ``[start + margin, end - margin]``.
+    - Only considers thumbnails within ``[start + margin, end - margin]`` (inclusive).
     - Prefers each speaker's longest eligible turn that contains an interior thumbnail.
     """
     if min_margin_seconds < 0:
@@ -150,7 +150,11 @@ def select_speaker_stills(
         return []
 
     ordered_thumbs = sorted(
-        (t for t in thumbs if t.still_url.startswith(f"https://{ARCHIVE_HOST}/")),
+        (
+            t for t in thumbs
+            if extract_archive_item(t.still_url) is not None
+            and ".." not in urlsplit(t.still_url).path.split("/")
+        ),
         key=lambda t: t.seconds,
     )
     if not ordered_thumbs:

@@ -92,9 +92,10 @@ Archive.org generates one JPEG thumbnail per minute for each video it holds (`<i
 trailing digits give the second in the recording). `ingestion.openpublica.speaker_stills` implements the selector for
 `gold.openpublica_speaker_still` (one row per `(meeting_id, speaker_number)`):
 
-- **How the still is chosen:** only thumbnails strictly inside `[turn_start_seconds + 2, turn_end_seconds - 2]` qualify
-  (default 2-second margin avoids speaker-transition frames). For each eligible speaker, it keeps the longest turn with
-  an interior thumbnail and chooses the thumbnail nearest that turn's midpoint.
+- **How the still is chosen:** only thumbnails within `[turn_start_seconds + 2, turn_end_seconds - 2]` qualify
+  (at least 2 seconds inside the turn, avoiding speaker-transition frames). For each eligible speaker, it keeps the
+  longest turn with an interior thumbnail and chooses the thumbnail nearest that turn's midpoint. Duplicate timestamps
+  keep the first entry seen.
 - **URL allowlist:** accepts and emits only `https://archive.org/` URLs, linking back to `https://archive.org/details/<item>`.
 - **Privacy (AGENTS.md):** officials and staff only (`role` in `official`, `staff`). Residents' stills wait for the
   owner's decision. Any speaker flagged `mentions_minor` and any school board meeting are excluded.
