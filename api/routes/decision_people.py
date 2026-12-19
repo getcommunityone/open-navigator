@@ -447,9 +447,10 @@ def redact_speaker_slug(slug: str) -> Optional[str]:
             break
 
     suffixes = {"sr", "jr", "ii", "iii", "iv"}
+    role_noise = {"unknown", "unidentified", "person", "role"}
     raw_name = toks[:role_at] if role_at is not None else toks
     name_toks = [t for t in raw_name if t not in _NOT_A_NAME and t not in suffixes and not t.isdigit()]
-    role_tail = "_".join(role_ph) if role_ph and role_ph[0] not in _NOT_A_NAME and role_ph[0] != "role" else ""
+    role_tail = "_".join(role_ph) if role_ph and role_ph[0] not in role_noise else ""
 
     if role_at is not None:
         if len(name_toks) >= 2:
