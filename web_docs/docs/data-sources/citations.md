@@ -39,7 +39,7 @@ This page documents all data sources, standards, and research contributions used
  </a>
  <a href="#proprietary-competitors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #E91E63'}}>
  <strong> Proprietary competitors</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally, Citizen Portal, Aware Lens, OpenPublica</span>
  </a>
  <a href="#data-center-hearing-trackers-and-facility-inventories" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #795548'}}>
  <strong> Data center trackers &amp; inventories</strong><br/>
@@ -1428,6 +1428,8 @@ One public back issue from each, so you can see what a subscriber gets. "Email c
 - [CivicTally / CivicMeeting](#civictally--civicmeeting)
 - [Citizen Portal](#citizen-portal)
 - [MyTownView](#mytownview)
+- [Aware Lens](#aware-lens)
+- [OpenPublica](#openpublica) (full entry under [Public meeting search and transcript services](#public-meeting-search-and-transcript-services), because we also load its meetings)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category CommunityOne Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
@@ -1580,6 +1582,25 @@ These are **commercial peers** in local government data, meeting intelligence, l
  title = {MyTownView},
  url = {https://mytownview.com/},
  note = {Local civic information peer; friendly reference-only. Not fetched by CommunityOne Navigator.}
+}
+```
+
+### Aware Lens
+
+**Organization:** AwareNow, Inc.
+**What they do:** Commercial **public meeting platform** (aware-lens.com) sold to towns, cities, counties, school districts and state agencies. It turns each recorded government meeting into a plain-language summary, a podcast and an accessible page in ten languages, with an optional clerk suite (agenda, livestream, vote capture, minutes drafting, public comment). Its optional "Atlas" add-on searches meeting records of 3,800+ towns and cities in five countries (self-reported).
+
+- **Website:** https://www.aware-lens.com/
+- **How we reference them:** As a commercial peer in meeting summaries and resident-facing meeting pages.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI.
+
+**BibTeX:**
+```bibtex
+@misc{aware_lens,
+ author = {{AwareNow, Inc.}},
+ title = {Aware Lens},
+ url = {https://www.aware-lens.com/},
+ note = {Public meeting summary peer; friendly reference-only.}
 }
 ```
 
