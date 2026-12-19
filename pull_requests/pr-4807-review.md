@@ -5,7 +5,7 @@ title: "feat(home): show email follow signup for towns without weekly editions (
 author: jcbowyer
 reviewed_at: 2026-12-19
 reviewer: github-actions
-head_sha: 7785328bb2c5cb9a24c8ebb9396ce5a66a5150b6
+head_sha: 46794a9656fb7581c1cd6d652cafbdeecf97c12f
 verdict: approve
 ---
 
@@ -18,12 +18,13 @@ Automated review (#648) for PR #4807 on `feat/4805-home-follow-fallback`. Heuris
 
 ## Scope of Change
 
+- `pull_requests/pr-4807-review.md`
 - `web_app/src/components/home/HomeYourTown.test.tsx`
 - `web_app/src/components/home/HomeYourTown.tsx`
 
 ## CI Status
 
-See the PR checks on `7785328bb2c5`.
+See the PR checks on `46794a9656fb`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
