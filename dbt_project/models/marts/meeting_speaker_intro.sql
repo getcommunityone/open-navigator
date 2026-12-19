@@ -16,15 +16,17 @@
                   education; or a title naming a school(s) board, school district, school committee, board of ed,
                   BOE, USD/ISD or students; 'school_board_meeting'). No name is shown (AGENTS.md: minors and
                   students). An unknown meeting type is not a school board; the title and name checks still apply.
-      official    a "my name is" / "I'm ... I live" introduction (never a greeting or chair call, which can name
-                someone else) whose first and last name equal exactly one current official of the meeting's own government
-                  (person_government, office 'government', same state, jurisdiction "<name> Government"):
+      official    a "my name is" / "I'm ... I live" / "Hi, I'm ..." introduction (never a greeting or chair call, which
+                  can name someone else) whose first and last name equal exactly one current official of the meeting's
+                  own government (person_government, office 'government' or 'county', same state, normalized
+                  jurisdiction name — "<name> Government", "County of <name>", "Parish of <name>"):
                   shown by full name and title from our officials data (public role).
       unrecognized the first word heard is not a known given name (mdm_person given names carried by 4+ people, or an
                 official's first name): no name, because it may be an ordinary word ("my name is spelled wrong").
-    resident    everyone else: "First L." from the words heard (two words -> "Jane D."; one or three words ->
-                  the first name only, so a middle name is never shown as the surname). Role "Resident" only
-                  when the introduction says they live here; otherwise null.
+      resident    everyone else: "First L." from the words heard (two words -> "Jane D."; one or three words ->
+                  the first name only, so a middle name is never shown as the surname). Role "Resident" when the
+                  introduction says they live here; else an explicit civic/public-role title (never courtesy or
+                  religious titles) from the speaker's own introduction; otherwise null.
     No full private name is stored here or served: only speaker_display_name.
     Design: web_docs/docs/development/speaker-names-from-self-introductions.md
 */
@@ -47,20 +49,27 @@ meeting as (
 ),
 
 official as (
-    select
+    select distinct on (p.person_id)
         p.person_id,
         p.full_name,
         nullif(btrim(p.title), '') as title,
         p.state_code,
-        lower(btrim(regexp_replace(p.jurisdiction, '\s+government$', '', 'i'))) as jurisdiction_key,
+        case
+            when p.office = 'county' and lower(btrim(p.jurisdiction)) ~ '^county\s+of\s+'
+                then lower(btrim(regexp_replace(p.jurisdiction, '^county\s+of\s+', '', 'i'))) || ' county'
+            when p.office = 'county' and lower(btrim(p.jurisdiction)) ~ '^parish\s+of\s+'
+                then lower(btrim(regexp_replace(p.jurisdiction, '^parish\s+of\s+', '', 'i'))) || ' parish'
+            else lower(btrim(regexp_replace(p.jurisdiction, '\s+government$', '', 'i')))
+        end as jurisdiction_key,
         string_to_array(
             btrim(regexp_replace(regexp_replace(lower(p.full_name), '[^a-z \-'']', ' ', 'g'), '\s+', ' ', 'g')),
             ' '
         ) as name_words
     from {{ ref('person_government') }} as p
-    where p.office = 'government'
+    where p.office in ('government', 'county')
       and coalesce(p.is_current, true)
       and p.full_name is not null
+    order by p.person_id, (p.office = 'government') desc, nullif(btrim(p.title), '') nulls last
 ),
 
 -- A resident's first word must be a known given name (#1231 review): captions are lower-case, so "my name is spelled
@@ -156,6 +165,13 @@ select
         when c.is_school_board then null
         when not c.is_given_name then null
         when c.says_resident then 'Resident'
+        when c.pattern_id in ('my_name_is', 'i_am_live', 'i_am_name')
+         and c.title_token in (
+             'mayor', 'councilman', 'councilwoman', 'councilmember', 'councilor', 'councillor',
+             'alderman', 'alderwoman', 'commissioner', 'judge', 'sheriff', 'chief', 'captain',
+             'officer', 'lieutenant', 'sergeant'
+         )
+            then initcap(c.title_token)
     end)::text                          as speaker_role,
     (case when not c.mentions_minor then o.person_id end)::text as person_id
 from classified as c

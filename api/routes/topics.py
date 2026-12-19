@@ -362,6 +362,9 @@ class TopicMeeting(HeadlineFields):
     # 'openpublica:<id>' and its video_url is the openpublica.com citation page, so the card plays this recording and
     # still links the citation. None when the video_id is a YouTube id or Open Publica gives no YouTube recording.
     youtube_id: Optional[str] = None
+    # Direct playable https://archive.org/ media URL for an Open Publica meeting (#3064), keeping video_url as the
+    # openpublica.com citation page. None when there is no archive.org recording.
+    audio_url: Optional[str] = None
     # A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when
     # the meeting has none; the map popup then shows no image box (never a stand-in).
     thumbnail_url: Optional[str] = None
@@ -493,6 +496,7 @@ _SAID_CTE_TMPL = f"""
                s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
         FROM meeting_passage_speaker s
         WHERE s.topic_transcript_link_id IN (SELECT topic_transcript_link_id FROM scoped)
+          AND s.speaker_kind IS DISTINCT FROM 'suppressed'
           AND s.speaker_display_name IS NOT NULL {TIER_FILTER}
         ORDER BY s.topic_transcript_link_id, s.meeting_passage_speaker_id
     ),
@@ -669,6 +673,31 @@ async def openpublica_recordings(conn: Any, video_ids: List[str]) -> dict[str, s
         logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica recordings", e)
         return {}
     return {str(r["video_id"]): str(r["youtube_id"]) for r in rows if _YOUTUBE_ID.fullmatch(str(r["youtube_id"]))}
+
+
+_OPENPUBLICA_MEDIA_SQL = """
+    SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_url
+    FROM meeting_openpublica o
+    WHERE o.meeting_id = ANY($1::text[]) AND o.video_url ILIKE 'https://archive.org/%'
+"""
+
+
+async def openpublica_media(conn: Any, video_ids: List[str]) -> dict[str, str]:
+    """video_id ('openpublica:<id>') -> https://archive.org/ media URL from meeting_openpublica (#3064).
+    {} when none has one, or without meeting_openpublica."""
+    ids = list(dict.fromkeys(v[len(_OPENPUBLICA_PREFIX):] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)))
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(_OPENPUBLICA_MEDIA_SQL, ids)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica media URLs", e)
+        return {}
+    return {
+        str(r["video_id"]): str(r["video_url"]).strip()
+        for r in rows
+        if str(r["video_url"] or "").strip().startswith("https://archive.org/")
+    }
 
 
 _OPENPUBLICA_THUMBNAIL_SQL = """
@@ -2350,6 +2379,7 @@ async def topic_states(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
                 )
                 recordings = await openpublica_recordings(conn, [r["video_id"] for r in newest])
+                media_urls = await openpublica_media(conn, [r["video_id"] for r in newest])
                 thumbnails = await openpublica_thumbnails(conn, [r["video_id"] for r in newest])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic states failed")
@@ -2382,6 +2412,7 @@ async def topic_states(
                     n_keyword_hits=r["n_keyword_hits"] or 0,
                     start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
                     youtube_id=recordings.get(r["video_id"]),
+                    audio_url=media_urls.get(r["video_id"]),
                     thumbnail_url=thumbnails.get(r["video_id"]),
                     speaker_display_name=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[0],
                     speaker_role=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[1],
