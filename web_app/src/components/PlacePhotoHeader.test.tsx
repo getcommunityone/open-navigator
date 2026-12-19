@@ -85,6 +85,12 @@ describe('the banner (#4326)', () => {
     expect(css).toMatch(/\.place-banner:hover \.place-banner__scrim \{ opacity: 0\.45/)
     expect(card).toMatch(/\.story-card:hover \.story-card__scrim \{ opacity: 0\.45/)
   })
+
+  it('trims desktop banner height while keeping mobile height intact (#4792)', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.place-banner:not\(\.place-banner--plain\) \{ min-height: clamp\(220px, 19vw, 240px\); \}\s*\}/)
+    expect(css).toMatch(/@media \(max-width: 680px\) \{[^}]*\.place-banner \{ min-height: 280px; \}/)
+    expect(css).toMatch(/\.place-banner--plain \{ min-height: 200px; \}/)
+  })
 })
 
 describe('fetchPlacePhoto', () => {
