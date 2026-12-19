@@ -5,7 +5,7 @@ title: "fix(api): redact raw private resident speaker slugs in lenses and search
 author: jcbowyer
 reviewed_at: 2026-12-19
 reviewer: github-actions
-head_sha: 492925dafebfb3b89bd426dca14861f50556d9e2
+head_sha: 7000f0ef26500bdef704ab0b9639b8401f3a4e76
 verdict: approve
 ---
 
@@ -21,11 +21,12 @@ Automated review (#648) for PR #4747 on `fix/4744-redact-api-speaker-slugs`. Heu
 - `api/routes/decision_people.py`
 - `api/routes/lenses.py`
 - `api/routes/search_postgres.py`
+- `pull_requests/pr-4747-review.md`
 - `tests/test_redact_speaker_slugs_4744.py`
 
 ## CI Status
 
-See the PR checks on `492925dafebf`.
+See the PR checks on `7000f0ef2650`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
