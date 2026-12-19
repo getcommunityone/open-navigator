@@ -20121,6 +20121,8 @@ export interface components {
             rate_per_hour?: number | null;
             /** Scope */
             scope: string;
+            /** Search Eta Hours */
+            search_eta_hours?: number | null;
             /**
              * Searched 24H
              * @default 0
@@ -20136,6 +20138,18 @@ export interface components {
              * @default 0
              */
             searched_today: number;
+            /**
+             * Site Checked
+             * @default 0
+             */
+            site_checked: number;
+            /**
+             * Site Checked 24H
+             * @default 0
+             */
+            site_checked_24h: number;
+            /** Site Eta Hours */
+            site_eta_hours?: number | null;
             /** Stage */
             stage: string;
             /**
@@ -20143,6 +20157,11 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Waiting For Search
+             * @default 0
+             */
+            waiting_for_search: number;
         };
         /** StanceChoiceIn */
         StanceChoiceIn: {

@@ -361,18 +361,39 @@ def fetch_missing_jurisdictions(
     ]
 
 
-def best_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A state's places across entity types, best first (#4586).
+_BEST_FIRST_ENTITY_RANK: dict[str, int] = {
+    "county": 0,
+    "counties": 0,
+    "city": 1,
+    "cities": 1,
+    "municipality": 1,
+    "municipalities": 1,
+    "school_district": 2,
+    "school_districts": 2,
+    "town": 3,
+    "towns": 3,
+    "township": 3,
+    "townships": 3,
+    "special_district": 4,
+    "special_districts": 4,
+}
 
-    Never-checked places before rechecks, then population descending; a place with no population (townships without
-    an estimate, special districts) keeps its queue order after those with one. Stable, so each type's own SQL order
-    holds among ties.
+
+def best_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A state's places across entity types, best first (#4586, #4686).
+
+    Never-checked places before rechecks; then counties, cities, school districts, towns/townships, and special
+    districts; then population descending (places with no population keep queue order after those with one). Stable,
+    so each type's own SQL order holds among ties.
     """
 
-    def key(row: dict[str, Any]) -> tuple[bool, bool, int]:
+    def key(row: dict[str, Any]) -> tuple[bool, int, bool, int]:
         population = row.get("population")
+        raw_entity = str(row.get("entity") or row.get("jurisdiction_type") or "").strip().lower()
+        rank = _BEST_FIRST_ENTITY_RANK.get(raw_entity, 5)
         return (
             row.get("channel_checked_at") not in (None, ""),
+            rank,
             population is None,
             -int(population or 0),
         )

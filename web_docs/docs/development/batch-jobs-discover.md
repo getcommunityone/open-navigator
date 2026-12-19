@@ -34,9 +34,9 @@ A county or municipality is searched only when all of these hold:
   continues with places whose sites are not checked yet (#3693, #4108).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
-Within each state, jurisdictions come **best first** (#4586): never-searched before rechecks, then the most people
-first (`public.jurisdictions.population`), across the state's counties, cities, towns and school districts together.
-States still run one after another, so the biggest city of the second state waits for every place in the first,
+Within each state, jurisdictions come **best first** (#4586, #4686): never-searched before rechecks; then
+**counties, cities, school districts, towns/townships, and special districts**; then the most people first
+(`public.jurisdictions.population`). States still run one after another, so the biggest city of the second state waits for every place in the first,
 small townships included. The dashboard runs Discover that way (`--states ...`, default `--order checked`).
 `--order launch-first` (below) is the closest to a nationwide order: it takes every state's counties and cities at or
 above `--launch-min-population` first, but not its school districts. A place
@@ -135,9 +135,12 @@ all 163 places queued as cities in Hawaii.
    ever produced a kept channel are tried, best first: `CityOf{city}`, `{city}{state}`, `{city}{state_name}`,
    `City{city}`, and for counties also `{county}County`, `{county}County{state}`. Guessing stops at the first channel
    that passes the checks below, and that skips the API search too.
-5. **The YouTube API**: the name search, then the domain search. When every key is out of searches, the website and
-   handle work is still stamped (`site_checked_at`) and the place isn't marked channel-checked, so the next run only
-   searches.
+5. **The YouTube API — one search per place (#4686).** A place with a usable website host gets the domain search only
+   (`_search_youtube_by_domain`); the name search (`_search_youtube_api`) runs only when there is no usable website.
+   When every key is out of searches, the website and handle work is still stamped (`site_checked_at`) and the place
+   isn't marked channel-checked, so the next run only searches. On the Batch jobs page, Discover shows both
+   `site_checked` (free checks done) and `waiting_for_search` (`site_checked_at` set, `channel_checked_at` NULL), each
+   with its own estimate rather than a single combined ETA.
 
 ### Speed
 
