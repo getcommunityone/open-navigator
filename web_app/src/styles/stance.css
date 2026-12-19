@@ -4351,13 +4351,16 @@ html.stance-snap .stance-intro {
   position: sticky;
   bottom: 0;
   z-index: 1;
+  flex-shrink: 0;
   margin: 0;
-  padding: 6px 0 2px;
+  padding: 8px 0 4px;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   color: #1c1917;
-  background: linear-gradient(transparent, var(--paper, #fff) 45%);
+  /* Solid background + top rule so scrolled text never bleeds behind the cue. */
+  background: var(--paper, #fff);
+  border-top: 1px solid var(--rule, #d6d3d1);
 }
 
 /* #2402: the state map's bubble size key, under the map (the Census bubble map's legend). */
