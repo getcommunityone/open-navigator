@@ -24,7 +24,7 @@ INCLUSION:
     listed only when its title names its own place, and a title naming "<place> County" only on a county: LocalView
     files a regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College
     meetings, #4658); a title naming "<place> Township" only on a town; and none for a place a source is known to
-    name in the wrong state (source_place_known_wrong: Hammond IL, until #4660);
+    name in the wrong state (source_place_known_wrong: Hammond IL, until #4669);
   * not an Open Publica meeting that the Open Publica leg already lists (meeting_openpublica, not in_our_archive),
     so a meeting is never listed twice. The API drops an Open Publica card whose video_id this model lists.
 
@@ -158,7 +158,7 @@ video as (
 ),
 
 -- Places a source is known to name in the wrong state, so its event_documents placement there is not listed until
--- #4660 corrects it in int_recorded_meeting: LocalView files Hammond, Indiana (pop. 77,390) meetings, such as the
+-- #4669 corrects it in int_recorded_meeting: LocalView files Hammond, Indiana (pop. 77,390) meetings, such as the
 -- Hammond Redevelopment Commission, under Hammond, Illinois (pop. 546): 286 meetings from 2025 on.
 source_place_known_wrong as (
     select 'hammond_1732499'::text as jurisdiction_id

@@ -65,7 +65,7 @@ unchanged.
   place, and a title naming "[place] County" or "[place] Township" only on a county or a town: LocalView files a
   regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College meetings) and
   Hammond, Indiana meetings under Hammond, Illinois, which is left out until
-  [#4660](https://github.com/getcommunityone/open-navigator/issues/4660) corrects it. The YouTube catalog path stays as
+  [#4669](https://github.com/getcommunityone/open-navigator/issues/4669) corrects it. The YouTube catalog path stays as
   a fallback, so no meeting the list showed before drops off. Until
   [#4658](https://github.com/getcommunityone/open-navigator/issues/4658) it read only the YouTube catalog, which left
   17,478 placed 2025-on meetings in 716 places (mostly LocalView videos) off their place's list. No transcript text and no evidence passage. Primary key `video_id`; `jurisdiction_id`
