@@ -229,11 +229,14 @@ We collect public information the way a careful person would, only faster:
 - **Terms and robots.txt.** Where a site's terms forbid automated collection, we cite or link instead. Job boards are
   an example (#1019), and CivicSearch's terms are respected as noted in its pipeline docs. A government's own
   public meetings are the exception: agendas, minutes, video and captions on Granicus, Legistar, CivicClerk,
-  CivicPlus Agenda Center, IQM2, Swagit, CivicWeb, eScribe, PrimeGov, BoardDocs, Municode Meetings, Cablecast,
-  NovusAGENDA, SuiteOne, Town Hall Streams, and that government's YouTube, Vimeo, BoxCast or Zoom archive are
+  CivicPlus Agenda Center, IQM2, Swagit, CivicWeb, eScribe, PrimeGov, BoardDocs, BoardBook, eBoard, PowerDMS,
+  Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall Streams, and that government's YouTube, Vimeo, BoxCast or Zoom archive are
   read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
   engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
   back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
+  ParentSquare is read more narrowly (owner, 2026-12-18, #4681): only the public, no-sign-in agenda and minutes files of
+  a school board's meetings, linked from the district's own page; never messages, posts, directories or anything that
+  names a student. A no from the district or ParentSquare stops the read.
 - **Facebook meetings, saved by a person (owner, 2026-12-13, #3465).** Many towns post their meetings only on
   Facebook. A person may save such a public government meeting one video at a time, for public-interest civic
   reporting, with the tool in [Facebook meeting downloader](./facebook-meeting-downloader.md). It runs logged off,

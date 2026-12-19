@@ -405,6 +405,16 @@ table). Any change to read public board agenda/minutes files automatically requi
 an `AGENTS.md` exception, plus confirmation that only public no-sign-in agendas/minutes are read and never messages,
 posts, directories, or anything naming a student).
 
+**Owner decision (2026-12-18, #4681): read the public files.** The owner chose to read, in place of link-only. `AGENTS.md`
+now has a ParentSquare exception: only the agenda and minutes files of a school board's public meetings on
+`files.smartsites.parentsquare.com` (2,346 linked files for 274 places on 2026-12-18), opened from a link on the
+district's own public page, with no sign-in, one request at a time and identified as `open-navigator`. Nothing else on
+ParentSquare is fetched: no messages, posts, feeds, groups or directories. That file host's robots.txt (checked
+2026-12-18) has `User-agent: *` / `Disallow: /` and admits only `Googlebot-Image`; as with Granicus, that does not stop
+this read, and a 403 or 429 still does. A student named in a file is never named, quoted or tagged in served data. A no
+from the district or ParentSquare stops the read. The link-only recommendation and the checks behind it stay below as
+the record of what was weighed.
+
 ### What was checked (2026-12-18)
 
 Fetched politely with the `open-navigator/1.0 (https://github.com/getcommunityone/open-navigator)` user agent, single
@@ -518,6 +528,13 @@ Section **4.1 Ownership** states:
 4. **FERPA/COPPA and minor-privacy risk (`AGENTS.md`, Minors and students).** ParentSquare is a K–12 messaging service
    holding student records, directories, and classroom communications. We never name, quote, or tag a child or student.
    Linking out avoids accidentally pulling adjacent posts or files containing student information.
+
+## BoardBook and eBoard (#4575)
+
+The #4379 re-read found school districts posting board agendas on BoardBook (`meetings.boardbook.org`, 119
+governments) and eBoard (`eboardsolutions.com`, 50). The owner added both to the `AGENTS.md` public meeting platforms
+on 2026-12-18 (#4681), so their public meeting pages, agendas and minutes are read like the other vendors here. The
+readers themselves are #4575.
 
 ## Governments that post meetings only on Facebook (#538)
 
