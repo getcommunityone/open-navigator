@@ -1,7 +1,7 @@
 ---
 sidebar_position: 47
 title: Discover step (Batch Job Status)
-description: Which governments a Discover run searches for a YouTube channel (biggest first, special districts last), the order it tries (website first, several sites at once), the 60-day recheck cooldown, batched loads, the 5-video load, its speed, and why a run resumes instead of restarting (#1591, #1593, #3563, #4557, #4586).
+description: Which governments a Discover run searches for a YouTube channel (biggest first, special districts last), the order it tries (website first, several sites at once), the 60-day recheck cooldown, batched loads, the 5-video load, its speed, how many websites it reads at once, and why a run resumes instead of restarting (#1591, #1593, #3563, #4557, #4586, #4684).
 ---
 
 # Discover step
@@ -113,10 +113,20 @@ all 163 places queued as cities in Hawaii.
 
 ## How a place is searched (#4586)
 
-1. **The government's own website, first.** Up to `--site-pool` places' websites (default 8) are read at once, ahead
+1. **The government's own website, first.** Up to `--site-pool` places' websites are read at once, ahead
    of the place being searched, never more than one request at a time to one host. The read is the same as before:
    the `open-navigator` user agent, the VPN guard, the one home-line retry, and a 403 or 429 means stop for that host.
    Browser renders (Playwright) run one at a time. `--site-pool 0` reads one place at a time.
+
+   **How many at once (#4684).** `--site-pool auto` (the default) sizes the pool from the machine's free resources
+   when the run starts and checks again every 50 places. A read is mostly a wait on the network, so the rule is:
+   32 at once on an idle machine, scaled down by the 1-minute load measured against 1.5 times the cores (16 at half
+   that load, 8 at or above it), and no more than 2 per free GB of memory, because a failed read can fall back to a
+   browser. The pool stays between 8 and 32: auto never reads fewer at once than the old fixed default, since a busy
+   machine is busy with other jobs and a read barely uses the processor. A change is logged (`Website reads at once: 8 -> 16 (...)`), and
+   every `Timing:` line ends with the size in use and why, for example
+   `pool 8: load 22.7 on 8 cores, 14.8 GB free`. A number (`--site-pool 12`) fixes the size. Reads already running
+   finish when the pool shrinks; the next ones wait for room. One request at a time per host holds at every size.
 2. **A `website_url` that can't be an address is skipped** without a request: one with spaces (street text such as
    "... lee st") or a host with no dot. The skip is counted (`malformed_website_url`) and logged.
 3. **A channel the website links or embeds ends the place.** No guessed handles and no API search, so the daily search
