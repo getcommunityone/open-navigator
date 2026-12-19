@@ -601,20 +601,21 @@ def dc_v4_conn(**extra) -> _Conn:
     return base
 
 
-def test_data_centers_meetings_are_the_maps_count_not_the_mention_count(get):
+def test_data_centers_meetings_use_the_larger_count(get):
     d = get(dc_v4_conn(), "data-centers").json()
     assert d["reading"] == "v4" and d["proposition"] == "all" and d["side"] == "public"  # #2592 default
-    # The headline count is the states' sum (the map title); the wider mention set is named, never mixed in.
-    assert d["meetings"] == 76
+    # Owner decision (#4750): return the larger count (data_center_meeting_mention) when both are available.
+    assert d["meetings"] == 1859
+    assert d["meetings_listed"] is False
     assert d["v1_basis"]["meetings"] == 1859
     assert d["v1_basis"]["covers"] == ["speakers", "votes", "caption_comments", "classifier_speakers"]
     assert [s["state_code"] for s in d["states"]] == ["VA", "GA"]
     assert d["lean_meetings"] == 148
 
 
-def test_data_centers_state_scope_reads_the_map_state_count(get):
+def test_data_centers_state_scope_uses_the_larger_count(get):
     d = get(dc_v4_conn(), "data-centers", {"state": "va"}).json()
-    assert d["meetings"] == 46 and d["scope"]["level"] == "state"
+    assert d["meetings"] == max(46, d["v1_basis"]["meetings"]) and d["scope"]["level"] == "state"
 
 
 def test_data_centers_honour_side_and_proposition(get):

@@ -1034,6 +1034,7 @@ async def topic_caption_facts(
         ]
 
     v1_basis: CaptionV1Basis | None = None
+    used_wider_dc_count = False
     if dc_v4 and v1_rows is not None:
         v1 = v1_rows[0]
         v1_meetings: int | None
@@ -1048,6 +1049,10 @@ async def topic_caption_facts(
         else:
             v1_meetings = int(v1["national"][0]["n"] or 0) if v1["national"] and v1["national"][0]["n"] is not None else None
         v1_basis = CaptionV1Basis(meetings=v1_meetings)
+        # Owner decision (2026-12-19, #4750): use the larger data-center meeting count when both are available.
+        if v1_meetings is not None and (meetings is None or v1_meetings > meetings):
+            meetings = v1_meetings
+            used_wider_dc_count = True
 
     return TopicCaptionFacts(
         topic=query_id,
@@ -1059,7 +1064,7 @@ async def topic_caption_facts(
             city=city_clean,
         ),
         meetings=meetings,
-        meetings_listed=meetings_listed(city_clean, meetings, choice is not None or not is_dc, state_rows),
+        meetings_listed=False if used_wider_dc_count else meetings_listed(city_clean, meetings, choice is not None or not is_dc, state_rows),
         phrases=phrases,
         states=states,
         top_state=top_state,
