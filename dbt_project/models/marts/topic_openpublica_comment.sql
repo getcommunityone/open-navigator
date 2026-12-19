@@ -69,11 +69,17 @@ from picked as p
 inner join {{ ref('meeting_openpublica') }} as mo
     on mo.meeting_id = p.meeting_id
 left join youtube_topic_videos as yt
-    on yt.video_id = mo.video_id
+    on (yt.video_id = mo.video_id or yt.video_id = 'openpublica:' || p.meeting_id)
    and yt.topic_id = p.topic_id
 where yt.video_id is null
   -- #3011: a school board meeting is held out (AGENTS.md, minors and students).
-  and 'openpublica:' || p.meeting_id not in (select video_id from {{ ref('int_school_board_recording') }})
-  and (mo.video_id is null or mo.video_id not in (select video_id from {{ ref('int_school_board_recording') }}))
+  and not exists (
+      select 1 from {{ ref('int_school_board_recording') }} as sb
+      where sb.video_id = 'openpublica:' || p.meeting_id
+         or (mo.video_id is not null and sb.video_id = mo.video_id)
+  )
   -- #3009: its recording is not a meeting of a public body (a recap, news conference, ceremony or news programme).
-  and (mo.video_id is null or mo.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }}))
+  and not exists (
+      select 1 from {{ ref('int_not_a_meeting_recording') }} as nm
+      where mo.video_id is not null and nm.video_id = mo.video_id
+  )
