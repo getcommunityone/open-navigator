@@ -219,3 +219,8 @@ web_app/public/design-lab/muse-wonder/shots/
 # MLflow local trace stores (#451)
 mlruns/
 mlflow.db
+
+# Local run logs and root-level screenshots, never committed (#4693)
+/rebuild_logs/
+/*.png
+/*.jpg
