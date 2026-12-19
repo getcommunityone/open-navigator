@@ -22,15 +22,17 @@ need a data source this warehouse does NOT have yet (district boundaries, vendor
 left as documented TODO detectors behind their flag so the model still BUILDS and
 emits a stable, contract-enforced schema (0 rows until the source + flag land).
 The one detector the data supports today — threshold_structuring over
-event_financial_item amounts — is implemented and gated by
-civic_flag_threshold_structuring (default OFF until per-jurisdiction approval
-limits are configured rather than a single global var).
+event_financial_item amounts — joins each government's own verified row in
+jurisdiction_approval_limit (#4442) and flags nothing for a government with none
+on record (no global default $50,000 limit). Gated by
+civic_flag_threshold_structuring.
 
-Reuses existing models only (event_financial_item, event_decision, the mdm_bridge_*
-Splink xref). Does NOT build a new entity matcher.
+Reuses existing models only (event_financial_item, event_decision, jurisdictions,
+jurisdiction_approval_limit, the mdm_bridge_* Splink xref). Does NOT build a new
+entity matcher.
 
 Detectors (status):
-  threshold_structuring  IMPLEMENTED (global-limit approximation; flag-gated)
+  threshold_structuring  IMPLEMENTED (per-jurisdiction sourced limits only; #4442)
   residency_mismatch     TODO — needs district-boundary geometry (no PostGIS source)
   vendor_official_tie    TODO — needs vendor/contract awards to join to mdm_bridge_* xref
   expense_outlier        TODO — needs member reimbursement data
@@ -54,31 +56,47 @@ template as (
 ),
 
 {% if var('civic_flag_threshold_structuring', false) %}
--- award/purchase amount sitting just below a configured approval limit; severity
--- rises the closer it sits to the limit (the classic structuring signature).
+-- Award/purchase amount sitting just below a government's own verified approval
+-- or formal-bid limit (#4442). Governments with no row in
+-- jurisdiction_approval_limit are never flagged (no global $50,000 default).
 threshold_structuring as (
-    select
+    select distinct on (f.event_financial_item_id)
         'threshold_structuring'                          as flag_type,
         f.event_financial_item_id                        as subject_ref,
         'financial_item'                                 as subject_kind,
         f.state_code,
         -- 0 at the band floor, ->1 right under the limit
         least(1.0, greatest(0.0,
-            1.0 - (({{ var('civic_approval_limit', 50000) }} - f.amount)
-                   / ({{ var('civic_approval_limit', 50000) }} * {{ var('civic_structuring_band', 0.1) }}))
-        ))                                               as severity,
+            1.0 - ((l.amount_usd - f.amount)
+                   / (l.amount_usd * {{ var('civic_structuring_band', 0.1) }}))
+        ))::double precision                             as severity,
         jsonb_build_object(
             'amount', f.amount,
-            'approval_limit', {{ var('civic_approval_limit', 50000) }},
-            'pct_below_limit', round((({{ var('civic_approval_limit', 50000) }} - f.amount)
-                                       / {{ var('civic_approval_limit', 50000) }} * 100)::numeric, 2),
-            'note', 'Unverified anomaly: amount within configured band below the approval limit.'
+            'approval_limit', l.amount_usd,
+            'limit_kind', l.limit_kind,
+            'source_url', l.source_url,
+            'as_of', l.as_of::text,
+            'pct_below_limit', round(((l.amount_usd - f.amount)
+                                       / l.amount_usd * 100)::numeric, 2),
+            'note', 'Unverified review prompt: amount within configured band below this government''s sourced limit.'
         )                                                as evidence,
         '/meetings/' || f.analysis_id                    as source_record_url
     from {{ ref('event_financial_item') }} f
+    join {{ ref('jurisdictions') }} j
+      on j.state_code = f.state_code
+     and lower(btrim(j.name)) = lower(btrim(f.jurisdiction_name))
+     and j.jurisdiction_type = f.jurisdiction_type
+    join {{ ref('jurisdiction_approval_limit') }} l
+      on l.jurisdiction_id = j.jurisdiction_id
+     and l.amount_usd > 0
+     and nullif(btrim(l.source_url), '') is not null
     where f.amount is not null
-      and f.amount <  {{ var('civic_approval_limit', 50000) }}
-      and f.amount >= {{ var('civic_approval_limit', 50000) }} * (1 - {{ var('civic_structuring_band', 0.1) }})
+      and f.amount <  l.amount_usd
+      and f.amount >= l.amount_usd * (1 - {{ var('civic_structuring_band', 0.1) }})
+    order by
+        f.event_financial_item_id,
+        (l.amount_usd - f.amount) asc,
+        l.limit_kind asc
 ),
 {% endif %}
 

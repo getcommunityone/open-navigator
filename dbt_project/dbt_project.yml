@@ -474,6 +474,14 @@ seeds:
         organization_key: text
         spelling: text
         evidence_url: text
+    jurisdiction_approval_limit:
+      # #4442: each government's verified approval/bid limit with source_url and as_of; never a default $50,000.
+      +column_types:
+        jurisdiction_id: text
+        limit_kind: text
+        amount_usd: numeric
+        source_url: text
+        as_of: date
     llm_payment_source:
       # #4088: how each provider was paid, by date, confirmed by the owner.
       +column_types:
@@ -766,6 +774,6 @@ vars:
   civic_fee_tax_bonus: 0.15
   civic_enable_buried_no_discussion: false # treat any high-money item as buried when no discussion signal
   # --- item_flags detectors (default off; most await a data source) ---
-  civic_flag_threshold_structuring: true   # ON: global-limit approximation ($50k) until per-jurisdiction limits land
+  civic_flag_threshold_structuring: true   # ON: joins jurisdiction_approval_limit only; flags nothing without a sourced limit (#4442)
   civic_approval_limit: 50000
   civic_structuring_band: 0.1

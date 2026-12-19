@@ -34,9 +34,14 @@ def _gap_row() -> dict:
     }
 
 
-def test_threshold_flags_are_not_served_until_real_limits_exist() -> None:
-    # item_flags compares every contract with one default $50,000 limit, not the town's own (#4442).
-    assert lenses.SERVE_THRESHOLD_FLAGS is False
+def test_threshold_flags_require_sourced_limit_and_never_use_default_50k() -> None:
+    # #4442: threshold flags are served only when evidence holds a real approval_limit and source_url.
+    src = Path(lenses.__file__).read_text(encoding="utf-8")
+    assert lenses.SERVE_THRESHOLD_FLAGS is True
+    assert "f.evidence ? 'source_url'" in src
+    assert "f.evidence ? 'approval_limit'" in src
+    code = "\n".join(line for line in src.splitlines() if not line.lstrip().startswith("#"))
+    assert "Near a $50,000 amount" not in code
 
 
 def test_a_gap_card_says_the_records_differ_and_nothing_more() -> None:
