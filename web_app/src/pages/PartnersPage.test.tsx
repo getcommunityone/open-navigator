@@ -6,6 +6,7 @@ import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 const auth = { value: { isAuthenticated: false, isLoading: false, login: vi.fn() } }
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth.value }))
+vi.mock('../hooks/useOfferedProviders', () => ({ useOfferedProviders: <T,>(list: readonly T[]) => [...list] }))
 
 import PartnersPage, {
   DATA_ACCESS_LINE,
@@ -66,6 +67,7 @@ describe('PartnersPage (#4768)', () => {
     auth.value = { isAuthenticated: false, isLoading: false, login: vi.fn() }
     const guestHtml = render()
     expect(guestHtml).toContain('Sign in to create a partner API key.')
+    expect(guestHtml).toContain('Continue with Google')
     expect(guestHtml).not.toContain('Create API key')
 
     auth.value = { isAuthenticated: true, isLoading: false, login: vi.fn() }
