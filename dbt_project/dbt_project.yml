@@ -282,7 +282,6 @@ models:
       data_center_comment_place: {+tags: [protected_after_drop]}
       data_center_community_event: {+tags: [protected_after_drop]}
       data_center_community_event_recording: {+tags: [protected_after_drop]}
-      data_center_community_event_passage: {+tags: [protected_after_drop]}
       data_center_community_event_source: {+tags: [protected_after_drop]}
       data_center_decision: {+tags: [protected_after_drop]}
       data_center_hearing: {+tags: [protected_after_drop]}
