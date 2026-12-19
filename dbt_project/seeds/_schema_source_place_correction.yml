@@ -1,0 +1,50 @@
+version: 2
+
+# #4669: hand-checked corrections when a transcript source files a place under
+# the wrong state (LocalView and YouTube captions file Hammond, IN meetings
+# under Hammond, IL). Each jurisdiction_id was checked against
+# public.jurisdictions on 2026-12-18.
+
+seeds:
+  - name: source_place_correction
+    description: >
+      Hand-checked corrections keyed by (document_source, state_code,
+      jurisdiction_name) that redirect misfiled transcripts to their actual
+      jurisdiction_id (for example, LocalView and YouTube captions filing
+      Hammond, IN meetings under Hammond, IL, #4669). Read first by
+      int_recorded_meeting so the corrected place and its state_code win over
+      catalog and name matches.
+    config:
+      column_types:
+        document_source: text
+        state_code: text
+        jurisdiction_name: text
+        jurisdiction_id: text
+    columns:
+      - name: document_source
+        description: "Transcript source (event_documents.document_source). Part of primary key."
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "Two-letter state code reported by the source. Part of primary key."
+        data_tests:
+          - not_null
+      - name: jurisdiction_name
+        description: "Place name reported by the source. Part of primary key."
+        data_tests:
+          - not_null
+      - name: jurisdiction_id
+        description: "Corrected foreign key to jurisdictions.jurisdiction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - document_source
+              - state_code
+              - jurisdiction_name
