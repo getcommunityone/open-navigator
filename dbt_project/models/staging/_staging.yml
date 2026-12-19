@@ -5699,6 +5699,40 @@ models:
       - name: extracted_at
         description: "When the extraction was written."
 
+  - name: stg_decision_media_anchor
+    description: >
+      The discussion window the analysis gave each decision (decisions[].media_anchor), one row per
+      (analysis_id, decision_id), from the analysis chosen for the meeting. analysis_id is
+      event_meeting.event_meeting_id, the same id as event_decision.analysis_id. A decision keeps its row when the
+      analysis gave no usable window, and then both bounds are null; a window is set only when both bounds are
+      non-negative numbers with end at or after start and at most 172,800 seconds (48 hours). A decision_id repeated in one analysis takes the earliest start
+      and the latest end. Read by decision_company_mention (#559).
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: stg_decision_media_anchor_window_both_or_neither
+          expression: "(window_start_seconds is null) = (window_end_seconds is null)"
+      - dbt_utils.expression_is_true:
+          name: stg_decision_media_anchor_window_in_order
+          expression: "window_end_seconds is null or window_end_seconds >= window_start_seconds"
+    columns:
+      - name: decision_media_anchor_id
+        description: "Key: md5 of analysis_id, a '|' and decision_id."
+        data_tests: [unique, not_null]
+      - name: analysis_id
+        description: "The meeting's id, event_meeting.event_meeting_id."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('event_meeting')
+              field: event_meeting_id
+      - name: decision_id
+        description: "Id the model gave the decision within the meeting (D001, D002, ...)."
+        data_tests: [not_null]
+      - name: window_start_seconds
+        description: "Seconds into the recording when discussion of the decision opened; null when the analysis gave no usable window."
+      - name: window_end_seconds
+        description: "Seconds into the recording when discussion closed, after the vote; null when the analysis gave no usable window."
+
   - name: stg_schools__org
     description: >
       Individual public schools from the NCES Common Core of Data school directory (bronze_schools_nces) mapped onto

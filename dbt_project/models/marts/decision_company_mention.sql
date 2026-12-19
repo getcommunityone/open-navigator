@@ -184,7 +184,7 @@ text_rows as (
 -- event_decision.analysis_id is the stable meeting id (#2691). The bronze analysis
 -- that holds the discussion window is the preferred one for that meeting's video (#2695).
 decision_meetings as (
-    select d.event_decision_id, d.state_code, k.analysis_source_id, d.decision_id, m.video_id
+    select d.event_decision_id, d.state_code, d.analysis_id, k.analysis_source_id, d.decision_id, m.video_id
     from decisions as d
     inner join {{ ref('event_meeting') }} as m on m.event_meeting_id = d.analysis_id
     inner join {{ ref('int_event_meeting_key') }} as k
@@ -194,30 +194,13 @@ decision_meetings as (
     where nullif(btrim(m.video_id), '') is not null
 ),
 
--- The discussion window the analysis gave each decision (media_anchor), only when both
--- bounds are clean numbers and in order. No window -> the whole meeting is used.
-anchor_raw as (
-    select
-        a.id                                                                          as analysis_id,
-        x.decision ->> 'decision_id'                                                  as decision_id,
-        {{ safe_nonnegative_double("x.decision -> 'media_anchor' ->> 'timestamp_start_seconds'") }} as window_start,
-        {{ safe_nonnegative_double("x.decision -> 'media_anchor' ->> 'timestamp_end_seconds'") }}   as window_end
-    from {{ source('bronze', 'bronze_events_analysis_ai') }} as a
-    cross join lateral jsonb_array_elements(
-        case when jsonb_typeof(a.structured_analysis -> 'decisions') = 'array'
-             then a.structured_analysis -> 'decisions' else '[]'::jsonb end
-    ) as x(decision)
-    where a.id in (select analysis_source_id from decision_meetings)
-),
-
--- A decision_id can repeat inside one analysis. Each bound is then taken across all of
--- its entries (earliest start, latest end), so no entry's window loses a passage and no
--- window is built from the start of one entry and the end of another.
+-- The discussion window the analysis gave each decision (media_anchor), from
+-- stg_decision_media_anchor (#559): both bounds set and in order, or no window.
+-- No window -> the whole meeting is used.
 windows as (
-    select analysis_id, decision_id, min(window_start) as window_start, max(window_end) as window_end
-    from anchor_raw
-    where window_start is not null and window_end is not null and window_end >= window_start
-    group by 1, 2
+    select analysis_id, decision_id, window_start_seconds as window_start, window_end_seconds as window_end
+    from {{ ref('stg_decision_media_anchor') }}
+    where window_start_seconds is not null and window_end_seconds is not null
 ),
 
 -- The passages of that recording that say "data center", with the passage's own words.
@@ -246,7 +229,7 @@ decision_passages as (
         p.body
     from decision_meetings as dm
     inner join passages as p on p.video_id = dm.video_id
-    left join windows as w on w.analysis_id = dm.analysis_source_id and w.decision_id = dm.decision_id
+    left join windows as w on w.analysis_id = dm.analysis_id and w.decision_id = dm.decision_id
     where w.window_start is null
        or (p.start_seconds is not null
            and p.passage_index * 180 <= w.window_end

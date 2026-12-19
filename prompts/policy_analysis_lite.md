@@ -53,6 +53,7 @@ If no member of the public spoke, emit `"public_participation": []`.
 - Never invent. Use only what the transcript states. Leave fields `null` rather than guessing.
 - `place_raw`: the single most relevant verbatim location cue for the item (street/site/neighborhood), or `null`. Do not geocode or normalize.
 - `vote_tally`: fill `yes`/`no` only when an explicit count or "unanimous" is stated; otherwise `null`.
+- `media_anchor` (on every `decisions[]` row): the span of the discussion, from real timestamps in the transcript only. Both bounds `null` when the transcript is untimed. Never estimate or invent a time.
 - Output the JSON object matching the schema below and NOTHING ELSE.
 
 ## JSON Schema
@@ -77,7 +78,11 @@ If no member of the public spoke, emit `"public_participation": []`.
       "place_raw": "string or null — verbatim location cue",
       "place_refs": [],
       "legislation_refs": [],
-      "financial_item_refs": []
+      "financial_item_refs": [],
+      "media_anchor": {
+        "timestamp_start_seconds": "number or null — seconds into the recording when discussion of this item opened",
+        "timestamp_end_seconds": "number or null — seconds when it closed, after the vote"
+      }
     }
   ],
   "public_participation": [
