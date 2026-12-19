@@ -390,8 +390,13 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </span>
         }
       >
-      <div className="stance-map-stage">
+      <div className="stance-map-stage" style={{ position: 'relative' }}>
       {keyNav.sr}
+      {drawn < grid.dots.length && (
+        <div className="pointer-events-none absolute inset-0 z-10" data-testid="dot-map-grid-skeleton">
+          <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
+        </div>
+      )}
       <svg
         ref={svgRef}
         viewBox={vb}
