@@ -1,0 +1,29 @@
+version: 2
+
+seeds:
+  - name: organization_spelling
+    description: >
+      Hand-curated alternate spellings and caption mishearings for organizations
+      (#4366). Every row requires an evidence_url pointing to the meeting record
+      that shows the spelling; never guessed at search time. One row per
+      (organization_key, spelling). After editing: dbt seed --select
+      organization_spelling.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - organization_key
+              - spelling
+    columns:
+      - name: organization_key
+        description: "Canonical lowercase organization key (e.g. dentaquest)."
+        data_tests:
+          - not_null
+      - name: spelling
+        description: "Verified alternate spelling or caption mishearing as heard in transcripts."
+        data_tests:
+          - not_null
+      - name: evidence_url
+        description: "Public URL of a meeting transcript or video demonstrating this spelling."
+        data_tests:
+          - not_null

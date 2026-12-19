@@ -154,9 +154,23 @@ search match those words together, whole and in order. Without quotes nothing ch
   words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
   rows are cleaned, so a few are missed.
 
-Still to do here: known spellings (the `organization_spelling` seed, each added by hand with its evidence, such as a
-caption's "denta quest"), and a mentions page that says "no mentions in N meetings searched" for a name with none. A
-private resident's name gets no mentions page, and results keep the "First L." rule.
+Still to do here: a mentions page that says "no mentions in N meetings searched" for a name with none. A private
+resident's name gets no mentions page, and results keep the "First L." rule.
+
+### Known spellings (`organization_spelling`, #4366 slice 2, 2026-12-19)
+
+Captions mishear organization names. Verified alternate spellings live in
+`dbt_project/seeds/organization_spelling.csv` (one row per `(organization_key, spelling)`, each with an `evidence_url`
+pointing to a meeting record that shows the spelling — never guessed at search time):
+
+- When a reader searches a single quoted name (`"dentaquest"`, `"dental quest"`, `"denta quest"`, `"dentiquest"`),
+  `expand_phrase_spellings` in `api/routes/search_postgres.py` expands the `websearch_to_tsquery` parameter to match all
+  verified spellings in that row group, in both rows and tab counts across meetings, transcripts, and meeting documents.
+- Title `ILIKE` legs and unquoted searches are unchanged; rows missing `evidence_url` are ignored.
+- Initial warehouse-verified entries (DentaQuest):
+  - `denta quest` — `https://www.openpublica.com/meetings/6867b890711a856cffbe7c39` (Sacramento County Board of Supervisors, 2025-05-14)
+  - `dentiquest` — `https://www.openpublica.com/meetings/6867b890711a856cffbe7c39` (same meeting)
+  - `dental quest` — `https://www.youtube.com/watch?v=ifb93PBrLBM` (Health Hospitals & Social Services Committee, 2019-07-16)
 
 ## Related
 
