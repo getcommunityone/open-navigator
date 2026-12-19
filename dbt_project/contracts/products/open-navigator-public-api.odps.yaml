@@ -870,6 +870,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_reading_mention
   type: table
   description: 'What each turn of a Pass 2 read meeting mentions (#3264): places, roads and addresses, named features, organizations and businesses, projects, roster officials and people, found by code (llm.mentions.extract, no model call).'
+- name: meeting_decision_item
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_decision_item
+  type: table
+  description: Every decided agenda item from Pass 2 meeting reads (#3354), enriched by code only (no paid model) with dollar amounts spoken in the item title or turns, place/road/project mentions, organization mentions (never private residents), and exact-match geocoded coordinates when available in event_place_geocoded.
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading
