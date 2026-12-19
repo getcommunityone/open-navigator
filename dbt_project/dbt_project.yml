@@ -468,6 +468,12 @@ seeds:
         hidden_at: timestamptz
         hidden_by: text
         reason: text
+    organization_spelling:
+      # #4366: hand-curated alternate spellings/caption mishearings with evidence_url; never guessed at search time.
+      +column_types:
+        organization_key: text
+        spelling: text
+        evidence_url: text
     llm_payment_source:
       # #4088: how each provider was paid, by date, confirmed by the owner.
       +column_types:

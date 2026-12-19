@@ -1085,7 +1085,7 @@ async def count_events(
             if has_query:
                 params.append(search_postgres.like_pattern(q))
                 q_like_idx = len(params)
-                params.append(q)
+                params.append(search_postgres.expand_phrase_spellings(q))
                 q_fts_idx = len(params)
                 params.append(search_postgres.word_pattern(q))
                 q_word_idx = len(params)
@@ -1552,7 +1552,7 @@ async def count_documents(
                 where_clauses.append(
                     f"to_tsvector('english', content) @@ {search_postgres.text_tsquery(q, idx)}"
                 )
-                params.append(q)
+                params.append(search_postgres.expand_phrase_spellings(q))
                 idx += 1
 
             where_clauses.extend(search_postgres.date_range_where(search_postgres.text_day("event_date", has_query), dates, params))
@@ -1642,7 +1642,7 @@ async def count_meeting_documents(
                     "|| ' ' || coalesce(body_name, '')) "
                     f"@@ {search_postgres.text_tsquery(q, idx)}"
                 )
-                params.append(q)
+                params.append(search_postgres.expand_phrase_spellings(q))
                 idx += 1
 
             where_clauses.extend(search_postgres.date_range_where(search_postgres.text_day("doc_date", has_query), dates, params))

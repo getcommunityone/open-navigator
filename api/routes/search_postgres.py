@@ -7,8 +7,11 @@ from urllib.parse import quote
 from loguru import logger
 import asyncio
 import asyncpg
+import csv
+from functools import lru_cache
 import json
 import os
+from pathlib import Path
 import re
 from datetime import date, datetime
 from dataclasses import dataclass
@@ -1856,6 +1859,57 @@ async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[st
     return {r["video_id"]: {"body_type": r["body_type"], "body_type_label": r["body_type_label"]} for r in rows}
 
 
+_ORG_SPELLING_SEED = Path(__file__).resolve().parents[2] / "dbt_project" / "seeds" / "organization_spelling.csv"
+_SINGLE_QUOTED_PHRASE_RE = re.compile(r'^"([^"]+)"$')
+
+
+def _normalize_phrase(text: str) -> str:
+    return " ".join(text.replace('"', "").lower().split())
+
+
+@lru_cache(maxsize=1)
+def _organization_spelling_groups() -> dict[str, tuple[str, ...]]:
+    """Load hand-curated organization spellings from dbt_project/seeds/organization_spelling.csv (#4366).
+
+    Every canonical key and each of its verified alternate spellings maps to the
+    same ordered tuple of phrases, so searching any known spelling finds them all.
+    Never guesses spellings at search time.
+    """
+    if not _ORG_SPELLING_SEED.exists():
+        return {}
+    by_key: dict[str, list[str]] = {}
+    with _ORG_SPELLING_SEED.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            key = _normalize_phrase(row.get("organization_key") or "")
+            spelling = _normalize_phrase(row.get("spelling") or "")
+            evidence = (row.get("evidence_url") or "").strip()
+            if not (key and spelling and evidence):
+                continue
+            terms = by_key.setdefault(key, [key])
+            if spelling not in terms:
+                terms.append(spelling)
+    lookup: dict[str, tuple[str, ...]] = {}
+    for key, terms in by_key.items():
+        group = tuple(terms)
+        for term in group:
+            lookup[term] = group
+    return lookup
+
+
+def expand_phrase_spellings(q: str) -> str:
+    """Expand a single quoted organization name to its curated seed spellings for ``websearch_to_tsquery`` (#4366).
+
+    Unquoted queries, multi-part queries, and names absent from ``organization_spelling.csv`` are returned unchanged.
+    """
+    m = _SINGLE_QUOTED_PHRASE_RE.match(q.strip())
+    if not m:
+        return q
+    group = _organization_spelling_groups().get(_normalize_phrase(m.group(1)))
+    if not group or len(group) < 2:
+        return q
+    return " or ".join(f'"{term}"' for term in group)
+
+
 def is_phrase_query(q: str | None) -> bool:
     """A search with words in double quotes (#4366): those words must appear together, in order."""
     return bool(q) and '"' in q
@@ -2055,8 +2109,8 @@ async def search_events_pg(
         if has_query:
             params.append(like_pattern(q))
             q_like_idx = len(params)   # %q% for transcript title ILIKE (ed leg)
-            params.append(q)
-            q_fts_idx = len(params)    # raw q for plainto_tsquery (both legs)
+            params.append(expand_phrase_spellings(q))
+            q_fts_idx = len(params)    # raw q (or curated phrase spellings, #4366) for tsquery (both legs)
             params.append(word_pattern(q))
             q_word_idx = len(params)   # the whole query as whole words, for analyzed leg and relevance (#4634, #4638)
 
@@ -2697,7 +2751,7 @@ async def search_documents_pg(
             where_clauses.append(
                 f"to_tsvector('english', content) @@ {text_tsquery(query, param_idx)}"
             )
-            params.append(query)
+            params.append(expand_phrase_spellings(query))
             q_idx = param_idx
             param_idx += 1
 
@@ -2976,7 +3030,7 @@ async def search_meeting_documents_pg(
             where_clauses.append(
                 f"{_MEETING_DOC_TSV} @@ {text_tsquery(query, param_idx)}"
             )
-            params.append(query)
+            params.append(expand_phrase_spellings(query))
             q_idx = param_idx
             param_idx += 1
 
