@@ -228,10 +228,42 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+_FILLERS = frozenset({"um", "uh", "uhm", "umm", "er", "erm", "hmm"})
+_ELLIPSIS = re.compile(r"\.{2,}|\u2026")
+
+
+def _squeeze(text: str) -> str:
+    """normalize() without spoken fillers (um, uh) and with a stuttered word ("the the") said once, for a quote the
+    model tidied up (#3110)."""
+    out: list[str] = []
+    for word in normalize(text).split():
+        if word in _FILLERS or (out and out[-1] == word):
+            continue
+        out.append(word)
+    return " ".join(out)
+
+
 def quote_in_turn(quote: str, turn_text: str) -> bool:
-    """True when the quote's words appear, whole and in order, in the turn ('acceptable' is not in 'unacceptable')."""
+    """True when the quote's words appear, whole and in order, in the turn ('acceptable' is not in 'unacceptable').
+
+    Haiku often tidies a quote (#3110): it drops an "um", says a stuttered word once, or joins two stretches of one
+    turn with "...". Each of those still counts when every word is the speaker's own and in order, so the quote is
+    tried exactly first, then without fillers and repeats, then piece by piece around an ellipsis."""
     q = normalize(quote)
-    return bool(q) and f" {q} " in f" {normalize(turn_text)} "
+    if not q:
+        return False
+    if f" {q} " in f" {normalize(turn_text)} ":
+        return True
+    squeezed_turn = f" {_squeeze(turn_text)} "
+    pieces = [_squeeze(piece) for piece in _ELLIPSIS.split(quote or "")]
+    pieces = [piece for piece in pieces if piece]
+    position = 0
+    for piece in pieces:
+        at = squeezed_turn.find(f" {piece} ", position)
+        if at < 0:
+            return False
+        position = at + len(piece) + 1
+    return bool(pieces)
 
 
 def _as_list(value: Any) -> list:
@@ -257,7 +289,7 @@ def same_speaker(label: Any, speaker: str) -> bool:
     the quote must be in that turn (or the same speaker's neighbour), and the stored label is replaced by that turn's
     own."""
     label = re.sub(r"\s*\(.*\)\s*$", "", str(label or "")).strip()
-    return bool(label) and label.rsplit(":", 1)[-1] == speaker.rsplit(":", 1)[-1]
+    return bool(label) and label.rsplit(":", 1)[-1].upper() == speaker.rsplit(":", 1)[-1].upper()
 
 
 def find_quote_turn(
