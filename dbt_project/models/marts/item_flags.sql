@@ -86,6 +86,7 @@ threshold_structuring as (
       on j.state_code = f.state_code
      and lower(btrim(j.name)) = lower(btrim(f.jurisdiction_name))
      and j.jurisdiction_type = f.jurisdiction_type
+     and j.is_government
     join {{ ref('jurisdiction_approval_limit') }} l
       on l.jurisdiction_id = j.jurisdiction_id
      and l.amount_usd > 0
