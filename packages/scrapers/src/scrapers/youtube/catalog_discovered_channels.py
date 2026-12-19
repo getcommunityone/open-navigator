@@ -489,9 +489,22 @@ def fetch_video_channels_api(
 
 
 def _load_env_files() -> None:
-    for env_path in (Path(".env"), Path("/home/developer/projects/open-navigator/.env"), Path("dbt_project/.env")):
-        if not env_path.is_file():
+    candidates = [Path(".env"), Path("dbt_project/.env"), Path(__file__).resolve().parents[5] / ".env"]
+    try:
+        from core_lib.paths import repo_root
+
+        candidates.append(repo_root(__file__) / ".env")
+    except Exception:  # noqa: BLE001 - outside the monorepo layout, stick with relative paths
+        pass
+    override = (os.environ.get("OPEN_NAVIGATOR_ENV_FILE") or "").strip()
+    if override:
+        candidates.insert(0, Path(override).expanduser())
+    seen: set[Path] = set()
+    for env_path in candidates:
+        resolved = env_path.resolve() if env_path.exists() else env_path
+        if resolved in seen or not env_path.is_file():
             continue
+        seen.add(resolved)
         for line in env_path.read_text(encoding="utf-8").splitlines():
             s = line.strip()
             if s and not s.startswith("#") and "=" in s:
