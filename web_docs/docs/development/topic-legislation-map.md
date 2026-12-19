@@ -36,9 +36,19 @@ Grain: one row per (topic_id, bill_id). PK (topic_id, bill_id); FK topic_id → 
 chapter citations) and `int_bills__session_span` (whether a session is over). Every topic in the `curated_topics` seed is
 covered with no code change.
 
-1. **Match (incremental, `int_topic_bill_match`, #2698).** A state bill (federal bills and Hawaii's "GM" governor's
+1. **Match (incremental, `int_topic_bill_match`, #2698, #4724).** A state bill (federal bills and Hawaii's "GM" governor's
    nominations are left out) whose lowercased OpenStates subject tags, title and abstract contain one of the topic's
-   keywords as a whole word, minus the topic's `drop_keywords`. Incremental runs scan only bills added or updated
+   keywords as a whole word, minus the topic's `drop_keywords`. Keyword matching uses an exact-superset anchor-token
+   hash join (`#4724`): each keyword maps to its longest alphanumeric token (plus `s`/`es` when that token is last),
+   `new_bill_text` / `changed_bill_text` are `MATERIALIZED` once per bill so subject/abstract subplans never re-run,
+   `strpos()` rejects non-matches in C before single-keyword boundary confirmation, a fallback CTE covers any
+   zero-alphanumeric keyword, and `topic_regex` runs only on matched `(bill_uid, topic_id)` pairs to keep exact
+   `matched_term` parity. `set local enable_mergejoin = off` keeps Postgres on an in-memory hash join instead of sorting
+   token rows to disk (which hit `temp_file_limit = 5 GB`). This replaced the 16 KB `all_regex` scan (which benchmarked
+   at ~43 min on `title` alone and ran >41 min without finishing on 1.557M bills) — live full `dev` build of
+   `int_topic_bill_match` completed in **`635.41s` (10m 35s)** for **`173,215` rows** across all `1,556,774` bills
+   with `subject + title + abstract`.
+   Incremental runs scan only bills added or updated
    since the last run (`bills.dbt_loaded_at`), plus all bills for any topic whose keyword or scope fingerprint
    (`int_topic_bill_match_hash`) changed; `topic_bill_match_sync()` cleans up removed/re-scanned bills and updates
    `int_topic_bill_match_scan`. Pass `--vars '{full_run: true}'` to rescan every bill without a table swap.
