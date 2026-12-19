@@ -10,16 +10,7 @@ const LIVE_DOTS = ['components/DeploymentPanel.tsx', 'pages/BatchJobStatusPage.t
 /** The kit's own circular spinner: the one place Tailwind's spin belongs. */
 const KIT_SPINNER = 'components/loading/Spinner.tsx'
 
-const STILL_TO_MOVE = [
-  'components/batch/DataSourcesPanel.tsx',
-  'pages/ApplicationLinksAdminPage.tsx',
-  'pages/BatchDiscoverMissesPage.tsx',
-  'pages/FacebookMeetingsAdminPage.tsx',
-  'pages/LighthouseReportPage.tsx',
-  'pages/MeetingKindsAdminPage.tsx',
-  'pages/ReadReviewPage.tsx',
-  'utils/dataStory.ts',
-]
+const STILL_TO_MOVE: string[] = []
 
 const SRC = new URL('../../', import.meta.url)
 const ONE_OFF = /\bLoading(?:…|\\u2026|\.\.\.)|\banimate-(?:spin|pulse)\b/
