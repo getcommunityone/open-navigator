@@ -681,6 +681,15 @@ content failures:** 12 of the 55 parsed Haiku replies (22%) failed a check and c
 Most are `quoted sides failed the quote check (100%)`; a looser quote match, or asking Haiku again with the failed quotes
 listed, is cheaper than Sonnet and is not part of #3097.
 
+**Looser quote match (#3110).** `quote_in_turn` still tries the exact words first. A quote that fails is tried again
+without spoken fillers (um, uh) and with a stuttered word said once, then piece by piece around an ellipsis, where
+every piece must be in the same turn and in order. `same_speaker` ignores letter case (`s5` for `S5`). No invented word
+passes. Measured with `recheck`-style replays of the saved Haiku first replies (551 replies, today's checks and
+sub-question list): 43 failed any check before, 41 after; of those, about 10 failed the quote or speaker check. The
+rest are vote and summary checks (`summary says I4 'passed', votes give 'no_vote'`), which this change leaves alone.
+The 22% in #3097 came from the first 60 replies under the older checks and sub-question list, so that exact set cannot
+be replayed; on the 551 the share reaching Sonnet is 7.5%.
+
 ### Cost per meeting and runs
 
 **Measured base (12-10):** Pass 1 on the 124-minute Athens meeting used 210,587 input and 33,970 output tokens, for
