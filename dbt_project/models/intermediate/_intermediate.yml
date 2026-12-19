@@ -2794,3 +2794,40 @@ models:
         description: "Total comment mentions across the winning 30-second bucket."
       - name: total_timestamp_mentions
         description: "Total comment timestamp mentions across the whole video."
+
+  - name: int_meeting_turn_roster_match
+    description: >
+      Rules-only matcher linking official speaker turns from passed meeting readings (stg_meeting_pass2_turn) to
+      body_membership roster rows for the meeting's own government (#4677). Excludes flagged, student and public turns;
+      ambiguous surnames stay unmatched. One row per (video_id, turn_no) matched.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - video_id
+              - turn_no
+    columns:
+      - name: video_id
+        description: "YouTube or Open Publica video id of the read meeting."
+        data_tests: [not_null]
+      - name: turn_no
+        description: "Turn order number within the meeting's latest passed speaker-turn reading."
+        data_tests: [not_null]
+      - name: body_membership_id
+        description: "FK to body_membership for the matched roster member (canonical seat when a member holds two roles)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('body_membership')
+                field: body_membership_id
+      - name: match_rule
+        description: "Which deterministic rule matched the turn."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['self_intro', 'roll_call', 'chair_call', 'roster_speaker_name']
+      - name: evidence_text
+        description: "Short excerpt (max 200 chars) of the official cue or turn that triggered the match."
+        data_tests: [not_null]

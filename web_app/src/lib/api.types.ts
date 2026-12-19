@@ -8281,6 +8281,16 @@ export interface components {
             end_date?: string | null;
             /** Is Current */
             is_current: boolean;
+            /**
+             * Meetings Read
+             * @description Distinct meetings of this body with a passed speaker-turn reading (#4677); null when unavailable.
+             */
+            meetings_read?: number | null;
+            /**
+             * Meetings Spoke
+             * @description Read meetings of this body in which a rules-matched official turn belonged to this member (#4677).
+             */
+            meetings_spoke?: number | null;
             /** Member Name */
             member_name: string;
             /** Person Id */

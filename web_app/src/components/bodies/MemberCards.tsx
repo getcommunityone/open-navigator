@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { initials, memberCards, type JurisdictionBodies, type MemberCard } from '../../lib/governingBodies'
+import { initials, memberCards, speakingLine, type JurisdictionBodies, type MemberCard } from '../../lib/governingBodies'
+import HowCalculated from '../stance/HowCalculated'
 
 /** A photo from the official's own government site; initials when there is none or it won't load. */
 function Face({ card }: { card: MemberCard }) {
@@ -53,6 +54,16 @@ export default function MemberCards({ data }: { data: JurisdictionBodies }) {
                 )}
               </p>
               <p className="text-sm text-gray-600">{c.line}</p>
+              {(() => {
+                const spoke = speakingLine(c)
+                if (!spoke) return null
+                return (
+                  <p className="mt-1 flex items-center gap-1 text-sm text-gray-700" data-testid="member-speaking">
+                    <span>{spoke.text}</span>
+                    <HowCalculated caption={{ basis: spoke.how }} />
+                  </p>
+                )
+              })()}
               {c.otherBodies.length > 0 && <p className="mt-1 text-sm text-gray-700">Also on {c.otherBodies.join(', ')}</p>}
               {c.biography && (
                 <p className="mt-2 line-clamp-3 text-sm text-gray-700" data-testid="member-bio">

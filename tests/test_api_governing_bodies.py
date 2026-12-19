@@ -26,9 +26,13 @@ PZ = {
 }
 
 
-def member(name, role, title, district=None, pid=None, current=True, end=None, body="g-council", photo=None, bio=None):
+def member(
+    name, role, title, district=None, pid=None, current=True, end=None, body="g-council", photo=None, bio=None,
+    meetings_read=None, meetings_spoke=None,
+):
     return {
         "photo_url": photo, "biography": bio,
+        "meetings_read": meetings_read, "meetings_spoke": meetings_spoke,
         "body_membership_id": f"m-{name}-{role}", "governing_body_id": body, "person_id": pid, "member_name": name,
         "role": role, "role_title": title, "district": district, "start_date": None, "end_date": end,
         "is_current": current, "source": "officials",
@@ -147,6 +151,45 @@ def test_the_member_query_joins_the_official_by_id_4398():
     sql = " ".join(gb._MEMBERS_SQL.split())
     assert "LEFT JOIN public.person_government AS pg ON pg.person_id = bm.person_id" in sql
     assert "left(nullif(trim(pg.biography), ''), 600)" in sql
+    assert "LEFT JOIN public.body_member_speaking AS bms" in sql
+    assert "bms.meetings_read, bms.meetings_spoke" in sql
+
+
+def test_speaking_counts_returned_and_fallback_when_table_missing_4677(monkeypatch):
+    import asyncpg
+
+    class FallbackConn(FakeConn):
+        def __init__(self, fail_speaking: bool) -> None:
+            super().__init__()
+            self.fail_speaking = fail_speaking
+
+        async def fetch(self, sql, *args):
+            if self.fail_speaking and "body_member_speaking" in sql:
+                raise asyncpg.exceptions.UndefinedTableError("public.body_member_speaking")
+            if "FROM public.body_membership" in sql:
+                return [
+                    member("Lee Busby", "council_member", "City Councilor", "District 4", "p-busby",
+                           meetings_read=None if self.fail_speaking else 73,
+                           meetings_spoke=None if self.fail_speaking else 41),
+                ]
+            return await super().fetch(sql, *args)
+
+    from fastapi import FastAPI
+
+    for fail_speaking, expected_read, expected_spoke in [(False, 73, 41), (True, None, None)]:
+        conn = FallbackConn(fail_speaking)
+
+        async def fake_pool(c=conn):
+            return FakePool(c)
+
+        monkeypatch.setattr(gb, "get_db_pool", fake_pool)
+        app = FastAPI()
+        app.include_router(gb.router, prefix="/api")
+        r = TestClient(app).get("/api/jurisdictions/0177256/bodies")
+        assert r.status_code == 200
+        mem = r.json()["bodies"][0]["members"][0]
+        assert mem["meetings_read"] == expected_read
+        assert mem["meetings_spoke"] == expected_spoke
 
 
 def test_an_officials_own_biography_is_shown_and_family_mentions_are_flagged_4403():

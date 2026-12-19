@@ -19,6 +19,10 @@ export interface BodyMember {
   photo_url?: string | null
   /** The start of their published biography, when we hold one. */
   biography?: string | null
+  /** Read meetings for this body with a passed speaker-turn reading (#4677). */
+  meetings_read?: number | null
+  /** Read meetings in which a rules-matched official turn belonged to this member (#4677). */
+  meetings_spoke?: number | null
 }
 
 export interface RecentSpeaker {
@@ -250,6 +254,28 @@ export function listedBodies(bodies: GoverningBody[]): GoverningBody[] {
   return bodies.filter((b) => b.meeting_count > 0 || b.member_count > 0)
 }
 
+/** Minimum read meetings before showing a speaking line or share (CLAUDE.md, Trends Are Shares). */
+export const SPEAKING_MIN_READ_MEETINGS = 20
+
+/**
+ * Plain-language speaking count for a body member card (#4677), or null when fewer than 20 meetings
+ * have been read for the body (or counts are unavailable).
+ */
+export function speakingLine(
+  m: Pick<BodyMember, 'meetings_read' | 'meetings_spoke'>,
+): { text: string; how: string } | null {
+  const read = m.meetings_read
+  const spoke = m.meetings_spoke
+  if (read == null || spoke == null || read < SPEAKING_MIN_READ_MEETINGS) return null
+  return {
+    text: `Spoke in ${spoke.toLocaleString('en-US')} of ${read.toLocaleString('en-US')} meetings we've read`,
+    how:
+      `Counts distinct recorded meetings for this body that have a speaker-turn reading (${read.toLocaleString('en-US')}) ` +
+      `where at least one official turn matched this member's roster name by self-introduction, roll call, chair call, or heard speaker name. ` +
+      `Unmatched turns and committees without a roster are left out. Below ${SPEAKING_MIN_READ_MEETINGS} read meetings, no share or count line is shown.`,
+  }
+}
+
 /** One card per current member of the place's main body (#4398), with the place's other bodies they sit on. */
 export interface MemberCard {
   key: string
@@ -259,6 +285,8 @@ export interface MemberCard {
   photo_url: string | null
   biography: string | null
   otherBodies: string[]
+  meetings_read: number | null
+  meetings_spoke: number | null
 }
 
 export function memberCards(bodies: GoverningBody[]): MemberCard[] {
@@ -283,6 +311,8 @@ export function memberCards(bodies: GoverningBody[]): MemberCard[] {
       have.line = line
       have.photo_url ??= m.photo_url ?? null
       have.biography ??= m.biography ?? null
+      have.meetings_read ??= m.meetings_read ?? null
+      have.meetings_spoke ??= m.meetings_spoke ?? null
       continue
     }
     const card: MemberCard = {
@@ -293,6 +323,8 @@ export function memberCards(bodies: GoverningBody[]): MemberCard[] {
       photo_url: m.photo_url ?? null,
       biography: m.biography ?? null,
       otherBodies: [],
+      meetings_read: m.meetings_read ?? null,
+      meetings_spoke: m.meetings_spoke ?? null,
     }
     seen.set(key, card)
     cards.push(card)
