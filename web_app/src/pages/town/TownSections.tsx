@@ -21,6 +21,7 @@ import PastRecordings from '../../components/place/PastRecordings'
 import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
+import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import MeetingDocumentsByYear from '../MeetingDocuments'
@@ -74,6 +75,7 @@ function MeetingsPage() {
         </div>
       )}
       <MeetingHighlights data={data} placeLabel={place.name} quietWhenEmpty />
+      <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       <div className="mt-10">
         <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       </div>
