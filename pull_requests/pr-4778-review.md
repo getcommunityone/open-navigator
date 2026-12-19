@@ -5,7 +5,7 @@ title: "fix(ui): add loading headings and timeout fallbacks on town and home (#4
 author: jcbowyer
 reviewed_at: 2026-12-19
 reviewer: github-actions
-head_sha: ee167d489eff786ef9a88d2ea4fe189b1631f358
+head_sha: 3444fe2c5fd344e14765be29b91c16fcd650d43f
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4778 on `fix/4772-home-town-loading-states`. Heu
 
 ## Scope of Change
 
+- `pull_requests/pr-4778-review.md`
 - `web_app/src/components/home/HomeDataStories.tsx`
 - `web_app/src/components/home/HomeOutcomesScroller.tsx`
 - `web_app/src/hooks/useLoadTimeout.ts`
@@ -28,7 +29,7 @@ Automated review (#648) for PR #4778 on `fix/4772-home-town-loading-states`. Heu
 
 ## CI Status
 
-See the PR checks on `ee167d489eff`.
+See the PR checks on `3444fe2c5fd3`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
