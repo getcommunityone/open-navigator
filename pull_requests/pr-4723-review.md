@@ -4,50 +4,30 @@ branch: fix/2982-unit-test-array-cast
 title: "fix(dbt): use format: sql for integer[] fixtures in #2982 unit tests"
 author: jcbowyer
 reviewed_at: 2026-12-19
-reviewer: github-actions
-head_sha: 2c70e8f0558784d6abba582162c5df3746918555
+reviewer: reviewer (read-only swarm agent)
 verdict: approve
 ---
 
 # PR Review: fix(dbt): use format: sql for integer[] fixtures in #2982 unit tests
 
 ## Summary
+Switches the `meeting_comment` unit-test fixture rows in `dbt_project/models/marts/_schema_topic_openpublica_comment.yml` (+3/-2) and `dbt_project/models/marts/_schema_topic_place_comment.yml` (+3/-2) to `format: sql` with `array[100001]::integer[]` to fix dbt-postgres's `syntax error at or near "ARRAY"` on dict-row array literals (`Refs #2982`).
 
-Automated review (#648) for PR #4723 on `fix/2982-unit-test-array-cast`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- **Secrets / Fabricated data / Neutrality / Privacy / Destructive changes / Owner gates:** Clean. Test-fixture YAML only.
+- **Conventions & sync:** Clean. Exact column names preserved with explicit `::text` / `::integer[]` casts, matching repo `format: sql` convention. Branch `fix/2982-unit-test-array-cast` (slug 20 chars), `Refs #2982`, Jira Attributes table (`READ` / `READ-3.1 (SCRUM-1582)` / `SCRUM-1769`), `jcbowyer`, no overlap with open PR #4722.
 
-## Scope of Change
-
-- `dbt_project/models/marts/_schema_topic_openpublica_comment.yml`
-- `dbt_project/models/marts/_schema_topic_place_comment.yml`
-
-## CI Status
-
-See the PR checks on `2c70e8f05587`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verification
+- Full diff, `format: sql` repo convention, and open PR list inspected directly.
+- Wait for CI checks to pass green before merging; live `dbt build --select topic_openpublica_comment topic_place_comment` is queued behind `hosting.dbt_guard`.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
 
-### 🟡 Should fix (Important)
+### Should fix
+None.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### Nits
+- Confirm both unit tests pass in the queued `dev` `dbt build` before closing `#2982`.
