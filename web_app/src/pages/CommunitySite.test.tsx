@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { CommunitySiteTakenDownView, CommunitySiteView, TAKEN_DOWN_FALLBACK, takenDownFromError } from './CommunitySite'
-import { NOT_OFFICIAL, governedLine, ineligibleLine, type CommunitySite } from '../lib/communitySites'
+import { ClaimPanelView, CommunitySiteTakenDownView, CommunitySiteView, TAKEN_DOWN_FALLBACK, takenDownFromError } from './CommunitySite'
+import { NOT_OFFICIAL, checkStatementDraft, governedLine, ineligibleLine, type CommunitySite } from '../lib/communitySites'
 
 const community: CommunitySite = {
   place: {
@@ -158,5 +158,41 @@ describe('From [government] (#3912)', () => {
   it('shows nothing when no verified claimant wrote a statement', () => {
     expect(render(community)).not.toContain('data-testid="from-government"')
     expect(render({ ...government, from_government: null })).not.toContain('From Lakeview')
+  })
+})
+
+describe('claimant form (#3912)', () => {
+  const claim = (status: 'pending' | 'verified' | 'rejected') => ({
+    community_site_claim_id: 1, jurisdiction_id: 'x', status, verified_via: null, created_at: null, updated_at: null,
+  })
+  const view = (c: ReturnType<typeof claim> | null) =>
+    renderToStaticMarkup(
+      <ClaimPanelView claim={c} initial={{ description: 'Hello', links: [] }} onClaim={() => {}} onSave={() => {}} />,
+    )
+
+  it('offers a claim button when there is no claim, and no form', () => {
+    const html = view(null)
+    expect(html).toContain('Claim this page')
+    expect(html).not.toContain('<form')
+  })
+  it('shows only the waiting words for a pending claim', () => {
+    const html = view(claim('pending'))
+    expect(html).toContain('waiting for review')
+    expect(html).not.toContain('<form')
+  })
+  it('shows the form, with the saved description, for a verified claim', () => {
+    const html = view(claim('verified'))
+    expect(html).toContain('<form')
+    expect(html).toContain('Hello')
+    expect(html).toContain('https only')
+  })
+  it('checks a draft the way the API does', () => {
+    expect(checkStatementDraft({ description: ' hi ', links: [{ label: '', url: '' }] })).toEqual({
+      ok: true, body: { description: 'hi', links: [] },
+    })
+    expect(checkStatementDraft({ description: '', links: [{ label: 'A', url: 'http://a.gov' }] }).ok).toBe(false)
+    expect(checkStatementDraft({ description: '', links: [{ label: 'A', url: '' }] }).ok).toBe(false)
+    expect(checkStatementDraft({ description: 'x'.repeat(401), links: [] }).ok).toBe(false)
+    expect(checkStatementDraft({ description: '', links: Array.from({ length: 6 }, () => ({ label: 'A', url: 'https://a.gov' })) }).ok).toBe(false)
   })
 })

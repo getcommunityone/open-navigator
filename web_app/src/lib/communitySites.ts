@@ -118,3 +118,51 @@ export function primaryBody(bodies: GoverningBody[]): GoverningBody | null {
 export function fromGovernmentHeading(st: Pick<GovernmentStatement, 'government_name'>): string {
   return `From ${st.government_name}`
 }
+
+/** Limits the API enforces on a statement (api/routes/community_site_claims.py); the form checks them first. */
+export const STATEMENT_DESCRIPTION_MAX = 400
+export const STATEMENT_LINKS_MAX = 5
+
+/** My claim on a page: GET/POST /api/community-sites/{id}/claim (#3912). */
+export interface SiteClaim {
+  community_site_claim_id: number
+  jurisdiction_id: string
+  status: 'pending' | 'verified' | 'rejected'
+  verified_via: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface StatementDraft {
+  description: string
+  links: { label: string; url: string }[]
+}
+
+/** Checks a draft the way the API will. Returns the body to send, or a plain-words error. Never edits what was typed beyond trimming. */
+export function checkStatementDraft(
+  draft: StatementDraft,
+): { ok: true; body: { description: string | null; links: StatementLink[] } } | { ok: false; error: string } {
+  const description = draft.description.trim()
+  if (description.length > STATEMENT_DESCRIPTION_MAX) {
+    return { ok: false, error: `The description can be at most ${STATEMENT_DESCRIPTION_MAX} characters.` }
+  }
+  const links: StatementLink[] = []
+  for (const l of draft.links) {
+    const label = l.label.trim()
+    const url = l.url.trim()
+    if (!label && !url) continue
+    if (!label || !url) return { ok: false, error: 'Each link needs both a label and an address.' }
+    if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(url)) return { ok: false, error: 'Links must start with https://.' }
+    links.push({ label, url })
+  }
+  if (links.length > STATEMENT_LINKS_MAX) return { ok: false, error: `Add at most ${STATEMENT_LINKS_MAX} links.` }
+  return { ok: true, body: { description: description || null, links } }
+}
+
+/** Plain words for each claim state; null when there is no claim yet. */
+export function claimStatusLine(claim: Pick<SiteClaim, 'status'> | null): string {
+  if (!claim) return 'Are you an official of this government? Claim this page to add its own words and links.'
+  if (claim.status === 'verified') return 'Your claim is verified. What you save is shown on the page as written by the government.'
+  if (claim.status === 'rejected') return 'This claim was not accepted.'
+  return "Your claim is waiting for review. We couldn't match your sign-in address to a current official."
+}
