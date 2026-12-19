@@ -13,10 +13,10 @@ import type { PlaceMoneyTalk } from '../../api/moneyTalk'
 import TownFollow from '../../components/place/TownFollow'
 import { cardTitle, comingUp, frontWeeks, linesComingUp, meetingsComingUp, storyLink, topStories, storyWeeks, TIME_NOT_POSTED, weekAgo } from '../../utils/townFront'
 import type { UpcomingMeeting } from '../../api/townUpcomingMeetings'
-import { shortDate, townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
+import { shortDate, townCrumbs, townDateline, townPath, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
-import { isFrontPage, TownMasthead } from './TownLayout'
+import TownLayout, { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
 import { directionsHref, PublicSafetyBody } from './TownPublicSafety'
@@ -559,5 +559,25 @@ describe('NextEvents credits Ticketmaster (#4556)', () => {
   it('only when a Ticketmaster show is listed', () => {
     expect(html('ticketmaster')).toContain('listed from Ticketmaster')
     expect(html('venue')).not.toContain('Ticketmaster')
+  })
+})
+
+describe('town loading states (#4772)', () => {
+  it('derives a readable heading from jurisdictionId while loading', () => {
+    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Our Town: Tuscaloosa')
+    expect(townPlaceholderTitle('testville_0100001')).toBe('Our Town: Testville')
+    expect(townPlaceholderTitle('01001')).toBe('Our Town')
+    expect(townPlaceholderTitle('')).toBe('Our Town')
+  })
+
+  it('shows a visible h1 heading while TownLayout is pending', () => {
+    const html = draw(
+      <Routes>
+        <Route path="/jurisdiction/:jurisdictionId" element={<TownLayout />} />
+      </Routes>,
+      '/jurisdiction/tuscaloosa_al_01125',
+    )
+    expect(html).toContain('<h1 class="ld-page-title">Our Town: Tuscaloosa</h1>')
+    expect(html).toContain('aria-busy="true"')
   })
 })
