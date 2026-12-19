@@ -165,6 +165,7 @@ schema:
         - powerdms
         - boardbook
         - eboard
+        - parentsquare
         - own_website
       mustBe: 0
       dimension: conformity

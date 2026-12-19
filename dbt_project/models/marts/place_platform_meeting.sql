@@ -259,6 +259,7 @@ select
         when 'powerdms' then 'PowerDMS'
         when 'boardbook' then 'BoardBook'
         when 'eboard' then 'eBoard'
+        when 'parentsquare' then 'ParentSquare'
         when 'own_website' then 'own website'
         else initcap(replace(p.platform, '_', ' '))
     end)::text                                                              as platform_label,
