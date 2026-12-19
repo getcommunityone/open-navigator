@@ -10,6 +10,7 @@ import {
   type PublicObituary,
   type PublicObituaryList,
 } from '../api/obituaries'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 
@@ -126,7 +127,7 @@ export function ObituaryDirectoryView(p: DirectoryViewProps) {
           We couldn&apos;t load the notices. Try again in a moment.
         </p>
       ) : p.loading ? (
-        <p className="text-sm text-gray-600">Loading…</p>
+        <PageSkeleton what="the obituaries" />
       ) : p.data && p.data.items.length > 0 ? (
         <>
           <ul className="space-y-3">{p.data.items.map((o) => <ObituaryCard key={o.id} o={o} />)}</ul>

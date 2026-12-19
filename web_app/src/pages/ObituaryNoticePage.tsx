@@ -1,6 +1,7 @@
 // #3244: one notice at /obituaries/:slug, with service details, share buttons and a "Reuse this notice" drawer.
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import { fetchObituary, htmlEmbed, jsonLink, placeLine, plainTextCopy, type PublicObituary } from '../api/obituaries'
 import { LicenseBadge, LicenseNote } from './ObituaryDirectoryPage'
 
@@ -137,9 +138,13 @@ export default function ObituaryNoticePage() {
           All obituaries
         </Link>
       </p>
-      <p role={state === 'loading' ? 'status' : 'alert'} className="text-sm text-gray-700">
-        {state === 'loading' ? 'Loading…' : state === 'missing' ? 'We have no published notice at this address.' : "We couldn't load this notice."}
-      </p>
+      {state === 'loading' ? (
+        <PageSkeleton what="the notice" />
+      ) : (
+        <p role="alert" className="text-sm text-gray-700">
+          {state === 'missing' ? 'We have no published notice at this address.' : "We couldn't load this notice."}
+        </p>
+      )}
     </div>
   )
 }
