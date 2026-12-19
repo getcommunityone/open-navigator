@@ -38,6 +38,8 @@ export interface MapPassage {
   evidence?: string | null
   jump_url?: string | null
   video_url?: string | null
+  /** Direct playable https://archive.org/ media URL fallback when there is no YouTube recording (#3064). */
+  audio_url?: string | null
   /** The recording's YouTube id and the passage's start, when known (#1108). */
   video_id?: string | null
   start_seconds?: number | null
@@ -309,6 +311,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           meeting={passage?.meeting_title}
           stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
           videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
+          audioUrl={passage?.audio_url ?? null}
           startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
           url={passage ? passage.jump_url ?? passage.video_url : null}
           speakerName={passage?.speaker_display_name ?? null}

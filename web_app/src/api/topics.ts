@@ -106,6 +106,8 @@ export interface TopicMeeting extends HeadlineFields {
   /** The recording's YouTube id when `video_id` is not one (#2725): an Open Publica transcript ('openpublica:<id>') whose
    *  recording is on YouTube. `video_url` stays the openpublica.com citation page. Null otherwise. */
   youtube_id?: string | null
+  /** Direct playable https://archive.org/ media URL for an Open Publica meeting (#3064); `video_url` stays the citation. */
+  audio_url?: string | null
   /** #3500: https still of a recording not on YouTube (Open Publica's thumbnail); null/absent: no image box. */
   thumbnail_url?: string | null
   /** Who said the passage, from their self-introduction in the recording (#1231): an official's name, a resident's

@@ -93,6 +93,9 @@ must never be shown as a first name. The rules and their tests are in
 6. **UI.** `HomeTopicStoryCard`, `HomeCandidateTopicCard`, `HomeShapeMap`, `TopicStory` (including county map
    passages), `stanceGame`, `saidCards` / `TopicRecordCards`, and `CitationLink` pass and display `speaker_role` even
    when `speaker_display_name` is absent (`speakerName` / `role`, or role alone), matching `QuoteCard`.
+   When there is no YouTube recording (and not in still-only popup mode), `QuoteCard` plays a strictly validated
+   `https://archive.org/` `audio_url` via native HTML5 `<video controls>` (or `<audio controls>` for audio-only files)
+   with `#t=<seconds>` seeking (#3064), and hides `"No video"` when playable media is present.
 
 ## Privacy
 
