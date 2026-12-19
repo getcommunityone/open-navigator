@@ -443,6 +443,21 @@ this read, and a 403 or 429 still does. A student named in a file is never named
 from the district or ParentSquare stops the read. The link-only recommendation and the checks behind it stay below as
 the record of what was weighed.
 
+### Implementation (`scrapers.platforms.parentsquare`, #4574, 2026-12-19)
+
+- CLI: `python -m scrapers.platforms.parentsquare [--limit N] [--since 2025-01-01] [--apply]` (dry-run by default).
+- Reads already-discovered links from `bronze.bronze_jurisdiction_page_link` (`kind = 'meeting_documents'` only; never
+  crawls `www.parentsquare.com` or `parentsquare.com`), enforces exact host `files.smartsites.parentsquare.com`,
+  `https://` only, PDF extension only, no query string, explicit `agenda` or `minutes` filename (rejecting student,
+  directory, roster, handbook, photo, newsletter, menu, feed, message, and ambiguous files), and exactly one
+  unambiguous meeting date.
+- Groups files by `(jurisdiction_id, site_id, meeting_date)` into `bronze.bronze_platform_meeting` with
+  `platform = 'parentsquare'`, registered in `doctext.PLATFORMS`, `stg_platform_meetings` / `event_meeting_document`
+  `accepted_values`, `event_meeting_document.odcs.yaml`, and `place_platform_meeting.sql`.
+- Dry-run on local warehouse (`--since 2025-01-01`, 2026-12-19): `2,345` candidate rows -> **`122` districts, `542`
+  meetings, `564` files kept** (`skipped_date: 761`, `skipped_filename_kind: 489`, `skipped_before_since: 410`,
+  `skipped_url: 121`).
+
 ### What was checked (2026-12-18)
 
 Fetched politely with the `open-navigator/1.0 (https://github.com/getcommunityone/open-navigator)` user agent, single
