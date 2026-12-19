@@ -17,13 +17,9 @@ import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
-<<<<<<< HEAD
-import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
-import { useDocumentTitle } from '../../utils/useDocumentTitle'
-=======
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
->>>>>>> ee167d489 (fix(ui): add loading headings and timeout fallbacks on town and home (#4772))
+import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
