@@ -226,24 +226,39 @@ out of `nightly_safe`, which runs before `event_documents` moves.
 (`packages/hosting/src/hosting/topic_nightly.py`):
 
 1. `dbt parse` into `target/topic_nightly`; the run stops if any listed model is tagged `protected_after_drop` again.
-2. Row counts of the listed tables (gold and intermediate).
+2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
+   down), the run fails before building anything.
 3. `dbt build --selector nightly_meetings` (the #4523 build above, with its guards), so the night's transcripts are in
    `event_documents`.
-4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 30000}'`: the topic
+4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the topic
    phrase and hash tables, the three released models, the edition's meeting list (`student_event_video`,
    `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
    finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the local `public`
    views.
-5. Row counts again. A table that lost more than 10% of its rows fails the run.
+5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
+   `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
 6. Moves the local API's data version (`hosting.warm_api`).
 
-Every dbt call goes through `hosting.dbt_guard` with no wait: when another build holds the lock, the morning is
-skipped. It names no dbt target, so it never builds Neon or Lakebase. A failure sends one job alert (step and time
-only). Each run adds a line to `data/cache/topic_nightly/runs.jsonl`.
+The first dbt call goes through `hosting.dbt_guard` with no wait: when another build holds the lock at 5:30, the morning
+is skipped. The topics call waits up to an hour, because the meeting half has already run; still busy after that is a
+failure. It names no dbt target, so it never builds Neon or Lakebase. A failure, or a stop by systemd at its 4-hour
+limit, writes the run's line in `data/cache/topic_nightly/runs.jsonl` and then sends one job alert (step and time only).
 
-**Batch:** on 2026-12-18 about 345,200 transcripts were not yet in the scan log. Newest first, 30,000 a morning, the
-backlog clears in about 12 mornings; the new week's meetings are tagged on the first. Each run's minutes are in the
-runs file; if one goes past two hours, lower `--batch`.
+Two changes made the nightly build possible (#4582):
+
+- **The scan-coverage test warns while batching.** `assert_keyword_scan_covers_every_transcript` fails when any
+  transcript is missing from the scan log. With `keyword_scan_batch` set, a run covers part of the backlog by design, so
+  the test is a warning; a full run without a batch keeps the error.
+- **A link a speaker row points at stays.** `topic_link_sync` removes links no longer in
+  `int_transcript_keyword_topic`, but `meeting_passage_speaker` (protected, not rebuilt nightly) holds a foreign key to
+  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build. The
+  hook now keeps such a link until `meeting_passage_speaker` is next built and its own sync drops the row.
+
+**Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
+from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy
+machine, so the default of 10,000 a morning is about 50 minutes for the scan. Newest first, the night's new transcripts
+are always in the first batch; the whole backlog is logged after about 35 mornings, near 2027-01-22. It is local work
+and costs nothing. Each run's minutes are in the runs file; if a run nears the 4-hour limit, lower `--batch`.
 
 **What it does not do:** an edition already published keeps what it had, so the week of 2026-12-07 stays without
 topics. `topic_upcoming`, `item_interestingness` and the other protected tables the edition reads are not rebuilt here.

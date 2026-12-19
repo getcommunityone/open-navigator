@@ -332,7 +332,7 @@ batch: without it one run scans every unscanned transcript and spills past `temp
 
 ```bash
 cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_topic_keyword_hash int_transcript_keyword_topic \
-  int_transcript_keyword_scan topic_transcript_link --vars '{keyword_scan_batch: 30000}'
+  int_transcript_keyword_scan topic_transcript_link --vars '{keyword_scan_batch: 10000}'
 ```
 
 A failure here is handled like the rebuild above: stop before publishing, report the node and its error line.

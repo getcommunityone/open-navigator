@@ -6,7 +6,7 @@ by hand, and the week of 2026-12-07's editions went out with no topics. This com
 
 1. ``dbt parse``, then refuse if any model in ``NIGHTLY_MODELS`` is tagged ``protected_after_drop`` (the owner released
    these on #4582, option 1; a model tagged again later must not be rebuilt here without a new decision).
-2. Row counts of the listed tables (``hosting.nightly_guard``), before.
+2. Row counts of the listed tables (``hosting.nightly_guard``), before. No counts, no build: the run fails instead.
 3. ``dbt build --selector nightly_meetings``: the guarded meeting and transcript rebuild the owner chose on #4523, so the
    night's transcripts are in ``event_documents`` before they are tagged. Each of its models rolls its own rebuild
    back rather than lose rows.
@@ -14,17 +14,20 @@ by hand, and the week of 2026-12-07's editions went out with no topics. This com
    its links, the meeting list the edition reads, and the weekly edition. ``weekly_edition`` only appends a finished
    week, so the Monday run adds last week with its topics. The ``on-run-end`` hook republishes the ``public`` views
    (``publish_public_serving``, view mode, this database only).
-5. Row counts after; a table that lost more than 10% of its rows is reported as a failure.
+5. Row counts after; a table that lost more than 10% of its rows is reported as a failure (the live week,
+   ``weekly_edition_live_item``, is counted but not checked: it starts empty each Monday).
 6. Moves the local API's data version (``hosting.warm_api``), so the site drops its cached answers.
 
-Every dbt step goes through ``hosting.dbt_guard`` with ``--wait-minutes 0``: when another build holds the lock, the
-night is skipped (exit 0). It never names a dbt target, so it can't publish to Neon or Lakebase. A failure sends a job
-alert through ntfy (``core_lib.job_watch.send_ntfy``) with the step name and time only, never log text. Each run
-appends one JSON line (steps, minutes, counts) to ``data/cache/topic_nightly/runs.jsonl``.
+Every dbt step goes through ``hosting.dbt_guard``. The first waits 0 minutes: when another build holds the lock, the
+night is skipped (exit 0). The topics step waits up to an hour, since the meetings half has run. It never names a dbt
+target, so it can't publish to Neon or Lakebase. A failure, or a stop from systemd, writes the run's line and then sends
+a job alert through ntfy (``core_lib.job_watch.send_ntfy``) with the step name and time only, never log text. Each run
+appends one JSON line (steps, minutes, counts) to ``data/cache/topic_nightly/runs.jsonl``. ``main`` loads the repo's
+``.env`` and ``~/.config/open-navigator/job-watch.env`` without overriding, so a hand run matches the timer.
 
     python -m hosting.topic_nightly
     python -m hosting.topic_nightly --dry-run
-    python -m hosting.topic_nightly --batch 30000
+    python -m hosting.topic_nightly --batch 5000
 
 Docs: ``web_docs/docs/development/start-all.md`` (Nightly timers) and ``nightly-rebuild-guard.md``.
 """
@@ -34,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -70,8 +74,16 @@ NIGHTLY_MODELS: tuple[str, ...] = (
 #: The guarded meeting and transcript rebuild (#4523, dbt_project/selectors.yml).
 MEETINGS_SELECTOR = "nightly_meetings"
 
-#: Unscanned transcripts tagged per night, newest first (macros/keyword_scan_batch.sql).
-DEFAULT_BATCH = 30000
+#: Unscanned transcripts tagged per night, newest first (macros/keyword_scan_batch.sql). PR #4627 timed 20,000 at
+#: 102 minutes under load, so 10,000 is about 50 minutes and keeps the whole run well inside the unit's 4 hours.
+DEFAULT_BATCH = 10000
+
+#: Minutes the topics step waits for the lock. The meetings step skips the night when busy; once it has run, the
+#: topics must follow, so a build that slips into the gap between the two steps is waited for, not a reason to skip.
+TOPICS_WAIT_MINUTES = 60.0
+
+#: Tables rebuilt for a rolling window, left out of the shrink check (still counted): the live week empties each Monday.
+NO_SHRINK_CHECK = frozenset({"gold.weekly_edition_live_item"})
 
 #: Schemas whose tables are counted before and after (the scan tables are in ``intermediate``).
 COUNTED_SCHEMAS: tuple[str, ...] = ("gold", "intermediate")
@@ -154,13 +166,10 @@ def _manifest(project: Path) -> dict:
 
 
 def _count(project: Path, names: Sequence[str]) -> dict[str, int | None]:
-    """Exact row counts of the named tables on the local warehouse; empty when it can't count."""
+    """Exact row counts of the named tables on the local warehouse; raises when it can't count."""
     url = nightly_guard.database_url()
     if not url:
-        logger.warning(
-            "No LOCAL_DATABASE_URL or OPEN_NAVIGATOR_DATABASE_URL: row counts skipped"
-        )
-        return {}
+        raise LookupError("no LOCAL_DATABASE_URL or OPEN_NAVIGATOR_DATABASE_URL")
     manifest = _manifest(project)
     tables = nightly_guard.counted_tables_for_names(manifest, names, COUNTED_SCHEMAS)
     return nightly_guard.count_rows(tables, nightly_guard._psycopg2_connect(url))
@@ -188,8 +197,29 @@ def _alert(title: str, text: str) -> None:
 
         if not send_ntfy(title, text, urgent=True):
             logger.info("No JOB_WATCH_NTFY_TOPIC set: alert not sent")
-    except OSError as exc:
+    except Exception as exc:  # noqa: BLE001 — an alert problem never hides the run's own result
         logger.warning("Job alert not sent ({})", type(exc).__name__)
+
+
+class Stopped(BaseException):
+    """systemd (or a person) stopped the run: SIGTERM, raised where the run is so the record and alert still go out."""
+
+
+def _on_sigterm(signum, frame):
+    raise Stopped(f"signal {signum}")
+
+
+def load_env(root: Path) -> None:
+    """The repo ``.env`` and the job-alert file, never overriding what is set: ``make topic-nightly`` gets the same
+    database URL and alert topic as the systemd unit."""
+    from dotenv import load_dotenv
+
+    for path in (
+        root / ".env",
+        Path.home() / ".config" / "open-navigator" / "job-watch.env",
+    ):
+        if path.is_file():
+            load_dotenv(path, override=False)
 
 
 def _write_record(root: Path, record: RunRecord) -> None:
@@ -215,7 +245,7 @@ def run_topic_nightly(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     clock: Callable[[], float] = time.monotonic,
 ) -> int:
-    """One night's run. Busy lock → exit 0 (skipped). Any failure → alert and exit 1."""
+    """One night's run. Lock busy at the start → exit 0 (skipped). Any failure or stop → record, alert, exit 1."""
     checkout = root or repo_root()
     project = checkout / "dbt_project"
     if not (project / "dbt_project.yml").is_file():
@@ -241,74 +271,88 @@ def run_topic_nightly(
     started = clock()
     record = RunRecord(started_at=now().isoformat(timespec="seconds"), batch=batch)
 
-    def fail(step: str, code: int | None, why: str) -> int:
-        record.status, record.failed_step, record.exit_code = "failed", step, code
+    def finish(status: str, step: str | None = None, code: int | None = None) -> None:
+        record.status, record.failed_step, record.exit_code = status, step, code
         record.minutes = round((clock() - started) / 60, 1)
+        write_record(checkout, record)
+
+    def fail(step: str, code: int | None, why: str) -> int:
         logger.error("Topic nightly failed at {}: {}", step, why)
+        finish(
+            "failed", step, code
+        )  # the record first: an alert problem must not lose it
         alert(
             "topic-nightly failed",
             f"Step {step} failed at {now().astimezone().strftime('%H:%M')} after {record.minutes} minutes"
             + (f" (exit {code})." if code is not None else "."),
         )
-        write_record(checkout, record)
         return EXIT_FAIL
 
-    def skipped(step: str) -> int:
-        record.status, record.failed_step = "skipped", step
-        record.minutes = round((clock() - started) / 60, 1)
-        logger.warning(
-            "Topic nightly skipped at {}: another dbt build holds the lock (exit {}). Tomorrow's run catches up.",
-            step,
-            dbt_guard.EXIT_BUSY,
-        )
-        write_record(checkout, record)
-        return EXIT_OK
-
-    code = parse(project)
-    if code != 0:
-        return fail("parse", code, f"dbt parse exit {code}")
+    step = "parse"
     try:
-        held = protected(project, NIGHTLY_MODELS)
-    except (OSError, ValueError) as exc:
-        return fail("check", None, f"can't read the manifest ({type(exc).__name__})")
-    if held:
-        return fail("check", None, "tagged protected_after_drop: " + ", ".join(held))
-
-    try:
-        record.counts_before = dict(count(project, NIGHTLY_MODELS))
-    except Exception as exc:  # noqa: BLE001 — a count problem must not stop the build; logged by type only
-        logger.warning("Row counts before skipped ({})", type(exc).__name__)
-
-    for name, args in steps:
-        step_started = clock()
-        code = run_guarded(args, cwd=project, wait_minutes=0.0)
-        record.steps[name] = round((clock() - step_started) / 60, 1)
-        if code == dbt_guard.EXIT_BUSY:
-            return skipped(name)
+        code = parse(project)
         if code != 0:
-            return fail(name, code, f"dbt {args[0]} exit {code}")
+            return fail(step, code, f"dbt parse exit {code}")
+        step = "check"
+        try:
+            held = protected(project, NIGHTLY_MODELS)
+        except (OSError, ValueError) as exc:
+            return fail(step, None, f"can't read the manifest ({type(exc).__name__})")
+        if held:
+            return fail(step, None, "tagged protected_after_drop: " + ", ".join(held))
 
-    try:
-        record.counts_after = dict(count(project, NIGHTLY_MODELS))
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Row counts after skipped ({})", type(exc).__name__)
-    shrunk = nightly_guard.shrunk_tables(
-        record.counts_before, record.counts_after, max_shrink
-    )
-    record.shrunk = [s.describe() for s in shrunk]
-    for line in record.shrunk:
-        logger.error("Shrank: {}", line)
+        step = "counts"
+        try:  # no build without the row counts it is checked against
+            record.counts_before = dict(count(project, NIGHTLY_MODELS))
+        except Exception as exc:  # noqa: BLE001 — logged by type only
+            return fail(step, None, f"row counts before failed ({type(exc).__name__})")
 
-    if not clear_cache():
-        logger.warning("API cache version not moved (is the API local and running?)")
+        for step, args in build_steps(batch):
+            step_started = clock()
+            wait = 0.0 if step == "meetings" else TOPICS_WAIT_MINUTES
+            code = run_guarded(args, cwd=project, wait_minutes=wait)
+            record.steps[step] = round((clock() - step_started) / 60, 1)
+            if code == dbt_guard.EXIT_BUSY and step == "meetings":
+                logger.warning(
+                    "Topic nightly skipped: another dbt build holds the lock (exit {}). Tomorrow's run catches up.",
+                    dbt_guard.EXIT_BUSY,
+                )
+                finish("skipped", step)
+                return EXIT_OK
+            if code != 0:
+                return fail(step, code, f"dbt {args[0]} exit {code}")
 
-    if shrunk:
-        return fail(
-            "counts", None, f"{len(shrunk)} table(s) shrank more than {max_shrink:.0%}"
+        step = "counts"
+        try:
+            record.counts_after = dict(count(project, NIGHTLY_MODELS))
+        except Exception as exc:  # noqa: BLE001
+            clear_cache()
+            return fail(step, None, f"row counts after failed ({type(exc).__name__})")
+        checked_before = {
+            t: n for t, n in record.counts_before.items() if t not in NO_SHRINK_CHECK
+        }
+        shrunk = nightly_guard.shrunk_tables(
+            checked_before, record.counts_after, max_shrink
         )
+        record.shrunk = [s.describe() for s in shrunk]
+        for line in record.shrunk:
+            logger.error("Shrank: {}", line)
 
-    record.status = "ok"
-    record.minutes = round((clock() - started) / 60, 1)
+        step = "cache"
+        if not clear_cache():
+            logger.warning(
+                "API cache version not moved (is the API local and running?)"
+            )
+
+        if shrunk:
+            return fail(
+                "counts",
+                None,
+                f"{len(shrunk)} table(s) shrank more than {max_shrink:.0%}",
+            )
+    except Stopped as exc:
+        return fail(step, None, f"stopped ({exc})")
+
     for table in sorted(record.counts_after):
         before, after = record.counts_before.get(table), record.counts_after[table]
         logger.info(
@@ -317,10 +361,10 @@ def run_topic_nightly(
             before if before is not None else "—",
             after if after is not None else "—",
         )
+    finish("ok")
     logger.success(
         "Topic nightly done in {:.1f} minutes (batch {:,})", record.minutes, batch
     )
-    write_record(checkout, record)
     return EXIT_OK
 
 
@@ -350,6 +394,9 @@ def main(argv: list[str] | None = None) -> int:
         "--dry-run", action="store_true", help="print the steps; run nothing"
     )
     opts = parser.parse_args(argv)
+    if not opts.dry_run:
+        load_env(opts.root or repo_root())
+        signal.signal(signal.SIGTERM, _on_sigterm)
     return run_topic_nightly(
         root=opts.root,
         batch=opts.batch,

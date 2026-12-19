@@ -102,7 +102,10 @@ def test_ok_run_builds_counts_clears_cache_and_records(tmp_path):
         == tn.EXIT_OK
     )
     assert [c[:2] for c in f.calls] == [["build", "--selector"], ["build", "--select"]]
-    assert f.waits == [0.0, 0.0]
+    assert f.waits == [
+        0.0,
+        tn.TOPICS_WAIT_MINUTES,
+    ]  # skip when busy at the start, wait between the steps
     assert f.cleared == 1 and not f.alerts
     (record,) = f.records
     assert record.status == "ok" and record.batch == 500
@@ -154,15 +157,103 @@ def test_a_table_that_shrank_fails_and_alerts_after_clearing_the_cache(tmp_path)
     assert f.records[0].failed_step == "counts" and f.records[0].shrunk
 
 
-def test_a_count_error_does_not_stop_the_build(tmp_path):
+def test_no_build_without_the_counts_before(tmp_path):
     f = Fakes()
 
     def broken(project, names):
-        raise RuntimeError("no database")
+        raise LookupError("no LOCAL_DATABASE_URL")
 
     kwargs = f.kwargs() | {"count": broken}
-    assert tn.run_topic_nightly(root=_checkout(tmp_path), **kwargs) == tn.EXIT_OK
-    assert len(f.calls) == 2
+    assert tn.run_topic_nightly(root=_checkout(tmp_path), **kwargs) == tn.EXIT_FAIL
+    assert f.calls == [] and f.alerts
+    assert f.records[0].failed_step == "counts" and not f.records[0].shrunk
+
+
+def test_counts_after_failing_is_its_own_failure_not_a_shrink(tmp_path):
+    f = Fakes()
+    results = [{"gold.weekly_edition_item": 2_670_000}]
+
+    def count(project, names):
+        if results:
+            return results.pop()
+        raise OSError("connection refused")
+
+    kwargs = f.kwargs() | {"count": count}
+    assert tn.run_topic_nightly(root=_checkout(tmp_path), **kwargs) == tn.EXIT_FAIL
+    assert len(f.calls) == 2 and f.cleared == 1
+    (record,) = f.records
+    assert record.failed_step == "counts" and record.shrunk == []
+
+
+def test_the_live_week_may_empty_on_monday(tmp_path):
+    f = Fakes(
+        before={"gold.weekly_edition_live_item": 5000, "gold.weekly_edition": 40},
+        after={"gold.weekly_edition_live_item": 40, "gold.weekly_edition": 41},
+    )
+    assert tn.run_topic_nightly(root=_checkout(tmp_path), **f.kwargs()) == tn.EXIT_OK
+    assert (
+        not f.alerts
+        and f.records[0].counts_after["gold.weekly_edition_live_item"] == 40
+    )
+
+
+def test_busy_between_the_steps_is_a_failure_not_a_skip(tmp_path):
+    f = Fakes(codes=[0, dbt_guard.EXIT_BUSY])
+    assert tn.run_topic_nightly(root=_checkout(tmp_path), **f.kwargs()) == tn.EXIT_FAIL
+    assert f.alerts and f.records[0].failed_step == "topics"
+
+
+def test_a_broken_alert_still_records_the_failure(tmp_path):
+    f = Fakes(codes=[1])
+    order: list[str] = []
+
+    def alert(title, text):
+        order.append("alert")
+        raise ValueError("unknown url type")
+
+    def write(root, record):
+        order.append("record")
+        f.records.append(record)
+
+    kwargs = f.kwargs() | {"alert": alert, "write_record": write}
+    with pytest.raises(ValueError):
+        tn.run_topic_nightly(root=_checkout(tmp_path), **kwargs)
+    assert order == ["record", "alert"] and f.records[0].status == "failed"
+
+
+def test_the_real_alert_never_raises(monkeypatch):
+    import core_lib.job_watch as jw
+
+    def boom(*a, **k):
+        raise ValueError("unknown url type")
+
+    monkeypatch.setattr(jw, "send_ntfy", boom)
+    tn._alert("topic-nightly failed", "Step topics failed at 05:31.")
+
+
+def test_a_stop_signal_records_the_step_and_alerts(tmp_path):
+    f = Fakes()
+
+    def stopped(args, *, cwd, wait_minutes):
+        raise tn.Stopped("signal 15")
+
+    kwargs = f.kwargs() | {"run_guarded": stopped}
+    assert tn.run_topic_nightly(root=_checkout(tmp_path), **kwargs) == tn.EXIT_FAIL
+    assert f.records[0].failed_step == "meetings" and f.alerts
+
+
+def test_load_env_reads_dot_env_without_overriding(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        "LOCAL_DATABASE_URL=postgresql://x\nJOB_WATCH_NTFY_TOPIC=from-file\n"
+    )
+    monkeypatch.delenv("LOCAL_DATABASE_URL", raising=False)
+    monkeypatch.setenv("JOB_WATCH_NTFY_TOPIC", "already-set")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    tn.load_env(tmp_path)
+    import os
+
+    assert os.environ["LOCAL_DATABASE_URL"] == "postgresql://x"
+    assert os.environ["JOB_WATCH_NTFY_TOPIC"] == "already-set"
 
 
 def test_dry_run_runs_nothing(tmp_path):
