@@ -65,5 +65,13 @@ checks as (
     from {{ ref('int_recorded_meeting') }} as r
     inner join {{ ref('int_youtube__attribution_override') }} as o on o.video_id = r.video_id
     where r.jurisdiction_id is distinct from o.jurisdiction_id
+    union all
+    select 'montezuma_town_left_in_place_transcribed_meeting:' || p.video_id as check_name
+    from {{ ref('place_transcribed_meeting') }} as p
+    inner join doc_source as d on d.video_id = p.video_id
+    where d.document_source in ('localview', 'youtube_transcript_api')
+      and d.state_code = 'CO'
+      and d.jurisdiction_name = 'Montezuma'
+      and p.jurisdiction_id = 'montezuma_0851690'
 )
 select * from checks
