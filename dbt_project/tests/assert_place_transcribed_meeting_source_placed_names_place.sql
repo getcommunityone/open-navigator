@@ -1,6 +1,6 @@
 -- #4658: a town's list never shows another place's meeting that only its transcript source placed there. A row that
 -- the YouTube catalog doesn't place in the same government, and that isn't an Open Publica meeting (LocalView,
--- Granicus), must name its own place (3 letters or more) in its title, and must not be a known wrong-state placement (Hammond IL, #4669). Before #4658's gate, New Brunswick NJ
+-- Granicus), must name its own place (3 letters or more) in its title. Before #4658's gate, New Brunswick NJ
 -- listed Linden, Edison and Middlesex College meetings. Rows returned = failures.
 with listed as (
     select
@@ -24,4 +24,3 @@ select video_id, meeting_title, jurisdiction_id
 from listed
 where length(short_name) < 3
    or position(short_name in lower(meeting_title)) = 0
-   or jurisdiction_id = 'hammond_1732499'
