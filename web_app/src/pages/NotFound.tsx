@@ -1,9 +1,12 @@
 import { PLAIN_NAMES } from '../utils/plainNames'
 import { Link } from 'react-router-dom';
 import { HomeIcon, MagnifyingGlassIcon, DocumentTextIcon, MapIcon } from '@heroicons/react/24/outline';
+import SiteHeader from '../components/SiteHeader';
 
 export default function NotFound() {
   return (
+    <>
+    <SiteHeader />
     <main id="main-content" tabIndex={-1} className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex items-center justify-center px-4 focus:outline-none">
       <div className="max-w-2xl w-full text-center">
         {/* 404 Graphic */}
@@ -47,8 +50,8 @@ export default function NotFound() {
             >
               <HomeIcon className="h-6 w-6 text-gray-500 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
-                <div className="font-semibold text-gray-900 group-hover:text-blue-600">Home</div>
-                <div className="text-sm text-gray-500">Return to homepage</div>
+                <div className="font-semibold text-gray-900 group-hover:text-blue-600">Find your town</div>
+                <div className="text-sm text-gray-500">Enter your ZIP code on the home page</div>
               </div>
             </Link>
 
@@ -113,5 +116,6 @@ export default function NotFound() {
         </div>
       </div>
     </main>
+    </>
   );
 }
