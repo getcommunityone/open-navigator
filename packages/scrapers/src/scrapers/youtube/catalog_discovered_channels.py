@@ -413,7 +413,7 @@ def _yt_get_json(url: str, *, key_pool: YouTubeKeyPool, timeout: int = 20) -> di
                 key_pool.mark_exhausted(api_key)
                 continue
             summary = api_error_summary(payload) or f"HTTP {exc.code}"
-            raise YouTubeStopError(f"YouTube API returned {exc.code} ({summary}); stopping immediately") from exc
+            raise YouTubeStopError(f"YouTube API returned {exc.code} ({summary}); stopping immediately") from None
 
 
 def _parse_channel_item(item: dict[str, Any]) -> ChannelMeta:
