@@ -9,9 +9,13 @@ import pytest
 import shapefile
 from ingestion.special_districts.boundaries import (
     CO_DOLA_SOURCE,
+    TX_TWDB_GCD_SOURCE,
+    TX_TWDB_RA_SLD_SOURCE,
     match_rate_against_census,
     normalize_district_name,
     parse_co_dola_zip,
+    parse_tx_twdb_gcd_zip,
+    parse_tx_twdb_ra_sld_zip,
 )
 
 
@@ -53,6 +57,12 @@ def test_parse_co_dola_zip_filters_active_and_wraps_multipolygon(tmp_path):
         ("Bromley Park Metropolitan District No. 2", "Bromley Park Metro District 2"),
         ("Bromley Park Metropolitan District #2", "Bromley Park Metro District 2"),
         ("Clear Creek Water and Sanitation Dist.", "Clear Creek Water & San District"),
+        ("Brewster County Groundwater Conservation District", "Brewster County Groundwater Conservancy District"),
+        ("Post Oak Savannah Groundwater Conservation District", "Post Oak Savannah GCD"),
+        ("Bistone MWSD", "Bistone Municipal Water Supply District"),
+        ("Lubbock County WCID #1", "Lubbock County Water Control and Improvement District 1"),
+        ("Northeast Texas MWD", "Northeast Texas Mun Water District"),
+        ("Gulf Coast WA", "Gulf Coast Water Authority"),
     ],
 )
 def test_normalize_district_name_matches_variants(left, right):
@@ -66,3 +76,55 @@ def test_match_rate_against_census(tmp_path):
         ["Hyland Hills Park & Rec District", "Unrelated Water District"],
     )
     assert (matched, total) == (1, 2)
+
+
+def _make_tx_gcd_zip(path: Path) -> Path:
+    stem = path.parent / "TWDB_GCD_NOV2019"
+    with shapefile.Writer(str(stem)) as w:
+        w.field("DIST_NUM", "C", 10)
+        w.field("GWPACODE", "N", 10)
+        w.field("DISTNAME", "C", 80)
+        w.poly([[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]])
+        w.record("1700700", 770406, "BREWSTER COUNTY GROUNDWATER CONSERVATION DISTRICT")
+        # Duplicate DIST_NUM falls back to GWPACODE so distinct districts aren't dropped
+        w.poly([[[2, 2], [3, 2], [3, 3], [2, 3], [2, 2]]])
+        w.record("1700700", 770407, "ANOTHER GROUNDWATER CONSERVATION DISTRICT")
+
+    with zipfile.ZipFile(path, "w") as zf:
+        for ext in (".shp", ".dbf", ".shx"):
+            zf.write(stem.with_suffix(ext), f"TWDB_GCD_NOV2019{ext}")
+    return path
+
+
+def _make_tx_ra_sld_zip(path: Path) -> Path:
+    stem = path.parent / "RA_SLD"
+    with shapefile.Writer(str(stem)) as w:
+        w.field("DISTRICT_I", "C", 10)
+        w.field("NAME", "C", 80)
+        w.field("STATUS", "C", 2)
+        w.poly([[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]])
+        w.record("5460000", "Lower Colorado River Authority", "A")
+        w.poly([[[2, 2], [3, 2], [3, 3], [2, 3], [2, 2]]])
+        w.record("9999999", "Inactive Authority", "I")
+
+    with zipfile.ZipFile(path, "w") as zf:
+        for ext in (".shp", ".dbf", ".shx"):
+            zf.write(stem.with_suffix(ext), f"RA_SLD{ext}")
+    return path
+
+
+def test_parse_tx_twdb_gcd_zip_uses_srid_4269_and_fallback_id(tmp_path):
+    feats = parse_tx_twdb_gcd_zip(_make_tx_gcd_zip(tmp_path / "GCD_Shapefiles.zip"))
+    assert len(feats) == 2
+    assert {f.source_feature_id for f in feats} == {"1700700", "770407"}
+    assert all(f.source == TX_TWDB_GCD_SOURCE and f.state_code == "TX" and f.source_srid == 4269 for f in feats)
+    assert all(f.wkt.startswith("MULTIPOLYGON") for f in feats)
+
+
+def test_parse_tx_twdb_ra_sld_zip_filters_active(tmp_path):
+    feats = parse_tx_twdb_ra_sld_zip(_make_tx_ra_sld_zip(tmp_path / "RA_SLD_Shapefile.zip"))
+    assert len(feats) == 1
+    assert feats[0].source == TX_TWDB_RA_SLD_SOURCE
+    assert feats[0].source_feature_id == "5460000"
+    assert feats[0].state_code == "TX"
+    assert feats[0].source_srid == 4269

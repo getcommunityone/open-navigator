@@ -17,14 +17,21 @@ Grain: one row per jurisdiction_id.
 PK   : jurisdiction_id
 FK   : jurisdiction_id -> special_districts
 
-Match order (conservative 1:1 only — ambiguous ties are excluded rather than guessed):
-  1. exact_name_and_county      — unique normalized name within state AND intersects Census mailing county.
-  2. exact_name_state_unique    — unique normalized name within state; mailing county did not intersect
-                                  (e.g. management firm or law-firm mailing address in a neighboring county).
-  3. name_disambiguated_by_county — duplicate normalized name within state, uniquely resolved 1:1 by
+Match order (conservative 1:1 only — ambiguous ties are excluded rather than guessed).
+When a state has multiple boundary sources, matching is scoped to the highest-priority source
+matching each (state_code, norm_name) so overlapping datasets never inflate degree into a false tie:
+  - co_dola        : priority 1
+  - tx_twdb_gcd    : priority 1
+  - tx_twdb_ra_sld : priority 2
+  - other          : priority 99
+
+  1. exact_name_and_county        — unique normalized name within best source AND intersects Census mailing county.
+  2. exact_name_state_unique      — unique normalized name within best source; mailing county did not intersect
+                                    (e.g. management firm or law-firm mailing address in a neighboring county).
+  3. name_disambiguated_by_county — duplicate normalized name within best source, uniquely resolved 1:1 by
                                     intersecting the district's Census mailing county polygon.
 
-Note: NOT tagged 'serving' yet — stays local until additional priority states (WA, TX) and
+Note: NOT tagged 'serving' yet — stays local until additional priority states (WA, fresher TX) and
 zip_jurisdiction_overlap (#2927) integration are verified.
 */
 
@@ -47,28 +54,13 @@ norm_boundary as (
         b.district_name,
         b.source_url,
         b.geom,
-        trim(regexp_replace(
-            regexp_replace(
-                regexp_replace(
-                    regexp_replace(
-                        regexp_replace(
-                            regexp_replace(
-                                regexp_replace(
-                                    replace(lower(trim(b.district_name)), '&', ' and '),
-                                    '(?:\m(?:no|number)\s*\.?|#)\s*(\d+)\M', ' \1 ', 'g'
-                                ),
-                                '\mmetropolitan\M', 'metro', 'g'
-                            ),
-                            '\mpark\s+and\s+rec(?:reation)?\M', 'park rec', 'g'
-                        ),
-                        '\mwater\s+and\s+san(?:itation)?\M', 'water san', 'g'
-                    ),
-                    '\mfire\s+protection\M', 'fire', 'g'
-                ),
-                '\mdist\.?\M', 'district', 'g'
-            ),
-            '[^a-z0-9]+', ' ', 'g'
-        )) as norm_name
+        case b.source
+            when 'co_dola' then 1
+            when 'tx_twdb_gcd' then 1
+            when 'tx_twdb_ra_sld' then 2
+            else 99
+        end as source_priority,
+        trim(regexp_replace({{ norm_district_name('b.district_name') }}, '[^a-z0-9]+', ' ', 'g')) as norm_name
     from {{ source('bronze', 'bronze_special_district_boundary') }} as b
     where b.district_name is not null
       and b.geom is not null
@@ -80,32 +72,14 @@ norm_census as (
         d.state_code,
         d.county_jurisdiction_id,
         trim(regexp_replace(
-            regexp_replace(
-                regexp_replace(
-                    regexp_replace(
-                        regexp_replace(
-                            regexp_replace(
-                                regexp_replace(
-                                    replace(lower(trim(regexp_replace(d.census_name, '^\([^)]*\)\s*', ''))), '&', ' and '),
-                                    '(?:\m(?:no|number)\s*\.?|#)\s*(\d+)\M', ' \1 ', 'g'
-                                ),
-                                '\mmetropolitan\M', 'metro', 'g'
-                            ),
-                            '\mpark\s+and\s+rec(?:reation)?\M', 'park rec', 'g'
-                        ),
-                        '\mwater\s+and\s+san(?:itation)?\M', 'water san', 'g'
-                    ),
-                    '\mfire\s+protection\M', 'fire', 'g'
-                ),
-                '\mdist\.?\M', 'district', 'g'
-            ),
+            {{ norm_district_name("regexp_replace(d.census_name, '^\\([^)]*\\)\\s*', '')") }},
             '[^a-z0-9]+', ' ', 'g'
         )) as norm_name
     from {{ ref('special_districts') }} as d
     where d.census_name is not null
 ),
 
-pairs as (
+raw_pairs as (
     select
         c.jurisdiction_id,
         b.source,
@@ -114,9 +88,9 @@ pairs as (
         b.district_name,
         b.source_url,
         b.geom,
-        coalesce(ST_Intersects(b.geom, cg.geom), false) as in_county,
-        count(*) over (partition by c.jurisdiction_id) as c_deg,
-        count(*) over (partition by b.source, b.source_feature_id) as b_deg
+        b.source_priority,
+        min(b.source_priority) over (partition by c.jurisdiction_id) as best_priority,
+        coalesce(ST_Intersects(b.geom, cg.geom), false) as in_county
     from norm_census as c
     inner join norm_boundary as b
         on b.state_code = c.state_code
@@ -126,12 +100,21 @@ pairs as (
         on cg.jurisdiction_id = c.county_jurisdiction_id
 ),
 
+best_pairs as (
+    select
+        *,
+        count(*) over (partition by jurisdiction_id) as c_deg,
+        count(*) over (partition by source, source_feature_id) as b_deg
+    from raw_pairs
+    where source_priority = best_priority
+),
+
 scored as (
     select
         *,
         count(*) filter (where in_county) over (partition by jurisdiction_id) as c_in_county,
         count(*) filter (where in_county) over (partition by source, source_feature_id) as b_in_county
-    from pairs
+    from best_pairs
 )
 
 select
