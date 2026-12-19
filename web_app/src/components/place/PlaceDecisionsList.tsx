@@ -54,7 +54,7 @@ export function decisionVideoHref(
   if (startSeconds == null || startSeconds <= 0) return url
   try {
     const u = new URL(url)
-    if (u.hostname.includes('youtube.com') || u.hostname.includes('youtu.be')) {
+    if (u.hostname === 'youtu.be' || u.hostname === 'youtube.com' || u.hostname.endsWith('.youtube.com')) {
       u.searchParams.set('t', `${Math.floor(startSeconds)}s`)
       return u.toString()
     }
@@ -124,7 +124,9 @@ export function PlaceDecisionsView({
 
       {!pending && items.length === 0 && (
         <p className="mt-3 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-700">
-          No close or failed votes on record for {placeName}.
+          {filter === 'close'
+            ? `No close or failed votes on record for ${placeName}.`
+            : `No decided items on record for ${placeName}.`}
         </p>
       )}
 
