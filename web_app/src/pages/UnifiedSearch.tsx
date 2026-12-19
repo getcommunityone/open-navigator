@@ -17,6 +17,7 @@ import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultLi
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
+import { CountyBroadenView, broadenTarget, fetchCountyOf } from '../components/CountyBroaden'
 import StateSelect from '../components/StateSelect'
 import { withStateFilter } from '../lib/searchStateFilter'
 import { STATE_CODES } from '../lib/usStates'
@@ -660,6 +661,16 @@ function UnifiedSearchInner() {
     staleTime: 5 * 60 * 1000,
   })
   const placeBodies = selectedState && selectedCity ? bodiesData?.bodies : undefined
+  // "Include all of <County>" (#1181): ?county_fips= asks for it, and it is on only while the city's county is known
+  // from data and named, so the scope label can always say which county.
+  const { data: countyOfData } = useQuery({
+    queryKey: ['county-of', selectedState, selectedCity],
+    queryFn: () => fetchCountyOf(selectedState, selectedCity),
+    enabled: !!selectedState && !!selectedCity,
+    staleTime: 60 * 60 * 1000,
+  })
+  const countyTarget = broadenTarget(countyOfData)
+  const countyOn = !!countyTarget && searchParams.get('county_fips') === countyTarget.fips
   const selectedBody = selectedState ? sanitizeBody(searchParams.get('body') || '', selectedCity, placeBodies) : ''
   const selectedBodyLabel = placeBodies?.find((b) => b.body_type === selectedBody)?.body_type_label || ''
 
@@ -767,6 +778,7 @@ function UnifiedSearchInner() {
     if (selectedEin) params.ein = selectedEin
     if (selectedState) params.state = selectedState
     if (selectedCity) params.city = selectedCity
+    if (countyOn && countyTarget) params.county_fips = countyTarget.fips
     if (sortBy && sortBy !== 'relevance') params.sort = sortBy
     if (nteeCategory) params.ntee_code = nteeCategory
     if (orgTypesKey) params.org_type = orgTypesKey
@@ -787,7 +799,7 @@ function UnifiedSearchInner() {
   // cached counts; only a changed query/filter set refetches. limit=1 keeps the
   // per-type fetch minimal — we only consume `type_totals`, not the rows.
   const { data: tabCountsData, isLoading: isCountsLoading } = useQuery<SearchResponse>({
-    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, countyOn, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!searchEnabled) return null
       // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
@@ -884,7 +896,7 @@ function UnifiedSearchInner() {
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
   const { data: wordResults, isLoading: isSearching, error, refetch: refetchResults, isFetching: isRefetchingResults } = useQuery<SearchResponse>({
-    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, countyOn, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!effectiveTab) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: effectiveTab, limit: 20, page: currentPage }
@@ -976,7 +988,7 @@ function UnifiedSearchInner() {
     setSearchParams((prev) => withStateFilter(prev, next, query))
   }
 
-  const removeCity = () => change({ city: null, county: null, body: null, jurisdiction_details: null })
+  const removeCity = () => change({ city: null, county: null, county_fips: null, body: null, jurisdiction_details: null })
 
   /** Choose a body (#2823). */
   const changeBody = (next: string) => change({ body: next }, { replace: true })
@@ -1020,7 +1032,11 @@ function UnifiedSearchInner() {
   // Every one is named and can be taken off, so the reader can always see why there are few results (#4267).
   const placeChips: FilterChip[] = [
     ...(selectedState ? [{ key: 'state', label: expandStateName(selectedState) || selectedState, remove: () => changeState('') }] : []),
-    ...(selectedCity ? [{ key: 'city', label: selectedCity, remove: removeCity }] : []),
+    ...(selectedCity && countyOn && countyTarget
+      ? [{ key: 'county', label: `${selectedCity} and all of ${countyTarget.label}`, remove: () => change({ county_fips: null, page: null }) }]
+      : selectedCity
+        ? [{ key: 'city', label: selectedCity, remove: removeCity }]
+        : []),
   ]
   const chip = (key: string, on: boolean, label: string, patch: SearchPatch): FilterChip[] =>
     on ? [{ key, label, remove: () => change(patch) }] : []
@@ -2299,6 +2315,12 @@ function UnifiedSearchInner() {
                   bodies={placeBodies}
                   value={selectedBody}
                   onChange={changeBody}
+                />
+
+                <CountyBroadenView
+                  target={countyTarget}
+                  on={countyOn}
+                  onChange={(on) => change({ county_fips: on && countyTarget ? countyTarget.fips : null, page: null, tab: null })}
                 />
 
                 <DateFilter
