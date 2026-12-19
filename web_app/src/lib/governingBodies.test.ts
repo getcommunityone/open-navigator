@@ -8,6 +8,7 @@ import {
   memberLine,
   officialsHeard,
   roleLabel,
+  speakingLine,
   type BodyMember,
   type GoverningBody,
 } from './governingBodies'
@@ -73,6 +74,14 @@ describe('governingBodies helpers', () => {
   it('formats API dates without a timezone shift', () => {
     expect(formatDay('2026-11-17')).toBe('Nov 17, 2026')
     expect(formatDay(null)).toBe('—')
+  })
+
+  it('shows the speaking line only when at least 20 meetings were read (#4677)', () => {
+    expect(speakingLine({ meetings_read: 73, meetings_spoke: 41 })?.text).toBe("Spoke in 41 of 73 meetings we've read")
+    expect(speakingLine({ meetings_read: 20, meetings_spoke: 0 })?.text).toBe("Spoke in 0 of 20 meetings we've read")
+    expect(speakingLine({ meetings_read: 19, meetings_spoke: 12 })).toBeNull()
+    expect(speakingLine({ meetings_read: 0, meetings_spoke: 0 })).toBeNull()
+    expect(speakingLine({ meetings_read: null, meetings_spoke: null })).toBeNull()
   })
 
   it('lists each official once with their latest moment, newest first', () => {

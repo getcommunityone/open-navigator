@@ -336,3 +336,9 @@ the body that governs a point, and how to reach them, so a resident can contact 
   listed with its district as recorded, and the note says so. State legislators are not returned either.
 - Tests: `tests/test_api_governing_body_officials_245.py`. The point is never stored or logged, and both routes are
   on the response cache's never list.
+
+## Read meetings each official spoke in (#4677)
+
+Rules-only official turn-to-roster matching (`int_meeting_turn_roster_match`, `body_member_speaking`), the 20-meeting
+minimum before showing counts or shares, and the `MemberCards` display live in
+[Read meetings each official spoke in](body-member-speaking.md).

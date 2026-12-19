@@ -61,4 +61,22 @@ describe('member cards (#4398)', () => {
     expect(initials('Walt Maddox')).toBe('WM')
     expect(initials('Mary Ann de la Cruz')).toBe('MC')
   })
+
+  it('shows speaking count with info button only when at least 20 meetings were read (#4677)', () => {
+    const withCounts = body({
+      members: [
+        m({ person_id: 'p-busby', member_name: 'Lee Busby', meetings_read: 73, meetings_spoke: 41 }),
+        m({ person_id: 'p-howard', member_name: 'Raevan Howard', meetings_read: 19, meetings_spoke: 10 }),
+      ],
+    })
+    const data = { jurisdiction_id: 'x', jurisdiction_name: 'Testville', bodies: [withCounts] } as unknown as JurisdictionBodies
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <MemberCards data={data} />
+      </MemoryRouter>,
+    )
+    expect(html.match(/data-testid="member-speaking"/g)).toHaveLength(1)
+    expect(html).toContain('Spoke in 41 of 73 meetings we&#x27;ve read')
+    expect(html).not.toContain('Spoke in 10 of 19')
+  })
 })
