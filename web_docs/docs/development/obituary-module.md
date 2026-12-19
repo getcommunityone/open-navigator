@@ -42,6 +42,23 @@ Anyone may read published notices, with no key and no paywall, from any site's b
 Not done yet: the W3C Feed Validation Service check. It needs the feed live at a public address, so run it once the
 feed is deployed and paste the result into #3242.
 
+## Public pages (#3244)
+
+Built in `web_app/src/pages/` and `web_app/src/api/obituaries.ts`, reading `GET /api/v1/public/obituaries`:
+
+- **`/obituaries`** (`ObituaryDirectoryPage`): newest first, search `?q=`, town and state filters `?city=&state=`,
+  `?page=`. The scope line names the active filter. Each card shows a licence badge and the attribution; with `?q=` it
+  quotes the API's `match_snippet` with the matched words marked. With nothing published it shows "No notices have been
+  published yet." and never a sample notice.
+- **`/obituaries/:slug`** (`ObituaryNoticePage`): the served text, service details (a livestream link only if it is
+  `http(s)`), share buttons and a **Reuse this notice** drawer with copy for plain text with the attribution, an HTML
+  embed and the JSON API link. A notice that is not published shows "We have no published notice at this address."
+- **`/obituaries/open-data`** (`ObituaryOpenDataPage`): the nonprofit mission, the CC BY 4.0 and CC0 terms, the API
+  endpoints and parameters, the feed, the 100-requests-a-minute limit and the rule for living people.
+- Every page carries a licence note. `NOTICES_CAN_BE_READ` in `ObituarySubmitPage.tsx` is now `true`, so
+  `/obituaries/submit` shows the form.
+- Tests: `web_app/src/pages/ObituaryPages.test.tsx`.
+
 ## Photos
 
 Families (and partners) may add one photo to a notice. The owner decided on 2026-12-11 to keep photos in the
