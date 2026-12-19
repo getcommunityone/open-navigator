@@ -1,0 +1,45 @@
+version: 2
+
+seeds:
+  - name: jurisdiction_approval_limit
+    description: >
+      Each government's own purchasing or competitive-bid approval limit (#4442),
+      with the official source URL and verification date. Starts empty until
+      individual jurisdictions' ordinances or statutes are verified; item_flags
+      flags nothing for a government with no row here (never a default $50,000
+      limit). One row per (jurisdiction_id, limit_kind). After editing: dbt seed
+      --select jurisdiction_approval_limit, then rebuild item_flags.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - jurisdiction_id
+              - limit_kind
+    columns:
+      - name: jurisdiction_id
+        description: "Government id (FK to jurisdictions)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: limit_kind
+        description: "Kind of approval threshold: council_approval | formal_bid."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['council_approval', 'formal_bid']
+      - name: amount_usd
+        description: "Threshold amount in US dollars from the verified ordinance or statute."
+        data_tests:
+          - not_null
+      - name: source_url
+        description: "Official public URL documenting this limit."
+        data_tests:
+          - not_null
+      - name: as_of
+        description: "Date this limit and source_url were verified."
+        data_tests:
+          - not_null

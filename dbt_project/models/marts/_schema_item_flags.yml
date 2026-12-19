@@ -65,3 +65,22 @@ models:
       - name: anomaly_any
         description: "True for any flagged subject row (rollup convenience)."
         data_type: boolean
+
+unit_tests:
+  - name: item_flags_requires_sourced_jurisdiction_limit
+    model: item_flags
+    given:
+      - input: ref('event_financial_item')
+        rows:
+          - {event_financial_item_id: 'fi_1', analysis_id: 10, state_code: 'AL', jurisdiction_name: 'Testville', jurisdiction_type: 'city', amount: 28500}
+          - {event_financial_item_id: 'fi_2', analysis_id: 11, state_code: 'AL', jurisdiction_name: 'Unlisted', jurisdiction_type: 'city', amount: 49000}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'testville_0100001', state_code: 'AL', name: 'Testville', jurisdiction_type: 'city', is_government: true}
+          - {jurisdiction_id: 'unlisted_0100002', state_code: 'AL', name: 'Unlisted', jurisdiction_type: 'city', is_government: true}
+      - input: ref('jurisdiction_approval_limit')
+        rows:
+          - {jurisdiction_id: 'testville_0100001', limit_kind: 'formal_bid', amount_usd: 30000, source_url: 'https://example.gov/code/purchasing', as_of: '2026-12-19'}
+    expect:
+      rows:
+        - {flag_type: 'threshold_structuring', subject_ref: 'fi_1', state_code: 'AL', source_record_url: '/meetings/10'}

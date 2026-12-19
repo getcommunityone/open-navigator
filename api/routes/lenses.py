@@ -36,9 +36,10 @@ from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 
 
-# #4440: the threshold flags compare every contract with one default $50,000 limit (dbt var civic_approval_limit), not
-# each government's own limit, so they are not served. #4442 brings them back with each town's real limit and source.
-SERVE_THRESHOLD_FLAGS = False
+# #4442: threshold flags are served only when backed by a government's own sourced limit in
+# jurisdiction_approval_limit (evidence must carry approval_limit and non-empty source_url).
+# Legacy $50,000-default rows without source_url are filtered out in SQL below.
+SERVE_THRESHOLD_FLAGS = True
 
 router = APIRouter(prefix="/api/lenses", tags=["lenses"])
 
@@ -401,23 +402,37 @@ iso_date = _iso_date
 
 def _build_flag_card(row: Any) -> LensCard:
     """
-    Build a Raised-Eyebrows card from an item_flags row joined to its financial
-    item. No `url`: the flag's source_record_url is /meetings/{id}, which has no
-    frontend route yet, so we leave it unlinked (a 404 is worse than no link).
+    Build a review-prompt card from an item_flags row joined to its financial
+    item (#4442). Always names the town's own sourced limit and source_url.
     """
     evidence = _parse_json(row["evidence"]) or {}
     pct = evidence.get("pct_below_limit")
-    # Exact amount (not money_fmt) — rounding $49,991 to "$50.0K" would hide the
-    # very "just under the limit" signal this lens is about.
+    limit_val = evidence.get("approval_limit")
+    limit_kind = str(evidence.get("limit_kind") or "").strip().lower()
+    source_url = str(evidence.get("source_url") or "").strip()
+    as_of = str(evidence.get("as_of") or "").strip()
+    kind_label = {
+        "formal_bid": "formal bid limit",
+        "council_approval": "council approval limit",
+    }.get(limit_kind, "approval limit")
+    # Exact amount (not money_fmt) — rounding would hide how close the item sits to the limit.
     try:
         amount_str = f"${float(row['amount']):,.0f}"
     except (TypeError, ValueError):
         amount_str = money_fmt(row["amount"])
+    try:
+        limit_str = f"${float(limit_val):,.0f}" if limit_val is not None else None
+    except (TypeError, ValueError):
+        limit_str = None
     stats: List[LensStat] = [LensStat(value=amount_str, label="Amount", tone="red")]
     if row["amount_type"]:
         stats.append(LensStat(value=str(row["amount_type"])[:18], label="Type", tone="amber"))
     if pct is not None:
-        stats.append(LensStat(value=f"{pct}% under", label="Approval limit", tone="blue"))
+        stats.append(LensStat(value=f"{pct}% under", label=limit_str or "Limit", tone="blue"))
+    badge = f"Near {limit_str} {kind_label}" if limit_str else "Near recorded limit"
+    desc_parts: List[str] = []
+    if source_url:
+        desc_parts.append(f"Limit source: {source_url}" + (f" (as of {as_of})" if as_of else ""))
     # Drill down to the flagged item's real meeting record. analysis_id is the
     # event_meeting_id; ?item highlights this specific line on the page.
     meeting_id = row["analysis_id"]
@@ -433,10 +448,11 @@ def _build_flag_card(row: Any) -> LensCard:
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=None,
-        badge="Near a $50,000 amount",
+        badge=badge,
         url=url,
         state_code=row["state_code"],
         state=row["state"],
+        description=" · ".join(desc_parts) if desc_parts else None,
     )
 
 
@@ -815,6 +831,11 @@ async def get_lenses(
                         JOIN event_financial_item fi
                           ON fi.event_financial_item_id = f.subject_ref
                         WHERE TRUE{flag_where}
+                          AND (f.flag_type <> 'threshold_structuring' OR (
+                            f.evidence ? 'source_url'
+                            AND nullif(btrim(f.evidence->>'source_url'), '') IS NOT NULL
+                            AND f.evidence ? 'approval_limit'
+                          ))
                         ORDER BY f.anomaly_score DESC NULLS LAST
                         LIMIT ${fidx}
                     """
