@@ -192,6 +192,23 @@ describe('chartSpec', () => {
     expect(spec.note).toBe('Showing the most recent 3 of 9.')
     expect(spec.drawn).toBe(3)
   })
+  it('meeting mentions keep speaker_role when speaker_display_name is absent (#3064)', () => {
+    const spec = chartSpec('meeting-mentions', {
+      counts: { passages: 3 },
+      items: [
+        { data_center_meeting_mention_id: 'role-only', meeting_date: '2025-05-01', speaker_display_name: null, speaker_role: 'Resident' },
+        { data_center_meeting_mention_id: 'named', meeting_date: '2025-04-01', speaker_display_name: 'Amy N.', speaker_role: 'Resident' },
+        { data_center_meeting_mention_id: 'none', meeting_date: '2025-03-01', speaker_display_name: null, speaker_role: null },
+      ],
+    } as never)!
+    expect(spec.kind).toBe('dots')
+    if (spec.kind !== 'dots') return
+    expect(spec.groups[0]!.dots).toEqual([
+      expect.objectContaining({ id: 'role-only', speakerName: null, role: 'Resident' }),
+      expect.objectContaining({ id: 'named', speakerName: 'Amy N.', role: 'Resident' }),
+      expect.objectContaining({ id: 'none', speakerName: null, role: null }),
+    ])
+  })
   it('agenda items split upcoming and past; a dot without a document has no link', () => {
     const spec = chartSpec('agenda-items', {
       counts: { upcoming: 1, past: 1 },

@@ -27,9 +27,12 @@ describe('positionChips', () => {
 })
 
 describe('people lines', () => {
-  it('names the speaker as served, or nothing', () => {
+  it('names the speaker as served, falls back to role alone, or returns null with neither', () => {
     expect(speakerLine({ speaker_display_name: 'Amy N.', speaker_role: 'Resident' })).toBe('Amy N. · Resident')
-    expect(speakerLine({ speaker_display_name: null, speaker_role: 'Resident' })).toBeNull()
+    expect(speakerLine({ speaker_display_name: null, speaker_role: 'Resident' })).toBe('Resident')
+    expect(speakerLine({ speaker_display_name: '  ', speaker_role: 'Resident' })).toBe('Resident')
+    expect(speakerLine({ speaker_display_name: null, speaker_role: null })).toBeNull()
+    expect(speakerLine({ speaker_display_name: '  ', speaker_role: '  ' })).toBeNull()
   })
   it('counts the commenters it does not list', () => {
     expect(commentersLine({ commenters: ['Ken C.', 'April W.', 'Fig M.'], commenter_count: 14 })).toBe(

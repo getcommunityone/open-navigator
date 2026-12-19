@@ -665,7 +665,7 @@ export function chartSpec(
               ...meetingVideo(m.video_url, m.start_seconds),
               quote: m.evidence ?? null,
               speakerName: m.speaker_display_name ?? null,
-              role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+              role: m.speaker_role ?? null,
               stanceNote: dataCenterQuoteNote(m.ai_public_lean, m.ai_official_action),
               facets: {
                 year: yearOf(m.meeting_date) ?? null,
