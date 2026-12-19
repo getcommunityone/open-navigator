@@ -1,0 +1,50 @@
+---
+title: Special district boundaries survey
+sidebar_label: Special district boundaries survey
+description: Survey of public government GIS boundary sources for the top eight special-district states (CA, IL, CO, FL, TX, WA, PA, NY) (#2928).
+---
+
+# Special district boundaries survey
+
+Survey of public government GIS sources for special-district service polygons across the eight states with the most
+tracked districts (CA, IL, CO, FL, TX, WA, PA, NY). Issue: [#2928](https://github.com/getcommunityone/open-navigator/issues/2928).
+Checked 2026-12-19.
+
+:::note
+Government public-record sites only, fetched politely (`AGENTS.md`, Scraping). Where a portal's licence or bulk-fetch
+terms were not directly read during this survey, that cell is marked **verify before bulk load** rather than assumed.
+:::
+
+## Summary by state
+
+| State | Primary public source(s) | Coverage | Format / access | Licence / terms | Ready for loader? |
+|---|---|---|---|---|---|
+| **CO** | Colorado Department of Local Affairs (DOLA) via [Colorado Information Marketplace](https://data.colorado.gov/) and [Colorado Geospatial Portal](https://geodata.colorado.gov/) ([State Demography Office GIS](https://demography.dola.colorado.gov/)) | Statewide active special districts (metropolitan, water & sanitation, fire, park & rec, library, cemetery) | Direct download (GIS layers / shapefile) | Public state portal — **verify dataset licence & non-survey disclaimer before bulk load** | **Yes (first wave)** |
+| **WA** | Washington State Department of Revenue (DOR): [Property Tax Data Downloads](https://dor.wa.gov/taxes-rates/property-tax/property-tax-data-downloads) and [Sales Tax GIS Data Downloads](https://dor.wa.gov/taxes-rates/retail-sales-tax/sales-tax-rate-changes/gis-data-downloads) (also [WA GeoPortal](https://geo.wa.gov/)) | Statewide property-tax districts (fire, library, EMS, flood, cemetery, airport, Tax Code Areas) and sales-tax districts | Direct ZIP shapefile download (annual property / quarterly sales) | Public state agency download — **verify terms before bulk load** | **Yes (first wave)** |
+| **TX** | [TCEQ Water Districts Map Viewer](https://www.tceq.texas.gov/gis/water-districts-viewer) / [TCEQ GIS Data Hub](https://www.tceq.texas.gov/gis), [TWDB GIS Data](https://www.twdb.texas.gov/mapping/gisdata.asp), [TxGIO DataHub](https://data.geographic.texas.gov/) | Statewide water districts (MUDs, WCIDs, SUDs, PWS); county appraisal districts (e.g., HCAD, MCAD) carry fresher MUD shapefiles | Interactive viewer / GIS downloads; county CAD downloads | Public state/county agencies — **verify terms & direct shapefile availability before bulk load** | **Yes (first wave, water districts)** |
+| **CA** | California State Board of Equalization (BOE) Tax Rate Areas (TRA) and county roll datasets; [California State Geoportal](https://gis.data.ca.gov/); county LAFCOs | Decentralized: county-level TRA polygons; statewide compilation reference via California Special Districts Association (CSDA) | County GIS / state geoportal layers | Public state/county portals — **verify LAFCO/BOE and CSDA terms before bulk load** | Partial (county-by-county or CSDA check) |
+| **FL** | [Florida Geographic Data Library (FGDL)](https://fgdl.org/) (university-hosted clearinghouse, `.org`), [Florida Geospatial Open Data Portal](https://geodata.dep.state.fl.us/), and [FloridaCommerce Special Districts list](https://www.floridajobs.org) | Official non-spatial district list statewide; parcel-level `TAXAUTHCD` / `PUBLICLND` codes identify taxing districts | ESRI Shapefile / FGDB / GeoJSON parcels; CSV district directory | Public state/university clearinghouse — **verify FGDL redistribution terms per provider before bulk load** | Partial (requires dissolving parcels by tax code) |
+| **IL** | Individual county GIS / County Clerk portals (e.g., Cook County Open Data, Lake County GIS); Illinois Dept. of Revenue (`REV.GIS.Tech@illinois.gov`) | Decentralized: no single statewide shapefile on `data.illinois.gov` | County GIS portals; IDOR boundary coordination | Public county/state agencies — **verify per county** | No (decentralized counties) |
+| **PA** | [Pennsylvania Spatial Data Access (PASDA)](https://www.pasda.psu.edu/) (university-hosted clearinghouse, `.edu`) and [PA Open Data Portal](https://data.pa.gov/) plus county GIS offices | Decentralized: baseline municipalities, counties, and school districts statewide; authorities published per county/authority | PASDA downloads (provider-specific) | Public clearinghouse — **verify redistribution terms per provider** | No (decentralized counties/authorities) |
+| **NY** | [NYS GIS Clearinghouse](https://gis.ny.gov/) / [NYS GIS Data Hub](https://gisdata.ny.gov/) (ITS & ORPTS tax parcels) plus county GIS portals (e.g., Westchester) | Baseline civil boundaries statewide; fire/water/lighting districts tied to county tax parcel benefit codes | Shapefile / FGDB / web services; county portals | Public state/county clearinghouse — **verify NYS ITS licence before bulk load** | Partial (county parcels or county GIS) |
+
+## Recommended first three states for the loader
+
+Issue [#2928](https://github.com/getcommunityone/open-navigator/issues/2928) asks for `python -m ingestion.special_districts.boundaries --state <XX>`
+to cover at least the first three states. Based on this survey:
+
+1. **CO (`DOLA`):** single statewide multi-category special-district inventory published directly through Colorado's state
+   open-data portals. Note the state disclaimer that digitized legacy boundaries are informational, not survey-grade.
+2. **WA (`DOR`):** clean annual ZIP shapefiles for property-tax districts (fire, library, EMS, flood, cemetery, airport,
+   Tax Code Areas) plus quarterly sales-tax districts.
+3. **TX (`TCEQ` / `TWDB` / `TxGIO`):** statewide water-district coverage (MUDs, WCIDs, SUDs), supplemented later by
+   high-volume county appraisal districts where needed.
+
+## Next steps (tracked on #2928)
+
+1. Confirm licence/terms and direct machine-readable download URLs for **CO**, **WA**, and **TX** before coding the
+   first bulk pull.
+2. Add `bronze.bronze_special_district_boundary` (`PK (source, source_feature_id)`, SRID `4269` `MultiPolygon`) and
+   `python -m ingestion.special_districts.boundaries --state CO|WA|TX`.
+3. Match loaded polygons to `special_districts.census_gov_id` by name and county, reporting the share matched per state.
+4. Feed matched `special_district_boundary` rows into `zip_jurisdiction_overlap` (#2927).
