@@ -453,6 +453,7 @@ CIVIC_SERVING = frozenset(
         "data_center_community_event",
         "data_center_community_event_source",
         "data_center_community_event_recording",
+        "data_center_community_event_passage",
         # recent transcribed-but-unanalyzed meetings for the homepage "What's New"
         # rail (#509): one small row per meeting from the last 180 days, with the
         # stored topic/question evidence passage (no transcript text, #496).

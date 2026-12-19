@@ -2696,6 +2696,79 @@ async def suggest_corrected_query(raw: str | None) -> str | None:
         return None
 
 
+DC_PASSAGE_RESULT_CAP = 3
+
+
+async def search_data_center_meeting_passages_pg(
+    conn,
+    query: str,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    limit: int = DC_PASSAGE_RESULT_CAP,
+) -> List[SearchResult]:
+    """Passages from the recordings of company-hosted data center meetings (#552).
+
+    Reads public.data_center_community_event_passage: ~3-minute windows of a confirmed event's own
+    recording (never a news channel's coverage), with the matching words in <mark>. Each result links
+    to the video at the window's first second and says the host is a company, not a government.
+    Returns [] when the table is not published yet.
+    """
+    where = [f"to_tsvector('english', passage_text) @@ {text_tsquery(query, 1)}"]
+    params: list = [expand_phrase_spellings(query)]
+    if state:
+        params.append(state.upper())
+        where.append(f"state_code = ${len(params)}")
+    if city and city.strip():
+        params.append(city.strip())
+        where.append(f"lower(city) = lower(${len(params)})")
+    params.append(max(1, limit))
+    sql = f"""
+        SELECT community_event_passage_id, community_event_id, video_id, watch_url, start_seconds,
+               event_title, event_date, host_name, project_name, city, state_code, state,
+               ts_headline('english', passage_text, {text_tsquery(query, 1)},
+                           'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>') AS snippet
+        FROM data_center_community_event_passage
+        WHERE {" AND ".join(where)}
+        ORDER BY ts_rank(to_tsvector('english', passage_text), {text_tsquery(query, 1)}) DESC,
+                 event_date DESC NULLS LAST, community_event_passage_id
+        LIMIT ${len(params)}
+    """
+    try:
+        rows = await conn.fetch(sql, *params)
+    except asyncpg.exceptions.UndefinedTableError:
+        return []
+    results: List[SearchResult] = []
+    for row in rows:
+        date_str = row['event_date'].strftime('%Y-%m-%d') if row['event_date'] else ''
+        place = ", ".join(p for p in (row['city'], row['state']) if p)
+        host = f"Hosted by {row['host_name']}" if row['host_name'] else "Hosted by a company"
+        results.append(SearchResult(
+            result_type='document',
+            title=row['event_title'] or 'Company-hosted community meeting',
+            subtitle=" - ".join(p for p in (host + " (company meeting, not a government meeting)", place, date_str) if p),
+            description=row['snippet'] or '',
+            url=row['watch_url'],
+            score=1.0,
+            metadata={
+                'document_id': row['community_event_passage_id'],
+                'document_type': 'transcript',
+                'document_source': 'data_center_community_event',
+                'community_event_id': row['community_event_id'],
+                'video_id': row['video_id'],
+                'video_url': row['watch_url'],
+                'start_seconds': float(row['start_seconds']) if row['start_seconds'] is not None else None,
+                'host_name': row['host_name'],
+                'project_name': row['project_name'],
+                'state': row['state'],
+                'state_code': row['state_code'],
+                'city': row['city'],
+                'date': date_str,
+            },
+        ))
+    return results
+
+
+
 async def search_documents_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -2962,6 +3035,13 @@ async def search_documents_pg(
                         'corrected_query': corrected_query,
                     }
                 ))
+
+            # #552: a few passages from company-hosted meeting recordings, on the first page of a text search.
+            if query and query.strip() and offset == 0 and not (county_fips and county_fips.strip()):
+                try:
+                    results.extend(await search_data_center_meeting_passages_pg(conn, query, state, city))
+                except Exception as dc_err:  # never let the extra leg break document search
+                    logger.warning("data center meeting passages skipped: {}", dc_err)
 
             logger.info(f"📄 PostgreSQL documents search: {len(results)} results")
             return results

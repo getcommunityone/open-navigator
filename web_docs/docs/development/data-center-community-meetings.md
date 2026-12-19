@@ -60,6 +60,15 @@ so no meeting crawl finds them; local news and the companies' own press releases
 5. `GET /api/data-centers/community-events?state=&city=&project_id=` and `GET /api/data-centers/projects` feed the
    "Company meetings" and "Projects" sections of `/data-centers`.
 
+5. `data_center_community_event_passage` (#552) turns the captions that `--fetch-captions` writes into searchable
+   passages: one row per (`community_event_id`, `passage_index`), a ~3-minute window of timed captions (or a
+   2,500-character window when a transcript has no timing), with `watch_url` jumping to the window's first second.
+   Only a confirmed event whose `recording_url` a `youtube_search` source calls `recording` is read; a video any
+   source calls `news_coverage`, and a link only an article carries, is never read as the meeting's transcript.
+   `/search` (documents type) adds up to 3 of these passages on the first page of a text search, each with a
+   `ts_headline` snippet and labelled as a company meeting, not a government meeting. The model needs a build after
+   captions are fetched; until it is published the search leg returns nothing.
+
 ## Decisions
 
 - **Hosted by a company, never a government meeting.** Every event has `host_type = 'company'` and the page

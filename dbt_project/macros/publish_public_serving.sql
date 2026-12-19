@@ -318,6 +318,9 @@
         "where state_code in {{states}} or state_code is null)",
     'data_center_community_event_recording':
         "_s.community_event_id in (select community_event_id from gold.data_center_community_event "
+        "where state_code in {{states}} or state_code is null)",
+    'data_center_community_event_passage':
+        "_s.community_event_id in (select community_event_id from gold.data_center_community_event "
         "where state_code in {{states}} or state_code is null)"
 } -%}
 {#- bill_sponsorship is DROPPED from serving entirely (removed from `served`):
@@ -392,7 +395,7 @@
     'mdm_organization_data_center', 'data_center_project', 'data_center_project_company',
     'data_center_project_jurisdiction', 'data_center_project_figure', 'data_center_project_mention',
     'data_center_community_event', 'data_center_community_event_source',
-    'data_center_community_event_recording',
+    'data_center_community_event_recording', 'data_center_community_event_passage',
     'ballot_measure_data_center', 'data_center_community_action', 'data_center_community_action_source',
     'mdm_organization_short_term_rental', 'short_term_rental_company_mention',
     'data_center_employment', 'data_center_job_source',
