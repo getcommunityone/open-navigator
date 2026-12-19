@@ -36,6 +36,10 @@ def test_civicplus_guesses_extracts_host_and_skips_social() -> None:
     assert vs.civicplus_guesses(fb) == []
     empty = Place("no_01", "NoSite", "AL", "town", "0100003", 500, website_url=None)
     assert vs.civicplus_guesses(empty) == []
+    bad = Place("bad_01", "BadUrl", "AL", "town", "0100004", 500, website_url="https://[::1")
+    assert vs.civicplus_guesses(bad) == []
+    sub_yt = Place("yt_01", "YtSub", "AL", "town", "0100005", 500, website_url="https://m.youtube.com/c/example")
+    assert vs.civicplus_guesses(sub_yt) == []
 
 
 def test_civicplus_read_accepts_marker_and_rejects_soft_404() -> None:

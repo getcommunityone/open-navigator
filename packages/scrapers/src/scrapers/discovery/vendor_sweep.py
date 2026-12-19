@@ -319,11 +319,17 @@ def civicplus_guesses(place: Place) -> list[Guess]:
     raw = (place.website_url or "").strip()
     if not raw:
         return []
-    parsed = httpx.URL(raw if "//" in raw else f"https://{raw}")
+    try:
+        parsed = httpx.URL(raw if "//" in raw else f"https://{raw}")
+    except httpx.InvalidURL:
+        return []
     host = (parsed.host or "").lower().rstrip(".")
     if not host or "." not in host or host in _SKIP_OWN_SITE_HOSTS:
         return []
-    if any(host.endswith(f".{skip}") for skip in ("facebook.com", "instagram.com", "twitter.com", "x.com", "wikipedia.org")):
+    if any(
+        host.endswith(f".{skip}")
+        for skip in ("facebook.com", "instagram.com", "twitter.com", "x.com", "wikipedia.org", "youtube.com", "nextdoor.com")
+    ):
         return []
     return [Guess(host, "exact")]
 
