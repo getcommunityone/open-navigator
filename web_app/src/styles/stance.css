@@ -3164,7 +3164,7 @@ svg[data-hero-zoom] {
 }
 @media (max-width: 767px) {
   .stance-story[data-sbar] {
-    --sbar-h: 64px;
+    --sbar-h: 72px;
     padding-bottom: calc(var(--sbar-h) + env(safe-area-inset-bottom));
   }
   /* Each screen is one frame less the bar, so the bar never covers a screen's own controls. */
@@ -3185,9 +3185,9 @@ svg[data-hero-zoom] {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: var(--sbar-h, 64px);
+    min-height: var(--sbar-h, 72px);
     box-sizing: border-box;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--paper);
     border-top: 1px solid var(--ink);
     box-shadow: 0 -6px 18px color-mix(in srgb, var(--ink) 12%, transparent);
@@ -3535,8 +3535,9 @@ html.stance-snap .stance-intro {
 }
 @media (max-width: 767px) {
   .folio .story-next-fixed {
+    box-sizing: border-box;
     right: calc(12px + env(safe-area-inset-right));
-    bottom: calc(8px + env(safe-area-inset-bottom));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 140px);
     padding: 0 20px;
   }
@@ -3735,14 +3736,14 @@ html.stance-snap .stance-intro {
   min-width: 0;
 }
 
-/* Phones (#1337, #4783): the bar wraps instead of squeezing; the headline takes the full width (less the Close), wraps normally and
-   is smaller; the note sits under it. Clean top padding keeps the headline clear of the sticky site header border. */
+/* Phones (#1337, #4783, #4791): the bar wraps instead of squeezing; the headline takes the full width (less the Close), wraps normally and
+   is smaller; the note sits under it. Balanced top padding keeps the headline clear of the sticky site header border without an oversized gap. */
 @media (max-width: 767px) {
   .stance-story .stance-top {
     flex-wrap: wrap;
-    padding-top: 12px;
+    padding-top: 8px;
     padding-bottom: 8px;
-    gap: 4px 8px;
+    gap: 2px 8px;
   }
   .stance-story .stance-top-text {
     flex: 1 1 100%;
