@@ -172,8 +172,8 @@ def _parse_speaker_slugs(value: Any) -> List[str]:
     """
     Parse a decision's `speaker_ids` (a jsonb array of person_id slugs from
     public.decision_speakers; the pool has no jsonb codec so it arrives as text)
-    into a list of slug strings. Defaults to [] when null/missing/not-a-list.
-    Slugs are emitted RAW — the frontend humanizes them via parseSpeaker().
+    into a list of privacy-redacted speaker slugs (#4744). Defaults to [] when
+    null/missing/not-a-list.
     """
     if isinstance(value, str):
         try:
@@ -182,7 +182,9 @@ def _parse_speaker_slugs(value: Any) -> List[str]:
             return []
     if not isinstance(value, list):
         return []
-    return [s for s in value if isinstance(s, str)]
+    from api.routes.decision_people import redact_speaker_slugs
+
+    return redact_speaker_slugs(s for s in value if isinstance(s, str))
 
 # State name to code mapping for input normalization
 STATE_NAME_TO_CODE = {

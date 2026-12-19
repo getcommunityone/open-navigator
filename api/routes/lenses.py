@@ -356,15 +356,16 @@ def _stats_next(row: Any) -> List[LensStat]:
 
 def _speaker_slugs(row: Any) -> List[str]:
     """
-    Parse a row's `speaker_ids` (jsonb -> text via asyncpg) into a list of slug
-    strings. Defaults to [] when the column is missing (flag/gap cards never
-    select it), null (decision has no testimony), or not a list. Slugs are
-    emitted RAW — the frontend humanizes them via parseSpeaker().
+    Parse a row's `speaker_ids` (jsonb -> text via asyncpg) into a list of
+    privacy-redacted speaker slugs (#4744). Defaults to [] when missing, null,
+    or not a list.
     """
     raw = _parse_json(row.get("speaker_ids"))
     if not isinstance(raw, list):
         return []
-    return [s for s in raw if isinstance(s, str)]
+    from api.routes.decision_people import redact_speaker_slugs
+
+    return redact_speaker_slugs(s for s in raw if isinstance(s, str))
 
 
 def _build_card(row: Any, label: str, stats: List[LensStat]) -> LensCard:

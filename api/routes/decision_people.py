@@ -411,6 +411,68 @@ def _jsonb(raw: Any) -> Any:
         return None
 
 
+def redact_speaker_slug(slug: str) -> Optional[str]:
+    """Redact a raw ``speaker_id`` slug for wire emission (#4744).
+
+    - Officials (slug carries an official title/phrase) are returned unchanged.
+    - Minors/students and honorific+surname without an official title return None.
+    - Private residents and unknown-role speakers keep only first name + last
+      initial (``rodry_r_resident``, ``kyle_d``), or the non-name role word
+      (``resident``) when only one name token precedes the role.
+    """
+    toks = [t for t in (slug or "").strip().lower().split("_") if t]
+    while toks and toks[-1].isdigit():
+        toks.pop()
+    if not toks or any(t in MINOR_TOKENS for t in toks):
+        return None
+    if toks[0] in LEAD_TITLES:
+        return slug
+    for i in range(len(toks)):
+        for ph in _PHRASES:
+            if tuple(toks[i : i + len(ph)]) == ph:
+                if _ROLE_PHRASES[ph][1]:
+                    return slug
+                break
+    if toks[0] in HONORIFICS:
+        return None
+
+    role_at: Optional[int] = None
+    role_ph: Optional[tuple[str, ...]] = None
+    for i in range(len(toks)):
+        for ph in _PHRASES:
+            if tuple(toks[i : i + len(ph)]) == ph:
+                role_at, role_ph = i, ph
+                break
+        if role_at is not None:
+            break
+
+    suffixes = {"sr", "jr", "ii", "iii", "iv"}
+    role_noise = {"unknown", "unidentified", "person", "role"}
+    raw_name = toks[:role_at] if role_at is not None else toks
+    name_toks = [t for t in raw_name if t not in _NOT_A_NAME and t not in suffixes and not t.isdigit()]
+    role_tail = "_".join(role_ph) if role_ph and role_ph[0] not in role_noise else ""
+
+    if role_at is not None:
+        if len(name_toks) >= 2:
+            base = f"{name_toks[0]}_{name_toks[-1][0]}"
+            return f"{base}_{role_tail}" if role_tail else base
+        return role_tail or None
+
+    if len(name_toks) >= 2:
+        return f"{name_toks[0]}_{name_toks[1][0]}"
+    return None
+
+
+def redact_speaker_slugs(slugs: Iterable[str]) -> list[str]:
+    """Redact a list of raw speaker slugs for API JSON responses (#4744)."""
+    out: list[str] = []
+    for s in slugs:
+        redacted = redact_speaker_slug(s)
+        if redacted:
+            out.append(redacted)
+    return out
+
+
 def people_fields(r: dict[str, Any], officials: Optional[OfficialIndex] = None) -> dict[str, Any]:
     """supported_by / opposed_by / supported_view / opposition_recorded / vote_yes / vote_no for one event_decision row
     (JSONB columns may arrive as TEXT: the pool has no JSONB codec)."""
