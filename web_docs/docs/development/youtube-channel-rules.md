@@ -48,3 +48,23 @@ YouTube oEmbed which channel uploaded each one (`author_url`), and adds that cha
   signal any search hit needs.
 
 Tests: `packages/scrapers/tests/test_youtube_channel_from_embeds_772.py`.
+
+## Channels found through Open Publica and LocalView (#4738)
+
+`packages/scrapers/src/scrapers/youtube/catalog_discovered_channels.py` adds government channels surfaced by Open Publica
+meeting video IDs and LocalView's YouTube channel table into `bronze.bronze_events_channels`:
+
+- `discovery_method = 'openpublica_video'` for channels resolved from Open Publica (`openpublica_youtube_channels.psv`
+  and remaining Open Publica places via official YouTube Data API v3 `videos.list` + `channels.list`).
+- `discovery_method = 'localview_catalog'` for channels resolved from LocalView (`localview_channels_not_in_catalog.psv`,
+  with `in_localview = TRUE`).
+- Every API call runs sequentially via `YouTubeKeyPool` and stops immediately on non-quota HTTP `403`/`429`.
+- Non-government channels (local newspapers, music radio stations, empty non-government channels) are flagged
+  `is_government = FALSE`, `flagged_as_junk = TRUE` in `bronze.bronze_events_channels` and recorded with
+  `is_junk = TRUE` and a plain reason in `bronze.bronze_youtube_channel_classification`.
+- When a LocalView channel's own title explicitly names a different place than LocalView's `st_fips` tag (for example
+  `City of Santa Clara` vs `Santa Clarita`, or `Ypsilanti Township` vs `Ypsilanti` city), the loader matches on the
+  channel's stated name instead of trusting the stale `st_fips`.
+- Inserts use `ON CONFLICT (channel_id) DO NOTHING`, so existing catalog rows and classifications are never overwritten.
+
+Tests: `packages/scrapers/tests/test_catalog_discovered_channels_4738.py`.
