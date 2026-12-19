@@ -3735,14 +3735,14 @@ html.stance-snap .stance-intro {
   min-width: 0;
 }
 
-/* Phones (#1337): the bar wraps instead of squeezing; the headline takes the full width (less the Close), wraps normally and
-   is smaller; the note sits under it. The bar stays under a quarter of the screen. */
+/* Phones (#1337, #4783): the bar wraps instead of squeezing; the headline takes the full width (less the Close), wraps normally and
+   is smaller; the note sits under it. Clean top padding keeps the headline clear of the sticky site header border. */
 @media (max-width: 767px) {
   .stance-story .stance-top {
     flex-wrap: wrap;
-    padding-top: 4px;
-    padding-bottom: 6px;
-    gap: 2px 8px;
+    padding-top: 12px;
+    padding-bottom: 8px;
+    gap: 4px 8px;
   }
   .stance-story .stance-top-text {
     flex: 1 1 100%;
