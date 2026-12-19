@@ -36,10 +36,10 @@ describe('pages a reader can now reach (#4255)', () => {
     expect(renderToStaticMarkup(<CommunityPageLine jurisdictionId="x" placeName="X" eligible={false} />)).toBe('')
   })
 
-  it('takes no death notice while no page shows them (#3244)', () => {
-    expect(NOTICES_CAN_BE_READ).toBe(false)
+  it('takes death notices now that /obituaries shows them (#3244)', () => {
+    expect(NOTICES_CAN_BE_READ).toBe(true)
     const html = render(<ObituarySubmitPage />)
-    expect(html).toContain('aren&#x27;t open yet')
-    expect(html).not.toContain('<form')
+    expect(html).toContain('<form')
+    expect(html).not.toContain('aren&#x27;t open yet')
   })
 })

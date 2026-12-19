@@ -61,6 +61,9 @@ import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRou
 import BillDetail from './pages/BillDetail'
 import OrdinanceDetail from './pages/OrdinanceDetail'
 const ObituarySubmitPage = lazy(() => import('./pages/ObituarySubmitPage'))
+const ObituaryDirectoryPage = lazy(() => import('./pages/ObituaryDirectoryPage'))
+const ObituaryNoticePage = lazy(() => import('./pages/ObituaryNoticePage'))
+const ObituaryOpenDataPage = lazy(() => import('./pages/ObituaryOpenDataPage'))
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
@@ -391,6 +394,10 @@ function App() {
             </LazyRouteBoundary>
           }
         />
+        {/* The public obituary directory, notice page and open-data page (#3244). */}
+        <Route path="obituaries" element={<LazyRouteBoundary name="Obituaries"><ObituaryDirectoryPage /></LazyRouteBoundary>} />
+        <Route path="obituaries/open-data" element={<LazyRouteBoundary name="Obituaries open data"><ObituaryOpenDataPage /></LazyRouteBoundary>} />
+        <Route path="obituaries/:slug" element={<LazyRouteBoundary name="Obituary"><ObituaryNoticePage /></LazyRouteBoundary>} />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
