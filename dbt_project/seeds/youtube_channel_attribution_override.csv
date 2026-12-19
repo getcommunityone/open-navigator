@@ -5681,3 +5681,521 @@ UC5-8dmhGwys_wmVIJjonmxg,,maysville_2151024,KY,3342,titles: City of Maysville Ke
 UCjR3TFszkP48sdFUK3IW0kA,,hammond_1831000,IN,4669,"titles: Hammond Redevelopment Commission, Hammond Board of Works, Hammond Capital Improvement Board, Hammond Board of Zoning Appeals, Northwest Indiana Stadium Authority; discovery filed this Hammond, IN channel under Hammond, IL (hammond_1732499)"
 UCzTJj5qpm1giVIszaeWrtKA,,lowell_0541720,AR,4678,"titles: 117/117 name Lowell (Lowell, Arkansas City Council); discovery/LocalView parsed 'Arkansas City' and filed it under arkansas_city_0501990"
 UClimGv3tlW3_Yhb-Qw7zXpw,,montezuma_08083,CO,4678,"titles: Montezuma County BOCC, Board of Equalization, P&Z, Board to board with Dolores/city council (0/257 mention Town of Montezuma or Summit County); filed under town montezuma_0851690"
+,0irk_kHmJyA,montezuma_08083,CO,4678,"title: Montezuma County BOCC October 14,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,2vXE5ekoLO4,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting April 10, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,3-IBg76fcFQ,montezuma_08083,CO,4678,"title: Montezuma County BOCC October 28,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,39z7WsCegm0,montezuma_08083,CO,4678,"title: Montezuma County BOCC November 18,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,3TPCAswBryg,montezuma_08083,CO,4678,"title: Montezuma County BOCC September 2,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,4Womuoron-0,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting July 10, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,4usdw3SM-5U,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop January 26,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,54lF8HZvdv8,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop May 12, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,5dXW-lt2tnM,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop September 22, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,5y8cmgh4gpc,montezuma_08083,CO,4678,"title: Montezuma County BOCC February 17,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,6xmaz74GoP4,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop July 21, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,8bOIwHmKhdY,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop August 25, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,9ef0F1OAdEY,montezuma_08083,CO,4678,"title: Montezuma County BOCC March 25, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,9lz0GjA-LmA,montezuma_08083,CO,4678,"title: Montezuma County BOCC August 26,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,Bfxv5qJwrIg,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop June 9, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,Ct4OaNXDEuQ,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop October 27,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,DehhP6BLJU8,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting November 13, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,Dt3sS8MzSRI,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop December 8,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,ECH4mF0mgmA,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop June 30, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,EYSqKGQcqkg,montezuma_08083,CO,4678,"title: Montezuma County BOCC April 1, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,FNkTvjxfdg4,montezuma_08083,CO,4678,title: Montezuma County P&Z Meeting September 11 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690
+,FdfhZg8qf7Y,montezuma_08083,CO,4678,"title: Montezuma County BOCC February 10,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,FycrmJN1d9Q,montezuma_08083,CO,4678,"title: Montezuma County BOCC December 9,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,G8uL463tjOs,montezuma_08083,CO,4678,"title: Montezuma County BOCC November 25,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,GEP94O5OOXE,montezuma_08083,CO,4678,"title: Montezuma County BOCC January 20,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,IERkJiNQgp8,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop January 5,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,IODaHg842kg,montezuma_08083,CO,4678,"title: Montezuma County BOCC December 30,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,I_vq1RA9diM,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop April 14, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,IqNhHYcblUU,montezuma_08083,CO,4678,"title: Montezuma County BOCC January 6,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,JoDmNAFfz6c,montezuma_08083,CO,4678,"title: Montezuma County BOCC June 24, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,LZj1-q9Z0Fs,montezuma_08083,CO,4678,"title: Montezuma County BOCC March 11, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,Ll_BaZ9H8CI,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop December 22,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,MHwBzYwAD7Q,montezuma_08083,CO,4678,"title: Montezuma County BOCC October 21,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,MJyhg-hx4nY,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop October 6, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,MLD1X8Z5W54,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop November 24,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,My-chtVMHgo,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting August 14, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,PO_37aotnlQ,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop June 16, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,QFcP2Q6VPB8,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop April 28, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,QWmMFMaVzJ4,montezuma_08083,CO,4678,"title: Montezuma County BOCC February 3,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,RI60fZ26Fvw,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting January 8, 2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,SC_e0_-n6Pg,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop  February 9, 2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,TJQn4p-lEpA,montezuma_08083,CO,4678,"title: Montezuma County BOCC May 13, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,TX8oZ1yJRqs,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop June 23, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,UEvbTdBoRGM,montezuma_08083,CO,4678,"title: Montezuma County BOCC September 23,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,UIzSLuwV7H4,montezuma_08083,CO,4678,title: Montezuma County Board of Health Meeting January 13 2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690
+,UTdVSIDfMJY,montezuma_08083,CO,4678,"title: Montezuma County BOCC July 8, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,UoZgpdlxnSQ,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop March 17, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,W5RRFtAYkaM,montezuma_08083,CO,4678,"title: Montezuma County BOCC October 7,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,WnY-DRC46io,montezuma_08083,CO,4678,"title: Montezuma County Board of Health Meeting July 1, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,XIibMSIFB0s,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop August 4, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,XTw97XlU0m0,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop August 11, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,XakNE4gkKHA,montezuma_08083,CO,4678,"title: Montezuma County BOCC August 12, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,YSDb1ex-LhQ,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop November 10,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,Yr57HW_fF4k,montezuma_08083,CO,4678,"title: Montezuma County BOCC December 23,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,ZmWSWXCa1co,montezuma_08083,CO,4678,"title: Montezuma County BOCC June 17, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,ZzzBv7sQSJE,montezuma_08083,CO,4678,"title: Montezuma County BOCC July 1, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,aIWlxZklNT4,montezuma_08083,CO,4678,"title: Montezuma County BOCC April 15, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,aXjgVkNvnig,montezuma_08083,CO,4678,"title: Montezuma County BOCC September 16,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,b3Lf6lTbkaI,montezuma_08083,CO,4678,"title: Montezuma County BOCC December 16,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,eTFnYxMfq2o,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting February 12, 2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,eq-MSY9c3pA,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop March 24, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,f35IFkUYZIo,montezuma_08083,CO,4678,"title: Montezuma County BOCC September 9,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,g9e2__UT9vw,montezuma_08083,CO,4678,"title: Montezuma County BOCC April 29, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,gzhq5EI1y9Q,montezuma_08083,CO,4678,"title: Montezuma County BOCC June 10, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,hUKqqB7EtAk,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting June 12, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,idYle7v1hSM,montezuma_08083,CO,4678,"title: Montezuma County BOCC January 13,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,jJpM62qPkIs,montezuma_08083,CO,4678,"title: Montezuma County BOCC August 19,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,jQcOH8cLEqM,montezuma_08083,CO,4678,"title: Montezuma County BOCC July 22, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,kE3lmr8_4gw,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop March 31, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,kcyaTaJHbgI,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop  February 16, 2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,krU2F8vkPho,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop  February 2, 2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,n4borbQ5bao,montezuma_08083,CO,4678,"title: Montezuma County Board of Health Meeting April 8, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,n5Ya2z0lnRA,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop September 29, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,oLxcKL0dPMQ,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop January 12,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,oautSz23scg,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting October 9, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,of3YrvSUT0g,montezuma_08083,CO,4678,"title: Montezuma County BOCC January 27,  2026; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,ogEMgvZJt8s,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop September 8, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,qGeJ6pgqixU,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop April 21, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,qYZFsU8sn74,montezuma_08083,CO,4678,"title: Montezuma County BOCC August 5, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,qnf5k909UR8,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop September 15, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,r0IAa1rBg5o,montezuma_08083,CO,4678,"title: Montezuma County BOCC April 8, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,r7Ro0GFsvKU,montezuma_08083,CO,4678,"title: Montezuma County BOCC September 30,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,rjPNPuLPwlw,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop August 18, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,rt9_5cJcMCk,montezuma_08083,CO,4678,"title: Montezuma County P&Z Meeting March 13, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,s-q5GNK1g9o,montezuma_08083,CO,4678,"title: Montezuma County BOCC July 29, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,srYGfH1LG_0,montezuma_08083,CO,4678,"title: Montezuma County BOCC March 10, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,uwE0lphCHkY,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop December 8,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,uzET9PamXaY,montezuma_08083,CO,4678,"title: Montezuma County BOARD OF EQUALIZATION August 5, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,vnyg_C592NI,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop November 17,  2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,yKq0B5Mjqe4,montezuma_08083,CO,4678,"title: Montezuma County Board of Health Meeting October 7, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+,z68MUlTD4Yo,montezuma_08083,CO,4678,"title: Montezuma County BOCC Workshop May 5, 2025; NULL channel_id in bronze_event_youtube filed under town montezuma_0851690"
+UChwg6M3JNI2CH42Ve4Y04aw,-Jo6p44uSPQ,glen_rose_4829876,TX,4678,title: Johnny Martin on the Glen Rose City Administrator Interviews- May 24 2010; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,6V9R-xt9m8U,glen_rose_4829876,TX,4678,title: Celeste Schmidt at City of Glen Rose Town Council Meeting 5/9/2016; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,7BcoyyTHhf8,glen_rose_4829876,TX,4678,title: Joan Taylor on Architects- Glen Rose Town Council Meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,A4n5M8B_TF8,glen_rose_4829876,TX,4678,title: Why YOu Can't Hear the Glen rose Town Council Meetings Clearly; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,D8Cp6I21XGg,glen_rose_4829876,TX,4678,title: City of Glen Rose Town Council Meeting April 8 2019; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,DSNXbjFpqkg,glen_rose_4829876,TX,4678,title: Citizen comments about apartments at City of Glen Rose Town Council Meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,GbtFrK8wGqw,glen_rose_4829876,TX,4678,title: Audio-City of Glen Rose Town Council meeting Nov 25 2019; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,IJdk8D3wCck,glen_rose_4829876,TX,4678,title: City of Glen Rose Town Council Meeting 5/9/2016; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,JUwoL9J7XK8,glen_rose_4829876,TX,4678,title: Dennis Moore leads prayer from the dais at Glen Rose Town Council meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,M94gZgsHnDM,glen_rose_4829876,TX,4678,title: About RVs- Part 2- Glen Rose Town Council Meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,OWjt6x6b4Fw,glen_rose_4829876,TX,4678,title: City of Glen Rose Town Council Meeting-3 Story Apartments on Barnard S; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,WTbWaK0uMWg,glen_rose_4829876,TX,4678,title: Rude behaviour at the City of Glen Rose Town Council Meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,X0f3hRbDL1s,glen_rose_4829876,TX,4678,title: Celeste Schmidt honored at City of Glen Rose Town Council meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,g8J5uShTDcU,glen_rose_4829876,TX,4678,title: No Consistency in Glen Rose Town Council Meeting Public Comments; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,icS0hpsRjAE,glen_rose_4829876,TX,4678,title: A-Frame Sandwich Sign Discussion at Glen Rose Town Council Meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,pSUl1FVufVI,glen_rose_independent_school_district_4820850,TX,4678,title: Glen Rose Independent School District Partisan Prayer at School Board Meetings; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,xPVK1MbIlOo,glen_rose_4829876,TX,4678,title: Secular Invocation at City of Glen Rose Town Council Meeting; mixed channel filed under rose_city_4863200
+UChwg6M3JNI2CH42Ve4Y04aw,xv7lxfx-Prc,somervell_48425,TX,4678,title: Sue Oldenberg at Somervell Commissioners Court about GRDEC Meeting; mixed channel filed under rose_city_4863200
+UCl1jUVsu7mrrQSaRJ7F5fQw,-AeUWA6ABQo,east_sac_county_community_school_district_1929580,IA,4678,"title: AUDIO   February 16, 2015 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,-CM0UBPmrAs,lake_view_1942690,IA,4678,"title: June 20, 2011 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,1JzCBOodw8k,auburn_1903610,IA,4678,"title: May 16, 2011 Auburn, Iowa City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,1NOXxlCTmpk,sac_city_1969645,IA,4678,"title: September 8, 2011 Sac City Library Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,1diSwmIKrWk,sac_city_1969645,IA,4678,"title: AUDIO June 9, 2015 Sac City Hometown Pride Committee Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,2Nps8UPoY8k,lake_view_1942690,IA,4678,"title: AUDIO   July 18, 2016 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,2bRHLIJs_4E,wall_lake_1982020,IA,4678,"title: March 23, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,2sLBXJc2j4A,auburn_1903610,IA,4678,"title: August 8, 2011 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,3AJObvpoFFY,wall_lake_1982020,IA,4678,"title: AUDIO August 10, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,3Bv3gyvQ_ZU,east_sac_county_community_school_district_1929580,IA,4678,"title: July 28, 2014 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,3P611_VuJVE,wall_lake_1982020,IA,4678,"title: AUDIO   December 27, 2016 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,3UlsJO-OvX8,lake_view_1942690,IA,4678,"title: April 7, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,4dvvvLleE6U,sac_city_1969645,IA,4678,"title: November 16, 2015 Sac City Park Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,51zyVU_RMg8,lake_view_1942690,IA,4678,"title: AUDIO   February 16, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,5OyvjPRxELU,auburn_1903610,IA,4678,"title: June 9, 2014 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,5hFQr0-6m0U,east_sac_county_community_school_district_1929580,IA,4678,"title: AUDIO   April 18, 2016 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,5oLKfxoo7GA,auburn_1903610,IA,4678,"title: June 13, 2011 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,6LwbHpXDtv8,east_sac_county_community_school_district_1929580,IA,4678,"title: August 1, 2011 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,70epHdROAaE,east_sac_county_community_school_district_1929580,IA,4678,"title: June 8, 2011 East Sac County School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,9F6CaKCkDEU,wall_lake_1982020,IA,4678,"title: July 25, 2011 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,A-Mrue1h7bo,wall_lake_1982020,IA,4678,"title: May 12, 2014 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,AFsw0eL0870,east_sac_county_community_school_district_1929580,IA,4678,"title: AUDIO   May 27, 2015 East Sac County School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,AtSsQJFoHxU,east_sac_county_community_school_district_1929580,IA,4678,"title: December 16, 2013 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,AzTB9AqddVA,wall_lake_1982020,IA,4678,"title: March 14, 2016 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,BL9wYX1molk,wall_lake_1982020,IA,4678,"title: October 28, 2013 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,BMWVhvbIzbI,wall_lake_1982020,IA,4678,"title: March 10, 2014 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,BVtKpniFmWY,lake_view_1942690,IA,4678,"title: AUDIO   June 1, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,D-RB1cqvzdA,wall_lake_1982020,IA,4678,"title: November 10, 2014 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,D6dYlwAU6Gc,east_sac_county_community_school_district_1929580,IA,4678,"title: April 21, 2014 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,EjEFsAa_mzw,lake_view_1942690,IA,4678,"title: May 18, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,Es4jIUzs0jA,east_sac_county_community_school_district_1929580,IA,4678,"title: October 19, 2017 ESC School Board Work Session; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,FN07kbEYl5k,sac_city_1969645,IA,4678,"title: November 10, 2015 Sac City Hometown Pride Committee Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,GodfnoNka6M,lake_view_1942690,IA,4678,"title: November 4, 2013 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,Gqmqw6ZM3bU,lake_view_1942690,IA,4678,"title: August 18, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,HEX3-VENuYw,wall_lake_1982020,IA,4678,"title: AUDIO   June 8, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,HlGEQGVBQvU,lake_view_1942690,IA,4678,"title: November 17, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,I98uXB5DDOY,east_sac_county_community_school_district_1929580,IA,4678,"title: November 21, 2011 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,IwBkMYccKAc,wall_lake_1982020,IA,4678,"title: July 1, 2014 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,J8uL7_uMARk,sac_city_1969645,IA,4678,"title: June 20, 2011 Sac City, Iowa Parks Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,JGhT3jg-t5k,lake_view_1942690,IA,4678,"title: March 16, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,JnQ6tmHf5_8,lake_view_1942690,IA,4678,"title: November 21, 2011 Lake ViewCity Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,K20gw6fbqjs,sac_city_1969645,IA,4678,"title: AUDIO November 24, 2015 Sac City City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,K3M41Ivd3Q0,lake_view_1942690,IA,4678,"title: May 5, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,KhIekUOQkgA,wall_lake_1982020,IA,4678,"title: February 21, 2011 Wall Lake City Council Work Session   Review of City Clerk Applications; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,L8GzNh7Dk7I,east_sac_county_community_school_district_1929580,IA,4678,"title: April 21, 2014 ESC School Board Work Session   Buildings; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,LIu-rZHL7bY,east_sac_county_community_school_district_1929580,IA,4678,"title: Audio   May 19, 2015 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,LdvqMQgSJ2E,auburn_1903610,IA,4678,"title: November 14, 2011 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,MBltqYQ-8s0,wall_lake_1982020,IA,4678,"title: June 27, 2011 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,Mqq_fEhJ6q8,lake_view_1942690,IA,4678,"title: AUDIO   April 18, 2016 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,OPlDG7kJ9-I,lake_view_1942690,IA,4678,"title: August 4, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,PhA84Tkc3Ng,sac_city_1969645,IA,4678,"title: October 6, 2011 Sac City Library Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,S8Tw4GKkO7o,sac_city_1969645,IA,4678,"title: February 12, 2014 Sac City Facade Committee Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,S9Rubsn1-UI,lake_view_1942690,IA,4678,"title: AUDIO   June 6, 2016 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,SA1ti5RBqUc,wall_lake_1982020,IA,4678,"title: March 31, 2016 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,T2JEumojzyg,lake_view_1942690,IA,4678,"title: September 6, 2011 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,TjsdRvSuwBQ,wall_lake_1982020,IA,4678,"title: AUDIO   May 18, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,UapQCDkUew4,east_sac_county_community_school_district_1929580,IA,4678,"title: January 28, 2016 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,UtQjazVEfHI,lake_view_1942690,IA,4678,"title: June 2, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,XT66V_oj0o4,east_sac_county_community_school_district_1929580,IA,4678,"title: AUDIO   March 16, 2015 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,XVEG_wZIypM,auburn_1903610,IA,4678,"title: May 10, 2014 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,Xc3zC1ZwG7Y,wall_lake_1982020,IA,4678,"title: August 8, 2011 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,XdXXLo0JhRI,lake_view_1942690,IA,4678,"title: February 21, 2011 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,YQBdouI8IZU,auburn_1903610,IA,4678,"title: October 13, 2011 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,_IIl-Rs1qFk,wall_lake_1982020,IA,4678,"title: October 27, 2014 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,_Pi2RsKYgk8,lake_view_1942690,IA,4678,"title: September 2, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,_RwP02L8ez4,lake_view_1942690,IA,4678,"title: January 19, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,_y1SOywwnMM,east_sac_county_community_school_district_1929580,IA,4678,"title: August 24, 2015 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,ai_nBAHpEAY,wall_lake_1982020,IA,4678,"title: November 9, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,atviZ2ShpuQ,lake_view_1942690,IA,4678,"title: August 15, 2011 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,buG1nY7Tbgg,east_sac_county_community_school_district_1929580,IA,4678,"title: August 18, 2014 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,cAgOSl7wjss,lake_view_1942690,IA,4678,"title: March 17, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,cH_ujdh0Kvc,auburn_1903610,IA,4678,"title: April 14, 2014 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,cSk3_N-h5xI,east_sac_county_community_school_district_1929580,IA,4678,"title: April 10, 2014 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,dpNZCOIbBpE,wall_lake_1982020,IA,4678,"title: January 12, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,eWciink6q0A,east_sac_county_community_school_district_1929580,IA,4678,"title: Audio   June 24, 2015 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,fGtAkwbtMsw,lake_view_1942690,IA,4678,"title: November 9, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,foHaHrVQLNU,lake_view_1942690,IA,4678,"title: AUDIO   March 2, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,gP25trbgPc4,lake_view_1942690,IA,4678,"title: FIRST LOOK   November 7, 2011 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,i0ZQZ-dQQhU,lake_view_1942690,IA,4678,"title: October 27, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,iJGKpQ_3JoI,lake_view_1942690,IA,4678,"title: July 28, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,j5ar5Hi6v3Q,wall_lake_1982020,IA,4678,"title: July 11, 2011 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,jKYPFCeBedQ,wall_lake_1982020,IA,4678,"title: April 23, 2012 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,jiDhi2_InZk,lake_view_1942690,IA,4678,"title: June 16, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,jo1TneigXXI,lake_view_1942690,IA,4678,"title: October 20, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,k-QYlIX69Q8,wall_lake_1982020,IA,4678,"title: AUDIO November 23, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,kM2fhfv8wGs,east_sac_county_community_school_district_1929580,IA,4678,"title: May 12, 2014 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,lE-tG-HPwuI,east_sac_county_community_school_district_1929580,IA,4678,"title: January 19, 2015 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,lR_YtDxmPFI,wall_lake_1982020,IA,4678,"title: March 24, 2014 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,md7TU7Ug-aQ,lake_view_1942690,IA,4678,"title: July 7, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,moljKTUanC4,lake_view_1942690,IA,4678,"title: AUDIO   August 1, 2016 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,mt1XzNWIDg0,auburn_1903610,IA,4678,"title: July 11, 2011 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,n3R3d7BGawg,wall_lake_1982020,IA,4678,"title: AUDIO   February 23, 2015 Wall Lake City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,o1IOJsk2Aek,east_sac_county_community_school_district_1929580,IA,4678,"title: December 12, 2011 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,oZ5S9JIH7YU,lake_view_1942690,IA,4678,"title: February 11, 2014 Lake View Board Of Adjustment Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,p8WB-HLQqd4,lake_view_1942690,IA,4678,"title: December 1, 2014 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,qPrJlYFcBQk,east_sac_county_community_school_district_1929580,IA,4678,"title: October 17, 2011 East Sac County School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,rN8yADfUf1E,lake_view_1942690,IA,4678,"title: AUDIO   June 15, 2015 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,tY02pn3iVug,east_sac_county_community_school_district_1929580,IA,4678,"title: August 15, 2011 East Sac County School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,tce7UkGGC04,auburn_1903610,IA,4678,"title: January 12, 2015 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,tqER56jd2i0,east_sac_county_community_school_district_1929580,IA,4678,"title: AUDIO   June 20, 2016 ESC School Board Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,un7GrgzYBkg,auburn_1903610,IA,4678,"title: AUDIO   June 8, 2015 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,vs_qkfr_cWI,sac_city_1969645,IA,4678,"title: July 20, 2011 Sac City Arts Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,wlfKv4zgQdU,auburn_1903610,IA,4678,"title: December 9, 2013 Auburn City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,xMr846CwXhc,lake_view_1942690,IA,4678,"title: December 5, 2016 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCl1jUVsu7mrrQSaRJ7F5fQw,zZOFoyng0So,lake_view_1942690,IA,4678,"title: Audio   January 16, 2017 Lake View City Council Meeting; mixed channel filed under lake_city_4840472"
+UCTFu__Ga_7YwW3E-xdbGUZw,-DOFPy_bt88,woods_40151,OK,4678,"title: Woods County Excise Equalization August 12, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0EuBAR6Wi_M,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board Meeting September 9, 2019; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0Mqv3MI93yM,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting of 05-01-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,0OcAE041uLQ,alva_4001800,OK,4678,title: Alva Tourism Tax Committee Meeting 03-23-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,0doVLWBliHY,woods_40151,OK,4678,"title: Woods County Excise Board February 19, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0eZB6EIJYGE,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board Meeting of June 05, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0elj_IRIBO8,cherokee_public_schools_4007410,OK,4678,"title: Cherokee school board mettingJuly 6, 2015; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0kmx2LFfM8A,alva_public_schools_4002880,OK,4678,"title: Alva School Board June 29, 2017 Meeting; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0lCAMaeqEeo,alva_public_schools_4002880,OK,4678,"title: Alva Public School Board Meeting August 5, 2019; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,0qdIDXxThP4,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education April 5, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,1L1_KBZWp5g,woods_40151,OK,4678,"title: Woods County Equalization Board June 16, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,1LDV1cLNu4Q,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board meeting March 8, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,28eFtuE5a04,freedom_public_schools_4012180,OK,4678,title: Freedom Board of Education Meeting 01-16-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,2KTqJnBm4vY,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,2euCKYTu_kA,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education March 7, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,3N1mFuvDkkM,alva_4001800,OK,4678,"title: Alva Recreation Complex Board Sept  23, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,3St69O-QGek,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board meeting July 13, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,3wunodQGEqE,alva_public_schools_4002880,OK,4678,"title: Alva Board of Educaton May 4, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,4hSjOhlHKA0,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee July 20, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,4jUJN9-dXrc,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 04-11-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,58XZfEQ1OGc,waynoka_public_schools_4032040,OK,4678,"title: Waynoka Public School Board Meeting of October 04, 2016.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,5EEKVZun77M,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting of 04-17-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,5U-enGQZino,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board March 26, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,5eWT2qCWTjA,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of October 09, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,5wt_erOKR24,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Sept  6, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,5yw4UJd_5Tw,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting August 10, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,6Dq4CNqE1d4,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Special Meeting 02-20-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,6I3y6x5VtrQ,alva_4001800,OK,4678,title: Alva Tourism Committee Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,6_R4tUZn_do,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,6zIxVZxpVaQ,woods_40151,OK,4678,title: Woods County Excise Board Meeting- DCP Tax Protes; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,71StLBa3vr4,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners Meeting August 27, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,71wydr4iujU,alva_4001800,OK,4678,"title: Alva Library Board Meeting of July 18, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,7GE81VH0iKQ,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting - 02-07-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,7UyTCZ9b-k0,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education August 22, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,7YxfQHP4H9g,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,87vHEIsJpew,alva_4001800,OK,4678,"title: Alva City Council July 19, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,8aaTlsD5g8E,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 01-16-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,8up18vvF6sM,woods_40151,OK,4678,"title: Woods County Tax Roll Corrections Board April 15, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,9-q0aMZM53c,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,98Z0PLHoUNM,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee Sept  21, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,9CyFUNS-5rE,woods_40151,OK,4678,"title: Woods County Excise Board Dec  15, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,9GSC6xdND7g,alva_4001800,OK,4678,"title: Alva City Council Emergency Meeting Dec  1, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,9Lyja4MSHKs,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee February 24, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,9_Di0ePladE,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Feb  7, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,9cbYJp71qWs,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,9eRMksrwaTE,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education October 3, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,A5nb6XOqw4g,alva_4001800,OK,4678,"title: Memorial Day, Alva Municipal Cemetery May 25,2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,A83PBq4zydI,alva_4001800,OK,4678,"title: Alva Airport Board (Regular) Meeting of November 14, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,AK7lFaY260E,woods_40151,OK,4678,"title: Woods County Equalization Board June 30, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ATrV2Af7gGI,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 03-30-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,B5nr35CTTes,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee June 17, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,BQxs1iWtAD4,alva_public_schools_4002880,OK,4678,"title: Alva School Board Meeting October 1, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,BSpu7_JTKQs,alva_public_schools_4002880,OK,4678,"title: Alva School Board Special Meeting July 26, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,BTy5lqHhDUo,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee Nov  17, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Bdlv_gjm8Wk,cherokee_public_schools_4007410,OK,4678,"title: Cherokee Board of Education April 23, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,BsH2_Uy4gH4,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education April 23, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,BsPnTQ6UGF0,alva_public_schools_4002880,OK,4678,title: Alva School Board Regular End-of-Year Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ByspWQoMVWU,woods_40151,OK,4678,"title: Woods County Excise, Equalization Board April 15, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,C1FGAEuW-Mo,alva_4001800,OK,4678,"title: Alva City Council June 15, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,C7S6ERvCq2s,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting of 12-11-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,CCD8x8RkKno,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 01-08-2019; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,CMtqquSyy_o,alva_4001800,OK,4678,"title: Alva Tourism Committee May 20, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,CTcv63yxK8c,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,CackItUEuIc,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board Meeting Aug 10, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,CcvLgSBVBkY,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board Meeting of November 21, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,CeC7zIpWnL4,alva_4001800,OK,4678,"title: Alva City Council Feb  22, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Cn5tuZ4sG74,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 01-29-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,DBJW1AnSVHY,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education February 1, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,DDsb4g-YGgo,woods_40151,OK,4678,title: Woods County Excise Board Regular Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,DNNPRipy7hQ,freedom_public_schools_4012180,OK,4678,title: Freedom school Board Meeting 03-09-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,DX_WeMFapHg,woods_40151,OK,4678,"title: Woods County Excise Board Sept  16, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,DjBo9i8gRZg,woods_40151,OK,4678,title: Woods County Tax Adjustment Board 11-06-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,DsYym86NZVY,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education June 25, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,DxRCU9RkoDc,alva_public_schools_4002880,OK,4678,title: Alva Board of Education Meeting 02-05-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,E7qMDA8oDMA,alva_4001800,OK,4678,"title: City Council Meeting, Alva, Oklahoma; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,EGiiVQWdfl8,woods_40151,OK,4678,"title: Woods County Excise and Equalization Board April 15, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,EeoGAJimxQM,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education November 1, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,EoCEqcltAkY,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting May 5, 2019; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Ew2v2iTfTNM,freedom_public_schools_4012180,OK,4678,"title: Freedom Board of Education August 9, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,F1tzX6x0DdE,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners meeting August 17, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,F7vQmcR-TIs,woods_40151,OK,4678,"title: Woods County Excise Board June 15, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,FT3pFb-tchQ,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Sept  8, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,FZdgRxXfIpQ,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 12-03-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,FbmKDQVfl48,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee May 18, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Fijpa0Z9_K8,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 12-31-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,G1MdoGzzlrc,alva_4001800,OK,4678,"title: Alva City Council March 21, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,GAmvl25DD5w,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 02-08-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,G_OaF6kaOJk,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee August 18, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,GfZQ1Sr29Sw,alva_public_schools_4002880,OK,4678,"title: Alva School Board Meeting June 4, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,GhZpQPUGmRM,alva_4001800,OK,4678,"title: Alva Library Board Meeting of October 04, 2016.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,GwUgrh9_I6Y,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting of 04-09-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,HopF0VWJS3Y,woods_40151,OK,4678,"title: Woods County Excise Board December 16, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Hrlr-TY7NnA,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board 04072015; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,HziNj2PJPWM,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board Meeting of August 8, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,I2_CTtu208s,waynoka_public_schools_4032040,OK,4678,"title: Waynoka Public Schools Board meeting of November 07, 2016.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,I65p4qCe-Sg,alva_public_schools_4002880,OK,4678,"title: Alva Public School Board Meeting November 5, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,I8ZZO8McpGo,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 03-09-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,I8ejGcZNe2A,woods_40151,OK,4678,title: Woods County Equalization Board Meeting 04-20-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,IBJ_vsRbyJ4,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 12-17-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,IfqiHYec-Xs,woods_40151,OK,4678,"title: Woods County Excise Equalization Board July 20, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,J2g_gIcBPl8,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board Special Meeting-May 17, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,JEwumiSZlyo,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of December 12, 2016.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,JIEEdKtFLn0,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners meeting March 22, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,JOSqyrT-x9E,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee August 19, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,JRzH_sMyUE4,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners Meeting May 18, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,K81acoydO0M,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of June 05, 2017.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,KE8SGrRLXko,alva_4001800,OK,4678,"title: Alva Recreation Complex board meeting-May 20, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,KOr9catuxzA,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education July 11, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,KROxfmK6fEU,alva_public_schools_4002880,OK,4678,"title: Alva School Board """"Special"""" Meeting 11-27-2017""; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Kg1wHTFyUuo,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education March 1, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Kzzyb6Ov_2o,freedom_public_schools_4012180,OK,4678,"title: Freedom Public School Board Meeting October 8, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,LSsNPsE0FFY,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board Meeting Jan. 22, 2013; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,L_yrTo07zP4,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education July 6, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,LebCb9AEyNM,alfalfa_40003,OK,4678,"title: Alfalfa Co Commissioners Meeting- November 2, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Lo1QPfU0htg,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting 11-13-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,M9x-jHi9AZk,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Meeting of July 6, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,MHXPNudVQfM,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education December 7, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Ml8nOrWWnd8,woods_40151,OK,4678,"title: Woods County Excise Equalization Boards April 20, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,MsJUh8GMUUE,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee Feb  16, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,NRDNDFw2pss,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 05-02-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,N_6vul7URRM,alva_4001800,OK,4678,"title: Alva Airport Board Meeting September 9, 2019; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,N_Ka_Oo6614,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 11-03-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,NnZT5BwTnVw,woods_40151,OK,4678,"title: Woods County Excise Board Sept  23, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Nq0rdoP46iI,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners meeting April 26, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Nrb57xPmefs,freedom_public_schools_4012180,OK,4678,title: Freedom Board of Education Meeting 05-14-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,Oe--RUvxeCo,alva_4001800,OK,4678,title: Alva Tourism Tax Committee 02-15-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,Of5cGDRdCC0,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,OlGphISRim0,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 03/04/2014; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,OmhSTHMyuOQ,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting of 02-21-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,P0x7X-7E4Gw,alva_4001800,OK,4678,"title: Alva Parks and Recreation Board Sept  14, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,PKW1CLhXaYk,alva_4001800,OK,4678,title: Alva Rec Park Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,Pbr3eEF0M-U,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 11-14-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,PdQEm58iw4E,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,PjL8Qn8TKUA,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education May 19, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Po0yJO0iaec,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Emergency Meeting 03-18-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,QDtxuCe3AXo,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 03-02-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,QZ98GEIoays,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education May 3, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,QqjvvlPMA84,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 11-06-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,RGM2wlUNxPs,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 03-05-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,RHmW9GwEZ74,alva_4001800,OK,4678,"title: Alva Tourism Committee Jan. 17, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ROPqUYxR9mY,woods_40151,OK,4678,"title: Woods County Excise Board May 19, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,RT7qpKRkFYY,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,Rz_vzGm03C0,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board Meeting of June 29, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,S0zcz-VCc60,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee Meeting of October 19, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,S8ESHVD4RGA,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of May 7, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,SEAUndi9sSI,alva_4001800,OK,4678,title: Alva Airport Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,SFcsTisSK78,woods_40151,OK,4678,"title: Woods County Excise Board August 1, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,SU1sB4Bq7EU,alva_4001800,OK,4678,"title: Alva Library Board Meeting of August 22, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,SW9Ag9zad3w,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Meeting of June 05, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,T4GzHR7ShEI,alva_4001800,OK,4678,"title: Alva City Council June 21, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,TU2Aj4AFppA,freedom_public_schools_4012180,OK,4678,title: Freedom Board of Education Meeting 04-09-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,TVelbPy9p9A,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,TpsCh25jlO4,woods_40151,OK,4678,"title: Woods County Excise January 20, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,U2NSLHXdOYA,cherokee_public_schools_4007410,OK,4678,title: Cherokee Board of Education 01-06-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,U5TM_M4oNJU,alva_4001800,OK,4678,title: Alva Airport Commissioners Meeting 02-12-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,Uz6evGSP7mw,freedom_public_schools_4012180,OK,4678,"title: Freedom Public School Board Meeting August 13, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,V1-a2B9tJLI,alva_public_schools_4002880,OK,4678,"title: Alva School Board Meeting June 27, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,VCBrzgxHKaw,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of September 12, 2016.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,VFnVDfNpiTY,woods_40151,OK,4678,"title: Woods County Excise Board August 17, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,VnvFq1V1Eq4,woods_40151,OK,4678,"title: Woods County Excise Board April 21, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Vy84bpJ3J58,alva_4001800,OK,4678,"title: City of Alva Tourism Tax Committee June 22, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,WRXc9eBkwoA,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education April 4, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,WSRFzHjbJoU,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 04-30-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,WtrHgqtRtd8,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 02-12-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,XF8WclqDTus,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 10-07-2019; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,XRncbrAKADw,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee November 18, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,XjJ5268ZaRU,waynoka_public_schools_4032040,OK,4678,"title: Waynoka Public School Board Meeting of August 7, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,XxPwyRD4H4M,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee March 23, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Y0yvkwG29z0,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners April 12, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,YOcz0nPT_Fw,alva_4001800,OK,4678,title: Alva Library Board Meeting 03-08-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,YY_S1wV8e50,alva_public_schools_4002880,OK,4678,title: Alva Board of Education Meeting 05-07-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ZKxTW17JuFA,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education June 6, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ZLMuYLU81c0,alva_4001800,OK,4678,title: Alva Airport Board discusses turf runway; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ZVC76QID1aI,alva_4001800,OK,4678,"title: Alva City Council August 16, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,Z_iN2IXfGTA,alva_public_schools_4002880,OK,4678,title: Alva School Board Hires Fou; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ZcTDZyOW-Sk,alva_4001800,OK,4678,"title: Alva Rec Park Board Meeting February 18, 2015; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ZcqGaNgx_BY,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 05-21-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ZjvW6qRrdoQ,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 12-02-2019; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ZwRQQm5zqug,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners meeting October 19, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,_30JYCAHMZk,alva_4001800,OK,4678,title: Alva Airport Board Special Meeting on Hangar Bids; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,_4eiPywkF0k,alva_4001800,OK,4678,"title: Alva City Council Jan  18, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,_5ItcJVq_5k,alva_4001800,OK,4678,"title: Alva Tourism Committee Meeting- May 18, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,_g7eLaYaL4c,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 01-08-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,aANuOIeMvdQ,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 01-08-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,aobATZLWYY0,waynoka_public_schools_4032040,OK,4678,title: Waynoka Public School Board Meeting 01-09-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,auTADvFK7K4,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board Meeting June 10, 2019; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,b0nCR2FQSIk,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 05-14-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,b5YwJsBTE_A,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,bQ6qxF8mN7A,woods_40151,OK,4678,"title: Woods County Tax Roll Board April 20, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,bznB64rIHAU,alva_public_schools_4002880,OK,4678,title: Alva School Board Tours New Practice Facility; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,c28qSZH85lk,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,cC_XEGGZ3Ak,waynoka_public_schools_4032040,OK,4678,"title: Waynoka Board of Education Meeting May 11, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,cDSjcN3eeas,alva_4001800,OK,4678,"title: Alva Tourism Committee Meeting-June 8, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,cMnp7GlHXUA,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board August 21, 2017 meeting; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,czn-HDh_XzI,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting May 28, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,d9k_f0Zk3Zg,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting- June 13, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,dCHoJaLu7HU,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,dc1TnXxp7ZU,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 02-20-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,dcrXBuHAvcQ,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board meeting October 12, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,dm8ObeFNbRg,alva_4001800,OK,4678,"title: Alva City Council May 17, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,dnB6wRbt19w,alva_4001800,OK,4678,title: Alva Library Board Meeting 02-01-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,eNjoyI-YuwI,alva_4001800,OK,4678,"title: Alva City Council March 15, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,eTOVJXutj0c,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board meeting December 14 2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,eZLgWWjJLUU,woods_40151,OK,4678,"title: Woods County Excise Board Feb  16, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,eceYkOqwZy0,alva_4001800,OK,4678,title: Alva Airport Board Meeting 01-13-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,epLw5ov6Jq8,woods_40151,OK,4678,"title: Woods County Equalization Board June 11, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,fA1ZMNgs6hY,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners Meeting May 15, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,fEzlP9VEZ5I,alva_public_schools_4002880,OK,4678,"title: P.2  Alva Board of Education """"Special Meeting"""" 02-07-2018 Part 2 of 2""; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,fUJ7tweXHcc,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 02-12-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,f_e_dCXCBQ4,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 03-26-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,fqdVWj4YDrA,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting 03-07-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,fuySKS_iE0g,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee April 7, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,g-HtkUBMpIM,freedom_public_schools_4012180,OK,4678,"title: Freedom, OK December 2016 school board meeting; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,g-OzCr88aiY,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Jan  10, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,gO3CGqfb1_4,alva_public_schools_4002880,OK,4678,"title: Alva School Board Nov  2, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,h8ckThcpDRI,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting 02-12-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,hEcKUsIk0Zc,alva_4001800,OK,4678,"title: Alva Recreation Complex Board June 21, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,hZH3KPPAH48,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners Meeting December 7, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,hyXD4iTYYqk,alva_4001800,OK,4678,"title: Alva City Council Sept  21, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,i2g_jyjbYeI,woods_40151,OK,4678,"title: Woods County Excise Board March 16, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,i7dPOKk5yck,alva_4001800,OK,4678,"title: Alva Airport Commission May 11, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,iHDpNzMGDDI,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board meeting May 10, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ipVgqpcDAog,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education October 5, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,jNhBaSheVQM,woods_40151,OK,4678,title: Woods County Excise Board Meeting 04-20-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,jgvYvk5l43E,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 03-07-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,jrMgY_4V5Nk,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education, February 3, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,jrQaixGQaGQ,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee June 16, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,kJlcpKlysg0,cherokee_public_schools_4007410,OK,4678,"title: Cherokee Public Schools Board Meeting of August 15, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,kbzCTHHpJ3s,alva_public_schools_4002880,OK,4678,"title: Alva School Board Meeting, January 6, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ktWMTVrSlcw,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board meeting July 13, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,kxcIMEW-49U,alva_4001800,OK,4678,"title: Alva Arena Authority May 15, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,lPqLClZJBkA,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education July 29, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,lTEDZI5_sQ4,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee July 21, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,lY4W_PIL41Y,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners meeting May 17, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,lqIyYQeQOSU,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education Meeting of August 1, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,lv6IcKmMFTI,woods_40151,OK,4678,"title: Woods County Tax Roll August 31, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,lyBpGW4XlZ4,alva_4001800,OK,4678,"title: Alva Parks & Recreation May 13, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,m429VnhUwnU,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting 01-13-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,mERxd-niHiw,cherokee_public_schools_4007410,OK,4678,"title: July 11, 2016 Cherokee Public School Board Meeting; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,mOyTU9OUE58,freedom_public_schools_4012180,OK,4678,title: Freedom Board of Education Meeting 12-11-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,mPq-JiLDruQ,cherokee_public_schools_4007410,OK,4678,"title: Cherokee, OK School Board January 6, 2014; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,mbw_8IcKoRk,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board meeting August 9, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,mlREeO3ggRI,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of December 04, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,myDiuAiy8ZU,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of January 8, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,n5Oqc14rjhQ,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners Meeting September 10, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,nDzhN7ZG00A,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 03-06-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,nV2VFxnZwoU,cherokee_public_schools_4007410,OK,4678,"title: Cherokee Public Schools Board Regular Meeting of November 14, 2016.; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,nfmXNu26wZE,woods_40151,OK,4678,"title: Woods County Excise Board June 11, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,npP4MMPChUY,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board Meeting 10-07-2019; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,oKXiTsXXm1U,alva_4001800,OK,4678,"title: Alva City Council & Economic Development July 7, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,pOVU_9G6iMA,freedom_public_schools_4012180,OK,4678,title: Freedom School Board Meeting of 03-28-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,plLxzgHN8To,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education August 3, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,pyWvwq_wjV0,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee July 15, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,pzV5WzC2fIQ,woods_40151,OK,4678,"title: Woods County Excise Board July 21, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,q2s41xSWdM4,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board meeting July 12, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,q5P5e8SzlYE,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,qVbfiRrhWPQ,alva_public_schools_4002880,OK,4678,"title: Alva Board of Education August 1, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,rL3tZe-hKZ0,alva_public_schools_4002880,OK,4678,title: Alva School Board Special Meeting 04-26-2019; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,rQVhgM53oqs,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting - New Board Member  11-15-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,rg_pHExEuJw,alva_public_schools_4002880,OK,4678,"title: Alva School Board Meeting June 1, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,rnqy4F-6IHM,cherokee_public_schools_4007410,OK,4678,title: Cherokee School  Board Special Meeting 03-09-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,s16coat0JQc,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 04-07-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,s3C9DIdCPJI,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 12-04-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,sGJbeSEjQys,alva_public_schools_4002880,OK,4678,title: Alva School Board; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,sJjATFqGzgI,alva_public_schools_4002880,OK,4678,"title: P.1 Alva Board of Education """"Special Meeting"""" 02-07-2018 Part 1 of 2""; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,sk5QVblwSU0,waynoka_public_schools_4032040,OK,4678,title: Waynoka Board of Education Meeting 12-03-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,suFKwF57gEY,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board Meeting of September 29, 2016 (Special Meeting); mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,tA_bxFmV2xQ,woods_40151,OK,4678,title: Woods County Excise Board; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,tg1leEfH8og,alva_4001800,OK,4678,"title: Alva Tourism Tax Committee April 27, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,tmkNtR9fMX0,woods_40151,OK,4678,"title: Woods County Excise Board June 16, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ttdADtHRmnQ,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,uR7LPnWACwA,woods_40151,OK,4678,"title: Woods County Excise Board August 11, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,u_YQfdaaEMo,freedom_public_schools_4012180,OK,4678,"title: Freedom Public Schools Board Meeting of August 15, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,ugSvTv-67Iw,freedom_public_schools_4012180,OK,4678,"title: Freedom School Board June 6, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,v7CTF8WqBgM,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 04-23-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,vO8O_xZD0Qw,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 12-04-2017; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,v_zXkOoO3QQ,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 02-24-2020; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,vdFUbt5u1oU,waynoka_public_schools_4032040,OK,4678,"title: Waynoka Board of Education April 12, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,vfDfwfQtYto,cherokee_public_schools_4007410,OK,4678,title: Cherokee School Board meeting 5 4 26; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,vgdNf_Gri_c,woods_40151,OK,4678,"title: Woods County Equalization Board July 1, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,vigzV_2ccCw,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 04-07-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,vvJ59yi8BMs,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting Sept 14, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,w3UVqxJ-SCs,alva_public_schools_4002880,OK,4678,"title: Alva School Board Meeting December 2, 2019; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,w73J2Ws4xAg,cherokee_public_schools_4007410,OK,4678,"title: Cherokee Public School Board Meeting of July 10, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,wYi8nNXxWOM,woods_40151,OK,4678,"title: Woods County Commissionrs May 18, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,wdEVaSpm5uQ,waynoka_public_schools_4032040,OK,4678,"title: Waynoka School Board Meeting May 29, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,wo7im6mPc-Q,alva_public_schools_4002880,OK,4678,"title: Alva School Board January 11, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,wxOVUi0R124,woods_40151,OK,4678,"title: Woods County Excise Board May 20, 2026; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,wz35-0IwkpU,alva_4001800,OK,4678,title: Alva Tourism Committee 01-05-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,wzlyMDZV5es,woods_40151,OK,4678,"title: Woods County Excise Board November 18, 2020; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,x8F4B6v_P4A,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting of March 5, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,xPZHFVm2qQc,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board Meeting June 4, 2018; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,xXkbqXTKeag,alva_4001800,OK,4678,"title: Alva City Council August 15, 2022; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,xp0xPmxaabg,alva_4001800,OK,4678,"title: Alva Tourism Committee December 21, 2016; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,y0WzBN861NQ,alfalfa_40003,OK,4678,title: Alfalfa County Commissioners Meeting 12-26-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,yIaUCus30rQ,alva_4001800,OK,4678,"title: Alva City Council Nov  15, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,yP3qH2b1pu0,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,yUjteIDO_B0,waynoka_public_schools_4032040,OK,4678,title: Waynoka School Board Meeting 03-28-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,ygc4u0K_D7E,cherokee_public_schools_4007410,OK,4678,"title: Cherokee School Board - January 09, 2017; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,yiNFhY-oZF8,alva_public_schools_4002880,OK,4678,title: Alva School Board Meeting 01-09-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,yib4y9TNxzo,alva_4001800,OK,4678,"title: Alva City Council January 19, 2021; mixed channel filed under freedom_4027850"
+UCTFu__Ga_7YwW3E-xdbGUZw,zNKLQMV5WSc,waynoka_public_schools_4032040,OK,4678,title: Waynoka Board of Education Meeting 05-07-2018; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,zoB55jdzWQo,alva_4001800,OK,4678,title: Alva Library Board Meeting 04-04-2016; mixed channel filed under freedom_4027850
+UCTFu__Ga_7YwW3E-xdbGUZw,zwZYeOXddrc,alfalfa_40003,OK,4678,"title: Alfalfa County Commissioners meeting July 12, 2021; mixed channel filed under freedom_4027850"
