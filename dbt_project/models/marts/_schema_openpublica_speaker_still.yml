@@ -50,6 +50,7 @@ unit_tests:
         rows:
           - {meeting_id: 'm_ok', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
           - {meeting_id: 'm_sb', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
+          - {meeting_id: 'm_sb_vid', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
           - {meeting_id: 'm_ok', speaker_number: 2, still_url: 'https://evil.example/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
           - {meeting_id: 'm_ok', speaker_number: 3, still_url: 'https://archive.org/download/it/a_000200.jpg', still_seconds: 200, turn_start_seconds: 90, turn_end_seconds: 150}
           - {meeting_id: 'm_orphan', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}
@@ -57,9 +58,11 @@ unit_tests:
         rows:
           - {meeting_id: 'm_ok', video_id: 'vid_ok'}
           - {meeting_id: 'm_sb', video_id: null}
+          - {meeting_id: 'm_sb_vid', video_id: 'vid_sb'}
       - input: ref('int_school_board_recording')
         rows:
           - {video_id: 'openpublica:m_sb'}
+          - {video_id: 'vid_sb'}
     expect:
       rows:
         - {meeting_id: 'm_ok', speaker_number: 1, still_url: 'https://archive.org/download/it/a_000120.jpg', still_seconds: 120, turn_start_seconds: 90, turn_end_seconds: 150}

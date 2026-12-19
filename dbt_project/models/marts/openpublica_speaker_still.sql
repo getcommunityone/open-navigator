@@ -1,4 +1,4 @@
-{{ config(materialized='table', tags=['openpublica']) }}
+{{ config(materialized='table', tags=['marts', 'openpublica']) }}
 
 /*
     gold.openpublica_speaker_still (#4241): one archive.org still per (meeting_id, speaker_number)
