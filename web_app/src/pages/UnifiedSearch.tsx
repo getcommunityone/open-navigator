@@ -2783,7 +2783,7 @@ function UnifiedSearchInner() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => change({ q: `"${trimmed}"`, page: 1 })}
+                        onClick={() => change({ q: `"${trimmed}"`, page: '1' })}
                         className="shrink-0 rounded-full border border-teal-700 bg-white px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
                       >
                         Search exact phrase &ldquo;{trimmed}&rdquo;
