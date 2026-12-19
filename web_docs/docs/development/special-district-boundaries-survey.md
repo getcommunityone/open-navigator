@@ -47,11 +47,21 @@ to cover at least the first three states. Based on this survey:
   2026-12-07), keeps active polygons (`lgstatusid = 1`), drops all mailing-address fields, transforms geometries to
   EPSG `4269` `MultiPolygon`, and upserts into `bronze.bronze_special_district_boundary` (**3,772** active polygons
   loaded in local `dev`, all valid SRID `4269`).
+- **TX (`tx_twdb_gcd`, `tx_twdb_ra_sld`):** `python -m ingestion.special_districts.boundaries --state TX [--apply]`
+  downloads TWDB's [GCD_Shapefiles.zip](https://www.twdb.texas.gov/mapping/gisdata/doc/GCD_Shapefiles.zip)
+  (**101** Groundwater Conservation Districts, last modified Dec 2019, `EPSG:4269`) and
+  [RA_SLD_Shapefile.zip](https://www.twdb.texas.gov/mapping/gisdata/doc/RA_SLD_Shapefile.zip)
+  (**38** active River Authorities and Special Law Districts, `STATUS = 'A'`, updated 2002–2009, `EPSG:4269`), and
+  upserts all **139** valid SRID `4269` polygons into `bronze.bronze_special_district_boundary`. Normalized name
+  match against 2,938 TX Census `gold.special_districts` rows: **79 / 101 (78.2%)** GCDs and **26 / 38 (68.4%)**
+  RAs/SLDs (**105 / 139 = 75.5%** combined). Note: `gisweb.tceq.texas.gov/arcgis/rest/services/Public/WaterDistricts/MapServer`
+  (covering MUDs/WCIDs/SUDs) returned HTTP 522 on 2026-12-19; retry later for fresher TX water-district coverage.
 - **dbt mart (`gold.special_district_boundary`):** local (not yet tagged `serving`) contracted table, one row per
-  `jurisdiction_id` (FK to `special_districts`), matching conservatively 1:1 via `exact_name_and_county` (**2,516** CO),
-  `exact_name_state_unique` (**13** CO, where the Census mailing address is in another county, e.g. a management firm
-  or border district), and `name_disambiguated_by_county` (**20** CO) — **2,549 / 3,157 (80.7%)** Colorado Census
-  special districts matched with zero ambiguous ties guessed.
+  `jurisdiction_id` (FK to `special_districts`), using the shared `norm_district_name` macro and source-priority scoping
+  (`co_dola` = 1, `tx_twdb_gcd` = 1, `tx_twdb_ra_sld` = 2) so overlapping datasets in the same state never turn a
+  unique match into an ambiguous tie. CO matched **2,549 / 3,157 (80.7%)** (`2,516` `exact_name_and_county`, `13`
+  `exact_name_state_unique` where the Census mailing address is in another county, and `20`
+  `name_disambiguated_by_county`).
 
 ## Next steps (tracked on #2928)
 
