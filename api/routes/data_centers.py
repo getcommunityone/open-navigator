@@ -916,7 +916,9 @@ class DataCenterMeetingMention(BaseModel):
     video_id: str
     video_url: str
     jump_url: str | None = Field(
-        None, description="video_url at start_seconds (YouTube t=); null when the transcript has no timing."
+        None,
+        description="video_url at start_seconds (YouTube t=); for Open Publica rows whose meeting also has a YouTube "
+        "recording in meeting_openpublica, links to that YouTube URL (with t= when timed, #3064). Null otherwise.",
     )
     meeting_title: str | None = None
     meeting_date: date | None = None
@@ -1455,7 +1457,8 @@ MENTION_INTRO_SPEAKER_SQL = (
     "s.meeting_passage_speaker_id, s.meeting_speaker_intro_id "
     "FROM meeting_passage_speaker s "
     "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) "
-    "AND (s.speaker_display_name IS NOT NULL OR (s.speaker_role IS NOT NULL AND s.speaker_kind <> 'suppressed')) "
+    "AND s.speaker_kind IS DISTINCT FROM 'suppressed' "
+    "AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL) "
     f"{TIER_FILTER}"
 )
 """Who said the passage from their self-introduction in the recording (#1231, #3064): the nearest preceding "my name is ..."
@@ -1567,7 +1570,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
         sp = speakers.get(str(r["data_center_meeting_mention_id"]))
         if sp:
             r["speaker_display_name"] = first_l(sp.get("speaker_display_name"))
-            r["speaker_role"] = sp.get("speaker_role") or None
+            r["speaker_role"] = " ".join(str(sp.get("speaker_role") or "").split()) or None
             r["speaker_stance"], r["stance_evidence"] = speaker_stance_fields(sp)
             continue
         intro = intro_speakers.get(str(r["data_center_meeting_mention_id"]))
@@ -1583,7 +1586,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
             else:
                 name = first_l(raw)
             r["speaker_display_name"] = name
-            r["speaker_role"] = intro.get("speaker_role") or None
+            r["speaker_role"] = " ".join(str(intro.get("speaker_role") or "").split()) or None
 
 
 MENTION_LEAN_SQL = (

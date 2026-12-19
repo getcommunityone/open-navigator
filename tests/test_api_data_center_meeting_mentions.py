@@ -568,3 +568,51 @@ def test_intro_speaker_keeps_role_without_name_and_hides_suppressed(get) -> None
     assert items["m_role"]["speaker_role"] == "Resident"
     assert items["m_sup"]["speaker_display_name"] is None
     assert items["m_sup"]["speaker_role"] is None
+    assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in data_centers.MENTION_INTRO_SPEAKER_SQL
+
+
+def test_openpublica_jump_url_edge_cases_and_missing_table(get) -> None:
+    r_none = _item(
+        data_center_meeting_mention_id="m_none",
+        video_id="openpublica:id1",
+        video_url="https://www.openpublica.com/meetings/id1",
+        jump_url=None,
+        start_seconds=None,
+    )
+    r_neg = _item(
+        data_center_meeting_mention_id="m_neg",
+        video_id="openpublica:id2",
+        video_url="https://www.openpublica.com/meetings/id2",
+        jump_url=None,
+        start_seconds=-5.0,
+    )
+    r_bad = _item(
+        data_center_meeting_mention_id="m_bad",
+        video_id="openpublica:id3",
+        video_url="https://www.openpublica.com/meetings/id3",
+        jump_url=None,
+        start_seconds=10.0,
+    )
+    conn = _Conn(
+        rows=[r_none, r_neg, r_bad],
+        counts=_COUNTS,
+        openpublica=[
+            {"video_id": "openpublica:id1", "youtube_id": "abcdefghijk"},
+            {"video_id": "openpublica:id2", "youtube_id": "12345678901"},
+            {"video_id": "openpublica:id3", "youtube_id": "https://granicus.example/clip/9"},
+        ],
+    )
+    items = {i["data_center_meeting_mention_id"]: i for i in get(conn).json()["items"]}
+    assert items["m_none"]["jump_url"] == "https://www.youtube.com/watch?v=abcdefghijk"
+    assert items["m_neg"]["jump_url"] == "https://www.youtube.com/watch?v=12345678901"
+    assert items["m_bad"]["jump_url"] is None
+
+    class _NoOpenPublica(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM meeting_openpublica o" in sql:
+                raise asyncpg.exceptions.UndefinedTableError("no meeting_openpublica")
+            return await super().fetch(sql, *params)
+
+    resp = get(_NoOpenPublica(rows=[r_none], counts=_COUNTS))
+    assert resp.status_code == 200
+    assert resp.json()["items"][0]["jump_url"] is None

@@ -1207,7 +1207,8 @@ _PASSAGE_SPEAKER_SQL = f"""
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.topic_transcript_link_id = ANY($1::text[])
-      AND (s.speaker_display_name IS NOT NULL OR (s.speaker_role IS NOT NULL AND s.speaker_kind <> 'suppressed'))
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 
@@ -1227,7 +1228,7 @@ def speaker_fields(row: Optional[Any]) -> tuple[Optional[str], Optional[str]]:
         if len(parts) > 1 and not (len(parts) == 2 and len(parts[1]) == 2 and parts[1].endswith(".")):
             last = next((ch for ch in parts[-1] if ch.isalpha()), None)
             name = f"{parts[0]} {last.upper()}." if last else parts[0]
-    role = row.get("speaker_role") or None
+    role = " ".join(str(row.get("speaker_role") or "").split()) or None
     if not name and not role:
         return None, None
     return name, role
@@ -2726,7 +2727,9 @@ _DC_PASSAGE_SPEAKER_SQL = f"""
     SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
-    WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+    WHERE s.data_center_meeting_mention_id = ANY($1::text[])
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 _TOPIC_PASSAGE_SPEAKER_SQL = f"""
@@ -2734,7 +2737,8 @@ _TOPIC_PASSAGE_SPEAKER_SQL = f"""
            s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.topic_transcript_link_id = ANY($1::text[])
-      AND (s.speaker_display_name IS NOT NULL OR (s.speaker_role IS NOT NULL AND s.speaker_kind <> 'suppressed'))
+      AND s.speaker_kind IS DISTINCT FROM 'suppressed'
+      AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL)
       {TIER_FILTER}
 """
 
