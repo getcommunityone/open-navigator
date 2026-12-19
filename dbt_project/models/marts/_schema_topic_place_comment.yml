@@ -38,21 +38,48 @@ models:
         constraints: [{type: not_null}]
       - name: comments
         data_type: integer
-        description: "Public comments on the topic: comments_for + comments_against + comments_question + comments_neutral."
+        description: "Public comments on the topic: comments_for + comments_against + comments_question + comments_neutral (and youtube_comments + openpublica_comments)."
+        constraints: [{type: not_null}]
+      - name: youtube_comments
+        data_type: integer
+        description: "Public comments from YouTube transcripts (meeting_comment, #2982)."
+        constraints: [{type: not_null}]
+      - name: openpublica_comments
+        data_type: integer
+        description: "Public comments from Open Publica for meetings not already counted from YouTube (topic_openpublica_comment, #2982)."
         constraints: [{type: not_null}]
       - name: comments_for
         data_type: integer
-        description: "Comments that clearly support (stance_shape clear_for)."
+        description: "Comments that clearly support (stance_shape clear_for or Open Publica side for)."
         constraints: [{type: not_null}]
       - name: comments_against
         data_type: integer
-        description: "Comments against (clear_against, against_concept_open_to_terms, for_concept_against_project)."
+        description: "Comments against (clear_against, against_concept_open_to_terms, for_concept_against_project, or Open Publica side against)."
         constraints: [{type: not_null}]
       - name: comments_question
         data_type: integer
-        description: "Comments that take no side and ask a question (meeting_comment.asks_question)."
+        description: "Comments that take no side and ask a question (meeting_comment.asks_question or Open Publica side asked_question)."
         constraints: [{type: not_null}]
       - name: comments_neutral
         data_type: integer
-        description: "Comments heard with no side and no question (concerns_only, conditional, unclear)."
+        description: "Comments heard with no side and no question (concerns_only, conditional, unclear, null)."
         constraints: [{type: not_null}]
+
+unit_tests:
+  - name: topic_place_comment_combines_youtube_and_openpublica
+    model: topic_place_comment
+    given:
+      - input: ref('meeting_comment')
+        rows:
+          - {topic_ids: '{100001}', jurisdiction_id: 'j1', video_id: 'v1', state: 'Alabama', stance_shape: 'clear_for', asks_question: false, is_public_comment: true, possible_minor: false}
+      - input: ref('topic_openpublica_comment')
+        rows:
+          - {topic_id: 100001, jurisdiction_id: 'j1', meeting_id: 'm1', state: 'Alabama', side: 'against'}
+          - {topic_id: 100002, jurisdiction_id: 'j1', meeting_id: 'm2', state: 'Alabama', side: 'asked_question'}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'j1', state_code: 'AL'}
+    expect:
+      rows:
+        - {topic_id: 100001, jurisdiction_id: 'j1', state_code: 'AL', state: 'Alabama', meetings_with_public_comment: 2, comments: 2, youtube_comments: 1, openpublica_comments: 1, comments_for: 1, comments_against: 1, comments_question: 0, comments_neutral: 0}
+        - {topic_id: 100002, jurisdiction_id: 'j1', state_code: 'AL', state: 'Alabama', meetings_with_public_comment: 1, comments: 1, youtube_comments: 0, openpublica_comments: 1, comments_for: 0, comments_against: 0, comments_question: 1, comments_neutral: 0}

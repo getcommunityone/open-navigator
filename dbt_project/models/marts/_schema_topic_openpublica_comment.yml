@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: topic_openpublica_comment
+    description: >
+      Open Publica public comments tagged to every curated topic (#2982), one row per
+      (openpublica_meeting_comment_id, topic_id). Excludes officials, school board meetings (#3011), non-meeting
+      recordings (#3009), and any (video_id, topic_id) already counted from YouTube (meeting_comment). No speaker and
+      no comment text; stays local (not tagged serving).
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [openpublica_meeting_comment_id, topic_id]
+      - type: foreign_key
+        columns: [openpublica_meeting_comment_id]
+        to: ref('openpublica_meeting_comment')
+        to_columns: [openpublica_meeting_comment_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('curated_topics')
+        to_columns: [topic_id]
+    columns:
+      - name: openpublica_meeting_comment_id
+        data_type: text
+        description: "Open Publica public-comment id (openpublica_meeting_comment)."
+        constraints: [{type: not_null}]
+      - name: topic_id
+        data_type: integer
+        description: "Curated topic id (seed curated_topics)."
+        constraints: [{type: not_null}]
+      - name: meeting_id
+        data_type: text
+        description: "Open Publica meeting id (meeting_openpublica)."
+        constraints: [{type: not_null}]
+      - name: jurisdiction_id
+        data_type: text
+        description: "Government id of the meeting (meeting_openpublica.jurisdiction_id)."
+      - name: state_code
+        data_type: text
+        description: "2-letter state code of the meeting."
+      - name: state
+        data_type: text
+        description: "Full state name of the meeting."
+      - name: meeting_date
+        data_type: date
+        description: "Meeting date, nulled when later than current_date (#472)."
+      - name: side
+        data_type: text
+        description: "Allow-listed comment side: for, against, concerns_only, asked_question, or null."
+
+unit_tests:
+  - name: topic_openpublica_comment_count_once_and_filters
+    model: topic_openpublica_comment
+    given:
+      - input: ref('curated_topics')
+        rows:
+          - {topic_id: 100001, keywords: 'data center|server farm'}
+          - {topic_id: 100002, keywords: 'fluoride|water fluoridation'}
+      - input: ref('openpublica_meeting_comment')
+        rows:
+          - {openpublica_meeting_comment_id: 'c_yt_dup', meeting_id: 'm1', comment_text: 'Opposed the data center.', is_official: false, side: 'against'}
+          - {openpublica_meeting_comment_id: 'c_op_only', meeting_id: 'm2', comment_text: 'Supported water fluoridation.', is_official: false, side: 'for'}
+          - {openpublica_meeting_comment_id: 'c_official', meeting_id: 'm2', comment_text: 'Discussed fluoride.', is_official: true, side: 'for'}
+          - {openpublica_meeting_comment_id: 'c_school', meeting_id: 'm3', comment_text: 'Asked about fluoride?', is_official: false, side: 'asked_question'}
+          - {openpublica_meeting_comment_id: 'c_not_mtg', meeting_id: 'm4', comment_text: 'Concerned about fluoride.', is_official: false, side: 'concerns_only'}
+          - {openpublica_meeting_comment_id: 'c_other_side', meeting_id: 'm2', comment_text: 'Notes on data center.', is_official: false, side: 'unclear'}
+      - input: ref('meeting_openpublica')
+        rows:
+          - {meeting_id: 'm1', video_id: 'vid_dup', jurisdiction_id: 'j1', state_code: 'AL', state_name: 'Alabama', meeting_date: '2026-01-10'}
+          - {meeting_id: 'm2', video_id: null, jurisdiction_id: 'j2', state_code: 'GA', state_name: 'Georgia', meeting_date: '2026-01-11'}
+          - {meeting_id: 'm3', video_id: null, jurisdiction_id: 'j3', state_code: 'TX', state_name: 'Texas', meeting_date: '2026-01-12'}
+          - {meeting_id: 'm4', video_id: 'vid_recap', jurisdiction_id: 'j4', state_code: 'FL', state_name: 'Florida', meeting_date: '2026-01-13'}
+      - input: ref('meeting_comment')
+        rows:
+          - {video_id: 'vid_dup', topic_ids: '{100001}', is_public_comment: true, possible_minor: false}
+      - input: ref('int_school_board_recording')
+        rows:
+          - {video_id: 'openpublica:m3'}
+      - input: ref('int_not_a_meeting_recording')
+        rows:
+          - {video_id: 'vid_recap'}
+    expect:
+      rows:
+        - {openpublica_meeting_comment_id: 'c_op_only', topic_id: 100002, meeting_id: 'm2', jurisdiction_id: 'j2', state_code: 'GA', state: 'Georgia', meeting_date: '2026-01-11', side: 'for'}
+        - {openpublica_meeting_comment_id: 'c_other_side', topic_id: 100001, meeting_id: 'm2', jurisdiction_id: 'j2', state_code: 'GA', state: 'Georgia', meeting_date: '2026-01-11', side: null}

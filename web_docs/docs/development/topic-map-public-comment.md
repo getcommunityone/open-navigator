@@ -20,11 +20,21 @@ taking a side. The owner also asked that questions be tracked.
 | Column | Meaning |
 |---|---|
 | `meetings_with_public_comment` | Meetings with at least one public comment on the topic |
-| `comments` | Public comments on the topic: the four buckets below add up to it |
-| `comments_for` | `stance_shape` = `clear_for` |
-| `comments_against` | `clear_against`, `against_concept_open_to_terms`, `for_concept_against_project` |
-| `comments_question` | No side, and the commenter asked a question |
-| `comments_neutral` | The rest: `concerns_only`, `conditional`, `unclear` |
+| `comments` | Public comments on the topic: the four buckets below add up to it, and the two source counts add up to it |
+| `youtube_comments` | Comments from YouTube transcripts (`meeting_comment`, #2982) |
+| `openpublica_comments` | Comments from Open Publica (`topic_openpublica_comment`, #2982) for meetings not already counted from YouTube |
+| `comments_for` | `stance_shape` = `clear_for`, or Open Publica `side` = `for` |
+| `comments_against` | `clear_against`, `against_concept_open_to_terms`, `for_concept_against_project`, or Open Publica `side` = `against` |
+| `comments_question` | No side, and the commenter asked a question (`asks_question` or Open Publica `asked_question`) |
+| `comments_neutral` | The rest: `concerns_only`, `conditional`, `unclear`, or null |
+
+**Two sources, counted once (#2982).** `topic_openpublica_comment` (gold, stays local, no speaker or text) tags
+non-official Open Publica comments (`openpublica_meeting_comment`) with the same `curated_topics` keyword regex used in
+`int_meeting_comment__flags`. School board meetings (#3011) and non-meeting recordings (#3009) are held out. Any
+`(video_id, topic_id)` already represented by a public-comment row in `meeting_comment` is excluded from
+`topic_openpublica_comment`, so a meeting present in both sources is counted once, as YouTube. `GET /api/topics/{id}/places`
+returns `youtube_comments` and `openpublica_comments` alongside the four buckets (falling back cleanly to the six older
+columns until the rebuilt mart is published).
 
 All of it is free, with no model involved:
 
