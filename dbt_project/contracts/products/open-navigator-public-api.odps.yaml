@@ -370,6 +370,11 @@ outputPorts:
   contractId: open-navigator-public-topic_document_link
   type: table
   description: 'One row per (topic_id, event_meeting_document_id): a curated topic (civicsearch_topic.source = ''curated'') whose keyword phrase(s) matched an agenda or minutes document''s extracted body text, with a verbatim ts_headline passage marking the matched words.'
+- name: event_meeting_jurisdiction
+  version: 1.0.0
+  contractId: open-navigator-public-event_meeting_jurisdiction
+  type: table
+  description: One row per event_meeting_id matched to a row in jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting, or event_youtube_with_jurisdiction; no name matching).
 - name: topic_summary_link
   version: 1.0.0
   contractId: open-navigator-public-topic_summary_link

@@ -339,6 +339,8 @@ CIVIC_SERVING = frozenset(
         "topic_transcript_link",
         # curated-topic meeting minutes/agendas + their stored evidence passage (#4636, ~21 MB)
         "topic_document_link",
+        # exact event_meeting_id -> jurisdiction_id / geoid lookup for /api/decision/map (#1158, <1 MB)
+        "event_meeting_jurisdiction",
         "topic_money_and_talk",
         "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",

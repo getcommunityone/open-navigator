@@ -10995,6 +10995,8 @@ export interface components {
             event_date?: string | null;
             /** Event Decision Id */
             event_decision_id: string;
+            /** Geoid */
+            geoid?: string | null;
             /** Headline */
             headline?: string | null;
             /**
