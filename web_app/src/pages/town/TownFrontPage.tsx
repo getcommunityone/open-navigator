@@ -8,7 +8,6 @@ import type { NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
-import { PictureNote } from '../../components/StoryPicture'
 import StoryCard from '../../components/place/StoryCard'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
@@ -94,7 +93,6 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
           )
         })}
       </ul>
-      <PictureNote className="mt-2" />
     </section>
   )
 }

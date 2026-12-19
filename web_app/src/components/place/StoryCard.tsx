@@ -4,7 +4,7 @@ import type { EditionLine } from '../../api/editions'
 import { themeLabel } from '../../lib/themeLabel'
 import { storyPicture } from '../../utils/storyPictures'
 import { cardTitle, storyLink } from '../../utils/townFront'
-import StoryPicture from '../StoryPicture'
+import StoryPicture, { PictureCredit } from '../StoryPicture'
 import './StoryCard.css'
 
 const shortDate = (iso: string) =>
@@ -41,6 +41,10 @@ export default function StoryCard({ line, rollup, index, sizes }: {
         </h3>
         <p className="story-card__meta">{meta.filter(Boolean).join(' • ')}</p>
       </div>
+      {/* Bottom right, like a town photo's credit (#4788). It sits over the card's link, so both of its links work. */}
+      <p className="story-card__credit" data-testid="story-picture-credit">
+        <PictureCredit />
+      </p>
     </article>
   )
 }

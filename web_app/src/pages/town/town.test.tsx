@@ -261,7 +261,17 @@ describe('the front page', () => {
     expect(html).toContain('>Public meeting<')
     expect(html).toContain('Approved • Dec 8, 2026')
     expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
-    expect(html).toContain('not photos of real places')
+    expect(html).not.toContain('not photos of real places') // the line under the cards is gone (#4788)
+  })
+
+  it('credits each card picture in its corner: AI, CC0, with links to how it is made and the licence (#4788)', () => {
+    const e = edition({ decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_id: 'd1' })] })
+    const html = draw(<TopStories edition={e} place={town} today="2026-12-17" />)
+    const credit = html.match(/<p class="story-card__credit"[^>]*>(.*?)<\/p>/)?.[1] ?? ''
+    expect(credit.replace(/<[^>]+>/g, '')).toBe('AI illustration, CC0, via Google Gemini')
+    expect(credit).toContain('/development/story-pictures#where-the-pictures-come-from')
+    expect(credit).toContain('href="https://creativecommons.org/publicdomain/zero/1.0/"')
+    expect(credit.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2)
   })
 
   it('leads with this week so far when the week is still going (#4584)', () => {
