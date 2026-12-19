@@ -17,10 +17,6 @@ models:
         columns: [openpublica_meeting_comment_id]
         to: ref('openpublica_meeting_comment')
         to_columns: [openpublica_meeting_comment_id]
-      - type: foreign_key
-        columns: [topic_id]
-        to: ref('curated_topics')
-        to_columns: [topic_id]
     columns:
       - name: openpublica_meeting_comment_id
         data_type: text
@@ -30,6 +26,11 @@ models:
         data_type: integer
         description: "Curated topic id (seed curated_topics)."
         constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: topic_id
       - name: meeting_id
         data_type: text
         description: "Open Publica meeting id (meeting_openpublica)."
