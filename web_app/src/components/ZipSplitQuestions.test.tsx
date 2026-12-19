@@ -5,7 +5,16 @@ vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
 import api from '../lib/api'
 import ZipSplitQuestions from './ZipSplitQuestions'
-import { fetchZipLookup, locationFromAnswer, planZipLookup, sharePercent, type ZipLookup } from '../utils/zipLookup'
+import {
+  allRequiredAnswered,
+  fetchZipLookup,
+  hasSchoolQuestion,
+  locationFromAnswer,
+  planZipLookup,
+  requiredQuestions,
+  sharePercent,
+  type ZipLookup,
+} from '../utils/zipLookup'
 
 const base = { state: 'AL', county: 'Tuscaloosa County', city: 'Northport' }
 const lookup = (over: Partial<ZipLookup>): ZipLookup => ({
@@ -74,5 +83,64 @@ describe('ZIP split question (#2927)', () => {
     expect(sharePercent(0.004)).toBe('<1%')
     expect(sharePercent(0.996)).toBe('>99%')
     expect(sharePercent(0.5)).toBe('50%')
+  })
+})
+
+describe('school district is opt-in (owner, #4674)', () => {
+  const questions = [
+    {
+      layer: 'place',
+      choices: [
+        { jurisdiction_id: 't', name: 'Tuscaloosa', population_share: 0.87 },
+        { jurisdiction_id: 'n', name: 'Northport', population_share: 0.13 },
+      ],
+    },
+    {
+      layer: 'school_district',
+      choices: [
+        { jurisdiction_id: 'sc', name: 'Tuscaloosa City School District', population_share: 0.86 },
+        { jurisdiction_id: 'sk', name: 'Tuscaloosa County School District', population_share: 0.14 },
+      ],
+    },
+  ]
+
+  it('offers an unticked box and hides the school question by default', () => {
+    const h = renderToStaticMarkup(
+      <ZipSplitQuestions zip="35406" questions={questions} answers={{}} onAnswer={() => {}} onWantSchool={() => {}} />,
+    )
+    expect(h).toContain('Which city or town is your home in?')
+    expect(h).toContain('Also choose my school district')
+    expect(h).toMatch(/type="checkbox"/)
+    expect(h).not.toMatch(/checked=""/)
+    expect(h).not.toContain('Which school district is your home in?')
+    expect(h).not.toContain('Tuscaloosa City School District')
+  })
+
+  it('shows the school question once the box is ticked', () => {
+    const h = renderToStaticMarkup(
+      <ZipSplitQuestions zip="35406" questions={questions} answers={{}} onAnswer={() => {}} wantSchool onWantSchool={() => {}} />,
+    )
+    expect(h).toMatch(/checked=""/)
+    expect(h).toContain('Which school district is your home in?')
+    expect(h).toContain('86% of ZIP 35406')
+  })
+
+  it('without onWantSchool, never offers the box or the school question', () => {
+    const h = renderToStaticMarkup(<ZipSplitQuestions zip="35406" questions={questions} answers={{}} onAnswer={() => {}} />)
+    expect(h).not.toContain('Also choose my school district')
+    expect(h).not.toContain('Which school district is your home in?')
+  })
+
+  it('the town alone is enough unless the box is ticked', () => {
+    expect(hasSchoolQuestion(questions)).toBe(true)
+    expect(hasSchoolQuestion(questions.slice(0, 1))).toBe(false)
+    expect(requiredQuestions(questions, false).map((q) => q.layer)).toEqual(['place'])
+    expect(requiredQuestions(questions, true).map((q) => q.layer)).toEqual(['place', 'school_district'])
+    expect(allRequiredAnswered(questions, {}, false)).toBe(false)
+    expect(allRequiredAnswered(questions, { place: 't' }, false)).toBe(true)
+    expect(allRequiredAnswered(questions, { place: 't' }, true)).toBe(false)
+    expect(allRequiredAnswered(questions, { place: 't', school_district: 'sc' }, true)).toBe(true)
+    // A ZIP split only by school district: nothing is required, so the reader can go on without choosing.
+    expect(allRequiredAnswered(questions.slice(1), {}, false)).toBe(true)
   })
 })
