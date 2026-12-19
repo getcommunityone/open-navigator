@@ -13,20 +13,24 @@ in a government, and gates junk channels and student events. Until #4658 this mo
 reached their place's list. A place's list and its trend denominator are now the same meetings.
 
 INCLUSION:
-  * in int_recorded_meeting with a jurisdiction_id (it keeps one only when jurisdictions knows it), or, as a fallback
+  * in int_recorded_meeting with a jurisdiction_id (it keeps one only when jurisdictions knows it); a video in the
+    YouTube catalog keeps that catalog's place (reviewed attribution overrides, #526, the place the topic maps use);
+    or, as a fallback
     so nothing the list showed before drops off, a 2025-on transcript whose video is in the YouTube catalog
     (event_youtube_with_jurisdiction), placed by that catalog: it covers transcripts newer than the last
     int_recorded_meeting build and catalog rows without an ID;
   * dated 2025-01-01 or later and not later than today at build time (the API re-checks today at request time);
   * its title names a public meeting (meeting_title_regex);
   * NOT analyzed: its video_id is not in event_meeting (the API also hides any video meeting_browse serves);
-  * a meeting placed only by event_documents (LocalView, Granicus: not in the YouTube catalog, not Open Publica) is
-    listed only when its title names its own place, and a title naming "<place> County" only on a county: LocalView
+  * a meeting placed only by event_documents (LocalView, Granicus: not in the YouTube catalog, or in it under another
+    place; not Open Publica) is listed only when its title names its own place, and a title naming "<place> County" only on a county: LocalView
     files a regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College
     meetings, #4658); a title naming "<place> Township" only on a town; and none for a place a source is known to
     name in the wrong state (source_place_known_wrong: Hammond IL, until #4669);
-  * not an Open Publica meeting that the Open Publica leg already lists (meeting_openpublica, not in_our_archive),
-    so a meeting is never listed twice. The API drops an Open Publica card whose video_id this model lists.
+  * not an Open Publica meeting (meeting_openpublica, not in_our_archive): the town page lists those in its own Open
+    Publica section (OpenPublicaMeetingsSection, GET /api/openpublica/meetings?jurisdiction_id=…), and the meetings
+    API's Open Publica leg (include_openpublica, state and city lists) drops a card whose video_id this model lists,
+    so a meeting never shows twice on one page.
 
 No transcript text and no evidence passage: title, date, place and the recording link only. video_url is the
 transcript's own link (event_documents), else the YouTube catalog's, else a watch URL built only for a YouTube id.
@@ -100,17 +104,19 @@ youtube_placed as (
 ),
 
 recorded_all as (
-    -- The catalog first; its row without an ID takes the YouTube catalog's place.
+    -- The catalog's meetings. A video in the YouTube catalog keeps that catalog's place, which carries the reviewed
+    -- attribution overrides (#526) and is the place meeting_video_jurisdiction and the topic maps use; the recorded
+    -- catalog places the rest (LocalView, Granicus, Open Publica).
     select c.video_id, c.meeting_date,
            -- The catalog's title, else the YouTube title when only that one names a public meeting.
-           case when c.title !~* '{{ meeting_title_regex() }}' and yt.title ~* '{{ meeting_title_regex() }}'
+           case when coalesce(c.title, '') !~* '{{ meeting_title_regex() }}' and yt.title ~* '{{ meeting_title_regex() }}'
                 then yt.title else c.title end                 as title,
-           coalesce(c.jurisdiction_id, yp.jurisdiction_id)     as jurisdiction_id,
-           coalesce(c.jurisdiction_name, yp.jurisdiction_name) as jurisdiction_name,
-           coalesce(c.state_code, yp.state_code)               as state_code,
-           coalesce(c.state, yp.state)                         as state
+           coalesce(yt.jurisdiction_id, c.jurisdiction_id)     as jurisdiction_id,
+           case when yt.jurisdiction_id is not null then yt.jurisdiction_name else c.jurisdiction_name end
+                                                               as jurisdiction_name,
+           case when yt.jurisdiction_id is not null then yt.state_code else c.state_code end as state_code,
+           case when yt.jurisdiction_id is not null then yt.state else c.state end           as state
     from recorded_catalog as c
-    left join youtube_placed as yp on yp.video_id = c.video_id and c.jurisdiction_id is null
     left join youtube_placed as yt on yt.video_id = c.video_id
 
     union all
@@ -133,7 +139,7 @@ analyzed as (
     where video_id is not null
 ),
 
--- Open Publica meetings the API's Open Publica leg already lists for the place.
+-- Open Publica meetings the town page lists in its own Open Publica section (and the meetings API's Open Publica leg).
 openpublica_listed as (
     select distinct 'openpublica:' || o.meeting_id::text as video_id
     from {{ ref('meeting_openpublica') }} as o
@@ -153,7 +159,7 @@ transcript as (
 ),
 
 video as (
-    select c.video_id, c.video_url, c.city
+    select c.video_id, c.video_url, c.city, c.jurisdiction_id
     from youtube_catalog as c
 ),
 
@@ -194,15 +200,17 @@ placed as (
     left join video as v on v.video_id = r.video_id
     where r.video_id not in (select video_id from analyzed)
       and r.video_id not in (select video_id from openpublica_listed)
-      -- Precision gate for meetings placed only by event_documents (not in the YouTube catalog, not Open Publica,
+      -- Precision gate for meetings placed only by event_documents (not in the YouTube catalog under this place, not Open Publica,
       -- which is placed by its crosswalk). LocalView files a regional channel's videos under one town (New Brunswick
       -- NJ held Linden, Edison and Middlesex College meetings), so such a meeting is listed only when its title names
       -- its own place, and a title naming "<place> County" only on a county.
       and (
-          v.video_id is not null
+          -- The YouTube catalog places it in the same government (its junk-channel and attribution checks hold).
+          v.jurisdiction_id = r.jurisdiction_id
           or r.video_id like 'openpublica:%'
           or (
-              position(j_name.short_name in lower(r.title)) > 0
+              length(j_name.short_name) >= 3
+              and position(j_name.short_name in lower(r.title)) > 0
               and (j.jurisdiction_type = 'county' or position(j_name.short_name || ' county' in lower(r.title)) = 0)
               and (j.jurisdiction_type = 'town' or position(j_name.short_name || ' township' in lower(r.title)) = 0)
               and r.jurisdiction_id not in (select jurisdiction_id from source_place_known_wrong)

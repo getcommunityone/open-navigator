@@ -60,13 +60,15 @@ unchanged.
   per `video_id`, read from `int_recorded_meeting`, the recorded-meeting catalog that `recorded_meeting_year` counts
   (every transcript source: YouTube captions, LocalView, Granicus and Open Publica, with the junk-channel gate), with
   `meeting_title_regex` and not in `event_meeting`, for meetings dated 2025-01-01 to today whose place resolves in
-  `jurisdictions`. An Open Publica meeting the Open Publica leg already lists is left out, so none shows twice. A
-  meeting placed only by its transcript's source (LocalView, Granicus) is listed only when its title names its own
+  `jurisdictions`. An Open Publica meeting is left out: the town page lists those in its own Open Publica section,
+  so none shows twice. A meeting placed only by its transcript's source (LocalView, Granicus), or one the YouTube
+  catalog places in another government, is listed only when its title names its own
   place, and a title naming "[place] County" or "[place] Township" only on a county or a town: LocalView files a
   regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College meetings) and
   Hammond, Indiana meetings under Hammond, Illinois, which is left out until
-  [#4669](https://github.com/getcommunityone/open-navigator/issues/4669) corrects it. The YouTube catalog path stays as
-  a fallback, so no meeting the list showed before drops off. Until
+  [#4669](https://github.com/getcommunityone/open-navigator/issues/4669) corrects it. A video in the YouTube catalog keeps
+  that catalog's place (its reviewed attribution overrides, the place the topic maps use), and that catalog's path
+  stays as a fallback, so no meeting the list showed before drops off or moves. Until
   [#4658](https://github.com/getcommunityone/open-navigator/issues/4658) it read only the YouTube catalog, which left
   17,478 placed 2025-on meetings in 716 places (mostly LocalView videos) off their place's list. No transcript text and no evidence passage. Primary key `video_id`; `jurisdiction_id`
   (not null) is a foreign key to `jurisdictions`. The API never repeats a video the recent or the analyzed leg lists.
