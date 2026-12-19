@@ -41,8 +41,17 @@ _MIGRATIONS_DIR = (
 )
 
 
+# (database dsn, migration file) pairs already applied by this process. The files are idempotent but their ALTER,
+# COMMENT and CREATE INDEX statements still take strong table locks, so re-running them on every saved meeting made
+# each save queue behind any dbt build reading bronze (10-15 min a meeting, #4804).
+_APPLIED_MIGRATIONS: set[tuple[str, str]] = set()
+
+
 def _apply_migration(conn, filename: str) -> None:
-    """Apply a migration SQL file idempotently (no-op if the file is missing)."""
+    """Apply a migration SQL file idempotently, at most once per process and database (no-op if the file is missing)."""
+    key = (str(getattr(conn, "dsn", "") or ""), filename)
+    if key in _APPLIED_MIGRATIONS:
+        return
     migration = _MIGRATIONS_DIR / filename
     if not migration.is_file():
         logger.warning("Migration file not found: {}", migration)
@@ -51,6 +60,7 @@ def _apply_migration(conn, filename: str) -> None:
     with conn.cursor() as cur:
         cur.execute(sql)
     conn.commit()
+    _APPLIED_MIGRATIONS.add(key)
 
 
 def ensure_legislation_tables(conn) -> None:
@@ -306,9 +316,7 @@ def record_policy_event(
         )
         params = [datetime.now(UTC), path, vid]
     else:
-        set_clause = (
-            f"{col}_error = %s, last_updated = CURRENT_TIMESTAMP"
-        )
+        set_clause = f"{col}_error = %s, last_updated = CURRENT_TIMESTAMP"
         params = [(error or "unknown error")[:2000], vid]
 
     try:
@@ -325,7 +333,9 @@ def record_policy_event(
             conn.close()
         if not updated:
             logger.debug(
-                "record_policy_event: no bronze row for video_id={} (stage={})", vid, stage
+                "record_policy_event: no bronze row for video_id={} (stage={})",
+                vid,
+                stage,
             )
         return updated
     except Exception as exc:  # noqa: BLE001 - never break the pipeline on a tracking write
