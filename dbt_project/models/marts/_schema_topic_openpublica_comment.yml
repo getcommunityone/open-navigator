@@ -73,8 +73,9 @@ unit_tests:
           - {meeting_id: 'm3', video_id: null, jurisdiction_id: 'j3', state_code: 'TX', state_name: 'Texas', meeting_date: '2026-01-12'}
           - {meeting_id: 'm4', video_id: 'vid_recap', jurisdiction_id: 'j4', state_code: 'FL', state_name: 'Florida', meeting_date: '2026-01-13'}
       - input: ref('meeting_comment')
-        rows:
-          - {video_id: 'vid_dup', topic_ids: '{100001}', is_public_comment: true, possible_minor: false}
+        format: sql
+        rows: |
+          select 'vid_dup'::text as video_id, array[100001]::integer[] as topic_ids, true as is_public_comment, false as possible_minor
       - input: ref('int_school_board_recording')
         rows:
           - {video_id: 'openpublica:m3'}

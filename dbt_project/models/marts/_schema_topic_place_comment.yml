@@ -70,8 +70,9 @@ unit_tests:
     model: topic_place_comment
     given:
       - input: ref('meeting_comment')
-        rows:
-          - {topic_ids: '{100001}', jurisdiction_id: 'j1', video_id: 'v1', state: 'Alabama', stance_shape: 'clear_for', asks_question: false, is_public_comment: true, possible_minor: false}
+        format: sql
+        rows: |
+          select array[100001]::integer[] as topic_ids, 'j1'::text as jurisdiction_id, 'v1'::text as video_id, 'Alabama'::text as state, 'clear_for'::text as stance_shape, false as asks_question, true as is_public_comment, false as possible_minor
       - input: ref('topic_openpublica_comment')
         rows:
           - {topic_id: 100001, jurisdiction_id: 'j1', meeting_id: 'm1', state: 'Alabama', side: 'against'}
