@@ -98,6 +98,20 @@ One request to https://cocalliance.org/conferences/ and no cost. It lands the pa
 cleanly on a 403, 429 or other non-200 (never retry); exit 1 means the page had no events (layout changed): report it.
 This step never stops the crawl.
 
+## 2d. DeFlock ALPR cameras (#2263)
+
+```bash
+.venv/bin/python -m ingestion.deflock.cameras
+# only when it exited 0:
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select stg_deflock_alpr_camera alpr_camera
+cd dbt_project && .venv_dbt/bin/dbt source freshness --select source:bronze.bronze_deflock_alpr_camera
+```
+
+One file download, no cost. The loader logs the camera count and keeps its `--min-ratio 0.5` guard: exit 4 means the
+file has under half the cameras of the last load (likely truncated), so skip the dbt build, report the two counts and
+never pass `--force`. Exit 2 or 3 (no file, bad feed) also skips the build. Select the two models by name, never with a
+`+`. This step never stops the crawl. Schedule and keys: `web_docs/docs/data-sources/deflock-alpr-cameras.md`.
+
 ## 2b. News items (GDELT bulk files)
 
 ```bash

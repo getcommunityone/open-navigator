@@ -42,6 +42,19 @@ last load, since that's more likely a truncated download. `--force` loads it any
 Options: `--no-download` loads the cached file, `--dry-run` parses without writing, and `--dsn` writes somewhere other
 than the local warehouse. Neon variables are never read.
 
+## Refresh schedule (#2263)
+
+DeFlock's map changes daily, so the `/nightly-crawl` flow (step 2d, `.claude/commands/nightly-crawl.md`) refreshes it
+every night:
+
+1. `python -m ingestion.deflock.cameras` downloads the file and upserts bronze. It logs the camera count.
+2. Only on exit 0, `dbt build --select stg_deflock_alpr_camera alpr_camera` (by name, never a `+` selector).
+3. `dbt source freshness --select source:bronze.bronze_deflock_alpr_camera` then passes, because `last_seen_at` moved.
+
+A truncated file (under `--min-ratio`, default 0.5, of the last load's cameras) exits 4 and skips the build, so the
+served layer keeps the last good camera set. The refresh runs on the local warehouse only; publishing to Neon is a
+separate step that waits for the owner.
+
 ## First load (2026-12-06)
 
 | Measure | Count |
