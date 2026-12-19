@@ -394,3 +394,13 @@ a government with no website of its own, so there is no domain to hold the links
 
 Not built yet: the form a verified claimant uses on the page (the API is ready), suggested links from civic groups
 ("Suggested by [group]"), and the admin review of pending claims in agile-navigator.
+
+## Built: the claimant form (2026-12-19, #3912)
+
+On `/community/:jurisdictionId` for a government's page, a signed-in reader sees an "Official of this government?" panel. Nothing shows for signed-out readers, community pages or taken-down pages.
+
+- No claim yet: a **Claim this page** button (`POST /api/community-sites/{id}/claim`).
+- Pending: plain words that the claim waits for review; rejected: that it was not accepted. No form.
+- Verified: a form with a description (at most 400 characters) and up to 5 labelled https links, saved with `PUT /api/community-sites/{id}/statement`. The form checks the same limits the API does (`checkStatementDraft` in `web_app/src/lib/communitySites.ts`). Saving with nothing filled in removes the statement. After a save the page reloads and shows "From [government]".
+
+Still left: suggested links reviewed by hand, and admin review of pending claims and restore of a taken-down page (agile-navigator).

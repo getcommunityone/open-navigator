@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useOptionalAuth } from '../contexts/AuthContext'
 import LoadError from '../components/loading/LoadError'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import api from '../lib/api'
@@ -8,12 +10,18 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { formatDay, groupMembers } from '../lib/governingBodies'
 import {
   NOT_OFFICIAL,
+  STATEMENT_DESCRIPTION_MAX,
+  STATEMENT_LINKS_MAX,
+  checkStatementDraft,
+  claimStatusLine,
   fromGovernmentHeading,
   governedLine,
   ineligibleLine,
   placeName,
   primaryBody,
   type CommunitySite as Site,
+  type SiteClaim,
+  type StatementDraft,
 } from '../lib/communitySites'
 
 /** The meetings page link a place takes: the Census geoid at the end of the jurisdiction_id, as the place pages use. */
@@ -56,6 +64,146 @@ export function CommunitySiteTakenDownView({ data }: { data: TakenDown }) {
         </Link>
       </p>
     </div>
+  )
+}
+
+
+/** What a claimant sees (pure, so tests render each state without the network). */
+export function ClaimPanelView({
+  claim,
+  initial,
+  busy,
+  error,
+  onClaim,
+  onSave,
+}: {
+  claim: SiteClaim | null
+  initial: StatementDraft
+  busy?: boolean
+  error?: string | null
+  onClaim: () => void
+  onSave: (draft: StatementDraft) => void
+}) {
+  const [description, setDescription] = useState(initial.description)
+  const [links, setLinks] = useState(
+    Array.from({ length: STATEMENT_LINKS_MAX }, (_, i) => initial.links[i] ?? { label: '', url: '' }),
+  )
+  const [localError, setLocalError] = useState<string | null>(null)
+  const shown = localError ?? error ?? null
+  return (
+    <section aria-labelledby="claim-heading" data-testid="claim-panel" className="mb-8 rounded-lg border border-gray-200 bg-white p-4 text-sm">
+      <h2 id="claim-heading" className="text-lg font-semibold text-gray-900">
+        Official of this government?
+      </h2>
+      <p className="mt-1 text-gray-600">{claimStatusLine(claim)}</p>
+      {!claim ? (
+        <button type="button" disabled={busy} onClick={onClaim} className="mt-3 rounded border border-gray-400 px-3 py-1.5 font-medium">
+          Claim this page
+        </button>
+      ) : null}
+      {claim?.status === 'verified' ? (
+        <form
+          className="mt-3 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const draft = { description, links }
+            const checked = checkStatementDraft(draft)
+            if (!checked.ok) return setLocalError(checked.error)
+            setLocalError(null)
+            onSave(draft)
+          }}
+        >
+          <label className="block">
+            <span className="font-medium text-gray-800">Description</span>
+            <textarea
+              value={description}
+              maxLength={STATEMENT_DESCRIPTION_MAX}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={4}
+              className="mt-1 w-full rounded border border-gray-300 p-2"
+            />
+            <span className="text-xs text-gray-600">
+              {description.length} of {STATEMENT_DESCRIPTION_MAX} characters
+            </span>
+          </label>
+          <fieldset>
+            <legend className="font-medium text-gray-800">Links (up to {STATEMENT_LINKS_MAX}, https only)</legend>
+            {links.map((l, i) => (
+              <div key={i} className="mt-1 flex flex-col gap-1 sm:flex-row">
+                <input
+                  aria-label={`Link ${i + 1} label`}
+                  placeholder="Label"
+                  value={l.label}
+                  onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                  className="rounded border border-gray-300 p-1.5 sm:w-1/3"
+                />
+                <input
+                  aria-label={`Link ${i + 1} address`}
+                  placeholder="https://"
+                  value={l.url}
+                  onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
+                  className="flex-1 rounded border border-gray-300 p-1.5"
+                />
+              </div>
+            ))}
+          </fieldset>
+          {shown ? (
+            <p role="alert" className="text-red-700">
+              {shown}
+            </p>
+          ) : null}
+          <p className="text-xs text-gray-600">Saving with nothing filled in removes your statement from the page.</p>
+          <button type="submit" disabled={busy} className="rounded border border-gray-400 px-3 py-1.5 font-medium">
+            Save
+          </button>
+        </form>
+      ) : shown ? (
+        <p role="alert" className="mt-2 text-red-700">
+          {shown}
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
+/** The claim panel for a signed-in reader of a government's page; nothing for anyone else. */
+function ClaimPanel({ site }: { site: Site }) {
+  const auth = useOptionalAuth()
+  const qc = useQueryClient()
+  const id = site.place.jurisdiction_id
+  const signedIn = Boolean(auth?.isAuthenticated)
+  const claimQ = useQuery<SiteClaim | null>({
+    queryKey: ['community-site-claim', id],
+    queryFn: async () => (await api.get<SiteClaim | null>(`/community-sites/${encodeURIComponent(id)}/claim`)).data ?? null,
+    enabled: signedIn,
+    retry: false,
+  })
+  const claimM = useMutation({
+    mutationFn: async () => (await api.post<SiteClaim>(`/community-sites/${encodeURIComponent(id)}/claim`)).data,
+    onSuccess: (c) => qc.setQueryData(['community-site-claim', id], c),
+  })
+  const saveM = useMutation({
+    mutationFn: async (draft: StatementDraft) => {
+      const checked = checkStatementDraft(draft)
+      if (!checked.ok) throw new Error(checked.error)
+      return (await api.put(`/community-sites/${encodeURIComponent(id)}/statement`, checked.body)).data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['community-site', id] }),
+  })
+  if (!signedIn || site.kind !== 'government' || claimQ.isLoading || claimQ.isError) return null
+  const failed = claimM.isError || saveM.isError ? 'That did not work. Please try again.' : null
+  return (
+    <ClaimPanelView
+      claim={claimQ.data ?? null}
+      initial={{
+        description: site.from_government?.description ?? '',
+        links: site.from_government?.links ?? [],
+      }}
+      busy={claimM.isPending || saveM.isPending}
+      error={saveM.isSuccess ? null : failed}
+      onClaim={() => claimM.mutate()}
+      onSave={(d) => saveM.mutate(d)}
+    />
   )
 }
 
@@ -254,6 +402,7 @@ export default function CommunitySite() {
         {isError && <LoadError what="this page" onRetry={() => void refetch()} />}
         {takenDown && <CommunitySiteTakenDownView data={takenDown} />}
         {site && <CommunitySiteView data={site} />}
+        {site && site.eligible && <ClaimPanel site={site} />}
       </div>
     </div>
   )
