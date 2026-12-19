@@ -99,6 +99,7 @@ class Place:
     jurisdiction_type: str  # city | town | county (public.jurisdictions)
     geoid: str | None = None
     population: int | None = None
+    website_url: str | None = None
 
     @property
     def is_county(self) -> bool:
