@@ -52,7 +52,11 @@ checks as (
     where exists (
         select 1
         from {{ ref('place_transcribed_meeting') }} as p
-        where p.jurisdiction_id = 'hammond_1732499'
+        inner join doc_source as d on d.video_id = p.video_id
+        where d.document_source in ('localview', 'youtube_transcript_api')
+          and d.state_code = 'IL'
+          and d.jurisdiction_name = 'Hammond'
+          and p.jurisdiction_id = 'hammond_1732499'
     )
     union all
     select 'hammond_in_missing_from_place_transcribed_meeting' as check_name
