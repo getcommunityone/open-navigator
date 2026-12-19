@@ -575,17 +575,19 @@ def iter_transcripts(
     video_ids: Sequence[str],
     limit: Optional[int],
     include_openpublica: bool = False,
+    openpublica_only: bool = False,
 ) -> Iterator[dict[str, Any]]:
     """YouTube captions, and optionally Open Publica transcripts under the ``openpublica:`` prefix (#3064)."""
     yielded = 0
-    for row in iter_youtube_transcripts(
-        conn, story_passages=story_passages, video_ids=video_ids, limit=limit
-    ):
-        yield row
-        yielded += 1
-        if limit is not None and yielded >= limit:
-            return
-    if not include_openpublica and not any(v.startswith(_OPENPUBLICA_PREFIX) for v in video_ids):
+    if not openpublica_only:
+        for row in iter_youtube_transcripts(
+            conn, story_passages=story_passages, video_ids=video_ids, limit=limit
+        ):
+            yield row
+            yielded += 1
+            if limit is not None and yielded >= limit:
+                return
+    if not openpublica_only and not include_openpublica and not any(v.startswith(_OPENPUBLICA_PREFIX) for v in video_ids):
         return
     remaining = None if limit is None else max(0, limit - yielded)
     if remaining == 0:
@@ -646,6 +648,7 @@ def run(
     dry_run: bool = False,
     batch_size: int = 500,
     include_openpublica: bool = False,
+    openpublica_only: bool = False,
 ) -> RunStats:
     import psycopg2
 
@@ -665,6 +668,7 @@ def run(
             video_ids=video_ids,
             limit=limit,
             include_openpublica=include_openpublica,
+            openpublica_only=openpublica_only,
         ):
             intros = find_intros(row["video_id"], row["raw_text"], row["segments"])
             stats.transcripts += 1
@@ -701,12 +705,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         action="store_true",
         help="Also scan Open Publica transcripts as openpublica:<meeting_id> (#3064)",
     )
+    p.add_argument(
+        "--openpublica-only",
+        action="store_true",
+        help="Scan only Open Publica transcripts, skipping YouTube (#3064)",
+    )
     p.add_argument("--video-id", action="append", default=[], help="Only this video (repeatable)")
     p.add_argument("--limit", type=int, help="Stop after N transcripts")
     p.add_argument("--dry-run", action="store_true", help="Scan and count; write nothing")
     args = p.parse_args(argv)
     # #3064: story-map / home quotes are mostly Open Publica; scanning those meetings is part of --story-passages.
-    include_op = args.openpublica or args.story_passages
+    include_op = args.openpublica or args.openpublica_only or args.story_passages
     stats = run(
         url=database_url(args.database_url),
         story_passages=args.story_passages,
@@ -714,6 +723,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         limit=args.limit,
         dry_run=args.dry_run,
         include_openpublica=include_op,
+        openpublica_only=args.openpublica_only,
     )
     logger.success(
         "{:,} transcripts, {:,} with an introduction, {:,} introductions ({:,} flagged student/minor); by pattern {}",
