@@ -5,7 +5,7 @@ title: "feat(map): add geoid to decision map pins via event_meeting_jurisdiction
 author: jcbowyer
 reviewed_at: 2026-12-19
 reviewer: github-actions
-head_sha: b2feee4de9f8feeb918dff00fea76ff9a0108694
+head_sha: 800d07b90b8725f3f8ff07bc4281eff41f129bda
 verdict: approve
 ---
 
@@ -25,6 +25,7 @@ Automated review (#648) for PR #4690 on `feat/1158-decision-map-geoid`. Heuristi
 - `dbt_project/models/marts/_schema_event_meeting_jurisdiction.yml`
 - `dbt_project/models/marts/event_meeting_jurisdiction.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
+- `pull_requests/pr-4690-review.md`
 - `tests/test_api_decision_map_geoid.py`
 - `web_app/src/lib/api.types.ts`
 - `web_app/src/lib/decisionPopup.test.ts`
@@ -34,7 +35,7 @@ Automated review (#648) for PR #4690 on `feat/1158-decision-map-geoid`. Heuristi
 
 ## CI Status
 
-See the PR checks on `b2feee4de9f8`.
+See the PR checks on `800d07b90b87`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
