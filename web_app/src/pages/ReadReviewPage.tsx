@@ -15,6 +15,7 @@ import {
   type ReadReviewKind,
   type ReadReviewPut,
 } from '../api/readReview'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 export const KINDS: { kind: ReadReviewKind; label: string }[] = [
   { kind: 'side', label: 'Sides' },
@@ -320,7 +321,7 @@ export default function ReadReviewPage() {
       </p>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
       {loading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+        <PanelSkeleton what="the next item to review" minHeight={240} />
       ) : item ? (
         <ItemView
           item={item}

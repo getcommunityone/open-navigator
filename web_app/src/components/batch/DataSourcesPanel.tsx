@@ -2,11 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchDataSources, refreshDataSource, type DataSourceRow } from '../../api/batchJobs'
 import { dumpMonthLabel, formatCount, loadDateLines, pollInterval, refreshState, scheduleLabel } from './dataSourcesLogic'
+import TableSkeleton from '../loading/TableSkeleton'
 
 // #1623, #4089: one row per source. Counts and load dates come only from the API; a missing one shows an em dash.
 // A source with no load command is only listed: no cost label, Preview or Refresh.
 
 const COST_LABEL: Record<string, string> = { free: 'Free', needs_vpn: 'Needs VPN', needs_key: 'Needs API key', billed: 'Billed' }
+
+const SKELETON_COLUMNS = [
+  { head: 'Source' },
+  { head: 'Rows' },
+  { head: 'Last refreshed' },
+  { head: '', align: 'right' as const },
+]
 
 export function DataSourcesTable({ rows, onPreview, onRefresh }: {
   rows: DataSourceRow[]
@@ -104,7 +112,16 @@ export default function DataSourcesPanel() {
           {data?.pending ? ' · updating counts and dates…' : ''}
         </span>
       </div>
-      {isLoading ? <p className="px-4 py-3 text-sm text-slate-500">Loading…</p> : null}
+      {isLoading ? (
+        <TableSkeleton
+          what="the data sources"
+          columns={SKELETON_COLUMNS}
+          rows={4}
+          gridClass="grid grid-cols-[2fr_1fr_1.5fr_auto] items-center gap-3"
+          rowHeight={48}
+          className="border-0"
+        />
+      ) : null}
       {error ? <p className="px-4 py-2 text-sm text-red-700">{error}</p> : null}
       {data ? (
         <DataSourcesTable rows={data.sources}
