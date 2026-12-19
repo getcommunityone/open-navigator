@@ -72,25 +72,70 @@ topics as (
       )
 ),
 
-escaped as (
-    select topic_id, topic_query_id, topic_match_hash, keyword,
-           regexp_replace(keyword, '([.^$*+?()\[\]{}|\\-])', '\\\1', 'g') as kw_re
+escaped as materialized (
+    select
+        topic_id,
+        topic_query_id,
+        topic_match_hash,
+        keyword,
+        regexp_replace(keyword, '([.^$*+?()\[\]{}|\\-])', '\\\1', 'g') as kw_re,
+        (
+            select array_agg(tok)
+            from unnest(regexp_split_to_array(keyword, '[^a-z0-9]+')) tok
+            where tok <> ''
+        ) as toks
     from topics
 ),
 
-topic_regex as (
+-- #4724: exact-superset anchor-token hash join replaces the 16KB all_regex + full-scan
+-- topic_regex nested loop (which ran >41m without finishing on 1.557M bills).
+-- Every match of \m(kw)(s|es)?\M contains kw's longest alphanumeric token (plus optional
+-- 's'/'es' when that token is the last token of kw). strpos() rejects non-matches in C
+-- before the single-keyword regex confirms word boundaries.
+anchors as materialized (
+    select distinct
+        e.topic_id,
+        e.keyword,
+        '\m' || e.kw_re || '(s|es)?\M' as kw_rx,
+        v.tok_variant as anchor
+    from escaped e
+    cross join lateral (
+        select
+            t,
+            ord,
+            (ord = array_length(e.toks, 1)) as is_last,
+            row_number() over (order by length(t) desc, ord desc) as rn
+        from unnest(e.toks) with ordinality as u(t, ord)
+    ) pick
+    cross join lateral (
+        select pick.t as tok_variant
+        union all select pick.t || 's' where pick.is_last
+        union all select pick.t || 'es' where pick.is_last
+    ) v
+    where array_length(e.toks, 1) is not null
+      and pick.rn = 1
+),
+
+-- Safety fallback if a future keyword contains zero alphanumeric characters.
+no_anchor_topics as materialized (
+    select
+        e.topic_id,
+        '\m(' || string_agg(e.kw_re, '|' order by length(e.kw_re) desc, e.kw_re) || ')(s|es)?\M' as rx
+    from escaped e
+    where array_length(e.toks, 1) is null
+    group by e.topic_id
+),
+
+topic_regex as materialized (
     select topic_id, topic_query_id, topic_match_hash,
            '\m(' || string_agg(kw_re, '|' order by length(kw_re) desc, kw_re) || ')(s|es)?\M' as rx
     from escaped
     group by topic_id, topic_query_id, topic_match_hash
 ),
 
-all_regex as (
-    select '\m(' || string_agg(distinct kw_re, '|') || ')(s|es)?\M' as rx from escaped
-),
-
 -- Leg 1: new or updated bills against all topics (all bills on full_scan).
-new_bill_text as (
+-- MATERIALIZED prevents Postgres from inlining subject/abstract SubPlans per candidate check.
+new_bill_text as materialized (
     select
         b.bill_uid,
         (b.dbt_loaded_at at time zone 'UTC') as bill_updated_at,
@@ -113,44 +158,58 @@ new_bill_text as (
       {% endif %}
 ),
 
-new_candidates as (
-    select bt.*
+new_hits as (
+    select bt.bill_uid, a.topic_id
     from new_bill_text bt
-    where bt.txt ~ (select rx from all_regex)
+    cross join lateral unnest(regexp_split_to_array(bt.txt, '[^a-z0-9]+')) as tok
+    join anchors a on a.anchor = tok
+    where strpos(bt.txt, a.keyword) > 0
+      and bt.txt ~ a.kw_rx
+    union
+    select bt.bill_uid, na.topic_id
+    from new_bill_text bt
+    join no_anchor_topics na on bt.txt ~ na.rx
 ),
 
 leg_new as (
     select
         tr.topic_id,
         tr.topic_query_id,
-        c.bill_uid,
-        (regexp_match(c.txt, tr.rx))[1] as matched_term,
+        bt.bill_uid,
+        (regexp_match(bt.txt, tr.rx))[1] as matched_term,
         tr.topic_match_hash,
-        c.bill_updated_at,
-        c.txt,
-        c.cat_txt
-    from new_candidates c
-    join topic_regex tr on c.txt ~ tr.rx
+        bt.bill_updated_at,
+        bt.txt,
+        bt.cat_txt
+    from new_hits h
+    join new_bill_text bt on bt.bill_uid = h.bill_uid
+    join topic_regex tr on tr.topic_id = h.topic_id
 )
 {% if not full_scan %}
 ,
-changed_topic_ids as (
+changed_topic_ids as materialized (
     select unnest({{ changed_topics }}) as topic_id
 ),
 
-changed_topic_regex as (
+changed_anchors as materialized (
+    select a.*
+    from anchors a
+    join changed_topic_ids ct on ct.topic_id = a.topic_id
+),
+
+changed_no_anchor_topics as materialized (
+    select na.*
+    from no_anchor_topics na
+    join changed_topic_ids ct on ct.topic_id = na.topic_id
+),
+
+changed_topic_regex as materialized (
     select tr.*
     from topic_regex tr
     join changed_topic_ids ct on ct.topic_id = tr.topic_id
 ),
 
-changed_all_regex as (
-    select '\m(' || string_agg(distinct e.kw_re, '|') || ')(s|es)?\M' as rx
-    from escaped e
-    join changed_topic_ids ct on ct.topic_id = e.topic_id
-),
-
-changed_bill_text as (
+changed_bill_text as materialized (
     select
         b.bill_uid,
         (b.dbt_loaded_at at time zone 'UTC') as bill_updated_at,
@@ -172,24 +231,32 @@ changed_bill_text as (
       and (b.dbt_loaded_at at time zone 'UTC') <= {{ scanned_through }}
 ),
 
-changed_candidates as (
-    select bt.*
+changed_hits as (
+    select bt.bill_uid, a.topic_id
     from changed_bill_text bt
-    where bt.txt ~ (select rx from changed_all_regex)
+    cross join lateral unnest(regexp_split_to_array(bt.txt, '[^a-z0-9]+')) as tok
+    join changed_anchors a on a.anchor = tok
+    where strpos(bt.txt, a.keyword) > 0
+      and bt.txt ~ a.kw_rx
+    union
+    select bt.bill_uid, na.topic_id
+    from changed_bill_text bt
+    join changed_no_anchor_topics na on bt.txt ~ na.rx
 ),
 
 leg_changed as (
     select
         tr.topic_id,
         tr.topic_query_id,
-        c.bill_uid,
-        (regexp_match(c.txt, tr.rx))[1] as matched_term,
+        bt.bill_uid,
+        (regexp_match(bt.txt, tr.rx))[1] as matched_term,
         tr.topic_match_hash,
-        c.bill_updated_at,
-        c.txt,
-        c.cat_txt
-    from changed_candidates c
-    join changed_topic_regex tr on c.txt ~ tr.rx
+        bt.bill_updated_at,
+        bt.txt,
+        bt.cat_txt
+    from changed_hits h
+    join changed_bill_text bt on bt.bill_uid = h.bill_uid
+    join changed_topic_regex tr on tr.topic_id = h.topic_id
 )
 {% endif %}
 ,
