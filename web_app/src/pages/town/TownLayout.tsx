@@ -18,6 +18,7 @@ import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
 import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
+import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
@@ -140,6 +141,11 @@ export function isFrontPage(pathname: string): boolean {
   return /^\/jurisdiction\/[^/]+\/?$/.test(pathname)
 }
 
+function TownFallbackTitle({ title }: { title: string }) {
+  useDocumentTitle(title)
+  return null
+}
+
 export default function TownLayout() {
   const { jurisdictionId = '' } = useParams<{ jurisdictionId: string }>()
   const { pathname } = useLocation()
@@ -171,15 +177,28 @@ export default function TownLayout() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
-        {place.isPending && <PageSkeleton what="this town’s page" />}
-        {place.isError && <LoadError what="this town’s page" onRetry={() => void place.refetch()} />}
+        {place.isPending && (
+          <>
+            <TownFallbackTitle title="Our Town" />
+            <PageSkeleton what="this town’s page" />
+          </>
+        )}
+        {place.isError && (
+          <>
+            <TownFallbackTitle title="Our Town" />
+            <LoadError what="this town’s page" onRetry={() => void place.refetch()} />
+          </>
+        )}
         {place.data === null && (
-          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-gray-700" data-testid="town-unknown">
-            <p>We don’t have a page for this place.</p>
-            <Link to="/jurisdictions" className="mt-3 inline-block font-semibold text-teal-800 underline">
-              Find a place
-            </Link>
-          </div>
+          <>
+            <TownFallbackTitle title="Place Not Found" />
+            <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-gray-700" data-testid="town-unknown">
+              <p>We don’t have a page for this place.</p>
+              <Link to="/jurisdictions" className="mt-3 inline-block font-semibold text-teal-800 underline">
+                Find a place
+              </Link>
+            </div>
+          </>
         )}
         {place.data && (
           <>

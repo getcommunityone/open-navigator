@@ -2,8 +2,10 @@ import { PLAIN_NAMES } from '../utils/plainNames'
 import { Link } from 'react-router-dom';
 import { HomeIcon, MagnifyingGlassIcon, DocumentTextIcon, MapIcon } from '@heroicons/react/24/outline';
 import SiteHeader from '../components/SiteHeader';
+import { useDocumentTitle } from '../utils/useDocumentTitle';
 
 export default function NotFound() {
+  useDocumentTitle('Page Not Found');
   return (
     <>
     <SiteHeader />
@@ -108,10 +110,6 @@ export default function NotFound() {
               contact support
             </Link>
             .
-          </p>
-          
-          <p className="text-sm text-gray-500">
-            Error Code: 404 • Page Not Found
           </p>
         </div>
       </div>
