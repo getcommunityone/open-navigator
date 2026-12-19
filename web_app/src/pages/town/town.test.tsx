@@ -1,4 +1,5 @@
 // Your town pages (#4204). Names, figures and contacts here are test fixtures, not records.
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
@@ -261,7 +262,25 @@ describe('the front page', () => {
     expect(html).toContain('>Public meeting<')
     expect(html).toContain('Approved • Dec 8, 2026')
     expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
-    expect(html).toContain('not photos of real places')
+    expect(html).not.toContain('not photos of real places') // the line under the cards is gone (#4788)
+  })
+
+  it('credits each card picture in its corner: AI, CC0, with links to how it is made and the licence (#4788)', () => {
+    const e = edition({ decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_id: 'd1' })] })
+    const html = draw(<TopStories edition={e} place={town} today="2026-12-17" />)
+    const credit = html.match(/<p class="story-card__credit"[^>]*>(.*?)<\/p>/)?.[1] ?? ''
+    expect(credit.replace(/<[^>]+>/g, '')).toBe('AI illustration, CC0, via Google Gemini')
+    expect(credit).toContain('/development/story-pictures#where-the-pictures-come-from')
+    expect(credit).toContain('href="https://creativecommons.org/publicdomain/zero/1.0/"')
+    expect(credit.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2)
+    // It sits above the card's own link (the headline's ::after fills the card from the words' layer, z-index 1), and
+    // nothing clips its links' focus ring.
+    const css = readFileSync(new URL('../../components/place/StoryCard.css', import.meta.url), 'utf8')
+    const rule = css.match(/\.story-card__credit \{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('position: absolute')
+    expect(rule).toContain('z-index: 2')
+    expect(rule).not.toContain('overflow')
+    expect(css).toMatch(/\.story-card__text \{[^}]*z-index: 1/)
   })
 
   it('leads with this week so far when the week is still going (#4584)', () => {
