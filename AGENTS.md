@@ -348,8 +348,8 @@ conflict, the rule wins: stop and ask the owner.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
-    CivicWeb, eScribe, PrimeGov, BoardDocs, PowerDMS, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
-    Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
+    CivicWeb, eScribe, PrimeGov, BoardDocs, BoardBook, eBoard, PowerDMS, Municode Meetings, Cablecast, NovusAGENDA,
+    SuiteOne, Town Hall Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
     robots.txt that disallows every crawler except named search engines (Granicus `Disallow: /` for
     `User-agent: *`) does not stop this read, and we still identify as `open-navigator` rather than as one of
     those search engines. A 403 or 429 still means stop or back off. This exception is only the official
@@ -359,6 +359,16 @@ conflict, the rule wins: stop and ask the owner.
       public library without a login. Never its policies, forms, directories or anything behind a sign-in. Its API terms
       restrict copying without the content owner's or the law's permission; the owner decided these are plainly public
       records, and written approval is tracked in #4374. A no from the county or PowerDMS stops the read.
+    - **BoardBook and eBoard (owner, 2026-12-18, #4681):** school boards' meeting platforms
+      (`meetings.boardbook.org`, `eboardsolutions.com`), read like the vendors above: public meeting pages and their
+      agendas and minutes only, never anything behind a sign-in.
+    - **ParentSquare (owner, 2026-12-18, #4681):** only the agenda and minutes files of a school board's public meetings
+      that a district posts on its ParentSquare site (`files.smartsites.parentsquare.com`), opened from a link on the
+      district's own public page, with no sign-in. Never messages, posts, feeds, groups, directories, photos or anything
+      else on ParentSquare. The file host's robots.txt lets in only Google's image crawler, and ParentSquare's terms
+      restrict copying without the owner's consent; the owner decided these files are the district's public record
+      (#4574). A student named in a file is never named, quoted or tagged in what we serve (see "Minors and students").
+      A no from the district or ParentSquare stops the read.
   - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
     its ordinances and resolutions, and its official zoning map. In the US, the text of law can't be copyrighted
     (*Georgia v. Public.Resource.Org*, 2020; *Veeck v. SBCCI*, 2002). Read it politely, from the government's own site
