@@ -2764,6 +2764,33 @@ function UnifiedSearchInner() {
                     lists each content type with its real result count, and the
                     right column with the active type's results. On small screens
                     the sidebar is hidden and the horizontal tab bar is shown. */}
+                {(() => {
+                  const trimmed = activeQuery.trim()
+                  const isUnquotedMultiWord =
+                    trimmed.length > 0 &&
+                    /\s+/.test(trimmed) &&
+                    !(trimmed.startsWith('"') && trimmed.endsWith('"'))
+                  const broadHits =
+                    (tabCounts.meetings ?? 0) >= 500 || (tabCounts.documents ?? 0) >= 500
+                  if (!isUnquotedMultiWord || !broadHits) return null
+                  return (
+                    <div
+                      data-testid="exact-phrase-hint"
+                      className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-sm text-stone-700"
+                    >
+                      <span>
+                        Showing records containing all words in any order. Broad meeting and transcript counts match each word separately.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => change({ q: `"${trimmed}"`, page: '1' })}
+                        className="shrink-0 rounded-full border border-teal-700 bg-white px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                      >
+                        Search exact phrase &ldquo;{trimmed}&rdquo;
+                      </button>
+                    </div>
+                  )
+                })()}
                 <div className="flex gap-6 lg:gap-8 items-start">
                   {/* Left filter sidebar — type list with counts (lg+ only).
                       Counts come straight from tabCounts (type_totals); no
