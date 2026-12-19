@@ -51,7 +51,7 @@ Or call dbt through the one-build lock:
 
 **Rebuild the staging views first.** The strip lives in the model SQL. On 2026-12-19 the live view
 `staging.stg_bronze_event_youtube_transcript` still passed bronze text through with the stamps, so a batch wrote the
-stamps back. The CLI refuses `--apply` while a stamped gold row still has stamps in that view. Rebuild
+stamps back. The CLI refuses `--apply` while that view's definition has no stamp rewrite in it. Rebuild
 `stg_bronze_event_youtube_transcript`, `stg_event_youtube_transcript__homeless`,
 `stg_event_youtube_transcript__data_center` and `int_event_documents__source` before the first batch.
 

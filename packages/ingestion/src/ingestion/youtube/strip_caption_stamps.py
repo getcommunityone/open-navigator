@@ -211,9 +211,8 @@ def resolve_dbt_bin(root) -> str:
     return "dbt"
 
 
-def dbt_batch_command(*, batch: int, root=None, wait_minutes: int = 90) -> list[str]:
+def dbt_batch_command(*, batch: int, wait_minutes: int = 90) -> list[str]:
     """Args for one strip batch, through the one-build-at-a-time guard (#3751)."""
-    root = root or repo_root(__file__)
     return [
         sys.executable,
         "-m",
@@ -232,7 +231,7 @@ def dbt_batch_command(*, batch: int, root=None, wait_minutes: int = 90) -> list[
 def run_dbt_batch(*, batch: int, dry_run: bool = False) -> float:
     """Run one timed dbt batch; return elapsed seconds (0.0 on dry-run)."""
     root = repo_root(__file__)
-    cmd = dbt_batch_command(batch=batch, root=root)
+    cmd = dbt_batch_command(batch=batch)
     env = dict(os.environ)
     env["DBT_PROFILES_DIR"] = str(root / "dbt_project")
     env.setdefault("DBT_BIN", resolve_dbt_bin(root))

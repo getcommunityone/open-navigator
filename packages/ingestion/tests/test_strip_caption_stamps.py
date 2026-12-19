@@ -9,6 +9,7 @@ from ingestion.youtube.strip_caption_stamps import (
     dbt_batch_command,
     format_projection,
     project_backfill,
+    staging_still_keeps_stamps,
 )
 
 
@@ -57,3 +58,39 @@ def test_dbt_batch_command_selects_both_marts():
     assert "events_text_search" in cmd
     assert "event_documents" in cmd
     assert "{strip_timestamps_batch: 200}" in cmd
+
+
+class _FakeCursor:
+    def __init__(self, row):
+        self._row = row
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        assert "pg_get_viewdef" in sql
+
+    def fetchone(self):
+        return self._row
+
+
+class _FakeConn:
+    def __init__(self, row):
+        self._row = row
+
+    def cursor(self):
+        return _FakeCursor(self._row)
+
+
+def test_stale_staging_view_is_refused():
+    # A view built before the fix passes bronze raw_text straight through.
+    assert staging_still_keeps_stamps(_FakeConn(("SELECT raw_text FROM bronze.x",)))
+    assert staging_still_keeps_stamps(_FakeConn(None))
+
+
+def test_rebuilt_staging_view_is_allowed():
+    rebuilt = "SELECT regexp_replace(raw_text, '\\[\\d+:\\d{2}(:\\d{2})?\\]\\s*', '', 'g') AS raw_text"
+    assert not staging_still_keeps_stamps(_FakeConn((rebuilt,)))
