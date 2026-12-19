@@ -150,6 +150,31 @@ introductions in 10,660 recordings: 42,986 "my name is", 4,881 chair calls, 2,03
 Only 5 introductions matched an official, and none of them is next to a story quote. The officials data has about
 550 local officials.
 
+### Open Publica & role coverage update (2026-12-19, #3064)
+
+Scanning the 136 distinct Open Publica transcripts behind `quotes_per_state=3` (`--openpublica-only`, 23.0s; 121/136 had
+introductions, 1,213 rows, 53 flagged minor), adding `office = 'county'` official matching (`"County of X"` /
+`"Parish of X"` normalized), preserving explicit civic/public-role `title_token` values on self-introductions (no
+courtesy or religious titles), and exposing nullable `audio_url` (`https://archive.org/` media URLs):
+
+| Endpoint (`dev`, uncached, `quotes_per_state=3`) | Metric | Before | After |
+|---|---|---:|---:|
+| `GET /api/data-centers/meeting-mentions` | Quotes (`openpublica:`) | 153 (132) | 153 (132) |
+| | `speaker_display_name` (OP) | 6 (3) | 40 (37) |
+| | `speaker_role` (OP) | 0 (0) | 1 (1) |
+| | YouTube `jump_url` (OP) | 47 (28) | 47 (28) |
+| | `audio_url` (`https://archive.org/`) | 0 | 123/132 OP (99/104 without YouTube) |
+| | Playable media (YouTube or `audio_url`) | 47/153 (28/132 OP) | 148/153 (127/132 OP) |
+| `GET /api/topics/100001/states` | Quotes (`openpublica:`) | 153 (10) | 153 (10) |
+| | `speaker_display_name` / `speaker_role` | 16 / 0 | 16 / 0 |
+| | `youtube_id` (OP) | 3/10 | 3/10 |
+| | `audio_url` (`https://archive.org/`) | 0 | 10/10 OP (7/7 without YouTube) |
+| | Playable media (YouTube or `audio_url`) | 146/153 (3/10 OP) | 153/153 (10/10 OP) |
+
+Warehouse totals after `dbt build --select meeting_speaker_intro int_meeting_passage_speaker_input meeting_passage_speaker`:
+- `gold.meeting_speaker_intro`: `official` 76 → 108; `resident` with `speaker_role` 18,041 → 19,089; 0 `suppressed`/`unrecognized` leaks.
+- `public.meeting_passage_speaker`: 107,599 rows (`openpublica:` 182 → 739: 643 named `"First L."`, 22 with `speaker_role`, 67 unrecognized, 29 suppressed; 0 leaks).
+
 ## Known limits
 
 - **Attribution is by position, not by voice.** A council member who replies within three minutes of a resident's
