@@ -110,6 +110,38 @@ export function questionText(q: ZipQuestion): string {
   return `Which ${LAYER_NOUN[q.layer] ?? q.layer.replace(/_/g, ' ')} is your home in?`
 }
 
+/** Layers the reader answers only when they tick the box for it (owner, #4674): off by default. */
+export const OPTIONAL_LAYERS: readonly string[] = ['school_district']
+
+/** True when the ZIP splits school districts, so the "Also choose my school district" box is offered. */
+export function hasSchoolQuestion(questions: ZipQuestion[]): boolean {
+  return questions.some((q) => q.layer === 'school_district')
+}
+
+/** The questions the reader must answer before the place is saved: the school district only when they asked for it. */
+export function requiredQuestions(questions: ZipQuestion[], wantSchool: boolean): ZipQuestion[] {
+  return questions.filter((q) => wantSchool || !OPTIONAL_LAYERS.includes(q.layer))
+}
+
+/** True when every required question has an answer. */
+export function allRequiredAnswered(questions: ZipQuestion[], answers: Record<string, string>, wantSchool: boolean): boolean {
+  return requiredQuestions(questions, wantSchool).every((q) => !!answers[q.layer])
+}
+
+/**
+ * Whether answering a question saves the place at once (#4674). It does once every required question is answered,
+ * except while the school box is offered and unticked: then Find My Community saves it, so the reader can still tick it.
+ */
+export function savesOnAnswer(questions: ZipQuestion[], answers: Record<string, string>, wantSchool: boolean): boolean {
+  if (!allRequiredAnswered(questions, answers, wantSchool)) return false
+  return wantSchool || !hasSchoolQuestion(questions)
+}
+
+/** Whether the school district answer (asked or resolved) goes into the saved place: not when the box went unticked. */
+export function keepsSchoolDistrict(questions: ZipQuestion[], wantSchool: boolean): boolean {
+  return wantSchool || !hasSchoolQuestion(questions)
+}
+
 /** The county behind "Tuscaloosa County (unincorporated)". */
 export function countyOf(name: string): string {
   return name.replace(UNINCORPORATED, '')
