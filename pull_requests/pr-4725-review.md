@@ -4,49 +4,31 @@ branch: fix/2982-curated-topics-rel-test
 title: "fix(dbt): use relationships test for curated_topics seed FK (#2982)"
 author: jcbowyer
 reviewed_at: 2026-12-19
-reviewer: github-actions
-head_sha: 07bca9946ab200ae706189f716c8349969b26d42
+reviewer: reviewer (read-only swarm agent)
 verdict: approve
 ---
 
 # PR Review: fix(dbt): use relationships test for curated_topics seed FK (#2982)
 
 ## Summary
+Replaces the Postgres DDL `foreign_key` constraint on `topic_id -> ref('curated_topics')` in `dbt_project/models/marts/_schema_topic_openpublica_comment.yml` (+5/-4) with a dbt `relationships` test (matching `_schema_news_story.yml`), since `seeds.curated_topics` has no `UNIQUE(topic_id)` constraint (`Refs #2982`). Keeps the real Postgres FK to `openpublica_meeting_comment`.
 
-Automated review (#648) for PR #4725 on `fix/2982-curated-topics-rel-test`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- **Secrets / Fabricated data / Neutrality / Privacy / Destructive changes / Owner gates:** Clean. Single-file YAML schema test update.
+- **Conventions & sync:** Clean. Uses dbt v1.10+ `data_tests` + `arguments:` syntax matching `_schema_news_story.yml:51-55`. Branch `fix/2982-curated-topics-rel-test` (slug 23 chars), `Refs #2982`, Jira Attributes table (`READ` / `READ-3.1 (SCRUM-1582)` / `SCRUM-1769`), `jcbowyer`, sole open PR.
 
-## Scope of Change
-
-- `dbt_project/models/marts/_schema_topic_openpublica_comment.yml`
-
-## CI Status
-
-See the PR checks on `07bca9946ab2`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verification
+- Full diff, `_schema_news_story.yml` convention, and open PR list inspected directly.
+- Author reported prior `dev` run passed `unit_test topic_openpublica_comment_count_once_and_filters` (`0.85s`).
+- Wait for CI checks to pass green before merging.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
 
-### 🟡 Should fix (Important)
+### Should fix
+None.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### Nits
+- Verify `topic_openpublica_comment`, `topic_place_comment`, and the new `relationships` test pass in the queued `dev` `dbt build` before closing `#2982`.
