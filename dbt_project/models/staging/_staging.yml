@@ -1645,6 +1645,16 @@ sources:
         columns:
           - name: meeting_id
             description: "Primary key; FK to bronze_openpublica_meeting."
+      - name: bronze_openpublica_speaker_still
+        description: |
+          Archive.org one-a-minute speaker stills for official/staff turns in Open Publica meetings (#4241),
+          written by `python -m ingestion.openpublica.fetch_archive_stills --apply`.
+          Officials and staff only; excludes residents, minors, and school board meetings.
+        columns:
+          - name: meeting_id
+            description: "Open Publica meeting id (PK with speaker_number)."
+          - name: speaker_number
+            description: "Open Publica speaker number (PK with meeting_id)."
       - name: bronze_openpublica_comment_jev
         description: |
           Jev readings of Open Publica public comments (#2779): one row per openpublica_meeting_comment_id with the
