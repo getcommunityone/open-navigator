@@ -43,16 +43,26 @@ python -m ingestion.youtube.strip_caption_stamps --apply --batch 200 --speaker-i
 python -m ingestion.youtube.strip_caption_stamps --assume-seconds 120 --batch 2000
 ```
 
-Or call dbt directly:
+Or call dbt through the one-build lock:
 
 ```bash
-./scripts/dbt.sh run -s events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
+.venv/bin/python -m hosting.dbt_guard -- run --select events_text_search event_documents --vars '{strip_timestamps_batch: 2000}'
 ```
+
+**Rebuild the staging views first.** The strip lives in the model SQL. On 2026-12-19 the live view
+`staging.stg_bronze_event_youtube_transcript` still passed bronze text through with the stamps, so a batch wrote the
+stamps back. The CLI refuses `--apply` while a stamped gold row still has stamps in that view. Rebuild
+`stg_bronze_event_youtube_transcript`, `stg_event_youtube_transcript__homeless`,
+`stg_event_youtube_transcript__data_center` and `int_event_documents__source` before the first batch.
 
 **Measure, then multiply.** On 2026-12-17 the warehouse held 72,387 stamped LocalView transcripts. Time a small batch
 first (for example 50–200). If `remaining ÷ batch × seconds_per_batch` is more than three days, do not start a loop —
 cut the batch list, raise the batch only after timing holds, or report the sum. The CLI refuses `--apply` with
 `--assume-seconds` over that limit unless `--force`, and warns the same way after a timed batch.
+
+*2026-12-19:* after the views were rebuilt, one batch of 200 cleared 200 rows in 2,660.8 s. 72,161 rows remained:
+361 further runs, about 266.8 hours (11.12 days), over the three-day limit. A batch of 2,000 then cleared 2,000
+rows in 1,710.6 s. 70,161 rows remained: 36 further runs, about 17.1 hours (0.71 days).
 
 **Redo the speaker introductions for the same videos in the same sitting.** `bronze_meeting_speaker_intro` and
 `bronze_meeting_official_mention` store a character position in the text, and `meeting_passage_speaker` uses it to say who is

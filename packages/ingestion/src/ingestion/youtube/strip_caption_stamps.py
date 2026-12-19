@@ -147,6 +147,23 @@ def count_stamped(conn) -> StampCounts:
     )
 
 
+def staging_still_keeps_stamps(conn) -> bool:
+    """True when the live staging view still serves LocalView's caption stamps.
+
+    The warehouse view can lag the model SQL. Re-reading a stamped gold row then
+    writes the stamps back, so a batch must not start until the view is rebuilt.
+    """
+    # The view definition is enough: a stale view selects bronze raw_text with no stamp rewrite.
+    # Joining gold to the view to sample one row took minutes on this warehouse.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT pg_get_viewdef('staging.stg_bronze_event_youtube_transcript'::regclass, true)"
+        )
+        row = cur.fetchone()
+    definition = (row[0] or "") if row else ""
+    return "regexp_replace" not in definition
+
+
 def list_stamped_video_ids(conn, *, limit: int) -> list[str]:
     """The next ``limit`` video ids this dbt batch will touch.
 
@@ -194,11 +211,16 @@ def resolve_dbt_bin(root) -> str:
     return "dbt"
 
 
-def dbt_batch_command(*, batch: int, root=None) -> list[str]:
-    """Args for one strip batch (``events_text_search`` then ``event_documents``)."""
+def dbt_batch_command(*, batch: int, root=None, wait_minutes: int = 90) -> list[str]:
+    """Args for one strip batch, through the one-build-at-a-time guard (#3751)."""
     root = root or repo_root(__file__)
     return [
-        resolve_dbt_bin(root),
+        sys.executable,
+        "-m",
+        "hosting.dbt_guard",
+        "--wait-minutes",
+        str(int(wait_minutes)),
+        "--",
         "run",
         "--select",
         *_DBT_SELECT,
@@ -213,6 +235,7 @@ def run_dbt_batch(*, batch: int, dry_run: bool = False) -> float:
     cmd = dbt_batch_command(batch=batch, root=root)
     env = dict(os.environ)
     env["DBT_PROFILES_DIR"] = str(root / "dbt_project")
+    env.setdefault("DBT_BIN", resolve_dbt_bin(root))
     cwd = root / "dbt_project"
     if dry_run:
         logger.info("[dry-run] would run: (cd {}) {}", cwd, " ".join(cmd))
@@ -320,6 +343,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.batch,
         )
         return 0
+
+    conn = _connect(url)
+    try:
+        stale_view = staging_still_keeps_stamps(conn)
+    finally:
+        conn.close()
+    if stale_view:
+        logger.error(
+            "staging.stg_bronze_event_youtube_transcript still serves caption stamps. "
+            "Rebuild that view (and the other strip_inline_timestamps views) before a batch, "
+            "or the rewrite puts the stamps back."
+        )
+        return 2
 
     # Gate on a prior timing when the operator already measured (or assumed) duration.
     if args.assume_seconds is not None:

@@ -52,6 +52,7 @@ def test_stamp_counts_remaining_is_bottleneck():
 
 def test_dbt_batch_command_selects_both_marts():
     cmd = dbt_batch_command(batch=200)
+    assert cmd[1:3] == ["-m", "hosting.dbt_guard"]
     assert "run" in cmd
     assert "events_text_search" in cmd
     assert "event_documents" in cmd
