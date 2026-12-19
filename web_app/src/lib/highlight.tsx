@@ -12,9 +12,15 @@ import type { ReactNode } from 'react'
  * (search tiles, decision/cause cards, policy-question meetings). The backend
  * produces the `<mark>` snippet; callers pass it straight through.
  */
+/** Collapse accidental doubled periods (e.g. "Tuscaloosa.. The") to a single period, preserving ellipses ("..."). */
+export function collapseDoublePeriods(text: string): string {
+  return text.replace(/(?<!\.)\.{2}(?!\.)/g, '.')
+}
+
 export function highlightSnippet(text: string): ReactNode {
   // All-caps captions read as shouting: show them in sentence case (#2589).
-  return readableCase(text).split(/<\/?mark>/).map((seg, i) =>
+  // Collapse accidental doubled periods without touching ellipses (#4790).
+  return collapseDoublePeriods(readableCase(text)).split(/<\/?mark>/).map((seg, i) =>
     i % 2 === 1 ? (
       <mark key={i} className="bg-yellow-200 text-gray-900 rounded px-0.5">
         {seg}

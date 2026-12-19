@@ -56,7 +56,9 @@ import { formatCurrency, formatCityState, titleCaseCity, expandStateName } from 
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 import { newsToCardFields } from '../lib/newsSearch'
-import { StoryCard, CONTESTED_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard } from '../components/StoryLenses'
+import { StoryCard, CONTESTED_LENS, DECISION_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard } from '../components/StoryLenses'
+import { collapseDoublePeriods } from '../lib/highlight'
+import { isDisputedMetadata } from '../utils/disputed'
 import { parseSpeaker } from '../lib/speakers'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -478,13 +480,14 @@ function TopicTypeahead({
   )
 }
 
+/** True when a search result's metadata shows a split vote, or no vote with at least two differing views raised (#4790). */
 // Render a ts_headline snippet (matched passage wrapped in literal
 // <mark>…</mark> markers) as highlighted React nodes WITHOUT
 // dangerouslySetInnerHTML: split on the markers and wrap the odd segments in
 // <mark>, so every text segment is React-escaped and the raw transcript body
 // can never inject markup. Shared by the transcript tiles + the list card.
 function highlightSnippet(text: string) {
-  return text.split(/<\/?mark>/).map((seg, i) =>
+  return collapseDoublePeriods(text).split(/<\/?mark>/).map((seg, i) =>
     i % 2 === 1 ? (
       <mark key={i} className="bg-yellow-200 text-gray-900 rounded px-0.5">
         {seg}
@@ -1281,7 +1284,7 @@ function UnifiedSearchInner() {
         <StoryCard
           key={result.url || idx}
           card={toStoryCard(result)}
-          lens={CONTESTED_LENS}
+          lens={isDisputedMetadata(result.metadata) ? CONTESTED_LENS : DECISION_LENS}
           saved={false}
           onToggleSave={() => {}}
           onOpen={() => openResult(result.url)}
