@@ -98,7 +98,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
         </div>
       </PlacePhotoHeader>
 
-      <nav aria-label={`${place.name} sections`} className="mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
+      <nav aria-label={`${place.name} sections`} className="relative mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
         <ul ref={strip} className="flex gap-x-1 overflow-x-auto sm:flex-wrap sm:justify-center">
           {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
             <li key={t.key} className="shrink-0">
