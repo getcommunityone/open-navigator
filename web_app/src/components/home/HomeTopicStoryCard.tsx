@@ -106,9 +106,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         videoId: m.youtube_id ?? m.video_id ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
         startSeconds: m.start_seconds ?? null,
-        // Named only where the speaker introduced themselves on the record (#1231).
+        // Named only where the speaker introduced themselves on the record (#1231); keep role when known without a name (#3064).
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
       }
       const list = out.get(m.state_code)
       if (!list) out.set(m.state_code, [q])

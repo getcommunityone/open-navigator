@@ -82,8 +82,9 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         videoId: m.youtube_id ?? m.video_id ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
         startSeconds: m.start_seconds ?? null,
+        // Keep role when known without a name (#3064); QuoteCard displays role alone.
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
       }
       const list = out.get(m.state_code)
       if (!list) out.set(m.state_code, [q])
