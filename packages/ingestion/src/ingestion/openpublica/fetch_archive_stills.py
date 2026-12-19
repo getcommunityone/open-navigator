@@ -30,6 +30,7 @@ from ingestion.openpublica.speaker_stills import (
     ARCHIVE_HOST,
     SpeakerStillRow,
     SpeakerTurn,
+    archive_item_url,
     extract_archive_item,
     parse_archive_thumbnails,
     select_speaker_stills,
@@ -174,10 +175,18 @@ def match_intros_to_speakers(
             except (TypeError, ValueError):
                 sec = None
             if sec is not None:
+                # Prefer exact containment first, then nearest segment within ±3.0s.
                 for start, end, spk, _ in seg_list:
-                    if start - 3.0 <= sec <= end + 3.0:
+                    if start <= sec <= end:
                         matched_spk = spk
                         break
+                if matched_spk is None:
+                    best_dist = 3.0001
+                    for start, end, spk, _ in seg_list:
+                        dist = start - sec if sec < start else sec - end
+                        if dist < best_dist:
+                            best_dist = dist
+                            matched_spk = spk
         if matched_spk is None:
             needle = str(intro.get("matched_text") or "").strip().lower()
             if len(needle) >= 8:
@@ -203,6 +212,7 @@ def fetch_item_metadata(
     max_retries: int = 3,
 ) -> dict[str, Any]:
     """Fetch ``https://archive.org/metadata/<item>`` politely."""
+    archive_item_url(item)  # validates item id (no traversal / path injection)
     url = f"https://{ARCHIVE_HOST}/metadata/{item}"
     for attempt in range(max_retries):
         if last_request_at is not None:
@@ -349,6 +359,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dsn", default=os.getenv("LOCAL_DATABASE_URL") or os.getenv("OPEN_NAVIGATOR_DATABASE_URL"))
     args = parser.parse_args(argv)
 
+    if args.limit <= 0:
+        logger.error("--limit must be positive (got {})", args.limit)
+        return 2
+    if args.min_interval < 0:
+        logger.error("--min-interval must be non-negative (got {})", args.min_interval)
+        return 2
     if not args.dsn:
         logger.error("No --dsn or LOCAL_DATABASE_URL configured.")
         return 2

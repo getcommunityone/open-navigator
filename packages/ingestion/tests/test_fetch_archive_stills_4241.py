@@ -107,3 +107,16 @@ def test_match_intros_matched_text_fallback_requires_unique_speaker():
     roles, minors = match_intros_to_speakers(segments, intros)
     assert roles == {4: "staff"}
     assert minors == set()
+
+
+def test_match_intros_prefers_exact_containment_over_neighbor_margin():
+    segments = [
+        {"speaker": 1, "start": 10.0, "end": 40.0, "text": ""},
+        {"speaker": 2, "start": 41.0, "end": 80.0, "text": ""},
+    ]
+    intros = [
+        {"start_seconds": 41.5, "title_token": "mayor", "mentions_minor": False},
+    ]
+    roles, minors = match_intros_to_speakers(segments, intros)
+    assert roles == {2: "official"}
+    assert minors == set()
