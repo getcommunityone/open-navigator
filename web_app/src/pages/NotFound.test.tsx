@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 const titleCalls: Array<string | null | undefined> = []
 
 vi.mock('../components/SiteHeader', () => ({ default: () => null }))
+vi.mock('../components/home/FindMyTown', () => ({ default: () => <div data-testid="find-my-town" /> }))
 vi.mock('../utils/useDocumentTitle', () => ({
   useDocumentTitle: (page?: string | null) => {
     titleCalls.push(page)
@@ -14,7 +15,7 @@ vi.mock('../utils/useDocumentTitle', () => ({
 const { default: NotFound } = await import('./NotFound')
 
 describe('NotFound', () => {
-  it('sets the document title to Page Not Found and omits the duplicate footer code line', () => {
+  it('sets the document title to Page Not Found, uses brand teal, includes FindMyTown and recovery links', () => {
     titleCalls.length = 0
     const html = renderToStaticMarkup(
       <MemoryRouter>
@@ -26,5 +27,12 @@ describe('NotFound', () => {
     expect(html).toContain('404')
     expect(html).toContain('Page Not Found')
     expect(html).not.toContain('Error Code: 404')
+    expect(html).toContain('data-testid="find-my-town"')
+    expect(html).toContain('Find your town')
+    expect(html).toContain('Search')
+    expect(html).toContain('Take action')
+    expect(html).toContain('Explore the numbers')
+    expect(html).not.toMatch(/blue-\d{2,3}/)
+    expect(html).not.toContain('w-64 h-64')
   })
 })

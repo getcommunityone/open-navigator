@@ -53,5 +53,6 @@ describe('the edge fade rule (#4568)', () => {
     expect(css).toMatch(/\[data-more-right\] \{[^}]*mask-image: linear-gradient\(to right, #000 calc\(100% - 28px\), transparent\)/s)
     expect(css).toMatch(/\[data-more-left\] \{[^}]*mask-image: linear-gradient\(to left/s)
     expect(css).toMatch(/\[data-more-left\]\[data-more-right\] \{[^}]*mask-image/s)
+    expect(css).toMatch(/\[data-testid='town-tabs'\]:has\(ul\[data-more-right\]\)::after/)
   })
 })
