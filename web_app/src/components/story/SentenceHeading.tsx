@@ -223,15 +223,25 @@ export default function SentenceHeading({ parts, headingId, suggestions, suggest
     const t = window.setTimeout(() => setIntro(false), 1300)
     return () => window.clearTimeout(t)
   }, [])
+  // The heading is the plain sentence (visually hidden); the interactive blanks (and open option popups) sit in a
+  // sibling div so options never leak into the heading's accessible name, matching components/stance/SentenceHeading (#2206, #4773).
+  const plainText = parts
+    .map((p) => (typeof p === 'string' ? p : p.display))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
   return (
     <div className="sh">
-      <h2 className="sh-title" id={headingId} tabIndex={-1}>
+      <h2 className="sr-only" id={headingId} tabIndex={-1}>
+        {plainText}
+      </h2>
+      <div className="sh-title" data-sentence-controls="">
         <span className={`sh-mask${intro ? ' is-intro' : ''}`}>
           <span className="sh-inner">
             {parts.map((p, i) => (typeof p === 'string' ? <span key={i}>{p}</span> : <Blank key={p.id} part={p} />))}
           </span>
         </span>
-      </h2>
+      </div>
       {children}
       {(suggestions?.length || surprise) && (
         <p className="sh-try">
