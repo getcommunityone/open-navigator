@@ -23,6 +23,7 @@ matching each (state_code, norm_name) so overlapping datasets never inflate degr
   - co_dola        : priority 1
   - tx_twdb_gcd    : priority 1
   - tx_twdb_ra_sld : priority 2
+  - wa_dor         : priority 1
   - other          : priority 99
 
   1. exact_name_and_county        — unique normalized name within best source AND intersects Census mailing county.
@@ -58,9 +59,10 @@ norm_boundary as (
             when 'co_dola' then 1
             when 'tx_twdb_gcd' then 1
             when 'tx_twdb_ra_sld' then 2
+            when 'wa_dor' then 1
             else 99
         end as source_priority,
-        trim(regexp_replace({{ norm_district_name('b.district_name') }}, '[^a-z0-9]+', ' ', 'g')) as norm_name
+        {{ norm_district_name('b.district_name') }} as norm_name
     from {{ source('bronze', 'bronze_special_district_boundary') }} as b
     where b.district_name is not null
       and b.geom is not null
@@ -71,10 +73,7 @@ norm_census as (
         d.jurisdiction_id,
         d.state_code,
         d.county_jurisdiction_id,
-        trim(regexp_replace(
-            {{ norm_district_name("regexp_replace(d.census_name, '^\\([^)]*\\)\\s*', '')") }},
-            '[^a-z0-9]+', ' ', 'g'
-        )) as norm_name
+        {{ norm_district_name("regexp_replace(d.census_name, '^\\([^)]*\\)\\s*', '')") }} as norm_name
     from {{ ref('special_districts') }} as d
     where d.census_name is not null
 ),
