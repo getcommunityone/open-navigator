@@ -55,7 +55,7 @@ models:
         description: "The Internet Archive's saved copy of the homepage that listed the story."
         data_type: text
       - name: publisher
-        description: "The site's own name (og:site_name), else its site_key."
+        description: "The curated outlet name (news_outlet.outlet_name), else the site's own name (og:site_name), else its site_key."
         data_type: text
       - name: story_at
         description: "The date in the story's URL, else when a saved homepage first listed it."
@@ -105,6 +105,10 @@ unit_tests:
         rows: |
           select 'tuscaloosa-example.org' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
           union all select 'patch.com/alabama/tuscaloosa', 'tuscaloosa_0177256'
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://www.tuscaloosa-example.org' as website_url, 'Tuscaloosa Example News' as outlet_name
       - input: ref('stg_ia_local_news__site')
         format: sql
         rows: |
@@ -137,4 +141,4 @@ unit_tests:
           select 'nobody listed' as term
     expect:
       rows:
-        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example", story_at_precision: exact}
+        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example News", story_at_precision: exact}

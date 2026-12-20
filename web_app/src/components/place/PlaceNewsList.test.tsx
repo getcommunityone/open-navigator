@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewsItem } from '../../api/news'
+import { newsDate } from '../stance/NewsBlock'
 import PlaceNewsList from './PlaceNewsList'
 
 const base: NewsItem = {
@@ -12,13 +13,22 @@ const base: NewsItem = {
   url_kind: 'article',
   publisher: 'Rough Draft Atlanta',
   author: 'Jane Reporter',
-  story_at: '2026-12-14T12:00:00Z',
+  story_at: '2026-12-10T12:00:00Z',
   story_at_precision: 'exact',
   state_code: 'GA',
   archive_url: 'https://web.archive.org/web/20261215/https://roughdraftatlanta.com/',
 }
 
 describe('PlaceNewsList', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-20T18:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('renders direct publisher favicon, linked headline, date, author, and archive link', () => {
     const html = renderToStaticMarkup(<PlaceNewsList items={[base]} />)
     expect(html).toContain('data-testid="news-publisher-favicon"')
@@ -27,9 +37,20 @@ describe('PlaceNewsList', () => {
     expect(html).toContain('loading="lazy"')
     expect(html).toContain('Rough Draft Atlanta')
     expect(html).toContain(`href="${base.url}"`)
-    expect(html).toContain('Dec 14, 2026 · By Jane Reporter')
+    expect(html).toContain('Dec 10, 2026 · By Jane Reporter')
     expect(html).toContain(`href="${base.archive_url}"`)
     expect(html).toContain('Saved copy at the Internet Archive')
+  })
+
+  it('shows relative times for stories from the last 7 days', () => {
+    const recent: NewsItem = {
+      ...base,
+      news_story_id: 's-recent',
+      story_at: '2026-12-18T12:00:00Z',
+      story_at_precision: 'about',
+    }
+    const html = renderToStaticMarkup(<PlaceNewsList items={[recent]} />)
+    expect(html).toContain('about 2 days ago · By Jane Reporter')
   })
 
   it('strips www. for favicon host and omits author when absent', () => {
@@ -44,7 +65,7 @@ describe('PlaceNewsList', () => {
     const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
     expect(html).toContain('src="https://seattletimes.com/favicon.ico"')
     expect(html).toContain('seattletimes.com')
-    expect(html).toContain('Dec 14, 2026')
+    expect(html).toContain('Dec 10, 2026')
     expect(html).not.toContain('By ')
     expect(html).not.toContain('data-testid="news-archive-link"')
   })
@@ -63,5 +84,23 @@ describe('PlaceNewsList', () => {
     expect(html).toContain('Search for this story')
     expect(html).toContain(`href="${item.url}"`)
     expect(html).not.toContain(`>${base.title}</a>`)
+  })
+})
+
+describe('newsDate', () => {
+  const now = new Date('2026-12-20T18:00:00Z')
+
+  it('formats timestamps within the last week relatively', () => {
+    expect(newsDate('2026-12-20T17:59:45Z', 'exact', now)).toBe('just now')
+    expect(newsDate('2026-12-20T17:55:00Z', 'exact', now)).toBe('5 minutes ago')
+    expect(newsDate('2026-12-20T17:00:00Z', 'exact', now)).toBe('1 hour ago')
+    expect(newsDate('2026-12-20T13:00:00Z', 'exact', now)).toBe('5 hours ago')
+    expect(newsDate('2026-12-19T17:00:00Z', 'exact', now)).toBe('1 day ago')
+    expect(newsDate('2026-12-18T12:00:00Z', 'about', now)).toBe('about 2 days ago')
+  })
+
+  it('formats timestamps 7+ days old as absolute UTC dates', () => {
+    expect(newsDate('2026-12-13T18:00:00Z', 'exact', now)).toBe('Dec 13, 2026')
+    expect(newsDate('2026-11-22T12:00:00Z', 'about', now)).toBe('about Nov 22, 2026')
   })
 })
