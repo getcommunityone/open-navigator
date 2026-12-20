@@ -1470,6 +1470,36 @@ sources:
           - name: extraction_method
           - name: extracted_at
 
+      - name: bronze_meeting_document
+        description: >
+          Parsed agenda/minutes content from `python -m llm.gemini.meeting_document_enrichment --load`
+          (#619). One row per (jurisdiction_jid, meeting_date, doc_kind). The loader writes this bronze
+          table; the contracted mart `meeting_document` reads it. Until the bronze table exists, a dbt
+          pre-hook copies the current gold.meeting_document rows so a rebuild cannot empty the served table.
+        columns:
+          - name: jurisdiction_jid
+            description: "Jurisdiction id from the analysis meeting_id (part of the primary key)."
+          - name: meeting_date
+            description: "Meeting date (part of the primary key)."
+          - name: doc_kind
+            description: "'agenda' or 'minutes' (part of the primary key)."
+          - name: event_meeting_id
+            description: "Matched event_meeting.event_meeting_id when the loader resolved one; else null."
+
+      - name: bronze_civic_jurisdiction
+        description: >
+          OCD/Popolo civic jurisdiction rows (#619), one row per legacy_id. Historically loaded outside
+          dbt (hosting/neon migrate and the civic_* gold tables). The contracted mart `civic_jurisdiction`
+          reads this bronze table. Until it exists, a dbt pre-hook copies gold.civic_jurisdiction so a
+          rebuild cannot empty the served table.
+        columns:
+          - name: legacy_id
+            description: "Integer surrogate primary key."
+          - name: id
+            description: "Canonical civic jurisdiction id (stringified legacy_id)."
+          - name: geoid
+            description: "Census GEOID when known."
+
       - name: bronze_jurisdictions_townships
         description: "Census Gazetteer county subdivision (township/minor civil division) jurisdictions"
         columns:
