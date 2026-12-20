@@ -270,6 +270,11 @@ outputPorts:
   contractId: open-navigator-public-place_nickname
   type: table
   description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425).'
+- name: place_loc_name
+  version: 1.0.0
+  contractId: open-navigator-public-place_loc_name
+  type: table
+  description: 'A place''s Library of Congress name heading, such as "Courtland (Ala.)": one row per jurisdiction (#4756).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count

@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: place_loc_name
+    description: >
+      A place's Library of Congress name heading, such as "Courtland (Ala.)": one row per jurisdiction (#4756). The
+      ID comes from the place's Wikidata item (P244) and the heading from that ID's record on id.loc.gov. Libraries
+      and the Internet Archive catalogue government documents under these headings. Source:
+      bronze_wikidata_place_loc_id and bronze_loc_name_authority (ingestion.wikidata.place_loc_names).
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'place_loc_name']
+      contract:
+        enforced: true
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key, and FK -> jurisdictions.jurisdiction_id: the place."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: loc_name
+        description: "The Library of Congress heading for the place, as id.loc.gov gives it (authoritativeLabel)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: loc_id
+        description: "The Library of Congress name authority ID the heading comes from, such as n81133394."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: loc_url
+        description: "The ID's record on id.loc.gov, the heading's source."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: other_loc_ids
+        description: "Any other IDs Wikidata gives the place that also resolve, lowest first; empty when there are none."
+        data_type: text[]
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: wikidata_id
+        description: "The Wikidata item the ID was read from."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: fetched_at
+        description: "When id.loc.gov was last read for the ID."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
