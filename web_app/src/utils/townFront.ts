@@ -1,7 +1,7 @@
 // What a town's front page leads with (#4204): the records of its newest week with meetings, in the edition's own order.
 import type { EditionDetail, EditionLine } from '../api/editions'
 import type { UpcomingMeeting } from '../api/townUpcomingMeetings'
-import { meetingPageHref } from '../lib/meetingHref'
+import { meetingPageHref, readMeetingHref } from '../lib/meetingHref'
 
 function byRank(lines: EditionLine[] | undefined): EditionLine[] {
   return [...(lines ?? [])].filter((l) => l.title && l.title.trim()).sort((a, b) => a.rank_in_section - b.rank_in_section)
@@ -21,16 +21,21 @@ export function videoIdOf(line: Pick<EditionLine, 'source_url'>): string | null 
   return m ? m[1]! : null
 }
 
+const OPEN_PUBLICA_URL = /^https?:\/\/(?:www\.)?openpublica\.com\/meetings\/([A-Za-z0-9]+)/
+
 /**
- * Our own page for a line (its decision or its meeting), or null when we hold none (#4890). A tile never links off-site:
- * an Open Publica meeting opens /meetings/openpublica/:id and a recording /meetings/video/:id, and those pages carry the
- * source links (#3069).
+ * Our own page for a line, or null when we hold none (#4890, #4893). A headline never links off-site: a decision opens
+ * /decisions/:id; a meeting, or the meeting a topic came up in, opens /meetings/openpublica/:id for an Open Publica meeting
+ * and /meetings/video/:id for a recording, at the topic's second (?t=). Those pages carry the source links (#3069).
  */
 export function storyLink(line: EditionLine): string | null {
   if (line.source_kind === 'decision') return `/decisions/${encodeURIComponent(line.source_id)}`
-  if (line.source_kind !== 'meeting') return null
-  const openPublica = line.source_id.startsWith('openpublica:') ? line.source_id : null
-  return meetingPageHref({ videoId: openPublica, url: line.source_url }) ?? null
+  if (line.source_kind !== 'meeting' && line.source_kind !== 'topic') return null
+  const start = line.start_seconds != null && line.start_seconds > 0 ? line.start_seconds : null
+  const fromUrl = OPEN_PUBLICA_URL.exec(line.source_url ?? '')?.[1]
+  const openPublica = line.source_id.startsWith('openpublica:') ? line.source_id : fromUrl ? `openpublica:${fromUrl}` : null
+  if (openPublica) return readMeetingHref(openPublica, start)
+  return meetingPageHref({ url: line.source_url, startSeconds: start }) ?? null
 }
 
 /** Agenda items dated today or later, soonest first. */

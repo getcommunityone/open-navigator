@@ -338,6 +338,11 @@ describe('the front page', () => {
     expect(storyLink(op)).toBe('/meetings/openpublica/6a8e5d4821c997fc88e9f3c9')
     expect(storyLink(line({ source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' }))).toBeNull()
     expect(storyLink(line({}))).toBeNull()
+    const topic = (over: Partial<EditionLine>) => line({ source_kind: 'topic', source_id: 'md5', start_seconds: 95, ...over })
+    expect(storyLink(topic({ source_url: video }))).toBe('/meetings/video/abcdefghijk?t=95')
+    expect(storyLink(topic({ source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' }))).toBe('/meetings/openpublica/6a8e5d4821c997fc88e9f3c9?t=95')
+    expect(storyLink(topic({}))).toBeNull()
+    expect(storyLink(line({ source_kind: 'upcoming', source_url: video }))).toBeNull()
   })
 
   it('draws a tile that opens our meeting page in the same tab, or no link at all (#4890)', () => {

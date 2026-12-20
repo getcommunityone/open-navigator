@@ -8,6 +8,7 @@ import { highlightSnippet } from '../lib/highlight'
 import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { townPath } from '../utils/townPaths'
+import { storyLink } from '../utils/townFront'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PageSkeleton from '../components/loading/PageSkeleton'
 
@@ -116,14 +117,25 @@ export function groupByGovernment(lines: EditionLine[]): { id: string; name: str
   return groups
 }
 
+/** A line's headline: our own page when we hold one, else plain words; never the source site (#4893). */
+function Headline({ line, fallback }: { line: EditionLine; fallback: string }) {
+  const to = storyLink(line)
+  const text = line.title ?? fallback
+  return to ? (
+    <Link to={to} className="font-semibold text-gray-900 hover:underline">
+      {text}
+    </Link>
+  ) : (
+    <span className="font-semibold text-gray-900">{text}</span>
+  )
+}
+
 function DecisionLine({ line }: { line: EditionLine }) {
   const votes =
     line.votes_yes != null || line.votes_no != null ? `Yes ${line.votes_yes ?? '—'} · No ${line.votes_no ?? '—'}` : null
   return (
     <li className="py-3">
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-        {line.title ?? 'Decision'}
-      </a>
+      <Headline line={line} fallback="Decision" />
       {line.summary && <p className="mt-1 text-sm text-gray-700">{line.summary}</p>}
       <p className="mt-1 text-xs text-gray-500">
         {[line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')}
@@ -137,9 +149,7 @@ function MeetingLine({ line }: { line: EditionLine }) {
     line.decision_count == null ? 'Still being analysed' : plural(line.decision_count, 'decision')
   return (
     <li className="py-3">
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-        {line.title ?? 'Meeting recording'}
-      </a>
+      <Headline line={line} fallback="Meeting recording" />
       <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), 'Recording', decisions].filter(Boolean).join(' · ')}</p>
     </li>
   )
@@ -152,9 +162,11 @@ function TopicLine({ line }: { line: EditionLine }) {
         <span className="font-semibold">{line.title}</span> came up in {plural(line.meeting_count ?? 1, 'meeting')}
       </p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
-        Hear it in the meeting
-      </a>
+      {storyLink(line) && (
+        <Link to={storyLink(line)!} className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
+          Hear it in the meeting
+        </Link>
+      )}
     </li>
   )
 }
@@ -162,11 +174,15 @@ function TopicLine({ line }: { line: EditionLine }) {
 function UpcomingLine({ line }: { line: EditionLine }) {
   return (
     <li className="py-3">
-      <a href={line.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-        {line.title ?? 'Agenda item'}
-      </a>
+      <p className="font-semibold text-gray-900">{line.title ?? 'Agenda item'}</p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name].filter(Boolean).join(' · ')}</p>
+      {/* We hold no page for an upcoming item, so its source is a link of its own, named as the source (#4893). */}
+      {line.source_url && (
+        <a href={line.source_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
+          View the agenda
+        </a>
+      )}
     </li>
   )
 }

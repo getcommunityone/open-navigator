@@ -361,3 +361,43 @@ describe('Coming up names its dates and skips days that have passed (#4441)', ()
     expect(html).not.toContain('These meetings have now been held.')
   })
 })
+
+describe('headlines open our own pages, never the source site (#4893)', () => {
+  const view = (e: EditionDetail) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <EditionView edition={e} archive={[]} today="2026-12-01" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const op = 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9'
+  const html = view(
+    edition({
+      sections: {
+        decisions: [line('decisions', 'decision', 1, { title: 'Brewery permit', source_id: 'd1', source_url: 'https://example.gov/minutes.pdf' })],
+        meetings: [
+          line('meetings', 'meeting', 1, { title: 'Council meeting', source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: op }),
+          line('meetings', 'meeting', 2, { title: 'Board clip', source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' }),
+        ],
+        topics: [line('topics', 'topic', 1, { title: 'Housing', source_id: 'md5', start_seconds: 95, meeting_count: 2 })],
+        next_week: [line('next_week', 'upcoming', 1, { title: 'Council agenda', occurred_on: '2026-12-03', source_url: 'https://example.gov/agenda.pdf' })],
+        analysed_since: [],
+      },
+    }),
+  )
+  it('opens a decision, a meeting and the moment a topic came up on our pages, in the same tab', () => {
+    expect(html).toContain('href="/decisions/d1"')
+    expect(html).toContain('href="/meetings/openpublica/6a8e5d4821c997fc88e9f3c9"')
+    expect(html).toContain('href="/meetings/video/abcdefghijk?t=95"')
+    expect(html).not.toContain('openpublica.com')
+    expect(html).not.toContain('minutes.pdf')
+    expect(html).not.toContain('granicus.com')
+  })
+  it('shows a line we hold no page for as plain words, and names an agenda link as the source', () => {
+    expect(html).toContain('<span class="font-semibold text-gray-900">Board clip</span>')
+    expect(html).toContain('<p class="font-semibold text-gray-900">Council agenda</p>')
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the agenda<\/a>/)
+    expect(html.match(/target="_blank"/g)).toHaveLength(1)
+  })
+})
