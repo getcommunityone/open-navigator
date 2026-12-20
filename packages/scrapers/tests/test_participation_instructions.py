@@ -108,3 +108,37 @@ def test_extract_rejects_spoofed_social_hosts():
     got = extract_participation_instructions(html, "https://example.gov/meetings")
     assert got.facebook_url is None
     assert got.youtube_url is None
+
+
+def test_extract_mailto_inside_li_and_leaf_div():
+    html = """
+    <html><body>
+      <nav><a href="/home">Submit a written comment about nav noise</a></nav>
+      <h2>Public Comment</h2>
+      <ul>
+        <li>Written comments may be emailed to <a href="mailto:CityClerk@Example.gov?subject=Public%20Comment">the City Clerk</a> before noon.</li>
+      </ul>
+      <div>Comments are read into the official record.</div>
+      <footer>
+        <p>Submit a written comment footer noise webmaster@example.gov</p>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://example.gov">Facebook</a>
+        <a href="https://www.facebook.com/CityOfExample/">Facebook</a>
+        <a href="https://www.youtube.com/watch?v=abc123">YouTube</a>
+        <a href="https://www.youtube.com/@CityOfExample">YouTube</a>
+      </footer>
+    </body></html>
+    """
+    got = extract_participation_instructions(html, "https://example.gov/public-comment")
+    assert got.written_comment_accepted is True
+    assert got.written_comment_email == "cityclerk@example.gov"
+    assert "nav noise" not in (got.written_comment_instructions or "")
+    assert "footer noise" not in (got.written_comment_instructions or "")
+    assert got.facebook_url == "https://www.facebook.com/CityOfExample/"
+    assert got.youtube_url == "https://www.youtube.com/@CityOfExample"
+
+
+def test_extract_ignores_placeholder_emails():
+    html = '<html><body><h2>Written Comment</h2><p>Email example@example.com for help.</p></body></html>'
+    got = extract_participation_instructions(html, "https://form.jotform.com/12345")
+    assert got.written_comment_email is None
+    assert got.written_comment_accepted is None
