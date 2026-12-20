@@ -554,7 +554,7 @@ class ResponseCacheMiddleware:
         if self._version_known and v != self._version:
             dropped = self.cache.clear()
             pruned = (
-                self.shared.prune_other_versions(_version_tag(v, True))
+                await asyncio.to_thread(self.shared.prune_other_versions, _version_tag(v, True))
                 if self.shared is not None
                 else 0
             )
@@ -610,7 +610,8 @@ class ResponseCacheMiddleware:
             # drops the stale answers before this one is stored or read from the shared cache.
             await self._check_version()
             if self.shared is not None:
-                shared_hit = self.shared.get(
+                shared_hit = await asyncio.to_thread(
+                    self.shared.get,
                     self._vtag(),
                     key,
                     now_wall=self.wall_clock(),
@@ -625,7 +626,8 @@ class ResponseCacheMiddleware:
             if entry is not None:
                 self.cache.put(key, entry)
                 if self.shared is not None:
-                    self.shared.put(
+                    await asyncio.to_thread(
+                        self.shared.put,
                         self._vtag(),
                         key,
                         entry,
