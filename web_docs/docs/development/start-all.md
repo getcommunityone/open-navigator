@@ -69,6 +69,7 @@ installed copies differ from the repo (#4897).
 | `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
 | `gemini-free-daily` | 12:30 a.m. Pacific | Gemini audio pass on the free keys' daily quota, then loads the new turns (#3973) | `batch-jobs-stage-counts.md`, "The timer" |
 | `coverage-report` | 7:30 a.m. Central | Builds the day's coverage snapshot and emails it; with `EMAIL_TRANSPORT` unset it only logs the email (#4445) | `coverage-daily-report.md` |
+| `ntfy-daily-brief` | 7:05 a.m. Central | Sends a low-priority ntfy morning update with a local frontend screenshot (#4904) | `job-alerts.md` |
 | `job-watch` | every 15 minutes | Sends a phone alert when a long job ends or stalls | `job-alerts.md` |
 
 Check every timer against the repo, and install what is missing or changed:
