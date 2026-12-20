@@ -121,3 +121,17 @@ def test_monthly_sql_does_not_select_state_code_from_events_channels_search():
     assert cte_match is not None
     assert "state_code" not in cte_match.group(1).lower()
     assert "y.state_code" in _MONTHLY_SQL
+
+
+def test_month_holes_dbt_test_reads_state_code_from_bronze_youtube():
+    # #4858: the dbt hole test must not select ecs.state_code; that column is not on the mart.
+    sql = (
+        _dbt_root() / "tests" / "assert_government_channel_catalog_month_holes.sql"
+    ).read_text(encoding="utf-8")
+    ecs_sql = (_dbt_root() / "models" / "marts" / "events_channels_search.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "as state_code" not in ecs_sql.lower()
+    assert "ecs.state_code" not in sql.lower()
+    assert "y.state_code" in sql.lower()
+    assert "bronze_event_youtube" in sql
