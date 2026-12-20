@@ -89,6 +89,11 @@ schema:
     logicalType: string
     physicalType: text
     description: The Internet Archive's saved copy of the homepage that listed the story.
+  - id: author
+    name: author
+    logicalType: string
+    physicalType: text
+    description: Journalist byline when available from embedded page data (#4991).
   - id: publisher
     name: publisher
     logicalType: string
