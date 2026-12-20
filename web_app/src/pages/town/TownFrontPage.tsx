@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { CalendarIcon, DocumentTextIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { fetchEdition, fetchEditionList, type EditionDetail } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
 import type { LocalEvents } from '../../api/localEvents'
@@ -9,6 +10,7 @@ import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard from '../../components/place/StoryCard'
+import StoryPicture from '../../components/StoryPicture'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
@@ -21,6 +23,7 @@ import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyHref } from '../../utils/storyPath'
+import { storyPicture } from '../../utils/storyPictures'
 import { frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -97,6 +100,23 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   )
 }
 
+function comingUpBadge(iso: string, today: string): string {
+  if (iso === today) return 'Today'
+  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number)
+  const [iy, im, id] = iso.slice(0, 10).split('-').map(Number)
+  if (ty && tm && td && iy && im && id) {
+    const diffDays = Math.round((Date.UTC(iy, im - 1, id) - Date.UTC(ty, tm - 1, td)) / 86_400_000)
+    if (diffDays === 1) return 'Tomorrow'
+    return new Date(Date.UTC(iy, im - 1, id)).toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    })
+  }
+  return dayLabel(iso)
+}
+
 export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today: string; place: Pick<PlaceIdentity, 'name'> }) {
   if (items.length === 0) return null
   return (
@@ -104,20 +124,58 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
       <h2 id="coming-up" className="text-lg font-bold text-gray-900">
         Coming up in {place.name}
       </h2>
-      <ul className="mt-2 divide-y divide-gray-200">
-        {items.slice(0, 6).map((m) => (
-          <li key={m.key} className="py-3">
-            {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}
-            <span className="font-semibold text-gray-900">{m.title}</span>
-            <p className="text-sm text-gray-600">{[m.date === today ? 'Today' : dayLabel(m.date), ...m.details].filter(Boolean).join(' · ')}</p>
-            {/* We hold no page for a coming meeting, so its source is a link of its own, named as the source (#4912). */}
-            {m.href && (
-              <a href={m.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-teal-800 hover:underline">
-                {m.hrefLabel}
-              </a>
-            )}
-          </li>
-        ))}
+      <ul className="mt-3 max-h-[34rem] space-y-3 overflow-y-auto pr-1">
+        {items.slice(0, 12).map((m) => {
+          const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
+          const badge = comingUpBadge(m.date, today)
+          const dateLabel = m.date === today ? 'Today' : dayLabel(m.date)
+          const timeText = m.details[0] ?? ''
+          const locationText = m.details.slice(1).join(' · ')
+          return (
+            <li
+              key={m.key}
+              className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+              data-testid="coming-up-card"
+            >
+              <div className="relative aspect-[16/9] w-full overflow-hidden bg-gray-100">
+                <StoryPicture name={pic} className="h-full w-full object-cover" sizes="(min-width: 1024px) 360px, 100vw" />
+                <span className="absolute left-2.5 top-2.5 rounded-full bg-gray-900/80 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
+                  {badge}
+                </span>
+                {m.canceled && (
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-gray-900/80 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    Canceled
+                  </span>
+                )}
+              </div>
+              <div className="p-3">
+                <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-gray-900">{m.title}</h3>
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-600">
+                  <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
+                  <span className="truncate">{[dateLabel, timeText].filter(Boolean).join(' · ')}</span>
+                </p>
+                {locationText && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-600">
+                    <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
+                    <span className="truncate">{locationText}</span>
+                  </p>
+                )}
+                {/* We hold no page for a coming meeting, so its source is a link of its own, named as the source (#4912). */}
+                {m.href && (
+                  <a
+                    href={m.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-teal-800 hover:underline"
+                  >
+                    <DocumentTextIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{m.hrefLabel}</span>
+                  </a>
+                )}
+              </div>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
