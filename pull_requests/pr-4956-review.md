@@ -5,7 +5,7 @@ title: "perf(stories): deduplicate data-centers positions query in TopicCountyMa
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: ffa30c26ddb53b08a328b49eb931c48f1621810c
+head_sha: 1242aa7e5a23f425c4fd3cd7a8246c8452084957
 verdict: approve
 ---
 
@@ -18,11 +18,13 @@ Automated review (#648) for PR #4956 on `perf/4955-stories-dedupe-positions`. He
 
 ## Scope of Change
 
+- `pull_requests/pr-4956-review.md`
 - `web_app/src/components/stance/TopicCountyMap.tsx`
+- `web_app/src/components/stance/positionPlaces.test.tsx`
 
 ## CI Status
 
-See the PR checks on `ffa30c26ddb5`.
+See the PR checks on `1242aa7e5a23`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
