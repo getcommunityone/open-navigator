@@ -48,6 +48,8 @@ export interface ComingUpItem {
   key: string
   title: string
   href: string | null
+  /** The words of the source link (#4912): "View the agenda", or "View the meeting notice" when no agenda is posted. */
+  hrefLabel: string
   date: string
   /** Shown after the day, in order ("Time not posted", "Council Chamber"); empty pieces are left out. */
   details: string[]
@@ -64,7 +66,8 @@ export function meetingsComingUp(meetings: UpcomingMeeting[] | undefined, today:
     .map((m) => ({
       key: m.upcoming_meeting_id,
       title: m.title,
-      href: m.source_url ?? null,
+      href: m.agenda_url ?? m.source_url ?? null,
+      hrefLabel: m.agenda_url ? 'View the agenda' : 'View the meeting notice',
       date: m.date.slice(0, 10),
       details: [m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null, m.location ?? null].filter(
         (d): d is string => Boolean(d),
@@ -79,6 +82,7 @@ export function linesComingUp(lines: EditionLine[]): ComingUpItem[] {
     key: l.weekly_edition_item_id,
     title: l.title ?? '',
     href: l.source_url,
+    hrefLabel: 'View the agenda',
     date: l.occurred_on ?? '',
     details: l.from_name ? [l.from_name] : [],
     canceled: false,

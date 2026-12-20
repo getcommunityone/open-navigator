@@ -108,14 +108,14 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
         {items.slice(0, 6).map((m) => (
           <li key={m.key} className="py-3">
             {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}
-            {m.href ? (
-              <a href={m.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-                {m.title}
-              </a>
-            ) : (
-              <span className="font-semibold text-gray-900">{m.title}</span>
-            )}
+            <span className="font-semibold text-gray-900">{m.title}</span>
             <p className="text-sm text-gray-600">{[m.date === today ? 'Today' : dayLabel(m.date), ...m.details].filter(Boolean).join(' · ')}</p>
+            {/* We hold no page for a coming meeting, so its source is a link of its own, named as the source (#4912). */}
+            {m.href && (
+              <a href={m.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-teal-800 hover:underline">
+                {m.hrefLabel}
+              </a>
+            )}
           </li>
         ))}
       </ul>
