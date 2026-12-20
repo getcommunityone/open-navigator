@@ -133,6 +133,45 @@ youtube_override as (
     from {{ ref('int_youtube__attribution_override') }}
 ),
 
+-- #4810: LocalView videos absent from bronze_event_youtube still need reviewed channel/video overrides
+-- (e.g. Ypsilanti Township UCu73ZXEpzlx-clzs0Cg-6UQ, tagged under jurisdiction_name='Ypsilanti' with st_fips=2689160,
+-- while City of Ypsilanti st_fips=2689140 shares the same name). Per-video rows win over channel-wide rows.
+override_seed as (
+    select
+        nullif(trim(channel_id), '')        as channel_id,
+        nullif(trim(video_id), '')          as video_id,
+        nullif(trim(jurisdiction_id), '')   as jurisdiction_id,
+        upper(nullif(trim(state_code), '')) as state_code
+    from {{ ref('youtube_channel_attribution_override') }}
+),
+
+state_names as (
+    select distinct on (state_code)
+        state_code::text as state_code,
+        state_name::text as state
+    from {{ ref('jurisdictions') }}
+    where state_code is not null and state_name is not null
+    order by state_code, state_name
+),
+
+localview_override as (
+    select distinct on (lv.video_id)
+        lv.video_id::text                                      as video_id,
+        case when vo.video_id is not null then vo.jurisdiction_id
+             else cd.jurisdiction_id end                       as jurisdiction_id,
+        coalesce(j.state_code, vo.state_code, cd.state_code)   as state_code,
+        coalesce(j.state_name, sn.state)                       as state
+    from intermediate.int_localview_youtube_video_channels as lv
+    left join override_seed as vo on vo.video_id = lv.video_id
+    left join override_seed as cd on cd.channel_id = lv.channel_id and cd.video_id is null
+    left join {{ ref('jurisdictions') }} as j
+        on j.jurisdiction_id::text = case when vo.video_id is not null then vo.jurisdiction_id
+                                          else cd.jurisdiction_id end
+    left join state_names as sn on sn.state_code = coalesce(vo.state_code, cd.state_code)
+    where vo.video_id is not null or cd.channel_id is not null
+    order by lv.video_id, (vo.video_id is not null) desc
+),
+
 -- #4669: hand-checked corrections when a transcript source files a place under the wrong state
 -- (e.g. LocalView and YouTube captions file Hammond, IN under Hammond, IL). Wins ahead of catalog and name matches.
 source_correction as (
@@ -153,10 +192,14 @@ meetings as (
     select
         d.video_id,
         d.meeting_date,
-        case when yo.video_id is not null then yo.state_code else d.state_code end as state_code,
+        case when yo.video_id is not null then yo.state_code
+             when lvo.video_id is not null then lvo.state_code
+             else d.state_code end                                              as state_code,
         case when yo.video_id is not null then yo.state
+             when lvo.video_id is not null then lvo.state
              else coalesce(d.state, case when y.state_code = d.state_code then y.state end) end as state,
         case when yo.video_id is not null then yo.jurisdiction_id
+             when lvo.video_id is not null then lvo.jurisdiction_id
              else coalesce(
                  sc.jurisdiction_id,
                  case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
@@ -174,6 +217,7 @@ meetings as (
         coalesce(d.title, y.title)                                              as title
     from documents as d
     left join youtube_override as yo on yo.video_id = d.video_id
+    left join localview_override as lvo on lvo.video_id = d.video_id
     left join source_correction as sc
         on sc.document_source = d.document_source
        and sc.state_code = d.state_code
