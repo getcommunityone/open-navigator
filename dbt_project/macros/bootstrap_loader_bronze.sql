@@ -1,7 +1,9 @@
 {#
   bootstrap_loader_bronze (#619): make sure the bronze landing table exists before the
   contracted mart reads it. When bronze is missing and gold still holds the loader-managed
-  rows, copy them. When neither exists, create an empty typed bronze table. Never drops a table.
+  rows, copy them and attach the primary key (CREATE TABLE AS does not copy constraints).
+  When bronze already exists, insert any gold rows bronze lacks so a loader that created
+  bronze first cannot drop historical served rows. Never drops a table.
 #}
 {% macro bootstrap_loader_bronze(bronze_table, gold_table) %}
 create schema if not exists bronze;
@@ -26,11 +28,32 @@ begin
           cases jsonb,
           source_urls jsonb,
           event_meeting_id bigint,
-          updated_at timestamp default now(),
-          primary key (jurisdiction_jid, meeting_date, doc_kind)
+          updated_at timestamp default now()
         )
       $ddl$;
     end if;
+  end if;
+
+  alter table bronze.bronze_meeting_document add column if not exists cases jsonb;
+  alter table bronze.bronze_meeting_document add column if not exists event_meeting_id bigint;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'bronze.bronze_meeting_document'::regclass and contype = 'p'
+  ) then
+    alter table bronze.bronze_meeting_document
+      add primary key (jurisdiction_jid, meeting_date, doc_kind);
+  end if;
+
+  if to_regclass('gold.meeting_document') is not null then
+    insert into bronze.bronze_meeting_document (
+      jurisdiction_jid, meeting_date, doc_kind, meeting_body, agenda_items, motions,
+      recorded_votes, continuances, legislation_numbers, source_urls, updated_at, event_meeting_id
+    )
+    select
+      jurisdiction_jid, meeting_date, doc_kind, meeting_body, agenda_items, motions,
+      recorded_votes, continuances, legislation_numbers, source_urls, updated_at, event_meeting_id
+    from gold.meeting_document
+    on conflict (jurisdiction_jid, meeting_date, doc_kind) do nothing;
   end if;
 end
 $bootstrap$;
@@ -43,7 +66,7 @@ begin
     else
       execute $ddl$
         create table bronze.bronze_civic_jurisdiction (
-          legacy_id integer not null primary key,
+          legacy_id integer not null,
           name text not null,
           classification varchar not null,
           state varchar not null,
@@ -64,6 +87,35 @@ begin
         )
       $ddl$;
     end if;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'bronze.bronze_civic_jurisdiction'::regclass and contype = 'p'
+  ) then
+    alter table bronze.bronze_civic_jurisdiction add primary key (legacy_id);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'bronze.bronze_civic_jurisdiction'::regclass
+      and conname = 'bronze_civic_jurisdiction_id_key'
+  ) then
+    alter table bronze.bronze_civic_jurisdiction
+      add constraint bronze_civic_jurisdiction_id_key unique (id);
+  end if;
+
+  if to_regclass('gold.civic_jurisdiction') is not null then
+    insert into bronze.bronze_civic_jurisdiction (
+      legacy_id, name, classification, state, county, geoid, fips_code, population,
+      area_sq_miles, source, updated_at, id, created_at, extras, url, division_id,
+      latest_bill_update, latest_people_update
+    )
+    select
+      legacy_id, name, classification, state, county, geoid, fips_code, population,
+      area_sq_miles, source, updated_at, id, created_at, extras, url, division_id,
+      latest_bill_update, latest_people_update
+    from gold.civic_jurisdiction
+    on conflict (legacy_id) do nothing;
   end if;
 end
 $bootstrap$;
