@@ -168,8 +168,10 @@ that, they went out with no zone, and an Eastern browser read every stamp as an 
 ## The daily Gemini audio pass on the free keys
 
 ([#3973](https://github.com/getcommunityone/open-navigator/issues/3973)) Free Gemini quota resets at midnight
-Pacific and is lost if unused. The daily run is meant to start at **00:30 America/Los_Angeles**, after the reset.
-Putting it on this machine's scheduler is the owner's step; nothing starts it yet.
+Pacific and is lost if unused. The daily run starts at **00:30 America/Los_Angeles**, after the reset,
+from a systemd user timer on the warehouse machine (`packages/llm/systemd/gemini-free-daily.*`, 2026-12-20; see "The
+timer" below). Until then a hand-started worker ran it, and a reboot at 23:46 CST on 2026-12-17 killed it while it
+waited for the reset, so no free reads ran on 12-18 or 12-19.
 
 - One meeting at a time, on one key at a time (owner, 2026-12-16): each key tagged `GEMINI_KEY_TIER_n=free`, in number
   order, is used until its daily quota is gone, and only then does the next one start. An untagged key counts as paid and is never used, and
@@ -190,7 +192,29 @@ python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key
 python -m llm.gemini.free_daily --meetings meetings.json             # the run
 ```
 
+A meeting that already has a finished transcript (`transcribe-*.txt` under `data/cache/gemini_audio/<video_id>/`) is
+left out, so the timer can read the same list every day. A meeting with only some slices saved stays in, and its saved
+slices are reused.
+
 Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`.
+
+### The timer
+
+Each day it runs the pass on `data/cache/gemini_free_daily/meetings.json`, then
+`python -m llm.claude.load_pass2 --pass1-unread` (it calls no model), and appends both to
+`data/cache/gemini_free_daily/free_daily.log`, where the [job alerts](job-alerts.md) see it. If the machine was off at
+00:30 Pacific, the run starts when it is back. To read different meetings, replace `meetings.json` (same fields as
+`--meetings`); the next run uses it.
+
+| Step | Command |
+|---|---|
+| Install | `mkdir -p data/cache/gemini_free_daily && cp packages/llm/systemd/gemini-free-daily.* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now gemini-free-daily.timer` |
+| See when it runs next | `systemctl --user list-timers gemini-free-daily.timer` |
+| Run it now | `systemctl --user start --no-block gemini-free-daily.service` |
+| See how the last run went | `systemctl --user status gemini-free-daily.service` and `tail data/cache/gemini_free_daily/free_daily.log` |
+| Stop it | `systemctl --user disable --now gemini-free-daily.timer` |
+
+Don't run it beside a hand-started worker on the same keys: the keys are used one at a time (owner, 2026-12-16).
 
 **Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
 
