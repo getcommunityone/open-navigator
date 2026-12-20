@@ -20,10 +20,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any
 
 from loguru import logger
 
@@ -35,8 +36,8 @@ class MonthCount:
     channel_id: str
     calendar_month: str  # YYYY-MM
     video_count: int
-    channel_title: Optional[str] = None
-    state_code: Optional[str] = None
+    channel_title: str | None = None
+    state_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,8 +46,8 @@ class Drop:
     calendar_month: str
     was: int
     now: int
-    channel_title: Optional[str] = None
-    state_code: Optional[str] = None
+    channel_title: str | None = None
+    state_code: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -65,11 +66,11 @@ def cache_dir() -> Path:
     return root / "data" / "cache"
 
 
-def snapshot_path(out_dir: Optional[Path] = None) -> Path:
+def snapshot_path(out_dir: Path | None = None) -> Path:
     return (out_dir or cache_dir()) / SNAPSHOT_NAME
 
 
-def current_month_label(today: Optional[date] = None) -> str:
+def current_month_label(today: date | None = None) -> str:
     d = today or date.today()
     return f"{d.year:04d}-{d.month:02d}"
 
@@ -106,7 +107,7 @@ def save_snapshot(path: Path, counts: Sequence[MonthCount], *, previous: dict[st
         merged.setdefault(row.channel_id, {})[row.calendar_month] = row.video_count
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "checked_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "channels": merged,
     }
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
@@ -116,7 +117,7 @@ def find_drops(
     current: Sequence[MonthCount],
     previous: dict[str, dict[str, int]],
     *,
-    today: Optional[date] = None,
+    today: date | None = None,
 ) -> list[Drop]:
     """Past months whose stored count fell since the last snapshot."""
     skip = current_month_label(today)
@@ -148,8 +149,8 @@ def find_drops(
 
 _MONTHLY_SQL = """
 WITH government_channels AS (
-    SELECT channel_id, channel_title, state_code
-    FROM public.events_channels_search
+    SELECT channel_id, channel_title
+    FROM gold.events_channels_search
     WHERE coalesce(is_government, false)
       AND channel_id IS NOT NULL
 )
@@ -158,7 +159,7 @@ SELECT
     to_char(date_trunc('month', coalesce(y.event_date, y.published_at)::timestamp), 'YYYY-MM') AS calendar_month,
     count(*)::integer AS video_count,
     max(g.channel_title) AS channel_title,
-    max(g.state_code) AS state_code
+    max(y.state_code) AS state_code
 FROM bronze.bronze_event_youtube AS y
 INNER JOIN government_channels AS g ON g.channel_id = y.channel_id
 WHERE coalesce(y.event_date, y.published_at) IS NOT NULL
