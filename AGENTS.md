@@ -225,12 +225,13 @@ When you design or change anything a person sees, simplicity and usability come 
   (thin coverage, untagged sources, a measure that ranks our recording rather than the place), don't say it: show the
   plain count, and keep the rule off until we can (#2676, #2707).
 - **Tiles and headlines open our own pages (owner, 2026-12-20, #4912).** A tile, card or headline for a decision,
-  meeting, topic or other record opens our own page for it, in the same tab: `/decisions/:id`,
-  `/meetings/openpublica/:id`, `/meetings/video/:id` (`storyLink()` in `web_app/src/utils/townFront.ts`,
-  `meetingPageHref()` in `web_app/src/lib/meetingHref.ts`). Never link it straight to the source site (Open Publica,
-  YouTube, Granicus, a city's agenda or minutes). The source links go on our details page. When we hold no page for a
-  record (an upcoming agenda, say), its title is plain words, and the source is a separate link that says what it is
-  ("View the agenda"). Town tiles and the weekly edition page broke this until #4890 and #4893.
+  meeting, topic or other record opens our own page for it, in the same tab: `/decisions/:id`, `/meetings/:id`,
+  `/meetings/openpublica/:id` or `/meetings/video/:id` (`storyLink()` in `web_app/src/utils/townFront.ts`,
+  `meetingPageHref()` in `web_app/src/lib/meetingHref.ts`). The headline itself never links to the source site (Open
+  Publica, YouTube, Granicus, a city's agenda or minutes). The source links go on our details page. When we hold no page
+  for a record (an upcoming meeting, say), its title is plain words, and the source is a separate link that says what it
+  is ("View the agenda", "View the meeting notice", or "View the source" when we can't tell). Town tiles (#4890), the
+  weekly edition page and the place paper (#4893) and the town's Coming up list (#4912) were brought into line.
 - **The home numbers card stays (owner, #2630).** On desktop, the home page's left column always shows the numbers card
   with its KPI rows (Coming up, Votes, State bills, Ballot measures, News, Data center sites), on the national map, a
   drilled state, the page's own place, and while a state or county is hovered.

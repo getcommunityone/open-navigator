@@ -48,7 +48,10 @@ export interface ComingUpItem {
   key: string
   title: string
   href: string | null
-  /** The words of the source link (#4912): "View the agenda", or "View the meeting notice" when no agenda is posted. */
+  /**
+   * The words of the source link (#4912): "View the agenda", "View the meeting notice" when no agenda is posted, or "View
+   * the source" when we can't tell which it is.
+   */
   hrefLabel: string
   date: string
   /** Shown after the day, in order ("Time not posted", "Council Chamber"); empty pieces are left out. */
@@ -82,7 +85,8 @@ export function linesComingUp(lines: EditionLine[]): ComingUpItem[] {
     key: l.weekly_edition_item_id,
     title: l.title ?? '',
     href: l.source_url,
-    hrefLabel: 'View the agenda',
+    // An edition's agenda line may link an agenda or a meeting notice; we can't tell which (#4893).
+    hrefLabel: 'View the source',
     date: l.occurred_on ?? '',
     details: l.from_name ? [l.from_name] : [],
     canceled: false,

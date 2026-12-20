@@ -386,6 +386,8 @@ describe('the front page', () => {
     expect(html).toMatch(/<a href="https:\/\/example\.gov\/notice" target="_blank" rel="noopener noreferrer"[^>]*>View the meeting notice<\/a>/)
     expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the agenda<\/a>/)
     expect(html).not.toMatch(/>City Council Meeting<\/a>/)
+    const rollup = linesComingUp([line({ title: 'Board', source_kind: 'upcoming', source_url: 'https://example.gov/x' })])
+    expect(rollup[0]).toMatchObject({ href: 'https://example.gov/x', hrefLabel: 'View the source' })
   })
 
   it('drops a meeting before today, and marks a canceled one', () => {
