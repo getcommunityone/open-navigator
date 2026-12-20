@@ -4,7 +4,7 @@
   position: relative;
   container-type: inline-size; /* the words and the shade follow the card's own width, not the window's */
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 6px;
@@ -36,11 +36,14 @@
 .story-card__text {
   z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box. The z-index keeps that
                  ::after in this layer, so the picture's credit (z-index 2) sits above it and its links work. */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: 2.6rem 1.1rem 1.5rem; /* room below the words for the credit */
-  background: linear-gradient(to top, rgba(10, 20, 30, 0.74) 0%, rgba(10, 20, 30, 0.6) calc(100% - 2.2rem), rgba(10, 20, 30, 0) 100%);
+  padding: 1.15rem 1.1rem 1.5rem; /* top-aligned so green bars and headlines line up across cards; room below for credit */
+  background: linear-gradient(to bottom, rgba(10, 20, 30, 0.72) 0%, rgba(10, 20, 30, 0.56) 55%, rgba(10, 20, 30, 0.36) 80%, rgba(10, 20, 30, 0.68) 100%);
   color: #fff;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
 }
@@ -82,7 +85,8 @@
 .story-card__title a:focus { outline: none; }
 .story-card:focus-within:has(a:focus-visible) { outline: 3px solid #0f766e; outline-offset: 2px; }
 .story-card__meta {
-  margin: 6px 0 0;
+  margin: auto 0 0;
+  padding-top: 8px;
   font-size: 0.85rem;
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.94);
@@ -109,12 +113,12 @@
 .story-card__credit a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @container (min-width: 440px) {
-  .story-card__text { padding: 3rem 1.6rem 1.7rem; }
+  .story-card__text { padding: 1.35rem 1.6rem 1.7rem; }
   .story-card__credit { right: 1rem; bottom: 0.45rem; font-size: 0.7rem; }
   .story-card__title { font-size: 1.35rem; }
 }
 @container (min-width: 600px) {
-  .story-card__text { padding: 3.4rem 2.2rem 2rem; }
+  .story-card__text { padding: 1.6rem 2.2rem 2rem; }
   .story-card__credit { right: 1.2rem; bottom: 0.55rem; font-size: 0.72rem; }
   .story-card__title { font-size: 1.75rem; line-height: 1.2; }
   .story-card__meta { font-size: 0.95rem; }
