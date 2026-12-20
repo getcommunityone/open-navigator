@@ -137,7 +137,7 @@ def _iso(v: object) -> str | None:
     return v.isoformat() if isinstance(v, date) else str(v)
 
 
-@router.get("/site-points", response_model=SitePoints, response_model_exclude_none=True)
+@router.get("/site-points", response_model=SitePoints)
 async def data_center_site_points(
     state: str | None = Query(None, description="Optional 2-letter state code."),
 ) -> SitePoints:
