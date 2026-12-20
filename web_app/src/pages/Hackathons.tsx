@@ -190,7 +190,7 @@ export default function Hackathons() {
           More pitch ideas (TikTok summaries, accessibility checker, interactive annual reports, voice profiles):{' '}
           <a
             href="https://github.com/getcommunityone/open-navigator-for-engagement/blob/main/web_docs/docs/guides/hackathon-video-submission-ideas.md"
-            className="text-primary-600 hover:underline"
+            className="text-primary-700 underline hover:text-primary-900"
             target="_blank"
             rel="noopener noreferrer"
           >

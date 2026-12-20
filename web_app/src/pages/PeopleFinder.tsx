@@ -349,7 +349,7 @@ export default function PeopleFinder() {
                         {person.contact.includes('@') ? (
                           <a 
                             href={`mailto:${person.contact}`}
-                            className="text-cyan-600 hover:underline block"
+                            className="text-cyan-700 hover:underline block"
                           >
                             {person.contact}
                           </a>

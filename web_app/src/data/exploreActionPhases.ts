@@ -118,7 +118,7 @@ const phaseLearnCards: ExploreCard[] = [
       'See how issues move through state capitols: bills, sponsors, and status so you are arguing from the text, not the headline.',
     icon: MapIcon,
     path: '/policy-map',
-    color: '#84A98C',
+    color: '#355C48',
     liveStat: { key: 'bills', noun: 'bills' },
   },
   {
@@ -156,7 +156,7 @@ const phaseDecideCards: ExploreCard[] = [
       'Map funding streams and outcomes so proposals, testimony, or coalition asks are grounded in how money flows.',
     icon: BriefcaseIcon,
     path: '/search?types=grants',
-    color: '#84A98C',
+    color: '#355C48',
     stats: 'Funding intelligence',
   },
   {
@@ -192,7 +192,7 @@ const phaseActCards: ExploreCard[] = [
     description: 'Connect people to food, housing, health, and family supports when data surfaces unmet needs.',
     icon: HeartIcon,
     path: '/nonprofits?category=family-services',
-    color: '#84A98C',
+    color: '#355C48',
     stats: 'Help neighbors',
   },
 ]
@@ -247,7 +247,7 @@ const trackDecisionsCards: ExploreCard[] = [
     description: 'Agendas, dates, and how to attend or comment before the window closes.',
     icon: CalendarIcon,
     path: '/events',
-    color: '#84A98C',
+    color: '#355C48',
     stats: 'Cities, counties & school districts',
   },
   {
@@ -283,7 +283,7 @@ const findHelpCards: ExploreCard[] = [
     description: 'Federal, state, and foundation opportunities grounded in your topic and geography.',
     icon: BriefcaseIcon,
     path: '/search?types=grants',
-    color: '#84A98C',
+    color: '#355C48',
     stats: 'Federal, state & foundation',
   },
 ]
@@ -336,7 +336,7 @@ const planProfessionalPathCards: ExploreCard[] = [
       'Spotlight 501(c)(3) partners — financial transparency, programs, and coalitions you can cite in budgets, boards, and public meetings.',
     icon: BuildingLibraryIcon,
     path: '/nonprofits',
-    color: '#84A98C',
+    color: '#355C48',
     liveStat: { key: 'nonprofits', noun: 'organizations' },
   },
 ]
