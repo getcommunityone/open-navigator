@@ -159,7 +159,10 @@ localview_override as (
         lv.video_id::text                                      as video_id,
         case when vo.video_id is not null then vo.jurisdiction_id
              else cd.jurisdiction_id end                       as jurisdiction_id,
-        coalesce(j.state_code, vo.state_code, cd.state_code)   as state_code,
+        coalesce(
+            j.state_code,
+            case when vo.video_id is not null then vo.state_code else cd.state_code end
+        )                                                      as state_code,
         coalesce(j.state_name, sn.state)                       as state
     from intermediate.int_localview_youtube_video_channels as lv
     left join override_seed as vo on vo.video_id = lv.video_id
@@ -167,7 +170,8 @@ localview_override as (
     left join {{ ref('jurisdictions') }} as j
         on j.jurisdiction_id::text = case when vo.video_id is not null then vo.jurisdiction_id
                                           else cd.jurisdiction_id end
-    left join state_names as sn on sn.state_code = coalesce(vo.state_code, cd.state_code)
+    left join state_names as sn
+        on sn.state_code = case when vo.video_id is not null then vo.state_code else cd.state_code end
     where vo.video_id is not null or cd.channel_id is not null
     order by lv.video_id, (vo.video_id is not null) desc
 ),

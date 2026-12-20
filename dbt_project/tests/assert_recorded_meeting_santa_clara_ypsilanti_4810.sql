@@ -78,6 +78,15 @@ checks as (
           and r.state_code = 'MI'
     )
     union all
+    select 'ypsilanti_city_holds_township_in_place_transcribed_meeting' as check_name
+    where exists (
+        select 1
+        from {{ ref('place_transcribed_meeting') }} as p
+        inner join intermediate.int_localview_youtube_video_channels as lv on lv.video_id = p.video_id
+        where lv.channel_id = 'UCu73ZXEpzlx-clzs0Cg-6UQ'
+          and p.jurisdiction_id = 'ypsilanti_2689140'
+    )
+    union all
     select 'ypsilanti_city_lost_own_channel' as check_name
     where not exists (
         select 1
