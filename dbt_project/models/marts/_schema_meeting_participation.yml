@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: meeting_participation
+    description: >
+      How residents can attend a government's public meetings in person or submit written comments in advance (#4934).
+      One row per jurisdiction_id. Built from meeting_participation_curated, joined to jurisdictions.
+      Read by GET /api/places/{jurisdiction_id}/meeting-participation, GET /api/places/{jurisdiction_id}/upcoming-meetings,
+      the town Meetings tab, and the MCP tool get_meeting_participation.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "Canonical jurisdiction_id (primary key)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: meetings_page_url
+        description: "Official public meetings page URL."
+        data_type: text
+      - name: meeting_notice_url
+        description: "Latest weekly meeting notice / schedule PDF URL when posted."
+        data_type: text
+      - name: in_person_instructions
+        description: "How to attend meetings in person, in the official page's words."
+        data_type: text
+      - name: venue_address
+        description: "Meeting venue street address."
+        data_type: text
+      - name: parking_instructions
+        description: "Parking and entry instructions from the official page or notice PDF."
+        data_type: text
+      - name: written_comment_accepted
+        description: "Whether the city accepts written public comments in advance (true/false/null if unknown)."
+        data_type: boolean
+      - name: written_comment_email
+        description: "Official email address for advance written comments."
+        data_type: text
+      - name: written_comment_url
+        description: "Official portal or form URL for advance written comments."
+        data_type: text
+      - name: written_comment_instructions
+        description: "How to submit a written comment in advance, in the official page's words."
+        data_type: text
+      - name: supplemental_info_instructions
+        description: "Deadline and rules for submitting handouts, slides, or supplemental materials."
+        data_type: text
+      - name: public_comment_rules
+        description: "Sign-up and time-limit rules for speaking at meetings."
+        data_type: text
+      - name: broadcast_info
+        description: "Where public meetings are broadcast or streamed."
+        data_type: text
+      - name: facebook_url
+        description: "Official Facebook page URL linked from the government's meetings page."
+        data_type: text
+      - name: youtube_url
+        description: "Official YouTube channel URL linked from the government's meetings page."
+        data_type: text
+      - name: source_url
+        description: "Official page the instructions were read from."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: checked_date
+        description: "Date the official page was checked (YYYY-MM-DD)."
+        data_type: date
+        constraints:
+          - type: not_null
+        tests: [not_null]

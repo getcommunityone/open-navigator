@@ -4,8 +4,29 @@ import { withSpan } from '../instrumentation'
 import type { components } from '../lib/api.types'
 import type { UpcomingItem } from './topicUpcoming'
 
+export type MeetingParticipation = {
+  meetings_page_url?: string | null
+  meeting_notice_url?: string | null
+  in_person_instructions?: string | null
+  venue_address?: string | null
+  parking_instructions?: string | null
+  written_comment_accepted?: boolean | null
+  written_comment_email?: string | null
+  written_comment_url?: string | null
+  written_comment_instructions?: string | null
+  supplemental_info_instructions?: string | null
+  public_comment_rules?: string | null
+  broadcast_info?: string | null
+  facebook_url?: string | null
+  youtube_url?: string | null
+  source_url: string
+  checked_date: string
+}
+
 export type UpcomingMeeting = components['schemas']['UpcomingMeeting']
-export type UpcomingMeetings = components['schemas']['UpcomingMeetings']
+export type UpcomingMeetings = components['schemas']['UpcomingMeetings'] & {
+  participation?: MeetingParticipation | null
+}
 
 /** Soonest first. Empty means we hold none, not that none are planned. */
 export async function fetchTownUpcomingMeetings(jurisdictionId: string, limit = 10): Promise<UpcomingMeetings> {

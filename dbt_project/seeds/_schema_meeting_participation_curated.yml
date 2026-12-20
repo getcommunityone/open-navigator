@@ -1,0 +1,39 @@
+version: 2
+
+seeds:
+  - name: meeting_participation_curated
+    config:
+      column_types:
+        jurisdiction_id: text
+        state_code: text
+        meetings_page_url: text
+        meeting_notice_url: text
+        in_person_instructions: text
+        venue_address: text
+        parking_instructions: text
+        written_comment_accepted: boolean
+        written_comment_email: text
+        written_comment_url: text
+        written_comment_instructions: text
+        supplemental_info_instructions: text
+        public_comment_rules: text
+        broadcast_info: text
+        facebook_url: text
+        youtube_url: text
+        source_url: text
+        checked_date: date
+    description: >
+      Official public-meeting participation instructions, one row per jurisdiction (#4934):
+      in-person attendance details, venue address, parking and entry, advance written comment
+      email/URL and instructions, supplemental materials rules, public comment sign-up rules,
+      broadcast info, and the weekly meeting notice PDF URL where posted. Read from the
+      government's own meetings page on checked_date. Never invent an email or instruction.
+    columns:
+      - name: jurisdiction_id
+        tests: [unique, not_null]
+      - name: state_code
+        tests: [not_null]
+      - name: source_url
+        tests: [not_null]
+      - name: checked_date
+        tests: [not_null]
