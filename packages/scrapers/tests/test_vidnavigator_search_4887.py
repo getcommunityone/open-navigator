@@ -241,6 +241,27 @@ def test_channel_names_and_queries():
     assert meeting_query("Tuscaloosa County", "AL", is_county=True) == "Tuscaloosa County AL commission meeting"
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Valdez City School District", "Valdez City School District AK school board meeting"),
+        ("Anchorage Schools", "Anchorage Schools AK school board meeting"),
+        ("Katy ISD", "Katy ISD AK school board meeting"),
+        ("Maricopa Unified School District", "Maricopa Unified School District AK school board meeting"),
+        ("Hanover Township", "Hanover Township AK board meeting"),
+        ("Matanuska Water District", "Matanuska Water District AK board meeting"),
+        ("Port Authority", "Port Authority AK board meeting"),
+        ("Juneau", "Juneau AK council meeting"),
+        ("Boardman", "Boardman AK council meeting"),  # "board" only as a whole word
+        ("District Heights", "District Heights AK council meeting"),  # a city: "district" counts only after word one
+        ("Township of Hanover", "Township of Hanover AK board meeting"),
+        ("Unified Government of Wyandotte County", "Unified Government of Wyandotte County AK council meeting"),
+    ],
+)
+def test_queries_name_the_body_that_meets_4922(name, expected):
+    assert meeting_query(name, "AK", is_county=False) == expected
+
+
 def test_videos_group_by_channel_most_hits_first():
     videos = [
         video("UCbbb", "News 5"),
@@ -394,3 +415,37 @@ def test_vidnavigator_is_skipped_once_the_website_gave_the_channel(monkeypatch):
     ))
     assert vn.queries == []
     run(d.close())
+
+
+# -- #4922: a school district's own name is not "another body" ------------------------------------------------
+
+
+def test_a_school_districts_own_name_is_not_another_body_4922():
+    from scrapers.youtube import load_missing_county_channels as mod
+
+    name = "Maricopa Unified School District"
+    assert not mod._names_another_body("Maricopa Unified School District", name, "school_district")
+    assert not mod._names_another_body("Winston County Schools", "Winston County School District", "school_district")
+    assert not mod._names_another_body("Katy ISD", "Katy Independent School District", "school_district")
+    # Still another body: a sheriff, a newsroom, or a school district's name on a city's channel.
+    assert mod._names_another_body("Maricopa County Sheriff", name, "school_district")
+    assert mod._names_another_body("Maricopa News", name, "school_district")
+    assert mod._names_another_body("Maricopa Unified School District", "Maricopa", "municipality")
+
+
+def test_the_gate_keeps_a_school_districts_own_channel_with_its_state_4922():
+    from scrapers.youtube.load_missing_county_channels import (
+        _searched_channel_rejection,
+    )
+
+    def verdict(title: str, description: str):
+        return _searched_channel_rejection(
+            {"channel_title": title, "channel_url": "https://www.youtube.com/channel/UCx",
+             "channel_description": description, "discovery_method": "vidnavigator_search"},
+            jurisdiction_name="Maricopa Unified School District", jurisdiction_type="school_district",
+            state_code="AZ", website_url="",
+        )
+
+    assert verdict("Maricopa Unified School District", "Official channel of Maricopa Unified School District, Arizona") is None
+    assert verdict("Maricopa High School Football", "Arizona") is not None
+    assert verdict("Phoenix Union High School District", "Arizona") is not None

@@ -385,6 +385,17 @@ describe('the front page', () => {
     expect(TIME_NOT_POSTED).toBe('Time not posted')
   })
 
+  it('shows a coming meeting\'s title as plain words, with its source as a link of its own (#4912)', () => {
+    const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', agenda_url: 'https://example.gov/agenda.pdf' })], '2026-12-18')
+    const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
+    expect(html).toContain('<span class="font-semibold text-gray-900">City Council Meeting</span>')
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/notice" target="_blank" rel="noopener noreferrer"[^>]*>View the meeting notice<\/a>/)
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the agenda<\/a>/)
+    expect(html).not.toMatch(/>City Council Meeting<\/a>/)
+    const rollup = linesComingUp([line({ title: 'Board', source_kind: 'upcoming', source_url: 'https://example.gov/x' })])
+    expect(rollup[0]).toMatchObject({ href: 'https://example.gov/x', hrefLabel: 'View the source' })
+  })
+
   it('drops a meeting before today, and marks a canceled one', () => {
     const items = meetingsComingUp([meeting({ date: '2026-12-15', title: 'Past' }), meeting({ upcoming_meeting_id: 'm3', canceled: true })], '2026-12-18')
     expect(items.map((m) => m.title)).toEqual(['City Council Meeting'])

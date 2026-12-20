@@ -133,3 +133,49 @@ export function unservedTabMessage(tab: string): string {
   }
   return "This type of record isn't available on this site yet, so there are no results to show here."
 }
+
+export interface SortOption {
+  value: string
+  label: string
+}
+
+const DATED_TAB_KEYS = new Set([
+  'meetings',
+  'decisions',
+  'documents',
+  'meeting_documents',
+  'bills',
+  'news',
+  'newsletters',
+])
+
+/**
+ * Visible sort options tailored to the active result tab.
+ * Every advertised option is backed by the API's sort handling for that tab.
+ */
+export function sortOptionsForTab(tab: string): SortOption[] {
+  const options: SortOption[] = [{ value: 'relevance', label: 'Relevance' }]
+  if (DATED_TAB_KEYS.has(tab)) {
+    options.push(
+      { value: 'date_desc', label: 'Newest first' },
+      { value: 'date_asc', label: 'Oldest first' },
+    )
+  }
+  if (tab === 'decisions') {
+    options.push(
+      { value: 'theme', label: 'Theme (A–Z)' },
+      { value: 'outcome', label: 'Outcome (A–Z)' },
+    )
+  }
+  if (tab === 'organizations') {
+    options.push(
+      { value: 'name-asc', label: 'Name (A–Z)' },
+      { value: 'name-desc', label: 'Name (Z–A)' },
+      { value: 'revenue-desc', label: 'Revenue (High to Low)' },
+      { value: 'revenue-asc', label: 'Revenue (Low to High)' },
+      { value: 'assets-desc', label: 'Assets (High to Low)' },
+      { value: 'assets-asc', label: 'Assets (Low to High)' },
+    )
+  }
+  return options
+}

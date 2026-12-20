@@ -1,7 +1,7 @@
 # The daily Gemini audio pass on the free keys (#3973). Install, check and stop:
 # web_docs/docs/development/batch-jobs-stage-counts.md, "The daily Gemini audio pass on the free keys".
-# Free keys only (GEMINI_KEY_TIER_n=free); every call bills 0. It reads the meetings in
-# data/cache/gemini_free_daily/meetings.json that have no transcript yet, one key at a time, until every key's
+# Free keys only (GEMINI_KEY_TIER_n=free); every call bills 0. It rebuilds
+# data/cache/gemini_free_daily/meetings.json (llm.gemini.free_daily_list), reads those with no transcript yet, one key at a time, until every key's
 # daily quota is used. Then it loads the new transcripts' turns (no model call).
 [Unit]
 Description=Gemini audio pass on the free keys' daily quota (#3973)
@@ -10,6 +10,9 @@ Description=Gemini audio pass on the free keys' daily quota (#3973)
 Type=oneshot
 WorkingDirectory=%h/projects/open-navigator
 EnvironmentFile=%h/projects/open-navigator/.env
+# Rebuilds the list from the free side-or-vote scores first. The leading '-' keeps the night going on the old list if
+# the rebuild fails (the list module also leaves the old file in place then).
+ExecStartPre=-%h/projects/open-navigator/.venv/bin/python -m llm.gemini.free_daily_list --scores data/cache/overnight_20261214/score/*.jsonl data/cache/side_vote_score/*.jsonl --out data/cache/gemini_free_daily/meetings.json
 ExecStart=%h/projects/open-navigator/.venv/bin/python -m llm.gemini.free_daily --meetings data/cache/gemini_free_daily/meetings.json
 # Runs whether or not the pass ended cleanly, so every transcript finished today reaches the count. The leading
 # '-' keeps a load problem (logged in free_daily.log) from marking the day's Gemini pass failed.

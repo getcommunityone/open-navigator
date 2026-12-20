@@ -42,6 +42,7 @@ Every place's Meetings page (`/jurisdiction/{jurisdiction_id}/meetings`) shows a
 
 Returns `{ jurisdiction_id, filter, items, total, close_count }`, newest `meeting_date` first. Each item carries the
 contract columns plus `video_url`, `topic_query_id` and `topic_title`.
+`topic_title` is `civicsearch_topic.name` (#4876).
 
 ## Deferred follow-ups
 
