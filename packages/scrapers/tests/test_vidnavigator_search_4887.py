@@ -253,6 +253,9 @@ def test_channel_names_and_queries():
         ("Port Authority", "Port Authority AK board meeting"),
         ("Juneau", "Juneau AK council meeting"),
         ("Boardman", "Boardman AK council meeting"),  # "board" only as a whole word
+        ("District Heights", "District Heights AK council meeting"),  # a city: "district" counts only after word one
+        ("Township of Hanover", "Township of Hanover AK board meeting"),
+        ("Unified Government of Wyandotte County", "Unified Government of Wyandotte County AK council meeting"),
     ],
 )
 def test_queries_name_the_body_that_meets_4922(name, expected):
@@ -423,6 +426,7 @@ def test_a_school_districts_own_name_is_not_another_body_4922():
     name = "Maricopa Unified School District"
     assert not mod._names_another_body("Maricopa Unified School District", name, "school_district")
     assert not mod._names_another_body("Winston County Schools", "Winston County School District", "school_district")
+    assert not mod._names_another_body("Katy ISD", "Katy Independent School District", "school_district")
     # Still another body: a sheriff, a newsroom, or a school district's name on a city's channel.
     assert mod._names_another_body("Maricopa County Sheriff", name, "school_district")
     assert mod._names_another_body("Maricopa News", name, "school_district")

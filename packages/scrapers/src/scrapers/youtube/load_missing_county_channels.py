@@ -630,7 +630,8 @@ def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: s
     if (jurisdiction_type or "").strip().lower() in ("special_district", "school_district"):
         own = set(_plain_words(jurisdiction_name).split())
         if "school" in own:
-            own.add("schools")  # "Winston County Schools" is the Winston County School District's own name
+            # "Winston County Schools" and "Katy ISD" are those districts' own names.
+            own.update({"schools", "isd", "cisd", "usd"})
         title = " ".join(w for w in _plain_words(title).split() if w not in own)
     return _OTHER_BODY_RE.search(title) is not None
 

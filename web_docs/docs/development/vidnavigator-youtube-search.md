@@ -19,8 +19,9 @@ Channel discovery searches for a place's YouTube channel through two services at
   (`analyze: false`). This returns YouTube's own list of videos for words naming the body that meets, and discovery groups
   the videos by channel (#4922):
   - county: "Tuscaloosa County AL commission meeting";
-  - school district (School, Schools, ISD, USD, Unified in the name): "Valdez City School District AK school board meeting";
-  - township or special district (Township, District, Authority, Commission, Board): "Hanover Township PA board meeting";
+  - school district (School, Schools, ISD, CISD or USD in the name): "Valdez City School District AK school board meeting";
+  - township (Township anywhere in the name) or special district (District, Authority, Commission or Board after the
+    first word, so the city of District Heights stays a council): "Hanover Township PA board meeting";
   - any other place: "Tuscaloosa AL council meeting".
 
   The first version said "council meeting" for every place that isn't a county. Its first 97 searches on 2026-12-20,

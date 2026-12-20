@@ -314,8 +314,11 @@ def channels_from_videos(videos: list[dict[str, Any]], *, limit: int = 5) -> lis
     return ranked[:limit]
 
 
-_SCHOOL_NAME = re.compile(r"\b(?:school|schools|isd|cisd|usd|unified)\b", re.IGNORECASE)
-_BOARD_NAME = re.compile(r"\b(?:township|district|authority|commission|board)\b", re.IGNORECASE)
+# "Unified" alone is a consolidated city-county ("Unified Government of Wyandotte County"), not a school district.
+_SCHOOL_NAME = re.compile(r"\b(?:school|schools|isd|cisd|usd)\b", re.IGNORECASE)
+_TOWNSHIP_NAME = re.compile(r"\btownship\b", re.IGNORECASE)
+# Only after the first word: "District Heights" is a city.
+_BOARD_NAME = re.compile(r"\b(?:district|authority|commission|board)\b", re.IGNORECASE)
 
 
 def meeting_query(name: str, state_code: str, *, is_county: bool) -> str:
@@ -334,6 +337,7 @@ def meeting_query(name: str, state_code: str, *, is_county: bool) -> str:
         return f"{plain} County {state_code} commission meeting"
     if _SCHOOL_NAME.search(plain):
         return f"{plain} {state_code} school board meeting"
-    if _BOARD_NAME.search(plain):
+    after_first_word = plain.split(" ", 1)[1] if " " in plain else ""
+    if _TOWNSHIP_NAME.search(plain) or _BOARD_NAME.search(after_first_word):
         return f"{plain} {state_code} board meeting"
     return f"{plain} {state_code} council meeting"
