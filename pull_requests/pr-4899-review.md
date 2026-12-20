@@ -5,7 +5,7 @@ title: "feat(news): local news for every place from archive.org's Local News \u2
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: ca34468a39d44bc3e80d526622e4076a47c024c2
+head_sha: 4da7561ccaf725cf6602cd33bcb9bcb32c355a02
 verdict: approve
 ---
 
@@ -29,10 +29,12 @@ Automated review (#648) for PR #4899 on `feat/4896-ia-local-news`. Heuristic rub
 - `packages/ingestion/src/ingestion/internet_archive/local_news.py`
 - `packages/ingestion/tests/test_internet_archive_local_news_4896.py`
 - `pull_requests/pr-4899-review.md`
+- `web_docs/docs/data-sources/citations.md`
+- `web_docs/docs/data-sources/internet-archive-local-news.md`
 
 ## CI Status
 
-See the PR checks on `ca34468a39d4`.
+See the PR checks on `4da7561ccaf7`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
