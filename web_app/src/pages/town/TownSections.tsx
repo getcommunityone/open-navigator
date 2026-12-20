@@ -11,6 +11,7 @@ import PlaceGovernance from '../../components/bodies/PlaceGovernance'
 import FollowTheMoney from '../../components/FollowTheMoney'
 import MoneyGameModal from '../../components/MoneyGameModal'
 import OpenPublicaMeetingsSection from '../../components/OpenPublicaMeetingsSection'
+import ArchiveOrgMeetingsList from '../../components/place/ArchiveOrgMeetingsList'
 import GiveLine from '../../components/actions/GiveLine'
 import { OfficeContactLine, OfficialList } from '../../components/actions/OfficialActions'
 import TownFollow from '../../components/place/TownFollow'
@@ -79,6 +80,7 @@ function MeetingsPage() {
       <div className="mt-10">
         <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       </div>
+      <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
       <TownFollow place={place} kind="follow" />
     </div>

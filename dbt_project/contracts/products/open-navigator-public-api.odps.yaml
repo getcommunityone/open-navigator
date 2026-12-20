@@ -275,6 +275,11 @@ outputPorts:
   contractId: open-navigator-public-place_loc_name
   type: table
   description: 'A place''s Library of Congress name heading, such as "Courtland (Ala.)": one row per jurisdiction (#4756).'
+- name: meeting_internet_archive
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_internet_archive
+  type: table
+  description: 'Served government meetings from archive.org''s Community Media collection matched to a jurisdiction (#4889, #4740).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count
