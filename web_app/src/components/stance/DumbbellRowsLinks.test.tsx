@@ -17,6 +17,10 @@ describe('DumbbellRows options for Browse all topics (#1343)', () => {
     expect(html).toContain('10 mtgs')
     expect(html).toContain('sc-dot-down')
     expect(html).toContain('role="link"')
+    // #4880: SVG text nodes must not smash together ("Up10 mtgs40 mtgs+300%").
+    expect(html).toContain('Up ')
+    expect(html).toContain('10 mtgs ')
+    expect(html).toContain('40 mtgs ')
   })
 
   it('leaves the story dumbbell as it was by default', () => {

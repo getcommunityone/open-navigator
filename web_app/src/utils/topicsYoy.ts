@@ -115,6 +115,29 @@ export function scopeQuery(stateCode?: string | null, city?: string | null): str
   return s ? `?${s}` : ''
 }
 
+/**
+ * Accessible name for a Browse all topics dumbbell row (#4880).
+ * Starts with the visible label, both values and the right-hand figure so axe
+ * `label-content-name-mismatch` finds that text inside the name.
+ */
+export function browseTopicRowAriaLabel(opts: {
+  name: string
+  hasStory: boolean
+  yearA: string
+  yearB: string
+  aText: string
+  bText: string
+  changeText: string
+  rightText: string
+  heatAria: string
+  counts: string
+}): string {
+  const visible = `${opts.name} ${opts.aText} ${opts.bText} ${opts.rightText}`
+  const status = opts.hasStory ? 'live story' : 'not a story yet'
+  const opens = opts.hasStory ? 'Opens the story.' : 'Opens meetings in Browse Topics.'
+  return `${visible}. ${opts.name} (${status}): ${opts.yearA} ${opts.aText}, ${opts.yearB} ${opts.bText}, ${opts.changeText} change; ${opts.heatAria}. ${opts.counts}. ${opens}`
+}
+
 /** Live stories open at `/stories/<slug>`; candidate topics open in `/browse-topics?topic_id=<id>`, keeping place. */
 export function topicDestination(
   topic: Pick<YoyTopic, 'topic_id' | 'slug' | 'has_story'>,

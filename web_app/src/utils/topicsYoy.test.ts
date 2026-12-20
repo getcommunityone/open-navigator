@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  browseTopicRowAriaLabel,
   changeLabel,
   countLabel,
   filterTopics,
@@ -141,5 +142,40 @@ describe('most heated sort (#1407)', () => {
     expect(heatColumnLabel({ heat_mean: 3.56, heat_rated: 25 })).toBe('\u{1F525} 3.6')
     expect(heatColumnLabel({ heat_mean: null, heat_rated: 4 })).toBe('too few rated')
     expect(heatColumnLabel({ heat_rated: 0 })).toBe('too few rated')
+  })
+})
+
+describe('browse topic row accessible name (#4880)', () => {
+  it('starts with the visible label, values and change so the name contains the row text', () => {
+    const name = browseTopicRowAriaLabel({
+      name: 'Data centers',
+      hasStory: true,
+      yearA: '2025',
+      yearB: 'Jan–Dec 2026',
+      aText: '2.3%',
+      bText: '7.7%',
+      changeText: '+229%',
+      rightText: '+229%',
+      heatAria: 'classifier heat 3.7 of 5 from 984 rated speakers',
+      counts: '1,253 of 53,630 meetings in 2025; 5,972 of 77,764 in Jan–Dec 2026',
+    })
+    expect(name.startsWith('Data centers 2.3% 7.7% +229%')).toBe(true)
+    expect(name).toContain('Opens the story.')
+  })
+
+  it('puts the heat figure in the name when that is the visible right-hand text', () => {
+    const name = browseTopicRowAriaLabel({
+      name: 'Data centers',
+      hasStory: true,
+      yearA: '2025',
+      yearB: '2026',
+      aText: '2.3%',
+      bText: '7.7%',
+      changeText: '+229%',
+      rightText: 'too few rated',
+      heatAria: 'too few speakers rated for heat',
+      counts: '10 of 100 meetings in 2025; 12 of 100 in 2026',
+    })
+    expect(name.startsWith('Data centers 2.3% 7.7% too few rated')).toBe(true)
   })
 })
