@@ -253,6 +253,36 @@ def name_key(name: str) -> str:
     return f"{toks[0]} {toks[-1]}" if len(toks) >= 2 else ""
 
 
+#: #4892: a school board by name, when the jurisdiction type is missing (the jurisdictions join found no match).
+_SCHOOL_BOARD_RE = re.compile(
+    r"\b(?:schools?|board\s+of\s+(?:ed|education)|boe|isd|usd)\b",
+    re.IGNORECASE,
+)
+
+
+def is_school_board(place: dict[str, Any] | None) -> bool:
+    """A school board meeting: jurisdiction type ``school_district``, or a school word in the government's name, the
+    body or the meeting title. A meeting we can't place at all counts as one, so no resident is named there."""
+    if not place:
+        return True
+    if (place.get("jurisdiction_type") or "") == "school_district":
+        return True
+    text = " ".join(str(place.get(k) or "") for k in ("jurisdiction_name", "body_name", "title"))
+    return bool(_SCHOOL_BOARD_RE.search(text))
+
+
+_TITLE_WORDS = {"mr": "Mr.", "mrs": "Mrs.", "ms": "Ms.", "dr": "Dr.", "councilmember": "Councilmember"}
+
+
+def derived_display(tokens: Any, title: str | None, source: str) -> str:
+    """#4892: a heard name as stored in ``bronze_openpublica_speaker_name`` -> 'Jane Doe' or 'Councilmember Smith'."""
+    words = [str(t).capitalize() for t in (tokens or []) if str(t).strip()]
+    if source == "roll_call" and title:
+        t = re.sub(r"\s+", "", title.lower())
+        words.insert(0, _TITLE_WORDS.get(t, t.capitalize()))
+    return " ".join(words)
+
+
 def short_name(name: str) -> str:
     """'Portia Clark' -> 'Portia C.'; one word stays as it is. Private residents are shown only this way."""
     words = [
@@ -560,11 +590,24 @@ def build_meeting(
     budget_usd: float | None = None,
     use_model: bool = True,
     client: Any = None,
+    derived_names: dict[int, tuple[str, str]] | None = None,
+    school_board: bool = False,
 ) -> MeetingTurns:
     """Turns, roles and names for one meeting. The Haiku call is skipped (labels stay unknown) when every label has a
-    role, when ``use_model`` is False, or when its worst case would pass ``budget_usd``."""
+    role, when ``use_model`` is False, or when its worst case would pass ``budget_usd``.
+
+    ``derived_names`` (#4892) is ``{speaker number: (name, name_source)}`` from ``bronze_openpublica_speaker_name``:
+    names heard in the meeting for numbers OpenPublica left unnamed. They fill only those numbers. An official keeps a
+    derived name from their own introduction or the roll call, never from a chair call. For anyone else a derived name
+    is dropped at a school board meeting and after a roll call (a title and surname alone can't make "First L."), and
+    otherwise shortened like every other name."""
     turns = merge_segments(segments)
     raw_names = speaker_name_map(speaker_names)
+    derived_source: dict[int, str] = {}
+    for sp, (nm, source) in (derived_names or {}).items():
+        if sp not in raw_names and nm and nm.strip():
+            raw_names[sp] = _clean(nm)
+            derived_source[sp] = source
     roles, basis = apply_role_rules(
         turns, raw_names, official_keys, flagged_official_keys
     )
@@ -589,6 +632,14 @@ def build_meeting(
     for sp in present:
         roles.setdefault(sp, "unknown")
         nm = raw_names.get(sp)
+        if nm and sp in derived_source:
+            if roles[sp] == "official":
+                # a chair call can land on whoever answers it; an official's name comes from their own words or
+                # the roll call only, so a resident's name never shows on an official
+                if derived_source[sp] == "chair_call":
+                    nm = None
+            elif school_board or derived_source[sp] == "roll_call":
+                nm = None
         if nm:  # officials keep the full name; everyone else is "First L."
             meeting.names[sp] = nm if roles[sp] == "official" else short_name(nm)
     return meeting
@@ -645,12 +696,32 @@ def fetch_meeting_inputs(
                     "speaker_names": r["speaker_names"],
                     "official_keys": set(),
                     "flagged": set(),
+                    "derived_names": {},
+                    "school_board": False,
                 }
+            # #4892: names heard in the meeting for speaker numbers OpenPublica left unnamed
+            cur.execute("SELECT to_regclass('bronze.bronze_openpublica_speaker_name') IS NOT NULL AS ok")
+            if cur.fetchone()["ok"]:
+                cur.execute(
+                    "SELECT meeting_id, speaker_number, name_source, name_tokens, title_token "
+                    "FROM bronze.bronze_openpublica_speaker_name "
+                    "WHERE meeting_id = ANY(%s) AND name_source IN ('self_intro', 'chair_call', 'roll_call')",
+                    [meeting_ids],
+                )
+                for r in cur.fetchall():
+                    if r["meeting_id"] in out:
+                        out[r["meeting_id"]]["derived_names"][int(r["speaker_number"])] = (
+                            derived_display(r["name_tokens"], r["title_token"], r["name_source"]),
+                            r["name_source"],
+                        )
             cur.execute(
-                "SELECT meeting_id, jurisdiction_name, state_code FROM gold.meeting_openpublica WHERE meeting_id = ANY(%s)",
+                "SELECT meeting_id, jurisdiction_name, state_code, jurisdiction_type, title, body_name "
+                "FROM gold.meeting_openpublica WHERE meeting_id = ANY(%s)",
                 [meeting_ids],
             )
             places = {r["meeting_id"]: r for r in cur.fetchall()}
+            for mid, data in out.items():
+                data["school_board"] = is_school_board(places.get(mid))
             cur.execute(
                 "SELECT meeting_id, speaker_name FROM bronze.bronze_openpublica_comment_speaker "
                 "WHERE is_official AND meeting_id = ANY(%s)",
@@ -739,6 +810,8 @@ def run(
             data["flagged"],
             budget_usd=left,
             use_model=use_model,
+            derived_names=data.get("derived_names"),
+            school_board=data.get("school_board", False),
         )
         path = write_turns(meeting, out_dir, stamp)
         if left is not None:

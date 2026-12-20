@@ -9,5 +9,8 @@ Type=oneshot
 WorkingDirectory=%h/projects/open-navigator
 EnvironmentFile=%h/projects/open-navigator/.env
 ExecStart=%h/projects/open-navigator/.venv/bin/python -m ingestion.openpublica.load --nightly
+# #4892: name the speaker numbers in the night's new transcripts (rules only, free). "-": a failure here never fails
+# the pull, so the dbt rebuild (OnSuccess=) still runs.
+ExecStartPost=-%h/projects/open-navigator/.venv/bin/python -m ingestion.openpublica.speaker_names
 Nice=10
 TimeoutStartSec=4h

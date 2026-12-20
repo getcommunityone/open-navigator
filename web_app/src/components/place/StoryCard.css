@@ -21,9 +21,10 @@
   transition: transform 0.6s ease;
 }
 /* Pointing at a card brings the picture a little closer and eases the shade off; both go back when the pointer leaves. The
-   words keep their own shade. The town banner does the same (PlacePhotoHeader.css, #4384). */
-.story-card:hover .story-card__picture { transform: scale(1.03); }
-.story-card:hover .story-card__scrim { opacity: 0.45; }
+   words keep their own shade. The town banner does the same (PlacePhotoHeader.css, #4384). A card with no page of ours
+   has no link, so it doesn't move (#4890). */
+.story-card--linked:hover .story-card__picture { transform: scale(1.03); }
+.story-card--linked:hover .story-card__scrim { opacity: 0.45; }
 .story-card__scrim {
   position: absolute;
   inset: 0;

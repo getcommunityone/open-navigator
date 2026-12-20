@@ -1,0 +1,12 @@
+# Morning ntfy update with a local frontend screenshot (#4904).
+# Install with: python -m core_lib.systemd_units install ntfy-daily-brief
+[Unit]
+Description=Send the morning ntfy brief with a local frontend screenshot
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+ExecStart=%h/projects/open-navigator/.venv/bin/python -m core_lib.notify.daily_brief
+Nice=10
+TimeoutStartSec=5min

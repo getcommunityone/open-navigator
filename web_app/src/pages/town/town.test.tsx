@@ -331,10 +331,29 @@ describe('the front page', () => {
     expect(html).toContain('Testville, Alabama')
   })
 
-  it('opens our own page for a decision or a recording, and the record for anything else', () => {
-    expect(storyLink(line({ source_kind: 'decision', source_id: 'd1' }))).toEqual({ to: '/decisions/d1', internal: true })
-    expect(storyLink(line({ source_url: video }))).toEqual({ to: '/meetings/video/abcdefghijk', internal: true })
-    expect(storyLink(line({})).internal).toBe(false)
+  it('opens our own page for a decision or a meeting, and never an off-site page (#4890)', () => {
+    expect(storyLink(line({ source_kind: 'decision', source_id: 'd1' }))).toBe('/decisions/d1')
+    expect(storyLink(line({ source_url: video }))).toBe('/meetings/video/abcdefghijk')
+    const op = line({ source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' })
+    expect(storyLink(op)).toBe('/meetings/openpublica/6a8e5d4821c997fc88e9f3c9')
+    expect(storyLink(line({ source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' }))).toBeNull()
+    expect(storyLink(line({}))).toBeNull()
+  })
+
+  it('draws a tile that opens our meeting page in the same tab, or no link at all (#4890)', () => {
+    const op = line({ title: 'Council meeting', source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' })
+    const title = (html: string) => html.match(/<h3 class="story-card__title">(.*?)<\/h3>/)?.[1] ?? ''
+    const linked = draw(<TopStories edition={edition({ meetings: [op] })} place={town} today="2026-12-17" />)
+    expect(title(linked)).toContain('href="/meetings/openpublica/6a8e5d4821c997fc88e9f3c9"')
+    expect(title(linked)).not.toContain('_blank')
+    expect(linked).not.toContain('openpublica.com')
+    expect(linked).toContain('story-card--linked')
+    const clip = line({ title: 'Board clip', source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' })
+    const plain = draw(<TopStories edition={edition({ meetings: [clip] })} place={town} today="2026-12-17" />)
+    expect(title(plain)).not.toContain('<a')
+    expect(title(plain)).toContain('Board clip')
+    expect(plain).not.toContain('story-card--linked')
+    expect(plain).not.toContain('granicus.com')
   })
 
   it('lists only what is today or later, and nothing when there is none', () => {

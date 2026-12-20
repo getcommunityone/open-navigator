@@ -2806,9 +2806,14 @@ function UnifiedSearchInner() {
                   {availableTabs.length > 0 && (
                     <aside className="hidden lg:block w-60 shrink-0 lg:sticky lg:top-20">
                       <nav className="space-y-4" aria-label="Kinds of result">
-                        {grouped(availableTabs, (t) => t.key).map((group) => (
-                        <div key={group.heading}>
-                        {(group.items.length > 1 || group.items[0].label !== group.heading) && (
+                        {grouped(availableTabs, (t) => t.key).map((group, groupIdx) => {
+                          const showHeading = group.items.length > 1 || group.items[0].label !== group.heading
+                          return (
+                        <div
+                          key={group.heading}
+                          className={!showHeading && groupIdx > 0 ? 'border-t border-gray-200 pt-3' : undefined}
+                        >
+                        {showHeading && (
                           <h2 className="mb-1 px-3 text-xs font-semibold text-gray-600">{group.heading}</h2>
                         )}
                         {group.items.map(({ key, label }) => {
@@ -2855,7 +2860,8 @@ function UnifiedSearchInner() {
                           )
                         })}
                         </div>
-                        ))}
+                          )
+                        })}
                       </nav>
                     </aside>
                   )}

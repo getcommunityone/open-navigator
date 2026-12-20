@@ -59,13 +59,31 @@ with it the API, the web app and the docs (#1753).
 
 ## Nightly timers
 
-Jobs that run on this machine on their own, as systemd user timers. None of them publishes to Neon or Lakebase.
+Jobs that run on this machine on their own, as systemd user timers. None of them publishes to Neon or Lakebase. Their
+unit files live in the repo (`packages/*/systemd/`); `python -m core_lib.systemd_units` installs them and says which
+installed copies differ from the repo (#4897).
 
 | Timer | When | What it does | Docs |
 |---|---|---|---|
-| `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze | `web_docs/docs/data-sources/openpublica.md` |
+| `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |
 | `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
+| `gemini-free-daily` | 12:30 a.m. Pacific | Gemini audio pass on the free keys' daily quota, then loads the new turns (#3973) | `batch-jobs-stage-counts.md`, "The timer" |
+| `coverage-report` | 7:30 a.m. Central | Builds the day's coverage snapshot and emails it; with `EMAIL_TRANSPORT` unset it only logs the email (#4445) | `coverage-daily-report.md` |
+| `ntfy-daily-brief` | 7:05 a.m. Central | Sends a low-priority ntfy morning update with a local frontend screenshot (#4904) | `job-alerts.md` |
 | `job-watch` | every 15 minutes | Sends a phone alert when a long job ends or stalls | `job-alerts.md` |
+
+Check every timer against the repo, and install what is missing or changed:
+
+```bash
+python -m core_lib.systemd_units status            # installed or not, same or different, enabled, next run
+python -m core_lib.systemd_units install --dry-run # what it would change
+python -m core_lib.systemd_units install           # copies, reloads systemd, enables new timers
+```
+
+`install` keeps a dated copy of each installed file it replaces in `~/.config/systemd/user/.open-navigator-backup/`;
+to undo, copy it back and run `systemctl --user daemon-reload`. A timer that is already installed keeps its state, so a
+timer you turned off stays off. The continuous YouTube crawler (`youtube-continuous.service`) runs all the time, so it
+is installed only by name and never started by this command (`youtube-continuous-crawl.md`).
 
 Install the topic timer, see when it runs next, read its last run, run it once now, and turn it off:
 

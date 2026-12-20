@@ -32,6 +32,7 @@ def test_run_all_parallel_steps_constant() -> None:
         "discover",
         "catalog",
         "captions",
+        "speaker-names",
         "analyze-light",
         "reports-light",
     )

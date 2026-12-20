@@ -48,3 +48,65 @@ read it, so use a long random name and never commit it. Without it, alerts are o
 | Send a test alert | `systemd-run --user --wait -p EnvironmentFile=$HOME/.config/open-navigator/job-watch.env --working-directory=$PWD .venv/bin/python -m core_lib.job_watch --test` |
 | See past alerts | `journalctl --user -u job-watch.service --since today` |
 | Stop it | `systemctl --user disable --now job-watch.timer` |
+
+## Plain-language ntfy alerts with screenshots (#4904)
+
+`core_lib.notify.ntfy` adds the plain-language alert format used in Research Forge (`gemma-developer-agent`):
+
+- **Title:** what happened, in ordinary words.
+- **Line 1:** what it means for us.
+- **Last content line** (before an optional `[ref]`): `You need to: nothing` or `You need to: <one action>`.
+- **Times:** Central (`12:46 PM Central`).
+- **Priority:** loud (`high` / `urgent`) only when `You need to` is not `nothing`.
+
+| Function | Priority | When to use |
+|---|---|---|
+| `needs_you(title, body, action_id, screenshot=...)` | `high` (or `urgent` with no `action_id`) | Action needed. Yes/No HTTP buttons are sent **only** when `NTFY_TOKEN` is set; on public topics only a No button and a PIN instruction are sent. |
+| `result(title, body, screenshot=...)` | `default` | Outcome with `You need to: nothing`. |
+| `daily(body, screenshot=...)` | `low` | Morning update (`Morning update`). |
+
+Environment variables (values never logged or committed):
+
+- `NTFY_TOPIC` (falls back to `JOB_WATCH_NTFY_TOPIC`, so `~/.config/open-navigator/job-watch.env` works as-is)
+- `NTFY_REPLY_TOPIC` (optional, for Yes/No action replies)
+- `NTFY_TOKEN` (optional bearer token for access-controlled topics)
+- `NTFY_HOST` (falls back to `JOB_WATCH_NTFY_SERVER`, default `https://ntfy.sh`)
+
+### Screenshots
+
+`core_lib.notify.screenshot` captures a public local frontend route (default `http://localhost:5173/`) into
+`data/cache/ntfy_screenshots/` with Playwright. Admin routes (`/admin`, `/api/admin`) are refused by default.
+When a screenshot is passed to `ntfy`, it is attached with an HTTP `PUT` request. If the local site is down,
+Playwright is missing, or capture times out, the helper returns `None` and the alert is still sent as plain text.
+
+```bash
+.venv/bin/python -m core_lib.notify.screenshot --route /
+```
+
+### Morning brief timer
+
+`core_lib.notify.daily_brief` sends one low-priority ntfy update at **7:05 a.m. Central** summarizing the last
+24 hours of small-batch city loads, `topic-nightly`, and stalled jobs/low disks, with a screenshot of the local
+home page when reachable.
+
+```bash
+.venv/bin/python -m core_lib.notify.daily_brief --dry-run
+.venv/bin/python -m core_lib.systemd_units install ntfy-daily-brief
+```
+
+## Small-batch city data loads (#4904)
+
+`hosting.city_batch_load` coordinates small rotating batches of cities (default 5) so incremental progress reaches
+the local frontend quickly:
+
+1. Picks the next `--batch-size` cities from `data/cache/city_batch_load/queue.json` (or explicit `--cities`).
+2. Optionally runs a guarded dbt build (`--selector` or `--models`) through `hosting.dbt_guard` (local warehouse only).
+3. Calls `hosting.warm_api.move_cache_version` and warms the shared home page paths so `http://localhost:5173/` shows updates right away.
+4. Captures a local frontend screenshot and sends a plain-language ntfy update (`result` on success, `needs_you` on failure).
+5. Appends the run to `data/cache/city_batch_load/runs.jsonl` and advances the rotation cursor on success.
+
+```bash
+.venv/bin/python -m hosting.city_batch_load --dry-run --batch-size 5
+.venv/bin/python -m hosting.city_batch_load --batch-size 5 --selector nightly_meetings_topic_nightly
+.venv/bin/python -m hosting.city_batch_load --cities tuscaloosa-al,atlanta-ga --no-dbt
+```
