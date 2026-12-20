@@ -1,18 +1,24 @@
-// A town's news stories (#4219, #4984): clean card layout with a publisher monogram badge,
+// A town's news stories (#4219, #4984, #4987): clean card layout with the publisher's direct
+// favicon (falling back to a monogram badge on error; never stored or cached on our servers),
 // readable headline linked to the newsroom's page, date + optional author byline, and the
-// Internet Archive's saved copy (#4916). Uses a monogram badge rather than third-party logos
-// until legal review confirms publisher logo/favicon reuse.
+// Internet Archive's saved copy (#4916).
+import { useState } from 'react'
 import type { NewsItem } from '../../api/news'
 import { newsDate } from '../stance/NewsBlock'
 
-function publisherLabel(item: NewsItem): string {
-  const name = (item.publisher || '').trim()
-  if (name) return name
+function articleHost(item: NewsItem): string {
   try {
-    return new URL(item.url).hostname.replace(/^www\./, '')
+    const parsed = new URL(item.url)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return ''
+    return parsed.hostname.replace(/^www\./, '')
   } catch {
     return ''
   }
+}
+
+function publisherLabel(item: NewsItem): string {
+  const name = (item.publisher || '').trim()
+  return name || articleHost(item)
 }
 
 function publisherMonogram(label: string): string {
@@ -21,6 +27,45 @@ function publisherMonogram(label: string): string {
   const words = cleaned.split(/[\s.-]+/).filter(Boolean)
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
   return (words[0][0] + words[1][0]).toUpperCase()
+}
+
+function faviconUrl(item: NewsItem): string | null {
+  if (item.url_kind === 'search') return null
+  const host = articleHost(item)
+  if (!host) return null
+  return `https://${host}/favicon.ico`
+}
+
+function PublisherBadge({ item, label }: { item: NewsItem; label: string }) {
+  const [failed, setFailed] = useState(false)
+  const src = faviconUrl(item)
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        width={20}
+        height={20}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="h-5 w-5 shrink-0 rounded-sm object-contain"
+        data-testid="news-publisher-favicon"
+      />
+    )
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gray-900 text-[10px] font-bold tracking-tight text-white"
+      data-testid="news-publisher-badge"
+    >
+      {publisherMonogram(label)}
+    </span>
+  )
 }
 
 export default function PlaceNewsList({ items, heading: Heading = 'h2' }: { items: NewsItem[]; heading?: 'h2' | 'h3' }) {
@@ -38,13 +83,7 @@ export default function PlaceNewsList({ items, heading: Heading = 'h2' }: { item
           >
             {pub && (
               <div className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gray-900 text-[10px] font-bold tracking-tight text-white"
-                  data-testid="news-publisher-badge"
-                >
-                  {publisherMonogram(pub)}
-                </span>
+                <PublisherBadge item={n} label={pub} />
                 <span className="truncate text-sm font-medium text-gray-800">{pub}</span>
               </div>
             )}
