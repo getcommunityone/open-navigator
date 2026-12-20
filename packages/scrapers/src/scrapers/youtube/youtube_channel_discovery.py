@@ -11,6 +11,7 @@ Requires YouTube Data API v3 key (optional - falls back to scraping)
 """
 import asyncio
 import re
+import ssl
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -55,6 +56,32 @@ _VIDEO_ID_RE = re.compile(
     re.IGNORECASE,
 )
 _API_429_MAX_WAIT_SECONDS = 30.0
+#: Hard wall-clock cap for one Playwright fallback call (semaphore wait, launch, navigation, teardown; #4822).
+_PLAYWRIGHT_TOTAL_TIMEOUT_S = 60.0
+_TLS_ERROR_MARKERS = (
+    "certificate_verify_failed",
+    "sslcertverificationerror",
+    "certificate has expired",
+    "self-signed certificate",
+    "self signed certificate",
+    "hostname mismatch",
+    "tlsv1 alert",
+)
+
+
+def _is_tls_error(exc: BaseException) -> bool:
+    """True when ``exc`` (or anything in its cause/context chain) is a TLS/certificate failure (#4822)."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, (ssl.SSLError, ssl.CertificateError)):
+            return True
+        msg = str(cur).lower()
+        if any(marker in msg for marker in _TLS_ERROR_MARKERS):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
 
 
 @dataclass
@@ -947,6 +974,9 @@ class YouTubeChannelDiscovery:
             raise  # never fall back to a browser on the home IP (#488)
         except Exception as exc:
             logger.debug(f"httpx fetch failed for {url}: {exc}")
+            if _is_tls_error(exc):
+                logger.info(f"YouTube scrape: {url} failed TLS verification; skipping browser fallback")
+                return None, "fetch_failed:tls"
             if host_is_dead(url):
                 return None, "fetch_failed"  # DNS / connect failed: no browser probe either (#3689)
 
@@ -983,7 +1013,7 @@ class YouTubeChannelDiscovery:
         """Scrape a website for YouTube channel links; the embedded video ids go on ``embeds``.
 
         Returns ``(channels, homepage_error)``. ``homepage_error`` is ``""`` when the
-        seed page loaded, else the fetch reason (``fetch_failed``, ``blocked:<reason>``).
+        seed page loaded, else the fetch reason (``fetch_failed``, ``fetch_failed:tls``, ``blocked:<reason>``).
         A caller can then tell "the site links no channel" (page loaded, nothing found)
         from "the site could not be read" (#535).
 
@@ -1249,13 +1279,21 @@ class YouTubeChannelDiscovery:
         if slots is None:
             slots = asyncio.Semaphore(max(1, self._youtube_int_env("YOUTUBE_PLAYWRIGHT_CONCURRENCY", 1)))
             self._playwright_slots = slots
-        try:
+        timeout_s = _PLAYWRIGHT_TOTAL_TIMEOUT_S
+
+        async def _load() -> tuple[Optional[str], str, str]:
             async with slots:
-                html, reason, _final = await fetch_html_via_playwright(
+                return await fetch_html_via_playwright(
                     url,
                     timeout_ms=20_000,
                     user_agent=user_agent,
                 )
+
+        try:
+            html, reason, _final = await asyncio.wait_for(_load(), timeout=timeout_s)
+        except TimeoutError:
+            logger.warning("Playwright site-search timed out after {:.0f}s for {}", timeout_s, url)
+            return None
         except Exception as exc:
             logger.trace(f"Playwright site-search fetch failed for {url}: {exc}")
             return None
