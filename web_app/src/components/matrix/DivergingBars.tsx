@@ -59,7 +59,7 @@ export default function DivergingBars({
   const keyOf = hotKeyOf ?? ((s: BarSegment) => s.side)
   return (
     <div ref={host}>
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label="Diverging bars" style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-label="Diverging bars" style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
         <text x={cx} y={10} textAnchor="middle" className="folio-svg-micro">
           {axisLabel}
         </text>

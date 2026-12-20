@@ -200,7 +200,7 @@ function ColumnChart({
           />
         </>}
       >
-        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={`${ctx.metricLabel} stacked by Census region`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={() => { tt.hide(); setCross(null) }}>
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-label={`${ctx.metricLabel} stacked by Census region`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={() => { tt.hide(); setCross(null) }}>
           {sc.ticks.map((t) => (
             <g key={t}>
               <line x1={padL} x2={w - padR} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />
