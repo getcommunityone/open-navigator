@@ -114,7 +114,7 @@ function comingUpBadge(iso: string, today: string): string {
       timeZone: 'UTC',
     })
   }
-  return dayLabel(iso)
+  return dayLabel(iso) ?? iso
 }
 
 export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today: string; place: Pick<PlaceIdentity, 'name'> }) {
