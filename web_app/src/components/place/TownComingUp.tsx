@@ -25,43 +25,83 @@ export function bodyLine(m: Pick<UpcomingMeeting, 'body_name' | 'title'>): strin
   return m.title.toLowerCase().includes(body.toLowerCase()) ? null : body
 }
 
+/** Calendar pill parts from YYYY-MM-DD (UTC, no time zone shift). */
+function datePillParts(iso: string): { month: string; day: string; weekday: string } | null {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return null
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return {
+    month: dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase(),
+    day: String(d),
+    weekday: dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+  }
+}
+
 export function TownComingUpList({ items, total, place }: { items: UpcomingMeeting[]; total: number; place: Pick<PlaceIdentity, 'name' | 'state' | 'state_code'> }) {
-  if (items.length === 0) return <p className="mt-2 text-gray-700">{NONE_ON_RECORD(place.name)}</p>
+  if (items.length === 0) return <p className="mt-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">{NONE_ON_RECORD(place.name)}</p>
   return (
-    <>
-      <ul className="mt-2 divide-y divide-gray-200">
+    <div className="mt-2 overflow-hidden rounded-xl border border-stone-200 bg-white">
+      <ul className="divide-y divide-stone-200">
         {items.map((m) => {
           const body = bodyLine(m)
+          const pill = datePillParts(m.date)
+          const dayTime = [meetingDay(m.date), m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')
+          const meta = [m.time ?? (m.tentative ? 'date expected, not yet posted' : TIME_NOT_POSTED), body, m.location].filter(Boolean).join(' · ')
           return (
-            <li key={m.upcoming_meeting_id} className="py-4" data-testid="town-coming-up-item">
-              <p className="text-sm font-semibold text-gray-700">
-                {[meetingDay(m.date), m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')}
-              </p>
-              <h3 className="mt-0.5 text-base font-semibold text-gray-900">
-                {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}
-                {m.title}
-              </h3>
-              {(body || m.location) && <p className="text-sm text-gray-700">{[body, m.location].filter(Boolean).join(' · ')}</p>}
-              {(m.agenda_url || m.source_url) && (
-                <a href={m.agenda_url || m.source_url || undefined} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
-                  {m.agenda_url ? 'Agenda' : 'Meeting notice'}<span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              )}
-              {!m.canceled && m.source_url && place.state_code && (
-                <div className="mt-1">
-                  <MeetingActions item={asUpcomingItem(m, place)} topic="" subject="" />
+            <li
+              key={m.upcoming_meeting_id}
+              className="flex flex-col gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              data-testid="town-coming-up-item"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                {pill && (
+                  <div
+                    aria-hidden="true"
+                    className={`flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-lg border text-center tabular-nums ${
+                      m.canceled ? 'border-stone-200 bg-stone-50 text-stone-500' : 'border-teal-200 bg-teal-50/50 text-teal-950'
+                    }`}
+                  >
+                    <span className={`w-full py-0.5 text-[10px] font-bold tracking-wider ${m.canceled ? 'bg-stone-200 text-stone-600' : 'bg-teal-700 text-white'}`}>
+                      {pill.month}
+                    </span>
+                    <span className="pt-0.5 text-base font-bold leading-none">{pill.day}</span>
+                    <span className="pb-0.5 text-[10px] font-medium leading-tight text-stone-600">{pill.weekday}</span>
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <span className="sr-only">{dayTime}</span>
+                  <h3 className="text-sm font-semibold leading-snug text-stone-900 sm:truncate sm:text-[15px]">
+                    {m.canceled && <span className="mr-1.5 rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-bold text-stone-800">Canceled</span>}
+                    {m.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-stone-600 sm:truncate">{meta}</p>
                 </div>
-              )}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+                {(m.agenda_url || m.source_url) && (
+                  <a
+                    href={m.agenda_url || m.source_url || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-teal-800 underline hover:bg-stone-50"
+                  >
+                    {m.agenda_url ? 'Agenda' : 'Meeting notice'}<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                )}
+                {!m.canceled && m.source_url && place.state_code && (
+                  <MeetingActions item={asUpcomingItem(m, place)} topic="" subject="" />
+                )}
+              </div>
             </li>
           )
         })}
       </ul>
       {total > items.length && (
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="border-t border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-stone-600">
           The next {items.length} of {total.toLocaleString('en-US')} meetings on our records.
         </p>
       )}
-    </>
+    </div>
   )
 }
 
