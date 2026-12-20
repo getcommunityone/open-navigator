@@ -14,6 +14,8 @@ export interface NewsItem {
   url_kind?: string
   source?: string | null
   publisher: string | null
+  /** The story's reporter/byline when available (#4984). */
+  author?: string | null
   story_at: string | null
   /** 'exact', 'day' or 'about' (counted back from a relative age, #3199). */
   story_at_precision?: string | null
