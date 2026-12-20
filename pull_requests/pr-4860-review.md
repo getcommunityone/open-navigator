@@ -4,17 +4,19 @@ branch: docs/4298-one-minute-demo
 title: "docs(launch): add verified one-minute demo script"
 author: jcbowyer
 reviewed_at: 2026-12-20
-reviewer: github-actions
-head_sha: db3113d850b84e8530b07bf1e80883a05042b455
-verdict: approve
+reviewer: reviewer
+verdict: approve-with-nits
 ---
 
 # PR Review: docs(launch): add verified one-minute demo script
 
 ## Summary
 
-Automated review (#648) for PR #4860 on `docs/4298-one-minute-demo`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds `web_docs/docs/development/one-minute-demo-script.md`: a 60-second, silent-readable
+(captioned) demo script built from live read-only `dev` Postgres (`2026-12-19`, Phenix City
+Council LED street light decision `bcc5edc494230a3a7c520e5d5561d494`, `event_meeting_id = 4231`,
+`video_id = ouXn_O5-GS8`, `Approved` `5 yes, 0 no`). Keeps `#4298` open (`Refs #4298`) for
+audio/date verification, recording, owner approval, and publisher follow-up.
 
 ## Scope of Change
 
@@ -22,16 +24,10 @@ Automated review (#648) for PR #4860 on `docs/4298-one-minute-demo`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `db3113d850b8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Pending on `db3113d85` (`CI - Build & Test`, `PR conventions`, `Trusted author`, `CodeQL`
+queued/in progress at review time). Author reported: `83 passed` (`test_brand_name.py`,
+`test_seo.py`) and read-only `dev` Postgres verification of every ID, tally, quote, timestamp,
+and URL.
 
 ## Findings
 
@@ -41,12 +37,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Line 46 caption (`"every answer links to the public record"`): optionally soften to
+  `"answers link straight to the public record"` to avoid overclaiming on sparse/untagged rows.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
