@@ -5,7 +5,7 @@ title: "feat(meetings): add participation instructions, written comments, notice
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: 14fc51741ec533409e85924ea105c3cf2b6ec74b
+head_sha: ef53691d518b6c13e7d8e71ecabfc4149792ef12
 verdict: approve
 ---
 
@@ -30,13 +30,14 @@ Automated review (#648) for PR #4946 on `feat/4934-meeting-participation-instruc
 - `packages/scrapers/tests/test_participation_instructions.py`
 - `pull_requests/pr-4946-review.md`
 - `tests/test_api_meeting_participation.py`
+- `tests/test_api_town_upcoming_meetings_4400.py`
 - `web_app/src/api/townUpcomingMeetings.ts`
 - `web_app/src/components/place/TownComingUp.test.tsx`
 - `web_app/src/components/place/TownComingUp.tsx`
 
 ## CI Status
 
-See the PR checks on `14fc51741ec5`.
+See the PR checks on `ef53691d518b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
