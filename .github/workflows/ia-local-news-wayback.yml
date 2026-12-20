@@ -20,6 +20,9 @@ on:
       limit:
         description: Read at most N sites per shard (0 = all)
         default: '0'
+      sites:
+        description: Comma-separated site keys to read only these (empty = all 16 shards)
+        default: ''
   pull_request:
     paths:
       - packages/ingestion/src/ingestion/internet_archive/local_news.py
@@ -42,7 +45,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
+        shard: ${{ (github.event_name == 'pull_request' || inputs.sites != '') && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,11 +58,14 @@ jobs:
           PYTHONPATH: packages/ingestion/src
           SINCE_DAYS: ${{ inputs.since_days || '28' }}
           LIMIT: ${{ inputs.limit || '0' }}
+          SITES: ${{ inputs.sites || '' }}
           # A pull request reads only these sites, to check the Wayback Machine answers and how fast.
           PR_SITES: patch.com/alabama/tuscaloosa,tuscaloosanews.com,ajc.com,roughdraftatlanta.com,seattletimes.com,patch.com/georgia/atlanta
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$PR_SITES"
+          elif [ -n "$SITES" ]; then
+            python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$SITES"
           else
             python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" \
               --limit "$LIMIT" --shard "${{ matrix.shard }}/16"
