@@ -48,6 +48,7 @@ outlet_stories as (
         regexp_replace(s.title, '^\W*Patch (AM|PM):\s*', '')  as title,
         s.url,
         s.archive_url,
+        s.author,
         s.published_at,
         s.story_at,
         coalesce(outlet.outlet_name, site.home_site_name, sp.site_key)  as publisher
@@ -101,6 +102,7 @@ candidates as (
         m.match_text,
         m.url,
         m.archive_url,
+        m.author,
         m.publisher,
         m.story_at,
         (case when m.published_at is not null then 'exact' else 'about' end)    as story_at_precision,
@@ -126,6 +128,7 @@ select
     c.match_text::text              as match_text,
     c.url::text                     as url,
     c.archive_url::text             as archive_url,
+    c.author::text                  as author,
     c.publisher::text               as publisher,
     c.story_at::timestamptz         as story_at,
     c.story_at_precision::text      as story_at_precision,

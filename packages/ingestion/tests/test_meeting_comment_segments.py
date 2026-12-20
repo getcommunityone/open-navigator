@@ -7,6 +7,7 @@ from ingestion.meetings.comment_segments import (
     clean_name,
     cues_from_segments,
     cues_from_timed_text,
+    reuse_comment_segment_ids,
     segment_comments,
 )
 
@@ -222,3 +223,40 @@ def test_later_self_introduction_splits_and_names_the_second_speaker() -> None:
     assert len(split) == 2
     assert split[1].boundary_basis.startswith("self_intro>")
     assert split[1].intro_name == "Michael Plappa"
+
+
+def _two_speaker_cues(shift: float = 0.0) -> list[Cue]:
+    lines = [(0.0, "Okay we'll now open the public comment period. Each speaker gets three minutes.")]
+    lines += [(10.0, "Good evening, Mayor and council."), (12.0, "My name is Bonnie Larson, and I live")]
+    lines += _speech(14.0, "on Ridge Road. " + FILLER + " thank you")
+    lines += [(70.0, "Thank you for your comments."), (75.0, ">> Next speaker please.")]
+    lines += [(80.0, ">> Hi, my name is Michael Plappa. I've lived in Joliet since I was nine.")]
+    lines += _speech(82.0, FILLER + " and I am asking you to vote no")
+    return [Cue(start + shift, 2.0, text) for start, text in lines]
+
+
+def test_unchanged_resplit_keeps_comment_segment_ids() -> None:
+    first = segment_comments("vid-stable", _two_speaker_cues())
+    second = segment_comments("vid-stable", _two_speaker_cues())
+    assert [c.comment_segment_id for c in first] == [c.comment_segment_id for c in second]
+    assert len(first) == 2
+
+
+def test_slight_caption_shift_reuses_prior_comment_segment_ids() -> None:
+    original = segment_comments("vid-stable", _two_speaker_cues())
+    shifted = segment_comments("vid-stable", _two_speaker_cues(0.05))
+    assert [c.comment_segment_id for c in original] != [c.comment_segment_id for c in shifted]
+    existing = [(c.comment_segment_id, c.start_seconds, c.end_seconds) for c in original]
+    reused = reuse_comment_segment_ids([c.row() for c in shifted], existing)
+    assert [row[0] for row in reused] == [c.comment_segment_id for c in original]
+
+
+def test_reuse_does_not_give_two_new_comments_the_same_old_id() -> None:
+    original = segment_comments("vid-stable", _two_speaker_cues())
+    shifted = segment_comments("vid-stable", _two_speaker_cues(0.05))
+    existing = [(original[0].comment_segment_id, original[0].start_seconds, original[0].end_seconds)]
+    reused = reuse_comment_segment_ids([c.row() for c in shifted], existing)
+    ids = [row[0] for row in reused]
+    assert ids[0] == original[0].comment_segment_id
+    assert ids[1] != original[0].comment_segment_id
+    assert len(set(ids)) == 2

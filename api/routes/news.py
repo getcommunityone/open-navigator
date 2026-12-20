@@ -44,6 +44,7 @@ class NewsItem(BaseModel):
     url_kind: str = Field("article", description="'article' (the publisher's page) or 'search' (a search for the headline; not the article).")
     source: str | None = Field(None, description="Where the story came from: 'paste' (a person pasted it) or the feed's name.")
     publisher: str | None = None
+    author: str | None = Field(None, description="Journalist byline when available (#4991).")
     story_at: datetime | None = None
     story_at_precision: str | None = Field(None, description="'exact', 'day' or 'about' (counted back from a relative age).")
     state_code: str | None = None
@@ -199,7 +200,7 @@ def build_local_news_query(
         exact = "      AND l.jurisdiction_id = $5::text\n"
     sql = """
     SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug, l.title, l.match_text,
-           l.url, 'article' AS url_kind, 'ia_local_news' AS source, l.publisher, l.story_at, l.story_at_precision,
+           l.url, 'article' AS url_kind, 'ia_local_news' AS source, l.publisher, l.author, l.story_at, l.story_at_precision,
            l.state_code, j.name AS jurisdiction_name, l.archive_url
     FROM place_local_news l
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
@@ -279,6 +280,7 @@ async def news(
                 url_kind=r.get("url_kind") or "article",
                 source=r.get("source"),
                 publisher=r["publisher"],
+                author=r.get("author"),
                 story_at=r["story_at"],
                 story_at_precision=r.get("story_at_precision"),
                 state_code=r["state_code"],
