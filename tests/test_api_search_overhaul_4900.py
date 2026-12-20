@@ -109,3 +109,39 @@ def test_search_officials_pg_uses_whole_word_pattern(monkeypatch):
     sql, params = captured[0]
     assert "~*" in sql
     assert any(r"\moral\s+health\M" in str(p) for p in params)
+
+
+def test_newsletter_count_skips_jurisdictions_join_without_place_scope():
+    sql_nat, _ = search_postgres.newsletter_matches_sql("budget", count_only=True)
+    assert "JOIN jurisdictions" not in sql_nat
+    sql_browse, _ = search_postgres.newsletter_matches_sql(None, count_only=True)
+    assert "JOIN jurisdictions" not in sql_browse
+    sql_state, _ = search_postgres.newsletter_matches_sql("budget", state="GA", count_only=True)
+    assert "JOIN jurisdictions" in sql_state
+
+
+def test_fetch_datamuse_sync_runs_both_endpoints(monkeypatch):
+    calls = []
+
+    class _Resp:
+        def __init__(self, data):
+            self._data = data
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._data
+
+    def _fake_get(url, params=None, headers=None, timeout=None):
+        calls.append(url)
+        if url.endswith("/sug"):
+            return _Resp([{"word": "oral health"}, {"word": "rural health"}])
+        return _Resp([{"word": "dental care"}, {"word": "dentistry"}])
+
+    monkeypatch.setattr(search.requests, "get", _fake_get)
+    out = search._fetch_datamuse_sync("oral health", 5)
+    assert out["source"] == "datamuse"
+    assert out["suggestions"] == ["rural health"]
+    assert out["related"] == ["dental care", "dentistry"]
+    assert len(calls) == 2
