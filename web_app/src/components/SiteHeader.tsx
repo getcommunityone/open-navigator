@@ -456,12 +456,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
-          </div>
+          </div>{' '}
           <div className="sh-brand-text">
             {/* Owner, #4244: one name on two lines, "CommunityOne Navigator". Never "Open Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
               CommunityOne
-            </div>
+            </div>{' '}
             <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
               Navigator
             </div>

@@ -89,7 +89,7 @@ describe('SiteHeader brand logo (#3287)', () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toMatch(/>CommunityOne<\/div><div class="sh-brand-sub"[^>]*>Navigator</)
+    expect(html).toMatch(/>CommunityOne<\/div>\s*<div class="sh-brand-sub"[^>]*>Navigator</)
     expect(html).not.toContain('Open Navigator')
     expect(html).not.toContain('by CommunityOne')
   })
