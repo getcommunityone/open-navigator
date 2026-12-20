@@ -59,11 +59,41 @@ class UpcomingMeeting(BaseModel):
     )
 
 
+class MeetingParticipation(BaseModel):
+    meetings_page_url: str | None = None
+    meeting_notice_url: str | None = None
+    in_person_instructions: str | None = None
+    venue_address: str | None = None
+    parking_instructions: str | None = None
+    written_comment_accepted: bool | None = None
+    written_comment_email: str | None = None
+    written_comment_url: str | None = None
+    written_comment_instructions: str | None = None
+    supplemental_info_instructions: str | None = None
+    public_comment_rules: str | None = None
+    broadcast_info: str | None = None
+    facebook_url: str | None = None
+    youtube_url: str | None = None
+    source_url: str
+    checked_date: str
+
+
+class MeetingParticipationResponse(BaseModel):
+    available: bool = False
+    jurisdiction_id: str
+    participation: MeetingParticipation | None = None
+    note: str | None = None
+
+
 class UpcomingMeetings(BaseModel):
     jurisdiction_id: str
     items: list[UpcomingMeeting] = []
     total: int = Field(
         0, description="Upcoming meetings on record for the place, before the limit."
+    )
+    participation: MeetingParticipation | None = Field(
+        None,
+        description="Official instructions for attending in person or submitting written comments, when on record.",
     )
 
 
@@ -139,6 +169,50 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
     return out
 
 
+PARTICIPATION_SQL = """
+    SELECT meetings_page_url, meeting_notice_url, in_person_instructions, venue_address,
+           parking_instructions, written_comment_accepted, written_comment_email,
+           written_comment_url, written_comment_instructions, supplemental_info_instructions,
+           public_comment_rules, broadcast_info, facebook_url, youtube_url, source_url, checked_date
+    FROM meeting_participation
+    WHERE jurisdiction_id = $1::text
+    LIMIT 1
+"""
+
+
+def shape_participation(row: Any) -> MeetingParticipation | None:
+    if row is None:
+        return None
+    checked = row["checked_date"]
+    return MeetingParticipation(
+        meetings_page_url=row["meetings_page_url"] or None,
+        meeting_notice_url=row["meeting_notice_url"] or None,
+        in_person_instructions=row["in_person_instructions"] or None,
+        venue_address=row["venue_address"] or None,
+        parking_instructions=row["parking_instructions"] or None,
+        written_comment_accepted=row["written_comment_accepted"],
+        written_comment_email=row["written_comment_email"] or None,
+        written_comment_url=row["written_comment_url"] or None,
+        written_comment_instructions=row["written_comment_instructions"] or None,
+        supplemental_info_instructions=row["supplemental_info_instructions"] or None,
+        public_comment_rules=row["public_comment_rules"] or None,
+        broadcast_info=row["broadcast_info"] or None,
+        facebook_url=row["facebook_url"] or None,
+        youtube_url=row["youtube_url"] or None,
+        source_url=row["source_url"],
+        checked_date=checked.isoformat() if isinstance(checked, date) else str(checked),
+    )
+
+
+async def fetch_participation(conn: Any, jurisdiction_id: str) -> tuple[bool, MeetingParticipation | None]:
+    """Return (available, participation). available is False when meeting_participation isn't published yet."""
+    try:
+        row = await conn.fetchrow(PARTICIPATION_SQL, jurisdiction_id)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+        return False, None
+    return True, shape_participation(row)
+
+
 async def fetch_upcoming(conn: Any, jurisdiction_id: str, limit: int) -> list[Any]:
     """The place's posted meetings, or its topic-tied ones where ``upcoming_meeting`` isn't published yet."""
     try:
@@ -146,6 +220,54 @@ async def fetch_upcoming(conn: Any, jurisdiction_id: str, limit: int) -> list[An
     except asyncpg.exceptions.UndefinedTableError:
         logger.warning("upcoming_meeting not published; using topic_upcoming")
         return await conn.fetch(TOPIC_UPCOMING_SQL, jurisdiction_id, limit)
+
+
+@router.get(
+    "/places/{jurisdiction_id}/meeting-participation",
+    response_model=MeetingParticipationResponse,
+)
+async def place_meeting_participation(
+    jurisdiction_id: str = Path(
+        ..., description="A jurisdiction_id, or a census geoid."
+    ),
+) -> MeetingParticipationResponse:
+    """
+    Official in-person attendance, parking, and advance written-comment instructions for a place's public meetings.
+    """
+    try:
+        jid = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    with tracer.start_as_current_span("meeting_participation") as span:
+        span.set_attribute("meeting_participation.jurisdiction_id", jid or "")
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                place = await place_by_id(conn, jid)
+                if place is None:
+                    raise HTTPException(status_code=404, detail="No place matches")
+                available, participation = await fetch_participation(
+                    conn, place["jurisdiction_id"]
+                )
+        except HTTPException:
+            raise
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("meeting_participation failed: {}", type(e).__name__)
+            raise HTTPException(
+                status_code=500, detail="Failed to load meeting participation instructions"
+            ) from None
+        note = None
+        if not available:
+            note = "Meeting participation instructions are not published yet."
+        elif participation is None:
+            note = "No checked meeting participation instructions are on record for this place yet."
+        return MeetingParticipationResponse(
+            available=available,
+            jurisdiction_id=place["jurisdiction_id"],
+            participation=participation,
+            note=note,
+        )
 
 
 @router.get(
@@ -176,6 +298,7 @@ async def place_upcoming_meetings(
                 if place is None:
                     raise HTTPException(status_code=404, detail="No place matches")
                 rows = await fetch_upcoming(conn, place["jurisdiction_id"], limit)
+                _, participation = await fetch_participation(conn, place["jurisdiction_id"])
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001
@@ -189,4 +312,5 @@ async def place_upcoming_meetings(
             jurisdiction_id=place["jurisdiction_id"],
             items=shape(rows),
             total=rows[0]["total"] if rows else 0,
+            participation=participation,
         )

@@ -664,6 +664,36 @@ def search_documents(
     )
 
 
+def get_meeting_participation(ctx: Ctx, government_id: str) -> dict[str, Any]:
+    """Official in-person attendance, parking, and advance written-comment instructions for a place's meetings (#4934)."""
+    place = _place(ctx, government_id)
+    try:
+        data = ctx.api.get(f"/api/places/{place.jurisdiction_id}/meeting-participation")
+    except APIError as err:
+        raise ToolError(str(err)) from err
+    notes: list[str] = []
+    if not data.get("available"):
+        notes.append(data.get("note") or "Meeting participation instructions are not published yet.")
+    elif not data.get("participation"):
+        notes.append(
+            data.get("note")
+            or f"No checked meeting participation instructions are on record for {place.name} yet. Never guess an email or instruction."
+        )
+    else:
+        notes.append("Quote the official source_url and checked_date. Never invent a comment email or deadline.")
+    return _with_attribution(
+        {
+            "government_id": place.jurisdiction_id,
+            "openpublica_government_id": openpublica_id(place.name, place.state or place.state_code),
+            "name": place.name,
+            "state_code": place.state_code,
+            "available": bool(data.get("available")),
+            "participation": data.get("participation"),
+        },
+        notes,
+    )
+
+
 def read_document_pages(ctx: Ctx, document_url: str, start_page: int = 1, end_page: int | None = None) -> dict[str, Any]:
     if start_page < 1 or (end_page is not None and end_page < start_page):
         raise ToolError("start_page is 1 or more and end_page is at least start_page")
@@ -685,6 +715,7 @@ __all__ = [
     "get_government_info",
     "get_government_stats",
     "get_meeting",
+    "get_meeting_participation",
     "list_recent_meetings",
     "openpublica_id",
     "read_document_pages",

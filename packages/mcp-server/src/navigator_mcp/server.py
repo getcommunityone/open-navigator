@@ -49,6 +49,11 @@ When a person asks how long an emergency room or urgent care wait is, or where t
 get_service with emergency_room, urgent_care or doctor. Always give its emergency_notice first (call 911; don't wait on
 a website), then the facilities' own links with the date each was checked. Never guess a wait time.
 
+When a person asks how to attend a city's public meetings in person, where to park, or how to submit a written comment
+in advance, call get_meeting_participation with their government_id. It returns the official instructions, written
+comment email or portal URL, weekly meeting notice PDF link, source URL, and checked date, or says plainly that we have
+no checked record yet. Never guess an email address or rule.
+
 AI summaries and transcripts can contain errors: the government's official record is authoritative. Cite meetings by
 title and date with their page_url, and documents by URL and page."""
 
@@ -167,6 +172,13 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     ) -> dict[str, Any]:
         """The city and county governments for a US ZIP code."""
         return tools.find_governments_by_zip(ctx, postal_code, limit)
+
+    @tool
+    def get_meeting_participation(
+        government_id: Annotated[str, Field(description="jurisdiction_id (tuscaloosa_0177256), Census GEOID (0177256), or Open Publica id (tuscaloosa-alabama)")],
+    ) -> dict[str, Any]:
+        """Official in-person attendance, parking, and advance written-comment instructions for a place's public meetings."""
+        return tools.get_meeting_participation(ctx, government_id)
 
     @tool
     def get_government_info(government_id: Annotated[str, Field(description="Any accepted government id")]) -> dict[str, Any]:
