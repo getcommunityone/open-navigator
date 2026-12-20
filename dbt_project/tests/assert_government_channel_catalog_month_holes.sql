@@ -19,11 +19,22 @@ monthly as (
     select
         y.channel_id,
         date_trunc('month', coalesce(y.event_date, y.published_at)::timestamp)::date as month_start,
-        count(*)::integer as video_count
+        count(*)::integer as video_count,
+        -- gold.events_channels_search has no state_code (#4858); take it from bronze, as #4855 does.
+        max(y.state_code) as state_code
     from {{ source('bronze', 'bronze_event_youtube') }} as y
     inner join government_channels as g on g.channel_id = y.channel_id
     where coalesce(y.event_date, y.published_at) is not null
     group by 1, 2
+),
+
+-- A hole month has zero catalog rows, so roll state_code up to the channel.
+channel_state as (
+    select
+        channel_id,
+        max(state_code) as state_code
+    from monthly
+    group by 1
 ),
 
 bounds as (
@@ -77,10 +88,12 @@ holes as (
 select
     h.channel_id,
     ecs.channel_title,
-    ecs.state_code,
+    cs.state_code,
     to_char(h.month_start, 'YYYY-MM') as calendar_month,
     h.video_count
 from holes as h
 left join {{ ref('events_channels_search') }} as ecs
     on ecs.channel_id = h.channel_id
+left join channel_state as cs
+    on cs.channel_id = h.channel_id
 order by h.channel_id, h.month_start

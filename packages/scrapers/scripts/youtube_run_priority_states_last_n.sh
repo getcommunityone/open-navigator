@@ -7,6 +7,9 @@
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh catalog
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh captions
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh analyze
+#   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh speaker-names
+#     — free, rules only: names Open Publica speaker numbers from introductions, chair calls and roll call (#4892);
+#       analyze-full runs it first, so names are in place before the full read
 #   DAYS=7 ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh all
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh each
 #     — round-robin jurisdictions: captions then analyze per place, then next
@@ -54,9 +57,9 @@ export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 STEP="${1:-all}"
 
 usage() {
-  echo "Usage: $0 [catalog|captions|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list]" >&2
+  echo "Usage: $0 [catalog|captions|speaker-names|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list]" >&2
   echo "  each — round-robin: per jurisdiction, captions then light analyze/report" >&2
-  echo "  all  — catalog → captions → analyze-light → reports-light (#755)" >&2
+  echo "  all  — catalog → captions → speaker-names → analyze-light → reports-light (#755, #4892)" >&2
 }
 
 case "$STEP" in
@@ -64,7 +67,7 @@ case "$STEP" in
     usage
     exit 0
     ;;
-  catalog|captions|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list)
+  catalog|captions|speaker-names|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list)
     ;;
   *)
     usage
@@ -647,7 +650,18 @@ run_reports_light() {
   ANALYZE_TIER=light PART2_ONLY=1 run_analyze
 }
 
+# #4892: names for Open Publica speaker numbers, from what was said (rules only, no model, local warehouse only).
+# Only meetings not yet done at the current extractor version. A failure never stops the analysis that follows.
+run_speaker_names() {
+  echo "=== Speaker names (Open Publica, rules only) ==="
+  local -a sn_args=()
+  [[ -n "${DRY_RUN:-}" ]] && sn_args+=(--dry-run)
+  "$PYTHON" -m ingestion.openpublica.speaker_names "${sn_args[@]}" || echo "WARNING: speaker-names step failed; continuing" >&2
+}
+
 run_analyze_full() {
+  # Names first, so the full read has them (#4892).
+  run_speaker_names
   ANALYZE_TIER=full PART2_ONLY= run_analyze
 }
 
@@ -754,16 +768,18 @@ run_each_jurisdiction() {
 case "$STEP" in
   catalog) run_catalog ;;
   captions) run_captions ;;
+  speaker-names) run_speaker_names ;;
   analyze|analyze-light) run_analyze_light ;;
   reports-light) run_reports_light ;;
   analyze-full) run_analyze_full ;;
   reports-full) run_reports_full ;;
   each) run_each_jurisdiction ;;
   all)
-    # Stages 2–5 of Run all (#755): catalog → captions → analyze-light → reports-light.
+    # Stages 2–5 of Run all (#755): catalog → captions → speaker-names (#4892) → analyze-light → reports-light.
     # Discover is chained by the API before this shell step.
     [[ -z "${SKIP_CATALOG:-}" ]] && run_catalog
     run_captions
+    run_speaker_names
     run_analyze_light
     run_reports_light
     ;;

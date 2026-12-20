@@ -133,6 +133,13 @@ since" filter and posts a meeting days after it happened, so each night looks ba
 
 The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back.
 
+### Naming the night's speakers (#4892)
+
+After the pull, the same unit runs `python -m ingestion.openpublica.speaker_names` (`ExecStartPost=-`, so a failure
+never fails the pull). It names the speaker numbers in the new transcripts from what was said: self-introductions,
+the chair calling the next speaker, and roll call. Rules only, no model. How it decides, and where the names are used:
+[Speaker names from self-introductions](../development/speaker-names-from-self-introductions.md#open-publica-speaker-numbers-4892).
+
 ### Serving the night's meetings (#4231)
 
 When the pull unit succeeds, systemd starts `openpublica-nightly-dbt.service` (`OnSuccess=`). That runs
