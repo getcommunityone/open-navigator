@@ -28,6 +28,12 @@ matches the place: city, then county, then state.
 - **Missing values:** a missing figure is JSON `null`, never 0. A place with no figures of its own falls back to the
   state with `matched: false`.
 
+**Levels a page can ask for (#4877).** `level=city` needs a `city`, `level=county` a `county`, and
+`level=school_district` one of the two; without them the API answers 400. The money modal asks only for the levels its
+place can name (`canFetchFinanceLevel` in `web_app/src/utils/localFinanceLevel.ts`). A county page, which has no city,
+never asks for the city level and shows that level as having no data, so `/jurisdiction/01125/money` makes no failed
+request.
+
 ## Where the money goes (the table)
 
 On the home page, once a place is set, a plain table sits under the Money game card
