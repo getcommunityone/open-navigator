@@ -101,7 +101,7 @@ def ensure_analysis_id_sequence_above_event_marts(conn) -> Optional[int]:
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (_LOCK_KEY,))
         cur.execute(
             """
-            SELECT n.nspname, c.relname, format('%I.%I', n.nspname, c.relname)
+            SELECT n.nspname, c.relname, format('%%I.%%I', n.nspname, c.relname)
             FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE c.oid = pg_get_serial_sequence(%s, %s)::regclass

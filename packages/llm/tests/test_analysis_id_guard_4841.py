@@ -25,6 +25,9 @@ class _FakeCursor:
 
     def execute(self, query: Any, params: Any = None) -> None:
         text = query.as_string(self._conn) if hasattr(query, "as_string") else str(query)
+        if params is not None and not hasattr(query, "as_string"):
+            # psycopg2 fills placeholders with Python %-formatting, so a literal % must be written %% (#4938).
+            text % (params if isinstance(params, dict) else tuple(params))
         self._conn.executed.append((text, params))
 
         if "pg_advisory_xact_lock" in text:
