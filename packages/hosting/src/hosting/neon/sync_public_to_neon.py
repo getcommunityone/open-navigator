@@ -190,6 +190,8 @@ DEDICATED_LOADER = frozenset(
 # reason a heavy object is dropped is explicit at the skip site.
 NON_SERVING = frozenset(
     {
+        # Library of Congress place headings (#4756): local only until the owner chooses to publish them
+        "place_loc_name",
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
         "meeting_reading",
         "meeting_reading_side",
