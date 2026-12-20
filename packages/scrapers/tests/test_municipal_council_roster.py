@@ -202,6 +202,21 @@ def test_curated_rosters_are_council_members():
             assert all("mayor" not in m.title.lower() for m in roster)
 
 
+def test_curated_atlanta_has_president_districts_and_posts():
+    members = get_council("atlanta")
+    assert len(members) == 16
+    assert CONFIGS["atlanta"].url == "https://citycouncil.atlantaga.gov/home"
+    president = next(m for m in members if m.title == "City Council President")
+    assert president.full_name == "Marci Collier Overstreet"
+    districts = {m.district for m in members if m.district and m.district.startswith("District ")}
+    assert districts == {f"District {i}" for i in range(1, 13)}
+    posts = {m.district for m in members if m.district and m.district.startswith("Post ")}
+    assert posts == {"Post 1 At-Large", "Post 2 At-Large", "Post 3 At-Large"}
+    assert all(m.jurisdiction == "Atlanta Government" for m in members)
+    assert all(m.state_code == "GA" for m in members)
+    assert all(m.email and m.phone for m in members)
+
+
 def test_curated_northport_includes_mayor_and_five_districts():
     members = get_council("northport")
     assert len(members) == 6
