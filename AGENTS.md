@@ -52,6 +52,21 @@ conflict, the rule wins: stop and ask the owner.
   are listed on the linked page.
 - **Blocking in review.** A PR that breaks one of these rules is 🔴 Blocking (`.claude/review-rubric.md`).
 
+## Content safety: test and exclude unsafe material
+
+**Everything we show must be safe for a general civic audience (owner, 2026-12-20, #4997).** This covers scraped meetings,
+events, news, organizations, images/thumbnails, search results, API responses, chat and MCP answers, alerts, newsletters,
+and AI outputs.
+
+- **Exclude unsafe content.** Filter out pornographic or sexually explicit material, nudity, graphic violence or gore,
+  self-harm promotion, hate speech, spam/scams, and illegal or harmful links. If a source item or image looks unsafe or
+  we can't tell whether it is safe, leave it out.
+- **Test the filter.** Any new or changed ingestion pipeline, event/news feed, search ranking, image selector, or AI
+  prompt that surfaces third-party text or media must include automated tests confirming unsafe/explicit items are
+  excluded before they reach a served table or UI.
+- **Blocking in review.** A PR that surfaces unfiltered unsafe or explicit content (or removes an existing safety
+  filter) is 🔴 Blocking (`.claude/review-rubric.md`).
+
 ## Issues first: log the work before you start
 
 Every change starts from a GitHub issue, and agents open it themselves. Don't wait to be asked.
