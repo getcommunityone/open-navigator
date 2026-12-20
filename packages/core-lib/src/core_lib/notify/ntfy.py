@@ -150,14 +150,19 @@ def _post(
 
     image_path: Path | None = None
     if screenshot is not None:
-        candidate = Path(screenshot)
-        try:
-            if candidate.is_file() and candidate.stat().st_size > 0:
-                image_path = candidate
-            else:
-                logger.warning("ntfy screenshot missing or empty: {}", candidate.name)
-        except OSError:
-            logger.warning("ntfy screenshot unreadable: {}", candidate.name)
+        if not ntfy_token(env):
+            logger.warning(
+                "Refusing to attach screenshot to public ntfy topic (NTFY_TOKEN not set); sending text only"
+            )
+        else:
+            candidate = Path(screenshot)
+            try:
+                if candidate.is_file() and candidate.stat().st_size > 0:
+                    image_path = candidate
+                else:
+                    logger.warning("ntfy screenshot missing or empty: {}", candidate.name)
+            except OSError:
+                logger.warning("ntfy screenshot unreadable: {}", candidate.name)
 
     if image_path is not None:
         put_headers = {
