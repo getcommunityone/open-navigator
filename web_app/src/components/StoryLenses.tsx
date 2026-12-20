@@ -34,7 +34,7 @@ export interface Lens {
 }
 
 export const LENSES: Lens[] = [
-  { id: 'contested', em: '\u{1F525}', label: PLAIN_NAMES.disputed, desc: 'Split votes and differing views raised', clr: '#e0603a' },
+  { id: 'contested', em: '\u{2696}\u{FE0F}', label: PLAIN_NAMES.disputed, desc: 'Split votes and differing views raised', clr: '#475569' },
   { id: 'money', em: '\u{1F4B2}', label: PLAIN_NAMES.spending, desc: 'Contracts, spending, and big budgets', clr: '#2a8576' },
   {
     id: 'flags',
