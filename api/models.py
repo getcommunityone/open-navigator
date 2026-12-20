@@ -1032,3 +1032,42 @@ class PartnerApiKey(Base):
 
     def __repr__(self):
         return f"<PartnerApiKey {self.partner_api_key_id} {self.partner_kind}>"
+
+
+class PartnerFeedback(Base):
+    """Partner feedback stored privately for moderator triage before any public GitHub issue (#4770).
+
+    Grain: one row per submission. Created by ``Base.metadata.create_all``, never copied by the serving sync.
+    Nothing is published automatically: a moderator accepts (opening a GitHub issue with no partner email or name),
+    rejects, or marks fixed via ``/api/admin/partner-feedback``.
+    """
+
+    __tablename__ = "partner_feedback"
+    __table_args__ = (
+        CheckConstraint(
+            "partner_kind IN ('researcher', 'official', 'legislature')",
+            name="ck_partner_feedback_kind",
+        ),
+        CheckConstraint(
+            "status IN ('received', 'logged', 'fixed', 'rejected')",
+            name="ck_partner_feedback_status",
+        ),
+        Index("ix_partner_feedback_status_created", "status", "created_at"),
+    )
+
+    partner_feedback_id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_partner_feedback_user"),
+        nullable=False,
+        index=True,
+    )
+    partner_kind = Column(Text, nullable=False)
+    about_path = Column(Text, nullable=False)
+    body = Column(Text, nullable=False)
+    status = Column(Text, nullable=False, default="received", server_default=text("'received'"))
+    github_issue_number = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<PartnerFeedback {self.partner_feedback_id} {self.partner_kind} {self.status}>"

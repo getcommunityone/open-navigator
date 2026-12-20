@@ -533,7 +533,7 @@ Explain, earn trust and invite people in.
 - ✅ **Editorial standards** `/how-it-works/editorial-standards`
 - ✅ **Data coverage and limitations** `/how-it-works/coverage`
 - ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
-- ✅ **Partners** `/partners`: footer only, sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768)
+- ✅ **Partners** `/partners`: footer only, sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768); signed-in partners send feedback for moderator triage and see its status on `/profile` (#4770)
 - ✅ **Frequently asked questions** `/how-it-works/questions`
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*

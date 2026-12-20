@@ -449,6 +449,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/partner-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Partner Feedback Queue
+         * @description List partner feedback awaiting triage (or in another status), oldest first; no email, name or user_id.
+         */
+        get: operations["list_partner_feedback_queue_api_admin_partner_feedback_get"];
+        put?: never;
+        /**
+         * Triage Partner Feedback
+         * @description Triage one feedback item: accept (opens GitHub issue with no PII), reject, or mark fixed.
+         */
+        post: operations["triage_partner_feedback_api_admin_partner_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/read-review/next": {
         parameters: {
             query?: never;
@@ -5081,6 +5105,30 @@ export interface paths {
         put?: never;
         /** Create Partner Api Key */
         post: operations["create_partner_api_key_api_partners_api_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/partners/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Partner Feedback
+         * @description The signed-in partner's own feedback and status, newest first (never anyone else's).
+         */
+        get: operations["list_my_partner_feedback_api_partners_feedback_get"];
+        put?: never;
+        /**
+         * Submit Partner Feedback
+         * @description Store partner feedback privately with status ``received`` (never published directly).
+         */
+        post: operations["submit_partner_feedback_api_partners_feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16406,6 +16454,64 @@ export interface components {
             /** Partner Api Key Id */
             partner_api_key_id: number;
         };
+        /** PartnerFeedbackCreate */
+        PartnerFeedbackCreate: {
+            /** About Path */
+            about_path: string;
+            /** Body */
+            body: string;
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+        };
+        /**
+         * PartnerFeedbackOut
+         * @description Public-safe feedback view (no user_id, email or name).
+         */
+        PartnerFeedbackOut: {
+            /** About Path */
+            about_path: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Github Issue Number */
+            github_issue_number: number | null;
+            /** Partner Feedback Id */
+            partner_feedback_id: number;
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "logged" | "fixed" | "rejected";
+        };
+        /** PartnerFeedbackTriageIn */
+        PartnerFeedbackTriageIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "reject" | "fix";
+            /** Partner Feedback Id */
+            partner_feedback_id: number;
+            /**
+             * Story
+             * @default CIV-3.2
+             */
+            story: string;
+            /** Title */
+            title?: string | null;
+        };
         /**
          * PartnerObituaryIn
          * @description A notice as a partner sends it. Unknown fields are refused so a typo never drops data silently.
@@ -25239,6 +25345,72 @@ export interface operations {
             };
         };
     };
+    list_partner_feedback_queue_api_admin_partner_feedback_get: {
+        parameters: {
+            query?: {
+                /** @description Which feedback status to list */
+                status?: "received" | "logged" | "fixed" | "rejected";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    triage_partner_feedback_api_admin_partner_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerFeedbackTriageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     next_item_api_admin_read_review_next_get: {
         parameters: {
             query: {
@@ -32651,6 +32823,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartnerApiKeyCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_partner_feedback_api_partners_feedback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"][];
+                };
+            };
+        };
+    };
+    submit_partner_feedback_api_partners_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerFeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"];
                 };
             };
             /** @description Validation Error */
