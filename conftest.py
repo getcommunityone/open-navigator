@@ -63,6 +63,13 @@ def _fresh_search_cache():
         mod.clear_search_cache()
 
 
+@_pytest.fixture(autouse=True)
+def _no_live_vidnavigator_search(monkeypatch):
+    """No test spends VidNavigator credits (#4887): a loader's ``load_dotenv`` can put the real key in the environment,
+    and channel discovery would then search for real. A test that wants the client passes its own."""
+    monkeypatch.setenv("VIDNAVIGATOR_SEARCH", "0")
+
+
 _DB_TRACERS = (
     ("opentelemetry.instrumentation.asyncpg", "AsyncPGInstrumentor"),
     ("opentelemetry.instrumentation.psycopg2", "Psycopg2Instrumentor"),

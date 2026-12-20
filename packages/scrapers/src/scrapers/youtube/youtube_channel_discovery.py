@@ -46,6 +46,7 @@ from scrapers.youtube.youtube_api_keys import (
     api_error_summary,
     is_quota_error,
 )
+from scrapers.youtube.vidnavigator_search import VidNavigatorSearch, channels_from_videos, meeting_query
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 YOUTUBE_OEMBED_URL = "https://www.youtube.com/oembed"
@@ -147,7 +148,7 @@ class YouTubeChannelDiscovery:
         "{county}County{state}",    # TuscaloosaCountyAL
     ]
     
-    def __init__(self, youtube_api_key: Optional[str] = None):
+    def __init__(self, youtube_api_key: str | None = None, vidnavigator: VidNavigatorSearch | None = None):
         """
         Initialize YouTube discovery.
         
@@ -162,6 +163,8 @@ class YouTubeChannelDiscovery:
         self.api_calls_skipped = 0
         # Set once the API answers 429 or every key is out of quota: later searches are skipped for the run (#3689).
         self.api_search_stopped = False
+        # VidNavigator's YouTube search, run alongside the API search (#4887); no key leaves it off.
+        self.vidnav = vidnavigator if vidnavigator is not None else VidNavigatorSearch.from_env()
         # #772: video ids embedded on the pages the last website scrape read (page order, no repeats)
         self.last_embedded_video_ids: list[str] = []
         # Each dict: channel_url, checked_at (UTC ISO), discovery_method,
@@ -487,10 +490,30 @@ class YouTubeChannelDiscovery:
         run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own
         domain_host = re.sub(r"^www\.", "", (urlparse(homepage_url).netloc or "").lower()) if homepage_url else ""
         use_domain_search = run_api and bool(domain_host and "." in domain_host)
-        # #4686: spend at most one YouTube search per place. A place with a usable website host gets the higher-precision
-        # domain search only; the name search runs only when there is no usable website.
+        run_vidnav = not found_own and self.vidnav.can_search()
+
+        async def google_search() -> list[dict]:
+            # #4686: spend at most one YouTube search per place. A place with a usable website host gets the
+            # higher-precision domain search only; the name search runs only when there is no usable website.
+            if use_domain_search:
+                return await self._search_youtube_by_domain(homepage_url)  # type: ignore[arg-type]
+            if run_api:
+                logger.info(f"Searching YouTube API for '{resolved_city_name}'...")
+                return await self._search_youtube_api(resolved_city_name, state_code)
+            return []
+
+        async def vidnav_search() -> list[dict]:
+            if not run_vidnav:
+                return []
+            return await self._search_vidnavigator(
+                j_display_name, state_code, is_county=bool(county_name and not city_name)
+            )
+
+        # Both searches at once (#4887); each logs its own failures and returns [] for them.
+        google_channels, vidnav_channels = await asyncio.gather(google_search(), vidnav_search())
+
         if use_domain_search:
-            domain_channels = await self._search_youtube_by_domain(homepage_url)  # type: ignore[arg-type]
+            domain_channels = google_channels
             if domain_channels:
                 logger.info(f"Domain search returned {len(domain_channels)} channel(s) for {homepage_url}")
             for channel in domain_channels:
@@ -507,29 +530,41 @@ class YouTubeChannelDiscovery:
                             existing['discovery_method'] = 'domain_search+' + existing.get('discovery_method', '')
                             existing['confidence'] = max(existing.get('confidence', 0.0), 0.98)
                             break
-        elif run_api:
-            logger.info(f"Searching YouTube API for '{resolved_city_name}'...")
-            api_channels = await self._search_youtube_api(resolved_city_name, state_code)
-
-            for channel in api_channels:
-                url = channel['channel_url']
-                other_gov = title_names_other_government(
-                    str(channel.get('channel_title') or ''),
-                    jurisdiction_name=j_display_name,
-                    jurisdiction_type=j_type_for_guard,
-                    state_code=state_code,
-                    channel_url=url,
+        name_hits = [] if use_domain_search else [(c, "API") for c in google_channels]
+        name_hits += [(c, "VidNavigator") for c in vidnav_channels]
+        seen_ids = {str(c.get('channel_id') or '') for c in discovered if c.get('channel_id')}
+        for channel, source in name_hits:
+            url = channel['channel_url']
+            other_gov = title_names_other_government(
+                str(channel.get('channel_title') or ''),
+                jurisdiction_name=j_display_name,
+                jurisdiction_type=j_type_for_guard,
+                state_code=state_code,
+                channel_url=url,
+            )
+            if other_gov:
+                logger.info(
+                    "✗ {} name-search hit names another government ({}): {} {}",
+                    source, other_gov, channel.get('channel_title'), url,
                 )
-                if other_gov:
-                    logger.info(
-                        "✗ API name-search hit names another government ({}): {} {}",
-                        other_gov, channel.get('channel_title'), url,
-                    )
-                    continue
-                if url not in tested_urls:
-                    tested_urls.add(url)
-                    discovered.append(channel)
-                    logger.success(f"✓ Found via API: {url}")
+                continue
+            cid = str(channel.get('channel_id') or '')
+            if cid and cid in seen_ids:
+                # The other search found it too: say so on the kept candidate.
+                for existing in discovered:
+                    if existing.get('channel_id') == cid and source == "VidNavigator":
+                        existing['vidnavigator_hits'] = channel.get('vidnavigator_hits', 0)
+                        method = str(existing.get('discovery_method') or '')
+                        if 'vidnavigator_search' not in method:
+                            existing['discovery_method'] = f"{method}+vidnavigator_search" if method else 'vidnavigator_search'
+                        break
+                continue
+            if url not in tested_urls:
+                tested_urls.add(url)
+                if cid:
+                    seen_ids.add(cid)
+                discovered.append(channel)
+                logger.success(f"✓ Found via {source}: {url}")
         phase_seconds["api"] += time.monotonic() - started
 
         # Deduplicate by channel_id
@@ -1510,8 +1545,43 @@ class YouTubeChannelDiscovery:
             return data
 
     def searches_spent(self) -> bool:
-        """True when keys are set but none can search until its reset, so a search now would be skipped (#4108)."""
-        return bool(self.api_key and self.key_pool.has_keys and self.key_pool.current_for_search() is None)
+        """True when no search can run now: every key is out of searches (#4108) and VidNavigator can't search (#4887)."""
+        google_spent = bool(self.api_key and self.key_pool.has_keys and self.key_pool.current_for_search() is None)
+        return google_spent and not self.vidnav.can_search()
+
+    async def _search_vidnavigator(self, name: str, state_code: str, *, is_county: bool) -> list[dict]:
+        """Channels behind a place's meeting videos on YouTube, found through VidNavigator (#4887).
+
+        Statistics and the description (which the acceptance gate reads for the website) come from one
+        ``channels.list`` call (1 unit) when a key can answer; without one the candidate keeps its title only.
+        A failed or capped search returns ``[]`` and is logged by the client; it never counts as a finished search.
+        """
+        query = meeting_query(name, state_code, is_county=is_county)
+        videos = await self.vidnav.search_videos(query)
+        if videos is None:
+            return []
+        grouped = channels_from_videos(videos)
+        logger.info("VidNavigator search {!r}: {} video(s), {} channel(s)", query, len(videos), len(grouped))
+        stats_by_id: dict[str, dict[str, Any]] = {}
+        if grouped and self.key_pool.has_keys:
+            stats_by_id = await self._channel_stats([c["channel_id"] for c in grouped], f"VidNavigator hits for {query}")
+        channels: list[dict] = []
+        for hit in grouped:
+            item = stats_by_id.get(hit["channel_id"]) or {}
+            stats = item.get("statistics") or {}
+            snippet = item.get("snippet") or {}
+            channels.append({
+                **hit,
+                "channel_title": snippet.get("title") or hit["channel_title"],
+                "channel_description": snippet.get("description") or "",
+                "video_count": int(stats.get("videoCount", 0) or 0),
+                "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
+                "view_count": int(stats.get("viewCount", 0) or 0),
+                "discovery_method": "vidnavigator_search",
+                "confidence": 0.85,
+                "vidnavigator_query": query,
+            })
+        return channels
 
     def _stop_api_search(self, reason: str) -> None:
         """Skip YouTube API searches until a key comes back; the warning is logged once per stop (#3689)."""
@@ -1664,7 +1734,8 @@ class YouTubeChannelDiscovery:
         return channels
 
     async def close(self):
-        """Close HTTP client."""
+        """Close HTTP clients."""
+        await self.vidnav.close()
         await self.client.aclose()
     
     async def __aenter__(self):
