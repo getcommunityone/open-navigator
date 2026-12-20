@@ -44,8 +44,8 @@ when a served relation has no contract and isn't listed here.
 
 **2026-11-19 choice (#271):** `meeting_document` and `civic_jurisdiction` stayed on the `served` list (Neon and the API
 still need them) while they were not dbt models. [#619](https://github.com/getcommunityone/open-navigator/issues/619)
-wraps both as contracted dbt models. The Python loader writes `bronze.bronze_meeting_document`; a first dbt run copies
-the existing gold rows into bronze when the bronze table is missing, so the served grain does not change.
+wraps both as contracted dbt models. The Python loader writes `bronze.bronze_meeting_document`; a dbt pre-hook copies
+existing gold rows into bronze (and fills any gold rows bronze lacks) so the served grain does not change.
 
 | Relation | Why it has no contract |
 |---|---|

@@ -4,61 +4,70 @@ branch: chore/619-wrap-contracted-models
 title: "chore(dbt): wrap meeting_document and civic_jurisdiction as contracted dbt models (#619)"
 author: jcbowyer
 reviewed_at: 2026-12-20
-reviewer: github-actions
-head_sha: 31d4d725761dd0c3240c1b781e05e799efd2d487
-verdict: approve
+reviewer: coordinator
+verdict: approve-with-nits
 ---
 
 # PR Review: chore(dbt): wrap meeting_document and civic_jurisdiction as contracted dbt models (#619)
 
 ## Summary
-
-Automated review (#648) for PR #5003 on `chore/619-wrap-contracted-models`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The two served loader tables become contracted dbt marts with ODCS files. Grain and public column names stay the same. The meeting-document loader writes bronze; a pre-hook copies existing gold rows into bronze and attaches the primary key `CREATE TABLE AS` would omit. `python -m models.odcs --check` passes with only `event_document_lexicon` and `grants_workforce_keyword` still uncontracted, which this issue did not name. Verdict: approve-with-nits.
 
 ## Scope of Change
-
-- `dbt_project/contracts/civic_jurisdiction.odcs.yaml`
-- `dbt_project/contracts/meeting_document.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/bootstrap_loader_bronze.sql`
-- `dbt_project/models/marts/_schema_civic_jurisdiction.yml`
-- `dbt_project/models/marts/_schema_meeting_document.yml`
-- `dbt_project/models/marts/civic_jurisdiction.sql`
-- `dbt_project/models/marts/meeting_document.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `packages/datamodels/tests/test_odcs.py`
-- `packages/llm/src/llm/gemini/meeting_document_enrichment.py`
-- `packages/llm/tests/test_meeting_document_bronze_load_619.py`
-- `web_docs/docs/development/data-contracts.md`
+- Files changed: 13 (+714 / -23) plus the bootstrap follow-up
+- Areas touched: dbt_project / packages / web_docs
+- Commits:
+  - 31d4d7257 chore(dbt): wrap meeting_document and civic_jurisdiction as contracted models
+  - 88143f361 fix(dbt): keep bronze keys and gold rows when wrapping served loader tables
+- Range reviewed: `5191e7028..HEAD`
 
 ## CI Status
-
-See the PR checks on `31d4d725761d`.
+| Check | Status |
+|---|---|
+| Frontend Build | pending at review time |
+| Documentation Build | pending at review time |
+| Backend Tests | pending at review time |
+| API Types | pending at review time |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean
+- Fabricated data: clean
+- Personal data: clean
+- Destructive data changes: clean. The bootstrap copies gold into bronze and never drops a table. `guard_no_shrink` is on both marts.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Contracts match the live gold columns and keys, including the composite `meeting_document` key and unique `civic_jurisdiction.id`.
+- The wrap does not add public columns (`cases` stays in bronze only).
+- ODCS `--check` and the new tests cover the contract presence and the bronze loader target.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
+None remaining. The first commit's `CREATE TABLE AS` left bronze without a primary key; 88143f361 adds the key and backfills gold rows bronze lacks.
 
-None from automated heuristics.
+### 🔵 Nits / suggestions (Minor)
+- `hosting.neon.migrate` still writes `civic_jurisdiction` on Neon. Warehouse serving now goes through the dbt mart; the Neon migrate path can follow later.
+- `dbt run` of these two models was not executed against the shared local warehouse, so other sessions keep the current gold tables until a normal rebuild.
 
-### 🔵 Nit (Minor)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | Closes #619; issue has the four parts |
+| Conventional Commits | yes | |
+| dbt for transformations | yes | marts read bronze sources |
+| Keys | yes | PK declared on both served models |
+| Docs | yes | data-contracts.md updated |
+| Tests | yes | odcs tests and loader bronze test |
+| New Python in packages | yes | loader change stays in packages/llm |
 
-None from automated heuristics.
+## Test Coverage
+- `pytest packages/datamodels/tests/test_odcs.py packages/llm/tests/test_meeting_document_bronze_load_619.py`: 34 passed
+- `python -m models.odcs --check`: 223 contracts current
+- `dbt parse`, `dbt compile --select meeting_document civic_jurisdiction`, `dbt ls` of dependents
+- `web_docs` `npm run build` succeeded
+- Shared warehouse `dbt run` not executed
 
 ## Verdict
-
-**approve**
+approve-with-nits
