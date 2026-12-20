@@ -21,6 +21,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { fetchPlace } from '../api/places'
 import { townPath } from '../utils/townPaths'
 import { stateIncomeTaxLine } from '../lib/stateIncomeTaxLine'
+import { canFetchFinanceLevel } from '../utils/localFinanceLevel'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import CardsSkeleton from './loading/CardsSkeleton'
 import PanelSkeleton from './loading/PanelSkeleton'
@@ -348,7 +349,8 @@ function WhoCollectsBar({
     queries: COLLECT_LEVELS.map((l) => ({
       queryKey: ['who-collects', l.level, stateCode, city, county],
       queryFn: () => fetchLocalFinance({ state: stateCode, city, county, level: l.level }),
-      enabled: open && !!stateCode,
+      // #4877: a level the place can't name (city level on a county page) is never asked for.
+      enabled: open && !!stateCode && canFetchFinanceLevel(l.level, { city, county }),
       staleTime: 10 * 60 * 1000,
       retry: false,
     })),
@@ -875,18 +877,20 @@ function LevelBreakdown({
    *  grey out the tab. */
   onNoData: (level: Exclude<SpendingLevel, 'combined'>) => void
 }) {
+  const canAsk = canFetchFinanceLevel(level, { city, county })
   const { data, isLoading, isError, error } = useQuery<LocalFinance>({
     queryKey: ['local-finance-level', level, stateCode, city, county],
     queryFn: () => fetchLocalFinance({ state: stateCode, city, county, level }),
-    enabled: open && !!stateCode,
+    enabled: open && !!stateCode && canAsk,
     staleTime: 5 * 60 * 1000,
     retry: false,
   })
 
   // A 404 from the API means "no data for this level" — surface it, don't retry
-  // forever, and let the parent disable the tab.
+  // forever, and let the parent disable the tab. A level the place can't name
+  // (#4877: the city level on a county page) is "no data" without asking.
   const status = (error as { response?: { status?: number } } | undefined)?.response?.status
-  const is404 = status === 404
+  const is404 = status === 404 || !canAsk
   useEffect(() => {
     if (is404) onNoData(level)
   }, [is404, level, onNoData])
