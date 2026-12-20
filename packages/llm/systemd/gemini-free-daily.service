@@ -11,8 +11,9 @@ Type=oneshot
 WorkingDirectory=%h/projects/open-navigator
 EnvironmentFile=%h/projects/open-navigator/.env
 ExecStart=%h/projects/open-navigator/.venv/bin/python -m llm.gemini.free_daily --meetings data/cache/gemini_free_daily/meetings.json
-# Runs whether or not the pass ended cleanly, so every transcript finished today reaches the count.
-ExecStopPost=%h/projects/open-navigator/.venv/bin/python -m llm.claude.load_pass2 --pass1-unread
+# Runs whether or not the pass ended cleanly, so every transcript finished today reaches the count. The leading
+# '-' keeps a load problem (logged in free_daily.log) from marking the day's Gemini pass failed.
+ExecStopPost=-%h/projects/open-navigator/.venv/bin/python -m llm.claude.load_pass2 --pass1-unread
 # A .log under data/cache is what the job alerts (#4344) watch.
 StandardOutput=append:%h/projects/open-navigator/data/cache/gemini_free_daily/free_daily.log
 StandardError=inherit

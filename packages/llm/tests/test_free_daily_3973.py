@@ -7,6 +7,12 @@ from llm.gemini import free_daily as fd
 from llm.gemini import keys as K
 
 
+@pytest.fixture(autouse=True)
+def _empty_audio_cache(tmp_path, monkeypatch):
+    """main() leaves out meetings with a transcript; read an empty cache, never the real data/cache."""
+    monkeypatch.setenv("OPEN_NAVIGATOR_ROOT", str(tmp_path))
+
+
 def test_select_free_keys_excludes_paid_untagged_and_set_aside():
     refs = [
         K.KeyRef("GEMINI_API_KEY_1", "free"),
