@@ -4,76 +4,69 @@ branch: feat/1323-dc-county-scope
 title: "feat(api): data-center story endpoints accept a county scope (#1323)"
 author: jcbowyer
 reviewed_at: 2026-12-20
-reviewer: github-actions
-head_sha: a251d4310e876f085d6f49c174a8bcd103db1cc3
-verdict: approve
+reviewer: coordinator
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(api): data-center story endpoints accept a county scope (#1323)
 
 ## Summary
-
-Automated review (#648) for PR #5006 on `feat/1323-dc-county-scope`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The data-center story can now speak for a county. `jurisdiction_county` maps each government to one county, the listed endpoints and caption-facts accept `county_geoid`, and the page labels "Jefferson County, Alabama" and reads `?county=`. Tests cover the scope helper, SQL narrowing, and the step-up sentence. Verdict: approve-with-nits.
 
 ## Scope of Change
-
-- `api/routes/data_centers.py`
-- `api/routes/topic_caption_facts.py`
-- `dbt_project/contracts/jurisdiction_county.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_jurisdiction_county.yml`
-- `dbt_project/models/marts/jurisdiction_county.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `tests/test_api_data_center_county_scope_1323.py`
-- `tests/test_api_data_center_job_claims.py`
-- `tests/test_api_data_center_meeting_mentions.py`
-- `tests/test_api_data_center_positions.py`
-- `tests/test_api_data_center_sites.py`
-- `tests/test_api_data_center_sites_timeline.py`
-- `tests/test_api_topic_caption_facts.py`
-- `web_app/src/api/dataCenters.ts`
-- `web_app/src/api/stance.ts`
-- `web_app/src/api/topics.ts`
-- `web_app/src/components/stance/useStoryData.ts`
-- `web_app/src/hooks/useStoryScope.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/DataStory.tsx`
-- `web_app/src/utils/countyStep.test.ts`
-- `web_app/src/utils/countyStep.ts`
-- `web_app/src/utils/dataStory.ts`
-- `web_app/src/utils/resolveStoryScope.test.ts`
-- `web_app/src/utils/resolveStoryScope.ts`
-- `web_docs/docs/guides/data-stories.md`
+- Files changed: 28 (+730 / -142) plus the URL follow-up
+- Areas touched: api / dbt_project / packages / web_app / web_docs
+- Commits:
+  - a251d4310 feat(api): let data-center story endpoints accept a county scope
+  - c3d5ef0b8 feat(web_app): honor ?county= on the data-center story
+- Range reviewed: `7b54f1229..HEAD`
 
 ## CI Status
-
-See the PR checks on `a251d4310e87`.
+| Check | Status |
+|---|---|
+| Frontend Build | pending on latest commit at review time |
+| Documentation Build | pending on latest commit at review time |
+| Backend Tests | pending on latest commit at review time |
+| API Types | pending on latest commit at review time |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean
+- Fabricated data: clean
+- Personal data: clean
+- Destructive data changes: clean
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- County narrowing uses the dbt mapping, not a Python name guess.
+- Existing city and state scopes keep their previous filters.
+- The step-up sentence now names the county the queries actually use.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
+None.
 
-None from automated heuristics.
+### 🔵 Nits / suggestions (Minor)
+- API `scope.county` is often null unless caption-facts looked the name up; the story label uses the county name from the client county step.
+- `jurisdiction_county` was compiled, not rebuilt, on the shared warehouse.
 
-### 🔵 Nit (Minor)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | Closes #1323 |
+| Conventional Commits | yes | |
+| Scope label matches filter | yes | county label and `county_geoid` queries move together |
+| dbt mapping | yes | `jurisdiction_county` |
+| Docs | yes | data-stories.md |
+| Tests | yes | API and frontend |
 
-None from automated heuristics.
+## Test Coverage
+- pytest data-center + caption-facts + publish lists + odcs
+- vitest scope, county, story, TopicStory
+- tsc --noEmit
+- dbt compile `jurisdiction_county`
+- docs build
 
 ## Verdict
-
-**approve**
+approve-with-nits
