@@ -4,17 +4,18 @@ branch: docs/3035-comment-layer-gaps
 title: "docs(comments): re-measure topic map comment coverage gaps (#3035)"
 author: jcbowyer
 reviewed_at: 2026-12-20
-reviewer: github-actions
-head_sha: 881c3f25cd6dcb2f0a664d0461c44b8de3f5297a
-verdict: approve
+reviewer: reviewer
+head_sha: 881c3f25c
+verdict: approve-with-nits
 ---
 
 # PR Review: docs(comments): re-measure topic map comment coverage gaps (#3035)
 
 ## Summary
 
-Automated review (#648) for PR #4861 on `docs/3035-comment-layer-gaps`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Updates `web_docs/docs/development/topic-map-public-comment.md` (`## Known limits`) with a
+read-only 2026-12-19 warehouse re-measurement of topic map public-comment coverage (post
+`#2982`) and status for all seven `#3035` input gaps. Keeps `#3035` open (`Refs #3035`).
 
 ## Scope of Change
 
@@ -22,16 +23,9 @@ Automated review (#648) for PR #4861 on `docs/3035-comment-layer-gaps`. Heuristi
 
 ## CI Status
 
-See the PR checks on `881c3f25cd6d`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All 12 reported arithmetic sums verified exact (`75,352`, `4,872`, `1,328`, `65,627`,
+`13,728`, `13,756`, `51,899`, `310,872`, `8,467`), and `int_meeting_comment__flags.sql`
+confirmed `materialized='table'` on `origin/main`. CI watch re-run on the review commit.
 
 ## Findings
 
@@ -41,12 +35,14 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Item 6 notes that `#2983` tracks the restored Jev table rather than stable speaker/comment
+  IDs on re-split; consider filing an `action-item` issue for stable IDs on re-split if none
+  exists yet.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
