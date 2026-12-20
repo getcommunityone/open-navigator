@@ -102,6 +102,10 @@ def test_place_decisions_returns_contract_fields() -> None:
     assert item["video_url"] == "https://www.youtube.com/watch?v=vid1"
     assert conn.calls[0][1][0] == "northport_0155200"
     assert conn.calls[0][1][1] == "all"
+    sql = conn.calls[0][0]
+    # #4876: civicsearch_topic has `name`, not `title`.
+    assert "t.name AS topic_title" in sql
+    assert "t.title" not in sql
 
 
 def test_place_decisions_close_filter_passed_to_sql() -> None:
