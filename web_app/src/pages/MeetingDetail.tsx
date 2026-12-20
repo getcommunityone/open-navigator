@@ -127,7 +127,7 @@ function DocLinkChip({ label, url }: { label: string; type: string; url: string 
 
 function MutedDocChip({ label, title }: { label: string; title?: string }) {
   return (
-    <span className="flex cursor-default items-center gap-1.5 text-[#b8c2c0]" title={title}>
+    <span className="flex cursor-default items-center gap-1.5 text-[#576664]" title={title}>
       <DocumentIcon className="h-4 w-4 opacity-60" />
       {label}
     </span>

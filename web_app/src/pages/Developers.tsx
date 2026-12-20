@@ -196,7 +196,7 @@ export default function Developers() {
           <CodeBracketIcon className="h-6 w-6" />
           API Example
         </h2>
-        <pre className="bg-gray-800 rounded-lg p-4 overflow-x-auto text-sm">
+        <pre tabIndex={0} className="bg-gray-800 rounded-lg p-4 overflow-x-auto text-sm">
           <code>{`# Search meeting records
 import requests
 

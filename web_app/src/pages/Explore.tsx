@@ -92,7 +92,7 @@ function ActionCard({ option, cta = CARD_CTA }: { option: ExploreCard; cta?: str
   return <Link to={option.path}>{inner}</Link>
 }
 
-const CAUSE_ACCENT = ['#354F52', '#52796F', '#84A98C', '#2f5d62', '#52796F', '#354F52'] as const
+const CAUSE_ACCENT = ['#354F52', '#3A5A53', '#355C48', '#2f5d62', '#3A5A53', '#354F52'] as const
 
 function CauseEntryCard({ cause, color }: { cause: (typeof CAUSES)[number]; color: string }) {
   const icon = flyoutIcons[cause.iconKey]()
