@@ -450,7 +450,7 @@ export default function HomeV9() {
             national={national}
             stateCode={stateCode}
             city={city}
-            county={location?.county || undefined}
+            county={stateCode && location?.state === stateCode ? location?.county || undefined : undefined}
             window={when.window}
             placeLabel={placeLabel}
           />
