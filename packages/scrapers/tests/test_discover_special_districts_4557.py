@@ -31,7 +31,7 @@ def test_special_districts_are_a_default_entity_listed_last() -> None:
     assert mod._ENTITY_SPEC["special_districts"] == ("special_district", SPECIAL)
 
 
-def test_special_districts_are_searched_after_every_state_s_other_types() -> None:
+def test_school_then_special_districts_follow_every_state_s_other_types() -> None:
     # Cities and towns in every state, then school districts in every state (#4937), then special districts.
     passes = mod.plan_passes(["AL", "GA"], mod.DEFAULT_ENTITIES)
     first = ("counties", "cities", "townships")
@@ -45,7 +45,7 @@ def test_special_districts_are_searched_after_every_state_s_other_types() -> Non
     ]
 
 
-def test_launch_first_still_ends_with_special_districts() -> None:
+def test_launch_first_still_ends_with_school_then_special_districts() -> None:
     passes = mod.plan_passes(["AL", "GA"], mod.DEFAULT_ENTITIES, order="launch-first")
     assert [(launch, st) for launch, st, _ in passes] == [
         ("only", "AL"), ("only", "GA"), ("exclude", "AL"), ("exclude", "GA"),
