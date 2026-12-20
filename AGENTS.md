@@ -469,6 +469,13 @@ failed for lack of memory. So (owner, 2026-12-17, #4382):
 
 How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
 
+## Say "local", not "live", for this machine
+
+- **Never call anything running on the owner's local dev machine "live" or "the live site"** (owner, 2026-12-20, #4972).
+  That includes local dev servers, batch jobs, scripts, systemd user timers, and local Discover runs. Say "local" or
+  "running locally" instead (for example, "the local Discover run" or "the local dev server"), and reserve "live" for
+  production deployments.
+
 ## Big jobs: do the arithmetic first
 
 On 2026-12-16 an agent started a download that managed about 7 meetings an hour. We list about 498,000. It could never
