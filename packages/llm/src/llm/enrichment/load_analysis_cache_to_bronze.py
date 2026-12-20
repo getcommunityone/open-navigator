@@ -39,6 +39,7 @@ from typing import Any, Optional
 import psycopg2
 from loguru import logger
 
+from llm.enrichment.analysis_id_guard import ensure_analysis_id_sequence_above_event_marts
 from llm.enrichment.analysis_load_gate import (
     DEFAULT_MIN_MEETING_P,
     SKIP_REASONS,
@@ -354,6 +355,7 @@ def run(cache_root: Path = CACHE_ROOT, database_url: str = DATABASE_URL,
     try:
         if not dry_run:
             ensure_provenance_columns(conn)
+            ensure_analysis_id_sequence_above_event_marts(conn)
         video_to_event = build_video_to_event_map(conn)
         logger.info("Resolved {:,} video_id → civic_event.legacy_id mappings from promoted civic_event rows", len(video_to_event))
 

@@ -92,6 +92,7 @@ def test_gate_reasons_and_failed_writes_are_listed(cache, monkeypatch):
     monkeypatch.setattr(loader, "build_video_to_event_map", lambda _c: {"vidGOOD0001": 7, "vidJUNK0001": 8})
     monkeypatch.setattr(loader, "fetch_video_info", lambda _c, _ids: {"vidJUNK0001": {"junk": True}, "vidGOOD0001": {"meeting_type": "CITY_COUNCIL"}})
     monkeypatch.setattr(loader, "ensure_provenance_columns", lambda _c: None)
+    monkeypatch.setattr(loader, "ensure_analysis_id_sequence_above_event_marts", lambda _c: None)
     screen = types.ModuleType("llm.typesafe.screen_transcripts")
     screen.jev_skip_meeting_video_ids = lambda *_a, **_k: set()
     monkeypatch.setitem(sys.modules, "llm.typesafe.screen_transcripts", screen)

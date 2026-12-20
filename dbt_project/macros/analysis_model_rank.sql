@@ -5,23 +5,41 @@ coalesce((select _amr.model_rank from {{ ref('analysis_model_rank') }} _amr wher
 {%- endmacro %}
 
 {#-
-  trim_to_best_model(): post_hook for the child event_* marts (#2699).
-  Per meeting (analysis_id), keep only the rows of the best-ranked model the table holds and
-  remove the rows of lower-ranked models. A meeting is never emptied: a model's rows go only when
-  a better model's rows for the same meeting are present. Two unlisted models tie and both stay.
+  trim_to_best_model(): post_hook for the child event_* marts (#2699, #4841).
+  Per meeting video (coalesce(event_meeting.video_id, analysis_id::text)), keep only the rows
+  of the best-ranked model the table holds and remove the rows of lower-ranked models. Grouping
+  by video_id matches assert_one_decision_model_per_meeting_video even when a video holds more
+  than one pre-#2691 event_meeting_id. A meeting is never emptied: a model's rows go only when
+  a better model's rows for that meeting are present. Two unlisted models tie and both stay.
 -#}
 {% macro trim_to_best_model() -%}
-with per_meeting as (
+with target_rows as (
     select
         x.analysis_id,
+        coalesce(m.video_id, x.analysis_id::text) as meeting_key
+    from {{ this }} x
+    left join {{ ref('event_meeting') }} m on m.event_meeting_id = x.analysis_id
+    where x.analysis_id is not null
+    group by x.analysis_id, m.video_id
+),
+per_meeting as (
+    select
+        tr.meeting_key,
         min({{ analysis_model_rank_of('x.source_ai_model') }}) as best_rank
     from {{ this }} x
-    where x.analysis_id is not null
-    group by x.analysis_id
+    join target_rows tr on tr.analysis_id = x.analysis_id
+    group by tr.meeting_key
     having count(distinct x.source_ai_model) > 1
+),
+to_trim as (
+    select
+        tr.analysis_id,
+        b.best_rank
+    from target_rows tr
+    join per_meeting b on b.meeting_key = tr.meeting_key
 )
 delete from {{ this }} t
-using per_meeting b
+using to_trim b
 where t.analysis_id = b.analysis_id
   and {{ analysis_model_rank_of('t.source_ai_model') }} > b.best_rank
 {%- endmacro %}
