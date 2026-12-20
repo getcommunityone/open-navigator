@@ -4865,6 +4865,13 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   its Wikidata item (#4425). Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
   [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.
 
+### Internet Archive local news (#4896)
+
+- **Internet Archive, Local News – U.S. collection**: https://archive.org/details/local-news-us , read through the
+  Wayback Machine CDX API (https://web.archive.org/cdx/search/cdx) and saved homepages. We keep each story's headline,
+  date and link, and link to the saved copy; no article text. Loader: `python -m ingestion.internet_archive.local_news`.
+  Page: [Internet Archive local news](./internet-archive-local-news.md). Date reviewed: 20 Dec 2026.
+
 ### Library of Congress place names (#4756)
 
 - **Library of Congress Name Authority File**: https://id.loc.gov/authorities/names.html , each record read as

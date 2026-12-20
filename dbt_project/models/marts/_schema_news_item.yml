@@ -120,12 +120,12 @@ models:
           - relationships:
               arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
       - name: match_basis
-        description: "The rule that tied the story to the place. Always 'gdelt_place' today: a place GDELT found in the story, matched in int_news_item__place."
+        description: "The rule that tied the story to the place: 'gdelt_place', a place GDELT found in the story (int_news_item__place); or 'outlet_home', the story came from an Internet Archive local news site that serves the place (int_ia_local_news_site__place, #4896). A story both reach keeps gdelt_place."
         data_type: text
         tests:
           - not_null
           - accepted_values:
-              arguments: {values: ['gdelt_place']}
+              arguments: {values: ['gdelt_place', 'outlet_home']}
       - name: named_in_title
         description: "True when the headline names the place (true if any of the collapsed bronze rows says so)."
         data_type: boolean

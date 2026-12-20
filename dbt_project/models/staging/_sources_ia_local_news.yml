@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_ia_local_news_site
+        description: >
+          The Internet Archive's Local News – U.S. seed list (collection local-news-us), one row per site (#4896).
+          site_key is the host, or host plus its town path on Patch and Wix. Written by
+          `python -m ingestion.internet_archive.local_news sites`.
+        columns:
+          - name: site_key
+            description: "Primary key: host, or host/path on a multi-site host."
+            tests: [unique, not_null]
+      - name: bronze_ia_local_news_site_home
+        description: >
+          What each site's newest saved homepage in the Wayback Machine declares about itself (#4896): its title,
+          og:site_name, meta description and the first JSON-LD address (addressLocality, addressRegion). One row
+          per site_key, landed by `python -m ingestion.internet_archive.local_news load` from the GitHub Actions run.
+        columns:
+          - name: site_key
+            description: "Primary key, the same key as bronze_ia_local_news_site."
+            tests: [unique, not_null]
