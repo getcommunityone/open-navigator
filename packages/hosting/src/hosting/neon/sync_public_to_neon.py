@@ -502,6 +502,7 @@ LAKEBASE_SERVING = frozenset(
         "topic_place_ranking",
         "topic_upcoming",
         "upcoming_meeting",  # a place's Coming up list: every posted meeting (#4571)
+        "meeting_participation",  # in-person, parking, written-comment & broadcast links (#4934)
         "local_event",  # the Events tab and /events (#4223)
         "topic_organization_serving",
         "topic_organization_count",
