@@ -4,17 +4,22 @@ branch: feat/3036-topic-map-date-switch
 title: "feat(map): add date window to question-readings via topic_meeting_reading (#3036)"
 author: jcbowyer
 reviewed_at: 2026-12-20
-reviewer: github-actions
-head_sha: 147fdb3f24097877d3deed9ea5194ba2b87fb97e
-verdict: approve
+reviewer: reviewer
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(map): add date window to question-readings via topic_meeting_reading (#3036)
 
 ## Summary
 
-Automated review (#648) for PR #4863 on `feat/3036-topic-map-date-switch`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds contracted `gold.topic_meeting_reading` (per-meeting counts behind `topic_place_reading`,
+keeping nullable `meeting_date`; counts only, zero words or names), ODCS/ODPS contracts,
+`publish_public_serving.sql`, parity test `assert_topic_meeting_reading_matches_place_reading`,
+`?window=quarter|year|all` on `GET /api/topics/{topic}/question-readings` with honest fallback
+to `window="all", since=None` when the mart is absent, `ReadsWindowSwitch` / `ReadsMenus` /
+`ReadsSummary` / `useQuestionReads` reusing `homeWindow.ts`, regenerated `api.types.ts`, and
+docs in `meeting-reading-tables.md`. Leaves `#3036` open (`Refs #3036`) for the deferred live
+`dev` build behind `pid 657884`.
 
 ## Scope of Change
 
@@ -40,16 +45,10 @@ Automated review (#648) for PR #4863 on `feat/3036-topic-map-date-switch`. Heuri
 
 ## CI Status
 
-See the PR checks on `147fdb3f2409`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Pending on `147fdb3f2` (`CI - Build & Test`, `PR conventions`, `Trusted author`, `CodeQL`
+queued/in progress at review time). Author reported: read-only `dev` parity (`13,943` rows /
+`13,943` distinct PKs / `13,939` dated / `parity_diffs = 0`), pytest `35 passed`, `ruff` clean,
+`dbt parse --quiet` exit `0`, Vitest `73 passed`, `tsc --noEmit` exit `0`.
 
 ## Findings
 
@@ -59,12 +58,16 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- `#3036` comment `issuecomment-7880798218` said `"synced to Neon like topic_place_reading"`;
+  both `topic_place_reading` and `topic_meeting_reading` are in `sync_public_to_neon.py`
+  `NON_SERVING` (kept off Neon). Corrected in `issuecomment-7880956309`.
+- `_topic_question_readings_uncached` duplicates the 6-query block for `since_date is not None`
+  vs `else`; optional DRY cleanup later.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
