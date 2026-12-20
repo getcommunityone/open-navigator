@@ -1,0 +1,69 @@
+# Reads local news from the Internet Archive's "Local News – U.S." collection through the Wayback Machine
+# (#4896). The owner's machine can't reach web.archive.org (the VPN blocks it), so the reading runs here and the
+# results come back as a run artifact. Load them with:
+#   gh run download <run-id> -D data/cache/ia_local_news/<run-id>
+#   python -m ingestion.internet_archive.local_news load data/cache/ia_local_news/<run-id>
+# No database, no secrets. One request at a time, 1.5 s apart, naming open-navigator; the shards run one after
+# another (max-parallel 1) so the Wayback Machine never sees two of our requests at once. A 403 or a second 429
+# stops a shard and keeps what it read. Docs: web_docs/docs/data-sources/internet-archive-local-news.md.
+name: Internet Archive local news
+
+on:
+  workflow_dispatch:
+    inputs:
+      since_days:
+        description: Read articles captured in the last N days
+        default: '28'
+      limit:
+        description: Read at most N sites per shard (0 = all)
+        default: '0'
+  pull_request:
+    paths:
+      - packages/ingestion/src/ingestion/internet_archive/local_news.py
+      - .github/workflows/ia-local-news-wayback.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ia-local-news-wayback-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Read shard ${{ matrix.shard }} of 8
+    if: github.repository == 'getcommunityone/open-navigator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the two libraries the job uses
+        run: pip install httpx loguru
+      - name: Read the sites' captures from the Wayback Machine
+        env:
+          PYTHONPATH: packages/ingestion/src
+          SINCE_DAYS: ${{ inputs.since_days || '28' }}
+          LIMIT: ${{ github.event_name == 'pull_request' && '3' || inputs.limit || '0' }}
+        run: |
+          python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" \
+            --limit "$LIMIT" --shard "${{ matrix.shard }}/8"
+      - name: Show what the shard read
+        if: always()
+        run: |
+          echo "sites: $(wc -l < out/sites.jsonl 2>/dev/null || echo 0)  articles: $(wc -l < out/articles.jsonl 2>/dev/null || echo 0)"
+          head -c 1500 out/sites.jsonl 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ia-local-news-shard-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
