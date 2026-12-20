@@ -94,7 +94,9 @@ any branch, and a job started from it ran whatever code that branch held (#4933)
 - Before each run, `python -m core_lib.jobs_checkout update --job <unit>` moves it to the latest `origin/main`. If the
   checkout is missing or has edits, or the fetch or checkout fails, the job doesn't run and a job alert names the job
   and the problem (once a day for the same one; the topic comes from `~/.config/open-navigator/job-watch.env`, as in
-  `job-alerts.md`). Edits are never overwritten. `job-watch` still runs after a failed update, on the code it has.
+  `job-alerts.md`). Edits are never overwritten. Two steps still run after a failed update, on the `main` the
+  checkout already has: `job-watch`, and `gemini-free-daily`'s closing `load_pass2` (systemd runs `ExecStopPost` even
+  when the start fails), which only loads turns already written.
 - Each job holds a shared lock (`~/.cache/open-navigator/jobs-checkout.lock`) while it runs. An update that finds the
   lock held leaves the code as it is, so a long job never has its code changed under it.
 - Its `.venv` uses the main checkout's installed libraries, with the jobs checkout's own `packages/*/src` first, and
