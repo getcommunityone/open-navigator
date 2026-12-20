@@ -2805,6 +2805,13 @@ function UnifiedSearchInner() {
                         )}
                         {group.items.map(({ key, label }) => {
                           const isActive = effectiveTab === key
+                          const qTrimmed = activeQuery.trim()
+                          const isBroadCount =
+                            (key === 'meetings' || key === 'documents') &&
+                            (tabCounts[key] ?? 0) >= 500 &&
+                            qTrimmed.length > 0 &&
+                            /\s+/.test(qTrimmed) &&
+                            !(qTrimmed.startsWith('"') && qTrimmed.endsWith('"'))
                           return (
                             <button
                               key={key}
@@ -2819,7 +2826,14 @@ function UnifiedSearchInner() {
                               <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-500'}>
                                 {getTypeIcon(key)}
                               </span>
-                              {tabLabel(key, label)}
+                              <span className="min-w-0 leading-tight">
+                                <span className="block">{tabLabel(key, label)}</span>
+                                {isBroadCount && (
+                                  <span data-testid="broad-count-note" className="block text-[11px] font-normal text-gray-500">
+                                    Any word matched
+                                  </span>
+                                )}
+                              </span>
                               {key in tabCounts && (
                                 <span
                                   className={`ml-auto rounded-full px-2.5 py-1 text-sm font-bold ${
