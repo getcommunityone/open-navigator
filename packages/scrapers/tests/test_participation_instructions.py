@@ -96,3 +96,15 @@ def test_extract_empty_page_invents_nothing():
     assert got.written_comment_instructions is None
     assert got.in_person_instructions is None
     assert got.parking_instructions is None
+
+
+def test_extract_rejects_spoofed_social_hosts():
+    html = """
+    <html><body>
+      <a href="https://evil.example/facebook.com/City">Facebook</a>
+      <a href="https://notyoutube.com/@City">YouTube</a>
+    </body></html>
+    """
+    got = extract_participation_instructions(html, "https://example.gov/meetings")
+    assert got.facebook_url is None
+    assert got.youtube_url is None

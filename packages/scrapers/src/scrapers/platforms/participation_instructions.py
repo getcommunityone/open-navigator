@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -45,6 +45,16 @@ _IN_PERSON_RE = re.compile(r"\b(?:in[\s\-]?person|attend\s+meetings?|council\s+c
 _SUPPLEMENTAL_RE = re.compile(r"\b(?:supplemental\s+information|flash\s+drives?|powerpoint|handouts?)\b", re.IGNORECASE)
 _YEAR_IN_URL_RE = re.compile(r"(20\d{2})")
 _COMMENT_FORM_LINK_RE = re.compile(r"\b(?:public|written)\s+comment\b", re.IGNORECASE)
+_FACEBOOK_HOSTS = frozenset({"facebook.com", "fb.com"})
+_YOUTUBE_HOSTS = frozenset({"youtube.com", "youtu.be"})
+
+
+def _matches_host(url: str, hosts: frozenset[str]) -> bool:
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"}:
+        return False
+    host = (parsed.hostname or "").lower().rstrip(".")
+    return host in hosts or any(host.endswith(f".{h}") for h in hosts)
 
 
 @dataclass(frozen=True)
@@ -246,12 +256,12 @@ def extract_participation_instructions(html: str, page_url: str) -> ExtractedPar
             and any(k in lower_url for k in ("comment", "form", "feedback", "submit"))
         ):
             written_comment_url = abs_url
-        if "facebook.com/" in lower_url or "fb.com/" in lower_url:
+        if _matches_host(abs_url, _FACEBOOK_HOSTS):
             if label and "facebook" in label.lower() and facebook_url is None:
                 facebook_url = abs_url
             elif facebook_fallback is None:
                 facebook_fallback = abs_url
-        if "youtube.com/" in lower_url or "youtu.be/" in lower_url:
+        if _matches_host(abs_url, _YOUTUBE_HOSTS):
             if label and "youtube" in label.lower() and youtube_url is None:
                 youtube_url = abs_url
             elif youtube_fallback is None:
