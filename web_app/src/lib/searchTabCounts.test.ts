@@ -62,6 +62,14 @@ describe('fetchTabCounts (#4139)', () => {
     expect(out.total_results).toBe(4)
   })
 
+  it('skips the fallback call for unscoped grants when no place filter is set (#4949)', async () => {
+    const get = vi.fn().mockResolvedValueOnce({ type_totals: { bills: 4 } })
+    const out = await fetchTabCounts(get, { q: 'oral health' }, ['bills', 'grants'])
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(out.type_totals).toEqual({ bills: 4 })
+    expect('grants' in (out.type_totals ?? {})).toBe(false)
+  })
+
   it('the typing preview asks for at most four types', () => {
     expect(PREVIEW_TYPES.length).toBeLessThanOrEqual(4)
   })
