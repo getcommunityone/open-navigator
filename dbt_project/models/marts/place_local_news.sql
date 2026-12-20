@@ -22,7 +22,24 @@
     story_at_precision: 'exact' when the URL dates the story, else 'about' (the day a saved homepage first listed it).
 */
 
-with outlet_stories as (
+with outlet_names as (
+    select distinct on (host)
+        regexp_replace(lower(split_part(regexp_replace(o.website_url, '^https?://', ''), '/', 1)), '^www\.', '') as host,
+        o.outlet_name
+    from (
+        select
+            regexp_replace(lower(split_part(regexp_replace(website_url, '^https?://', ''), '/', 1)), '^www\.', '') as host,
+            website_url,
+            outlet_name
+        from {{ ref('news_outlet') }}
+        where website_url is not null
+          and outlet_name is not null
+          and outlet_name <> ''
+    ) as o
+    order by host, o.outlet_name
+),
+
+outlet_stories as (
     select
         n.news_item_id,
         sp.jurisdiction_id,
@@ -34,11 +51,12 @@ with outlet_stories as (
         s.author,
         s.published_at,
         s.story_at,
-        coalesce(site.home_site_name, sp.site_key)  as publisher
+        coalesce(outlet.outlet_name, site.home_site_name, sp.site_key)  as publisher
     from {{ ref('stg_news_item') }} as s
     join {{ ref('news_item') }} as n on n.url = s.url
     join {{ ref('int_ia_local_news_site__place') }} as sp on sp.site_key = s.outlet_key
     left join {{ ref('stg_ia_local_news__site') }} as site on site.site_key = sp.site_key
+    left join outlet_names as outlet on outlet.host = split_part(sp.site_key, '/', 1)
     where s.source = 'ia_local_news'
       and s.title is not null
       -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.

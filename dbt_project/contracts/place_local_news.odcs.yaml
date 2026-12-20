@@ -98,7 +98,7 @@ schema:
     name: publisher
     logicalType: string
     physicalType: text
-    description: The site's own name (og:site_name), else its site_key.
+    description: The curated outlet name (news_outlet.outlet_name), else the site's own name (og:site_name), else its site_key.
   - id: story_at
     name: story_at
     logicalType: timestamp
