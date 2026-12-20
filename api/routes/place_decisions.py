@@ -86,7 +86,7 @@ DECISIONS_SQL = """
             d.businesses,
             d.topic_id,
             t.query_id AS topic_query_id,
-            t.title AS topic_title,
+            t.name AS topic_title,
             d.start_seconds,
             d.meeting_date,
             d.jurisdiction_id,
