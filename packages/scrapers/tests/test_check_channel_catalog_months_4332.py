@@ -135,3 +135,17 @@ def test_month_holes_dbt_test_reads_state_code_from_bronze_youtube():
     assert "ecs.state_code" not in sql.lower()
     assert "y.state_code" in sql.lower()
     assert "bronze_event_youtube" in sql
+
+
+def test_freshness_45d_dbt_test_reads_state_code_from_bronze_youtube():
+    # #4909: the 45-day freshness test must not select state_code from the mart.
+    sql = (
+        _dbt_root() / "tests" / "assert_government_channel_catalog_freshness_45d.sql"
+    ).read_text(encoding="utf-8")
+    ecs_sql = (_dbt_root() / "models" / "marts" / "events_channels_search.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "as state_code" not in ecs_sql.lower()
+    assert "ecs.state_code" not in sql.lower()
+    assert "y.state_code" in sql.lower()
+    assert "bronze_event_youtube" in sql
