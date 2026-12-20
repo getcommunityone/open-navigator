@@ -532,7 +532,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     except Blocked as e:
-        logger.error("{}: stopping; run again later", e)
+        wait = (
+            "no wait time"
+            if e.retry_after is None
+            else f"asked to wait {e.retry_after:.0f}s"
+        )
+        logger.error("{} ({}): stopping; run again later", e, wait)
         return 3
     finally:
         conn.close()
