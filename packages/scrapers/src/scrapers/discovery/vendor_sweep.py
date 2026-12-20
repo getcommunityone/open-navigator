@@ -22,26 +22,36 @@ Vendors so far:
   which returns HTTP 403 (Akamai "Access Denied") for unknown tenants. A made-up portal name returns HTTP 200 with
   ``"Invalid parameters!"`` instead of a 404 or DNS miss, so each guess is read once on the portal host and its page
   text must name the government and its state.
+- **PrimeGov** (``primegov``). A portal is ``<tenant>.primegov.com/public/portal``. Unknown tenants fail DNS cleanly
+  (``dns_first=True``). ``robots.txt`` disallows ``*``; the owner approved sweeping PrimeGov (2026-12-19, #4448), so
+  ``respect_robots_disallow=False``. Any ``Crawl-delay``, 403/429 or bot check is still honoured, and redirects/logins
+  are skipped.
+- **Granicus** (``granicus``). A portal archive is ``<tenant>.granicus.com/ViewPublisher.php?view_id=1``. Unknown
+  tenants return HTTP 404 (``core/error/NotFound.aspx``), and ``/`` on some tenants redirects to ``/account/login``.
+  ``robots.txt`` disallows ``*`` with ``Crawl-delay: 10`` for named search engines; the owner approved sweeping Granicus
+  (2026-12-19, #4448), so ``respect_robots_disallow=False``. ``Crawl-delay`` (10 s) is still honoured, we never log in,
+  and login pages or redirects are never recorded as portals.
 
 How a guess is judged:
 
-1. **The vendor says the portal exists** (an API answer with a list of events, even an empty one; or, for Legistar, a
-   200 HTML page rather than the ``"Invalid parameters!"`` stub). A 404 is a miss.
+1. **The vendor says the portal exists** (an API answer with a list of events, even an empty one; or, for Legistar,
+   PrimeGov and Granicus, a 200 HTML portal page rather than a stub, error, or login page). A 404 is a miss.
 2. **The address is this place's** (CivicClerk). An exact guess is the place's whole name and state, so it is the place's unless
    another government in the state has the same name; then the one with a population on record owns it, as in
    #4433, and otherwise it goes to the report for a person, never to a place. A shortened guess ("Agawam Town" ->
    ``agawamma``) also needs the portal's own events to name the government ("Town of Agawam"), or it goes to the report.
    So does a portal whose events are a school board's (``hanovercova`` is Hanover County Public Schools).
-3. **The page names the place and its state** (eScribe, Legistar), and the address carries no other state. A county page
+3. **The page names the place and its state** (eScribe, Legistar, PrimeGov, Granicus), and the address carries no other state. A county page
    that is its schools' ("Gloucester County Public Schools") doesn't count as naming the county.
 
 Rules (AGENTS.md "Scraping", "Public meeting platforms"): we identify as ``open-navigator``; one request at a time to
-the vendor, ``--gap`` seconds apart (2 s by default), because every tenant is one service; no login and no bot check.
+the vendor, ``--gap`` seconds apart (2 s by default, or the vendor's ``Crawl-delay`` when larger), because every tenant is one service; no login and no bot check.
 CivicClerk's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
 tenant), so it is read once at the start and the sweep stops if it disallows us; Legistar's robots.txt returned 404
 (checked 2026-12-18 on ``seattle.legistar.com/robots.txt``: no restrictions, no Crawl-delay) and is checked once at
 the start too; eScribe's is read for each portal host that resolves, and a host whose robots.txt disallows us is
-skipped. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer.
+skipped. PrimeGov and Granicus have ``respect_robots_disallow=False`` (owner, 2026-12-19, #4448) while still reading
+robots.txt for ``Crawl-delay`` and stopping on 403/429/bot checks. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer.
 
 A found portal is written to ``bronze.bronze_jurisdiction_meeting_source`` with ``found_on = '<vendor>_sweep'``, and
 the meeting-source survey keeps it when it surveys the place again. Every place settled in a run that writes goes to
@@ -97,7 +107,14 @@ from scrapers.discovery.survey_meeting_sources import (
     names_state,
     vendor_host_agrees_with_state,
 )
-from scrapers.platforms.http import ROBOT_NAME, USER_AGENT, parse_robots, robots_allows
+from scrapers.platforms.http import (
+    _SEARCH_ENGINES,
+    ROBOT_NAME,
+    USER_AGENT,
+    parse_robots,
+    robots_allows,
+    robots_crawl_delay,
+)
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
@@ -136,6 +153,9 @@ class Vendor:
     page_names_place: bool = False
     # The host came from the government's own website_url record (not a guessed tenant name).
     trust_own_site: bool = False
+    # Honour robots.txt Disallow rules. False only where the owner approved sweeping (2026-12-19, #4448);
+    # Crawl-delay and 403/429/bot-check stops are still honoured either way.
+    respect_robots_disallow: bool = True
 
     def host(self, tenant: str) -> str:
         return httpx.URL(self.probe_url(tenant)).host
@@ -361,7 +381,155 @@ CIVICPLUS = Vendor(
     trust_own_site=True,
 )
 
-VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK, ESCRIBE, LEGISTAR, CIVICPLUS)}
+# --------------------------------------------------------------------------------------------- PrimeGov / Granicus
+
+_LOGIN_PATH = re.compile(r"/(?:account/)?login|notfound\.aspx", re.IGNORECASE)
+_LOGIN_FORM_ACTION = re.compile(r"action=[\"'][^\"']*/(?:account/)?login", re.IGNORECASE)
+_PASSWORD_INPUT = re.compile(r"<input[^>]+type=[\"']password[\"']", re.IGNORECASE)
+_ERROR_STUB = re.compile(
+    r"not found|invalid view|view not found|error occurred|page cannot be found",
+    re.IGNORECASE,
+)
+_PRIMEGOV_PORTAL_MARKER = re.compile(r"public/portal|agenda|minutes|meeting", re.IGNORECASE)
+_GRANICUS_ARCHIVE_MARKER = re.compile(
+    r"ViewPublisher\.php|ViewPublisherRSS\.php|AgendaViewer\.php|MinutesViewer\.php|MediaPlayer\.php|view_id=",
+    re.IGNORECASE,
+)
+
+
+def _strip_html(raw: str) -> str:
+    body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw, flags=re.IGNORECASE | re.DOTALL)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
+
+
+def _response_path(resp: httpx.Response) -> str:
+    try:
+        return resp.url.path
+    except RuntimeError:
+        return ""
+
+
+def primegov_guesses(place: Place) -> list[Guess]:
+    """Tenant names to try on ``<tenant>.primegov.com``, most likely first.
+
+    Unknown tenants fail DNS cleanly (``dns_first=True``). Every guess is judged by the portal
+    page text (``page_names_place=True``), so every kind is ``exact``.
+    """
+    st = place.state_code.lower()
+    base = base_name(place)
+    if not base or not st:
+        return []
+    if place.is_county:
+        names = [f"{base}county", base, f"{base}{st}", f"{base}co{st}", f"{base}county{st}"]
+    else:
+        lead = "townof" if place.jurisdiction_type == "town" else "cityof"
+        names = [base, f"{base}{st}", f"{base}-{st}", f"{lead}{base}"]
+    seen: set[str] = set()
+    out: list[Guess] = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            out.append(Guess(n, "exact"))
+    return out
+
+
+def primegov_read(resp: httpx.Response) -> str | None:
+    """Readable text of ``/public/portal``; None for 404, redirects, login pages, or empty/error stubs."""
+    if resp.status_code == 404 or 300 <= resp.status_code < 400:
+        return None
+    if resp.status_code != 200:
+        raise VendorError(f"HTTP {resp.status_code}")
+    if _LOGIN_PATH.search(_response_path(resp)):
+        return None
+    raw = resp.text
+    if _LOGIN_FORM_ACTION.search(raw):
+        return None
+    text = _strip_html(raw)
+    if not text:
+        return None
+    if len(text) < 300 and _ERROR_STUB.search(text):
+        return None
+    if _PASSWORD_INPUT.search(raw) and not _PRIMEGOV_PORTAL_MARKER.search(raw):
+        return None
+    return text
+
+
+PRIMEGOV = Vendor(
+    name="primegov",
+    platform="primegov",
+    robots_url="",
+    guesses=primegov_guesses,
+    probe_url=lambda tenant: f"https://{tenant}.primegov.com/public/portal",
+    portal_url=lambda tenant: f"https://{tenant}.primegov.com/public/portal",
+    read=primegov_read,
+    dns_first=True,
+    robots_per_host=True,
+    page_names_place=True,
+    respect_robots_disallow=False,  # owner, 2026-12-19, #4448
+)
+
+
+def granicus_guesses(place: Place) -> list[Guess]:
+    """Tenant names to try on ``<tenant>.granicus.com``, most likely first.
+
+    Unknown tenants return HTTP 404 (not a DNS miss). Every guess is judged by the
+    ``ViewPublisher.php?view_id=1`` page text (``page_names_place=True``), so every kind is ``exact``.
+    """
+    st = place.state_code.lower()
+    base = base_name(place)
+    if not base or not st:
+        return []
+    if place.is_county:
+        names = [f"{base}county", base, f"{base}{st}", f"{base}county{st}", f"{base}co{st}"]
+    else:
+        lead = "townof" if place.jurisdiction_type == "town" else "cityof"
+        tail = "town" if place.jurisdiction_type == "town" else "city"
+        names = [base, f"{base}{st}", f"{base}-{st}", f"{base}{tail}", f"{lead}{base}"]
+    seen: set[str] = set()
+    out: list[Guess] = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            out.append(Guess(n, "exact"))
+    return out
+
+
+def granicus_read(resp: httpx.Response) -> str | None:
+    """Readable text of ``ViewPublisher.php?view_id=1``; None for 404, redirects, login pages, or error stubs."""
+    if resp.status_code == 404 or 300 <= resp.status_code < 400:
+        return None
+    if resp.status_code != 200:
+        raise VendorError(f"HTTP {resp.status_code}")
+    if _LOGIN_PATH.search(_response_path(resp)):
+        return None
+    raw = resp.text
+    if _LOGIN_FORM_ACTION.search(raw):
+        return None
+    text = _strip_html(raw)
+    if not text:
+        return None
+    if len(text) < 300 and _ERROR_STUB.search(text):
+        return None
+    if _PASSWORD_INPUT.search(raw) and not _GRANICUS_ARCHIVE_MARKER.search(raw):
+        return None
+    return text
+
+
+GRANICUS = Vendor(
+    name="granicus",
+    platform="granicus",
+    robots_url="https://loudoun.granicus.com/robots.txt",
+    guesses=granicus_guesses,
+    probe_url=lambda tenant: f"https://{tenant}.granicus.com/ViewPublisher.php?view_id=1",
+    portal_url=lambda tenant: f"https://{tenant}.granicus.com/ViewPublisher.php?view_id=1",
+    read=granicus_read,
+    page_names_place=True,
+    respect_robots_disallow=False,  # owner, 2026-12-19, #4448
+)
+
+VENDORS: dict[str, Vendor] = {
+    v.name: v for v in (CIVICCLERK, ESCRIBE, LEGISTAR, CIVICPLUS, PRIMEGOV, GRANICUS)
+}
 
 
 # --------------------------------------------------------------------------------------------------------- judging
@@ -439,7 +607,7 @@ _SCHOOL_NAME = re.compile(
 def judge_page(
     place: Place, vendor: Vendor, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]],
 ) -> tuple[str, str]:
-    """(result, why) for a portal page whose address alone doesn't say which place it is (eScribe, Legistar)."""
+    """(result, why) for a portal page whose address alone doesn't say which place it is (eScribe, Legistar, PrimeGov, Granicus)."""
     gov = _government(place)
     # "Gloucester County Public Schools" names the schools, not the county.
     text = _SCHOOL_NAME.sub(" ", text)
@@ -489,6 +657,13 @@ class Session:
         self.resolved, self.pages, self.robots = {}, {}, {}
 
 
+def _effective_crawl_delay(parser: Any, vendor: Vendor) -> float:
+    """Honour Crawl-delay for our agent; when ignoring Disallow on owner-approved vendors
+    (2026-12-19, #4448), also honour Crawl-delay set for named search engines (e.g. Granicus's 10 s)."""
+    agents = (ROBOT_NAME,) if vendor.respect_robots_disallow else (ROBOT_NAME, *_SEARCH_ENGINES)
+    return max((robots_crawl_delay(parser, a) for a in agents), default=0.0)
+
+
 async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
     host = vendor.host(tenant)
     if host not in s.robots:
@@ -496,10 +671,21 @@ async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
         url = f"https://{host}/robots.txt"
         try:
             resp = await s.client.get(url)
-            parser = parse_robots(url, resp.status_code, resp.text)
         except httpx.HTTPError as exc:
             raise VendorError(f"robots.txt: {exc!r}"[:200]) from exc
-        s.robots[host] = robots_allows(parser, vendor.probe_url(tenant), ROBOT_NAME)
+        ctype = resp.headers.get("content-type", "")
+        reason = challenge_reason(resp.text if "html" in ctype else "", resp.status_code)
+        if resp.status_code in (403, 429) or reason:
+            raise VendorBlocked(f"{url}: {reason or resp.status_code}")
+        parser = parse_robots(url, resp.status_code, resp.text)
+        delay = _effective_crawl_delay(parser, vendor)
+        if delay > s.pacer.gap and not vendor.trust_own_site:
+            logger.info("{}: honouring Crawl-delay of {}s (raising gap from {}s)", host, delay, s.pacer.gap)
+            s.pacer.gap = delay
+        if not vendor.respect_robots_disallow:
+            s.robots[host] = True
+        else:
+            s.robots[host] = robots_allows(parser, vendor.probe_url(tenant), ROBOT_NAME)
     return s.robots[host]
 
 
@@ -604,12 +790,29 @@ def write_found(conn: Any, vendor: Vendor, place: Place, tenant: str) -> None:
     conn.commit()
 
 
-async def robots_allow(client: httpx.AsyncClient, vendor: Vendor) -> bool:
+async def check_robots(client: httpx.AsyncClient, vendor: Vendor) -> tuple[bool, float]:
+    """Read the vendor's shared robots.txt once: return ``(allowed, crawl_delay_s)``.
+
+    Raises :class:`VendorBlocked` on 403/429 or a bot check. When ``vendor.respect_robots_disallow`` is ``False``
+    (owner, 2026-12-19, #4448), ``Disallow`` does not stop the sweep, but ``Crawl-delay`` is still returned.
+    """
     if not vendor.robots_url:  # read for each host instead
-        return True
+        return True, 0.0
     resp = await client.get(vendor.robots_url)
+    ctype = resp.headers.get("content-type", "")
+    reason = challenge_reason(resp.text if "html" in ctype else "", resp.status_code)
+    if resp.status_code in (403, 429) or reason:
+        raise VendorBlocked(f"{vendor.robots_url}: {reason or resp.status_code}")
     parser = parse_robots(vendor.robots_url, resp.status_code, resp.text)
-    return robots_allows(parser, vendor.probe_url("example"), ROBOT_NAME)
+    delay = _effective_crawl_delay(parser, vendor)
+    if not vendor.respect_robots_disallow:
+        return True, delay
+    return robots_allows(parser, vendor.probe_url("example"), ROBOT_NAME), delay
+
+
+async def robots_allow(client: httpx.AsyncClient, vendor: Vendor) -> bool:
+    allowed, _ = await check_robots(client, vendor)
+    return allowed
 
 
 async def sweep(
@@ -639,10 +842,18 @@ async def sweep(
     own = client is None
     client = client or httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_S, follow_redirects=False)
     try:
-        if not await robots_allow(client, vendor):
+        try:
+            allowed, crawl_delay = await check_robots(client, vendor)
+        except VendorBlocked as exc:
+            logger.warning("{} robots.txt answered with a block ({}); stopping", vendor.name, exc)
+            return {"checked": 0, "by_result": {}, "found": [], "stopped": "blocked"}
+        if not allowed:
             logger.warning("{}'s robots.txt disallows us; stopping", vendor.name)
             return {"checked": 0, "by_result": {}, "found": [], "stopped": "robots"}
-        session = Session(client, Pacer(args.gap), Pacer(DNS_GAP_S), resolver)
+        gap = max(args.gap, crawl_delay)
+        if crawl_delay > args.gap:
+            logger.info("{}: honouring Crawl-delay of {}s (overriding --gap {}s)", vendor.name, crawl_delay, args.gap)
+        session = Session(client, Pacer(gap), Pacer(DNS_GAP_S), resolver)
         errors_in_a_row = 0
         with log_path.open("a") as log:
             for i, place in enumerate(todo, 1):

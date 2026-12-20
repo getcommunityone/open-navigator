@@ -29,13 +29,15 @@ python -m scrapers.discovery.vendor_sweep --vendor civicclerk                   
 | Legistar | `<tenant>.legistar.com/`; counties try `<name>county`, `<name>`, `<name><st>`, `<name>county<st>`, `countyof<name>`; municipalities try `<name>`, `<name><st>`, `<name>-<st>`, `cityof<name>` / `townof<name>` | We do not sweep `webapi.legistar.com` (HTTP 403 Akamai "Access Denied" for unknown tenants). A made-up portal name returns HTTP 200 with `"Invalid parameters!"` instead of a 404 or DNS miss, so each guess is read once on the portal host and its page text (title and body, without scripts or styles) must name the government and its state |
 | CivicPlus Agenda Center | `https://<website_host>/AgendaCenter`, using each government's own `website_url` on record (social/non-gov hosts skipped) | Checks that host's `robots.txt` first; keeps HTTP 200 pages that carry real CivicPlus AgendaCenter markup (`/AgendaCenter/ViewFile/(Agenda|Minutes)/_MMDDYYYY-ID`, `catAgendaRow`, `cp-Agenda`, or `cat-listing` + `CivicPlus`), rejecting 404s, redirects, and soft-404 pages |
 
-Still to come: BoardDocs. Dropped: NovusAGENDA (wildcard DNS `69.5.90.24` dropping TLS, #3237). Two wait on the
-owner (checked 2026-12-18):
+Still to come: BoardDocs. Dropped: NovusAGENDA (wildcard DNS `69.5.90.24` dropping TLS, #3237). Owner decisions
+(2026-12-19, #4448; checked 2026-12-18):
 
-- **IQM2** asks for 60 seconds between requests in its robots.txt (`Crawl-delay: 60`). A full sweep of about 70,000
-  guesses would take about 49 days, so it needs a much shorter list first.
-- **PrimeGov**'s robots.txt disallows every agent. AGENTS.md lets us read a government's official archive there, but a
-  sweep that guesses tenants is a different use, so the owner decides first.
+- **IQM2** (full sweep skipped): asks for 60 seconds between requests in its robots.txt (`Crawl-delay: 60`). A full sweep
+  of about 70,000 guesses would take about 49 days, violating the 3-day rule; any future run must use a short capped
+  list (≤ 4,320 requests = 3 days max).
+- **Granicus and PrimeGov** (allowed): polite subdomain/tenant sweeps to discover public government portals are allowed
+  even where `robots.txt` disallows every agent, identifying as `open-navigator`, one request at a time, stopping on
+  403/429/bot check, and never logging in.
 
 The CivicClerk pattern comes from the 723 portals we had found by link on 2026-12-18: 534 cities and towns are
 `<name><st>`, and 136 counties `<name>co<st>` or `<name>county<st>`. Two of the county-style names belong to the

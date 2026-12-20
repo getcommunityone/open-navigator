@@ -369,6 +369,11 @@ conflict, the rule wins: stop and ask the owner.
       restrict copying without the owner's consent; the owner decided these files are the district's public record
       (#4574). A student named in a file is never named, quoted or tagged in what we serve (see "Minors and students").
       A no from the district or ParentSquare stops the read.
+    - **Granicus and PrimeGov tenant sweeps (owner, 2026-12-19, #4448):** allowed — polite subdomain/tenant sweeps to
+      discover public government portals, still identifying as `open-navigator`, one request at a time, stopping on
+      403/429/bot check, never logging in.
+    - **IQM2 tenant sweep (owner, 2026-12-19, #4448):** full sweep skipped (`Crawl-delay: 60` ≈ 49 days violates the
+      3-day rule); any future run must use a short capped list (≤ 4,320 requests = 3 days max).
   - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
     its ordinances and resolutions, and its official zoning map. In the US, the text of law can't be copyrighted
     (*Georgia v. Public.Resource.Org*, 2020; *Veeck v. SBCCI*, 2002). Read it politely, from the government's own site
