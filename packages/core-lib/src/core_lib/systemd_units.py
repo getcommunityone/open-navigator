@@ -263,6 +263,9 @@ def main(argv: list[str] | None = None, *, systemctl: Systemctl = run_systemctl)
     units = unit_status(root, unit_dir)
     if args.command == "status":
         print(render_status(units, unit_dir, systemctl))
+        from core_lib import jobs_checkout as jc
+
+        print(jc.status_line(jc.Paths(main=jc.main_dir(), jobs=jc.jobs_dir())))
         return 0
     try:
         picked = select_units(units, args.units)
