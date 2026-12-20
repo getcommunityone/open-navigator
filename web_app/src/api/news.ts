@@ -18,6 +18,9 @@ export interface NewsItem {
   /** 'exact', 'day' or 'about' (counted back from a relative age, #3199). */
   story_at_precision?: string | null
   state_code: string | null
+  /** The Internet Archive's saved copy of the homepage that listed the story: a story from the place's own news site
+   * (source 'ia_local_news', #4916). Null or absent otherwise. */
+  archive_url?: string | null
 }
 
 export interface NewsResponse {

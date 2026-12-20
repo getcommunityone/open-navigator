@@ -61,7 +61,27 @@ none. Patch neighbourhood pages (Hollywood, La Jolla) match no government, so th
 
 A story from a matched site reaches `news_item_jurisdiction` with `match_basis = 'outlet_home'`.
 
-## Limits
+## Where it shows (#4916)
+
+A place's **Local News** tab (`/jurisdiction/:id/news`) shows the local government stories from the place's own news
+sites from the last four weeks, next to the topic stories it already had. They come from `place_local_news` (served
+in `public`; local only until the owner publishes it), through `GET /api/news?jurisdiction_id=…` with no topic. Each
+story links to the newsroom's page and to the Internet Archive's saved copy of the homepage that listed it.
+
+A story is shown when all of these hold:
+
+1. Its site serves one city or town (the matching rules above).
+2. Its headline names a local government body, action or public service, as whole words: a council, board, mayor or
+   vote; a budget, tax, zoning or ordinance; or a public service such as parks, transit, sidewalks, the library or
+   the animal shelter. The word is kept as `match_text` and marked in the headline. Crime, sports, weather and
+   shopping headlines don't name one, so they stay off. Sports, obituary and opinion pages are left out by their
+   address.
+3. It passes the same name gate as every other news story: `news_gate` in dbt, and again in the API when it is
+   served. A headline with a first name, an initial or a withheld word is left out, never shortened.
+
+Patch's newsletter copies ("🌱 Patch AM: …") lose that prefix, so they collapse into the story itself.
+
+
 
 - The list covers the sites the Internet Archive chose to save, not every local outlet.
 - A site that blocks the Internet Archive, or whose homepage is drawn only in the browser, gives no stories.

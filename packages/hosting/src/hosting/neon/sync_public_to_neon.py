@@ -196,6 +196,9 @@ NON_SERVING = frozenset(
     {
         # Library of Congress place headings (#4756): local only until the owner chooses to publish them
         "place_loc_name",
+        # Local government stories from each place's own news site, via the Internet Archive (#4916): local only
+        # until the owner chooses to publish them; the API serves nothing from it where it is missing.
+        "place_local_news",
         # Archive.org Community Media meetings (#4889): local only until the owner chooses to publish them
         "meeting_internet_archive",
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
