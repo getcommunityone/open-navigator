@@ -40,6 +40,16 @@ def test_seed_list_keys_hosts_and_excludes_competitors():
     assert ln.is_excluded_host("seattletimes.com") is False
 
 
+def test_select_sites_allows_extra_non_competitor_domains():
+    seeds = ln.parse_seed_list("https://ajc.com/\nhttps://seattletimes.com/")
+    got = ln.select_sites(
+        seeds,
+        ["ajc.com", "tuscaloosathread.com", "patch.com/alabama/tuscaloosa"],
+    )
+    assert [s.site_key for s in got] == ["ajc.com", "tuscaloosathread.com"]
+    assert got[1].site_url == "https://tuscaloosathread.com/"
+
+
 @pytest.mark.parametrize(
     "url,ok",
     [
