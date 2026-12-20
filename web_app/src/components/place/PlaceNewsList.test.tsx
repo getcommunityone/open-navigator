@@ -19,9 +19,12 @@ const base: NewsItem = {
 }
 
 describe('PlaceNewsList', () => {
-  it('renders publisher monogram badge, linked headline, date, author, and archive link', () => {
+  it('renders direct publisher favicon, linked headline, date, author, and archive link', () => {
     const html = renderToStaticMarkup(<PlaceNewsList items={[base]} />)
-    expect(html).toContain('data-testid="news-publisher-badge">RD</span>')
+    expect(html).toContain('data-testid="news-publisher-favicon"')
+    expect(html).toContain('src="https://roughdraftatlanta.com/favicon.ico"')
+    expect(html).toContain('referrerPolicy="no-referrer"')
+    expect(html).toContain('loading="lazy"')
     expect(html).toContain('Rough Draft Atlanta')
     expect(html).toContain(`href="${base.url}"`)
     expect(html).toContain('Dec 14, 2026 · By Jane Reporter')
@@ -29,7 +32,7 @@ describe('PlaceNewsList', () => {
     expect(html).toContain('Saved copy at the Internet Archive')
   })
 
-  it('falls back to hostname monogram and omits author when absent', () => {
+  it('strips www. for favicon host and omits author when absent', () => {
     const item: NewsItem = {
       ...base,
       news_story_id: 's2',
@@ -39,14 +42,14 @@ describe('PlaceNewsList', () => {
       archive_url: null,
     }
     const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
-    expect(html).toContain('data-testid="news-publisher-badge">SE</span>')
+    expect(html).toContain('src="https://seattletimes.com/favicon.ico"')
     expect(html).toContain('seattletimes.com')
     expect(html).toContain('Dec 14, 2026')
     expect(html).not.toContain('By ')
     expect(html).not.toContain('data-testid="news-archive-link"')
   })
 
-  it('keeps search-only pasted stories as plain text with a search link', () => {
+  it('keeps search-only pasted stories as plain text with monogram badge and search link', () => {
     const item: NewsItem = {
       ...base,
       news_story_id: 's3',
@@ -54,6 +57,8 @@ describe('PlaceNewsList', () => {
       url: 'https://news.google.com/search?q=test',
     }
     const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
+    expect(html).toContain('data-testid="news-publisher-badge">RD</span>')
+    expect(html).not.toContain('data-testid="news-publisher-favicon"')
     expect(html).toContain(base.title)
     expect(html).toContain('Search for this story')
     expect(html).toContain(`href="${item.url}"`)
