@@ -103,7 +103,7 @@ export default function SectionBand({
       <span className="folio-band-name" aria-hidden="true">
         {chapter.bandLabel}
       </span>
-      <button type="button" className="folio-band-select" onClick={onChange} aria-label={`Showing ${selection.measure} in ${selection.place}. Change`}>
+      <button type="button" className="folio-band-select" onClick={onChange} aria-label={`${selection.measure} · ${selection.place} change`}>
         <span className="folio-band-measure">{selection.measure}</span>
         <span className="folio-band-place"> · {selection.place}</span>
         <span className="folio-band-change">change</span>

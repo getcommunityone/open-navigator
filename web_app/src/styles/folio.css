@@ -1530,7 +1530,8 @@ html.folio-snap {
     transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .folio-section:not(.is-live) > .folio-spread {
-  opacity: 0.25;
+  /* Keep text at full contrast (#4879). A 0.25 fade made every off-screen label fail axe. */
+  opacity: 1;
   transform: translateY(14px);
 }
 .folio-section.is-away .folio-in,

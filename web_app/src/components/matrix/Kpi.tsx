@@ -19,7 +19,7 @@ export default function Kpi({
     <div className="folio-kpi">
       <dt className="folio-kpi-label">{label}</dt>
       <dd className="m-0">
-        <div className="folio-kpi-num" aria-label={value == null ? 'No data available' : format(value)}>
+        <div className="folio-kpi-num" role="img" aria-label={value == null ? 'No data available' : format(value)}>
           <span aria-hidden="true">{text}</span>
         </div>
         <div className="folio-kpi-sub">{sub}</div>

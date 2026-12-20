@@ -103,7 +103,14 @@ export default function SectionShell({ ctx, id, headline, lead, text, controls, 
         <div className="folio-spread-fig">
           {controls && <div className="folio-controls">{controls}</div>}
           <SectionContext.Provider value={{ seen, el }}>
-            <div className={`folio-figure${seen && !away ? '' : ' folio-prime'}`}>{children}</div>
+            <div
+              className={`folio-figure${seen && !away ? '' : ' folio-prime'}`}
+              tabIndex={0}
+              role="region"
+              aria-label={headline}
+            >
+              {children}
+            </div>
           </SectionContext.Provider>
           <p className="folio-fig">{caption}</p>
           {table && (

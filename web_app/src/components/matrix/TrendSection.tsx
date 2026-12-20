@@ -242,7 +242,7 @@ function TrendChart({ ctx, series, sv }: { ctx: MatrixCtx; series: Series[]; sv:
           />
         </>}
       >
-        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={`${ctx.metricLabel} trend, ${vs[0]} to ${vs[vs.length - 1]}`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-label={`${ctx.metricLabel} trend, ${vs[0]} to ${vs[vs.length - 1]}`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
           <defs>
             <clipPath id={clipId}>
               <rect x={0} y={0} width={Math.max(0, padL + (w - padL) * p)} height={h} />
