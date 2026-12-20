@@ -64,10 +64,23 @@ def _fresh_search_cache():
 
 
 @_pytest.fixture(autouse=True)
-def _no_live_vidnavigator_search(monkeypatch):
+def _no_live_vidnavigator_search():
     """No test spends VidNavigator credits (#4887): a loader's ``load_dotenv`` can put the real key in the environment,
-    and channel discovery would then search for real. A test that wants the client passes its own."""
-    monkeypatch.setenv("VIDNAVIGATOR_SEARCH", "0")
+    and channel discovery would then search for real. A test that wants the client passes its own.
+
+    Sets ``os.environ`` directly, not through ``monkeypatch``: an autouse fixture that asks for ``monkeypatch`` makes it
+    the first fixture set up and the last torn down, so a test's own ``sys.modules`` patches would outlive its other
+    fixtures' teardown (tests/test_telemetry_db.py)."""
+    import os
+
+    name = "VIDNAVIGATOR_SEARCH"
+    before = os.environ.get(name)
+    os.environ[name] = "0"
+    yield
+    if before is None:
+        os.environ.pop(name, None)
+    else:
+        os.environ[name] = before
 
 
 _DB_TRACERS = (

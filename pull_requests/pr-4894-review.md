@@ -31,9 +31,9 @@ as nits. Verdict: approve-with-nits.
 ## CI Status
 | Check | Status |
 |---|---|
-| Documentation Build | failed on `a87c6f232`: `<place> <state>` in the new page parsed as an MDX tag. Fixed in `ddac21df6`; both pages compile with `@mdx-js/mdx` locally. Re-running on the new head. |
-| Backend Tests | pending on the new head |
-| API Types | pending on the new head |
+| Documentation Build | failed on `a87c6f232` (`<place> <state>` in the new page parsed as an MDX tag); fixed in `ddac21df6`, pass on `0bfe2e00a` |
+| Backend Tests | failed on `0bfe2e00a`: `tests/test_telemetry_db.py::test_a_missing_instrumentation_package_warns_and_carries_on` errored because the new autouse fixture used `monkeypatch`. That made `monkeypatch` the first fixture set up and the last torn down, so the test's `sys.modules` patch outlived the `exporter` teardown. Fixed: the fixture sets and restores `os.environ` itself. Passes locally; re-running. |
+| API Types | pass |
 | Frontend Build | skipped (no frontend change) |
 | PR conventions | pass |
 | Trusted author | pass |
