@@ -85,15 +85,22 @@ Leave out the log of a run that is still going: the channels in its current stat
 `--entities counties` or `--entities municipalities` restricts a run to a single entity type (default: all five).
 `--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still missing a channel.
 
+### Cities and towns before school districts (#4937)
+
+The owner asked for every state's cities and towns to be searched before any school district (2026-12-20). A run
+makes its first pass over every state for counties, cities and towns, then a pass over every state for school
+districts, then the special districts pass below. Within a state, `best_first` ranks counties, then cities, then
+towns and townships, then school districts, then special districts, and the most people first within each type.
+
 ### Special districts come last (#4557)
 
 Special districts are the water, fire, transit, housing, park and other special-purpose governments the Census counts:
 39,313 in `public.special_districts`, 10,605 of them with a website. They aren't in `public.jurisdictions`. The owner
 asked for them to be counted and searched, after the other types (2026-12-18).
 
-- **Searched last.** A run does every state's counties, cities, towns and school districts first, then makes a final
-  pass over every state for special districts. `--order launch-first` still ends with that pass, and `--launch-only`
-  leaves them out (no special district is in the launch set).
+- **Searched last.** A run does every state's counties, cities and towns first, then a pass over every state for
+  school districts, then a final pass over every state for special districts. `--order launch-first` still ends with
+  those two passes, and `--launch-only` leaves them out (neither is in the launch set).
 - **Websites first.** Within a state, never-searched districts come first, and those with a website come first among
   them: the website check is free and finds most channels.
 - **Progress.** Each district Discover tries gets a row in `bronze.bronze_jurisdictions_special_districts_scraped`

@@ -31,28 +31,45 @@ def test_special_districts_are_a_default_entity_listed_last() -> None:
     assert mod._ENTITY_SPEC["special_districts"] == ("special_district", SPECIAL)
 
 
-def test_special_districts_are_searched_after_every_state_s_other_types() -> None:
+def test_school_then_special_districts_follow_every_state_s_other_types() -> None:
+    # Cities and towns in every state, then school districts in every state (#4937), then special districts.
     passes = mod.plan_passes(["AL", "GA"], mod.DEFAULT_ENTITIES)
-    first = ("counties", "cities", "townships", "school_districts")
+    first = ("counties", "cities", "townships")
     assert passes == [
         (None, "AL", first),
         (None, "GA", first),
+        (None, "AL", ("school_districts",)),
+        (None, "GA", ("school_districts",)),
         (None, "AL", ("special_districts",)),
         (None, "GA", ("special_districts",)),
     ]
 
 
-def test_launch_first_still_ends_with_special_districts() -> None:
+def test_launch_first_still_ends_with_school_then_special_districts() -> None:
     passes = mod.plan_passes(["AL", "GA"], mod.DEFAULT_ENTITIES, order="launch-first")
     assert [(launch, st) for launch, st, _ in passes] == [
-        ("only", "AL"), ("only", "GA"), ("exclude", "AL"), ("exclude", "GA"), (None, "AL"), (None, "GA"),
+        ("only", "AL"), ("only", "GA"), ("exclude", "AL"), ("exclude", "GA"),
+        (None, "AL"), (None, "GA"), (None, "AL"), (None, "GA"),
     ]
-    assert passes[-1][2] == ("special_districts",)
+    assert [ents for _, _, ents in passes[-4:]] == [("school_districts",)] * 2 + [("special_districts",)] * 2
 
 
 def test_launch_only_leaves_special_districts_out() -> None:
     passes = mod.plan_passes(["AL"], mod.DEFAULT_ENTITIES, launch_only=True)
     assert all("special_districts" not in ents for _, _, ents in passes)
+    assert all("school_districts" not in ents for _, _, ents in passes)  # the launch set is counties and cities
+
+
+def test_no_school_district_before_every_states_cities_and_towns_4937() -> None:
+    passes = mod.plan_passes(["AK", "AL", "WY"], ("cities", "townships", "school_districts"))
+    first_school = next(i for i, (_, _, ents) in enumerate(passes) if "school_districts" in ents)
+    assert all("school_districts" not in ents for _, _, ents in passes[:first_school])
+    assert [st for _, st, ents in passes[:first_school]] == ["AK", "AL", "WY"]
+    assert [st for _, st, _ in passes[first_school:]] == ["AK", "AL", "WY"]
+
+
+def test_school_districts_alone_need_no_first_pass_4937() -> None:
+    assert mod.plan_passes(["AL"], ("school_districts",)) == [(None, "AL", ("school_districts",))]
 
 
 def test_special_districts_alone_need_no_first_pass() -> None:
