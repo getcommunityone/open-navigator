@@ -57,49 +57,90 @@ def test_article_url_rule(url, ok):
     assert ln.is_article_url(url) is ok
 
 
-def test_headline_and_date_from_url():
+def test_date_from_url():
     url = "https://www.tuscaloosanews.com/story/news/local/2026/12/15/city-council-approves-new-budget/7712345/"
-    assert ln.headline_from_url(url) == "City council approves new budget"
     assert ln.date_in_url(url) == date(2026, 12, 15)
-    assert (
-        ln.headline_from_url(
-            "https://x.com/news/school-board-sets-tax-rate-a1b2c3d4e5.html"
-        )
-        == "School board sets tax rate"
-    )
     assert ln.date_in_url("https://x.com/news/school-board-sets-tax-rate") is None
 
 
-def test_articles_from_cdx_window_and_prior_captures():
-    seed = ln.parse_seed_list("https://example.com/")[0]
-    lines = [
-        "20261215101010 https://www.example.com/2026/12/14/council-approves-new-park-plan/",
-        "20261216101010 https://example.com/2026/12/14/council-approves-new-park-plan",  # later capture, same story
-        "20261215101010 https://example.com/2026/10/01/old-story-was-recaptured-again",  # dated before the window
-        "20261217101010 https://example.com/news/county-commission-tables-zoning-vote",  # undated, new
-        "20261217101010 https://example.com/news/evergreen-guide-to-local-parks",  # undated, seen before
-        "20261217101010 https://example.com/tag/county-commission-news-today",  # not an article
-        "garbage",
+def test_pick_stamps_spreads_reads_and_keeps_the_last_capture_before():
+    stamps = ["20261115000000", "20261120000000"] + [
+        f"202612{d:02d}120000" for d in range(1, 21)
     ]
-    prior = {"https://example.com/news/evergreen-guide-to-local-parks"}
-    arts = ln.articles_from_cdx(seed, lines, date(2026, 11, 22), prior)
+    before, chosen = ln.pick_stamps(stamps, date(2026, 11, 22), reads=3)
+    assert before == "20261120000000"
+    assert chosen == ["20261220120000", "20261210120000", "20261201120000"]
+    assert ln.pick_stamps(["20261101000000"], date(2026, 11, 22)) == (
+        "20261101000000",
+        [],
+    )
+
+
+HOME = """<html><head><title>Example Gazette | Springfield, MO</title></head><body>
+<a href="/2026/12/14/council-approves-new-park-plan/">Council approves new park plan for downtown</a>
+<a href="https://www.example.com/news/county-commission-tables-zoning-vote">County commission tables zoning vote</a>
+<a href="/news/evergreen-guide-to-local-parks">Your guide to all the local parks</a>
+<a href="/tag/county-commission-news-today">County commission news today and more</a>
+<a href="https://other.com/news/some-other-site-story-here">Some other site story here</a>
+<a href="/news/county-commission-tables-zoning-vote">Read more</a>
+</body></html>"""
+OLD_HOME = '<a href="/news/evergreen-guide-to-local-parks">Your guide to all the local parks</a>'
+
+
+def test_links_on_page_keeps_own_story_links_with_their_text():
+    seed = ln.parse_seed_list("https://example.com/")[0]
+    assert ln.links_on_page(HOME, seed) == {
+        "https://example.com/2026/12/14/council-approves-new-park-plan": "Council approves new park plan for downtown",
+        "https://example.com/news/county-commission-tables-zoning-vote": "County commission tables zoning vote",
+        "https://example.com/news/evergreen-guide-to-local-parks": "Your guide to all the local parks",
+    }
+    patch = ln.parse_seed_list("https://patch.com/alabama/tuscaloosa")[0]
+    page = (
+        '<a href="/alabama/tuscaloosa/city-council-sets-new-budget">City council sets new budget</a>'
+        '<a href="/georgia/atlanta/city-council-sets-new-budget">Atlanta council sets new budget</a>'
+    )
+    assert list(ln.links_on_page(page, patch)) == [
+        "https://patch.com/alabama/tuscaloosa/city-council-sets-new-budget"
+    ]
+
+
+def _wayback_handler(pages: dict[str, str], stamps: str):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/cdx/" in request.url.path:
+            return httpx.Response(200, text=stamps)
+        for stamp, body in pages.items():
+            if f"/web/{stamp}id_/" in str(request.url):
+                return httpx.Response(200, text=body)
+        return httpx.Response(404)
+
+    return handler
+
+
+def test_read_site_drops_stories_already_up_before_the_window():
+    seed = ln.parse_seed_list("https://example.com/")[0]
+    handler = _wayback_handler(
+        {"20261215101010": HOME, "20261118000000": OLD_HOME},
+        "20261118000000\n20261215101010\n",
+    )
+    wb = ln.Wayback(
+        httpx.Client(transport=httpx.MockTransport(handler)),
+        delay=0,
+        sleep=lambda s: None,
+    )
+    home, arts = ln.read_site(wb, seed, date(2026, 11, 22))
+    assert home.title == "Example Gazette | Springfield, MO" and home.articles == 2
     by_url = {a.url: a for a in arts}
     assert set(by_url) == {
         "https://example.com/2026/12/14/council-approves-new-park-plan",
         "https://example.com/news/county-commission-tables-zoning-vote",
     }
     park = by_url["https://example.com/2026/12/14/council-approves-new-park-plan"]
-    assert park.capture_at.startswith("2026-12-15T10:10:10")
-    assert park.published_on == "2026-12-14"
-    assert (
-        park.wayback_url
-        == "https://web.archive.org/web/20261215101010/https://www.example.com/2026/12/14/council-approves-new-park-plan/"
+    assert park.published_on == "2026-12-14" and park.capture_at.startswith(
+        "2026-12-15T10:10:10"
     )
     assert (
-        by_url[
-            "https://example.com/news/county-commission-tables-zoning-vote"
-        ].published_on
-        is None
+        park.wayback_url
+        == "https://web.archive.org/web/20261215101010/https://example.com/"
     )
 
 
@@ -159,29 +200,20 @@ def test_wayback_stops_on_403_or_untimed_or_long_429(status, headers):
 
 
 def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
-    cdx = (
-        "20261215101010 https://example.com/2026/12/14/council-approves-new-park-plan\n"
-    )
-    page = "<title>Example Gazette | Springfield, MO</title>"
-    calls = {"n": 0}
+    inner = _wayback_handler({"20261215101010": HOME}, "20261215101010\n")
 
     def handler(request: httpx.Request) -> httpx.Response:
-        calls["n"] += 1
         if "second.com" in str(request.url):
             return httpx.Response(403)
-        if "/cdx/" in request.url.path:
-            return httpx.Response(200, text=cdx)
-        return httpx.Response(200, text=page)
+        return inner(request)
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    seeds = ln.parse_seed_list("https://example.com/\nhttps://second.com/")
-    code = ln.run_wayback(
-        seeds,
-        tmp_path,
-        date(2026, 11, 22),
-        ln.Wayback(client, delay=0, sleep=lambda s: None),
+    wb = ln.Wayback(
+        httpx.Client(transport=httpx.MockTransport(handler)),
+        delay=0,
+        sleep=lambda s: None,
     )
-    assert code == 3
+    seeds = ln.parse_seed_list("https://example.com/\nhttps://second.com/")
+    assert ln.run_wayback(seeds, tmp_path, date(2026, 11, 22), wb) == 3
     sites = [json.loads(x) for x in (tmp_path / "sites.jsonl").read_text().splitlines()]
     arts = [
         json.loads(x) for x in (tmp_path / "articles.jsonl").read_text().splitlines()
@@ -189,9 +221,9 @@ def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
     assert [s["site_key"] for s in sites] == ["example.com"]
     assert (
         sites[0]["title"] == "Example Gazette | Springfield, MO"
-        and sites[0]["articles"] == 1
+        and sites[0]["articles"] == 3
     )
-    assert arts[0]["title"] == "Council approves new park plan"
+    assert "Council approves new park plan for downtown" in {a["title"] for a in arts}
 
 
 def test_item_row_uses_the_first_capture_and_url_date():
@@ -207,4 +239,4 @@ def test_item_row_uses_the_first_capture_and_url_date():
     assert row[1] == "ia_local_news" and row[3] == "example.com"
     assert row[7] == "2026-12-14T00:00:00+00:00"
     assert row[10] == "2026-12-15T10:10:10+00:00"
-    assert row[9].adapted["title_from"] == "url_slug"
+    assert row[9].adapted["title_from"] == "link_text"

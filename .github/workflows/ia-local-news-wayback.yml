@@ -51,15 +51,21 @@ jobs:
         env:
           PYTHONPATH: packages/ingestion/src
           SINCE_DAYS: ${{ inputs.since_days || '28' }}
-          LIMIT: ${{ github.event_name == 'pull_request' && '3' || inputs.limit || '0' }}
+          LIMIT: ${{ inputs.limit || '0' }}
+          # A pull request reads only these sites, to check the Wayback Machine answers and how fast.
+          PR_SITES: patch.com/alabama/tuscaloosa,tuscaloosanews.com,ajc.com,roughdraftatlanta.com,seattletimes.com,patch.com/georgia/atlanta
         run: |
-          python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" \
-            --limit "$LIMIT" --shard "${{ matrix.shard }}/8"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$PR_SITES"
+          else
+            python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" \
+              --limit "$LIMIT" --shard "${{ matrix.shard }}/8"
+          fi
       - name: Show what the shard read
         if: always()
         run: |
           echo "sites: $(wc -l < out/sites.jsonl 2>/dev/null || echo 0)  articles: $(wc -l < out/articles.jsonl 2>/dev/null || echo 0)"
-          head -c 1500 out/sites.jsonl 2>/dev/null || true
+          head -c 4000 out/sites.jsonl 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -10,19 +10,21 @@ read through the Wayback Machine's public CDX API instead.
 
 * ``sites`` loads the seed list into ``bronze.bronze_ia_local_news_site`` (one row per seed URL).
 * ``wayback`` needs no database: it reads the seed list from archive.org and, for each site, asks the
-  Wayback CDX API for the HTML pages captured since the start date (and, for article URLs with no date in
-  the path, which of them were already captured in the 60 days before it, so an old story re-captured is
-  not taken for a new one). It reads the newest saved homepage for the place the site declares (title,
-  og:site_name, meta description, JSON-LD addressLocality / addressRegion). It writes ``sites.jsonl`` and
-  ``articles.jsonl`` to ``--out``. It runs in a GitHub Actions job because the VPN here blocks
+  Wayback CDX API for the days its homepage was captured (an exact-URL lookup, which is fast; a whole-site
+  lookup scans every capture the site ever had and took about 47 s a site). It reads up to ``HOME_READS``
+  saved homepages spread across the window and keeps the site's own story links with their link text, the
+  headline as the site printed it. A story already on the last homepage saved before the window is dropped
+  unless its URL dates it inside the window. The newest homepage also gives the place the site declares
+  (title, og:site_name, meta description, JSON-LD addressLocality / addressRegion). It writes ``sites.jsonl``
+  and ``articles.jsonl`` to ``--out``. It runs in a GitHub Actions job because the VPN here blocks
   web.archive.org.
 * ``load`` lands those files: homepage signals in ``bronze.bronze_ia_local_news_site_home``, articles in
   ``bronze.bronze_news_item`` with ``source = 'ia_local_news'``. Upsert only.
 
 Politeness (AGENTS.md, "Scraping"): every request names ``open-navigator``, one at a time, at least
 ``DELAY`` seconds apart. A 429 with a Retry-After of at most ``MAX_WAIT`` is waited out once; a second 429,
-an untimed one, or a 403 stops the run (exit 3) with everything gathered so far written. Only a headline
-read from the article's own URL, its date and its link are kept: no article text.
+an untimed one, or a 403 stops the run (exit 3) with everything gathered so far written. Only a story's headline
+(its link text on the site's own homepage), its date and its link are kept: no article text.
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ from datetime import UTC, date, datetime, timedelta
 from html import unescape
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from loguru import logger
@@ -50,10 +52,10 @@ CDX_URL = "https://web.archive.org/cdx/search/cdx"
 REPLAY_URL = "https://web.archive.org/web/{stamp}id_/{url}"
 WAYBACK_LINK = "https://web.archive.org/web/{stamp}/{url}"
 USER_AGENT = "open-navigator/1.0 (civic research; https://github.com/getcommunityone/open-navigator)"
-DELAY = 1.5
+DELAY = 1.0
 MAX_WAIT = 300.0
-PRIOR_DAYS = 60
-CDX_LIMIT = 20000
+PRIOR_DAYS = 10
+HOME_READS = 3
 HOME_BYTES = 400_000
 MAX_FAILURES_IN_A_ROW = 25
 
@@ -206,7 +208,8 @@ def parse_seed_list(text: str) -> list[Seed]:
 
 
 def is_article_url(url: str) -> bool:
-    """A story page: no query, not a section/tag/author/obituary page, and a slug of at least four words."""
+    """A story page: no query, not a section/tag/author/obituary page, and a slug of at least three words, a
+    date in the path, or a numeric id under a story/article/news segment."""
     parts = urlsplit(url)
     if parts.query:
         return False
@@ -217,7 +220,13 @@ def is_article_url(url: str) -> bool:
         r"\.(?:jpe?g|png|gif|svg|pdf|xml|json|css|js|mp[34]|ico|txt)$", segs[-1]
     ):
         return False
-    return len(_slug_words(segs)) >= 4
+    if len(_slug_words(segs)) >= 3:
+        return True
+    if _DATE_IN_PATH.search(parts.path) and len(segs) >= 4:
+        return True
+    return bool(re.fullmatch(r"\d{5,}", _EXT.sub("", segs[-1]))) and any(
+        s in {"story", "stories", "article", "articles", "news"} for s in segs[:-1]
+    )
 
 
 def _slug_words(segs: list[str]) -> list[str]:
@@ -231,15 +240,6 @@ def _slug_words(segs: list[str]) -> list[str]:
         if len(words) > len(best):
             best = words
     return best
-
-
-def headline_from_url(url: str) -> str | None:
-    """The headline the URL spells out: its slug's words, the first one capitalised. None when it is too short."""
-    words = _slug_words([s for s in urlsplit(url).path.split("/") if s])
-    if len(words) < 4:
-        return None
-    text = " ".join(words)
-    return text[:1].upper() + text[1:]
 
 
 def date_in_url(url: str) -> date | None:
@@ -257,46 +257,6 @@ def canonical_url(url: str) -> str:
     parts = urlsplit(url)
     path = parts.path.rstrip("/") or "/"
     return f"https://{_bare_host(parts.netloc)}{path}"
-
-
-def articles_from_cdx(
-    seed: Seed, lines: Iterable[str], since: date, prior_urls: set[str] | None = None
-) -> list[Article]:
-    """Articles from CDX lines ``timestamp original``. A URL with a date before ``since`` is dropped; one
-    with no date is dropped when it was already captured before ``since`` (``prior_urls``)."""
-    first: dict[str, tuple[str, str]] = {}
-    for line in lines:
-        bits = line.split(" ", 1)
-        if len(bits) != 2 or not bits[0].isdigit():
-            continue
-        stamp, original = bits[0], bits[1].strip()
-        if not is_article_url(original):
-            continue
-        url = canonical_url(original)
-        if url not in first or stamp < first[url][0]:
-            first[url] = (stamp, original)
-    out: list[Article] = []
-    for url, (stamp, original) in first.items():
-        day = date_in_url(url)
-        if day is not None and day < since:
-            continue
-        if day is None and prior_urls is not None and url in prior_urls:
-            continue
-        title = headline_from_url(url)
-        if not title:
-            continue
-        out.append(
-            Article(
-                site_key=seed.site_key,
-                url=url,
-                title=title,
-                published_on=day.isoformat() if day else None,
-                capture_at=_stamp_iso(stamp),
-                wayback_url=WAYBACK_LINK.format(stamp=stamp, url=original),
-            )
-        )
-    out.sort(key=lambda a: a.capture_at, reverse=True)
-    return out
 
 
 def _stamp_iso(stamp: str) -> str:
@@ -410,30 +370,26 @@ class Wayback:
             return self.get(url, params)
         return resp
 
-    def cdx(self, seed: Seed, start: date, end: date | None = None) -> list[str]:
-        prefix = seed.site_key if "/" in seed.site_key else seed.host
+    def homepage_stamps(self, seed: Seed, start: date) -> list[str]:
+        """One capture a day of the site's homepage since ``start``, oldest first (an exact-URL lookup: fast)."""
         params: list[tuple[str, Any]] = [
-            ("url", prefix + ("/" if "/" in seed.site_key else "")),
-            ("matchType", "prefix" if "/" in seed.site_key else "domain"),
+            ("url", seed.site_url),
             ("from", start.strftime("%Y%m%d")),
             ("filter", "statuscode:200"),
-            ("filter", "mimetype:text/html"),
-            ("collapse", "urlkey"),
-            ("fl", "timestamp,original"),
-            ("limit", str(CDX_LIMIT)),
+            ("collapse", "timestamp:8"),
+            ("fl", "timestamp"),
         ]
-        if end is not None:
-            params.append(("to", end.strftime("%Y%m%d")))
         resp = self.get(CDX_URL, params)
         resp.raise_for_status()
-        return resp.text.splitlines()
+        return [ln.strip() for ln in resp.text.splitlines() if ln.strip().isdigit()]
 
-    def home(self, seed: Seed) -> tuple[httpx.Response, str]:
-        url = REPLAY_URL.format(
-            stamp=datetime.now(UTC).strftime("%Y%m%d"), url=seed.site_url
-        )
-        resp = self.get(url)
-        return resp, resp.text[:HOME_BYTES]
+    def page(self, stamp: str, url: str) -> httpx.Response:
+        """The page as captured (``id_``: the original HTML, links not rewritten). One retry on a 5xx."""
+        resp = self.get(REPLAY_URL.format(stamp=stamp, url=url))
+        if resp.status_code >= 500:
+            self.sleep(5)
+            resp = self.get(REPLAY_URL.format(stamp=stamp, url=url))
+        return resp
 
 
 def retry_after(value: str | None) -> float | None:
@@ -450,33 +406,65 @@ def _stamp_from_replay(url: str) -> str | None:
     return _stamp_iso(m.group(1)) if m else None
 
 
+def pick_stamps(
+    stamps: list[str], since: date, reads: int = HOME_READS
+) -> tuple[str | None, list[str]]:
+    """The last capture before ``since`` (to drop stories already up), and up to ``reads`` captures in the
+    window, newest first, spread about evenly across it."""
+    cut = since.strftime("%Y%m%d")
+    before = [s for s in stamps if s[:8] < cut]
+    inside = sorted((s for s in stamps if s[:8] >= cut), reverse=True)
+    if len(inside) <= reads:
+        chosen = inside
+    else:
+        step = (len(inside) - 1) / (reads - 1)
+        chosen = [inside[round(i * step)] for i in range(reads)]
+    return (before[-1] if before else None), chosen
+
+
+_LINK = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_HREF = re.compile(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+_NAV_TEXT = re.compile(
+    r"^(read more|continue reading|more|click here|full story|watch|listen)\b",
+    re.IGNORECASE,
+)
+
+
+def links_on_page(page: str, seed: Seed) -> dict[str, str]:
+    """Story links on a captured homepage: the site's own article URLs and their link text (the headline).
+    A link whose text is shorter than four words is skipped; the longest text for a URL is kept."""
+    base = seed.site_url
+    scope = seed.site_key.split("/", 1)[1] if "/" in seed.site_key else None
+    out: dict[str, str] = {}
+    for attrs, inner in _LINK.findall(page):
+        m = _HREF.search(attrs)
+        if not m:
+            continue
+        href = (m.group(1) or m.group(2) or "").strip()
+        if not href or href.startswith(("#", "mailto:", "javascript:", "tel:")):
+            continue
+        absolute = urljoin(base, unescape(href))
+        parts = urlsplit(absolute)
+        host = _bare_host(parts.netloc)
+        if host != seed.host and not host.endswith("." + seed.host):
+            continue
+        if scope and not parts.path.lower().lstrip("/").startswith(scope):
+            continue
+        if not is_article_url(absolute.split("#", 1)[0]):
+            continue
+        text = _clean(inner, 300)
+        if not text or len(text.split()) < 4 or _NAV_TEXT.match(text):
+            continue
+        url = canonical_url(absolute)
+        if len(text) > len(out.get(url, "")):
+            out[url] = text
+    return out
+
+
 def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Article]]:
-    """The site's articles since ``since`` and its homepage signals. Network errors land in ``error``."""
-    articles: list[Article] = []
-    error = None
-    try:
-        lines = wb.cdx(seed, since)
-        dated_ok = [ln for ln in lines if " " in ln]
-        undated = any(
-            date_in_url(ln.split(" ", 1)[1]) is None
-            for ln in dated_ok
-            if is_article_url(ln.split(" ", 1)[1])
-        )
-        prior: set[str] | None = None
-        if undated:
-            prior_lines = wb.cdx(
-                seed, since - timedelta(days=PRIOR_DAYS), since - timedelta(days=1)
-            )
-            prior = {
-                canonical_url(ln.split(" ", 1)[1].strip())
-                for ln in prior_lines
-                if " " in ln
-            }
-        articles = articles_from_cdx(seed, lines, since, prior)
-    except Blocked:
-        raise
-    except (httpx.HTTPError, ValueError) as exc:
-        error = f"cdx: {type(exc).__name__}: {exc}"[:300]
+    """The stories the site's homepage listed since ``since`` and what the homepage declares about the site.
+    A story already on the last homepage before ``since`` is dropped unless its URL dates it inside the window.
+    Network errors land in ``error``; a 403 or a second 429 raises ``Blocked``."""
     home = SiteHome(
         site_key=seed.site_key,
         capture_url=None,
@@ -487,23 +475,67 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
         description=None,
         locality=None,
         region=None,
-        articles=len(articles),
-        error=error,
+        articles=0,
     )
+    found: dict[
+        str, tuple[str, str, str]
+    ] = {}  # url -> (first stamp, headline, original url)
     try:
-        resp, page = wb.home(seed)
-        home.http_status = resp.status_code
-        home.capture_url = str(resp.url)
-        home.capture_at = _stamp_from_replay(str(resp.url))
-        if resp.status_code == 200:
-            for k, v in parse_home(page).items():
-                setattr(home, k, v)
+        stamps = wb.homepage_stamps(seed, since - timedelta(days=PRIOR_DAYS))
+        before, chosen = pick_stamps(stamps, since)
+        if not chosen:
+            home.error = "no homepage capture in the window"
+            return home, []
+        for n, stamp in enumerate(chosen):
+            resp = wb.page(stamp, seed.site_url)
+            if n == 0:
+                home.http_status = resp.status_code
+                home.capture_url = str(resp.url)
+                home.capture_at = _stamp_from_replay(str(resp.url)) or _stamp_iso(stamp)
+            if resp.status_code != 200:
+                continue
+            text = resp.text[:HOME_BYTES]
+            if n == 0:
+                for k, v in parse_home(text).items():
+                    setattr(home, k, v)
+            for url, headline in links_on_page(text, seed).items():
+                prev = found.get(url)
+                if prev is None or stamp < prev[0]:
+                    found[url] = (
+                        stamp,
+                        headline
+                        if prev is None or len(headline) >= len(prev[1])
+                        else prev[1],
+                        url,
+                    )
+        old: set[str] = set()
+        if before and found:
+            resp = wb.page(before, seed.site_url)
+            if resp.status_code == 200:
+                old = set(links_on_page(resp.text[:HOME_BYTES], seed))
     except Blocked:
         raise
-    except httpx.HTTPError as exc:
-        home.error = (
-            (home.error + "; ") if home.error else ""
-        ) + f"home: {type(exc).__name__}"
+    except (httpx.HTTPError, ValueError) as exc:
+        home.error = f"{type(exc).__name__}: {exc}"[:300]
+    articles: list[Article] = []
+    for url, (stamp, headline, _orig) in found.items():
+        day = date_in_url(url)
+        if day is not None and day < since:
+            continue
+        if day is None and url in old:
+            continue
+        articles.append(
+            Article(
+                site_key=seed.site_key,
+                url=url,
+                title=headline,
+                published_on=day.isoformat() if day else None,
+                capture_at=_stamp_iso(stamp),
+                wayback_url=WAYBACK_LINK.format(stamp=stamp, url=seed.site_url),
+            )
+        )
+    articles.sort(key=lambda a: a.capture_at, reverse=True)
+    home.articles = len(articles)
     return home, articles
 
 
@@ -620,7 +652,7 @@ def item_row(a: dict[str, Any]) -> tuple[Any, ...]:
         "wayback_url": a["wayback_url"],
         "capture_at": a["capture_at"],
         "site_key": a["site_key"],
-        "title_from": "url_slug",
+        "title_from": "link_text",
     }
     return (
         news_item_id(SOURCE, a["url"]),
@@ -734,6 +766,9 @@ def main(argv: list[str] | None = None) -> int:
         "--shard", default="", help="i/n: read every n-th site starting at i"
     )
     p_wb.add_argument("--delay", type=float, default=DELAY)
+    p_wb.add_argument(
+        "--sites", default="", help="comma-separated site keys: read only these"
+    )
     p_load = sub.add_parser("load", help="land wayback JSONL files in bronze")
     p_load.add_argument("folder", type=Path)
     p_load.add_argument("--dry-run", action="store_true")
@@ -778,6 +813,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.shard:
                 i, n = (int(x) for x in args.shard.split("/"))
                 seeds = seeds[i::n]
+            if args.sites:
+                wanted = [k.strip() for k in args.sites.split(",") if k.strip()]
+                by_key = {sd.site_key: sd for sd in seeds}
+                seeds = [by_key[k] for k in wanted if k in by_key]
             seeds = seeds[args.start_at :]
             if args.limit:
                 seeds = seeds[: args.limit]
