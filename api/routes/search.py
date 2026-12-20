@@ -473,7 +473,7 @@ async def _org_filter_where(
     if query and query.strip():
         where_clauses.append(
             "to_tsvector('english', m.org_name) @@ "
-            f"plainto_tsquery('english', ${param_idx})"
+            f"{search_postgres.text_tsquery(query, param_idx)}"
         )
         params.append(query)
         param_idx += 1
@@ -732,13 +732,16 @@ async def count_leaders(
                 idx += 1
 
             if has_query:
+                # Whole-word matching (#4634) mirrors search_officials_pg so
+                # "oral health" never counts "Behavioral Health" officials.
                 where_clauses.append(
-                    f"(full_name ILIKE ${idx} "
-                    f"OR title ILIKE ${idx} "
-                    f"OR jurisdiction ILIKE ${idx})"
+                    f"((full_name ILIKE ${idx} AND full_name ~* ${idx + 1}) "
+                    f"OR (title ILIKE ${idx} AND title ~* ${idx + 1}) "
+                    f"OR (jurisdiction ILIKE ${idx} AND jurisdiction ~* ${idx + 1}))"
                 )
-                params.append(f"%{q}%")
-                idx += 1
+                params.append(search_postgres.like_pattern(q))
+                params.append(search_postgres.word_pattern(q))
+                idx += 2
 
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             sql = f"SELECT count(*) FROM contact_official WHERE {where_sql}"
@@ -1334,7 +1337,7 @@ async def count_decisions(
                 # replacement for the old ad-hoc to_tsvector, matching
                 # search_decisions_pg.
                 where_clauses.append(
-                    f"(d.search_tsv @@ plainto_tsquery('english', ${idx}))"
+                    f"(d.search_tsv @@ {search_postgres.text_tsquery(q, idx)})"
                 )
                 params.append(q)
                 idx += 1
@@ -1429,11 +1432,11 @@ async def count_bills(
             if has_query:
                 where_clauses.append(
                     f"(to_tsvector('english', COALESCE(title, '')) "
-                    f"@@ plainto_tsquery('english', ${idx}) "
+                    f"@@ {search_postgres.text_tsquery(q, idx)} "
                     f"OR LOWER(official_number) LIKE LOWER(${idx + 1}))"
                 )
                 params.append(q)
-                params.append(f"%{q}%")
+                params.append(search_postgres.like_pattern(q))
                 idx += 2
 
             where_clauses.extend(search_postgres.decision_date_exists(dates, params, "event_bill.c1_event_id"))
@@ -1931,11 +1934,13 @@ async def count_grants(
 
             if has_query:
                 where_clauses.append(
-                    f"(grantor_name ILIKE ${idx} OR grantee_name ILIKE ${idx} "
-                    f"OR purpose ILIKE ${idx})"
+                    f"((grantor_name ILIKE ${idx} AND grantor_name ~* ${idx + 1}) "
+                    f"OR (grantee_name ILIKE ${idx} AND grantee_name ~* ${idx + 1}) "
+                    f"OR (purpose ILIKE ${idx} AND purpose ~* ${idx + 1}))"
                 )
-                params.append(f"%{q}%")
-                idx += 1
+                params.append(search_postgres.like_pattern(q))
+                params.append(search_postgres.word_pattern(q))
+                idx += 2
 
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             # Cap the work: stop counting once GRANT_COUNT_CAP matches are seen.
@@ -2190,6 +2195,7 @@ async def unified_search(
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
     counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
+    per_type: bool = Query(False, description="When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories."),
     date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
     date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from."),
     sort: str = Query('relevance', description="Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc")
@@ -2352,6 +2358,11 @@ async def unified_search(
             # Single-type browse: pass offset to DB for efficient pagination
             search_limit = limit
             search_offset = offset
+        elif per_type:
+            # Typeahead preview mode only displays `limit` items per type —
+            # never over-fetch +100 rows per category.
+            search_limit = limit
+            search_offset = 0
         else:
             # Multi-type or search mode: fetch extra for mixing/sorting
             search_limit = offset + limit + 100
@@ -2549,6 +2560,12 @@ async def unified_search(
             for _, coro in search_tasks:
                 coro.close()
             search_tasks = []
+        if per_type and not counts_only:
+            # Typeahead previews do not display total counts; skipping count_*
+            # queries avoids competing for DB pool slots and cuts preview latency.
+            for _, coro in count_tasks:
+                coro.close()
+            count_tasks = []
         labels = [label for label, _ in search_tasks]
         count_keys = [key for key, _ in count_tasks]
 
@@ -2618,6 +2635,16 @@ async def unified_search(
         if use_db_pagination:
             # DB already paginated - use all results
             paginated_results = all_results
+        elif per_type:
+            # Balanced preview mode: keep up to `limit` results per result_type
+            # so a single high-scoring category never crowds out others.
+            per_type_counts: Dict[str, int] = {}
+            paginated_results = []
+            for r in all_results:
+                seen = per_type_counts.get(r.result_type, 0)
+                if seen < limit:
+                    paginated_results.append(r)
+                    per_type_counts[r.result_type] = seen + 1
         else:
             # Paginate in-memory from combined results
             paginated_results = all_results[offset:offset + limit]
@@ -2709,6 +2736,10 @@ async def unified_search(
         # omitted from type_totals so callers never read it as 0 results.
         for label in unserved_types:
             type_totals.pop(label, None)
+        # Never report the over-fetched buffer length (limit + 100) as a real grants count
+        # when no count_grants query ran (no place filter).
+        if 'grants' in type_totals and 'grants' not in counted_ok and not use_db_pagination:
+            type_totals.pop('grants', None)
         # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
         if failed_searches or any(isinstance(o, Exception) for o in counted):
             search_cache.mark_degraded()
@@ -2943,3 +2974,99 @@ async def search_suggestions(
             status_code=500,
             content=error_detail.model_dump()
         )
+
+
+# --- Datamuse cached query completions & related terms ----------------------
+# Uses Datamuse API (free tier up to 100k req/day; API key required starting
+# 2027-02-01 — see web_docs/docs/data-sources/citations.md).
+_DATAMUSE_CACHE: Dict[str, tuple[datetime, Dict[str, Any]]] = {}
+_DATAMUSE_TTL_S = 24 * 3600
+_DATAMUSE_NEG_TTL_S = 300
+_DATAMUSE_API_KEY = os.getenv("DATAMUSE_API_KEY", "").strip()
+
+
+def _clean_datamuse_terms(items: Any, q_lower: str, max_items: int) -> List[str]:
+    """Filter Datamuse word entries to short, clean, non-duplicate phrases."""
+    out: List[str] = []
+    seen = {q_lower}
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        word = (item.get("word") if isinstance(item, dict) else "") or ""
+        w = word.strip().lower()
+        if not w or w in seen:
+            continue
+        # Drop overly long encyclopedia-style titles (e.g. "affordable housing in canada")
+        if len(w.split()) > 4 or " in " in w:
+            continue
+        seen.add(w)
+        out.append(w)
+        if len(out) >= max_items:
+            break
+    return out
+
+
+def _fetch_datamuse_sync(q: str, max_items: int) -> Dict[str, Any]:
+    """Blocking Datamuse HTTP fetch with tight timeout; raises on network error."""
+    base_params: Dict[str, Any] = {}
+    if _DATAMUSE_API_KEY:
+        base_params["k"] = _DATAMUSE_API_KEY
+    headers = {"User-Agent": "open-navigator (CommunityOne)"}
+    sug_resp = requests.get(
+        "https://api.datamuse.com/sug",
+        params={**base_params, "s": q, "max": max_items + 3},
+        headers=headers,
+        timeout=1.5,
+    )
+    sug_resp.raise_for_status()
+    ml_resp = requests.get(
+        "https://api.datamuse.com/words",
+        params={**base_params, "ml": q, "max": max_items + 6},
+        headers=headers,
+        timeout=1.5,
+    )
+    ml_resp.raise_for_status()
+    q_lower = q.lower()
+    suggestions = _clean_datamuse_terms(sug_resp.json(), q_lower, max_items)
+    related = _clean_datamuse_terms(ml_resp.json(), q_lower, max_items)
+    # Remove any term already shown in suggestions
+    sug_set = set(suggestions)
+    related = [w for w in related if w not in sug_set][:max_items]
+    return {
+        "query": q,
+        "suggestions": suggestions,
+        "related": related,
+        "source": "datamuse",
+    }
+
+
+@router.get("/search/related")
+async def search_related_terms(
+    q: str = Query(..., min_length=2, max_length=120, description="Query to complete or expand with related terms"),
+    max: int = Query(5, ge=1, le=8, description="Maximum terms per list"),
+):
+    """Cached completions and related-term chips powered by Datamuse API.
+
+    Fails open to empty lists with ``source: "unavailable"`` on timeout or network error
+    so search UI is never blocked. Credit: Powered by Datamuse API (see citations.md).
+    """
+    cleaned = q.replace('"', "").strip()
+    if len(cleaned) < 2:
+        return {"query": cleaned, "suggestions": [], "related": [], "source": "unavailable"}
+    cache_key = f"{cleaned.lower()}|{max}"
+    now = datetime.now()
+    cached = _DATAMUSE_CACHE.get(cache_key)
+    if cached is not None:
+        ts, payload = cached
+        ttl = _DATAMUSE_TTL_S if payload.get("source") == "datamuse" else _DATAMUSE_NEG_TTL_S
+        if (now - ts).total_seconds() < ttl:
+            return payload
+    try:
+        payload = await asyncio.to_thread(_fetch_datamuse_sync, cleaned, max)
+    except Exception as exc:
+        logger.debug(f"Datamuse related lookup unavailable for {cleaned!r}: {_format_exc(exc)}")
+        payload = {"query": cleaned, "suggestions": [], "related": [], "source": "unavailable"}
+    if len(_DATAMUSE_CACHE) > 2000:
+        _DATAMUSE_CACHE.clear()
+    _DATAMUSE_CACHE[cache_key] = (now, payload)
+    return payload

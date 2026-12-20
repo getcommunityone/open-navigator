@@ -13,7 +13,7 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
-import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
+import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
@@ -613,6 +613,7 @@ function UnifiedSearchInner() {
   // results.
   const activeTab = searchParams.get('tab') || ''
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1)
   const sortBy = searchParams.get('sort') || 'relevance'
   const nteeCategory = searchParams.get('ntee') || ''
   // Organization sub-types (#1221), read straight from ?org_type= — the URL is the
@@ -718,7 +719,9 @@ function UnifiedSearchInner() {
         q: debouncedQuery,
         // #4139: at most four types per pause in typing (was nine), so a preview sends at most eight queries.
         types: PREVIEW_TYPES.join(','),
-        limit: 3
+        limit: 3,
+        // Keep preview balanced across types so one high-scoring category never crowds out others.
+        per_type: 'true',
       }
       
       if (selectedState) {
@@ -739,6 +742,78 @@ function UnifiedSearchInner() {
     enabled: debouncedQuery.length >= 2 && showSuggestions,
     staleTime: 5000 // Cache for 5 seconds to avoid excessive requests
   })
+
+  // Cached Datamuse related terms (fails open to empty list on error/timeout)
+  const { data: relatedData } = useQuery<{
+    query: string
+    suggestions: string[]
+    related: string[]
+    source: string
+  }>({
+    queryKey: ['search-related', activeQuery.trim().toLowerCase()],
+    queryFn: async () => {
+      const response = await api.get('/search/related', {
+        params: { q: activeQuery.trim(), max: 5 },
+      })
+      return response.data
+    },
+    enabled: activeQuery.trim().length >= 2,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
+
+  // Flat navigable list for keyboard navigation inside the typeahead dropdown
+  const previewNavItems = useMemo(() => {
+    const qTrim = query.trim()
+    if (!qTrim || qTrim.length < 2) return [] as Array<{ kind: 'all' } | { kind: 'result'; url?: string | null }>
+    const items: Array<{ kind: 'all' } | { kind: 'result'; url?: string | null }> = [{ kind: 'all' }]
+    if (!isFetchingPreview && query === debouncedQuery && previewResults) {
+      const sections = ['meetings', 'decisions', 'causes', 'leaders', 'persons', 'organizations', 'bills', 'topics', 'questions'] as const
+      for (const sec of sections) {
+        const rows = previewResults.results[sec] ?? []
+        for (const r of rows.slice(0, 3)) {
+          items.push({ kind: 'result', url: r.url })
+        }
+      }
+    }
+    return items
+  }, [query, debouncedQuery, isFetchingPreview, previewResults])
+
+  // Index offsets for each preview section so active keyboard row highlights accurately
+  const previewSectionOffsets = useMemo(() => {
+    const offsets: Record<string, number> = {}
+    let cursor = 1 // 0 is the "Search all results for ..." row
+    if (!previewResults) return offsets
+    const sections = ['meetings', 'decisions', 'causes', 'leaders', 'persons', 'organizations', 'bills', 'topics', 'questions'] as const
+    for (const sec of sections) {
+      offsets[sec] = cursor
+      cursor += Math.min((previewResults.results[sec] ?? []).length, 3)
+    }
+    return offsets
+  }, [previewResults])
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      setShowSuggestions(false)
+      setActiveSuggestionIdx(-1)
+      return
+    }
+    if (!showSuggestions || previewNavItems.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActiveSuggestionIdx((prev) => (prev + 1) % previewNavItems.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiveSuggestionIdx((prev) => (prev <= 0 ? previewNavItems.length - 1 : prev - 1))
+    } else if (e.key === 'Enter' && activeSuggestionIdx > 0) {
+      const target = previewNavItems[activeSuggestionIdx]
+      if (target && target.kind === 'result' && target.url) {
+        e.preventDefault()
+        setActiveSuggestionIdx(-1)
+        openResult(target.url)
+      }
+    }
+  }
 
   // Advanced-filter dropdown options. Topics = the named civic-topic catalog
   // (/api/topics, sorted most-discussed first); questions = the policy-question
@@ -1530,13 +1605,13 @@ function UnifiedSearchInner() {
                   EIN: {result.metadata.ein}
                 </span>
               )}
-              {result.metadata.revenue && result.metadata.revenue > 0 && (
+              {Number(result.metadata.revenue) > 0 && (
                 <span className="px-2 py-1 bg-green-100 text-green-700 rounded">
                   💰 Revenue: {formatCurrency(result.metadata.revenue)}
                   {result.metadata.tax_year && ` (${result.metadata.tax_year})`}
                 </span>
               )}
-              {result.metadata.assets && result.metadata.assets > 0 && (
+              {Number(result.metadata.assets) > 0 && (
                 <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded">
                   📊 Assets: {formatCurrency(result.metadata.assets)}
                   {result.metadata.tax_year && ` (${result.metadata.tax_year})`}
@@ -1825,8 +1900,14 @@ function UnifiedSearchInner() {
                 onChange={(e) => {
                   setQuery(e.target.value)
                   setShowSuggestions(true)
+                  setActiveSuggestionIdx(-1)
                 }}
                 onFocus={() => setShowSuggestions(true)}
+                onKeyDown={handleSearchKeyDown}
+                role="combobox"
+                aria-expanded={showSuggestions && query.length >= 2}
+                aria-autocomplete="list"
+                aria-activedescendant={activeSuggestionIdx >= 0 ? `search-preview-opt-${activeSuggestionIdx}` : undefined}
                 placeholder="A topic, name or place"
                 className="w-full pl-4 pr-12 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg text-gray-900"
               />
@@ -1857,7 +1938,33 @@ function UnifiedSearchInner() {
 
             {/* Rich Preview Dropdown with Grouped Results */}
             {showSuggestions && query.length >= 2 && (
-              <div className="absolute z-10 w-full mt-2 bg-white border border-gray-200 rounded-lg shadow-xl max-h-96 overflow-y-auto">
+              <div
+                role="listbox"
+                aria-label="Search suggestions"
+                className="absolute z-10 w-full mt-2 bg-white border border-gray-200 rounded-lg shadow-xl max-h-96 overflow-y-auto"
+              >
+                {/* Clickable top row: Search all results for the typed query */}
+                <button
+                  id="search-preview-opt-0"
+                  role="option"
+                  aria-selected={activeSuggestionIdx === 0}
+                  type="button"
+                  onClick={() => {
+                    setActiveSuggestionIdx(-1)
+                    handleSearch()
+                  }}
+                  className={`w-full text-left px-4 py-2.5 border-b border-gray-200 flex items-center gap-2.5 text-sm font-medium transition-colors ${
+                    activeSuggestionIdx === 0
+                      ? 'bg-primary-50 text-primary-800'
+                      : 'text-gray-900 hover:bg-gray-50'
+                  }`}
+                >
+                  <MagnifyingGlassIcon className="h-4 w-4 text-primary-600 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    Search all results for &ldquo;{query.trim()}&rdquo;
+                  </span>
+                  <span className="ml-auto text-xs text-gray-500 shrink-0">Enter</span>
+                </button>
                 
                 {/* Loading State */}
                 {(isFetchingPreview || query !== debouncedQuery) && (
@@ -1884,11 +1991,19 @@ function UnifiedSearchInner() {
                         View All
                       </button>
                     </div>
-                    {previewResults.results.meetings.slice(0, 3).map((result, idx) => (
+                    {previewResults.results.meetings.slice(0, 3).map((result, idx) => {
+                      const navIdx = (previewSectionOffsets.meetings ?? 1) + idx
+                      return (
                       <button
+                        id={`search-preview-opt-${navIdx}`}
+                        role="option"
+                        aria-selected={activeSuggestionIdx === navIdx}
                         key={idx}
+                        type="button"
                         onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
+                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
+                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
+                        }`}
                       >
                         <CalendarIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
@@ -1901,7 +2016,8 @@ function UnifiedSearchInner() {
                           )}
                         </div>
                       </button>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
 
@@ -1920,11 +2036,19 @@ function UnifiedSearchInner() {
                         View All
                       </button>
                     </div>
-                    {previewResults.results.decisions.slice(0, 3).map((result, idx) => (
+                    {previewResults.results.decisions.slice(0, 3).map((result, idx) => {
+                      const navIdx = (previewSectionOffsets.decisions ?? 1) + idx
+                      return (
                       <button
+                        id={`search-preview-opt-${navIdx}`}
+                        role="option"
+                        aria-selected={activeSuggestionIdx === navIdx}
                         key={idx}
+                        type="button"
                         onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
+                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
+                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
+                        }`}
                       >
                         <ScaleIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
@@ -1932,7 +2056,8 @@ function UnifiedSearchInner() {
                           <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
                         </div>
                       </button>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
 
@@ -1975,20 +2100,29 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Leaders</span>
+                        <span className="text-xs font-semibold text-gray-700">Officials</span>
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleViewAllCategory('leaders')}
                         className="text-xs text-primary-600 hover:text-primary-700 font-medium"
                       >
                         View All
                       </button>
                     </div>
-                    {(previewResults.results.leaders ?? []).slice(0, 3).map((result, idx) => (
+                    {(previewResults.results.leaders ?? []).slice(0, 3).map((result, idx) => {
+                      const navIdx = (previewSectionOffsets.leaders ?? 1) + idx
+                      return (
                       <button
+                        id={`search-preview-opt-${navIdx}`}
+                        role="option"
+                        aria-selected={activeSuggestionIdx === navIdx}
                         key={idx}
+                        type="button"
                         onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
+                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
+                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
+                        }`}
                       >
                         <UserIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
@@ -2000,7 +2134,8 @@ function UnifiedSearchInner() {
                           </div>
                         </div>
                       </button>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
 
@@ -2107,11 +2242,19 @@ function UnifiedSearchInner() {
                         </button>
                       )}
                     </div>
-                    {previewResults.results.bills.slice(0, 3).map((result, idx) => (
+                    {previewResults.results.bills.slice(0, 3).map((result, idx) => {
+                      const navIdx = (previewSectionOffsets.bills ?? 1) + idx
+                      return (
                       <button
+                        id={`search-preview-opt-${navIdx}`}
+                        role="option"
+                        aria-selected={activeSuggestionIdx === navIdx}
                         key={idx}
+                        type="button"
                         onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
+                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
+                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
+                        }`}
                       >
                         <DocumentTextIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
@@ -2119,7 +2262,8 @@ function UnifiedSearchInner() {
                           <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
                         </div>
                       </button>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
 
@@ -2288,20 +2432,36 @@ function UnifiedSearchInner() {
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    {RESULT_TYPES.map(({ type, label }) => (
-                      <label
-                        key={type}
-                        className="flex items-center gap-2 cursor-pointer group py-1"
-                      >
-                        <TickBox checked={pickedTypes.includes(type)} onToggle={() => toggleType(type)} />
-                        <span className="text-gray-500 group-hover:text-gray-700">
-                          {getTypeIcon(type)}
-                        </span>
-                        <span className="text-sm text-gray-700 group-hover:text-gray-900">
-                          {label}
-                        </span>
-                      </label>
+                  <div className="space-y-3">
+                    {grouped(RESULT_TYPES, (t) => t.type).map((group) => (
+                      <div key={group.heading} className="space-y-1">
+                        <p className="text-[11px] font-semibold text-gray-600">
+                          {group.heading}
+                        </p>
+                        {group.items.map(({ type, label }) => {
+                          const hasCountTotals = Boolean(tabCountsData?.type_totals)
+                          const count = tabCountsData?.type_totals?.[type as keyof NonNullable<SearchResponse['type_totals']>]
+                          return (
+                            <label
+                              key={type}
+                              className="flex items-center gap-2 cursor-pointer group py-1"
+                            >
+                              <TickBox checked={pickedTypes.includes(type)} onToggle={() => toggleType(type)} />
+                              <span className="text-gray-500 group-hover:text-gray-700">
+                                {getTypeIcon(type)}
+                              </span>
+                              <span className="text-sm text-gray-700 group-hover:text-gray-900 flex-1 min-w-0 truncate">
+                                {label}
+                              </span>
+                              {hasCountTotals && (
+                                <span className="text-xs text-gray-500 tabular-nums shrink-0">
+                                  {formatTabCount(count)}
+                                </span>
+                              )}
+                            </label>
+                          )
+                        })}
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -2353,6 +2513,8 @@ function UnifiedSearchInner() {
                     <optgroup label="Date">
                       <option value="date_desc" className="text-gray-900">Date (Newest first)</option>
                       <option value="date_asc" className="text-gray-900">Date (Oldest first)</option>
+                    </optgroup>
+                    <optgroup label="Decisions">
                       <option value="theme" className="text-gray-900">Theme (A-Z)</option>
                       <option value="outcome" className="text-gray-900">Outcome (A-Z)</option>
                     </optgroup>
@@ -2377,12 +2539,13 @@ function UnifiedSearchInner() {
                   <div className="space-y-1.5">
                     {ORG_SUBTYPES.map(({ id, label }) => {
                       const n = tabCountsData?.org_type_totals?.[id]
+                      const showCount = Boolean(tabCountsData)
                       return (
                         <label key={id} className="flex items-center gap-2 cursor-pointer group py-1">
                           <TickBox checked={orgTypes.includes(id)} onToggle={() => toggleOrgType(id)} />
                           <span className="text-sm text-gray-700 group-hover:text-gray-900 flex-1">{label}</span>
-                          {n != null && (
-                            <span className="text-xs text-gray-500 tabular-nums">{n.toLocaleString('en-US')}</span>
+                          {showCount && (
+                            <span className="text-xs text-gray-500 tabular-nums">{formatTabCount(n)}</span>
                           )}
                         </label>
                       )
@@ -2390,10 +2553,10 @@ function UnifiedSearchInner() {
                   </div>
                 </fieldset>
 
-                {/* Cause / NTEE category (for organizations) */}
+                {/* NTEE category (for organizations) */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Cause
+                    Nonprofit category (NTEE)
                   </label>
                   <select
                     value={nteeCategory}
@@ -2594,27 +2757,39 @@ function UnifiedSearchInner() {
                       typeof countTotals?.[effectiveTab] !== 'number',
                       tabNoun(effectiveTab),
                     )}
-                    {searchResults.query || activeQuery ? ` for "${searchResults.query || activeQuery}"` : ''}
+                    {(() => {
+                      const rawQ = (searchResults.query || activeQuery || '').trim()
+                      if (!rawQ) return ''
+                      return rawQ.startsWith('"') && rawQ.endsWith('"') ? ` for ${rawQ}` : ` for "${rawQ}"`
+                    })()}
                   </h2>
                   <SpellingCorrection
                     correctedQuery={searchResults.corrected_query}
                     correctedFrom={searchResults.corrected_from}
                   />
                   </div>
-                  {/* Visible sort (#1009): the Filters panel's select is the same state. */}
-                  <label className="inline-flex items-center gap-2 text-sm text-gray-700">
-                    <span>Sort</span>
-                    <select
-                      value={['relevance', 'date_desc', 'date_asc'].includes(sortBy) ? sortBy : 'relevance'}
-                      onChange={(e) => changeSort(e.target.value)}
-                      className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      aria-label="Sort results"
-                    >
-                      <option value="relevance">Relevance</option>
-                      <option value="date_desc">Newest first</option>
-                      <option value="date_asc">Oldest first</option>
-                    </select>
-                  </label>
+                  {/* Visible sort (#1009): tailored to the active tab, synced with Filters panel. */}
+                  {(() => {
+                    const tabSortOpts = sortOptionsForTab(effectiveTab)
+                    const validSort = tabSortOpts.some((o) => o.value === sortBy) ? sortBy : 'relevance'
+                    return (
+                      <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+                        <span>Sort</span>
+                        <select
+                          value={validSort}
+                          onChange={(e) => changeSort(e.target.value)}
+                          className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          aria-label="Sort results"
+                        >
+                          {tabSortOpts.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )
+                  })()}
                   </div>
                   )}
                   {searchResults.total_results > 0 && (
@@ -2628,6 +2803,32 @@ function UnifiedSearchInner() {
                       {selectedState && ` · State: ${selectedState}`}
                       {selectedCity && ` · City: ${selectedCity}`}
                     </p>
+                  )}
+                  {relatedData && relatedData.related.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="text-gray-500 font-medium">Related searches:</span>
+                      {relatedData.related.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => {
+                            setQuery(term)
+                            change({ q: term, page: '1' })
+                          }}
+                          className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-gray-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                      <a
+                        href="https://www.datamuse.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-1 text-[11px] text-gray-500 hover:text-gray-700"
+                      >
+                        via Datamuse
+                      </a>
+                    </div>
                   )}
                 </div>
 
@@ -3477,8 +3678,10 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {/* No Results */}
-                {!isLegTab && resultListState(searchResults, effectiveTab) === 'empty' && (
+                {/* No Results — never show when the active tab already returned rows (e.g. uncounted Grants). */}
+                {!isLegTab &&
+                  resultListState(searchResults, effectiveTab) === 'empty' &&
+                  ((searchResults.results[effectiveTab as keyof SearchResponse['results']] ?? []) as SearchResult[]).length === 0 && (
                   <div className="text-center py-12 bg-white rounded-lg border border-gray-200">
                     <MagnifyingGlassIcon className="h-16 w-16 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">No results found</h3>
