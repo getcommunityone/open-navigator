@@ -319,6 +319,27 @@ def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
     assert "Council approves new park plan for downtown" in {a["title"] for a in arts}
 
 
+def test_authors_on_page_reads_embedded_bylines_without_crossing_stories():
+    seed = ln.parse_seed_list("http://seattletimes.com/")[0]
+    page = (
+        '<script>{"stories":['
+        '{"headline":"Rep. Adam Smith returns to power with new views",'
+        '"authors":[{"name":"Jane Reporter"},{"name":"Sam Writer"}],'
+        '"permalink":"https:\\/\\/www.seattletimes.com\\/seattle-news\\/politics\\/rep-adam-smith-returns-to-power\\/"},'
+        '{"headline":"County council delays vote on the transit levy",'
+        '"authors":[{"name":"By Alex Editor"}],'
+        '"canonical_url":"/seattle-news/politics/county-council-delays-transit-levy-vote/"}]}</script>'
+    )
+    assert ln.authors_on_page(page, seed) == {
+        "https://seattletimes.com/seattle-news/politics/rep-adam-smith-returns-to-power": (
+            "Jane Reporter, Sam Writer"
+        ),
+        "https://seattletimes.com/seattle-news/politics/county-council-delays-transit-levy-vote": (
+            "Alex Editor"
+        ),
+    }
+
+
 def test_item_row_uses_the_first_capture_and_url_date():
     a = {
         "site_key": "example.com",
@@ -327,9 +348,11 @@ def test_item_row_uses_the_first_capture_and_url_date():
         "published_on": "2026-12-14",
         "capture_at": "2026-12-15T10:10:10+00:00",
         "wayback_url": "https://web.archive.org/web/1/x",
+        "author": "Jane Reporter",
     }
     row = ln.item_row(a)
     assert row[1] == "ia_local_news" and row[3] == "example.com"
     assert row[7] == "2026-12-14T00:00:00+00:00"
     assert row[10] == "2026-12-15T10:10:10+00:00"
     assert row[9].adapted["title_from"] == "link_text"
+    assert row[9].adapted["author"] == "Jane Reporter"

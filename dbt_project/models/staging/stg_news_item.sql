@@ -35,6 +35,7 @@ select
          then array(select jsonb_array_elements_text(raw -> 'topic_query_ids'))
          else array[]::text[] end                                 as topic_query_ids,
     nullif(raw ->> 'wayback_url', '')::text                       as archive_url,
+    nullif(btrim(raw ->> 'author'), '')::text                     as author,
     first_seen_at::timestamptz                                    as first_seen_at,
     last_seen_at::timestamptz                                     as last_seen_at
 from {{ source('bronze', 'bronze_news_item') }}
