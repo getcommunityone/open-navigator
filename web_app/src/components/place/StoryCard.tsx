@@ -25,23 +25,17 @@ export default function StoryCard({ line, rollup, index, sizes }: {
   const kicker = line.source_kind === 'decision' ? (themeLabel(line.subject) ?? 'Decision') : 'Public meeting'
   const title = cardTitle(line)
   return (
-    <article className="story-card" style={{ '--i': index } as CSSProperties}>
+    <article className={link ? 'story-card story-card--linked' : 'story-card'} style={{ '--i': index } as CSSProperties}>
       <StoryPicture name={storyPicture(line)} className="story-card__picture" sizes={sizes} />
       <div className="story-card__scrim" aria-hidden="true" />
       <div className="story-card__text">
         <p className="story-card__kicker">{kicker}</p>
         <h3 className="story-card__title">
-          {link.internal ? (
-            <Link to={link.to}>{title}</Link>
-          ) : (
-            <a href={link.to} target="_blank" rel="noopener noreferrer">
-              {title}
-            </a>
-          )}
+          {link ? <Link to={link}>{title}</Link> : title}
         </h3>
         <p className="story-card__meta">{meta.filter(Boolean).join(' • ')}</p>
       </div>
-      {/* Bottom right, like a town photo's credit (#4788). It sits over the card's link, so both of its links work. */}
+      {/* Bottom right, like a town photo's credit (#4788). It sits over the card's link, when there is one, so both of its links work. */}
       <p className="story-card__credit" data-testid="story-picture-credit">
         <PictureCredit />
       </p>

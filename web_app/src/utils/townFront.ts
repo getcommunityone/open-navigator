@@ -1,7 +1,7 @@
 // What a town's front page leads with (#4204): the records of its newest week with meetings, in the edition's own order.
 import type { EditionDetail, EditionLine } from '../api/editions'
 import type { UpcomingMeeting } from '../api/townUpcomingMeetings'
-import { lineHref } from '../pages/ThisWeek'
+import { meetingPageHref } from '../lib/meetingHref'
 
 function byRank(lines: EditionLine[] | undefined): EditionLine[] {
   return [...(lines ?? [])].filter((l) => l.title && l.title.trim()).sort((a, b) => a.rank_in_section - b.rank_in_section)
@@ -21,12 +21,16 @@ export function videoIdOf(line: Pick<EditionLine, 'source_url'>): string | null 
   return m ? m[1]! : null
 }
 
-/** Our own page for a line (its decision or its meeting), else the record itself. */
-export function storyLink(line: EditionLine): { to: string; internal: boolean } {
-  if (line.source_kind === 'decision') return { to: `/decisions/${encodeURIComponent(line.source_id)}`, internal: true }
-  const video = videoIdOf(line)
-  if (line.source_kind === 'meeting' && video) return { to: `/meetings/video/${video}`, internal: true }
-  return { to: lineHref(line), internal: false }
+/**
+ * Our own page for a line (its decision or its meeting), or null when we hold none (#4890). A tile never links off-site:
+ * an Open Publica meeting opens /meetings/openpublica/:id and a recording /meetings/video/:id, and those pages carry the
+ * source links (#3069).
+ */
+export function storyLink(line: EditionLine): string | null {
+  if (line.source_kind === 'decision') return `/decisions/${encodeURIComponent(line.source_id)}`
+  if (line.source_kind !== 'meeting') return null
+  const openPublica = line.source_id.startsWith('openpublica:') ? line.source_id : null
+  return meetingPageHref({ videoId: openPublica, url: line.source_url }) ?? null
 }
 
 /** Agenda items dated today or later, soonest first. */
