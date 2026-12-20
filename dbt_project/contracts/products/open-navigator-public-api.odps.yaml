@@ -715,6 +715,11 @@ outputPorts:
   contractId: open-navigator-public-upcoming_meeting
   type: table
   description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream.'
+- name: meeting_participation
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_participation
+  type: table
+  description: How residents can attend a government's public meetings in person or submit written comments in advance (#4934).
 - name: meeting_bill_link
   version: 1.0.0
   contractId: open-navigator-public-meeting_bill_link
