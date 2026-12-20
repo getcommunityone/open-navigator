@@ -120,6 +120,13 @@ def test_rows_years_as_strings_thresholds_and_partial_year(monkeypatch) -> None:
     assert all(isinstance(t["year_a"], str) for t in body["topics"])
 
 
+def test_yoy_sql_checks_has_story_via_exists_not_distinct_scan() -> None:
+    """#3479: avoid a full parallel seq scan of topic_transcript_link just to compute has_story."""
+    sql, _ = ty.yoy_sql(build_scope(None, None), 2025, 2026)
+    assert "EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)" in sql
+    assert "SELECT DISTINCT topic_id FROM topic_transcript_link" not in sql
+
+
 def test_scope_params_reach_every_leg(monkeypatch) -> None:
     conn = _Conn([_row(100001, "data-centers", 31, 65, 794, 790)])
 
