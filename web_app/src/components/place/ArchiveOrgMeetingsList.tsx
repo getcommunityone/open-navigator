@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchArchiveOrgMeetings } from '../../api/internetArchiveMeetings'
+import { fetchArchiveOrgMeetings, fetchArchiveOrgTranscript } from '../../api/internetArchiveMeetings'
 
 const DEFAULT_SINCE = '2026-11-20'
 
@@ -15,6 +15,58 @@ function formatDate(iso: string | null): string {
   })
 }
 
+function formatClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = s % 60
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
+}
+
+function TranscriptPanel({ identifier, youtubeUrl }: { identifier: string; youtubeUrl: string | null }) {
+  const t = useQuery({
+    queryKey: ['internet-archive-transcript', identifier],
+    queryFn: () => fetchArchiveOrgTranscript(identifier),
+    staleTime: 30 * 60_000,
+    retry: 1,
+  })
+  if (t.isLoading) return <p className="mt-3 text-xs text-stone-600">Loading transcript…</p>
+  if (t.isError || !t.data) return <p className="mt-3 text-xs text-stone-600">Could not load transcript right now.</p>
+  return (
+    <div
+      className="mt-3 max-h-80 overflow-y-auto rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs text-stone-800"
+      data-testid="archive-org-transcript"
+    >
+      <p className="mb-2 font-medium text-stone-600">
+        {t.data.segment_count.toLocaleString('en-US')} segments · source: {t.data.source}
+      </p>
+      <ul className="space-y-1.5">
+        {t.data.segments.map((seg, i) => {
+          const ts = formatClock(seg.start)
+          const href = youtubeUrl ? `${youtubeUrl}&t=${Math.floor(seg.start)}s` : null
+          return (
+            <li key={`${seg.start}-${i}`} className="flex gap-2">
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 font-mono text-teal-800 underline"
+                >
+                  {ts}
+                </a>
+              ) : (
+                <span className="shrink-0 font-mono text-stone-600">{ts}</span>
+              )}
+              <span>{seg.text}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 export default function ArchiveOrgMeetingsList({
   jurisdictionId,
   placeName,
@@ -25,6 +77,7 @@ export default function ArchiveOrgMeetingsList({
   since?: string
 }) {
   const [openPlayer, setOpenPlayer] = useState<string | null>(null)
+  const [openTranscript, setOpenTranscript] = useState<string | null>(null)
   const q = useQuery({
     queryKey: ['internet-archive-meetings', jurisdictionId, since],
     queryFn: () => fetchArchiveOrgMeetings(jurisdictionId, { since, limit: 50 }),
@@ -54,6 +107,7 @@ export default function ArchiveOrgMeetingsList({
       <ul className="divide-y divide-stone-200">
         {q.data.meetings.map((m) => {
           const isOpen = openPlayer === m.identifier
+          const isTxOpen = openTranscript === m.identifier
           return (
             <li key={m.identifier} className="py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -67,8 +121,8 @@ export default function ArchiveOrgMeetingsList({
                   </p>
                   <p className="mt-1 text-xs text-stone-600">
                     {m.has_transcript
-                      ? 'Transcript available.'
-                      : 'No transcript captions on archive.org yet. No summary yet.'}
+                      ? `Transcript available (${m.transcript_segment_count.toLocaleString('en-US')} segments).`
+                      : 'No transcript available yet. No summary yet.'}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs font-medium">
@@ -80,6 +134,16 @@ export default function ArchiveOrgMeetingsList({
                   >
                     {isOpen ? 'Hide player' : 'Watch recording'}
                   </button>
+                  {m.has_transcript && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenTranscript(isTxOpen ? null : m.identifier)}
+                      aria-expanded={isTxOpen}
+                      className="rounded-lg border border-teal-700 bg-white px-3 py-1.5 text-teal-800 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                    >
+                      {isTxOpen ? 'Hide transcript' : 'Read transcript'}
+                    </button>
+                  )}
                   {m.youtube_url && (
                     <a
                       href={m.youtube_url}
@@ -111,6 +175,7 @@ export default function ArchiveOrgMeetingsList({
                   />
                 </div>
               )}
+              {isTxOpen && <TranscriptPanel identifier={m.identifier} youtubeUrl={m.youtube_url} />}
             </li>
           )
         })}
