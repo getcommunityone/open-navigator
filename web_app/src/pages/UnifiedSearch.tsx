@@ -710,7 +710,7 @@ function UnifiedSearchInner() {
 
   // Preview/autocomplete query for search suggestions (uses debounced query)
   const { data: previewResults, isFetching: isFetchingPreview } = useQuery<SearchResponse>({
-    queryKey: ['search-preview', debouncedQuery, selectedState],
+    queryKey: ['search-preview', debouncedQuery, selectedState, selectedCity],
     queryFn: async () => {
       if (!debouncedQuery || debouncedQuery.length < 2) return null
       
@@ -723,6 +723,9 @@ function UnifiedSearchInner() {
       
       if (selectedState) {
         params.state = selectedState
+      }
+      if (selectedCity) {
+        params.city = selectedCity
       }
       
       // Include full text if enabled
@@ -829,7 +832,7 @@ function UnifiedSearchInner() {
   // when it's still available, else the first available tab.
   // Legislation browse queries (#2894) — run when the user has the Legislation
   // tab selected.  Facets are fetched once per state/city; results are paged.
-  const isLegTab = activeTab === 'legislation' && !dates
+  const isLegTab = activeTab === 'legislation' && !dates && !activeQuery
   const { data: legFacets } = useQuery<LegislationFacets>({
     queryKey: ['legislation-facets', selectedState, selectedCity],
     queryFn: () => fetchLegislationFacets({ state: selectedState || undefined, city: selectedCity || undefined }),
@@ -854,9 +857,9 @@ function UnifiedSearchInner() {
   // #4162: a type asked for whose count didn't come back (it took too long) keeps its tab, shown "—"; a real 0
   // still hides it. The Legislation tab is always available (a browse interface with no entry in type_totals).
   const countTotals = tabCountsData?.type_totals as Record<string, number | undefined> | undefined
-  // Local laws has its own list, with no date filter, so it steps aside while dates are set (#4268).
+  // Local laws has its own browse list with no date or keyword filter, so it steps aside while either is set (#4268).
   const { tabs: availableTabs, counts: tabCounts } = buildResultTabs(
-    dates ? RESULT_TABS.filter((t) => t.key !== 'legislation') : RESULT_TABS,
+    dates || activeQuery ? RESULT_TABS.filter((t) => t.key !== 'legislation') : RESULT_TABS,
     selectedTypes,
     countTotals,
     !!tabCountsData,
@@ -1891,6 +1894,11 @@ function UnifiedSearchInner() {
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-gray-900 truncate">{result.title}</div>
                           <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
+                          {result.description && (
+                            <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">
+                              {highlightSnippet(result.description)}
+                            </div>
+                          )}
                         </div>
                       </button>
                     ))}
