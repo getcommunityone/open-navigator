@@ -18,6 +18,7 @@ vi.mock('../components/FollowTargetButton', () => ({ default: () => null }))
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
 import PeopleFinder, { officialsSummary } from './PeopleFinder'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 describe('PeopleFinder (#4565)', () => {
   it("counts the state's total, names the state in full, and offers to choose a place", () => {
@@ -29,6 +30,7 @@ describe('PeopleFinder (#4565)', () => {
     expect(out).not.toContain('• Page 1 • AL')
     expect(out).not.toContain('default state')
     expect(out).toContain('Page 1 of 9')
+    expect(out).toContain(NEUTRAL_LINE)
   })
 
   it('says what a filter shows against the page and the state', () => {

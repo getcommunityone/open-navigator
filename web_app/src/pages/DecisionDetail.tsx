@@ -28,6 +28,7 @@ import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { formatDateOnly } from '../lib/dates'
 import { viewKicker, viewPrevailed, viewsEyebrow } from '../utils/decisionViews'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 // Agenda / minutes (and any future) document attached to the meeting. `url` is an
 // absolute external PDF link that opens in a new tab. `body_name` is a terse
@@ -1507,6 +1508,7 @@ export default function DecisionDetail() {
           >
             {decision.headline || 'Untitled Decision'}
           </h1>
+          <NeutralLineNote className="mt-3 text-sm text-[#56635e]" />
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
             {location && (
               <span className="flex items-center gap-1.5">

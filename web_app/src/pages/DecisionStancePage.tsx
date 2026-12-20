@@ -16,6 +16,7 @@ import {
   stanceBars,
   type DecisionStanceItem,
 } from '../utils/decisionStanceBars'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 export type StanceOrder = 'net_support' | 'total'
 
@@ -120,6 +121,7 @@ export default function DecisionStancePage() {
         <p className="mt-1 text-sm text-gray-600" data-scope-label>
           {scope}
         </p>
+        <NeutralLineNote />
       </div>
 
       <div className="card flex flex-col gap-4 sm:flex-row sm:items-end">

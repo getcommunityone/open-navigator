@@ -12,6 +12,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { formatDateOnly } from '../lib/dates'
 import PageSkeleton from '../components/loading/PageSkeleton'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface BillReferenceDetail {
   event_bill_id: string
@@ -127,6 +128,7 @@ export default function EventBillDetail() {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             {bill.title || 'Untitled record'}
           </h1>
+          <NeutralLineNote />
           {location && (
             <div className="flex items-center gap-1 text-sm text-gray-600">
               <MapPinIcon className="h-4 w-4" />

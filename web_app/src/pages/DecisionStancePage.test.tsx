@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import DecisionStancePage, { scopeLabel, stanceTitle, stanceTitleSupport, type DecisionStanceResponse } from './DecisionStancePage'
 import type { DecisionStanceItem } from '../utils/decisionStanceBars'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 const d = (id: string, f: number, a: number, q = 0, n = 0): DecisionStanceItem => ({
   event_decision_id: id,
@@ -78,6 +79,7 @@ describe('DecisionStancePage', () => {
     expect(html).toContain('data-scope-label')
     expect(html.indexOf('Decision b')).toBeLessThan(html.indexOf('Decision a'))
     expect(html).toContain('aria-pressed="true"')
+    expect(html).toContain(NEUTRAL_LINE)
   })
 
   it('keeps the order from the URL', () => {

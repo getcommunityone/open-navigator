@@ -9,6 +9,7 @@ import { fetchMyFollows, followKeys } from '../lib/follows'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface Person {
   /** The official's stable id (contact_official.id = person_government.person_id, the /person/:id id); never a list position (#3569). */
@@ -176,6 +177,7 @@ export default function PeopleFinder() {
           Elected and appointed officials
           <span className="font-medium text-primary-600"> in {stateName}</span>
         </p>
+        <NeutralLineNote />
         {!location?.state && (
           <p className="mt-1 text-sm text-gray-600">
             {stateName} is shown because you haven't chosen a place yet.{' '}
