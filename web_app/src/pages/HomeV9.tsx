@@ -68,7 +68,8 @@ html { scroll-behavior: smooth; }
 .v9 .story-basis-more > summary { cursor: pointer; color: #0f766e; font-weight: 600; }
 /* Always reachable (owner, 2026-11-26): when the card pushes the buttons below the fold, they stick to the bottom of
    the screen until their own place scrolls into view, then sit there. */
-.v9 .home-story-actions { position: sticky; bottom: 0; z-index: 5; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+.v9 .home-story-actions { position: sticky; bottom: 0; z-index: 5; width: 100%; box-sizing: border-box; align-self: stretch;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
   background: #fff; border-top: 1px solid #e7e5e4; }
 .v9 .home-story-drill { margin: 10px 0 0; font-size: 13.5px; color: #57534e; }
 .v9 .home-story-drill strong { color: #1c1917; }
