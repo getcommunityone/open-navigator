@@ -5,7 +5,7 @@ title: "feat(places): Library of Congress name heading for each place (#4756)"
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: b028ee9f93072c9e7ac8ad6e7ada5390772a7c0c
+head_sha: aaab218a531282ca3db2c75ff2922f33be52f39b
 verdict: approve
 ---
 
@@ -26,14 +26,16 @@ Automated review (#648) for PR #4833 on `feat/4756-loc-name-heading`. Heuristic 
 - `dbt_project/models/staging/_staging.yml`
 - `dbt_project/models/staging/stg_loc__name_authority.sql`
 - `dbt_project/models/staging/stg_wikidata__place_loc_id.sql`
+- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `packages/ingestion/src/ingestion/wikidata/place_loc_names.py`
 - `packages/ingestion/tests/test_wikidata_place_loc_names_4756.py`
+- `pull_requests/pr-4833-review.md`
 - `web_docs/docs/data-sources/citations.md`
 - `web_docs/docs/data-sources/library-of-congress-place-names.md`
 
 ## CI Status
 
-See the PR checks on `b028ee9f9307`.
+See the PR checks on `aaab218a5312`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
