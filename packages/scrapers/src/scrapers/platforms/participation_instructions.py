@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -37,7 +37,18 @@ _TIME_SPLIT_RE = re.compile(
 _NOTICE_PDF_RE = re.compile(r"(?:meetings?[-_\s]*notice|meeting[-_\s]*schedule).*\.pdf", re.IGNORECASE)
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _WRITTEN_COMMENT_RE = re.compile(
-    r"\b(?:written\s+comments?|public\s+comments?\s+in\s+advance|submit\s+(?:a\s+)?(?:written\s+)?comment|email\s+(?:your\s+)?comments?)\b",
+    r"\b(?:written\s+(?:comments?|statements?|testimony|input)|"
+    r"public\s+comments?\s+in\s+advance|"
+    r"submit\s+(?:a\s+|your\s+)?(?:written\s+|public\s+)?comments?|"
+    r"email\s+(?:a\s+|your\s+)?(?:written\s+|public\s+)?comments?|"
+    r"send\s+(?:a\s+|your\s+)?(?:written\s+|public\s+)?comments?|"
+    r"comments?\s+(?:may|can|should)\s+be\s+(?:submitted|emailed|sent)|"
+    r"advance\s+comments?|"
+    r"provide\s+public\s+comment)\b",
+    re.IGNORECASE,
+)
+_EMAIL_CONTEXT_RE = re.compile(
+    r"\b(?:comment|clerk|secretary|council|board|commission|correspondence|record|packet)\b",
     re.IGNORECASE,
 )
 _PARKING_RE = re.compile(r"\b(?:parking|parking\s+deck|intermodal|skywalk|crosswalk)\b", re.IGNORECASE)
@@ -47,6 +58,11 @@ _YEAR_IN_URL_RE = re.compile(r"(20\d{2})")
 _COMMENT_FORM_LINK_RE = re.compile(r"\b(?:public|written)\s+comment\b", re.IGNORECASE)
 _FACEBOOK_HOSTS = frozenset({"facebook.com", "fb.com"})
 _YOUTUBE_HOSTS = frozenset({"youtube.com", "youtu.be"})
+_FB_SKIP_PREFIXES = ("/sharer", "/share", "/dialog", "/plugins", "/tr", "/l.php", "/events/share")
+_YT_SKIP_PREFIXES = ("/embed", "/watch", "/shorts", "/playlist", "/redirect", "/attribution_link")
+_NO_EMAIL_LOCAL_PARTS = frozenset({"noreply", "no-reply", "donotreply", "do-not-reply", "webmaster"})
+_PLACEHOLDER_EMAIL_DOMAINS = frozenset({"example.com", "example.org", "example.net", "email.com", "domain.com", "yourdomain.com"})
+_BLOCK_CHILDREN = frozenset({"p", "div", "ul", "ol", "table", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article"})
 
 
 def _matches_host(url: str, hosts: frozenset[str]) -> bool:
@@ -55,6 +71,57 @@ def _matches_host(url: str, hosts: frozenset[str]) -> bool:
         return False
     host = (parsed.hostname or "").lower().rstrip(".")
     return host in hosts or any(host.endswith(f".{h}") for h in hosts)
+
+
+def _is_channel_url(url: str, platform: str) -> bool:
+    """Reject share/embed/watch links so only actual page or channel URLs are kept."""
+    parsed = urlsplit(url)
+    path = (parsed.path or "/").lower()
+    if platform == "facebook":
+        if not _matches_host(url, _FACEBOOK_HOSTS):
+            return False
+        return not any(path.startswith(p) for p in _FB_SKIP_PREFIXES)
+    if platform == "youtube":
+        if not _matches_host(url, _YOUTUBE_HOSTS):
+            return False
+        host = (parsed.hostname or "").lower().rstrip(".")
+        if host == "youtu.be" or host.endswith(".youtu.be"):
+            return False
+        return not any(path.startswith(p) for p in _YT_SKIP_PREFIXES)
+    return False
+
+
+def _clean_email(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    val = unquote(raw).strip()
+    if val.lower().startswith("mailto:"):
+        val = val[7:]
+    val = val.split("?", 1)[0].split("#", 1)[0].strip().lower()
+    m = _EMAIL_RE.search(val)
+    if not m:
+        return None
+    addr = m.group(0).lower()
+    local, domain = addr.split("@", 1)
+    if local in _NO_EMAIL_LOCAL_PARTS or domain in _PLACEHOLDER_EMAIL_DOMAINS:
+        return None
+    return addr
+
+
+def _emails_in_element(el: Any) -> list[str]:
+    """Return unique emails from mailto: links first, then visible text inside ``el``."""
+    found: list[str] = []
+    for a in el.find_all("a", href=True):
+        href = (a.get("href") or "").strip()
+        if href.lower().startswith("mailto:"):
+            addr = _clean_email(href)
+            if addr and addr not in found:
+                found.append(addr)
+    for m in _EMAIL_RE.finditer(el.get_text(" ", strip=True)):
+        addr = _clean_email(m.group(0))
+        if addr and addr not in found:
+            found.append(addr)
+    return found
 
 
 @dataclass(frozen=True)
@@ -199,32 +266,51 @@ def _leading_bold_heading(el: Any) -> tuple[str, str] | None:
     return None
 
 
-def _section_blocks(soup: BeautifulSoup) -> list[tuple[str, str]]:
-    """Return (heading, joined_paragraph_text) pairs in document order."""
-    blocks: list[tuple[str, str]] = []
+def _has_block_child(el: Any) -> bool:
+    return el.find(_BLOCK_CHILDREN) is not None
+
+
+def _section_blocks(soup: BeautifulSoup) -> list[tuple[str, str, list[str]]]:
+    """Return ``(heading, joined_text, emails)`` triples in document order.
+
+    Scans headings (``h1``-``h6``), paragraphs (``p``), list items (``li``), table
+    cells (``td``), and leaf ``div`` blocks so CivicPlus and WordPress layouts are
+    captured without duplicating container text.
+    """
+    blocks: list[tuple[str, str, list[str]]] = []
     current_heading = ""
     current_paras: list[str] = []
+    current_emails: list[str] = []
 
-    for el in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p"]):
+    def flush() -> None:
+        if current_heading or current_paras or current_emails:
+            blocks.append((current_heading, _clean(" ".join(current_paras)), list(dict.fromkeys(current_emails))))
+
+    for el in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "td", "div"]):
         if el.name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-            if current_heading or current_paras:
-                blocks.append((current_heading, _clean(" ".join(current_paras))))
+            flush()
             current_heading = _clean(el.get_text(" ", strip=True))
             current_paras = []
-        else:
+            current_emails = []
+            continue
+        if el.name in {"div", "li", "td"} and _has_block_child(el):
+            continue
+        if el.name == "p":
             split = _leading_bold_heading(el)
             if split is not None:
-                if current_heading or current_paras:
-                    blocks.append((current_heading, _clean(" ".join(current_paras))))
+                flush()
                 current_heading, body = split
                 current_paras = [body] if body else []
+                current_emails = _emails_in_element(el)
                 continue
-            txt = _clean(el.get_text(" ", strip=True))
-            if txt:
-                current_paras.append(txt)
+        txt = _clean(el.get_text(" ", strip=True))
+        if txt:
+            current_paras.append(txt)
+        for addr in _emails_in_element(el):
+            if addr not in current_emails:
+                current_emails.append(addr)
 
-    if current_heading or current_paras:
-        blocks.append((current_heading, _clean(" ".join(current_paras))))
+    flush()
     return blocks
 
 
@@ -256,12 +342,12 @@ def extract_participation_instructions(html: str, page_url: str) -> ExtractedPar
             and any(k in lower_url for k in ("comment", "form", "feedback", "submit"))
         ):
             written_comment_url = abs_url
-        if _matches_host(abs_url, _FACEBOOK_HOSTS):
+        if _is_channel_url(abs_url, "facebook"):
             if label and "facebook" in label.lower() and facebook_url is None:
                 facebook_url = abs_url
             elif facebook_fallback is None:
                 facebook_fallback = abs_url
-        if _matches_host(abs_url, _YOUTUBE_HOSTS):
+        if _is_channel_url(abs_url, "youtube"):
             if label and "youtube" in label.lower() and youtube_url is None:
                 youtube_url = abs_url
             elif youtube_fallback is None:
@@ -269,31 +355,39 @@ def extract_participation_instructions(html: str, page_url: str) -> ExtractedPar
     facebook_url = facebook_url or facebook_fallback
     youtube_url = youtube_url or youtube_fallback
 
+    # Remove chrome (nav/header/footer) before extracting instruction text.
+    for tag in soup(["nav", "footer", "header"]):
+        tag.decompose()
+
     in_person_parts: list[str] = []
     parking_parts: list[str] = []
     written_parts: list[str] = []
     supplemental_parts: list[str] = []
     written_email: str | None = None
+    fallback_comment_email: str | None = None
 
-    for heading, body in _section_blocks(soup):
+    for heading, body, emails in _section_blocks(soup):
         combined = f"{heading} {body}".strip()
         if not body:
             continue
         if _WRITTEN_COMMENT_RE.search(combined) and not _SUPPLEMENTAL_RE.search(heading):
             written_parts.append(body)
-            if written_email is None:
-                em = _EMAIL_RE.search(body)
-                if em:
-                    written_email = em.group(0).lower()
+            if written_email is None and emails:
+                written_email = emails[0]
         elif _SUPPLEMENTAL_RE.search(combined):
             supplemental_parts.append(body)
         elif _IN_PERSON_RE.search(heading) or (not in_person_parts and _IN_PERSON_RE.search(body)):
             in_person_parts.append(body)
+        if fallback_comment_email is None and emails and _EMAIL_CONTEXT_RE.search(combined):
+            fallback_comment_email = emails[0]
 
         if _PARKING_RE.search(body):
             for sentence in re.split(r"(?<=[.!?])\s+", body):
                 if _PARKING_RE.search(sentence) and sentence not in parking_parts:
                     parking_parts.append(sentence)
+
+    if written_email is None and written_parts and fallback_comment_email is not None:
+        written_email = fallback_comment_email
 
     written_text = _clean(" ".join(dict.fromkeys(written_parts))) or None
     written_accepted: bool | None = True if (written_text and (written_email or written_comment_url)) else None
