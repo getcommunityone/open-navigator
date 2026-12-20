@@ -46,7 +46,8 @@ once. A 429 with a wait of up to 5 minutes is waited out once; three refused or 
 10 minutes once. A second 429, a second run of three refused connections, or a 403 stops the shard and keeps what it
 has read. Patch town pages go first, because their address names the town. The run uses 16 shards of about 386 sites
 each so every shard stays under the 350-minute job limit; at about 30 to 50 seconds a site, all 6,171 sites take about
-two to three days.
+two to three days. For a quick batch of specific cities, pass the optional `sites` input (comma-separated `site_key`
+values) when dispatching the workflow; it runs only shard 0 for those sites (#4958).
 
 ## How a site is matched to its place (`int_ia_local_news_site__place`)
 
