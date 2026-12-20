@@ -20,6 +20,7 @@ import { BodyFilterView } from '../components/BodyFilter'
 import { CountyBroadenView, broadenTarget, fetchCountyOf } from '../components/CountyBroaden'
 import StateSelect from '../components/StateSelect'
 import { withStateFilter } from '../lib/searchStateFilter'
+import { internalMeetingUrl } from '../lib/meetingHref'
 import { STATE_CODES } from '../lib/usStates'
 import { grouped } from '../utils/resultGroups'
 import { DATED_TYPES, datesFromUrl, rangeLabel } from '../utils/searchDates'
@@ -574,7 +575,12 @@ function UnifiedSearchInner() {
 
   const openResult = (url?: string | null) => {
     if (!url) return
-    if (isExternalUrl(url)) {
+    // #4948: never send readers off-site to YouTube for a meeting/recording result — route
+    // any served YouTube URL to our in-app /meetings/video/:id detail page (embedded player + sources).
+    const internal = internalMeetingUrl(url)
+    if (internal) {
+      navigate(internal)
+    } else if (isExternalUrl(url)) {
       window.open(url, '_blank', 'noopener,noreferrer')
     } else {
       navigate(url)

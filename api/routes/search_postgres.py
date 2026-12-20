@@ -17,7 +17,18 @@ from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
 from api.database import create_serving_pool
-from api.topic_readings import youtube_watch_url
+
+
+def _internal_meeting_url(video_id: Optional[str], video_url: Optional[str] = None) -> str:
+    """Return our in-app meeting detail page URL instead of sending readers off-site (#4948)."""
+    vid = str(video_id).strip() if video_id else ''
+    if vid.startswith('openpublica:'):
+        op_id = vid[len('openpublica:'):]
+        if op_id:
+            return f"/meetings/openpublica/{quote(op_id, safe='')}"
+    if vid:
+        return f"/meetings/video/{quote(vid, safe=':')}"
+    return video_url or ''
 
 # Database configuration
 # Priority: NEON_DATABASE_URL_DEV (local) > NEON_DATABASE_URL (production)
@@ -2613,16 +2624,10 @@ async def search_events_pg(
                         }
                     ))
                 else:
-                    # Unanalyzed transcript: no /meetings/{id} drilldown exists, so
-                    # link to the source video. Most orphan transcripts carry only
-                    # a YouTube video_id (video_url null), so synthesize the watch
-                    # URL from it. analysis_pending=True is the frontend contract
-                    # for the "Analysis pending" badge.
-                    if row['video_url']:
-                        url = row['video_url']
-                    else:
-                        # #2943: None for an 'openpublica:<id>' key, which has no YouTube page.
-                        url = youtube_watch_url(row['video_id']) or ''
+                    # #4948: always open our in-app meeting detail page (embedded video + source info)
+                    # rather than sending readers off-site to YouTube. analysis_pending=True is the
+                    # frontend contract for the "Analysis pending" badge.
+                    url = _internal_meeting_url(row['video_id'], row['video_url'])
                     results.append(SearchResult(
                         result_type='meeting',
                         title=title,
@@ -3042,19 +3047,9 @@ async def search_documents_pg(
                 title = row['event_title'] or 'Meeting transcript'
                 subtitle = f"{location} - {date_str}".strip(' -')
 
-                # event_id is nullable (orphan transcripts have no golden event);
-                # deep-link to the meeting when one exists, else fall back to the
-                # source video. Most orphan transcripts carry only a YouTube
-                # video_id (video_url is null), so synthesize the watch URL from
-                # it — otherwise the card has nothing to link to.
-                if row['event_id'] is not None and row['video_id']:
-                    # #4211: the old /documents page is gone; this page holds the video, summary and transcript.
-                    url = f"/meetings/video/{quote(str(row['video_id']), safe=':')}"
-                elif row['video_url']:
-                    url = row['video_url']
-                else:
-                    # #2943: None for an 'openpublica:<id>' key, which has no YouTube page.
-                    url = youtube_watch_url(row['video_id']) or ''
+                # #4948 / #4211: open our in-app meeting detail page (video, summary, transcript, source info)
+                # for every transcript passage, including orphan rows with event_id IS NULL.
+                url = _internal_meeting_url(row['video_id'], row['video_url'])
 
                 results.append(SearchResult(
                     result_type='document',
