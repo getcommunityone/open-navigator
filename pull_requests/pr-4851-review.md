@@ -4,51 +4,31 @@ branch: fix/4839-loc-heading-wikidata-429
 title: "fix(places): log Wikidata 429 details and add wbgetentities/batch flags (#4839)"
 author: jcbowyer
 reviewed_at: 2026-12-20
-reviewer: github-actions
-head_sha: bf049275c403bcdd08b4f8bbb7f4de8d92e3a60f
-verdict: approve
+reviewer: reviewer (read-only swarm agent)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(places): log Wikidata 429 details and add wbgetentities/batch flags (#4839)
 
 ## Summary
+Hardens `packages/ingestion/src/ingestion/wikidata/place_loc_names.py` (+145/-16) with raw `Retry-After` and sanitized 240-char body snippet logging on HTTP `403`/`429` (`Blocked(...) from None`), adds `--source {sparql,api}` (MediaWiki `wbgetentities`, up to 50 items/call, skipping deprecated rank, reading `P244` + `P1810`), adds `--batch-size` and `--max-batches` flags while keeping the shared `User-Agent` unchanged, adds 3 offline unit tests (+98), and documents the 2026-12-19 `429` timeline and recovery commands in `web_docs/docs/data-sources/library-of-congress-place-names.md` (+30). Refs #4839.
 
-Automated review (#648) for PR #4851 on `fix/4839-loc-heading-wikidata-429`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- **Secrets / Scraping (`AGENTS.md`) / Privacy / Neutrality / Destructive changes / Owner gates:** Clean. Zero live calls to `query.wikidata.org`; shared `User-Agent` unchanged; no chained `HTTPError`; additive recovery flags and docs only.
+- **Conventions & sync:** Clean. Branch `fix/4839-loc-heading-wikidata-429` (slug 24 chars), `Refs #4839`, Jira Attributes table (`CORE` / `CORE-4.2` / `SCRUM-2865`), `jcbowyer`, docs updated in same PR, no overlap with open PRs `#4761`/`#4763`/`#4852`.
 
-## Scope of Change
-
-- `packages/ingestion/src/ingestion/wikidata/place_loc_names.py`
-- `packages/ingestion/tests/test_wikidata_place_loc_names_4756.py`
-- `web_docs/docs/data-sources/library-of-congress-place-names.md`
-
-## CI Status
-
-See the PR checks on `bf049275c403`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verification
+- Full diff, issue #4839, and open PR list inspected directly.
+- Author verified: `pytest` (`13 passed`) and `ruff check` clean.
+- Wait for CI checks to pass green before merging.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
 
-### 🟡 Should fix (Important)
+### Should fix
+None.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### Nits
+- `packages/ingestion/src/ingestion/wikidata/place_loc_names.py`: Optional empty-list guard in `api_url([])` for direct callers.
