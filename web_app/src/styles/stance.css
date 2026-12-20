@@ -4206,7 +4206,7 @@ html.stance-snap .stance-intro {
     max-height: clamp(220px, 34vh, 285px);
   }
   .stance-story .stance-right .chart-frame svg.w-full {
-    max-height: 290px;
+    max-height: 245px;
     width: auto;
     max-width: 100%;
     margin: 0 auto;
