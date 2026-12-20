@@ -3,7 +3,8 @@
 /*
     The one place each Internet Archive local news site serves (#4896). Grain: one row per site_key.
     Three rules, tried in this order; the first that names exactly one city or town wins:
-      patch_path        a Patch town page, patch.com/<state>/<town>: the state by its name, the town by its name.
+      patch_path        a Patch town page, patch.com/<state>/<town>: the state by its name, the town by its name with
+                        spaces and hyphens ignored and a trailing state code dropped (beverlyhills, concord-ca).
       jsonld_address    the homepage's JSON-LD address: addressRegion (a state code or name) and addressLocality.
       title_city_state  "City, ST" or "City, State" in the homepage title, then og:site_name, then description.
     A name is the jurisdiction's name without a trailing city/town/village/township/borough. When a name fits a
@@ -17,6 +18,7 @@ with places as (
         j.state_code,
         lower(j.state_name)                                                                     as state_lower,
         regexp_replace(lower(j.state_name), '[^a-z0-9]+', '-', 'g')                             as state_slug,
+        lower(j.name)                                                                           as name_exact,
         lower(regexp_replace(j.name, '\s+(city|town|village|township|charter township|borough)$', '', 'i')) as name_lower,
         case j.jurisdiction_type when 'city' then 1 else 2 end                                  as type_rank
     from {{ ref('jurisdictions') }} as j
@@ -40,34 +42,49 @@ sites as (
 ),
 
 candidates as (
-    -- patch_path
-    select s.site_key, p.jurisdiction_id, p.type_rank, 1 as rule_rank, 'patch_path'::text as match_basis
-    from sites as s
+    -- patch_path: words run together or hyphenated, and a trailing state code dropped ("concord-ca")
+    select
+        s.site_key, p.jurisdiction_id,
+        p.type_rank + case when regexp_replace(p.name_exact, '[^a-z0-9]+', '', 'g') = s.patch_key then 0 else 2 end as type_rank,
+        1 as rule_rank, 'patch_path'::text as match_basis
+    from (
+        select s.*, st.state_code,
+               regexp_replace(regexp_replace(s.patch_town_slug, '-' || lower(st.state_code) || '$', ''), '[^a-z0-9]+', '', 'g') as patch_key
+        from sites as s
+        join states as st on st.state_slug = s.patch_state_slug
+        where s.patch_town_slug is not null
+    ) as s
     join places as p
-        on p.state_slug = s.patch_state_slug
-        and regexp_replace(p.name_lower, '[^a-z0-9]+', '-', 'g') = s.patch_town_slug
-    where s.patch_town_slug is not null
+        on p.state_code = s.state_code
+        and s.patch_key in (regexp_replace(p.name_exact, '[^a-z0-9]+', '', 'g'),
+                            regexp_replace(p.name_lower, '[^a-z0-9]+', '', 'g'))
 
     union all
     -- jsonld_address
-    select s.site_key, p.jurisdiction_id, p.type_rank, 2, 'jsonld_address'
+    select
+        s.site_key, p.jurisdiction_id,
+        p.type_rank + case when p.name_exact = lower(btrim(s.home_locality)) then 0 else 2 end,
+        2, 'jsonld_address'
     from sites as s
     join states as st
         on upper(btrim(s.home_region)) = st.state_code or lower(btrim(s.home_region)) = st.state_lower
     join places as p
         on p.state_code = st.state_code
-        and p.name_lower = lower(btrim(s.home_locality))
+        and lower(btrim(s.home_locality)) in (p.name_exact, p.name_lower)
     where s.home_locality is not null
 
     union all
     -- title_city_state
-    select s.site_key, p.jurisdiction_id, p.type_rank, 3, 'title_city_state'
+    select
+        s.site_key, p.jurisdiction_id,
+        p.type_rank + case when p.name_exact = lower(s.city_state[1]) then 0 else 2 end,
+        3, 'title_city_state'
     from sites as s
     join states as st
         on s.city_state[2] = st.state_code or lower(s.city_state[2]) = st.state_lower
     join places as p
         on p.state_code = st.state_code
-        and p.name_lower = lower(s.city_state[1])
+        and lower(s.city_state[1]) in (p.name_exact, p.name_lower)
     where s.city_state is not null
 ),
 

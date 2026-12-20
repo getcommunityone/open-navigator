@@ -209,7 +209,7 @@ def parse_seed_list(text: str) -> list[Seed]:
 
 def is_article_url(url: str) -> bool:
     """A story page (its query string ignored): not a section/tag/author/obituary page, and a slug of at least
-    three words, a date in the path, or a numeric id under a story/article/news segment."""
+    four words, a date in the path, or a numeric id under a story/article/news segment."""
     parts = urlsplit(url)
     segs = [s for s in parts.path.lower().split("/") if s]
     if not segs or any(s in _SKIP_SEGMENTS for s in segs):
@@ -218,7 +218,7 @@ def is_article_url(url: str) -> bool:
         r"\.(?:jpe?g|png|gif|svg|pdf|xml|json|css|js|mp[34]|ico|txt)$", segs[-1]
     ):
         return False
-    if len(_slug_words(segs)) >= 3:
+    if len(_slug_words(segs)) >= 4:
         return True
     if _DATE_IN_PATH.search(parts.path) and len(segs) >= 4:
         return True
@@ -346,7 +346,10 @@ class Wayback:
         self._waited_429 = False
 
     def get(
-        self, url: str, params: dict[str, Any] | list[tuple[str, Any]] | None = None
+        self,
+        url: str,
+        params: dict[str, Any] | list[tuple[str, Any]] | None = None,
+        retried: bool = False,
     ) -> httpx.Response:
         gap = self.delay - (time.monotonic() - self._last)
         if gap > 0:
@@ -355,6 +358,9 @@ class Wayback:
         resp = self.client.get(url, params=params)
         if resp.status_code == 403:
             raise Blocked(f"403 from {url}")
+        if resp.status_code >= 500 and not retried:
+            self.sleep(5)
+            return self.get(url, params, retried=True)
         if resp.status_code == 429:
             wait = retry_after(resp.headers.get("Retry-After"))
             if self._waited_429 or wait is None or wait > MAX_WAIT:
@@ -382,12 +388,8 @@ class Wayback:
         return [ln.strip() for ln in resp.text.splitlines() if ln.strip().isdigit()]
 
     def page(self, stamp: str, url: str) -> httpx.Response:
-        """The page as captured (``id_``: the original HTML, links not rewritten). One retry on a 5xx."""
-        resp = self.get(REPLAY_URL.format(stamp=stamp, url=url))
-        if resp.status_code >= 500:
-            self.sleep(5)
-            resp = self.get(REPLAY_URL.format(stamp=stamp, url=url))
-        return resp
+        """The page as captured (``id_``: the original HTML, links not rewritten)."""
+        return self.get(REPLAY_URL.format(stamp=stamp, url=url))
 
 
 def retry_after(value: str | None) -> float | None:
@@ -428,34 +430,85 @@ _NAV_TEXT = re.compile(
 )
 
 
-def links_on_page(page: str, seed: Seed) -> dict[str, str]:
-    """Story links on a captured homepage: the site's own article URLs and their link text (the headline).
-    A link whose text is shorter than four words is skipped; the longest text for a URL is kept."""
-    base = seed.site_url
+_DATA_URL = re.compile(
+    r'"(?:url|permalink|canonical_url|link|href|website_url)"\s*:\s*"((?:[^"\\]|\\.){8,400})"'
+)
+_DATA_HEADLINE = re.compile(
+    r'"(?:headline|headlines"\s*:\s*\{\s*"basic)"\s*:\s*"((?:[^"\\]|\\.){10,400})"'
+)
+PAIR_CHARS = 2500
+
+
+def _story_url(href: str, seed: Seed) -> str | None:
+    """The canonical URL of a link to one of the site's own stories, else None."""
+    href = href.strip()
+    if not href or href.startswith(("#", "mailto:", "javascript:", "tel:")):
+        return None
+    absolute = urljoin(seed.site_url, unescape(href))
+    parts = urlsplit(absolute)
+    host = _bare_host(parts.netloc)
+    if host != seed.host and not host.endswith("." + seed.host):
+        return None
     scope = seed.site_key.split("/", 1)[1] if "/" in seed.site_key else None
+    if scope and not parts.path.lower().lstrip("/").startswith(scope):
+        return None
+    if not is_article_url(absolute.split("#", 1)[0].split("?", 1)[0]):
+        return None
+    return canonical_url(absolute)
+
+
+def _json_text(raw: str) -> str:
+    try:
+        return json.loads(f'"{raw}"')
+    except ValueError:
+        return raw.replace("\\/", "/")
+
+
+def links_on_page(page: str, seed: Seed) -> dict[str, str]:
+    """Stories on a captured homepage: the site's own article URLs and their headlines.
+
+    From links, the link text. Pages built from embedded data (WordPress VIP, Arc XP) carry the story's URL
+    and its ``headline`` (or ``headlines.basic``) in a script instead. A page writes its stories one way, headline
+    before URL or after it; whichever way more stories fit decides, and each URL takes the headline in its own
+    stretch between URLs, within ``PAIR_CHARS`` characters. A headline shorter than four words is skipped; link text wins over
+    data, and the longest text for a URL is kept."""
     out: dict[str, str] = {}
     for attrs, inner in _LINK.findall(page):
         m = _HREF.search(attrs)
-        if not m:
-            continue
-        href = (m.group(1) or m.group(2) or "").strip()
-        if not href or href.startswith(("#", "mailto:", "javascript:", "tel:")):
-            continue
-        absolute = urljoin(base, unescape(href))
-        parts = urlsplit(absolute)
-        host = _bare_host(parts.netloc)
-        if host != seed.host and not host.endswith("." + seed.host):
-            continue
-        if scope and not parts.path.lower().lstrip("/").startswith(scope):
-            continue
-        if not is_article_url(absolute.split("#", 1)[0].split("?", 1)[0]):
+        url = _story_url((m.group(1) or m.group(2) or "") if m else "", seed)
+        if not url:
             continue
         text = _clean(inner, 300)
         if not text or len(text.split()) < 4 or _NAV_TEXT.match(text):
             continue
-        url = canonical_url(absolute)
         if len(text) > len(out.get(url, "")):
             out[url] = text
+    heads = [
+        (m.start(), _clean(_json_text(m.group(1)), 300))
+        for m in _DATA_HEADLINE.finditer(page)
+    ]
+    heads = [(pos, h) for pos, h in heads if h and len(h.split()) >= 4]
+    urls = [
+        (m.start(), _story_url(_json_text(m.group(1)), seed))
+        for m in _DATA_URL.finditer(page)
+    ]
+    found = [(pos, u) for pos, u in urls if u]
+    if not heads or not found:
+        return out
+    before: dict[str, str] = {}
+    after: dict[str, str] = {}
+    for i, (pos, url) in enumerate(found):
+        lo = found[i - 1][0] if i else pos - PAIR_CHARS
+        hi = found[i + 1][0] if i + 1 < len(found) else pos + PAIR_CHARS
+        prev = [h for p, h in heads if max(lo, pos - PAIR_CHARS) < p < pos]
+        nxt = [h for p, h in heads if pos < p < min(hi, pos + PAIR_CHARS)]
+        if prev:
+            before.setdefault(url, prev[-1])
+        if nxt:
+            after.setdefault(url, nxt[0])
+    # The page's own order decides: pair every story the way most of them are written.
+    for url, head in (before if len(before) >= len(after) else after).items():
+        out.setdefault(url, head)
     return out
 
 

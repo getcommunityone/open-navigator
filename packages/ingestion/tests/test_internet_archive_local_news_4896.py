@@ -104,6 +104,26 @@ def test_links_on_page_keeps_own_story_links_with_their_text():
     ]
 
 
+def test_links_on_page_reads_headlines_from_embedded_page_data():
+    seed = ln.parse_seed_list("http://seattletimes.com/")[0]
+    page = (
+        '<script>{"stories":[{"headline":"Rep. Adam Smith returns to power with new views",'
+        '"authors":[{"title":"Seattle Times D.C. correspondent"}],'
+        '"permalink":"https:\\/\\/www.seattletimes.com\\/seattle-news\\/politics\\/rep-adam-smith-returns-to-power\\/"},'
+        '{"headlines":{"basic":"County council delays vote on the transit levy"},'
+        '"canonical_url":"/seattle-news/politics/county-council-delays-transit-levy-vote/"}]}</script>'
+        '<a href="/seattle-news/">Local News</a>'
+    )
+    assert ln.links_on_page(page, seed) == {
+        "https://seattletimes.com/seattle-news/politics/rep-adam-smith-returns-to-power": (
+            "Rep. Adam Smith returns to power with new views"
+        ),
+        "https://seattletimes.com/seattle-news/politics/county-council-delays-transit-levy-vote": (
+            "County council delays vote on the transit levy"
+        ),
+    }
+
+
 def _wayback_handler(pages: dict[str, str], stamps: str):
     def handler(request: httpx.Request) -> httpx.Response:
         if "/cdx/" in request.url.path:
