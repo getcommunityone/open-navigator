@@ -43,6 +43,8 @@ class _Conn:
         self.fetched: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any) -> Any:
+        if "meeting_participation" in sql:
+            return None
         return self.place
 
     async def fetch(self, sql: str, *params: Any) -> Any:
@@ -160,6 +162,7 @@ def test_none_on_record_is_an_empty_list_not_an_error(get) -> None:
         "jurisdiction_id": "testville_0100001",
         "items": [],
         "total": 0,
+        "participation": None,
     }
 
 
