@@ -5,7 +5,8 @@ The browse endpoints match a place by part of its name (``city ILIKE '%Tuscaloos
 wrong for a page about one government: a town and its county can share a name. A page filters by ``jurisdiction_id``.
 
 ``meeting_browse`` carries no place id, so a meeting belongs to a place when its recording does
-(``meeting_body_type.jurisdiction_id``) or when a decision read from it does (``item_interestingness.jurisdiction_id``).
+(``meeting_body_type.jurisdiction_id``), when a decision read from it does (``item_interestingness.jurisdiction_id``),
+or when an Archive.org match for the same video does (``meeting_internet_archive.jurisdiction_id``).
 A meeting whose place isn't known by id is left out rather than guessed from its name.
 """
 
@@ -71,7 +72,10 @@ def place_meeting_ids_sql(param: str) -> str:
         f"WHERE pb.jurisdiction_id = {param} "
         "UNION SELECT pd.analysis_id FROM item_interestingness pi "
         "JOIN event_decision pd ON pd.event_decision_id = pi.event_decision_id "
-        f"WHERE pi.jurisdiction_id = {param} AND pd.analysis_id IS NOT NULL"
+        f"WHERE pi.jurisdiction_id = {param} AND pd.analysis_id IS NOT NULL "
+        "UNION SELECT pm.event_meeting_id FROM event_meeting pm "
+        "JOIN meeting_internet_archive pia ON pia.youtube_video_id = pm.video_id "
+        f"WHERE pia.jurisdiction_id = {param}"
     )
 
 
