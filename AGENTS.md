@@ -209,9 +209,12 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   alert with `core_lib.notify.ntfy`: `result(title, body, screenshot=...)` when done (`You need to: nothing`) or
   `needs_you(title, body, action_id, screenshot=...)` when the owner must act. For UI changes, capture a public local
   frontend route with `.venv/bin/python -m core_lib.notify.screenshot --route /<route>` (never `/admin` or `/api/admin`;
-  uploaded privately to `gdrive:open-navigator-screenshots/ntfy` via `rclone copyto`). Never attach raw image bytes on a
-  public ntfy topic without `NTFY_TOKEN`. If ntfy or screenshot capture isn't configured/reachable, say so in the final
-  message. Details: [Job alerts](web_docs/docs/development/job-alerts.md).
+  uploaded privately to `gdrive:open-navigator-screenshots/ntfy` via `rclone copyto`) and include **both** the private
+  Drive screenshot URL **and** the clickable `localhost` URL to that exact page (for example
+  `http://localhost:5173/jurisdiction/<id>/meetings`). Every page we link must have a back button or a clear site
+  hierarchy (breadcrumbs or section navigation) so the reader can see where they are and step back. Never attach raw
+  image bytes on a public ntfy topic without `NTFY_TOKEN`. If ntfy or screenshot capture isn't configured/reachable, say
+  so in the final message. Details: [Job alerts](web_docs/docs/development/job-alerts.md).
 
 ## UX: simple first
 
