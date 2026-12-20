@@ -129,8 +129,14 @@ def test_lens_scope_by_id_replaces_the_name_match() -> None:
 
 
 def test_meeting_scope_by_id_replaces_the_name_match() -> None:
+    subquery = place_meeting_ids_sql("$1")
+    assert "meeting_body_type" in subquery
+    assert "item_interestingness" in subquery
+    assert "meeting_internet_archive" in subquery
+    assert "pia.youtube_video_id = pm.video_id" in subquery
+    assert "pia.jurisdiction_id = $1" in subquery
     clauses, params = meeting_browse._scope_filters("mb", "AL", "Testville", None, jurisdiction_id="testville_0100001")
-    assert clauses == [f"mb.event_meeting_id IN ({place_meeting_ids_sql('$1')})"]
+    assert clauses == [f"mb.event_meeting_id IN ({subquery})"]
     assert params == ["testville_0100001"]
     clauses, _ = meeting_browse._scope_filters("r", "AL", "Testville", None, jurisdiction_id="testville_0100001")
     assert clauses == ["r.jurisdiction_id = $1"]
