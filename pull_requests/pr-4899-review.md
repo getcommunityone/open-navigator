@@ -5,7 +5,7 @@ title: "feat(news): local news for every place from archive.org's Local News \u2
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: c41e6b775c4485db48949025eb580e587188fc7f
+head_sha: ca34468a39d44bc3e80d526622e4076a47c024c2
 verdict: approve
 ---
 
@@ -19,12 +19,20 @@ Automated review (#648) for PR #4899 on `feat/4896-ia-local-news`. Heuristic rub
 ## Scope of Change
 
 - `.github/workflows/ia-local-news-wayback.yml`
+- `dbt_project/models/intermediate/_schema_int_ia_local_news_site__place.yml`
+- `dbt_project/models/intermediate/int_ia_local_news_site__place.sql`
+- `dbt_project/models/marts/_schema_news_item.yml`
+- `dbt_project/models/marts/news_item_jurisdiction.sql`
+- `dbt_project/models/staging/_schema_stg_ia_local_news__site.yml`
+- `dbt_project/models/staging/_sources_ia_local_news.yml`
+- `dbt_project/models/staging/stg_ia_local_news__site.sql`
 - `packages/ingestion/src/ingestion/internet_archive/local_news.py`
 - `packages/ingestion/tests/test_internet_archive_local_news_4896.py`
+- `pull_requests/pr-4899-review.md`
 
 ## CI Status
 
-See the PR checks on `c41e6b775c44`.
+See the PR checks on `ca34468a39d4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
