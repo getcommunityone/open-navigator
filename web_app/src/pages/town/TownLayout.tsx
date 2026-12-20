@@ -128,7 +128,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
             is the Our Town Weekly tab. */}
         <Link
           to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
         >
           <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
         </Link>
