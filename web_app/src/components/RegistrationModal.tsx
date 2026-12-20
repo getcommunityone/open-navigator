@@ -198,9 +198,9 @@ export default function RegistrationModal({ isOpen, onClose, onComplete, initial
                     <button
                       type="submit"
                       className="flex-1 px-4 py-2 text-white rounded-lg transition-colors font-medium"
-                      style={{ backgroundColor: '#354F52' }}
-                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#2e4346'}
-                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#354F52'}
+                      style={{ backgroundColor: '#0f766e' }}
+                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#115e59'}
+                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#0f766e'}
                     >
                       Complete Profile
                     </button>
