@@ -497,3 +497,67 @@ def test_shared_cache_config_from_env(monkeypatch, tmp_path):
     c_custom = ResponseCacheConfig.from_env("T", prefixes=("/x",))
     assert c_custom.shared_dir == str(tmp_path)
     assert c_custom.shared_max_mb == 64.0
+
+
+def test_shared_disk_cache_ops_do_not_block_event_loop(tmp_path, monkeypatch):
+    """#3479: SharedDiskCache get/put/prune_other_versions run in a worker thread, not on the loop."""
+    import threading
+    import time
+
+    ver = {"v": 1}
+
+    async def get_version():
+        return ver["v"]
+
+    cfg = ResponseCacheConfig(prefixes=("/api/topics",), shared_dir=str(tmp_path), shared_max_mb=1.0)
+    m = ResponseCacheMiddleware(App(), cfg, clock=Clock(), version=get_version, wall_clock=Clock())
+    assert m.shared is not None
+
+    seen_threads: dict[str, int] = {}
+    loop_thread_id: int | None = None
+    orig_get = m.shared.get
+    orig_put = m.shared.put
+    orig_prune = m.shared.prune_other_versions
+
+    def slow_get(*args, **kwargs):
+        seen_threads["get"] = threading.get_ident()
+        time.sleep(0.05)
+        return orig_get(*args, **kwargs)
+
+    def slow_put(*args, **kwargs):
+        seen_threads["put"] = threading.get_ident()
+        time.sleep(0.05)
+        return orig_put(*args, **kwargs)
+
+    def slow_prune(*args, **kwargs):
+        seen_threads["prune"] = threading.get_ident()
+        time.sleep(0.05)
+        return orig_prune(*args, **kwargs)
+
+    monkeypatch.setattr(m.shared, "get", slow_get)
+    monkeypatch.setattr(m.shared, "put", slow_put)
+    monkeypatch.setattr(m.shared, "prune_other_versions", slow_prune)
+
+    async def run():
+        nonlocal loop_thread_id
+        loop_thread_id = threading.get_ident()
+        ticks = 0
+
+        async def ticker():
+            nonlocal ticks
+            for _ in range(8):
+                await asyncio.sleep(0.015)
+                ticks += 1
+
+        t = asyncio.create_task(ticker())
+        await _run(m, scope("/api/topics/a"))
+        ver["v"] = 2
+        m.clock.t += cfg.version_check_s + 1
+        await _run(m, scope("/api/topics/b"))
+        await t
+        return ticks
+
+    ticks = asyncio.run(run())
+    assert ticks == 8
+    assert seen_threads.keys() == {"get", "put", "prune"}
+    assert all(tid != loop_thread_id for tid in seen_threads.values())

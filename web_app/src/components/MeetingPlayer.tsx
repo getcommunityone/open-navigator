@@ -230,7 +230,7 @@ export default function MeetingPlayer({
         >
           <MapPinIcon className="h-4 w-4" />
           Jump to where this was discussed
-          <span className="font-mono text-xs tabular-nums text-amber-600">
+          <span className="font-mono text-xs tabular-nums text-amber-800">
             {formatTimestamp(match.startSeconds)}
           </span>
         </button>

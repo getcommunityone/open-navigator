@@ -93,6 +93,7 @@ const MONEY_AND_TALK_ASK = {
 // How it works (#4239): the guides, each at its own address.
 const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
 const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
+const PartnersPage = lazy(() => import('./pages/PartnersPage'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
 import NewsletterConfirm from './pages/NewsletterConfirm'
@@ -450,6 +451,7 @@ function App() {
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
         <Route path="corrections" element={<Corrections />} />
+        <Route path="partners" element={<LazyRouteBoundary name="Partners"><PartnersPage /></LazyRouteBoundary>} />
         {/* What text alerts are and how to sign up, readable without an account: the carriers review it (#4290). */}
         <Route path="text-alerts" element={<TextAlerts />} />
         <Route path="how-it-works" element={<LazyRouteBoundary name="How it works"><HowItWorks /></LazyRouteBoundary>} />

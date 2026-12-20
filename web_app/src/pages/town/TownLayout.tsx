@@ -17,7 +17,9 @@ import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
-import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
+import { useLoadTimeout } from '../../hooks/useLoadTimeout'
+import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
@@ -96,8 +98,8 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
         </div>
       </PlacePhotoHeader>
 
-      <nav aria-label={`${place.name} sections`} className="mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
-        <ul ref={strip} className="flex gap-x-1 overflow-x-auto sm:flex-wrap sm:justify-center">
+      <nav aria-label={`${place.name} sections`} className="relative mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
+        <ul ref={strip} className="flex gap-x-1 overflow-x-auto pr-12 sm:flex-wrap sm:justify-center sm:pr-0">
           {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
@@ -114,6 +116,11 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
             </li>
           ))}
         </ul>
+        <div
+          aria-hidden="true"
+          data-testid="town-tabs-fade"
+          className="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-white via-white/95 to-transparent sm:hidden"
+        />
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
@@ -121,7 +128,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
             is the Our Town Weekly tab. */}
         <Link
           to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
         >
           <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
         </Link>
@@ -138,6 +145,11 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
 // eslint-disable-next-line react-refresh/only-export-components
 export function isFrontPage(pathname: string): boolean {
   return /^\/jurisdiction\/[^/]+\/?$/.test(pathname)
+}
+
+function TownFallbackTitle({ title }: { title: string }) {
+  useDocumentTitle(title)
+  return null
 }
 
 export default function TownLayout() {
@@ -168,18 +180,41 @@ export default function TownLayout() {
   const schools = useSchoolCount(id)
   const publicSafety = usePublicSafetyCount(id)
   const news = usePlaceNews(id)
+  const placeTimeout = useLoadTimeout(place.isPending)
+  const placeFailed = place.isError || (place.isPending && placeTimeout.timedOut)
+  const placeholderTitle = townPlaceholderTitle(jurisdictionId)
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
-        {place.isPending && <PageSkeleton what="this town’s page" />}
-        {place.isError && <LoadError what="this town’s page" onRetry={() => void place.refetch()} />}
+        {place.isPending && !placeFailed && (
+          <>
+            <TownFallbackTitle title="Our Town" />
+            <PageSkeleton what="this town’s page" title={placeholderTitle} />
+          </>
+        )}
+        {placeFailed && (
+          <>
+            <TownFallbackTitle title="Our Town" />
+            <h1 className="ld-page-title mb-4">{placeholderTitle}</h1>
+            <LoadError
+              what="this town’s page"
+              onRetry={() => {
+                placeTimeout.reset()
+                void place.refetch()
+              }}
+            />
+          </>
+        )}
         {place.data === null && (
-          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-gray-700" data-testid="town-unknown">
-            <p>We don’t have a page for this place.</p>
-            <Link to="/jurisdictions" className="mt-3 inline-block font-semibold text-teal-800 underline">
-              Find a place
-            </Link>
-          </div>
+          <>
+            <TownFallbackTitle title="Place Not Found" />
+            <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-gray-700" data-testid="town-unknown">
+              <p>We don’t have a page for this place.</p>
+              <Link to="/jurisdictions" className="mt-3 inline-block font-semibold text-teal-800 underline">
+                Find a place
+              </Link>
+            </div>
+          </>
         )}
         {place.data && (
           <>

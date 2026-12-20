@@ -200,6 +200,19 @@ export default function SiteFooter() {
             >
               Corrections
             </Link>
+            {/* #4768: footer-only page for researchers, local officials and legislatures. */}
+            <Link
+              to="/partners"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Partners
+            </Link>
             {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
               to="/about#impact"

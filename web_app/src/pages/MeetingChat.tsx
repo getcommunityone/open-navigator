@@ -43,7 +43,7 @@ function SignInToChat({ scopeLabel: label }: { scopeLabel: string }) {
   ]
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center">
-      <h2 className="text-lg font-semibold text-slate-900">Contact us</h2>
+      <h1 className="text-lg font-semibold text-slate-900">Contact us</h1>
       <p className="max-w-sm text-sm text-slate-600">Email a person, no sign-in needed.</p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         <a
@@ -59,7 +59,7 @@ function SignInToChat({ scopeLabel: label }: { scopeLabel: string }) {
         </Link>
       </div>
       <hr className="my-2 w-full max-w-sm border-slate-200" />
-      <h3 className="text-base font-semibold text-slate-900">Ask the meeting chat</h3>
+      <h2 className="text-base font-semibold text-slate-900">Ask the meeting chat</h2>
       <p className="max-w-sm text-sm text-slate-600">
         The chat answers questions from meeting records ({label}). Sign in to use it; you&apos;ll come straight back here.
       </p>

@@ -113,7 +113,12 @@ export function UnsubscribeView({
 }) {
   let body
   if (state === 'loading') {
-    body = <p className="text-gray-600">Checking your link…</p>
+    body = (
+      <>
+        <h1 className="text-2xl font-bold mb-4" style={{ color: BRAND }}>Unsubscribe</h1>
+        <p className="text-gray-600">Checking your link…</p>
+      </>
+    )
   } else if (state === 'ready' && info) {
     body = (
       <>
@@ -149,11 +154,17 @@ export function UnsubscribeView({
       </>
     )
   } else if (state === 'error') {
-    body = <p className="text-gray-700">We couldn't check this link right now. Please try again in a minute.</p>
+    body = (
+      <>
+        <h1 className="text-2xl font-bold mb-4" style={{ color: BRAND }}>Unsubscribe</h1>
+        <p className="text-gray-700">We couldn't check this link right now. Please try again in a minute.</p>
+      </>
+    )
   } else {
     // no-token or invalid: the API's plain message, and the way to change settings without a link.
     body = (
       <>
+        <h1 className="text-2xl font-bold mb-4" style={{ color: BRAND }}>Unsubscribe</h1>
         <p className="text-gray-700">{INVALID_LINK}.</p>
         <p className="mt-4">
           <Link to="/settings" className="underline" style={{ color: BRAND }}>

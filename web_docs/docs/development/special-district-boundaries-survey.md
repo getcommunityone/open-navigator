@@ -56,12 +56,21 @@ to cover at least the first three states. Based on this survey:
   match against 2,938 TX Census `gold.special_districts` rows: **79 / 101 (78.2%)** GCDs and **26 / 38 (68.4%)**
   RAs/SLDs (**105 / 139 = 75.5%** combined). Note: `gisweb.tceq.texas.gov/arcgis/rest/services/Public/WaterDistricts/MapServer`
   (covering MUDs/WCIDs/SUDs) returned HTTP 522 on 2026-12-19; retry later for fresher TX water-district coverage.
+- **WA (`wa_dor`):** `python -m ingestion.special_districts.boundaries --state WA [--apply]` downloads 6 WA DOR Nov 2025
+  property-tax shapefiles from `https://dor.wa.gov/sites/default/files/2025-11/` (`Fir2025.zip`, `Hsp2025.zip`,
+  `Cem2025.zip`, `Pud2025.zip`, `Wat2025.zip`, `Prt2025.zip`, all `EPSG:2927` transformed to `EPSG:4269`). Because WA
+  DOR leaves `DESCRIPTIO` blank and puts short codes in `DISTATTRIB`, the loader keeps only unambiguous pure
+  county-numbered rows (`^/?\d+$`) with deterministic composite IDs (`<layer>:<county_num>:<num>`) and skips alpha-coded
+  rows rather than guessing (and skips `Sew2025.zip` / `Lib2025.zip`, which have 7 and 1 pure-numeric rows). Loaded in
+  local `dev`: **593** active polygons (`fir`: 337, `hsp`: 56, `cem`: 102, `pud`: 30, `wat`: 52, `prt`: 16), matching
+  **447 / 593 (75.4%)** against 1,270 WA Census `gold.special_districts` rows (`258` fire, `46` hospital, `91`
+  cemetery, `25` PUD, `21` water, `6` port).
 - **dbt mart (`gold.special_district_boundary`):** local (not yet tagged `serving`) contracted table, one row per
   `jurisdiction_id` (FK to `special_districts`), using the shared `norm_district_name` macro and source-priority scoping
-  (`co_dola` = 1, `tx_twdb_gcd` = 1, `tx_twdb_ra_sld` = 2) so overlapping datasets in the same state never turn a
-  unique match into an ambiguous tie. CO matched **2,549 / 3,157 (80.7%)** (`2,516` `exact_name_and_county`, `13`
-  `exact_name_state_unique` where the Census mailing address is in another county, and `20`
-  `name_disambiguated_by_county`).
+  (`co_dola` = 1, `tx_twdb_gcd` = 1, `tx_twdb_ra_sld` = 2, `wa_dor` = 1) so overlapping datasets in the same state never
+  turn a unique match into an ambiguous tie. Verified live in local `dev` (CO + TX, pre-WA rebuild): **2,654** rows
+  (CO **2,549 / 3,157 = 80.7%**: `2,516` `exact_name_and_county`, `13` `exact_name_state_unique`, `20`
+  `name_disambiguated_by_county`; TX GCD **79 / 101 = 78.2%**; TX RA/SLD **26 / 38 = 68.4%**).
 
 ## Next steps (tracked on #2928)
 

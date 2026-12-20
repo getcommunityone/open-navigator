@@ -25,7 +25,7 @@ describe('the title has one size (#3763, owner: it "starts big and ugly and then
   const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
   it('has the same class whatever the words, so nothing changes when the facts arrive', () => {
     for (const f of ['components/home/HomeTopicStoryCard.tsx', 'components/home/HomeDataStories.tsx', 'components/home/HomeCandidateTopicCard.tsx']) {
-      const classes = [...read(f).matchAll(/className=(\S*[^>]*?home-story-headline[^"`]*["`])/g)].map((m) => m[1])
+      const classes = [...read(f).matchAll(/className=("[^"]*?home-story-headline[^"]*"|`[^`]*?home-story-headline[^`]*`|\{[^}]*?home-story-headline[^}]*\})/g)].map((m) => m[1])
       expect(classes, f).toEqual(['"font-display home-story-headline"'])
     }
   })

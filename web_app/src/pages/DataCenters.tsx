@@ -1012,7 +1012,7 @@ function CommunityEventCard({ event }: { event: CommunityEvent }) {
               {highlightSnippet(s.evidence)}
             </blockquote>
             <p className="ml-4 text-xs text-gray-600">
-              <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-700 hover:underline">
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-700 underline hover:text-primary-900">
                 {s.publisher ?? 'Source'}
               </a>
               {s.source === 'company_feed' && ' (company press release)'}
@@ -1031,7 +1031,7 @@ function CommunityEventCard({ event }: { event: CommunityEvent }) {
           <ul className="ml-4 list-disc">
             {candidates.map((r) => (
               <li key={r.video_url}>
-                <MeetingLink url={r.video_url} className="text-primary-700 hover:underline">
+                <MeetingLink url={r.video_url} className="text-primary-700 underline hover:text-primary-900">
                   {r.title ?? r.video_url}
                 </MeetingLink>
                 {r.channel && ` · ${r.channel}`}
@@ -1122,7 +1122,7 @@ function ProjectCard({ project }: { project: DataCenterProject }) {
             {figures.map((f) => (
               <li key={`${f.metric}-${f.source_url}-${f.value}`}>
                 {figureLabel(f.metric, f.value, f.unit)}: “{readableCase(f.source_excerpt)}”{' '}
-                <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
+                <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="text-primary-700 underline hover:text-primary-900">
                   source
                 </a>
               </li>
@@ -1142,9 +1142,9 @@ function ProjectCard({ project }: { project: DataCenterProject }) {
                 Held by {t.host} · Source:{' '}
                 {t.url ? (
                   t.url.startsWith('/') ? (
-                    <Link to={t.url} className="text-primary-700 hover:underline">{t.source_label}</Link>
+                    <Link to={t.url} className="text-primary-700 underline hover:text-primary-900">{t.source_label}</Link>
                   ) : (
-                    <a href={t.url} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
+                    <a href={t.url} target="_blank" rel="noopener noreferrer" className="text-primary-700 underline hover:text-primary-900">
                       {t.source_label}
                     </a>
                   )

@@ -11,11 +11,13 @@ from ingestion.special_districts.boundaries import (
     CO_DOLA_SOURCE,
     TX_TWDB_GCD_SOURCE,
     TX_TWDB_RA_SLD_SOURCE,
+    WA_DOR_SOURCE,
     match_rate_against_census,
     normalize_district_name,
     parse_co_dola_zip,
     parse_tx_twdb_gcd_zip,
     parse_tx_twdb_ra_sld_zip,
+    parse_wa_dor_layer_zip,
 )
 
 
@@ -128,3 +130,44 @@ def test_parse_tx_twdb_ra_sld_zip_filters_active(tmp_path):
     assert feats[0].source_feature_id == "5460000"
     assert feats[0].state_code == "TX"
     assert feats[0].source_srid == 4269
+
+
+def _make_wa_zip(path: Path) -> Path:
+    stem = path.parent / "Fir2025"
+    with shapefile.Writer(str(stem)) as w:
+        w.field("COUNTYNAME", "C", 20)
+        w.field("COUNTYNUM", "F", 10, 1)
+        w.field("DISTATTRIB", "C", 25)
+        w.field("DESCRIPTIO", "C", 30)
+        w.poly([[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]])
+        w.record("ADAMS", 1.0, "1", "")
+        w.poly([[[2, 2], [3, 2], [3, 3], [2, 3], [2, 2]]])
+        w.record("GRANT", 13.0, "/3", "")
+        # Ambiguous alpha code must be skipped rather than guessed
+        w.poly([[[4, 4], [5, 4], [5, 5], [4, 5], [4, 4]]])
+        w.record("SPOKANE", 32.0, "/10GO", "")
+        # Duplicate county+number must be deduplicated
+        w.poly([[[6, 6], [7, 6], [7, 7], [6, 7], [6, 6]]])
+        w.record("ADAMS", 1.0, "1", "")
+
+    with zipfile.ZipFile(path, "w") as zf:
+        for ext in (".shp", ".dbf", ".shx"):
+            zf.write(stem.with_suffix(ext), f"Fir2025{ext}")
+    return path
+
+
+def test_parse_wa_dor_layer_zip_numeric_only_and_deterministic_id(tmp_path):
+    feats = parse_wa_dor_layer_zip(
+        _make_wa_zip(tmp_path / "Fir2025.zip"),
+        layer_code="fir",
+        filename="Fir2025.zip",
+        name_template="{county} County Fire Protection District {num}",
+    )
+    assert len(feats) == 2
+    assert {f.source_feature_id for f in feats} == {"fir:01:1", "fir:13:3"}
+    assert {f.district_name for f in feats} == {
+        "Adams County Fire Protection District 1",
+        "Grant County Fire Protection District 3",
+    }
+    assert all(f.source == WA_DOR_SOURCE and f.state_code == "WA" and f.source_srid == 2927 for f in feats)
+    assert all(f.wkt.startswith("MULTIPOLYGON") for f in feats)

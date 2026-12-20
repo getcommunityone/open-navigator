@@ -132,12 +132,12 @@ const HEADER_CSS = `
   .site-header .sh-nav { gap: 14px; }
   .site-header .sh-place-slot { order: 10; flex: 1 0 100%; max-width: none; padding-bottom: 2px; }
 }
-/* A story on a phone (#1764): while the story's own bar is in the page (ScopeBar marks itself data-story-bar when it
-   carries the place and topic controls), the row of topic chips is not drawn. The two bars took 158px before a screen of
-   the story started. The rule follows the bar, not the address: a story's address with no story (still loading, failed,
-   or mistyped) has no bar, and keeps the chips. 767px is where the story's phone layout starts. */
+/* A story with its own bar (#1764, #4774): while ScopeBar marks itself data-story-bar (it carries the place and topic
+   controls), the site header leaves out its row of topic chips on both phone and desktop so the two bars don't double up.
+   The rule follows the bar, not the address: a story's address with no story (still loading, failed, or mistyped) has no
+   bar, and keeps the chips. */
+body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 @media (max-width: 767px) {
-  body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   /* #4138: on a phone's home page the row showed one chip; the map's own title has the topic menu. */
   body:has(#data-stories) .site-header .sh-trend { display: none; }
 }
@@ -456,12 +456,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
-          </div>
+          </div>{' '}
           <div className="sh-brand-text">
             {/* Owner, #4244: one name on two lines, "CommunityOne Navigator". Never "Open Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
               CommunityOne
-            </div>
+            </div>{' '}
             <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
               Navigator
             </div>

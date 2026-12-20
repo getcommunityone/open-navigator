@@ -60,6 +60,7 @@ const resp = (o: Partial<TopicQuestionReadings>): TopicQuestionReadings => ({
   totals: counts({}),
   unplaced: counts({}),
   areas: [],
+  window: 'all',
   loaded_at: null,
   ...o,
 })

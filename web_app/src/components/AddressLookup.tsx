@@ -641,9 +641,9 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
               'w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2',
             )}
             disabled={isLoading || needsChoice || !zipValid}
-            style={{ backgroundColor: '#354F52' }}
-            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
-            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
+            style={{ backgroundColor: '#0f766e' }}
+            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#115e59')}
+            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#0f766e')}
           >
             <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
             <span>Find My Community</span>
@@ -713,9 +713,9 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
               isLoading,
               'w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2',
             )}
-            style={{ backgroundColor: '#354F52' }}
-            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
-            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
+            style={{ backgroundColor: '#0f766e' }}
+            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#115e59')}
+            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#0f766e')}
           >
             <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
             <span>Find My Community</span>

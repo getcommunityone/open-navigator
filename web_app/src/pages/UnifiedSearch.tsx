@@ -56,7 +56,9 @@ import { formatCurrency, formatCityState, titleCaseCity, expandStateName } from 
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 import { newsToCardFields } from '../lib/newsSearch'
-import { StoryCard, CONTESTED_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard } from '../components/StoryLenses'
+import { StoryCard, CONTESTED_LENS, DECISION_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard } from '../components/StoryLenses'
+import { collapseDoublePeriods } from '../lib/highlight'
+import { isDisputedMetadata } from '../utils/disputed'
 import { parseSpeaker } from '../lib/speakers'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -478,13 +480,14 @@ function TopicTypeahead({
   )
 }
 
+/** True when a search result's metadata shows a split vote, or no vote with at least two differing views raised (#4790). */
 // Render a ts_headline snippet (matched passage wrapped in literal
 // <mark>…</mark> markers) as highlighted React nodes WITHOUT
 // dangerouslySetInnerHTML: split on the markers and wrap the odd segments in
 // <mark>, so every text segment is React-escaped and the raw transcript body
 // can never inject markup. Shared by the transcript tiles + the list card.
 function highlightSnippet(text: string) {
-  return text.split(/<\/?mark>/).map((seg, i) =>
+  return collapseDoublePeriods(text).split(/<\/?mark>/).map((seg, i) =>
     i % 2 === 1 ? (
       <mark key={i} className="bg-yellow-200 text-gray-900 rounded px-0.5">
         {seg}
@@ -1281,7 +1284,7 @@ function UnifiedSearchInner() {
         <StoryCard
           key={result.url || idx}
           card={toStoryCard(result)}
-          lens={CONTESTED_LENS}
+          lens={isDisputedMetadata(result.metadata) ? CONTESTED_LENS : DECISION_LENS}
           saved={false}
           onToggleSave={() => {}}
           onOpen={() => openResult(result.url)}
@@ -2761,6 +2764,33 @@ function UnifiedSearchInner() {
                     lists each content type with its real result count, and the
                     right column with the active type's results. On small screens
                     the sidebar is hidden and the horizontal tab bar is shown. */}
+                {(() => {
+                  const trimmed = activeQuery.trim()
+                  const isUnquotedMultiWord =
+                    trimmed.length > 0 &&
+                    /\s+/.test(trimmed) &&
+                    !(trimmed.startsWith('"') && trimmed.endsWith('"'))
+                  const broadHits =
+                    (tabCounts.meetings ?? 0) >= 500 || (tabCounts.documents ?? 0) >= 500
+                  if (!isUnquotedMultiWord || !broadHits) return null
+                  return (
+                    <div
+                      data-testid="exact-phrase-hint"
+                      className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-sm text-stone-700"
+                    >
+                      <span>
+                        Showing records containing all words in any order. Broad meeting and transcript counts match each word separately.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => change({ q: `"${trimmed}"`, page: '1' })}
+                        className="shrink-0 rounded-full border border-teal-700 bg-white px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                      >
+                        Search exact phrase &ldquo;{trimmed}&rdquo;
+                      </button>
+                    </div>
+                  )
+                })()}
                 <div className="flex gap-6 lg:gap-8 items-start">
                   {/* Left filter sidebar — type list with counts (lg+ only).
                       Counts come straight from tabCounts (type_totals); no
@@ -2775,6 +2805,13 @@ function UnifiedSearchInner() {
                         )}
                         {group.items.map(({ key, label }) => {
                           const isActive = effectiveTab === key
+                          const qTrimmed = activeQuery.trim()
+                          const isBroadCount =
+                            (key === 'meetings' || key === 'documents') &&
+                            (tabCounts[key] ?? 0) >= 500 &&
+                            qTrimmed.length > 0 &&
+                            /\s+/.test(qTrimmed) &&
+                            !(qTrimmed.startsWith('"') && qTrimmed.endsWith('"'))
                           return (
                             <button
                               key={key}
@@ -2789,7 +2826,14 @@ function UnifiedSearchInner() {
                               <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-500'}>
                                 {getTypeIcon(key)}
                               </span>
-                              {tabLabel(key, label)}
+                              <span className="min-w-0 leading-tight">
+                                <span className="block">{tabLabel(key, label)}</span>
+                                {isBroadCount && (
+                                  <span data-testid="broad-count-note" className="block text-[11px] font-normal text-gray-500">
+                                    Any word matched
+                                  </span>
+                                )}
+                              </span>
                               {key in tabCounts && (
                                 <span
                                   className={`ml-auto rounded-full px-2.5 py-1 text-sm font-bold ${
@@ -3469,6 +3513,8 @@ function UnifiedSearchInner() {
                             <button
                               key={pageNum}
                               onClick={() => handlePageChange(pageNum)}
+                              aria-label={`Page ${pageNum}`}
+                              aria-current={pageNum === searchResults.pagination.page ? 'page' : undefined}
                               className={`px-3 py-1 rounded ${
                                 pageNum === searchResults.pagination.page
                                   ? 'bg-primary-600 text-white font-semibold'

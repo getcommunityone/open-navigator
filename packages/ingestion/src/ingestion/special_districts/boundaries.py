@@ -13,12 +13,17 @@ Currently supported states:
 - ``TX``: Texas Water Development Board (TWDB) *Groundwater Conservation Districts*
   (``GCD_Shapefiles.zip``, Nov 2019, NAD83 / EPSG 4269) and *River Authorities and
   Special Law Districts* (``RA_SLD_Shapefile.zip``, NAD83 / EPSG 4269).
+- ``WA``: Washington State Department of Revenue (DOR) Nov 2025 property-tax
+  district shapefiles (``EPSG:2927``, NAD83(HARN) / Washington South ftUS) for
+  pure county-numbered districts only (Fire, Hospital, Cemetery, PUD, Water,
+  Port); ambiguous alpha-coded districts are skipped rather than guessed.
 
 Usage::
 
     python -m ingestion.special_districts.boundaries --state CO           # dry run + match report
     python -m ingestion.special_districts.boundaries --state CO --apply   # upsert into bronze
     python -m ingestion.special_districts.boundaries --state TX --apply   # upsert TX TWDB layers
+    python -m ingestion.special_districts.boundaries --state WA --apply   # upsert WA DOR 2025 layers
 """
 
 from __future__ import annotations
@@ -45,7 +50,19 @@ TX_TWDB_GCD_SOURCE = "tx_twdb_gcd"
 TX_TWDB_GCD_URL = "https://www.twdb.texas.gov/mapping/gisdata/doc/GCD_Shapefiles.zip"
 TX_TWDB_RA_SLD_SOURCE = "tx_twdb_ra_sld"
 TX_TWDB_RA_SLD_URL = "https://www.twdb.texas.gov/mapping/gisdata/doc/RA_SLD_Shapefile.zip"
-SUPPORTED_STATES = frozenset({"CO", "TX"})
+WA_DOR_SOURCE = "wa_dor"
+WA_DOR_BASE_URL = "https://dor.wa.gov/sites/default/files/2025-11"
+# (layer_code, zip_filename, deterministic county-numbered name template)
+WA_DOR_LAYERS: tuple[tuple[str, str, str], ...] = (
+    ("fir", "Fir2025.zip", "{county} County Fire Protection District {num}"),
+    ("hsp", "Hsp2025.zip", "{county} County Public Hospital District {num}"),
+    ("cem", "Cem2025.zip", "{county} County Cemetery District {num}"),
+    ("pud", "Pud2025.zip", "{county} County Public Utility District {num}"),
+    ("wat", "Wat2025.zip", "{county} County Water District {num}"),
+    ("prt", "Prt2025.zip", "{county} County Port District {num}"),
+)
+SUPPORTED_STATES = frozenset({"CO", "TX", "WA"})
+_WA_PURE_NUM_RE = re.compile(r"^/?(\d+)$")
 
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 _CORP_SUFFIX_RE = re.compile(r"(?:\b(?:no|number)\s*\.?|#)\s*(\d+)\b")
@@ -251,6 +268,89 @@ def parse_tx_twdb_gcd_zip(zip_path: Path) -> list[BoundaryFeature]:
     )
 
 
+def parse_wa_dor_layer_zip(
+    zip_path: Path,
+    *,
+    layer_code: str,
+    filename: str,
+    name_template: str,
+) -> list[BoundaryFeature]:
+    """Read a WA DOR Nov 2025 shapefile (EPSG 2927) keeping pure county-numbered rows only.
+
+    WA DOR shapefiles leave ``DESCRIPTIO`` blank and store short codes in ``DISTATTRIB``.
+    Non-numeric / alpha codes (e.g. ``COL``, ``BREM``, ``/10GO``) are skipped rather than guessed.
+    """
+    source_url = f"{WA_DOR_BASE_URL}/{filename}"
+    features: list[BoundaryFeature] = []
+    with zipfile.ZipFile(zip_path) as zf:
+        shps = sorted(n for n in zf.namelist() if n.lower().endswith(".shp"))
+        if not shps:
+            raise ValueError(f"{zip_path} contains no .shp file")
+        stem = shps[0][:-4]
+        names_lower = {n.lower(): n for n in zf.namelist()}
+        dbf_name = names_lower.get(f"{stem.lower()}.dbf")
+        shx_name = names_lower.get(f"{stem.lower()}.shx")
+        if not dbf_name or not shx_name:
+            raise ValueError(f"{zip_path} is missing matching .dbf/.shx for {shps[0]}")
+        with (
+            zf.open(shps[0]) as shp_fh,
+            zf.open(dbf_name) as dbf_fh,
+            zf.open(shx_name) as shx_fh,
+            shapefile.Reader(shp=shp_fh, dbf=dbf_fh, shx=shx_fh) as sf,
+        ):
+            skipped_non_numeric = 0
+            skipped_geom = 0
+            seen_ids: set[str] = set()
+            for idx in range(sf.numRecords):
+                rec = sf.record(idx).as_dict()
+                county_raw = str(rec.get("COUNTYNAME") or "").strip()
+                attr = str(rec.get("DISTATTRIB") or "").strip()
+                match = _WA_PURE_NUM_RE.match(attr)
+                if not county_raw or not match:
+                    skipped_non_numeric += 1
+                    continue
+                county_num_raw = rec.get("COUNTYNUM")
+                if county_num_raw is None:
+                    county_slug = re.sub(r"[^a-z0-9]+", "_", county_raw.lower()).strip("_")
+                else:
+                    county_slug = f"{round(float(county_num_raw)):02d}"
+                num = int(match.group(1))
+                # Deterministic composite key independent of shapefile row order
+                feat_id = f"{layer_code}:{county_slug}:{num}"
+                if feat_id in seen_ids:
+                    logger.warning("WA DOR {}: skipping duplicate source_feature_id {}", layer_code, feat_id)
+                    continue
+                try:
+                    shp = sf.shape(idx)
+                    wkt = _to_multipolygon_wkt(shp.__geo_interface__)
+                except (shapefile.ShapefileException, ValueError, TypeError):
+                    skipped_geom += 1
+                    continue
+                if not wkt:
+                    skipped_geom += 1
+                    continue
+                seen_ids.add(feat_id)
+                features.append(
+                    BoundaryFeature(
+                        source=WA_DOR_SOURCE,
+                        source_feature_id=feat_id,
+                        state_code="WA",
+                        district_name=name_template.format(county=county_raw.title(), num=num),
+                        source_url=source_url,
+                        wkt=wkt,
+                        source_srid=2927,
+                    )
+                )
+            logger.info(
+                "WA DOR {}: kept {} numeric district(s), skipped {} non-numeric/blank and {} bad-geom row(s)",
+                layer_code,
+                len(features),
+                skipped_non_numeric,
+                skipped_geom,
+            )
+    return features
+
+
 def parse_tx_twdb_ra_sld_zip(zip_path: Path, *, active_only: bool = True) -> list[BoundaryFeature]:
     """Read TWDB ``RA_SLD_Shapefile.zip`` (NAD83 / EPSG 4269) into BoundaryFeature rows."""
     active_fn = (lambda r: str(r.get("STATUS") or "").strip().upper() in ("", "A")) if active_only else None
@@ -375,11 +475,17 @@ def _upsert_bronze(dsn: str, features: list[BoundaryFeature]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load special-district boundaries into bronze (#2928).")
-    parser.add_argument("--state", required=True, help="2-letter state code (supported: CO, TX).")
+    parser.add_argument("--state", required=True, help="2-letter state code (supported: CO, TX, WA).")
     parser.add_argument("--zip-path", type=Path, default=None, help="Optional pre-downloaded ZIP path (CO).")
     parser.add_argument("--gcd-zip-path", type=Path, default=None, help="Optional TWDB GCD_Shapefiles.zip path (TX).")
     parser.add_argument(
         "--ra-sld-zip-path", type=Path, default=None, help="Optional TWDB RA_SLD_Shapefile.zip path (TX)."
+    )
+    parser.add_argument(
+        "--wa-zip-dir",
+        type=Path,
+        default=None,
+        help="Optional directory holding pre-downloaded WA DOR 2025 ZIPs (Fir2025.zip, etc.).",
     )
     parser.add_argument("--apply", action="store_true", help="Write polygons to bronze.bronze_special_district_boundary.")
     parser.add_argument("--dsn", default=os.getenv("LOCAL_DATABASE_URL") or os.getenv("OPEN_NAVIGATOR_DATABASE_URL"))
@@ -403,6 +509,21 @@ def main(argv: list[str] | None = None) -> int:
             gcd_zip = args.gcd_zip_path or download_zip(TX_TWDB_GCD_URL, Path(tmp) / "GCD_Shapefiles.zip")
             ra_zip = args.ra_sld_zip_path or download_zip(TX_TWDB_RA_SLD_URL, Path(tmp) / "RA_SLD_Shapefile.zip")
             features = parse_tx_twdb_gcd_zip(gcd_zip) + parse_tx_twdb_ra_sld_zip(ra_zip)
+    elif state == "WA":
+        with tempfile.TemporaryDirectory(prefix="sd-bound-wa-") as tmp:
+            for layer_code, filename, tmpl in WA_DOR_LAYERS:
+                local_zip = (args.wa_zip_dir / filename) if args.wa_zip_dir else None
+                if local_zip is not None and not local_zip.is_file():
+                    continue
+                zip_file = local_zip or download_zip(f"{WA_DOR_BASE_URL}/{filename}", Path(tmp) / filename)
+                features.extend(
+                    parse_wa_dor_layer_zip(
+                        zip_file,
+                        layer_code=layer_code,
+                        filename=filename,
+                        name_template=tmpl,
+                    )
+                )
 
     logger.info("{}: parsed {} active polygon feature(s)", state, len(features))
     if args.dsn:

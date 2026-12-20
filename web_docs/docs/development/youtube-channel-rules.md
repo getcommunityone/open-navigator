@@ -48,3 +48,41 @@ YouTube oEmbed which channel uploaded each one (`author_url`), and adds that cha
   signal any search hit needs.
 
 Tests: `packages/scrapers/tests/test_youtube_channel_from_embeds_772.py`.
+
+## Channels found through Open Publica and LocalView (#4738)
+
+`packages/scrapers/src/scrapers/youtube/catalog_discovered_channels.py` adds government channels surfaced by Open Publica
+meeting video IDs and LocalView's YouTube channel table into `bronze.bronze_events_channels`:
+
+- `discovery_method = 'openpublica_video'` for channels resolved from Open Publica (`openpublica_youtube_channels.psv`
+  and remaining Open Publica places via official YouTube Data API v3 `videos.list` + `channels.list`).
+- `discovery_method = 'localview_catalog'` for channels resolved from LocalView (`localview_channels_not_in_catalog.psv`,
+  with `in_localview = TRUE`).
+- Every API call runs sequentially via `YouTubeKeyPool` and stops immediately on non-quota HTTP `403`/`429`.
+- Non-government channels (local newspapers, music radio stations, empty non-government channels) are flagged
+  `is_government = FALSE`, `flagged_as_junk = TRUE` in `bronze.bronze_events_channels` and recorded with
+  `is_junk = TRUE` and a plain reason in `bronze.bronze_youtube_channel_classification`.
+- When a LocalView channel's own title explicitly names a different place than LocalView's `st_fips` tag (for example
+  `City of Santa Clara` vs `Santa Clarita`, or `Ypsilanti Township` vs `Ypsilanti` city), the loader matches on the
+  channel's stated name instead of trusting the stale `st_fips`.
+- Inserts use `ON CONFLICT (channel_id) DO NOTHING`, so existing catalog rows and classifications are never overwritten.
+
+Tests: `packages/scrapers/tests/test_catalog_discovered_channels_4738.py`.
+
+## Reviewed LocalView mis-tags and civic-uploader exception (#4810)
+
+- **LocalView channel-level overrides in `int_recorded_meeting.sql`:** LocalView videos absent from
+  `bronze.bronze_event_youtube` still check `int_localview_youtube_video_channels` against
+  `youtube_channel_attribution_override` (with per-video rows winning over channel-wide rows). This routes
+  `UCu73ZXEpzlx-clzs0Cg-6UQ` (`Ypsilanti Township`, `st_fips = 2689160`) to `ypsilanti_charter_2616189160` without
+  moving the separate `City of Ypsilanti` (`st_fips = 2689140`, `UCdt2va7KtXTckQ_eWPrC1-Q`) meetings.
+- **`Santa Clarita` -> `Santa Clara`:** `source_place_correction.csv` routes `('localview', 'CA', 'Santa Clarita')` to
+  `santa_clara_0669084`; all 670 rows on that key come from `City of Santa Clara` (`UCBMGaWSyRhcGxg0fSG4msDA`).
+- **`Next Door Radio` (`UC35Csc9ZhLHv0VC7hRuOrYw`) kept as a civic uploader:** the channel is flagged
+  `is_government = FALSE, flagged_as_junk = TRUE` in `bronze.bronze_events_channels` because it is a music radio station,
+  not a government-owned channel. Its existing `bronze.bronze_youtube_channel_classification` row
+  (`is_government = TRUE, is_junk = FALSE, flag_reason = 'civic_fraction=1.00 (>= 0.3)'`) is intentionally kept because
+  all 54 of its LocalView videos (and its stored `bronze.bronze_event_youtube` video) are City of Oxford, NC Board
+  Meetings, where `oxford_3749800` otherwise holds only 6 recorded meetings.
+
+Test: `dbt_project/tests/assert_recorded_meeting_santa_clara_ypsilanti_4810.sql`.

@@ -205,6 +205,29 @@ LIVE_LINES_SQL = LINES_SQL.replace("i.weekly_edition_item_id,", "i.weekly_editio
     "FROM weekly_edition_item i", "FROM weekly_edition_live_item i"
 )
 
+# Fallback when weekly_edition_item / weekly_edition_live_item lacks start_time/location columns (#4765).
+LINES_LEGACY_SQL = LINES_SQL.replace("i.start_time, i.location,", "NULL::text AS start_time, NULL::text AS location,")
+LIVE_LINES_LEGACY_SQL = LIVE_LINES_SQL.replace(
+    "i.start_time, i.location,", "NULL::text AS start_time, NULL::text AS location,"
+)
+
+
+async def fetch_edition_lines(
+    conn: Any,
+    jurisdiction_id: str,
+    week_start: date,
+    *,
+    live: bool = False,
+) -> list[Any]:
+    """Read an edition's lines, falling back when start_time/location aren't published yet (#4765)."""
+    primary = LIVE_LINES_SQL if live else LINES_SQL
+    fallback = LIVE_LINES_LEGACY_SQL if live else LINES_LEGACY_SQL
+    try:
+        return list(await conn.fetch(primary, jurisdiction_id, week_start))
+    except asyncpg.exceptions.UndefinedColumnError as e:
+        logger.warning("editions: retrying without start_time/location ({})", e)
+        return list(await conn.fetch(fallback, jurisdiction_id, week_start))
+
 
 async def live_summaries(conn: Any, jurisdiction_id: str, week_start: date | None = None) -> list[Any]:
     """The live week's summary rows; none when the live table isn't built yet."""
@@ -311,12 +334,12 @@ async def get_edition(
                 jurisdiction_id, _ = await resolve_place(conn, jurisdiction_id)
                 span.set_attribute("editions.jurisdiction_id", jurisdiction_id)
                 row = await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
-                lines = await conn.fetch(LINES_SQL, jurisdiction_id, week_start) if row else []
+                lines = await fetch_edition_lines(conn, jurisdiction_id, week_start) if row else []
                 if row is None:
                     # #4584: the week in progress, from its lines so far.
                     live = await live_summaries(conn, jurisdiction_id, week_start)
                     row = live[0] if live else None
-                    lines = await conn.fetch(LIVE_LINES_SQL, jurisdiction_id, week_start) if row else []
+                    lines = await fetch_edition_lines(conn, jurisdiction_id, week_start, live=True) if row else []
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("editions: weekly_edition isn't here yet ({})", e)
             raise HTTPException(status_code=404, detail="No edition for this place and week")

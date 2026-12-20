@@ -449,6 +449,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/partner-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Partner Feedback Queue
+         * @description List partner feedback awaiting triage (or in another status), oldest first; no email, name or user_id.
+         */
+        get: operations["list_partner_feedback_queue_api_admin_partner_feedback_get"];
+        put?: never;
+        /**
+         * Triage Partner Feedback
+         * @description Triage one feedback item: accept (opens GitHub issue with no PII), reject, or mark fixed.
+         */
+        post: operations["triage_partner_feedback_api_admin_partner_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/read-review/next": {
         parameters: {
             query?: never;
@@ -2167,7 +2191,7 @@ export interface paths {
          *     ``available`` is false and every count null when the mart isn't loaded.
          *
          *     Example:
-         *         GET /api/data-centers/decisions?state=GA
+         *         GET /api/data-centers/decisions?state=GA&year=2025&relevance=on_topic
          */
         get: operations["data_center_decisions_api_data_centers_decisions_get"];
         put?: never;
@@ -5070,6 +5094,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/partners/api-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Partner Api Key */
+        post: operations["create_partner_api_key_api_partners_api_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/partners/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Partner Feedback
+         * @description The signed-in partner's own feedback and status, newest first (never anyone else's).
+         */
+        get: operations["list_my_partner_feedback_api_partners_feedback_get"];
+        put?: never;
+        /**
+         * Submit Partner Feedback
+         * @description Store partner feedback privately with status ``received`` (never published directly).
+         */
+        post: operations["submit_partner_feedback_api_partners_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/claim": {
         parameters: {
             query?: never;
@@ -5241,6 +5306,26 @@ export interface paths {
          *         GET /api/places/lookup?state=AL&city=Tuscaloosa
          */
         get: operations["lookup_place_api_places_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Decisions
+         * @description List every decided agenda item recorded for a place, newest first (#3354).
+         */
+        get: operations["get_place_decisions_api_places__jurisdiction_id__decisions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16351,6 +16436,82 @@ export interface components {
          * @enum {string}
          */
         ParentIncomeEnum: "low" | "middle" | "high";
+        /** PartnerApiKeyCreate */
+        PartnerApiKeyCreate: {
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+        };
+        /** PartnerApiKeyCreated */
+        PartnerApiKeyCreated: {
+            /**
+             * Api Key
+             * @description Shown once. Only its SHA-256 hash is stored.
+             */
+            api_key: string;
+            /** Partner Api Key Id */
+            partner_api_key_id: number;
+        };
+        /** PartnerFeedbackCreate */
+        PartnerFeedbackCreate: {
+            /** About Path */
+            about_path: string;
+            /** Body */
+            body: string;
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+        };
+        /**
+         * PartnerFeedbackOut
+         * @description Public-safe feedback view (no user_id, email or name).
+         */
+        PartnerFeedbackOut: {
+            /** About Path */
+            about_path: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Github Issue Number */
+            github_issue_number: number | null;
+            /** Partner Feedback Id */
+            partner_feedback_id: number;
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "logged" | "fixed" | "rejected";
+        };
+        /** PartnerFeedbackTriageIn */
+        PartnerFeedbackTriageIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "reject" | "fix";
+            /** Partner Feedback Id */
+            partner_feedback_id: number;
+            /**
+             * Story
+             * @default CIV-3.2
+             */
+            story: string;
+            /** Title */
+            title?: string | null;
+        };
         /**
          * PartnerObituaryIn
          * @description A notice as a partner sends it. Unknown fields are refused so a typo never drops data silently.
@@ -16785,6 +16946,83 @@ export interface components {
              * @description Those decisions as a percent of all themed decisions.
              */
             decision_share_pct?: number | null;
+        };
+        /** PlaceDecisionItem */
+        PlaceDecisionItem: {
+            /**
+             * Amount Usd
+             * @description Largest dollar amount spoken in the item title or served turns; null when none.
+             */
+            amount_usd?: number | null;
+            /** Ayes */
+            ayes?: number | null;
+            /** Businesses */
+            businesses?: string[];
+            /**
+             * Is Split
+             * @default false
+             */
+            is_split: boolean;
+            /** Item Id */
+            item_id: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Location Lat */
+            location_lat?: number | null;
+            /** Location Lon */
+            location_lon?: number | null;
+            /** Location Text */
+            location_text?: string[];
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Decision Item Id */
+            meeting_decision_item_id: string;
+            /** Nays */
+            nays?: number | null;
+            /** Result */
+            result?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Query Id */
+            topic_query_id?: string | null;
+            /** Topic Title */
+            topic_title?: string | null;
+            /** Video Id */
+            video_id: string;
+            /** Video Url */
+            video_url?: string | null;
+        };
+        /** PlaceDecisionsResponse */
+        PlaceDecisionsResponse: {
+            /**
+             * Close Count
+             * @description Count of failed, tabled, continued, withdrawn, or split (nays > 0) items for this place.
+             * @default 0
+             */
+            close_count: number;
+            /**
+             * Filter
+             * @enum {string}
+             */
+            filter: "all" | "close";
+            /** Items */
+            items?: components["schemas"]["PlaceDecisionItem"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Total
+             * @description Total matching decided items before limit.
+             * @default 0
+             */
+            total: number;
         };
         /**
          * PlaceHit
@@ -22558,6 +22796,11 @@ export interface components {
              * @default false
              */
             sides_comparable: boolean;
+            /**
+             * Since
+             * @description First date (YYYY-MM-DD) counted in the window; null when window is 'all' (#3036).
+             */
+            since?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
@@ -22606,6 +22849,12 @@ export interface components {
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
+            /**
+             * Window
+             * @default quarter
+             * @enum {string}
+             */
+            window: "quarter" | "year" | "all";
         };
         /**
          * TopicRecordedPlace
@@ -25094,6 +25343,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObituaryPartnerCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_partner_feedback_queue_api_admin_partner_feedback_get: {
+        parameters: {
+            query?: {
+                /** @description Which feedback status to list */
+                status?: "received" | "logged" | "fixed" | "rejected";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    triage_partner_feedback_api_admin_partner_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerFeedbackTriageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"];
                 };
             };
             /** @description Validation Error */
@@ -27773,6 +28088,10 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description Filter decisions to a single calendar year (#4751). */
+                year?: number | null;
+                /** @description Filter decisions by relevance classification (#4751). */
+                relevance?: ("on_topic" | "in_passing") | null;
                 /** @description Decisions to list, newest first. */
                 limit?: number;
             };
@@ -32495,6 +32814,92 @@ export interface operations {
             };
         };
     };
+    create_partner_api_key_api_partners_api_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerApiKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerApiKeyCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_partner_feedback_api_partners_feedback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"][];
+                };
+            };
+        };
+    };
+    submit_partner_feedback_api_partners_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerFeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_my_claim_api_people_claim_get: {
         parameters: {
             query: {
@@ -32811,6 +33216,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_place_decisions_api_places__jurisdiction_id__decisions_get: {
+        parameters: {
+            query?: {
+                /** @description Show all decided items or only failed/tabled/continued/withdrawn/split votes. */
+                filter?: "all" | "close";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDecisionsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -35275,6 +35715,8 @@ export interface operations {
                 state?: string | null;
                 /** @description A sub-question slug of the topic, or 'all'. Absent: the default. */
                 question?: string | null;
+                /** @description Time window: 'quarter' (past 92 days, default), 'year' (past 366 days), or 'all' (#3036). */
+                window?: "quarter" | "year" | "all";
             };
             header?: never;
             path: {

@@ -138,6 +138,10 @@
 @keyframes place-banner-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes place-banner-dash { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
+@media (min-width: 768px) {
+  .place-banner:not(.place-banner--plain) { min-height: clamp(220px, 19vw, 240px); }
+}
+
 @media (max-width: 680px) {
   .place-banner { min-height: 280px; }
   .place-banner--plain { min-height: 180px; }

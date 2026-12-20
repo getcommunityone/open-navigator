@@ -38,9 +38,27 @@ at 20 s (`REQUEST_TIMEOUT_MS`), and API workers died mid-request (`Child process
   `redact_response` now snapshots the officials index and runs `redact_payload` in a worker thread
   via `asyncio.to_thread`, and `topic_outcomes` deep-copies its `cached_call` model before redacting
   so concurrent cache hits never mutate the same object across threads.
-- **Still open on #3479:** run a 40-parallel cold home-page load test against live Postgres to confirm
-  no `Child process … died` and under 20 s load under CPU pressure, and check whether `SharedDiskCache`
-  file I/O in `core_lib/http/response_cache.py` adds latency on contended disks.
+- **Event-loop offload for `SharedDiskCache` I/O (#3479).** Auditing `packages/core-lib/src/core_lib/http/response_cache.py`
+  found that `ResponseCacheMiddleware` called `SharedDiskCache.get` (disk read up to 4 MB + JSON header parse),
+  `SharedDiskCache.put` (temp file write + `os.replace` + `_prune_size()` directory `stat` scan), and
+  `SharedDiskCache.prune_other_versions` (directory scan + unlink) synchronously on the uvicorn event loop.
+  All three now run via `asyncio.to_thread(...)`, verified by `test_shared_disk_cache_ops_do_not_block_event_loop`.
+- **Live `dev` benchmark (2026-12-19, load average `19.87`):**
+  - Cold sequential single requests against local `dev` Postgres:
+    - `GET /api/topics/100001/states?quotes_per_state=3`: `10.965 s` (`196 KB`)
+    - `GET /api/topics/100003/states?quotes_per_state=3`: `2.674 s` (`199 KB`)
+    - `GET /api/topics/yoy`: **`17.783 s`** (`3.2 KB` — near the 20 s browser abort even cold single-request)
+    - `GET /api/topics/homelessness-and-shelters/outcomes`: `1.672 s` (`5.8 KB`)
+    - `GET /api/topics/data-centers/caption-facts`: **`14.438 s`** (`10.3 KB`)
+  - Warm 20-parallel mixed home burst: **`0.297 s` total**, all 20 HTTP `200` (`149–179 ms` each).
+- **Index-only `has_story` lookup on `GET /api/topics/yoy` (#3479).** `EXPLAIN ANALYZE` on 2026-12-19 found
+  that computing `has_story` via `SELECT DISTINCT topic_id FROM topic_transcript_link` ran a parallel sequential
+  scan over ~1.68 M rows (**`38.6 s`** of a **`53.7 s`** execution). Replacing it with a correlated
+  `EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)` uses the `(topic_id, state_code)`
+  index-only scan (`0.006 ms × 67` curated loops = **`0.4 ms`** warm, **`56 ms`** cold), cutting `yoy_sql` from
+  `53.7 s` to **`8.8 s` cold / `0.40 s` warm** with the identical `68` `has_story=true` rows.
+- **Still open on #3479:** cold SQL latency on `GET /api/topics/data-centers/caption-facts` (`14.44 s`) under load
+  average ~20, plus a full 40-parallel cold multi-worker uvicorn run confirming zero `Child process … died` events.
 
 ## Read first
 

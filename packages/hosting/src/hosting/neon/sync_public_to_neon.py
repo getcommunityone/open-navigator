@@ -149,6 +149,10 @@ RUNTIME_OWNED = frozenset(
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
+        # partner data-access API keys, hashed (#4768: written by the running app)
+        "partner_api_key",
+        # partner feedback awaiting moderator triage (#4770: tied to a user, written by the running app)
+        "partner_feedback",
         # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
         "community_site_claim",
         # a government's own links and description on its page, written under a verified claim (#3912: by the app)
@@ -190,10 +194,13 @@ DEDICATED_LOADER = frozenset(
 # reason a heavy object is dropped is explicit at the skip site.
 NON_SERVING = frozenset(
     {
+        # Library of Congress place headings (#4756): local only until the owner chooses to publish them
+        "place_loc_name",
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
         "meeting_reading",
         "meeting_reading_side",
         "meeting_reading_turn",  # the speaker-turn transcript (#3090)
+        "meeting_decision_item",  # every decided item with vote, amount, location, businesses (#3354)
         "meeting_reading_mention",  # what each turn mentions (#3264)
         "meeting_reading_vote",
         "topic_place_reading",

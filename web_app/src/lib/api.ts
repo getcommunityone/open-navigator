@@ -87,6 +87,7 @@ export const AUTH_PATH_PREFIXES: readonly string[] = [
   '/alerts', // routes/alerts.py: /proximity
   '/people/claim', // routes/person_claims.py (the rest of /people is public)
   '/people/comments', // routes/speaker_claims.py: a speaker's requests on a quoted comment (#1064)
+  '/partners', // routes/partners.py: POST /api/partners/api-key (#4768)
   '/admin', // application links, meeting kinds, read review, website lookup, Facebook meetings, news paste
   '/chat', // routes/chat_meetings.py reads the token itself
   '/batch-jobs', // routes/batch_jobs.py and batch_job_sources.py (require_admin)

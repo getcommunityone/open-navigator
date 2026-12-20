@@ -1,4 +1,5 @@
 // Your town pages (#4204). Names, figures and contacts here are test fixtures, not records.
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
@@ -13,10 +14,10 @@ import type { PlaceMoneyTalk } from '../../api/moneyTalk'
 import TownFollow from '../../components/place/TownFollow'
 import { cardTitle, comingUp, frontWeeks, linesComingUp, meetingsComingUp, storyLink, topStories, storyWeeks, TIME_NOT_POSTED, weekAgo } from '../../utils/townFront'
 import type { UpcomingMeeting } from '../../api/townUpcomingMeetings'
-import { shortDate, townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
+import { shortDate, townCrumbs, townDateline, townPath, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
-import { isFrontPage, TownMasthead } from './TownLayout'
+import TownLayout, { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
 import { directionsHref, PublicSafetyBody } from './TownPublicSafety'
@@ -261,7 +262,25 @@ describe('the front page', () => {
     expect(html).toContain('>Public meeting<')
     expect(html).toContain('Approved • Dec 8, 2026')
     expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
-    expect(html).toContain('not photos of real places')
+    expect(html).not.toContain('not photos of real places') // the line under the cards is gone (#4788)
+  })
+
+  it('credits each card picture in its corner: AI, CC0, with links to how it is made and the licence (#4788)', () => {
+    const e = edition({ decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_id: 'd1' })] })
+    const html = draw(<TopStories edition={e} place={town} today="2026-12-17" />)
+    const credit = html.match(/<p class="story-card__credit"[^>]*>(.*?)<\/p>/)?.[1] ?? ''
+    expect(credit.replace(/<[^>]+>/g, '')).toBe('AI illustration, CC0, via Google Gemini')
+    expect(credit).toContain('/development/story-pictures#where-the-pictures-come-from')
+    expect(credit).toContain('href="https://creativecommons.org/publicdomain/zero/1.0/"')
+    expect(credit.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2)
+    // It sits above the card's own link (the headline's ::after fills the card from the words' layer, z-index 1), and
+    // nothing clips its links' focus ring.
+    const css = readFileSync(new URL('../../components/place/StoryCard.css', import.meta.url), 'utf8')
+    const rule = css.match(/\.story-card__credit \{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('position: absolute')
+    expect(rule).toContain('z-index: 2')
+    expect(rule).not.toContain('overflow')
+    expect(css).toMatch(/\.story-card__text \{[^}]*z-index: 1/)
   })
 
   it('leads with this week so far when the week is still going (#4584)', () => {
@@ -559,5 +578,25 @@ describe('NextEvents credits Ticketmaster (#4556)', () => {
   it('only when a Ticketmaster show is listed', () => {
     expect(html('ticketmaster')).toContain('listed from Ticketmaster')
     expect(html('venue')).not.toContain('Ticketmaster')
+  })
+})
+
+describe('town loading states (#4772)', () => {
+  it('derives a readable heading from jurisdictionId while loading', () => {
+    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Our Town: Tuscaloosa')
+    expect(townPlaceholderTitle('testville_0100001')).toBe('Our Town: Testville')
+    expect(townPlaceholderTitle('01001')).toBe('Our Town')
+    expect(townPlaceholderTitle('')).toBe('Our Town')
+  })
+
+  it('shows a visible h1 heading while TownLayout is pending', () => {
+    const html = draw(
+      <Routes>
+        <Route path="/jurisdiction/:jurisdictionId" element={<TownLayout />} />
+      </Routes>,
+      '/jurisdiction/tuscaloosa_al_01125',
+    )
+    expect(html).toContain('<h1 class="ld-page-title">Our Town: Tuscaloosa</h1>')
+    expect(html).toContain('aria-busy="true"')
   })
 })

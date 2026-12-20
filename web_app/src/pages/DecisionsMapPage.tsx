@@ -165,10 +165,11 @@ export default function DecisionsMapPage() {
       {/* Filters */}
       <div className="card flex flex-col gap-4 sm:flex-row">
         <div className="flex-1">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
+          <label htmlFor="decisions-map-state" className="mb-2 block text-sm font-medium text-gray-700">
             Filter by State
           </label>
           <select
+            id="decisions-map-state"
             className="block w-full rounded-md border-gray-300 text-gray-900 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             value={selectedState}
             onChange={(e) => onStateChange(e.target.value)}
@@ -183,10 +184,11 @@ export default function DecisionsMapPage() {
         </div>
 
         <div className="flex-1">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
+          <label htmlFor="decisions-map-theme" className="mb-2 block text-sm font-medium text-gray-700">
             Filter by Theme
           </label>
           <select
+            id="decisions-map-theme"
             className="block w-full rounded-md border-gray-300 text-gray-900 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             value={selectedTheme}
             onChange={(e) => onThemeChange(e.target.value)}
@@ -230,11 +232,11 @@ export default function DecisionsMapPage() {
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            {geocoded.map((p) => {
+            {geocoded.map((p, idx) => {
               const meetingsHref = decisionMeetingsHref(p.geoid)
               return (
               <CircleMarker
-                key={String(p.event_decision_id)}
+                key={`${p.event_decision_id}-${p.geoid ?? ''}-${p.latitude}-${p.longitude}-${idx}`}
                 center={[p.latitude, p.longitude]}
                 radius={p.is_primary ? 9 : 7}
                 pathOptions={{
@@ -316,7 +318,7 @@ export default function DecisionsMapPage() {
 
       {/* Summary */}
       <div className="card">
-        <h3 className="mb-2 text-lg font-semibold">Summary</h3>
+        <h2 className="mb-2 text-lg font-semibold">Summary</h2>
         <p className="text-gray-600">
           Showing <strong>{geocoded.length}</strong> geocoded decision
           {geocoded.length === 1 ? '' : 's'}

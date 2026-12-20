@@ -2,6 +2,8 @@ import HomeStoryCardBody from './HomeStoryCardBody'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
 import Bar from '../loading/Bar'
+import LoadError from '../loading/LoadError'
+import PanelSkeleton from '../loading/PanelSkeleton'
 import '../loading/loading.css'
 import { splitBasis } from '../../utils/basisLead'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -37,6 +39,7 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
 import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyStartHref } from '../../utils/storyNav'
 import { scopedMeetingHref } from '../stance/quoteCardUtils'
 import { topicPositions } from '../../utils/topicPositions'
@@ -58,6 +61,7 @@ interface Props {
 }
 
 const STORY = STORIES['data-centers']!
+const RESOLVING_HEADLINE_CLASS = 'font-display home-story-headline'
 /** A state's map passages, in order (speakers' own words first, then the API's map-quote meetings, #1230), at most this many. */
 const QUOTES_PER_STATE = 12
 
@@ -157,6 +161,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const candidate = !topicDef && askedStory && askedStory !== 'data-centers' ? hot.yoy?.topics.find((t) => t.slug === askedStory) : undefined
   // A deep-linked topic we cannot place yet: hold the hero (no data-centers flash) until the catalog and yoy have answered.
   const resolving = Boolean(askedStory && askedStory !== 'data-centers' && !topicDef && !candidate && (topicStories.pending || hot.pending))
+  const resolveTimeout = useLoadTimeout(resolving)
+  const resolvingTitle = askedStory ? askedStory.replace(/[-_]+/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase()) : 'Data stories'
   const story = topicDef || candidate ? askedStory : 'data-centers'
   // The row: the hot pills (sorted per ?pillSort=), plus the shown topic when it is not among them (a deep link).
   const pills = useMemo<HotPill[]>(() => {
@@ -353,7 +359,21 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
       <div className="home-stories-inner">
         <div id="home-story-panel">
         {resolving ? (
-          <div className="home-story-card" data-scope-level={scopeLevel} aria-busy="true" style={{ minHeight: 320 }} />
+          <div className="home-story-card" data-scope-level={scopeLevel} aria-busy={!resolveTimeout.timedOut || undefined} style={{ minHeight: 320 }}>
+            <h2 className={RESOLVING_HEADLINE_CLASS}>{resolvingTitle}</h2>
+            {resolveTimeout.timedOut ? (
+              <LoadError
+                what="this story"
+                onRetry={() => {
+                  resolveTimeout.reset()
+                  void qc.invalidateQueries({ queryKey: ['topic-stories'] })
+                  void qc.invalidateQueries({ queryKey: ['hot-topics'] })
+                }}
+              />
+            ) : (
+              <PanelSkeleton what="this story" minHeight={240} />
+            )}
+          </div>
         ) : candidate && hot.yoy ? (
           <HomeCandidateTopicCard key={candidate.slug} topic={candidate} yoy={hot.yoy} onPlaceApply={applyPlace} topicControl={topicControl} />
         ) : topicDef ? (
@@ -365,10 +385,18 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
-            <h2 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={heroTitleStyle(pending, phone ? 3 : 2)}>
-              {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
-              <HomeStoryTitle caption={dcHero} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
-            </h2>
+            {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
+            <HomeStoryTitle
+              id="home-story-dc"
+              className="font-display home-story-headline"
+              ariaBusy={pending || undefined}
+              style={heroTitleStyle(pending, phone ? 3 : 2)}
+              caption={dcHero}
+              topic={dcTopic}
+              scope={scope}
+              onPlaceApply={applyPlace}
+              topicControl={topicControl}
+            />
             </>}
             rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}

@@ -4864,3 +4864,11 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   https://query.wikidata.org/sparql . Wikidata is CC0. Every nickname shows unless a person hid it, and it links to
   its Wikidata item (#4425). Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
   [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.
+
+### Library of Congress place names (#4756)
+
+- **Library of Congress Name Authority File**: https://id.loc.gov/authorities/names.html , each record read as
+  `https://id.loc.gov/authorities/names/<id>.madsrdf.json`. A U.S. government work with no copyright restriction. The
+  ID comes from Wikidata (P244, CC0). Every heading links to its record. Loader:
+  `python -m ingestion.wikidata.place_loc_names`. Page:
+  [Library of Congress place names](./library-of-congress-place-names.md). Date reviewed: 19 Dec 2026.

@@ -55,7 +55,11 @@ DECLARE
         -- #3912: a government's claim on its hosted community page (tied to a user).
         'community_site_claim',
         -- #3912: a government's own links and description, written under a verified claim.
-        'community_site_statement'
+        'community_site_statement',
+        -- #4768: hashed partner data-access API keys.
+        'partner_api_key',
+        -- #4770: partner feedback awaiting moderator triage (tied to a user).
+        'partner_feedback'
     ];
     t text;
 BEGIN

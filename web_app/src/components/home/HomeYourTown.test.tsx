@@ -32,7 +32,9 @@ describe('Our Town Weekly on home (#4278)', () => {
     expect(html).toContain('href="/this-week/t_1"')
   })
   it('no edition, or no page for the town: no box', () => {
+    expect(draw(place, [])).toContain('home-follow')
     expect(draw(place, [])).not.toContain('home-weekly')
     expect(draw(null, [edition])).not.toContain('home-weekly')
+    expect(draw(null, [edition])).not.toContain('home-follow')
   })
 })

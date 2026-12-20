@@ -1,0 +1,115 @@
+version: 2
+
+models:
+  - name: meeting_decision_item
+    description: >
+      Every decided agenda item from Pass 2 meeting reads (#3354), enriched by code only (no paid model)
+      with dollar amounts spoken in the item title or turns, place/road/project mentions, organization
+      mentions (never private residents), and exact-match geocoded coordinates when available in
+      event_place_geocoded. School-board recordings are excluded.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      indexes:
+        - columns: [jurisdiction_id, meeting_date]
+          type: btree
+        - columns: [video_id, item_id]
+          type: btree
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [meeting_decision_item_id]
+      - type: foreign_key
+        columns: [video_id, item_id]
+        to: ref('meeting_reading_vote')
+        to_columns: [video_id, item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+    columns:
+      - name: meeting_decision_item_id
+        description: "Deterministic PK: md5(video_id || '|' || item_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null, unique]
+      - name: video_id
+        description: "Source meeting recording ID."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: item_id
+        description: "Agenda item ID within the meeting (I1, I2 ...)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: title
+        description: "Agenda item title (falls back to item_id when absent)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: result
+        description: "Outcome derived in code from the tally (falling back to the stated result)."
+        data_type: text
+      - name: ayes
+        description: "Ayes heard; null when no count was spoken."
+        data_type: integer
+      - name: nays
+        description: "Nays heard; null when no count was spoken."
+        data_type: integer
+      - name: is_split
+        description: "True when nays > 0."
+        data_type: boolean
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: amount_usd
+        description: "Largest dollar amount spoken in the item title or its served turns; null when none."
+        data_type: numeric
+      - name: location_text
+        description: "Deduplicated place, road_address and project mentions in the item's turn window."
+        data_type: text[]
+        constraints:
+          - type: not_null
+      - name: location_lat
+        description: "Latitude from exact event_place_geocoded match (same city and state); null when unmatched."
+        data_type: double precision
+      - name: location_lon
+        description: "Longitude from exact event_place_geocoded match (same city and state); null when unmatched."
+        data_type: double precision
+      - name: businesses
+        description: "Deduplicated organization mentions in the item's turn window (never private residents)."
+        data_type: text[]
+        constraints:
+          - type: not_null
+      - name: topic_id
+        description: "Curated topic ID (FK -> civicsearch_topic); null when none."
+        data_type: integer
+      - name: start_seconds
+        description: "Second offset in the recording where the vote turn starts."
+        data_type: integer
+      - name: meeting_date
+        description: "Date of the recorded meeting; null when unknown."
+        data_type: date
+      - name: jurisdiction_id
+        description: "Government jurisdiction ID (FK -> jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text

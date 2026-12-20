@@ -13,14 +13,34 @@ for photo-quality pictures, made with Gemini, on December 17, 2026. They replace
 
 ## The rules
 
-- **Say they are made with AI.** Every page that shows one carries `PictureNote`: "Pictures are illustrations made with AI, not
-  photos of real places." They look like photos, so without the line a reader could take the bar for the real one.
+- **Say they are made with AI, in the credit.** They look like photos, so without it a reader could take the bar for the real
+  one. Each story card carries its credit in the bottom-right corner, the way a town's real photo does
+  ("Photo: Editor B, CC BY 2.0, via Wikimedia Commons"): "AI illustration, CC0, via Google Gemini" (`PictureCredit`,
+  [#4788](https://github.com/getcommunityone/open-navigator/issues/4788)). "AI illustration" links to
+  [Where the pictures come from](#where-the-pictures-come-from) and "CC0" to the licence. Small tiles have no room on the
+  picture, so a page of tiles, and a question's page, carries one line instead (`PictureNote`): "Pictures: AI illustrations,
+  CC0, via Google Gemini", with the same links. This replaced the line "Pictures are illustrations made with AI, not photos
+  of real places." on December 19, 2026, at the owner's request.
 - **Never a real place or person.** The prompt asks for an ordinary small town, with no people, words, logos, flags, and no
   religious or political symbols. Look at each new picture before it goes in.
 - Nothing that looks like data: the money picture shows a calculator and coins, not a chart.
 - They are decoration. They have no alt text, because the headline already says what the story is about.
 - A real picture comes first where we have one: a town's banner keeps its real photo
   ([Wikimedia place photos](../data-sources/wikimedia-place-photos.md)), and decision cards keep their video still.
+
+## Where the pictures come from
+
+Each picture is made by Google's Gemini image model (`gemini-3.1-flash-image`) from a written scene, by
+`python -m llm.gemini.story_pictures` (see "Adding a picture"). The scene for each picture is in `SCENES`, and the style every
+picture shares is in `STYLE`, in `packages/llm/src/llm/gemini/story_pictures.py`. No picture shows a real place or person.
+
+**They are free to use: CC0.** A picture made by a model, with no human author, has no copyright in the US: the U.S. Copyright
+Office registers only works a person made, and the D.C. Circuit agreed in *Thaler v. Perlmutter* (2025). Google's terms for
+its generative AI don't claim ownership of what its models make. So there is nothing to license under CC BY, which needs a
+copyright to attach to. We mark the pictures
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) instead: anyone may use them for anything, and we give up any
+rights we might hold in them. Google says Gemini adds an invisible SynthID watermark to every picture it makes, so they can be
+told apart from photos.
 
 ## The card
 

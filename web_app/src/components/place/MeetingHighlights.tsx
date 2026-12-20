@@ -32,7 +32,7 @@ const SIGNAL_META: Record<
   string,
   { name: string; icon: string; color: string; bg: string; desc: string }
 > = {
-  contested: { name: PLAIN_NAMES.disputed, icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and differing views raised by officials or residents' },
+  contested: { name: PLAIN_NAMES.disputed, icon: '⚖️', color: '#334155', bg: '#f1f5f9', desc: 'Split votes and differing views raised by officials or residents' },
   money: { name: PLAIN_NAMES.spending, icon: '💵', color: '#047857', bg: '#ecfdf5', desc: 'Contracts, grants, and budget changes pulled from the record' },
   flags: { name: PLAIN_NAMES.closerLook, icon: '🔎', color: '#7c3aed', bg: '#f5f3ff', desc: 'Where the official minutes and our AI summary of the recording record different details.' },
   soon: { name: 'Moving Fast', icon: '⚡', color: '#b45309', bg: '#fffbeb', desc: 'Items moving quicker than the usual process' },

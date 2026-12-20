@@ -139,11 +139,7 @@ def yoy_sql(
         if with_mentions else ""
     )
     sql = f"""
-WITH live_ids AS (
-    SELECT DISTINCT topic_id FROM topic_transcript_link
-    UNION
-    SELECT topic_id FROM civicsearch_topic WHERE query_id = {dc_slug}
-), m_scoped AS (
+WITH m_scoped AS (
     SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date{mt_cols}
     FROM topic_meeting_year m
     WHERE m.meeting_year IN ($1, $2){_and(mw)}
@@ -163,7 +159,10 @@ WITH live_ids AS (
     FROM m_scoped
 )
 SELECT c.topic_id, c.query_id AS slug, c.name, c.source,
-       (c.source = 'curated' AND live_ids.topic_id IS NOT NULL) AS has_story,
+       (c.source = 'curated' AND (
+           c.query_id = {dc_slug}
+           OR EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)
+       )) AS has_story,
        coalesce(t.meetings_a, 0) AS meetings_a, coalesce(t.meetings_b, 0) AS meetings_b,
        r.recorded_a, r.recorded_b,
 {sel_cols}
@@ -173,7 +172,6 @@ SELECT c.topic_id, c.query_id AS slug, c.name, c.source,
 FROM civicsearch_topic c
 CROSS JOIN r CROSS JOIN thru
 LEFT JOIN t ON t.topic_id = c.topic_id
-LEFT JOIN live_ids ON live_ids.topic_id = c.topic_id
 {source_where}
 ORDER BY c.topic_id
 """

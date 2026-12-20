@@ -345,7 +345,7 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
                       style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, fontSize: 11, fontWeight: 600, background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 999, padding: '1px 8px', color: '#57534e' }}
                     >
                       {b.count.toLocaleString('en-US')}
-                      <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#78716c', letterSpacing: '0.01em' }}>
+                      <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#57534e', letterSpacing: '0.01em' }}>
                         meetings
                       </span>
                     </span>

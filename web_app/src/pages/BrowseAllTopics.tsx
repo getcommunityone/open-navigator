@@ -120,7 +120,7 @@ export default function BrowseAllTopics() {
       b,
       right: sort === 'heat' ? heat : ch,
       negative: b < a,
-      ariaLabel: `${t.name} (${t.has_story ? 'live story' : 'not a story yet'}): ${yA} ${format(a)}, ${yB} ${format(b)}, ${ch.replace('−', 'minus ')} change; ${heatAria}. ${counts}. ${t.has_story ? 'Opens the story.' : 'Opens meetings in Browse Topics.'}`,
+      ariaLabel: `${t.name} (${t.has_story ? 'live story' : 'not a story yet'}): ${yA} ${format(a)}, ${yB} ${format(b)}, ${ch} change; ${heatAria}. ${counts}. ${t.has_story ? 'Opens the story.' : 'Opens meetings in Browse Topics.'}`,
       tip: {
         cat: t.name,
         val: sort === 'heat' ? `${heat} (${fmt(t.heat_rated ?? 0)} rated speakers)` : `${format(a)} → ${format(b)} (${ch})`,

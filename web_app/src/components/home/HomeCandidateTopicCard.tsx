@@ -127,6 +127,10 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
     place
   )
 
+  const plainTitle = none
+    ? `No recorded meeting in ${place} has discussed ${topic.name} in ${yearLabel}.`
+    : `${topic.name} came up in ${fmt(topic.meetings_b)} ${topic.meetings_b === 1 ? 'meeting' : 'meetings'} in ${place}, ${yearLabel}.`
+
   return (
     <div
       className="home-story-card"
@@ -138,7 +142,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         textKey={topic.slug}
         head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
-        <h2 id="home-story-dc" className="font-display home-story-headline">
+        <h2 className="sr-only">{plainTitle}</h2>
+        <div id="home-story-dc" className="font-display home-story-headline" data-sentence-controls="">
           {none ? (
             <>No recorded meeting in {placeBlank} has discussed {topicWord} in {yearLabel}.</>
           ) : (
@@ -146,7 +151,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               {topicWord} came up in {fmt(topic.meetings_b)} {topic.meetings_b === 1 ? 'meeting' : 'meetings'} in {placeBlank}, {yearLabel}.
             </>
           )}
-        </h2>
+        </div>
         </>}
         rest={<>
         <p className="home-story-subhead">{subhead}</p>
