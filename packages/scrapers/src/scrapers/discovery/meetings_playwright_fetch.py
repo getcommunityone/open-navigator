@@ -288,6 +288,19 @@ async def fetch_resource_bytes_via_playwright(
             return None, url, None, _playwright_failure_reason(exc)
 
 
+# Overhead added on top of navigation timeout_ms for launch, snapshot and teardown (#4822).
+_PLAYWRIGHT_MIN_TOTAL_TIMEOUT_S = 30.0
+_PLAYWRIGHT_OVERHEAD_TIMEOUT_S = 30.0
+
+
+async def _close_browser(browser: Any, *, timeout_s: float = 5.0) -> None:
+    """Close Chromium without hanging indefinitely on teardown (#4822)."""
+    try:
+        await asyncio.wait_for(browser.close(), timeout=timeout_s)
+    except Exception:
+        pass
+
+
 async def fetch_html_via_playwright(
     url: str,
     *,
@@ -319,34 +332,42 @@ async def fetch_html_via_playwright(
     except ImportError:
         return None, "playwright_not_installed", url
 
+    async def _run() -> Tuple[Optional[str], str, str]:
+        async with async_playwright() as p:
+            browser = await _launch_chromium_browser(p)
+            try:
+                ctx = await browser.new_context(
+                    viewport={"width": 1920, "height": 1080},
+                    user_agent=user_agent,
+                    **_CONTEXT_DEFAULTS,
+                )
+                page = await ctx.new_page()
+
+                resp, html, hdrs, final_url = await _goto_collect_html(page, url, timeout_ms)
+                st = resp.status if resp is not None else 0
+
+                blk = blocked_reason(st, html, hdrs)
+                if blk:
+                    _log_blocked(url, blk)
+                    return None, _blocked(blk), final_url
+                if st >= 400:
+                    return None, f"playwright_http_{st}", final_url
+
+                n = len(html or "")
+                if n < 400:
+                    return None, f"playwright_short_body_{n}", final_url
+                return html or None, "", final_url
+            finally:
+                await _close_browser(browser)
+
+    # Bound launch, navigation, snapshot and teardown together (#4822), not only page.goto.
+    total_timeout_s = max(_PLAYWRIGHT_MIN_TOTAL_TIMEOUT_S, timeout_ms / 1000.0 + _PLAYWRIGHT_OVERHEAD_TIMEOUT_S)
     async with _pw_semaphore():
         try:
-            async with async_playwright() as p:
-                browser = await _launch_chromium_browser(p)
-                try:
-                    ctx = await browser.new_context(
-                        viewport={"width": 1920, "height": 1080},
-                        user_agent=user_agent,
-                        **_CONTEXT_DEFAULTS,
-                    )
-                    page = await ctx.new_page()
-
-                    resp, html, hdrs, final_url = await _goto_collect_html(page, url, timeout_ms)
-                    st = resp.status if resp is not None else 0
-
-                    blk = blocked_reason(st, html, hdrs)
-                    if blk:
-                        _log_blocked(url, blk)
-                        return None, _blocked(blk), final_url
-                    if st >= 400:
-                        return None, f"playwright_http_{st}", final_url
-
-                    n = len(html or "")
-                    if n < 400:
-                        return None, f"playwright_short_body_{n}", final_url
-                    return html or None, "", final_url
-                finally:
-                    await browser.close()
+            return await asyncio.wait_for(_run(), timeout=total_timeout_s)
+        except TimeoutError:
+            logger.warning("meetings_playwright_timeout url={} timeout_s={:.0f}", url[:200], total_timeout_s)
+            return None, f"playwright_timeout_{int(total_timeout_s)}s", url
         except Exception as exc:
             return None, _playwright_failure_reason(exc), url
 
