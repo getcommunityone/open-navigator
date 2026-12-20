@@ -115,10 +115,12 @@ is in neither. Open Publica votes (`openpublica_meeting_vote`) are included for 
      `166` Dec, `766` Nov, `5,993` Jun, `1,542` May). Disk holds `24,827` `02_analysis/*.json` files under
      `data/cache/gemini_transcript_policy` (a full sibling `.meta.json` match was not re-run in this audit, so the
      2026-12-10 count of `4,264` unpromoted stances is not re-verified here).
-  6. **Stable IDs / `bronze_speaker_topic_stance_jev` (#2983, open):** `bronze.bronze_speaker_topic_stance_jev`
-     was restored from gold on 2026-12-10 (`12,849` rows, `model = 'restored_from_gold'`, still present on
-     2026-12-19). `#3035` also referenced `#2983` for stable speaker/comment IDs on re-split, so new-videos-only
-     splitting remains the guard until that requirement has its own tracked fix.
+  6. **Stable IDs on re-split ([#4862](https://github.com/getcommunityone/open-navigator/issues/4862)):**
+     `bronze.bronze_speaker_topic_stance_jev` was restored from gold on 2026-12-10 (`12,849` rows,
+     `model = 'restored_from_gold'`, still present on 2026-12-19). `#3035` item 6 now points here, not at
+     `#2983`. An unchanged re-split already keeps `comment_segment_id` (the hash of video, start and end).
+     A slight caption shift reuses the prior id when the new span still covers the old comment, so
+     unnamed `meeting_speaker_id` values hashed from that id stay put.
   7. **LLM spend guard and report (#3031, open):** per-step reporting merged in #4092; `#3031` remains open under
      cloud-agent work.
 - **Who counts as public.** In a hand-labelled sample of unnamed YouTube "public" comments, only 35% were really the
