@@ -29,8 +29,10 @@ Six steps run in order. A failing step stops the run, and **Stop** ends the runn
 
 0. **Prepare video names - dbt** (#843) runs `dbt run --select stg_youtube__event`. The promotion step reads each
    video's jurisdiction name from that staging view (#501), and nothing else in a Load run builds it. When the view
-   was missing (never built, or dropped when its bronze table was recreated) promotion failed with
-   `relation "staging.stg_youtube__event" does not exist` and the rest of the run was skipped. It is one view, so the
+   was missing (never built, or dropped when its upstream `bronze.bronze_event_youtube` or `intermediate.int_jurisdictions`
+   table was recreated/migrated) promotion failed with a bare `relation "staging.stg_youtube__event" does not exist` and
+   the rest of the run was skipped. Since #4821, `load_youtube_rows` turns that `UndefinedTable` into a message naming
+   `dbt run --select stg_youtube__event`. It is one view, so the
    step takes seconds. Its row shows dbt counts like "Rebuild gold", and the run header adds the dbt steps
    together.
 All dbt steps use the profile in `dbt_project/profiles.yml` when that file exists (#875), the same one

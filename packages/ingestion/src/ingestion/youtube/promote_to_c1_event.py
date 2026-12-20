@@ -63,6 +63,7 @@ from pathlib import Path
 
 import psycopg2
 from loguru import logger
+from psycopg2 import errors as pg_errors
 from psycopg2.extras import RealDictCursor
 
 from core_lib.db import dsn_host, resolve_target_database_url
@@ -167,10 +168,19 @@ def load_youtube_rows(conn, states: tuple[str, ...] | None,
         ORDER BY y.video_id
     """
     rows: list[YouTubeEvent] = []
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute(sql, args)
-        for r in cur.fetchall():
-            rows.append(YouTubeEvent(**r))
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(sql, args)
+            for r in cur.fetchall():
+                rows.append(YouTubeEvent(**r))
+    except pg_errors.UndefinedTable as exc:
+        if "stg_youtube__event" in str(exc):
+            raise RuntimeError(
+                "staging.stg_youtube__event does not exist. Rebuild it with "
+                "`dbt run --select stg_youtube__event` (via `hosting.dbt_guard` on local dev), "
+                "then re-run promote_to_c1_event."
+            ) from exc
+        raise
     return rows
 
 
