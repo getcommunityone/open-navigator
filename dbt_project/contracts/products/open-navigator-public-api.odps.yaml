@@ -885,6 +885,11 @@ outputPorts:
   contractId: open-navigator-public-topic_place_reading
   type: table
   description: What the meeting reads found per topic, sub-question and place (#3076).
+- name: topic_meeting_reading
+  version: 1.0.0
+  contractId: open-navigator-public-topic_meeting_reading
+  type: table
+  description: Per-meeting rows behind topic_place_reading (#3036), keeping meeting_date so the home topic map API can filter readings to a recent window (past 3 months, past year, or all time).
 - name: topic_question
   version: 1.0.0
   contractId: open-navigator-public-topic_question

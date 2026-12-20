@@ -10,7 +10,21 @@ import type { SpokeSide } from './questionReads'
  * its height moves the map under a still pointer, onto a neighbouring place whose line has the other length, and back. It
  * reserves two lines, and it never gets shorter once a longer line has needed more, so the map stays put.
  */
-export default function ReadsSummary({ text, basis, spoke = null, unmatched = null, onSpoke }: { text: string; basis: string; spoke?: SpokeSide | null; unmatched?: SpokeSide | null; onSpoke?: (next: SpokeSide | null) => void }) {
+export default function ReadsSummary({
+  text,
+  basis,
+  periodNote = null,
+  spoke = null,
+  unmatched = null,
+  onSpoke,
+}: {
+  text: string
+  basis: string
+  periodNote?: string | null
+  spoke?: SpokeSide | null
+  unmatched?: SpokeSide | null
+  onSpoke?: (next: SpokeSide | null) => void
+}) {
   const ref = useRef<HTMLParagraphElement>(null)
   const tallest = useRef(0)
   useLayoutEffect(() => {
@@ -25,6 +39,11 @@ export default function ReadsSummary({ text, basis, spoke = null, unmatched = nu
   return (
     <p ref={ref} className="basis-full min-h-[2.75em] text-sm leading-snug text-stone-800 [text-wrap:pretty]" data-reads-headline="" aria-live="polite">
       {text} <HowCalculated caption={{ basis }} />
+      {periodNote ? (
+        <span className="ml-2 text-xs text-stone-600" data-reads-period-note="">
+          {periodNote}
+        </span>
+      ) : null}
       {/* #3307: the filter's chip, with the one click that puts everyone back. */}
       {spoke && onSpoke ? (
         <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs text-stone-800" data-spoke-filter={spoke}>

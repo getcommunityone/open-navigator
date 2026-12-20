@@ -93,10 +93,28 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
 | `meeting_reading_turn` | a served turn of the speaker-turn transcript (#3090) | `(video_id, turn_id)`; FK `(video_id, prompt_version)` to `meeting_reading` |
 | `topic_place_reading` | topic, sub-question (or `all`), government | `topic_place_reading_id` |
+| `topic_meeting_reading` | topic, sub-question (or `all`), government, meeting (`video_id`) (#3036) | `topic_meeting_reading_id` |
 | `topic_question` | a sub-question Pass 2 asks, under its topic (#3077) | `(topic_id, proposition_slug)` |
 
 Every mart row carries `video_id` and `video_url` (the source recording) and `loaded_at` (freshness), plus `state_code`
 and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisdictions`.
+
+### Date windows on `/api/topics/{topic}/question-readings` (#3036)
+
+`topic_meeting_reading` holds the per-meeting counts behind `topic_place_reading` (including Open Publica comments and
+`meeting_date`, nullable when unknown; zero words and zero names). It lets
+`GET /api/topics/{topic}/question-readings?state=&question=&window=quarter|year|all` count:
+
+- `quarter` (default): meetings dated in the past 92 days.
+- `year`: meetings dated in the past 366 days.
+- `all`: all time via `topic_place_reading`, including meetings with no date.
+
+The response keeps every existing field and adds `window` (the window actually served) and `since` (`YYYY-MM-DD`, or
+`null` for `all`). If `topic_meeting_reading` is not published on a serving database yet, the route falls back to
+`window: "all"` and `since: null` instead of labelling all-time counts as a recent window. On the home topic map, the
+choice lives in `?window=` and empty recent windows widen automatically (`quarter` → `year` → `all`) with a plain note.
+`assert_topic_meeting_reading_matches_place_reading` verifies that `topic_meeting_reading` sums to `topic_place_reading`
+across all dates.
 
 ## Privacy and what `public` shows
 

@@ -477,6 +477,150 @@ models:
       - name: loaded_at
         description: "When the newest report at the place reached bronze (freshness)."
         data_type: timestamptz
+  - name: topic_meeting_reading
+    description: >
+      Per-meeting rows behind topic_place_reading (#3036), keeping meeting_date so the home topic map API can filter
+      readings to a recent window (past 3 months, past year, or all time). One row per (topic_id, proposition_slug,
+      jurisdiction_id, video_id); proposition_slug 'all' is the whole topic and the only grain carrying votes_passed,
+      votes_failed and is_read_on_topic. Counts only: no words and no names.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [topic_meeting_reading_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_id, proposition_slug, jurisdiction_id, video_id]
+    columns:
+      - name: topic_meeting_reading_id
+        description: "md5(topic_id|proposition_slug|jurisdiction_id|video_id). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: topic_id
+        description: "Curated topic (FK to civicsearch_topic); only topics with a question in topic_question."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests:
+          - relationships:
+              arguments:
+                to: ref('topic_question')
+                field: topic_id
+      - name: proposition_slug
+        description: "Sub-question slug, or all for the whole topic."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "The government (FK to jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: video_id
+        description: "Source recording ID (YouTube video_id or 'openpublica:<meeting_id>')."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source
+        description: "Where the meeting's read comes from: 'reads' (Claude Pass 2) or 'openpublica' (Open Publica comments only)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['reads', 'openpublica']
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: jurisdiction_name
+        description: "Government name."
+        data_type: text
+      - name: jurisdiction_type
+        description: "county, city, town or school_district."
+        data_type: text
+      - name: geoid
+        description: "Census GEOID (5 digits for a county)."
+        data_type: text
+      - name: county_name
+        description: "County name when the government is a county."
+        data_type: text
+      - name: latitude
+        description: "Government point."
+        data_type: double precision
+      - name: longitude
+        description: "Government point."
+        data_type: double precision
+      - name: meeting_date
+        description: "Meeting date when known; null when unknown (included only in window=all)."
+        data_type: date
+      - name: is_read_on_topic
+        description: "True on proposition_slug = 'all' when the meeting counts toward topic_place_reading.meetings_read."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: has_sides
+        description: "True when the meeting carries at least one kept side at this grain."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: public_side
+        description: "Public speakers' side in this meeting at this grain: 'for', 'against', 'mixed', or null."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['for', 'against', 'mixed']
+              config:
+                where: "public_side is not null"
+      - name: speakers_public_for
+        description: "Distinct public speakers taking the for side in this meeting at this grain."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: speakers_public_against
+        description: "Distinct public speakers taking the against side in this meeting at this grain."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: speakers_official_for
+        description: "Distinct officials taking the for side in this meeting at this grain."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: speakers_official_against
+        description: "Distinct officials taking the against side in this meeting at this grain."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: votes_passed
+        description: "Passed votes on the topic in this meeting (populated on proposition_slug = 'all' only)."
+        data_type: integer
+      - name: votes_failed
+        description: "Failed votes on the topic in this meeting (populated on proposition_slug = 'all' only)."
+        data_type: integer
+      - name: loaded_at
+        description: "When the report reached bronze (freshness)."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
   - name: meeting_reading_turn
     description: >
       The speaker-turn transcript of a meeting Pass 2 read, for the meeting page (#3090). One row per (video_id,

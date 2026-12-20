@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchQuestionReadings, type TopicQuestionReadings } from '../api/questionReadings'
+import { fetchQuestionReadings, type ReadWindow, type TopicQuestionReadings } from '../api/questionReadings'
 import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
 import ReadsMenus from '../components/home/ReadsMenus'
+import ReadsWindowSwitch, { parseReadWindow, writeReadWindow } from '../components/home/ReadsWindowSwitch'
+import { fetchWidening, widenedNote, windowLabel } from '../utils/homeWindow'
 import { sidedQuestions, activeSpoke, spokeWithin, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, drilledStateStance, withDrilledState, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import type { SideWords } from '../components/home/readingKey'
@@ -82,6 +84,7 @@ const statusOf = (e: unknown): number | undefined => (e as { response?: { status
 export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topic: string; subject: string; mapState: string | null; sp: URLSearchParams; setSp: SetURLSearchParams }): HomeReads {
   const asked = sp.get(QUESTION_PARAM) || null
   const askedLayer = parseReadsLayer(sp)
+  const askedWindow: ReadWindow = parseReadWindow(sp)
   // #3195 (#3112): the Survey option exists only where the topic has a survey measure; one call answers both.
   const surveyQ = useQuery({
     queryKey: ['topic-survey-reads', topic],
@@ -90,15 +93,36 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     retry: 1,
     enabled: Boolean(topic),
   })
-  const scoped = useQuery({
-    queryKey: ['question-readings', topic, mapState ?? '', asked ?? ''],
-    queryFn: () => fetchQuestionReadings(topic, { state: mapState, question: asked }),
+  const scopedW = useQuery({
+    queryKey: ['question-readings', topic, mapState ?? '', asked ?? '', askedWindow],
+    queryFn: () =>
+      fetchWidening(
+        askedWindow,
+        (w) => fetchQuestionReadings(topic, { state: mapState, question: asked, window: w as ReadWindow }),
+        (res) =>
+          Boolean(res.available) &&
+          res.window !== 'all' &&
+          (res.totals?.meetings_read ?? 0) === 0 &&
+          (res.areas?.length ?? 0) === 0,
+      ),
     staleTime: 5 * 60_000,
     retry: (n, e) => statusOf(e) !== 422 && n < 1,
     enabled: Boolean(topic),
-    // Keep the last answer for the same topic while the next question loads, so the menu stays put (#2080).
-    placeholderData: (prev, q) => (q?.queryKey[1] === topic && q?.queryKey[2] === (mapState ?? '') ? prev : undefined),
+    // Keep the last answer for the same topic, state and window while the next question loads (#2080).
+    placeholderData: (prev, q) =>
+      q?.queryKey[1] === topic && q?.queryKey[2] === (mapState ?? '') && q?.queryKey[4] === askedWindow ? prev : undefined,
   })
+  const scoped = { ...scopedW, data: scopedW.data?.data }
+  const shownWindow: ReadWindow = (scoped.data?.window as ReadWindow | undefined) ?? askedWindow
+  const periodNote = useMemo(() => {
+    if (!scoped.data?.available) return null
+    if (scopedW.data?.widened) return widenedNote(askedWindow, shownWindow, true)
+    if (askedWindow !== 'all' && shownWindow === 'all') {
+      return 'Showing all time (recent period counts are not published here yet).'
+    }
+    const label = windowLabel(shownWindow)
+    return label ? `Showing ${label}.` : null
+  }, [scoped.data?.available, scopedW.data?.widened, askedWindow, shownWindow])
   // A question from another topic (the topic pills keep the URL) is not this topic's: drop it, and the API picks again.
   const foreign = scoped.isError && statusOf(scoped.error) === 422 && Boolean(asked)
   useEffect(() => {
@@ -114,12 +138,12 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   }, [foreign, setSp])
   const question = scoped.data && scoped.data.topic_slug === topic ? scoped.data.question : null
   const national = useQuery({
-    queryKey: ['question-readings', topic, '', question ?? ''],
-    queryFn: () => fetchQuestionReadings(topic, { question }),
+    queryKey: ['question-readings', topic, '', question ?? '', shownWindow],
+    queryFn: () => fetchQuestionReadings(topic, { question, window: shownWindow }),
     staleTime: 5 * 60_000,
     retry: 1,
     enabled: Boolean(topic && question),
-    placeholderData: (prev, q) => (q?.queryKey[1] === topic ? prev : undefined),
+    placeholderData: (prev, q) => (q?.queryKey[1] === topic && q?.queryKey[4] === shownWindow ? prev : undefined),
   })
   const nationalData = mapState ? national.data : (scoped.data ?? national.data)
   const stateData = mapState && scoped.data?.state_code === mapState ? scoped.data : null
@@ -153,12 +177,21 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       ),
     [setSp],
   )
+  const onWindow = useCallback(
+    (next: ReadWindow) =>
+      setSp(
+        (prev) => writeReadWindow(new URLSearchParams(prev), next),
+        { replace: true },
+      ),
+    [setSp],
+  )
+  const whenMenu: ReactNode = d?.available && layer !== 'survey' ? <ReadsWindowSwitch value={shownWindow} onChange={onWindow} /> : null
   const layerMenu: ReactNode = d?.available || surveyAvailable ? <ReadsLayerMenu value={layer} options={options} onChange={onLayer} /> : null
   // The menu offers "All questions" first (#2592); with one question or none there is nothing to choose. Votes are on items,
   // not questions (#3195), so under Official votes the Question menu would change nothing and is not drawn.
   const questionMenu: ReactNode = questions.length > 0 && layer !== 'votes' && layer !== 'survey' ? <QuestionMenu propositions={questions} value={question ?? undefined} onChange={onQuestion} withAll /> : null
   // #3351: one row when both menus fit; otherwise Compare wraps below and the question keeps its words (ReadsMenus).
-  const menu: ReactNode = questionMenu || layerMenu ? <ReadsMenus question={questionMenu} layer={layerMenu} /> : null
+  const menu: ReactNode = questionMenu || layerMenu || whenMenu ? <ReadsMenus question={questionMenu} layer={layerMenu} when={whenMenu} /> : null
   const comparable = d?.sides_comparable === true
   // #3307: ignored (not cleared) where it means nothing: All questions, votes, divergence, survey.
   const askedSpoke = activeSpoke(parseSpoke(sp), { comparable, layer })
@@ -191,11 +224,12 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       {menu}
       {nationalData?.available ? (
         paint ? (
-          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} spoke={spoke} unmatched={unmatchedSpoke} onSpoke={onSpoke} />
+          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} periodNote={periodNote} spoke={spoke} unmatched={unmatchedSpoke} onSpoke={onSpoke} />
         ) : (
           <ReadsSummary
             text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label, sideWords })}
             basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label, sideWords })}
+            periodNote={periodNote}
             unmatched={unmatchedSpoke}
             onSpoke={onSpoke}
           />

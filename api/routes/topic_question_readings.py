@@ -72,6 +72,7 @@ What the checked Claude meeting reads found on a topic's questions, per county o
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 import json
 from typing import Any, Literal
 
@@ -89,6 +90,19 @@ router = APIRouter(prefix="/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
 
 ALL = "all"
+#: #3036: default and available time windows for question-readings (same day spans as /api/lenses).
+ReadWindow = Literal["quarter", "year", "all"]
+WINDOW_DAYS: dict[str, int] = {"quarter": 92, "year": 366}
+
+
+def window_since(window: ReadWindow, today: date | None = None) -> date | None:
+    """First calendar date included in ``window`` (None for ``all``)."""
+    days = WINDOW_DAYS.get(window)
+    if days is None:
+        return None
+    return (today or date.today()) - timedelta(days=days)
+
+
 #: Quotes returned per area: the hover card steps through them.
 QUOTES_PER_AREA = 5
 #: Votes returned per area (#3195): the votes layer's hover card steps through them.
@@ -374,6 +388,11 @@ class TopicQuestionReadings(ReadReasons):
     totals: ReadCounts = ReadCounts()
     unplaced: ReadCounts = ReadCounts()
     areas: list[ReadArea] = []
+    window: ReadWindow = "quarter"
+    since: str | None = Field(
+        None,
+        description="First date (YYYY-MM-DD) counted in the window; null when window is 'all' (#3036).",
+    )
     loaded_at: str | None = None
 
 
@@ -393,6 +412,20 @@ _SIDED_SQL = """
            (sum(meetings_public_mixed) + least(sum(meetings_public_for), sum(meetings_public_against)))::int AS divided
     FROM topic_place_reading
     WHERE topic_id = $1 AND proposition_slug <> 'all' AND ($2::text IS NULL OR state_code = $2::text)
+    GROUP BY proposition_slug
+"""
+
+# #3036: windowed counterpart from topic_meeting_reading ($3 = since_date).
+_SIDED_WINDOW_SQL = """
+    SELECT proposition_slug,
+           count(*) FILTER (WHERE public_side IN ('for', 'against', 'mixed'))::int AS sided,
+           (count(*) FILTER (WHERE public_side = 'mixed')
+            + least(count(*) FILTER (WHERE public_side = 'for'),
+                    count(*) FILTER (WHERE public_side = 'against')))::int AS divided
+    FROM topic_meeting_reading
+    WHERE topic_id = $1 AND proposition_slug <> 'all'
+      AND ($2::text IS NULL OR state_code = $2::text)
+      AND meeting_date >= $3::date
     GROUP BY proposition_slug
 """
 
@@ -482,6 +515,81 @@ _FOUND_SQL = (
 """
 )
 
+# #3036: windowed areas + counts from topic_meeting_reading ($1 topic_id, $2 state, $3 chosen, $4 since_date).
+_AREAS_WINDOW_SQL = (
+    """
+    WITH base AS (
+        SELECT r.jurisdiction_id, r.jurisdiction_name,
+               """
+    + _AREA.format(a="r")
+    + """ AS area_id,
+               count(*) FILTER (WHERE r.is_read_on_topic)::int AS meetings_read,
+               coalesce(sum(r.votes_passed), 0)::int AS votes_passed,
+               coalesce(sum(r.votes_failed), 0)::int AS votes_failed,
+               bool_or(r.source = 'openpublica' AND r.has_sides) AS has_op_sides,
+               max(r.loaded_at) AS loaded_at
+        FROM topic_meeting_reading r
+        LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
+        WHERE r.topic_id = $1 AND r.proposition_slug = 'all'
+          AND ($2::text IS NULL OR r.state_code = $2::text)
+          AND r.meeting_date >= $4::date
+        GROUP BY r.jurisdiction_id, r.jurisdiction_name, area_id
+    ),
+    q AS (
+        SELECT jurisdiction_id,
+               count(*) FILTER (WHERE public_side = 'for')::int AS meetings_public_for,
+               count(*) FILTER (WHERE public_side = 'against')::int AS meetings_public_against,
+               count(*) FILTER (WHERE public_side = 'mixed')::int AS meetings_public_mixed,
+               coalesce(sum(speakers_public_for), 0)::int AS speakers_public_for,
+               coalesce(sum(speakers_public_against), 0)::int AS speakers_public_against,
+               coalesce(sum(speakers_official_for), 0)::int AS speakers_official_for,
+               coalesce(sum(speakers_official_against), 0)::int AS speakers_official_against,
+               bool_or(source = 'openpublica' AND has_sides) AS from_openpublica
+        FROM topic_meeting_reading
+        WHERE topic_id = $1 AND proposition_slug = $3
+          AND ($2::text IS NULL OR state_code = $2::text)
+          AND meeting_date >= $4::date
+        GROUP BY jurisdiction_id
+    )
+    SELECT b.area_id,
+           sum(b.meetings_read)::int AS meetings_read,
+           coalesce(sum(q.meetings_public_for), 0)::int AS public_for,
+           coalesce(sum(q.meetings_public_against), 0)::int AS public_against,
+           coalesce(sum(q.meetings_public_mixed), 0)::int AS public_both,
+           coalesce(sum(q.speakers_public_for), 0)::int AS public_speakers_for,
+           coalesce(sum(q.speakers_public_against), 0)::int AS public_speakers_against,
+           coalesce(sum(q.speakers_official_for), 0)::int AS official_speakers_for,
+           coalesce(sum(q.speakers_official_against), 0)::int AS official_speakers_against,
+           coalesce(bool_or(coalesce(q.from_openpublica, false) OR b.has_op_sides), false) AS includes_openpublica,
+           sum(b.votes_passed)::int AS votes_passed,
+           sum(b.votes_failed)::int AS votes_failed,
+           array_agg(b.jurisdiction_name ORDER BY b.meetings_read DESC, b.jurisdiction_name) AS governments,
+           max(b.loaded_at) AS loaded_at,
+           sum(b.meetings_read)::int AS meetings_found
+    FROM base b
+    LEFT JOIN q ON q.jurisdiction_id = b.jurisdiction_id
+    GROUP BY b.area_id
+"""
+)
+
+# #3036: meetings found on the topic in the window ($1 topic_id, $2 state, $3 since_date).
+_FOUND_WINDOW_SQL = """
+    SELECT count(*)::int
+    FROM topic_meeting
+    WHERE topic_id = $1
+      AND state_code IS NOT NULL
+      AND ($2::text IS NULL OR state_code = $2::text)
+      AND meeting_date >= $3::date
+"""
+
+
+def _video_window_sql(param: str, video_col: str) -> str:
+    return (
+        f" AND {video_col} IN ("
+        "SELECT video_id FROM topic_meeting_reading "
+        f"WHERE topic_id = $1 AND proposition_slug = 'all' AND meeting_date >= {param}::date)"
+    )
+
 # The quotes behind the counts: public speakers' for and against sides on the question ($3; under all, on any of the
 # topic's questions, $4), served text only, at most QUOTES_PER_AREA per area, ordered by meeting and second.
 _QUOTES_SQL = (
@@ -507,6 +615,13 @@ _QUOTES_SQL = (
     + str(QUOTES_PER_AREA)
     + """
 """
+)
+
+
+_QUOTES_WINDOW_SQL = _QUOTES_SQL.replace(
+    "AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))",
+    "AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))"
+    + _video_window_sql("$5", "s.video_id"),
 )
 
 
@@ -654,6 +769,17 @@ def _votes_sql(with_rule: bool) -> str:
 _VOTES_SQL = _votes_sql(True)
 # A serving copy without public.meeting_vote: the reads' own tallies, as before #3311.
 _VOTES_SQL_READ_ONLY = _votes_sql(False)
+# #3036: windowed vote queries ($3 = since_date).
+_VOTES_WINDOW_SQL = _VOTES_SQL.replace(
+    "AND v.topic_id IN (SELECT topic_id FROM topic_question)",
+    "AND v.topic_id IN (SELECT topic_id FROM topic_question)"
+    + _video_window_sql("$3", "v.video_id"),
+)
+_VOTES_WINDOW_READ_ONLY_SQL = _VOTES_SQL_READ_ONLY.replace(
+    "AND v.topic_id IN (SELECT topic_id FROM topic_question)",
+    "AND v.topic_id IN (SELECT topic_id FROM topic_question)"
+    + _video_window_sql("$3", "v.video_id"),
+)
 
 # #3285: Open Publica's recorded votes on the topic's items (tally and the officials who voted no), in the scope. Only
 # the data-centers topic ties votes to items (data_center_decision.item_id = openpublica_meeting_vote_id, source
@@ -680,6 +806,10 @@ _OPENPUBLICA_VOTES_SQL = (
     ) r
     LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
 """
+)
+_OPENPUBLICA_VOTES_WINDOW_SQL = _OPENPUBLICA_VOTES_SQL.replace(
+    "AND ($2::text IS NULL OR m.state_code = $2::text)",
+    "AND ($2::text IS NULL OR m.state_code = $2::text) AND m.meeting_date >= $3::date",
 )
 
 # #3195: per meeting and question, the sides the public and the officials took (said, not voted), on the question $3
@@ -754,6 +884,16 @@ _DIVERGENCE_QUOTES_SQL = (
     + str(QUOTES_PER_AREA)
     + """
 """
+)
+_DIVERGENCE_WINDOW_SQL = _DIVERGENCE_SQL.replace(
+    "AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))",
+    "AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))"
+    + _video_window_sql("$5", "s.video_id"),
+)
+_DIVERGENCE_QUOTES_WINDOW_SQL = _DIVERGENCE_QUOTES_SQL.replace(
+    "AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))",
+    "AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))"
+    + _video_window_sql("$5", "s.video_id"),
 )
 
 
@@ -1047,30 +1187,39 @@ async def topic_question_readings(
         None,
         description="A sub-question slug of the topic, or 'all'. Absent: the default.",
     ),
+    window: ReadWindow = Query(
+        "quarter",
+        description="Time window: 'quarter' (past 92 days, default), 'year' (past 366 days), or 'all' (#3036).",
+    ),
 ) -> TopicQuestionReadings:
     # #3406: the marts change on a pipeline run, so a minute's reuse (shared by concurrent callers) never shows stale reads.
     return await cached_call(
-        ("question-readings", topic, state, question),
+        ("question-readings", topic, state, question, window),
         READINGS_CACHE_TTL_S,
-        lambda: _topic_question_readings_uncached(topic, state, question),
+        lambda: _topic_question_readings_uncached(topic, state, question, window),
     )
 
 
 async def _topic_question_readings_uncached(
-    topic: str, state: str | None, question: str | None
+    topic: str, state: str | None, question: str | None, window: ReadWindow = "quarter"
 ) -> TopicQuestionReadings:
     key = _topic_key(topic)
     state_code = _state_code(state)
     asked = question.strip() if question and question.strip() else None
     level: Literal["county", "state"] = "county" if state_code else "state"
+    active_window: ReadWindow = window
+    since_date: date | None = window_since(window)
     with tracer.start_as_current_span("topic-question-readings") as span:
         span.set_attribute("topics.topic", key)
         span.set_attribute("topics.state", state_code or "")
+        span.set_attribute("topics.window", window)
         empty = TopicQuestionReadings(
             topic_slug=key,
             state_code=state_code,
             state=_state_name(None, state_code),
             area_level=level,
+            window=active_window,
+            since=since_date.isoformat() if since_date else None,
         )
         try:
             pool = await get_db_pool()
@@ -1096,7 +1245,25 @@ async def _topic_question_readings_uncached(
                             status_code=422, detail="This topic has no read questions."
                         )
                     return empty
-                sided_rows = await conn.fetch(_SIDED_SQL, topic_id, state_code)
+                if since_date is not None:
+                    try:
+                        sided_rows = await conn.fetch(
+                            _SIDED_WINDOW_SQL, topic_id, state_code, since_date
+                        )
+                    except (
+                        asyncpg.exceptions.UndefinedTableError,
+                        asyncpg.exceptions.UndefinedColumnError,
+                    ) as e:
+                        # #3036: never mislabel all-time counts as a recent window when topic_meeting_reading is absent.
+                        logger.warning(
+                            "topic question readings: topic_meeting_reading not published yet ({}); serving window='all'",
+                            e,
+                        )
+                        active_window = "all"
+                        since_date = None
+                        sided_rows = await conn.fetch(_SIDED_SQL, topic_id, state_code)
+                else:
+                    sided_rows = await conn.fetch(_SIDED_SQL, topic_id, state_code)
                 sided = {
                     r["proposition_slug"]: int(r["sided"] or 0) for r in sided_rows
                 }
@@ -1105,64 +1272,153 @@ async def _topic_question_readings_uncached(
                     for r in sided_rows
                 }
                 chosen, reason = pick_question(asked, slugs, sided, divided)
-                rows = [
-                    dict(r)
-                    for r in await conn.fetch(_AREAS_SQL, topic_id, state_code, chosen)
-                ]
-                found_total = int(
-                    await conn.fetchval(_FOUND_SQL, topic_id, state_code) or 0
-                )
-                quote_rows = [
-                    dict(r)
-                    for r in await conn.fetch(
-                        _QUOTES_SQL, topic_id, state_code, chosen, slugs
-                    )
-                ]
-                try:
-                    vote_rows = [
-                        dict(r)
-                        for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
-                    ]
-                except (
-                    asyncpg.exceptions.UndefinedTableError,
-                    asyncpg.exceptions.UndefinedColumnError,
-                ) as e:
-                    # #3311: no rule votes in this serving copy; the reads' own tallies stand.
-                    logger.warning(
-                        "topic question readings: rule votes not published ({})", e
-                    )
-                    vote_rows = [
+                if since_date is not None:
+                    rows = [
                         dict(r)
                         for r in await conn.fetch(
-                            _VOTES_SQL_READ_ONLY, topic_id, state_code
+                            _AREAS_WINDOW_SQL, topic_id, state_code, chosen, since_date
                         )
                     ]
-                op_rows: list[dict[str, Any]] = []
-                if str(t["query_id"] or key) in _OPENPUBLICA_TOPICS:
-                    with tracer.start_as_current_span(
-                        "topic-question-readings.openpublica-votes"
-                    ):
-                        op_rows = [
+                    found_total = int(
+                        await conn.fetchval(
+                            _FOUND_WINDOW_SQL, topic_id, state_code, since_date
+                        )
+                        or 0
+                    )
+                    quote_rows = [
+                        dict(r)
+                        for r in await conn.fetch(
+                            _QUOTES_WINDOW_SQL,
+                            topic_id,
+                            state_code,
+                            chosen,
+                            slugs,
+                            since_date,
+                        )
+                    ]
+                    try:
+                        vote_rows = [
                             dict(r)
                             for r in await conn.fetch(
-                                _OPENPUBLICA_VOTES_SQL, topic_id, state_code
+                                _VOTES_WINDOW_SQL, topic_id, state_code, since_date
                             )
                         ]
-                divergence = {
-                    r["area_id"]: dict(r)
-                    for r in await conn.fetch(
-                        _DIVERGENCE_SQL, topic_id, state_code, chosen, slugs
+                    except (
+                        asyncpg.exceptions.UndefinedTableError,
+                        asyncpg.exceptions.UndefinedColumnError,
+                    ) as e:
+                        logger.warning(
+                            "topic question readings: rule votes not published ({})", e
+                        )
+                        vote_rows = [
+                            dict(r)
+                            for r in await conn.fetch(
+                                _VOTES_WINDOW_READ_ONLY_SQL,
+                                topic_id,
+                                state_code,
+                                since_date,
+                            )
+                        ]
+                    op_rows: list[dict[str, Any]] = []
+                    if str(t["query_id"] or key) in _OPENPUBLICA_TOPICS:
+                        with tracer.start_as_current_span(
+                            "topic-question-readings.openpublica-votes"
+                        ):
+                            op_rows = [
+                                dict(r)
+                                for r in await conn.fetch(
+                                    _OPENPUBLICA_VOTES_WINDOW_SQL,
+                                    topic_id,
+                                    state_code,
+                                    since_date,
+                                )
+                            ]
+                    divergence = {
+                        r["area_id"]: dict(r)
+                        for r in await conn.fetch(
+                            _DIVERGENCE_WINDOW_SQL,
+                            topic_id,
+                            state_code,
+                            chosen,
+                            slugs,
+                            since_date,
+                        )
+                    }
+                    divergence_quote_rows = [
+                        dict(r)
+                        for r in await conn.fetch(
+                            _DIVERGENCE_QUOTES_WINDOW_SQL,
+                            topic_id,
+                            state_code,
+                            chosen,
+                            slugs,
+                            since_date,
+                        )
+                    ]
+                else:
+                    rows = [
+                        dict(r)
+                        for r in await conn.fetch(
+                            _AREAS_SQL, topic_id, state_code, chosen
+                        )
+                    ]
+                    found_total = int(
+                        await conn.fetchval(_FOUND_SQL, topic_id, state_code) or 0
                     )
-                }
-                divergence_quote_rows = [
-                    dict(r)
-                    for r in await conn.fetch(
-                        _DIVERGENCE_QUOTES_SQL, topic_id, state_code, chosen, slugs
-                    )
-                ]
+                    quote_rows = [
+                        dict(r)
+                        for r in await conn.fetch(
+                            _QUOTES_SQL, topic_id, state_code, chosen, slugs
+                        )
+                    ]
+                    try:
+                        vote_rows = [
+                            dict(r)
+                            for r in await conn.fetch(
+                                _VOTES_SQL, topic_id, state_code
+                            )
+                        ]
+                    except (
+                        asyncpg.exceptions.UndefinedTableError,
+                        asyncpg.exceptions.UndefinedColumnError,
+                    ) as e:
+                        # #3311: no rule votes in this serving copy; the reads' own tallies stand.
+                        logger.warning(
+                            "topic question readings: rule votes not published ({})", e
+                        )
+                        vote_rows = [
+                            dict(r)
+                            for r in await conn.fetch(
+                                _VOTES_SQL_READ_ONLY, topic_id, state_code
+                            )
+                        ]
+                    op_rows = []
+                    if str(t["query_id"] or key) in _OPENPUBLICA_TOPICS:
+                        with tracer.start_as_current_span(
+                            "topic-question-readings.openpublica-votes"
+                        ):
+                            op_rows = [
+                                dict(r)
+                                for r in await conn.fetch(
+                                    _OPENPUBLICA_VOTES_SQL, topic_id, state_code
+                                )
+                            ]
+                    divergence = {
+                        r["area_id"]: dict(r)
+                        for r in await conn.fetch(
+                            _DIVERGENCE_SQL, topic_id, state_code, chosen, slugs
+                        )
+                    }
+                    divergence_quote_rows = [
+                        dict(r)
+                        for r in await conn.fetch(
+                            _DIVERGENCE_QUOTES_SQL, topic_id, state_code, chosen, slugs
+                        )
+                    ]
                 problem_statement = await _problem_statement(conn, topic_id)
                 reason_rows: list[dict[str, Any]] = []
-                if chosen != ALL:
+                # #3036: topic_place_reason is all-time (no meeting_date), so never mix it into a narrowed window.
+                if chosen != ALL and active_window == "all":
                     reason_rows = await _reason_rows(conn, chosen, state_code)
         except HTTPException:
             raise
@@ -1275,6 +1531,8 @@ async def _topic_question_readings_uncached(
             totals=totals,
             unplaced=sum_counts(unplaced),
             areas=areas,
+            window=active_window,
+            since=since_date.isoformat() if since_date else None,
             loaded_at=_iso(loaded),
             **shape_reasons(scope_reasons),
         )
