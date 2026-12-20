@@ -23,6 +23,7 @@ Nothing here publishes, deletes a unit or calls a model. ``status`` only reads.
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from core_lib.paths import repo_root
+from core_lib.paths import find_repo_root, repo_root
 
 UNIT_GLOBS = (
     "packages/*/systemd/*.service",
@@ -93,7 +94,10 @@ def _is_standing(path: Path, names: set[str]) -> bool:
     stem = path.name[: -len(".service")]
     if f"{stem}.timer" in names:
         return False
-    return "[Install]" in path.read_text(encoding="utf-8")
+    return (
+        re.search(r"^\s*\[Install\]", path.read_text(encoding="utf-8"), re.MULTILINE)
+        is not None
+    )
 
 
 def unit_status(root: Path, unit_dir: Path) -> list[UnitFile]:
@@ -127,6 +131,12 @@ def select_units(
             )
             if not matches:
                 raise KeyError(f"no unit named {w} in the repo")
+            # A timer named on its own brings its service, so enabling it never points at a missing unit.
+            matches += (
+                [u for u in units if u.stem == matches[0].stem and u not in matches]
+                if matches[0].is_timer
+                else []
+            )
             picked += [u for u in matches if u not in picked]
         return picked
     return [u for u in units if u.state != SAME and not u.standing]
@@ -162,7 +172,12 @@ def install(
         if target.exists() and u.state == DIFFERS:
             backup_dir.mkdir(exist_ok=True)
             shutil.copy2(target, backup_dir / f"{u.name}.{stamp}")
-        shutil.copyfile(u.source, target)
+        try:
+            shutil.copyfile(u.source, target)
+        except OSError as exc:
+            logger.error("could not copy {}: {}; nothing enabled", u.name, exc)
+            systemctl(["daemon-reload"])
+            return 1
     for name in enable:
         logger.info("{}enable and start {}", "would " if dry_run else "", name)
     if dry_run:
@@ -193,10 +208,12 @@ def install(
 
 def timer_line(name: str, systemctl: Systemctl) -> str:
     _, enabled = systemctl(["is-enabled", name])
-    _, next_run = systemctl(["show", name, "-p", "NextElapseUSecRealtime", "--value"])
+    # list-timers gives the next run for calendar and boot-relative timers alike (job-watch uses OnUnitActiveSec).
+    _, listed = systemctl(["list-timers", "--all", "--no-legend", name])
+    words = listed.split()
     text = enabled or "unknown"
-    if next_run and next_run != "n/a":
-        text += f", next {next_run}"
+    if len(words) >= 4 and words[0] not in ("-", "n/a"):
+        text += f", next {' '.join(words[:4])}"
     return text
 
 
@@ -240,7 +257,8 @@ def main(argv: list[str] | None = None, *, systemctl: Systemctl = run_systemctl)
     )
     args = p.parse_args(argv)
 
-    root = args.repo_root or repo_root(__file__)
+    # The checkout you run it from, not the one the package was installed from (an editable install points at main).
+    root = args.repo_root or find_repo_root(Path.cwd()) or repo_root(__file__)
     unit_dir = args.unit_dir or default_unit_dir()
     units = unit_status(root, unit_dir)
     if args.command == "status":

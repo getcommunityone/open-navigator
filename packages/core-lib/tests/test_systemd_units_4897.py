@@ -38,8 +38,11 @@ class FakeSystemctl:
         self.calls.append(list(args))
         if args[0] == "is-enabled":
             return 0, "enabled"
-        if args[0] == "show":
-            return 0, "Mon 2026-12-21 02:30:00 CST"
+        if args[0] == "list-timers":
+            return (
+                0,
+                "Mon 2026-12-21 02:30:00 CST 17h - - nightly.timer nightly.service",
+            )
         return 0, ""
 
 
@@ -130,3 +133,21 @@ def test_unknown_name_is_refused(tmp_path):
         systemctl=FakeSystemctl(),
     )
     assert rc == 2
+
+
+def test_timer_named_alone_brings_its_service(tmp_path):
+    root, units = _repo(tmp_path)
+    status = su.unit_status(root, units)
+    assert [u.name for u in su.select_units(status, ["nightly.timer"])] == [
+        "nightly.timer",
+        "nightly.service",
+    ]
+
+
+def test_install_in_a_comment_is_not_a_standing_service(tmp_path):
+    root, units = _repo(tmp_path)
+    (root / "packages" / "lib" / "systemd" / "rebuild.service").write_text(
+        "# See [Install] notes in the docs\n" + SERVICE
+    )
+    got = {u.name: u.standing for u in su.unit_status(root, units)}
+    assert got["rebuild.service"] is False and got["crawler.service"] is True
