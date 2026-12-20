@@ -9,6 +9,9 @@ def test_phrase_boost_sql_single_word_is_zero():
     assert search_postgres.phrase_boost_sql("tsv", "dental", 1) == "0"
     assert search_postgres.phrase_boost_sql("tsv", "", 1) == "0"
     assert search_postgres.phrase_boost_sql("tsv", None, 1) == "0"
+    # Never emit bare "0 DESC" in PostgreSQL ORDER BY (position 0 error).
+    assert search_postgres.phrase_boost_order_sql("tsv", "dental", 1) == ""
+    assert search_postgres.phrase_boost_order_sql("tsv", "oral health", 2).endswith("DESC, ")
 
 
 def test_phrase_boost_sql_multi_word_uses_phraseto_tsquery():

@@ -1540,7 +1540,7 @@ async def search_organizations_pg(
             # Applied only to the capped candidate set (ORG_CANDIDATE_CAP).
             _org_tsv = "to_tsvector('english', name)"
             order_by = (
-                f"{phrase_boost_sql(_org_tsv, query, q_idx)} DESC, "
+                f"{phrase_boost_order_sql(_org_tsv, query, q_idx)}"
                 f"ts_rank({_org_tsv}, {text_tsquery(query, q_idx)}) DESC, "
                 "org_name_norm ASC"
             )
@@ -1986,6 +1986,16 @@ def phrase_boost_sql(tsv_expr: str, q: str | None, idx: int) -> str:
     if not q or len(q.replace(chr(34), " ").split()) < 2:
         return "0"
     return f"(CASE WHEN {tsv_expr} @@ phraseto_tsquery('english', ${idx}) THEN 1 ELSE 0 END)"
+
+
+def phrase_boost_order_sql(tsv_expr: str, q: str | None, idx: int) -> str:
+    """ORDER BY prefix boosting exact phrases for multi-word queries; '' for single-word.
+
+    Never emit bare ``0 DESC`` in PostgreSQL ORDER BY (Postgres parses bare integers
+    as column positions and raises ``ORDER BY position 0 is not in select list``).
+    """
+    boost = phrase_boost_sql(tsv_expr, q, idx)
+    return "" if boost == "0" else f"{boost} DESC, "
 
 
 def like_pattern(q: str) -> str:
@@ -2891,7 +2901,7 @@ async def search_documents_pg(
             param_idx += 1
 
             order_by = (
-                f"{phrase_boost_sql('__RANK_TSV__', query, q_idx)} DESC, "
+                f"{phrase_boost_order_sql('__RANK_TSV__', query, q_idx)}"
                 f"ts_rank(__RANK_TSV__, "
                 f"{text_tsquery(query, q_idx)}) DESC, event_date DESC NULLS LAST"
             )
@@ -3178,7 +3188,7 @@ async def search_meeting_documents_pg(
             param_idx += 1
 
             order_by = (
-                f"{phrase_boost_sql(_MEETING_DOC_RANK_TSV, query, q_idx)} DESC, "
+                f"{phrase_boost_order_sql(_MEETING_DOC_RANK_TSV, query, q_idx)}"
                 f"ts_rank({_MEETING_DOC_RANK_TSV}, {text_tsquery(query, q_idx)}) DESC, "
                 "doc_date DESC NULLS LAST"
             )
@@ -3356,7 +3366,7 @@ async def search_bills_pg(
 
             _bill_tsv = "to_tsvector('english', COALESCE(title, ''))"
             order_by = (
-                f"{phrase_boost_sql(_bill_tsv, query, _bill_q_idx)} DESC, "
+                f"{phrase_boost_order_sql(_bill_tsv, query, _bill_q_idx)}"
                 f"ts_rank({_bill_tsv}, "
                 f"{text_tsquery(query, _bill_q_idx)}) DESC, extracted_at DESC"
             )
@@ -3840,7 +3850,7 @@ async def search_decisions_pg(
         elif has_query:
             # relevance (default when there's a text query): exact phrase matches first
             order_by = (
-                f"{phrase_boost_sql('d.search_tsv', query, rank_idx)} DESC, "
+                f"{phrase_boost_order_sql('d.search_tsv', query, rank_idx)}"
                 f"ts_rank(d.search_tsv, "
                 f"{text_tsquery(query, rank_idx)}) DESC, {meeting_date_expr} DESC NULLS LAST"
             )
