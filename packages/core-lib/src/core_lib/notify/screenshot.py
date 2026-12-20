@@ -11,7 +11,11 @@ Admin routes (``/admin``, ``/api/admin``) are refused by default so private reco
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
+import subprocess
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -21,6 +25,8 @@ from core_lib.paths import repo_root
 
 DEFAULT_BASE_URL = "http://localhost:5173"
 DEFAULT_VIEWPORT = (1280, 800)
+DEFAULT_DRIVE_REMOTE = "gdrive:"
+DEFAULT_DRIVE_FOLDER = "open-navigator-screenshots/ntfy"
 _UNSAFE_ROUTE_PREFIXES = ("/admin", "/api/admin")
 _SAFE_NAME = re.compile(r"[^a-z0-9_-]+")
 
@@ -117,6 +123,67 @@ def capture_frontend_screenshot(
         return None
     prune_old_screenshots(target_dir)
     return out_path
+
+
+def upload_screenshot_to_drive(
+    path: Path | str,
+    *,
+    remote: str | None = None,
+    folder: str | None = None,
+    env: Mapping[str, str] = os.environ,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    timeout: int = 60,
+) -> str | None:
+    """Upload a screenshot privately to Google Drive via ``rclone`` (#4917).
+
+    Never calls ``rclone link`` and never changes sharing permissions. Returns the
+    owner-only Drive file URL (``https://drive.google.com/file/d/<ID>/view``), or
+    ``None`` if upload or lookup fails.
+    """
+    local = Path(path)
+    if not local.is_file() or local.stat().st_size == 0:
+        return None
+    drive_remote = (
+        remote if remote is not None else env.get("NTFY_DRIVE_REMOTE") or DEFAULT_DRIVE_REMOTE
+    ).strip()
+    if drive_remote and not drive_remote.endswith(":"):
+        drive_remote += ":"
+    drive_folder = (
+        folder
+        if folder is not None
+        else env.get("NTFY_DRIVE_SCREENSHOT_FOLDER") or DEFAULT_DRIVE_FOLDER
+    ).strip("/")
+    dest = f"{drive_remote}{drive_folder}/{local.name}"
+    try:
+        copy = runner(
+            ["rclone", "copyto", str(local), dest],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if copy.returncode != 0:
+            logger.warning("rclone screenshot upload failed (rc={})", copy.returncode)
+            return None
+        stat = runner(
+            ["rclone", "lsjson", "--stat", dest],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if stat.returncode != 0:
+            logger.warning("rclone stat failed for uploaded screenshot (rc={})", stat.returncode)
+            return None
+        info = json.loads(stat.stdout or "{}")
+        file_id = str(info.get("ID") or "").strip()
+        if not file_id:
+            logger.warning("rclone stat returned no Drive file ID")
+            return None
+        return f"https://drive.google.com/file/d/{file_id}/view"
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        logger.warning("Drive screenshot upload failed: {}", type(exc).__name__)
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:

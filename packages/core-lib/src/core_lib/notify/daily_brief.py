@@ -21,7 +21,11 @@ from loguru import logger
 
 from core_lib import job_watch
 from core_lib.notify import ntfy
-from core_lib.notify.screenshot import DEFAULT_BASE_URL, capture_frontend_screenshot
+from core_lib.notify.screenshot import (
+    DEFAULT_BASE_URL,
+    capture_frontend_screenshot,
+    upload_screenshot_to_drive,
+)
 from core_lib.paths import repo_root
 
 
@@ -122,12 +126,29 @@ def main(argv: list[str] | None = None) -> int:
 
     message = build_message(args.root)
     screenshot = None
+    drive_url = None
     if not args.no_screenshot:
         screenshot = capture_frontend_screenshot(
             "/",
             base_url=args.base_url,
             out_dir=args.root / "ntfy_screenshots",
             name="daily-brief",
+        )
+        if screenshot is not None and not args.dry_run:
+            drive_url = upload_screenshot_to_drive(screenshot, env=os.environ)
+
+    if drive_url:
+        message = ntfy.plain_body(
+            message.splitlines()[0],
+            detail=" ".join(
+                [
+                    line
+                    for line in message.splitlines()[1:]
+                    if not line.startswith("You need to:")
+                ]
+                + [f"Screenshot (private Drive): {drive_url}"]
+            ),
+            need=ntfy.need_from_body(message),
         )
 
     if args.dry_run:
@@ -136,8 +157,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Screenshot: {screenshot}")
         return 0
 
+    attach = screenshot if ntfy.ntfy_token(os.environ) else None
     try:
-        sent = ntfy.daily(message, screenshot=screenshot, env=os.environ)
+        sent = ntfy.daily(message, screenshot=attach, env=os.environ)
         if not sent:
             logger.warning("NTFY_TOPIC / JOB_WATCH_NTFY_TOPIC is not set: logged only")
             print(message)

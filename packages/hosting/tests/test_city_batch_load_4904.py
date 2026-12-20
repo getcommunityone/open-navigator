@@ -37,10 +37,16 @@ def test_run_batch_ok_advances_cursor_logs_and_notifies(tmp_path, monkeypatch):
     shot.write_bytes(b"\x89PNGfake")
     sent: list[tuple] = []
     monkeypatch.setattr(
+        cbl,
+        "upload_screenshot_to_drive",
+        lambda path, env=None: "https://drive.google.com/file/d/drive123/view",
+    )
+    monkeypatch.setattr(
         cbl.ntfy,
         "result",
         lambda title, body, screenshot=None, env=None: sent.append((title, body, screenshot)) or True,
     )
+    monkeypatch.delenv("NTFY_TOKEN", raising=False)
 
     rec = cbl.run_batch(
         cache_root=tmp_path,
@@ -56,7 +62,8 @@ def test_run_batch_ok_advances_cursor_logs_and_notifies(tmp_path, monkeypatch):
     assert rec.screenshot_path == str(shot)
     assert len(sent) == 1
     assert "You need to: nothing" in sent[0][1]
-    assert sent[0][2] == shot
+    assert "https://drive.google.com/file/d/drive123/view" in sent[0][1]
+    assert sent[0][2] is None  # public topic: raw image never attached
 
     state = json.loads((tmp_path / "city_batch_load" / "state.json").read_text())
     assert state["cursor"] == 3
