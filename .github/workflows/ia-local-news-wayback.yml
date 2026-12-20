@@ -59,8 +59,8 @@ jobs:
           SINCE_DAYS: ${{ inputs.since_days || '28' }}
           LIMIT: ${{ inputs.limit || '0' }}
           SITES: ${{ inputs.sites || '' }}
-          # A pull request reads only these sites, to check the Wayback Machine answers and how fast.
-          PR_SITES: patch.com/alabama/tuscaloosa,tuscaloosanews.com,ajc.com,roughdraftatlanta.com,seattletimes.com,patch.com/georgia/atlanta
+          # A pull request reads only these non-competitor archive.org sites, to check the Wayback Machine answers and how fast.
+          PR_SITES: tuscaloosanews.com,ajc.com,roughdraftatlanta.com,seattletimes.com
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$PR_SITES"

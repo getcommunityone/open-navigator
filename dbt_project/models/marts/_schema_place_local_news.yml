@@ -80,31 +80,36 @@ unit_tests:
       - input: ref('stg_news_item')
         format: sql
         rows: |
-          select 'a' as news_item_id, 'ia_local_news' as source, 'patch.com/alabama/tuscaloosa' as outlet_key, 'https://patch.com/alabama/tuscaloosa/council-delays-budget-vote' as url, 'City Council delays budget vote until January' as title, null::text as archive_url, '2026-12-15'::timestamptz as published_at, '2026-12-15'::timestamptz as story_at
+          select 'a' as news_item_id, 'ia_local_news' as source, 'tuscaloosa-example.org' as outlet_key, 'https://tuscaloosa-example.org/council-delays-budget-vote' as url, 'City Council delays budget vote until January' as title, null::text as archive_url, '2026-12-15'::timestamptz as published_at, '2026-12-15'::timestamptz as story_at
           union all
-          select 'b', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/holiday-lights-open-downtown', 'Holiday lights open downtown this weekend', null, null, '2026-12-16'::timestamptz
+          select 'b', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/holiday-lights-open-downtown', 'Holiday lights open downtown this weekend', null, null, '2026-12-16'::timestamptz
           union all
-          select 'c', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/sports/county-commission-cup-final', 'County commission cup final set for Friday', null, null, '2026-12-16'::timestamptz
+          select 'c', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/sports/county-commission-cup-final', 'County commission cup final set for Friday', null, null, '2026-12-16'::timestamptz
           union all
-          select 'e', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/mary-jones-joins-city-council-race', 'Mary Jones joins city council race', null, null, '2026-12-16'::timestamptz
+          select 'e', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race', 'Mary Jones joins city council race', null, null, '2026-12-16'::timestamptz
           union all
-          select 'd', 'gdelt_gkg', 'patch.com/alabama/tuscaloosa', 'https://example.com/mayor-signs-order', 'Mayor signs new order on parking', null, null, '2026-12-16'::timestamptz
+          select 'd', 'gdelt_gkg', 'tuscaloosa-example.org', 'https://example.com/mayor-signs-order', 'Mayor signs new order on parking', null, null, '2026-12-16'::timestamptz
+          union all
+          select 'f', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget', 'City Council approves budget', null, null, '2026-12-16'::timestamptz
       - input: ref('news_item')
         format: sql
         rows: |
-          select 'a' as news_item_id, 'https://patch.com/alabama/tuscaloosa/council-delays-budget-vote' as url
-          union all select 'b', 'https://patch.com/alabama/tuscaloosa/holiday-lights-open-downtown'
-          union all select 'c', 'https://patch.com/alabama/tuscaloosa/sports/county-commission-cup-final'
+          select 'a' as news_item_id, 'https://tuscaloosa-example.org/council-delays-budget-vote' as url
+          union all select 'b', 'https://tuscaloosa-example.org/holiday-lights-open-downtown'
+          union all select 'c', 'https://tuscaloosa-example.org/sports/county-commission-cup-final'
           union all select 'd', 'https://example.com/mayor-signs-order'
-          union all select 'e', 'https://patch.com/alabama/tuscaloosa/mary-jones-joins-city-council-race'
+          union all select 'e', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race'
+          union all select 'f', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget'
       - input: ref('int_ia_local_news_site__place')
         format: sql
         rows: |
-          select 'patch.com/alabama/tuscaloosa' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
+          select 'tuscaloosa-example.org' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
+          union all select 'patch.com/alabama/tuscaloosa', 'tuscaloosa_0177256'
       - input: ref('stg_ia_local_news__site')
         format: sql
         rows: |
-          select 'patch.com/alabama/tuscaloosa' as site_key, 'Tuscaloosa, AL Patch' as home_site_name
+          select 'tuscaloosa-example.org' as site_key, 'Tuscaloosa Example' as home_site_name
+          union all select 'patch.com/alabama/tuscaloosa', 'Tuscaloosa, AL Patch'
       - input: ref('jurisdictions')
         format: sql
         rows: |
@@ -132,4 +137,4 @@ unit_tests:
           select 'nobody listed' as term
     expect:
       rows:
-        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa, AL Patch", story_at_precision: exact}
+        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example", story_at_precision: exact}

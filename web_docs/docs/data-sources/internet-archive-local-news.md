@@ -92,6 +92,13 @@ Patch's newsletter copies ("🌱 Patch AM: …") lose that prefix, so they colla
 - A headline is only as recent as the newest saved homepage, usually a day or two old.
 - National and regional sections of a big paper (sports, opinion) are listed too, with no topic filter at this step.
 
+## Competitor exclusion (#4962)
+
+`archive.org` is our primary source for local news. Proprietary competitors — including **Patch** (`patch.com`), whose
+terms forbid scraping and AI training — are excluded from the seed list (`EXCLUDED_COMPETITOR_HOSTS`), place matching
+(`int_ia_local_news_site__place`), and served stories (`place_local_news`). Only `openpublica.com` is exempted from the
+competitor exclusion.
+
 ## Source and terms
 
 The Internet Archive's Wayback Machine (`https://web.archive.org/`), CDX API

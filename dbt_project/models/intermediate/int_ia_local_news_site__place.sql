@@ -39,6 +39,13 @@ sites as (
             regexp_match(s.home_description, '([A-Z][A-Za-z.''-]+(?: [A-Z][A-Za-z.''-]+){0,3}),\s*([A-Z]{2}|[A-Z][a-z]+(?: [A-Z][a-z]+)?)\M')
         ) as city_state
     from {{ ref('stg_ia_local_news__site') }} as s
+    -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.
+    where split_part(s.site_key, '/', 1) not in (
+        'patch.com', 'americansentiment.com', 'prophecygov.com', 'groundvue.org',
+        'uslege.ai', 'myhamlet.com', 'govwell.com', 'citizenportal.ai',
+        'mytownview.com', 'aware-lens.com', 'fiscalnote.com', 'civictally.com'
+    )
+      and split_part(s.site_key, '/', 1) !~* '\.(patch\.com|americansentiment\.com|prophecygov\.com|groundvue\.org|uslege\.ai|myhamlet\.com|govwell\.com|citizenportal\.ai|mytownview\.com|aware-lens\.com|fiscalnote\.com|civictally\.com)$'
 ),
 
 candidates as (

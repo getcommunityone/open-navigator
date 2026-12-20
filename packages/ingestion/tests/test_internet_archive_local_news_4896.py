@@ -10,13 +10,15 @@ import pytest
 from ingestion.internet_archive import local_news as ln
 
 
-def test_seed_list_keys_hosts_and_patch_towns():
+def test_seed_list_keys_hosts_and_excludes_competitors():
     lines = [
         "http://aberdeennews.com/",
         "https://www.aberdeennews.com/news",  # same host: one site
         "4bcaonline.com",
-        "https://patch.com/alabama/tuscaloosa",
-        "https://patch.com/georgia/atlanta/",
+        "https://patch.com/alabama/tuscaloosa",  # competitor: excluded (#4962)
+        "https://patch.com/georgia/atlanta/",  # competitor: excluded (#4962)
+        "https://americansentiment.com/",  # competitor: excluded (#4962)
+        "https://openpublica.com/",  # explicitly allowed (#4962)
         "https://yaleexpositor.wixsite.com/the-yale-expositor",
         "https://www.liherald.com/all_heralds.html#SeaCliff",
         "",
@@ -27,12 +29,15 @@ def test_seed_list_keys_hosts_and_patch_towns():
     assert keys == [
         "aberdeennews.com",
         "4bcaonline.com",
-        "patch.com/alabama/tuscaloosa",
-        "patch.com/georgia/atlanta",
+        "openpublica.com",
         "yaleexpositor.wixsite.com/the-yale-expositor",
         "liherald.com",
     ]
     assert seeds[1].site_url == "http://4bcaonline.com/"
+    assert ln.is_excluded_host("patch.com/alabama/tuscaloosa") is True
+    assert ln.is_excluded_host("sub.patch.com") is True
+    assert ln.is_excluded_host("openpublica.com") is False
+    assert ln.is_excluded_host("seattletimes.com") is False
 
 
 @pytest.mark.parametrize(
@@ -94,13 +99,18 @@ def test_links_on_page_keeps_own_story_links_with_their_text():
         "https://example.com/news/county-commission-tables-zoning-vote": "County commission tables zoning vote",
         "https://example.com/news/evergreen-guide-to-local-parks": "Your guide to all the local parks",
     }
-    patch = ln.parse_seed_list("https://patch.com/alabama/tuscaloosa")[0]
+    scoped = ln.Seed(
+        site_url="https://example.org/alabama/tuscaloosa",
+        host="example.org",
+        path="/alabama/tuscaloosa",
+        site_key="example.org/alabama/tuscaloosa",
+    )
     page = (
         '<a href="/alabama/tuscaloosa/city-council-sets-new-budget">City council sets new budget</a>'
         '<a href="/georgia/atlanta/city-council-sets-new-budget">Atlanta council sets new budget</a>'
     )
-    assert list(ln.links_on_page(page, patch)) == [
-        "https://patch.com/alabama/tuscaloosa/city-council-sets-new-budget"
+    assert list(ln.links_on_page(page, scoped)) == [
+        "https://example.org/alabama/tuscaloosa/city-council-sets-new-budget"
     ]
 
 

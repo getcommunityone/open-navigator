@@ -226,6 +226,7 @@ Peers in local government data, meeting intelligence, legislative AI, and civic 
 - **GroundVue** — [https://groundvue.org/](https://groundvue.org/) — local government data platform for policy analysis
 - **USLege** — [https://app.uslege.ai/](https://app.uslege.ai/) — legislative AI app
 - **Hamlet** — [https://hamlet.com/](https://hamlet.com/) — local government / civic AI
+- **Patch** — [https://patch.com/](https://patch.com/) — town-level local news competitor; terms forbid scraping/AI training; excluded from local news links and fetches (`BLOCKED_HOSTS`, `EXCLUDED_COMPETITOR_HOSTS`, #4962)
 
 ### **Meeting agenda and video platforms** (friendly reference)
 Where many agencies publish official agendas and meeting video. Full section: [web_docs/docs/data-sources/citations.md](web_docs/docs/data-sources/citations.md#meeting-agenda-and-video-platforms).
