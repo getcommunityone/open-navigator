@@ -1292,10 +1292,14 @@ def reference_intervals(segments: Iterable[dict[str, Any]]) -> list[tuple[float,
     """Speech intervals from transcript segments (``start``, optional ``end`` or ``duration``, ``text``).
 
     A segment with no end counts as speech until the next segment starts, at most :data:`CUE_MAX_S`."""
+    # Sorted on the start alone: two segments can share a start, and comparing their dicts raises TypeError (#4926).
     rows = sorted(
-        (float(c["start"]), c)
-        for c in segments
-        if isinstance(c, dict) and c.get("start") is not None and _is_speech(str(c.get("text") or ""))
+        (
+            (float(c["start"]), c)
+            for c in segments
+            if isinstance(c, dict) and c.get("start") is not None and _is_speech(str(c.get("text") or ""))
+        ),
+        key=lambda r: r[0],
     )
     out = []
     for i, (start, c) in enumerate(rows):
