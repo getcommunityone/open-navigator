@@ -5,7 +5,7 @@ title: "feat(search): overhaul relevance, phrase matching, typeahead, filters, s
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: 78b2b9973df1aa608c48ab33a3488b41fc491681
+head_sha: 233298364581e7aabbc1f52949681ab9f91fb767
 verdict: approve
 ---
 
@@ -20,6 +20,7 @@ Automated review (#648) for PR #4921 on `feat/4900-search-overhaul`. Heuristic r
 
 - `api/routes/search.py`
 - `api/routes/search_postgres.py`
+- `pull_requests/pr-4921-review.md`
 - `tests/test_api_search_overhaul_4900.py`
 - `web_app/src/lib/searchTabState.test.ts`
 - `web_app/src/lib/searchTabState.ts`
@@ -28,7 +29,7 @@ Automated review (#648) for PR #4921 on `feat/4900-search-overhaul`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `78b2b9973df1`.
+See the PR checks on `233298364581`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
