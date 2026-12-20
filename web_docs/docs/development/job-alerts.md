@@ -31,8 +31,59 @@ check tries again.
 
 ## What leaves the machine
 
-Alerts go through [ntfy](https://ntfy.sh), an outside service. An alert holds the job's name, what happened and how long
-it ran. The last log line, with keys, passwords and addresses masked, is written only to the local log.
+Alerts go through [ntfy](https://ntfy.sh). Since #4944 they go to our own ntfy server on this machine, reached by the
+owner's phone over Tailscale, so they no longer pass through the public ntfy.sh service (see
+[Self-hosted ntfy server](#self-hosted-ntfy-server-4944)). Without `NTFY_HOST` set, they still go to ntfy.sh. An alert
+holds the job's name, what happened and how long it ran. The last log line, with keys, passwords and addresses masked,
+is written only to the local log.
+
+## Self-hosted ntfy server (#4944)
+
+**Why:** the free ntfy.sh plan allows 250 messages a day from one address. Every agent sends an alert when a PR merges,
+and 144 PRs merged on 2026-12-18, so we were near the cap. The paid plans are $6, $12 or $25 a month (2,500, 20,000
+or 50,000 messages a day). Our own server costs nothing and has no daily cap.
+
+**How it works:**
+
+- `ntfy-server.service` (in `packages/core-lib/systemd/`) runs the official ntfy image, pinned to a release, in Docker.
+  It listens on `127.0.0.1:8095` only, so nothing else on the network can reach it.
+- `tailscale serve` puts it on this machine's Tailscale name over HTTPS, reachable only from devices signed in to our
+  tailnet. The ntfy Android app keeps its own connection to it, so alerts arrive at once without Google or ntfy.sh.
+  (An iPhone would need ntfy.sh as a relay for wake-ups; we don't set one.)
+- Nobody reads or writes without a login (`auth-default-access: deny-all`, sign-up off). The `owner` login is for the
+  phone app; the `alerts` login can read and write only the alert topic and its reply topic, and agents use its
+  token.
+- Messages are kept 72 hours, so the phone gets what it missed while offline. Data (messages, logins, attachments)
+  lives in `~/.local/share/open-navigator/ntfy`, outside git.
+
+**Settings on this machine** (never committed, never pasted into a chat):
+
+| File | Holds |
+|---|---|
+| `~/.config/open-navigator/ntfy/server.env` | `NTFY_BASE_URL=https://<machine>.<tailnet>.ts.net`, the address the phone uses |
+| `~/.config/open-navigator/ntfy/logins.env` | the `owner` and `alerts` passwords, the `alerts` token and the reply topic (mode 600) |
+| `~/.config/open-navigator/job-watch.env` | `NTFY_HOST` (the same address as `NTFY_BASE_URL`), `NTFY_TOKEN`, `NTFY_REPLY_TOPIC` and the topic |
+
+**Set up once:**
+
+1. Install Tailscale in WSL and sign in: `sudo tailscale up --operator=$USER`. Install Tailscale on the phone and sign
+   in to the same account.
+2. Publish the server on the tailnet: `tailscale serve --bg http://127.0.0.1:8095`. `tailscale serve status` shows
+   the HTTPS address.
+3. Put that address in `server.env` and as `NTFY_HOST` in `job-watch.env`, then install and start the server:
+   `.venv/bin/python -m core_lib.systemd_units install ntfy-server && systemctl --user enable --now ntfy-server`.
+4. In the ntfy app: Settings → Manage users → add the address with the `owner` login, then Settings → Default server
+   → the same address, and subscribe to the topic.
+
+| To | Run |
+|---|---|
+| Check it is up | `curl -s http://127.0.0.1:8095/v1/health` (`{"healthy":true}`) |
+| Check it is locked | `curl -s -o /dev/null -w '%{http_code}' -d x http://127.0.0.1:8095/test` (`403`) |
+| See its log | `journalctl --user -u ntfy-server --since today` |
+| Add a login | `docker exec -it ntfy-server ntfy user add <name>` |
+| Stop it | `systemctl --user disable --now ntfy-server` (alerts then fail until `NTFY_HOST` is removed) |
+
+To go back to ntfy.sh, remove `NTFY_HOST` and `NTFY_TOKEN` from `job-watch.env`.
 
 ## Install, check and stop
 

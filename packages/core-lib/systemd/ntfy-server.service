@@ -1,0 +1,27 @@
+# Self-hosted ntfy server for owner alerts (#4944). How to install, check and stop it:
+# web_docs/docs/development/job-alerts.md
+#
+# Runs the official ntfy image, pinned, published on 127.0.0.1:8095 only. The owner's phone reaches it through
+# `tailscale serve` (HTTPS, tailnet only). Data (messages, users, tokens, attachments) stays in
+# ~/.local/share/open-navigator/ntfy, outside git.
+[Unit]
+Description=Self-hosted ntfy server for open-navigator owner alerts
+After=default.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/open-navigator/ntfy/server.env
+ExecStartPre=/usr/bin/mkdir -p %h/.local/share/open-navigator/ntfy
+ExecStartPre=-/usr/bin/docker stop ntfy-server
+ExecStart=/usr/bin/docker run --rm --name ntfy-server \
+  -p 127.0.0.1:8095:80 \
+  -e NTFY_BASE_URL=${NTFY_BASE_URL} \
+  -v %h/.local/share/open-navigator/ntfy:/var/lib/ntfy \
+  -v %h/projects/open-navigator/packages/core-lib/systemd/ntfy-server.yml:/etc/ntfy/server.yml:ro \
+  binwiederhier/ntfy:v2.38.4 serve
+ExecStop=/usr/bin/docker stop ntfy-server
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
