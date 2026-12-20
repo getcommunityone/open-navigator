@@ -449,3 +449,55 @@ def test_the_gate_keeps_a_school_districts_own_channel_with_its_state_4922():
     assert verdict("Maricopa Unified School District", "Official channel of Maricopa Unified School District, Arizona") is None
     assert verdict("Maricopa High School Football", "Arizona") is not None
     assert verdict("Phoenix Union High School District", "Arizona") is not None
+
+
+# -- #4927: "<place> Schools" and "<place> Board of Education" name the district ----
+
+
+def test_the_gate_keeps_school_board_titles_that_name_the_place_4927():
+    from scrapers.youtube.load_missing_county_channels import (
+        _searched_channel_rejection,
+        _title_names_school_district_board,
+    )
+
+    def verdict(title: str, description: str, *, name: str, state: str, website: str = ""):
+        return _searched_channel_rejection(
+            {"channel_title": title, "channel_url": "https://www.youtube.com/channel/UCx",
+             "channel_description": description, "discovery_method": "vidnavigator_search"},
+            jurisdiction_name=name, jurisdiction_type="school_district",
+            state_code=state, website_url=website,
+        )
+
+    winston = "Winston County School District"
+    valdez = "Valdez City School District"
+    maricopa = "Maricopa Unified School District"
+
+    assert _title_names_school_district_board("Winston County Schools", winston)
+    assert _title_names_school_district_board("Winston County Public Schools", winston)
+    assert _title_names_school_district_board("Winston County Board of Education", winston)
+    assert _title_names_school_district_board("Valdez City Schools", valdez)
+
+    assert verdict("Winston County Schools", "Winston County, Alabama", name=winston, state="AL") is None
+    assert verdict("Valdez City Schools", "Valdez, Alaska", name=valdez, state="AK") is None
+    assert verdict(
+        "Winston County Board of Education", "Winston County, Alabama", name=winston, state="AL"
+    ) is None
+    assert verdict(
+        "Winston County Public Schools",
+        "Meetings at www.winstonk12.org",
+        name=winston,
+        state="AL",
+        website="https://www.winstonk12.org",
+    ) is None
+
+    # Same evidence rule as today: the short name still needs the state or the website.
+    assert verdict("Winston County Schools", "", name=winston, state="AL") == (
+        "rejected_search_gate",
+        "nothing_ties_it_to_the_state_or_website",
+    )
+
+    assert verdict("Maricopa High School Football", "Arizona", name=maricopa, state="AZ") is not None
+    assert verdict("Phoenix Union High School District", "Arizona", name=maricopa, state="AZ") is not None
+    assert verdict("Maricopa County Sheriff", "Arizona", name=maricopa, state="AZ") is not None
+    assert verdict("Maricopa News", "Arizona", name=maricopa, state="AZ") is not None
+    assert verdict("City of Valdez, Alaska", "Valdez, Alaska", name=valdez, state="AK") is not None

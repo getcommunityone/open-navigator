@@ -29,8 +29,11 @@ Channel discovery searches for a place's YouTube channel through two services at
 
   The same check found the loader's gate rejecting a school district's own channel: it read "school" in "Maricopa
   Unified School District" as a sign of another body. A school district's own name is now ignored in that check, as a
-  special district's already was (#4557, #4922). Titles of the form "Winston County Schools" or "Winston County Board
-  of Education" still fail the gate's name check (#4927).
+  special district's already was (#4557, #4922). For a school district the gate also accepts a title that names the
+  district's place with "Schools", "Public Schools", "City Schools", "County Schools" or "Board of Education"
+  ("Winston County Schools", "Valdez City Schools", "Winston County Board of Education"), when the state or the
+  district's website ties it to the district. A single school, another district, a sheriff, a newsroom, or the city's
+  own channel is still refused (#4927).
 
 Owner, 2026-12-20: "run in parallel and use both now". VidNavigator bills these calls as "residential requests",
 which suggests it reads YouTube through residential proxy addresses. Our own scraping rules (AGENTS.md, "Scraping")
