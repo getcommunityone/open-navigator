@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel, defaultTab, tabNoun, unservedTabMessage } from './searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, totalLabel, defaultTab, tabNoun, unservedTabMessage } from './searchTabState'
 
 const TABS = [
   { key: 'decisions', label: 'Decisions' },
@@ -105,5 +105,44 @@ describe('defaultTab (#4567)', () => {
   it('falls back to the first tab when nothing is counted', () => {
     expect(defaultTab(keys, {})).toBe('decisions')
     expect(defaultTab([], {})).toBe('')
+  })
+})
+
+describe('sortOptionsForTab (#4900)', () => {
+  it('offers relevance, date, theme, and outcome for decisions', () => {
+    expect(sortOptionsForTab('decisions').map((o) => o.value)).toEqual([
+      'relevance',
+      'date_desc',
+      'date_asc',
+      'theme',
+      'outcome',
+    ])
+  })
+
+  it('offers relevance, name, revenue, and assets for organizations', () => {
+    expect(sortOptionsForTab('organizations').map((o) => o.value)).toEqual([
+      'relevance',
+      'name-asc',
+      'name-desc',
+      'revenue-desc',
+      'revenue-asc',
+      'assets-desc',
+      'assets-asc',
+    ])
+  })
+
+  it('offers relevance and date sorts for dated tabs', () => {
+    for (const tab of ['meetings', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters']) {
+      expect(sortOptionsForTab(tab).map((o) => o.value)).toEqual([
+        'relevance',
+        'date_desc',
+        'date_asc',
+      ])
+    }
+  })
+
+  it('offers only relevance for undated non-organization tabs', () => {
+    expect(sortOptionsForTab('leaders').map((o) => o.value)).toEqual(['relevance'])
+    expect(sortOptionsForTab('topics').map((o) => o.value)).toEqual(['relevance'])
   })
 })

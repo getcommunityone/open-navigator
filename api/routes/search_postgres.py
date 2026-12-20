@@ -1216,23 +1216,28 @@ async def search_officials_pg(
             idx += 1
 
         if has_query:
-            # One %q% pattern (drives both full_name and title ILIKE, both
-            # trgm-indexed) plus the raw term for similarity()/prefix scoring.
-            params.append(f"%{q}%")
+            # Whole-word matching (#4634) prevents "oral health" from matching
+            # inside "Behavioral Health". Keep like_pattern(q) as a pg_trgm GIN
+            # prefilter and strip quotes so quoted searches work cleanly.
+            q_clean = q.replace(chr(34), '').strip()
+            params.append(like_pattern(q))
             like_idx = idx
             idx += 1
-            params.append(q)
+            params.append(q_clean)
             term_idx = idx
             idx += 1
-            params.append(f"{q}%")
+            params.append(f"{q_clean}%")
             prefix_idx = idx
             idx += 1
+            params.append(word_pattern(q))
+            word_idx = idx
+            idx += 1
 
-            # Match if the term hits the name, the title, OR the jurisdiction.
+            # Match if the term hits the name, the title, OR the jurisdiction as whole words.
             where_clauses.append(
-                f"(full_name ILIKE ${like_idx} "
-                f"OR title ILIKE ${like_idx} "
-                f"OR jurisdiction ILIKE ${like_idx})"
+                f"((full_name ILIKE ${like_idx} AND full_name ~* ${word_idx}) "
+                f"OR (title ILIKE ${like_idx} AND title ~* ${word_idx}) "
+                f"OR (jurisdiction ILIKE ${like_idx} AND jurisdiction ~* ${word_idx}))"
             )
 
             # Composite relevance score. Name match dominates, then title, then
@@ -1241,16 +1246,16 @@ async def search_officials_pg(
                 CASE
                     WHEN LOWER(full_name) = LOWER(${term_idx}) THEN 5.0
                     WHEN full_name ILIKE ${prefix_idx} THEN 4.0
-                    WHEN full_name ILIKE ${like_idx} THEN 3.0
+                    WHEN full_name ~* ${word_idx} THEN 3.0
                     ELSE 0.0
                 END
                 + CASE
                     WHEN LOWER(title) = LOWER(${term_idx}) THEN 2.5
                     WHEN title ILIKE ${prefix_idx} THEN 2.0
-                    WHEN title ILIKE ${like_idx} THEN 1.5
+                    WHEN title ~* ${word_idx} THEN 1.5
                     ELSE 0.0
                 END
-                + CASE WHEN jurisdiction ILIKE ${like_idx} THEN 1.0 ELSE 0.0 END
+                + CASE WHEN jurisdiction ~* ${word_idx} THEN 1.0 ELSE 0.0 END
                 + similarity(full_name, ${term_idx})
             ) AS score"""
             # is_current first, then composite score, then name.
@@ -1493,8 +1498,10 @@ async def search_organizations_pg(
             param_idx += 1
         
         # Text search (if no EIN specified)
+        q_idx = None
         if query and query.strip() and not ein:
-            where_clauses.append(f"to_tsvector('english', name) @@ plainto_tsquery('english', ${param_idx})")
+            q_idx = param_idx
+            where_clauses.append(f"to_tsvector('english', name) @@ {text_tsquery(query, q_idx)}")
             params.append(query)
             param_idx += 1
         
@@ -1504,6 +1511,14 @@ async def search_organizations_pg(
         logger.info(f"🔍 Organizations search - WHERE: {where_sql} | PARAMS: {params} | city={city}")
         
         has_text_query = bool(query and query.strip() and not ein)
+
+        if has_text_query and q_idx is not None:
+            _org_tsq = text_tsquery(query, q_idx)
+            _org_phrase = phrase_boost_sql("to_tsvector('english', name)", query, q_idx)
+            _org_rank = f"ts_rank(to_tsvector('english', name), {_org_tsq})"
+            relevance_score_sql = f"(CASE WHEN {_org_phrase} = 1 THEN 1.0 ELSE 0.6 END + LEAST({_org_rank}, 0.5)) AS relevance_score"
+        else:
+            relevance_score_sql = "1.0::float AS relevance_score"
 
         # Name sorts order by org_name_norm (btree-indexed) rather than org_name so
         # browse is an index scan instead of a 3.6M-row sort. They sort identically
@@ -1520,11 +1535,15 @@ async def search_organizations_pg(
             order_by = "assets ASC NULLS LAST"
         elif sort == 'assets-desc':
             order_by = "assets DESC NULLS LAST"
-        elif has_text_query:
-            # Relevance ranking for text search — now applied only to the capped
-            # candidate set (see ORG_CANDIDATE_CAP), so recomputing to_tsvector here
-            # is bounded instead of running over a 530k-row match set.
-            order_by = f"ts_rank(to_tsvector('english', name), plainto_tsquery('english', ${param_idx - 1})) DESC, org_name_norm ASC"
+        elif has_text_query and q_idx is not None:
+            # Exact phrase matches rank above loose ANDed word matches, then ts_rank.
+            # Applied only to the capped candidate set (ORG_CANDIDATE_CAP).
+            _org_tsv = "to_tsvector('english', name)"
+            order_by = (
+                f"{phrase_boost_sql(_org_tsv, query, q_idx)} DESC, "
+                f"ts_rank({_org_tsv}, {text_tsquery(query, q_idx)}) DESC, "
+                "org_name_norm ASC"
+            )
         else:
             order_by = "org_name_norm ASC"
 
@@ -1558,7 +1577,8 @@ async def search_organizations_pg(
                 org_type, org_subtype,
                 ntee_code, ntee_description, revenue, assets, income, tax_period,
                 gt990_tax_year, gt990_total_revenue, gt990_total_expenses,
-                gt990_total_assets, gt990_mission, has_gt990_data
+                gt990_total_assets, gt990_mission, has_gt990_data,
+                {relevance_score_sql}
             FROM (
                 -- `base` does cheap column renames so the WHERE/cap can reference
                 -- the builder alias names (name, city, ...); it has no LIMIT so
@@ -1645,7 +1665,11 @@ async def search_organizations_pg(
                         if row['master_org_id']
                         else f"/search?types=organizations&state={row['state_code']}&ein={row['ein']}"
                     ),
-                    score=1.0,
+                    score=(
+                        float(row['relevance_score'])
+                        if 'relevance_score' in row and row['relevance_score'] is not None
+                        else 1.0
+                    ),
                     metadata={
                         'master_org_id': row['master_org_id'],
                         'ein': row['ein'],
@@ -1950,6 +1974,18 @@ def text_tsquery(q: str | None, idx: int) -> str:
     """
     fn = "websearch_to_tsquery" if is_phrase_query(q) else "plainto_tsquery"
     return f"{fn}('english', ${idx})"
+
+
+def phrase_boost_sql(tsv_expr: str, q: str | None, idx: int) -> str:
+    """1 when ``tsv_expr`` contains the query words as an exact adjacent phrase, else 0.
+
+    Returns ``0`` for single-word queries so there is no extra work when phrase order
+    cannot distinguish results. For multi-word queries (quoted or unquoted), callers put
+    this ahead of ``ts_rank`` so exact phrase matches rank above loose ANDed words.
+    """
+    if not q or len(q.replace(chr(34), " ").split()) < 2:
+        return "0"
+    return f"(CASE WHEN {tsv_expr} @@ phraseto_tsquery('english', ${idx}) THEN 1 ELSE 0 END)"
 
 
 def like_pattern(q: str) -> str:
@@ -2855,6 +2891,7 @@ async def search_documents_pg(
             param_idx += 1
 
             order_by = (
+                f"{phrase_boost_sql('__RANK_TSV__', query, q_idx)} DESC, "
                 f"ts_rank(__RANK_TSV__, "
                 f"{text_tsquery(query, q_idx)}) DESC, event_date DESC NULLS LAST"
             )
@@ -3141,6 +3178,7 @@ async def search_meeting_documents_pg(
             param_idx += 1
 
             order_by = (
+                f"{phrase_boost_sql(_MEETING_DOC_RANK_TSV, query, q_idx)} DESC, "
                 f"ts_rank({_MEETING_DOC_RANK_TSV}, {text_tsquery(query, q_idx)}) DESC, "
                 "doc_date DESC NULLS LAST"
             )
@@ -3307,17 +3345,20 @@ async def search_bills_pg(
 
         # Text search across title + official number (the only text event_bill carries)
         if query and query.strip():
+            _bill_q_idx = param_idx
             where_clauses.append(f"""(
-                to_tsvector('english', COALESCE(title, '')) @@ plainto_tsquery('english', ${param_idx})
+                to_tsvector('english', COALESCE(title, '')) @@ {text_tsquery(query, _bill_q_idx)}
                 OR LOWER(official_number) LIKE LOWER(${param_idx + 1})
             )""")
             params.append(query)
-            params.append(f"%{query}%")
+            params.append(like_pattern(query))
             param_idx += 2
 
+            _bill_tsv = "to_tsvector('english', COALESCE(title, ''))"
             order_by = (
-                f"ts_rank(to_tsvector('english', COALESCE(title, '')), "
-                f"plainto_tsquery('english', ${param_idx - 2})) DESC, extracted_at DESC"
+                f"{phrase_boost_sql(_bill_tsv, query, _bill_q_idx)} DESC, "
+                f"ts_rank({_bill_tsv}, "
+                f"{text_tsquery(query, _bill_q_idx)}) DESC, extracted_at DESC"
             )
         else:
             order_by = "extracted_at DESC"
@@ -3738,7 +3779,7 @@ async def search_decisions_pg(
             # event_decision mart) — same expression the column was generated
             # from, so this is a drop-in for the old ad-hoc to_tsvector and uses
             # the index instead of recomputing per row.
-            where_conditions.append(f"(d.search_tsv @@ plainto_tsquery('english', ${param_idx}))")
+            where_conditions.append(f"(d.search_tsv @@ {text_tsquery(query, param_idx)})")
             params.append(query.strip())
             rank_idx = param_idx
             param_idx += 1
@@ -3797,10 +3838,11 @@ async def search_decisions_pg(
         elif s == 'outcome':
             order_by = "d.outcome ASC NULLS LAST, d.extracted_at DESC"
         elif has_query:
-            # relevance (default when there's a text query)
+            # relevance (default when there's a text query): exact phrase matches first
             order_by = (
+                f"{phrase_boost_sql('d.search_tsv', query, rank_idx)} DESC, "
                 f"ts_rank(d.search_tsv, "
-                f"plainto_tsquery('english', ${rank_idx})) DESC, {meeting_date_expr} DESC NULLS LAST"
+                f"{text_tsquery(query, rank_idx)}) DESC, {meeting_date_expr} DESC NULLS LAST"
             )
         else:
             # relevance with no query -> newest meeting first
@@ -4270,18 +4312,19 @@ async def search_grants_pg(
                 params.append(city.strip())
                 param_idx += 1
 
-        # No tsvector column on public.grant — ILIKE the one %q% pattern across the
-        # three text columns the grant carries.
+        # No tsvector column on public.grant — ILIKE prefilter + whole-word ~*
+        # match (#4634) so "oral health" never returns "Behavioral Health" grants.
         has_query = bool(query and query.strip())
         if has_query:
             q = query.strip()
             where_clauses.append(f"""(
-                grantor_name ILIKE ${param_idx}
-                OR grantee_name ILIKE ${param_idx}
-                OR purpose ILIKE ${param_idx}
+                (grantor_name ILIKE ${param_idx} AND grantor_name ~* ${param_idx + 1})
+                OR (grantee_name ILIKE ${param_idx} AND grantee_name ~* ${param_idx + 1})
+                OR (purpose ILIKE ${param_idx} AND purpose ~* ${param_idx + 1})
             )""")
-            params.append(f"%{q}%")
-            param_idx += 1
+            params.append(like_pattern(q))
+            params.append(word_pattern(q))
+            param_idx += 2
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
