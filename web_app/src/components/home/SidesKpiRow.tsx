@@ -57,7 +57,7 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
         ) : null}
         <span className="text-lg font-bold leading-none text-stone-900" data-side-value="">
           {fmt(value)}
-        </span>
+        </span>{' '}
         <span className="truncate text-sm leading-tight text-stone-700">{label}</span>
       </>
     )
