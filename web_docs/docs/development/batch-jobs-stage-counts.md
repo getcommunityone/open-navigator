@@ -200,11 +200,20 @@ Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/tes
 
 ### The timer
 
-Each day it runs the pass on `data/cache/gemini_free_daily/meetings.json`, then
-`python -m llm.claude.load_pass2 --pass1-unread` (it calls no model), and appends both to
-`data/cache/gemini_free_daily/free_daily.log`, where the [job alerts](job-alerts.md) see it. If the machine was off at
-00:30 Pacific, the run starts when it is back. To read different meetings, replace `meetings.json` (same fields as
-`--meetings`); the next run uses it.
+Each day it first rebuilds `data/cache/gemini_free_daily/meetings.json` with `python -m llm.gemini.free_daily_list`,
+then runs the pass on it, then `python -m llm.claude.load_pass2 --pass1-unread` (it calls no model), and appends all
+three to `data/cache/gemini_free_daily/free_daily.log`, where the [job alerts](job-alerts.md) see it. If the machine
+was off at 00:30 Pacific, the run starts when it is back.
+
+**The list** (2026-12-20). `free_daily_list` reads the free side-or-vote scores (`llm.claude.side_vote_score score`
+output: `data/cache/overnight_20261214/score/*.jsonl`, and any newer files in `data/cache/side_vote_score/`) and keeps
+the unread 2026 YouTube meetings: no Pass 1 transcript, no read in `bronze.bronze_meeting_pass2_turn` or
+`gold.meeting_reading`, a place, and at least 10 minutes. Each row says whether the data-centers topic was heard
+(`data_center`), whether the best-scoring topic had public speaking near it (`public_comment`), and that best `score`,
+which is the order `free_daily` reads them in. If the rebuild fails or keeps nothing, the old list stays. On 2026-12-20
+the list held 6,256 unread 2026 meetings (545 on data centers, 2,948 with public comment; about 12,600 hours of
+video), about three weeks of free quota at the 35 hours of video an hour the free run reads. Meetings captioned after 2026-12-14 have no
+score until `side_vote_score score` runs again with `--out data/cache/side_vote_score/<name>.jsonl`.
 
 | Step | Command |
 |---|---|
