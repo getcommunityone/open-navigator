@@ -5,7 +5,7 @@ title: "fix(dbt): publish public.meeting_participation view and include in Neon 
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: 040579a34219c1c1d006f8b390c4cdbf6f536ff6
+head_sha: 0a5451c8acbf7098d76be6a920a7bbe455cdf582
 verdict: approve
 ---
 
@@ -18,12 +18,15 @@ Automated review (#648) for PR #4961 on `fix/4960-publish-meeting-participation`
 
 ## Scope of Change
 
+- `dbt_project/contracts/meeting_participation.odcs.yaml`
+- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
 - `dbt_project/macros/publish_public_serving.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
+- `pull_requests/pr-4961-review.md`
 
 ## CI Status
 
-See the PR checks on `040579a34219`.
+See the PR checks on `0a5451c8acbf`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
