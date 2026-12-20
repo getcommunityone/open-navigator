@@ -1,0 +1,146 @@
+version: 2
+
+models:
+  - name: news_meeting_link
+    description: >
+      Deterministic links from local news headlines to meetings they likely report on (#3038, SRC-7.1).
+      One row per (news_item_id, video_id, topic_id). Headline, URL, and date only — zero article body
+      text and zero private-person profiling. Local gold only (not tagged serving).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'news']
+    constraints:
+      - type: primary_key
+        columns: [news_meeting_link_id]
+      - type: foreign_key
+        columns: [news_item_id]
+        to: ref('news_item')
+        to_columns: [news_item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: news_meeting_link_id
+        data_type: text
+        description: "Primary key: md5(news_item_id || '|' || video_id || '|' || topic_id::text)."
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: news_item_id
+        data_type: text
+        description: "FK to gold.news_item."
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: video_id
+        data_type: text
+        description: "Meeting recording video_id (YouTube or openpublica:...). Excludes school boards."
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: topic_id
+        data_type: integer
+        description: "Curated topic id (civicsearch_topic.topic_id)."
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: topic_slug
+        data_type: text
+        description: "Curated topic slug (civicsearch_topic.query_id)."
+        constraints: [{type: not_null}]
+      - name: jurisdiction_id
+        data_type: text
+        description: "FK to gold.jurisdictions."
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: state_code
+        data_type: varchar
+        description: "2-letter state code (never DC)."
+        constraints: [{type: not_null}]
+      - name: state
+        data_type: text
+        description: "Full state name."
+      - name: event_date
+        data_type: date
+        description: "Meeting date."
+        constraints: [{type: not_null}]
+      - name: days_after_meeting
+        data_type: integer
+        description: "Days between meeting date and article publish date (0..14)."
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between 0 and 14"
+      - name: meeting_title
+        data_type: text
+        description: "Title of the matched meeting."
+      - name: video_url
+        data_type: text
+        description: "Link to the matched meeting recording."
+      - name: start_seconds
+        data_type: numeric
+        description: "Earliest/strongest topic passage start timestamp (seconds)."
+      - name: n_keyword_hits
+        data_type: integer
+        description: "Keyword hits on the matched topic_transcript_link passage."
+      - name: news_title
+        data_type: text
+        description: "Article headline only (no body text)."
+        constraints: [{type: not_null}]
+      - name: publisher
+        data_type: text
+        description: "Outlet domain or name."
+      - name: news_url
+        data_type: text
+        description: "Canonical article URL."
+        constraints: [{type: not_null}]
+      - name: news_published_at
+        data_type: timestamptz
+        description: "Article publication timestamp."
+        constraints: [{type: not_null}]
+      - name: match_rule
+        data_type: text
+        description: "Rule identifier ('place_topic_action_14d')."
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['place_topic_action_14d']
+
+unit_tests:
+  - name: news_meeting_link_filters_dc_window_action_and_school_boards
+    model: news_meeting_link
+    given:
+      - input: ref('news_place_topic_item')
+        rows:
+          - {news_item_id: 'n_ok', jurisdiction_id: 'tulsa_ok', state_code: 'OK', state: 'Oklahoma', topic_slug: 'data-centers', title: 'Tulsa City Council extends data center moratorium', publisher: 'tulsaworld.com', url: 'https://tulsaworld.com/1', published_at: '2026-12-03T12:00:00Z', named_in_title: true}
+          - {news_item_id: 'n_dc', jurisdiction_id: 'dc_11', state_code: 'DC', state: 'District of Columbia', topic_slug: 'data-centers', title: 'DC Council votes on data centers', publisher: 'example.com', url: 'https://example.com/dc', published_at: '2026-12-03T12:00:00Z', named_in_title: true}
+          - {news_item_id: 'n_no_action', jurisdiction_id: 'tulsa_ok', state_code: 'OK', state: 'Oklahoma', topic_slug: 'data-centers', title: 'Tulsa weather warms up near data centers', publisher: 'example.com', url: 'https://example.com/noact', published_at: '2026-12-03T12:00:00Z', named_in_title: true}
+          - {news_item_id: 'n_not_titled', jurisdiction_id: 'tulsa_ok', state_code: 'OK', state: 'Oklahoma', topic_slug: 'data-centers', title: 'City Council extends data center moratorium', publisher: 'example.com', url: 'https://example.com/notitle', published_at: '2026-12-03T12:00:00Z', named_in_title: false}
+          - {news_item_id: 'n_too_late', jurisdiction_id: 'tulsa_ok', state_code: 'OK', state: 'Oklahoma', topic_slug: 'data-centers', title: 'Tulsa City Council extends data center moratorium', publisher: 'example.com', url: 'https://example.com/late', published_at: '2026-12-20T12:00:00Z', named_in_title: true}
+          - {news_item_id: 'n_before', jurisdiction_id: 'tulsa_ok', state_code: 'OK', state: 'Oklahoma', topic_slug: 'data-centers', title: 'Tulsa City Council extends data center moratorium', publisher: 'example.com', url: 'https://example.com/before', published_at: '2026-12-01T12:00:00Z', named_in_title: true}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'tulsa_ok', name: 'Tulsa'}
+          - {jurisdiction_id: 'dc_11', name: 'Washington'}
+      - input: ref('civicsearch_topic')
+        rows:
+          - {topic_id: 100001, query_id: 'data-centers'}
+      - input: ref('topic_transcript_link')
+        rows:
+          - {topic_id: 100001, state_code: 'OK', jurisdiction_name: 'Tulsa', video_id: 'v_ok', event_date: '2026-12-02', event_title: 'Tulsa City Council Regular Meeting', video_url: 'https://youtube.com/watch?v=v_ok', start_seconds: 120, n_keyword_hits: 4}
+          - {topic_id: 100001, state_code: 'OK', jurisdiction_name: 'Tulsa', video_id: 'v_sb', event_date: '2026-12-02', event_title: 'Tulsa School Board Meeting', video_url: 'https://youtube.com/watch?v=v_sb', start_seconds: 60, n_keyword_hits: 3}
+          - {topic_id: 100001, state_code: 'DC', jurisdiction_name: 'Washington', video_id: 'v_dc', event_date: '2026-12-02', event_title: 'DC Council Meeting', video_url: 'https://youtube.com/watch?v=v_dc', start_seconds: 60, n_keyword_hits: 2}
+      - input: ref('int_school_board_recording')
+        rows:
+          - {video_id: 'v_sb'}
+    expect:
+      rows:
+        - {news_item_id: 'n_ok', video_id: 'v_ok', topic_id: 100001, topic_slug: 'data-centers', jurisdiction_id: 'tulsa_ok', state_code: 'OK', days_after_meeting: 1, match_rule: 'place_topic_action_14d'}
