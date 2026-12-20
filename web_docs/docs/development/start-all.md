@@ -85,6 +85,37 @@ to undo, copy it back and run `systemctl --user daemon-reload`. A timer that is 
 timer you turned off stays off. The continuous YouTube crawler (`youtube-continuous.service`) runs all the time, so it
 is installed only by name and never started by this command (`youtube-continuous-crawl.md`).
 
+### The jobs run from their own checkout of `main`
+
+The timers don't run from `~/projects/open-navigator`. That checkout is where people and agents work, so it may be on
+any branch, and a job started from it ran whatever code that branch held (#4933). Each job runs instead from
+`~/projects/open-navigator-jobs`, a locked, detached worktree that nobody edits:
+
+- Before each run, `python -m core_lib.jobs_checkout update --job <unit>` moves it to the latest `origin/main`. If the
+  checkout is missing or has edits, or the fetch or checkout fails, the job doesn't run and a job alert names the job
+  and the problem (once a day for the same one; the topic comes from `~/.config/open-navigator/job-watch.env`, as in
+  `job-alerts.md`). Edits are never overwritten. Two steps still run after a failed update, on the `main` the
+  checkout already has: `job-watch`, and `gemini-free-daily`'s closing `load_pass2` (systemd runs `ExecStopPost` even
+  when the start fails), which only loads turns already written.
+- Each job holds a shared lock (`~/.cache/open-navigator/jobs-checkout.lock`) while it runs. An update that finds the
+  lock held leaves the code as it is, so a long job never has its code changed under it.
+- Its `.venv` uses the main checkout's installed libraries, with the jobs checkout's own `packages/*/src` first, and
+  `.env`, `data/cache`, the dbt profile and packages, and the YouTube cookies file are links back to the main checkout.
+  Logs still go to `~/projects/open-navigator/data/cache/`.
+- `youtube-continuous.service` still runs from the main checkout: it never stops, so it would hold the lock forever.
+
+Set it up once, then check it:
+
+```bash
+python -m core_lib.jobs_checkout setup    # worktree, links and .venv
+python -m core_lib.jobs_checkout status   # where it is, its commit, how far behind origin/main
+python -m core_lib.systemd_units status   # ends with the same line
+```
+
+Install the units from a clean checkout of `origin/main`, never from a branch:
+`python -m core_lib.systemd_units --repo-root <that checkout> install`. To go back to running from the main checkout,
+restore the backed-up unit files as described in the paragraph before this section.
+
 Install the topic timer, see when it runs next, read its last run, run it once now, and turn it off:
 
 ```bash
