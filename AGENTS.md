@@ -163,7 +163,11 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   ignored files, or the owner still has a command to run there. If unsure, leave it and ask.
   From another checkout, run `git worktree remove "<path>"` with the linked worktree's absolute path. Never force
   removal. If Git refuses, stop. For another session's worktree, also get confirmation from that session or the
-  owner that it is finished and safe to remove. Leave the main checkout and branches alone.
+  owner that it is finished and safe to remove. Leave the main checkout and branches alone. Run
+  `python3 scripts/worktree_audit.py` to audit linked worktrees (read-only by default; `--remove-merged` removes only
+  clean, unlocked, non-detached worktrees whose exact `HEAD` matches a merged PR). Before editing or committing in a
+  worktree, check `git status --short`: if another session already has uncommitted edits there, leave them untouched
+  and use a fresh worktree off `origin/main`.
 - **Pull request:** the description says `Closes #<issue>` (or `Refs #<issue>` for one part of a larger issue), so
   merging closes it.
 - **The `PR conventions` check** (`.github/scripts/pr_conventions.py`) enforces both on every pull request opened from
