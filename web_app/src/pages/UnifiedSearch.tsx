@@ -718,7 +718,10 @@ function UnifiedSearchInner() {
         q: debouncedQuery,
         // #4139: at most four types per pause in typing (was nine), so a preview sends at most eight queries.
         types: PREVIEW_TYPES.join(','),
-        limit: 3
+        limit: 3,
+        // Keep up to 3 rows per type so a single high-scoring type (like leaders)
+        // never crowds out meetings, decisions, or bills in the dropdown.
+        per_type: 'true',
       }
       
       if (selectedState) {
@@ -1827,6 +1830,11 @@ function UnifiedSearchInner() {
                   setShowSuggestions(true)
                 }}
                 onFocus={() => setShowSuggestions(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setShowSuggestions(false)
+                  }
+                }}
                 placeholder="A topic, name or place"
                 className="w-full pl-4 pr-12 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg text-gray-900"
               />
@@ -1855,14 +1863,32 @@ function UnifiedSearchInner() {
             </button>
             </div>
 
-            {/* Rich Preview Dropdown with Grouped Results */}
+            {/* LinkedIn-style typeahead dropdown: query row first, then balanced per-type matches */}
             {showSuggestions && query.length >= 2 && (
-              <div className="absolute z-10 w-full mt-2 bg-white border border-gray-200 rounded-lg shadow-xl max-h-96 overflow-y-auto">
+              <div
+                role="listbox"
+                aria-label="Search suggestions"
+                className="absolute z-20 w-full mt-2 bg-white border border-gray-200 rounded-lg shadow-xl max-h-[28rem] overflow-y-auto"
+              >
+                {/* Always show the direct query row first (LinkedIn pattern) */}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => handleSearch()}
+                  className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center gap-3 border-b border-gray-200 transition-colors"
+                >
+                  <MagnifyingGlassIcon className="h-5 w-5 text-primary-600 flex-shrink-0" aria-hidden="true" />
+                  <span className="flex-1 min-w-0 truncate text-gray-900">
+                    Search all results for <span className="font-semibold">“{query.trim()}”</span>
+                  </span>
+                  <span className="text-xs text-gray-400 flex-shrink-0 hidden sm:inline">Enter ↵</span>
+                </button>
                 
                 {/* Loading State */}
                 {(isFetchingPreview || query !== debouncedQuery) && (
                   <div className="p-3">
-                    <PanelSkeleton what="the search results" minHeight={120} />
+                    <PanelSkeleton what="the search results" minHeight={96} />
                   </div>
                 )}
                 
@@ -1876,12 +1902,18 @@ function UnifiedSearchInner() {
                       <div className="flex items-center gap-2">
                         <CalendarIcon className="h-4 w-4 text-gray-500" />
                         <span className="text-xs font-semibold text-gray-700">Meetings</span>
+                        {typeof previewResults.type_totals?.meetings === 'number' && previewResults.type_totals.meetings > 0 && (
+                          <span className="text-xs text-gray-500">
+                            ({previewResults.type_totals.meetings.toLocaleString()})
+                          </span>
+                        )}
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleViewAllCategory('meetings')}
                         className="text-xs text-primary-600 hover:text-primary-700 font-medium"
                       >
-                        View All
+                        View all
                       </button>
                     </div>
                     {previewResults.results.meetings.slice(0, 3).map((result, idx) => (
@@ -1912,12 +1944,18 @@ function UnifiedSearchInner() {
                       <div className="flex items-center gap-2">
                         <ScaleIcon className="h-4 w-4 text-gray-500" />
                         <span className="text-xs font-semibold text-gray-700">Decisions</span>
+                        {typeof previewResults.type_totals?.decisions === 'number' && previewResults.type_totals.decisions > 0 && (
+                          <span className="text-xs text-gray-500">
+                            ({previewResults.type_totals.decisions.toLocaleString()})
+                          </span>
+                        )}
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleViewAllCategory('decisions')}
                         className="text-xs text-primary-600 hover:text-primary-700 font-medium"
                       >
-                        View All
+                        View all
                       </button>
                     </div>
                     {previewResults.results.decisions.slice(0, 3).map((result, idx) => (
@@ -1976,12 +2014,18 @@ function UnifiedSearchInner() {
                       <div className="flex items-center gap-2">
                         <UserIcon className="h-4 w-4 text-gray-500" />
                         <span className="text-xs font-semibold text-gray-700">Leaders</span>
+                        {typeof previewResults.type_totals?.leaders === 'number' && previewResults.type_totals.leaders > 0 && (
+                          <span className="text-xs text-gray-500">
+                            ({previewResults.type_totals.leaders.toLocaleString()})
+                          </span>
+                        )}
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleViewAllCategory('leaders')}
                         className="text-xs text-primary-600 hover:text-primary-700 font-medium"
                       >
-                        View All
+                        View all
                       </button>
                     </div>
                     {(previewResults.results.leaders ?? []).slice(0, 3).map((result, idx) => (
@@ -2097,13 +2141,19 @@ function UnifiedSearchInner() {
                       <div className="flex items-center gap-2">
                         <DocumentTextIcon className="h-4 w-4 text-gray-500" />
                         <span className="text-xs font-semibold text-gray-700">Bills</span>
+                        {typeof previewResults.type_totals?.bills === 'number' && previewResults.type_totals.bills > 0 && (
+                          <span className="text-xs text-gray-500">
+                            ({previewResults.type_totals.bills.toLocaleString()})
+                          </span>
+                        )}
                       </div>
                       {previewResults.results.bills.length > 0 && (
                         <button
+                          type="button"
                           onClick={() => handleViewAllCategory('bills')}
                           className="text-xs text-primary-600 hover:text-primary-700 font-medium"
                         >
-                          View All
+                          View all
                         </button>
                       )}
                     </div>
@@ -2289,20 +2339,28 @@ function UnifiedSearchInner() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    {RESULT_TYPES.map(({ type, label }) => (
-                      <label
-                        key={type}
-                        className="flex items-center gap-2 cursor-pointer group py-1"
-                      >
-                        <TickBox checked={pickedTypes.includes(type)} onToggle={() => toggleType(type)} />
-                        <span className="text-gray-500 group-hover:text-gray-700">
-                          {getTypeIcon(type)}
-                        </span>
-                        <span className="text-sm text-gray-700 group-hover:text-gray-900">
-                          {label}
-                        </span>
-                      </label>
-                    ))}
+                    {RESULT_TYPES.map(({ type, label }) => {
+                      const n = countTotals?.[type]
+                      return (
+                        <label
+                          key={type}
+                          className="flex items-center gap-2 cursor-pointer group py-1"
+                        >
+                          <TickBox checked={pickedTypes.includes(type)} onToggle={() => toggleType(type)} />
+                          <span className="text-gray-500 group-hover:text-gray-700">
+                            {getTypeIcon(type)}
+                          </span>
+                          <span className="text-sm text-gray-700 group-hover:text-gray-900 flex-1">
+                            {label}
+                          </span>
+                          {typeof n === 'number' && (
+                            <span className="text-xs text-gray-500 tabular-nums">
+                              {n.toLocaleString('en-US')}
+                            </span>
+                          )}
+                        </label>
+                      )
+                    })}
                   </div>
                 </div>
 
@@ -2353,6 +2411,8 @@ function UnifiedSearchInner() {
                     <optgroup label="Date">
                       <option value="date_desc" className="text-gray-900">Date (Newest first)</option>
                       <option value="date_asc" className="text-gray-900">Date (Oldest first)</option>
+                    </optgroup>
+                    <optgroup label="Decisions">
                       <option value="theme" className="text-gray-900">Theme (A-Z)</option>
                       <option value="outcome" className="text-gray-900">Outcome (A-Z)</option>
                     </optgroup>
@@ -2601,18 +2661,38 @@ function UnifiedSearchInner() {
                     correctedFrom={searchResults.corrected_from}
                   />
                   </div>
-                  {/* Visible sort (#1009): the Filters panel's select is the same state. */}
+                  {/* Visible sort (#1009): matches the active tab; the Filters panel's select is the same state. */}
                   <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                     <span>Sort</span>
                     <select
-                      value={['relevance', 'date_desc', 'date_asc'].includes(sortBy) ? sortBy : 'relevance'}
+                      value={sortBy}
                       onChange={(e) => changeSort(e.target.value)}
                       className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
                       aria-label="Sort results"
                     >
                       <option value="relevance">Relevance</option>
-                      <option value="date_desc">Newest first</option>
-                      <option value="date_asc">Oldest first</option>
+                      {['meetings', 'decisions', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters'].includes(effectiveTab) && (
+                        <>
+                          <option value="date_desc">Newest first</option>
+                          <option value="date_asc">Oldest first</option>
+                        </>
+                      )}
+                      {effectiveTab === 'decisions' && (
+                        <>
+                          <option value="theme">Theme (A-Z)</option>
+                          <option value="outcome">Outcome (A-Z)</option>
+                        </>
+                      )}
+                      {effectiveTab === 'organizations' && (
+                        <>
+                          <option value="name-asc">Name (A-Z)</option>
+                          <option value="name-desc">Name (Z-A)</option>
+                          <option value="revenue-desc">Revenue (High to Low)</option>
+                          <option value="revenue-asc">Revenue (Low to High)</option>
+                          <option value="assets-desc">Assets (High to Low)</option>
+                          <option value="assets-asc">Assets (Low to High)</option>
+                        </>
+                      )}
                     </select>
                   </label>
                   </div>
@@ -2806,9 +2886,14 @@ function UnifiedSearchInner() {
                   {availableTabs.length > 0 && (
                     <aside className="hidden lg:block w-60 shrink-0 lg:sticky lg:top-20">
                       <nav className="space-y-4" aria-label="Kinds of result">
-                        {grouped(availableTabs, (t) => t.key).map((group) => (
-                        <div key={group.heading}>
-                        {(group.items.length > 1 || group.items[0].label !== group.heading) && (
+                        {grouped(availableTabs, (t) => t.key).map((group, groupIdx) => {
+                          const showHeading = group.items.length > 1 || group.items[0].label !== group.heading
+                          return (
+                        <div
+                          key={group.heading}
+                          className={!showHeading && groupIdx > 0 ? 'border-t border-gray-200 pt-3' : undefined}
+                        >
+                        {showHeading && (
                           <h2 className="mb-1 px-3 text-xs font-semibold text-gray-600">{group.heading}</h2>
                         )}
                         {group.items.map(({ key, label }) => {
@@ -2855,7 +2940,8 @@ function UnifiedSearchInner() {
                           )
                         })}
                         </div>
-                        ))}
+                          )
+                        })}
                       </nav>
                     </aside>
                   )}
