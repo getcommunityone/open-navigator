@@ -11,13 +11,14 @@ verdict: approve
 # PR Review: fix(dbt): read catalog month hole state_code from bronze YouTube
 
 ## Summary
-`assert_government_channel_catalog_month_holes` selected `ecs.state_code` from `gold.events_channels_search`. Live inspection of `dev` (`localhost:5433`) confirmed that mart has `channel_id`, `channel_title` and `is_government`, and no `state_code`. The test failed with `column ecs.state_code does not exist`. This PR reads `max(y.state_code)` from `bronze.bronze_event_youtube` per channel/month, matching the nightly check from #4855, then rolls `state_code` up to the channel because a hole month has zero catalog rows. After the change, `hosting.dbt_guard -- test --select assert_government_channel_catalog_month_holes` completed with `ERROR=0` (warn severity, 66,013 hole rows). A pytest regression locks the SQL so it cannot select `ecs.state_code` again. Verdict: approve.
+`assert_government_channel_catalog_month_holes` selected `ecs.state_code` from `gold.events_channels_search`. Live inspection of `dev` (`localhost:5433`) confirmed that mart has `channel_id`, `channel_title` and `is_government`, and no `state_code`. The test failed with `column ecs.state_code does not exist`. This PR reads `max(y.state_code)` from `bronze.bronze_event_youtube` per channel/month, matching the nightly check from #4855, then rolls `state_code` up to the channel because a hole month has zero catalog rows. After the change, `hosting.dbt_guard -- test --select assert_government_channel_catalog_month_holes` completed with `ERROR=0` (warn severity, 66,013 hole rows). A pytest regression locks the SQL so it cannot select `ecs.state_code` again. Verdict: approve. This file replaces the CI bot auto-review.
 
 ## Scope of Change
 - Files changed: 2 (+29 / -2), plus this review file
 - Areas touched: dbt_project / packages
 - Commits:
   - ceb59629a fix(dbt): read catalog month hole state_code from bronze YouTube
+  - 3d6a5bf1a docs(pr-4908): auto-write rubric review [skip review] (CI bot; this file replaces it)
 - Range reviewed: `10016cd45..ceb59629a`
 
 ## CI Status
@@ -49,7 +50,7 @@ None.
 None.
 
 ### 🔵 Nits / suggestions (Minor)
-- `assert_government_channel_catalog_freshness_45d.sql` still selects `state_code` from `events_channels_search` and fails the same `UndefinedColumn` on `dev`. Out of scope for #4858; tracked as a follow-up rather than mixed into this PR.
+- `assert_government_channel_catalog_freshness_45d.sql` still selects `state_code` from `events_channels_search` and fails the same `UndefinedColumn` on `dev`. Out of scope for #4858; tracked as #4910.
 
 ## Repo-Rule Compliance
 | Rule | Pass? | Notes |
