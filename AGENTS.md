@@ -106,7 +106,7 @@ asked.
   (`Story: READ-3.1`); the Attributes table's `User story` row counts too. Then, right after opening the issue, file it:
 
   ```bash
-  python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
+  python3 ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
 
   In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
@@ -114,7 +114,7 @@ asked.
 
   ```bash
   git clone --depth 1 https://github.com/getcommunityone/agile-navigator /tmp/agile-navigator
-  python /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
+  python3 /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
 
   That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
@@ -488,7 +488,7 @@ its reasons: [GPU compute decisions](web_docs/docs/development/gpu-compute-decis
   Jev, GPU), not only GPU runs. When you ask the owner "can I spend…", the same message gives:
   - the cap for this run, and what it buys;
   - the monthly budget and what has been spent month to date, in total and for the model the run uses, from
-    `python -m llm.usage.report --month` run just before you ask;
+    `python3 -m llm.usage.report --month` run just before you ask;
   - in plain words, whether a limit is already passed or this run would pass it.
 
   A yes given without these figures doesn't cover a run that passes a monthly limit: give the figures and ask again.
