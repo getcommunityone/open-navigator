@@ -209,9 +209,10 @@ was off at 00:30 Pacific, the run starts when it is back.
 output: `data/cache/overnight_20261214/score/*.jsonl`, and any newer files in `data/cache/side_vote_score/`) and keeps
 the unread 2026 YouTube meetings: no Pass 1 transcript, no read in `bronze.bronze_meeting_pass2_turn` or
 `gold.meeting_reading`, a place, and at least 10 minutes. Each row says whether the data-centers topic was heard
-(`data_center`), whether the best-scoring topic had public speaking near it (`public_comment`), and that best `score`,
-which is the order `free_daily` reads them in. If the rebuild fails or keeps nothing, the old list stays. On 2026-12-20
-the list held 6,256 unread 2026 meetings (545 on data centers, 2,948 with public comment; about 12,600 hours of
+(`data_center`), whether there was public speaking near the topic (`public_comment`) and its `score`, which is the
+order `free_daily` reads them in. For a data-center meeting both come from the data-centers topic; for any other, from
+its best-scoring topic. It reads only the local warehouse and refuses any other database. If the rebuild fails or keeps nothing, the old list stays. On 2026-12-20
+the list held 6,256 unread 2026 meetings (545 on data centers, 2,897 with public comment; about 12,600 hours of
 video), about three weeks of free quota at the 35 hours of video an hour the free run reads. Meetings captioned after 2026-12-14 have no
 score until `side_vote_score score` runs again with `--out data/cache/side_vote_score/<name>.jsonl`.
 

@@ -11,8 +11,8 @@ from ``bronze.bronze_event_youtube`` (length from its captions when the video ha
 at least 10 minutes.
 
 Each row carries what ``free_daily.order_meetings`` sorts on: ``data_center`` (the data-centers topic has phrase hits),
-``public_comment`` (public-speaking markers near the topic with the meeting's best score) and ``score`` (that best
-score). So data-center meetings go first, those with public comment ahead of the rest, then the highest score.
+``public_comment`` and ``score``. For a data-center meeting those two come from the data-centers topic itself; for any
+other meeting, from its best-scoring topic. So data-center meetings go first, those with public comment ahead of the rest, then the highest score.
 
     python -m llm.gemini.free_daily_list --scores 'data/cache/overnight_20261214/score/*.jsonl' \\
         --out data/cache/gemini_free_daily/meetings.json
@@ -31,12 +31,14 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from loguru import logger
 
 YEAR = "2026"
 MIN_MINUTES = 10
 DATA_CENTER_SLUG = "data-centers"
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 DONE_SQL = (
     "SELECT DISTINCT video_id FROM bronze.bronze_meeting_pass2_turn "
@@ -81,12 +83,15 @@ def best_by_meeting(
         cur = best.setdefault(
             vid, {"score": float("-inf"), "public_comment": False, "data_center": False}
         )
-        if r.get("topic_slug") == DATA_CENTER_SLUG and (r.get("topic_hits") or 0) > 0:
-            cur["data_center"] = True
         score = float(r.get("score") or 0.0)
-        if score > cur["score"]:
+        public = (r.get("public_markers") or 0) > 0
+        if r.get("topic_slug") == DATA_CENTER_SLUG and (r.get("topic_hits") or 0) > 0:
+            # A data-center meeting is ranked on the data-center topic itself: its public speaking and its score, so
+            # speakers on another topic can't lift it into the first tier (review of #4930).
+            cur.update(data_center=True, score=score, public_comment=public)
+        elif not cur["data_center"] and score > cur["score"]:
             cur["score"] = score
-            cur["public_comment"] = (r.get("public_markers") or 0) > 0
+            cur["public_comment"] = public
     return best
 
 
@@ -157,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     from llm.claude.side_vote_score import _connect
     from llm.gemini import audio_extract as ae
     from llm.gemini import failures as fail
+    from llm.typesafe.screen_transcripts import _database_url
 
     fail.load_env()
     paths = expand(args.scores)
@@ -165,7 +171,16 @@ def main(argv: list[str] | None = None) -> int:
             "No score file matches {}; the list is left as it was", args.scores
         )
         return 1
-    conn = _connect(args.database_url)
+    url = _database_url(args.database_url or "")
+    host = (urlparse(url).hostname or "").lower()
+    if host not in LOCAL_HOSTS:
+        # The fallback order ends at NEON_DATABASE_URL (prod); this list is built from the local warehouse only.
+        logger.error(
+            "Refusing a non-local database ({}); the list is left as it was",
+            host or "unknown host",
+        )
+        return 1
+    conn = _connect(url)
     try:
         conn.set_session(readonly=True)
         with conn.cursor() as cur:

@@ -29,7 +29,7 @@ def test_best_by_meeting_keeps_unread_2026_youtube_and_flags():
     ]
     best = fl.best_by_meeting(rows, done={"done"})
     assert set(best) == {"a", "b", "c"}
-    assert best["a"] == {"score": 1.0, "public_comment": True, "data_center": True}
+    assert best["a"] == {"score": 0.5, "public_comment": False, "data_center": True}
     assert best["b"]["data_center"] is False and best["b"]["public_comment"] is False
     assert best["c"]["data_center"] is False  # no phrase hit on the topic
 
@@ -96,3 +96,33 @@ def test_rows_sort_data_center_then_public_comment_then_score():
     ]
     order = [m["video_id"] for m in fd.order_meetings(fl.build_rows(best, meetings))]
     assert order == ["dc_pub", "low_dc", "top"]
+
+
+def test_data_center_tier_uses_the_data_center_topic_not_another():
+    rows = [
+        _score("m", "zoning", 3.0, public=5),
+        _score("m", "data-centers", 0.4, public=0),
+        _score("n", "data-centers", 0.2, public=1),
+        _score("n", "housing", 9.0, public=0),
+    ]
+    best = fl.best_by_meeting(rows, done=set())
+    assert best["m"] == {"score": 0.4, "public_comment": False, "data_center": True}
+    assert best["n"] == {"score": 0.2, "public_comment": True, "data_center": True}
+
+
+def test_refuses_a_non_local_database(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_SKIP_DOTENV", "1")
+    scores = tmp_path / "s.jsonl"
+    scores.write_text("{}\n")
+    out = tmp_path / "meetings.json"
+    rc = fl.main(
+        [
+            "--scores",
+            str(scores),
+            "--out",
+            str(out),
+            "--database-url",
+            "postgresql://u:p@ep-x.neon.tech/db",
+        ]
+    )
+    assert rc == 1 and not out.exists()
