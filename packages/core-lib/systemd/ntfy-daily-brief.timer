@@ -1,0 +1,10 @@
+# Morning ntfy brief at 7:05 a.m. Central (#4904), right after gemma-daily-brief (7:00).
+[Unit]
+Description=Run the open-navigator morning ntfy brief daily at 7:05 a.m. Central
+
+[Timer]
+OnCalendar=*-*-* 07:05:00 America/Chicago
+Persistent=true
+
+[Install]
+WantedBy=timers.target

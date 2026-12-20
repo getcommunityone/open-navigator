@@ -1,0 +1,183 @@
+"""Tests for Research Forge-style ntfy alerts, screenshots, and daily brief (#4904)."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from unittest import mock
+
+import pytest
+from core_lib.notify import daily_brief, ntfy, screenshot
+
+
+def _fake_urlopen(captured: list[dict]):
+    def _open(req, timeout=30):
+        headers = {k.lower(): v for k, v in req.headers.items()}
+        captured.append(
+            {
+                "url": req.full_url,
+                "method": req.get_method(),
+                "headers": headers,
+                "data": req.data,
+            }
+        )
+        resp = mock.MagicMock()
+        resp.read.return_value = b"ok"
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        return resp
+
+    return _open
+
+
+def test_plain_body_and_central_time():
+    when = datetime(2026, 11, 20, 18, 46, tzinfo=UTC)
+    assert ntfy.central_time(when) == "12:46 PM Central"
+    body = ntfy.plain_body(
+        "Five cities updated.",
+        detail=f"Finished at {ntfy.central_time(when)}.",
+        need="nothing",
+        ref="4904",
+    )
+    lines = body.splitlines()
+    assert lines[0] == "Five cities updated."
+    assert lines[-2] == "You need to: nothing"
+    assert lines[-1] == "[4904]"
+
+
+def test_needs_you_with_token_sends_yes_no_buttons(monkeypatch):
+    captured: list[dict] = []
+    monkeypatch.setattr(ntfy.urllib.request, "urlopen", _fake_urlopen(captured))
+    env = {
+        "NTFY_TOPIC": "topic-main",
+        "NTFY_REPLY_TOPIC": "topic-reply",
+        "NTFY_TOKEN": "tk_secret",
+    }
+    body = ntfy.plain_body("Next batch is ready.", need="say Yes to run, or No to skip")
+    assert ntfy.needs_you("Run next city batch", body, "act-1", env=env) is True
+    req = captured[0]
+    assert req["method"] == "POST"
+    assert req["url"].endswith("/topic-main")
+    assert req["headers"]["priority"] == "high"
+    assert "http, Yes," in req["headers"]["actions"]
+    assert "http, No," in req["headers"]["actions"]
+    assert "Bearer tk_secret" in req["headers"]["actions"]
+
+
+def test_needs_you_public_topic_omits_yes_button(monkeypatch):
+    captured: list[dict] = []
+    monkeypatch.setattr(ntfy.urllib.request, "urlopen", _fake_urlopen(captured))
+    env = {
+        "NTFY_TOPIC": "topic-main",
+        "NTFY_REPLY_TOPIC": "topic-reply",
+    }
+    body = ntfy.plain_body("Next batch is ready.", need="say Yes to run, or No to skip")
+    assert ntfy.needs_you("Run next city batch", body, "act-2", env=env) is True
+    req = captured[0]
+    assert "http, Yes," not in req["headers"]["actions"]
+    assert "http, No," in req["headers"]["actions"]
+    assert b"<your PIN>" in req["data"]
+
+
+def test_needs_you_empty_action_id_is_urgent_no_buttons(monkeypatch):
+    captured: list[dict] = []
+    monkeypatch.setattr(ntfy.urllib.request, "urlopen", _fake_urlopen(captured))
+    env = {"JOB_WATCH_NTFY_TOPIC": "fallback-topic"}
+    body = ntfy.plain_body("The watcher stopped.", need="restart the watcher")
+    assert ntfy.needs_you("Watcher stopped", body, "", env=env) is True
+    assert captured[0]["headers"]["priority"] == "urgent"
+    assert "actions" not in captured[0]["headers"]
+    assert captured[0]["url"].endswith("/fallback-topic")
+
+
+def test_result_and_daily_priorities_and_validation(monkeypatch):
+    captured: list[dict] = []
+    monkeypatch.setattr(ntfy.urllib.request, "urlopen", _fake_urlopen(captured))
+    env = {"NTFY_TOPIC": "topic-main"}
+
+    with pytest.raises(ValueError):
+        ntfy.result("Bad", ntfy.plain_body("Oops", need="fix it"), env=env)
+    with pytest.raises(ValueError):
+        ntfy.needs_you("Bad", ntfy.plain_body("Nothing", need="nothing"), "", env=env)
+
+    assert ntfy.result("Done", ntfy.plain_body("Updated.", need="nothing"), env=env) is True
+    assert ntfy.daily("All quiet overnight.", env=env) is True
+    assert captured[0]["headers"]["priority"] == "default"
+    assert captured[1]["headers"]["priority"] == "low"
+    assert b"You need to: nothing" in captured[1]["data"]
+
+
+def test_missing_topic_returns_false():
+    assert ntfy.result("Done", ntfy.plain_body("Updated.", need="nothing"), env={}) is False
+
+
+def test_screenshot_put_attachment_and_missing_fallback(tmp_path, monkeypatch):
+    captured: list[dict] = []
+    monkeypatch.setattr(ntfy.urllib.request, "urlopen", _fake_urlopen(captured))
+    env = {"NTFY_TOPIC": "topic-main"}
+    img = tmp_path / "shot.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+    assert (
+        ntfy.result(
+            "City batch done",
+            ntfy.plain_body("Updated 5 cities.", detail="Tuscaloosa, Atlanta.", need="nothing"),
+            screenshot=img,
+            env=env,
+        )
+        is True
+    )
+    req = captured[0]
+    assert req["method"] == "PUT"
+    assert req["data"] == img.read_bytes()
+    assert req["headers"]["x-filename"] == "shot.png"
+    assert req["headers"]["content-type"] == "image/png"
+    assert " | " in req["headers"]["x-message"]
+
+    # Missing screenshot falls back cleanly to POST text
+    assert (
+        ntfy.result(
+            "City batch done",
+            ntfy.plain_body("Updated 5 cities.", need="nothing"),
+            screenshot=tmp_path / "missing.png",
+            env=env,
+        )
+        is True
+    )
+    assert captured[1]["method"] == "POST"
+
+
+def test_screenshot_route_safety_and_prune(tmp_path):
+    assert screenshot.is_safe_route("/") is True
+    assert screenshot.is_safe_route("/town/tuscaloosa-al") is True
+    assert screenshot.is_safe_route("/admin") is False
+    assert screenshot.is_safe_route("/admin/batch-jobs") is False
+    assert screenshot.is_safe_route("/api/admin/cache-version") is False
+
+    assert screenshot.capture_frontend_screenshot("/admin/batch-jobs", out_dir=tmp_path) is None
+
+    for i in range(5):
+        p = tmp_path / f"shot_{i}.png"
+        p.write_bytes(b"png")
+    removed = screenshot.prune_old_screenshots(tmp_path, keep=2)
+    assert removed == 3
+    assert len(list(tmp_path.glob("*.png"))) == 2
+
+
+def test_daily_brief_build_message(tmp_path):
+    now = datetime(2026, 12, 20, 13, 5, tzinfo=UTC)
+    runs_dir = tmp_path / "city_batch_load"
+    runs_dir.mkdir(parents=True)
+    run = {
+        "started_at": (now - timedelta(hours=2)).isoformat(),
+        "finished_at": (now - timedelta(hours=1, minutes=55)).isoformat(),
+        "cities": ["tuscaloosa-al", "atlanta-ga"],
+        "status": "ok",
+    }
+    (runs_dir / "runs.jsonl").write_text(json.dumps(run) + "\n", encoding="utf-8")
+
+    msg = daily_brief.build_message(tmp_path, now=now)
+    assert "1 small-batch city load updated the local site" in msg
+    assert "tuscaloosa-al, atlanta-ga" in msg
+    assert "You need to: nothing" in msg
+    assert "Central." in msg
