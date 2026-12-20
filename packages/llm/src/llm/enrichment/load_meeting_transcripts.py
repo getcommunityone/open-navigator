@@ -118,6 +118,7 @@ class MeetingTranscriptAnalyzer:
         
         # Load prompt template
         self.prompt_template = self._load_prompt()
+        self._analysis_seq_guarded = False
         
         logger.info(f"✅ Gemini API configured (using {self.model_name})")
         logger.info(f"✅ Loaded policy analysis prompt from {POLICY_ANALYSIS_PROMPT}")
@@ -520,6 +521,13 @@ class MeetingTranscriptAnalyzer:
         """
         
         with psycopg2.connect(self.database_url) as conn:
+            if not self._analysis_seq_guarded:
+                from llm.enrichment.analysis_id_guard import (
+                    ensure_analysis_id_sequence_above_event_marts,
+                )
+
+                ensure_analysis_id_sequence_above_event_marts(conn)
+                self._analysis_seq_guarded = True
             with conn.cursor() as cur:
                 cur.execute(insert_sql, (
                     meeting['event_id'],

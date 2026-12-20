@@ -32,12 +32,29 @@ To change the order, edit the seed and rebuild the event marts.
   `event_person`, `event_place`, `event_topic`, `event_bill`, `event_financial_item`) admit only that analysis.
   Since #2691 a child finds its meeting through the video, so a better analysis that arrives after the meeting was
   first built is admitted too.
-- **Each child mart trims itself after every build** (post_hook `trim_to_best_model`). Per meeting it keeps the
-  rows of the best-ranked model it holds and removes the lower-ranked rows. A meeting is never emptied: a model's
-  rows go only when a better model's rows for that meeting are present.
+- **Each child mart trims itself after every build** (post_hook `trim_to_best_model`). Per meeting video
+  (`coalesce(event_meeting.video_id, analysis_id::text)`), it keeps the rows of the best-ranked model it holds and
+  removes the lower-ranked rows ([#4841](https://github.com/getcommunityone/open-navigator/issues/4841): grouping by
+  video matches `assert_one_decision_model_per_meeting_video` even when a video holds more than one pre-#2691
+  `event_meeting_id`). A meeting is never emptied: a model's rows go only when a better model's rows for that
+  meeting are present.
 - **`event_meeting` refreshes its summary** (post_hook `refresh_meeting_to_best_model`) when the preferred
   analysis comes from a better-ranked model than the one the row was built from. The meeting keeps its id and
   `extracted_at`.
+
+## Analysis ID sequence guard (#4841)
+
+The append-only child marts (`event_decision`, `event_financial_item`, `event_bill`, `event_person`, `event_place`,
+`event_topic`) build `extraction_key` as `<bronze_events_analysis_ai.id>_<item_id>`. After a bronze drop and reload,
+the serial sequence can restart below IDs those append-only marts still hold, causing duplicate keys across different
+meetings.
+
+Both writers to `bronze.bronze_events_analysis_ai` (`load_analysis_cache_to_bronze` and
+`load_meeting_transcripts.save_analysis`) call `ensure_analysis_id_sequence_above_event_marts(conn)` once before
+inserting (`packages/llm/src/llm/enrichment/analysis_id_guard.py`). It takes a transaction advisory lock, checks the
+highest referenced ID across `bronze.bronze_events_analysis_ai`, `gold.event_meeting`, and the six child marts, and
+raises the sequence only when it sits below that floor (never lowers it and never deletes rows). The dbt singular test
+`assert_bronze_analysis_id_seq_above_event_marts` checks the same invariant read-only.
 
 ## Known gap
 
