@@ -3,9 +3,9 @@ version: 2
 models:
   - name: int_ia_local_news_site__place
     description: >
-      The one city or town each Internet Archive local news site serves (#4896), by its Patch town path, its
-      homepage's JSON-LD address, or "City, ST" in its homepage title. One row per site_key; a site that fits two
-      places of the same kind gets no row.
+      The one city or town each Internet Archive local news site serves (#4896, #4965), by its Patch town path, its
+      homepage's JSON-LD address, "City, ST" in its homepage title, or a curated metro-paper row. One row per
+      site_key; a site that fits two places of the same kind gets no row.
     columns:
       - name: site_key
         description: "The site (stg_ia_local_news__site.site_key). Primary key."
@@ -17,8 +17,50 @@ models:
           - relationships:
               arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
       - name: match_basis
-        description: "The rule that matched: patch_path, jsonld_address or title_city_state."
+        description: "The rule that matched: patch_path, jsonld_address, title_city_state or metro_paper."
         tests:
           - not_null
           - accepted_values:
-              arguments: {values: ['patch_path', 'jsonld_address', 'title_city_state']}
+              arguments: {values: ['patch_path', 'jsonld_address', 'title_city_state', 'metro_paper']}
+
+unit_tests:
+  - name: ia_local_news_metro_paper_matches_seeded_outlets_only
+    model: int_ia_local_news_site__place
+    given:
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select 'ajc.com' as site_key, null::text as patch_town_slug, null::text as patch_state_slug, 'Atlanta news, Georgia news, Breaking news from The Atlanta Journal-Constitution - AJC.com' as home_title, 'ajc' as home_site_name, 'Atlanta news, sports, Atlanta weather' as home_description, null::text as home_locality, null::text as home_region
+          union all
+          select 'seattletimes.com', null, null, 'The Seattle Times | Local news for Seattle and the Pacific Northwest.', null, 'Local news for Seattle and the Pacific Northwest.', null, null
+          union all
+          select 'roughdraftatlanta.com', null, null, 'Rough Draft | Local news for metro Atlanta', 'Rough Draft Atlanta', 'Local news for Athens, Atlanta, Brookhaven, Buckhead, Dunwoody, Norcross, Sandy Springs', null, null
+          union all
+          select 'tuscaloosanews.com', null, null, 'Tuscaloosa News: Local News in Tuscaloosa, AL', 'Tuscaloosa News', null, 'Tuscaloosa', 'AL'
+          union all
+          select 'patch.com/georgia/atlanta', 'atlanta', 'georgia', 'Atlanta News, Breaking News in Atlanta, GA', 'Atlanta Patch', null, null, null
+          union all
+          select 'springfield-example.org', null, null, 'Example Gazette | Springfield, MO', 'Example Gazette', null, null, null
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'atlanta_1304000' as jurisdiction_id, 'GA' as state_code, 'Georgia' as state_name, 'Atlanta' as name, 'city' as jurisdiction_type
+          union all select 'atlanta_1702752', 'IL', 'Illinois', 'Atlanta', 'city'
+          union all select 'seattle_5363000', 'WA', 'Washington', 'Seattle', 'city'
+          union all select 'tuscaloosa_0177256', 'AL', 'Alabama', 'Tuscaloosa', 'city'
+          union all select 'athens_1303440', 'GA', 'Georgia', 'Athens', 'city'
+          union all select 'springfield_mo', 'MO', 'Missouri', 'Springfield', 'city'
+      - input: ref('ia_local_news_metro_paper_place')
+        format: sql
+        rows: |
+          select 'ajc.com' as site_key, 'atlanta_1304000' as jurisdiction_id, 'https://www.ajc.com/' as source_url, 'Homepage names Atlanta and Georgia' as evidence
+          union all
+          select 'seattletimes.com', 'seattle_5363000', 'https://www.seattletimes.com/', 'Homepage names Seattle'
+          union all
+          select 'patch.com/georgia/atlanta', 'atlanta_1304000', 'https://patch.com/georgia/atlanta', 'Competitor must stay excluded'
+    expect:
+      rows:
+        - {site_key: ajc.com, jurisdiction_id: atlanta_1304000, match_basis: metro_paper}
+        - {site_key: seattletimes.com, jurisdiction_id: seattle_5363000, match_basis: metro_paper}
+        - {site_key: tuscaloosanews.com, jurisdiction_id: tuscaloosa_0177256, match_basis: jsonld_address}
+        - {site_key: springfield-example.org, jurisdiction_id: springfield_mo, match_basis: title_city_state}

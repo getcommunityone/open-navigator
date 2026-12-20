@@ -1,12 +1,15 @@
 {{ config(materialized='table', tags=['intermediate', 'news']) }}
 
 /*
-    The one place each Internet Archive local news site serves (#4896). Grain: one row per site_key.
-    Three rules, tried in this order; the first that names exactly one city or town wins:
+    The one place each Internet Archive local news site serves (#4896, #4965). Grain: one row per site_key.
+    Four rules, tried in this order; the first that names exactly one city or town wins:
       patch_path        a Patch town page, patch.com/<state>/<town>: the state by its name, the town by its name with
                         spaces and hyphens ignored and a trailing state code dropped (beverlyhills, concord-ca).
       jsonld_address    the homepage's JSON-LD address: addressRegion (a state code or name) and addressLocality.
       title_city_state  "City, ST" or "City, State" in the homepage title, then og:site_name, then description.
+      metro_paper       a curated row in ia_local_news_metro_paper_place (#4965): a major metro paper whose homepage
+                        names its primary city without a JSON-LD address or a "City, ST" string. Source-backed; a
+                        paper whose homepage names several cities is left off the seed.
     A name is the jurisdiction's name without a trailing city/town/village/township/borough. When a name fits a
     city and a town, the city is taken; two of the same kind fit, the site gets no place. Never guessed.
     Sites with no match get no row.
@@ -93,6 +96,16 @@ candidates as (
         on p.state_code = st.state_code
         and lower(s.city_state[1]) in (p.name_exact, p.name_lower)
     where s.city_state is not null
+
+    union all
+    -- metro_paper: curated, source-backed (#4965). Joins sites so a competitor host stays excluded.
+    select
+        s.site_key, p.jurisdiction_id,
+        p.type_rank,
+        4, 'metro_paper'
+    from sites as s
+    join {{ ref('ia_local_news_metro_paper_place') }} as m on m.site_key = s.site_key
+    join places as p on p.jurisdiction_id = m.jurisdiction_id
 ),
 
 best_type as (

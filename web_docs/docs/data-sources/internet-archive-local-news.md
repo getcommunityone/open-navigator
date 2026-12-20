@@ -58,10 +58,19 @@ The first rule that names exactly one city or town wins:
 | `patch_path`: a Patch town page's state and town, with spaces and hyphens ignored and a trailing state code dropped | `patch.com/california/beverlyhills` → Beverly Hills, CA |
 | `jsonld_address`: the `addressLocality` and `addressRegion` in the homepage's structured data | `tuscaloosanews.com` → Tuscaloosa, AL |
 | `title_city_state`: "City, ST" or "City, State" in the homepage title, then site name, then description | "Example Gazette \| Springfield, MO" |
+| `metro_paper`: a curated row in `ia_local_news_metro_paper_place` (#4965), used only when the three rules above find no place | `ajc.com` → Atlanta, GA; `seattletimes.com` → Seattle, WA |
 
 An exact name match beats one with "city", "town", "village", "township" or "borough" removed (Patch's Cheshire is the
 town of Cheshire, not Cheshire Village). After that a city beats a town. A site that still fits two places gets
 none. Patch neighbourhood pages (Hollywood, La Jolla) match no government, so they get no place.
+
+Big metro papers often name their city without a `"City, ST"` homepage string or a JSON-LD address, so the first
+three rules leave them unmatched and their stories never reach `place_local_news`. The `metro_paper` seed is the
+source-backed table for those outlets: each row names one `site_key`, one city or town `jurisdiction_id`, the paper's
+own homepage as `source_url`, and the homepage wording as `evidence`. A paper whose homepage names several cities
+(for example Rough Draft Atlanta) is left off, so each seed row names one place from the paper's own homepage.
+Competitor hosts stay excluded (#4962). When an earlier homepage rule already names exactly one place, that rule
+wins and the seed is unused.
 
 A story from a matched site reaches `news_item_jurisdiction` with `match_basis = 'outlet_home'`.
 

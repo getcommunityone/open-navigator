@@ -1,0 +1,39 @@
+version: 2
+
+# #4965: metro papers whose homepage does not carry a JSON-LD address or a
+# "City, ST" string. Each row is source-backed from the paper's own homepage
+# text already landed in bronze; never a guessed city from the masthead alone
+# when that name fits more than one place and the homepage names no state.
+
+seeds:
+  - name: ia_local_news_metro_paper_place
+    description: >
+      Curated outlet-to-place rows for major metro papers in the Internet Archive
+      local-news-us list (#4965). Grain: one row per site_key. Read by
+      int_ia_local_news_site__place as match_basis metro_paper after the Patch,
+      JSON-LD and "City, ST" rules. A paper whose homepage names several cities
+      is left off this seed.
+    config:
+      column_types:
+        site_key: text
+        jurisdiction_id: text
+        source_url: text
+        evidence: text
+    columns:
+      - name: site_key
+        description: "The site (stg_ia_local_news__site.site_key). Primary key."
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The one city or town the paper serves. Foreign key to jurisdictions."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: source_url
+        description: "The paper's own homepage, the source of the evidence."
+        data_tests: [not_null]
+      - name: evidence
+        description: "What the homepage says that ties the paper to that one place."
+        data_tests: [not_null]
