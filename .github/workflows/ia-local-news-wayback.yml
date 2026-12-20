@@ -3,11 +3,12 @@
 # results come back as a run artifact. Load them with:
 #   gh run download <run-id> -D data/cache/ia_local_news/<run-id>
 #   python -m ingestion.internet_archive.local_news load data/cache/ia_local_news/<run-id>
-# No database, no secrets. Each shard makes one request at a time, at least 1 s apart, naming open-navigator; two
-# shards run at once (max-parallel 2), so the Wayback Machine never sees more than two of our requests at a time.
-# Patch town pages go first. About 55 s a site: 6,171 sites take about 47 hours, and each shard's artifact can be
-# loaded as soon as it finishes. A 403 or a second 429
-# stops a shard and keeps what it read. Docs: web_docs/docs/data-sources/internet-archive-local-news.md.
+# No database, no secrets. One shard runs at a time (max-parallel 1), making one request at a time at least 2.5 s apart
+# (24 a minute: the Wayback Machine's CDX API refuses an IP above roughly that, #4943), naming open-navigator.
+# Patch town pages go first. 16 shards of about 386 sites each stay under the 350-minute job limit; at about 30–50 s
+# a site, all 6,171 sites take about 2–3 days, and each shard's artifact can be loaded as soon as it finishes.
+# A 403, a second 429, or a second run of 3 refused/timed-out connections stops a shard and keeps what it read.
+# Docs: web_docs/docs/data-sources/internet-archive-local-news.md.
 name: Internet Archive local news
 
 on:
@@ -33,15 +34,15 @@ concurrency:
 
 jobs:
   read:
-    name: Read shard ${{ matrix.shard }} of 8
+    name: Read shard ${{ matrix.shard }} of 16
     if: github.repository == 'getcommunityone/open-navigator'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
-      max-parallel: 2
+      max-parallel: 1
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7]') }}
+        shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,7 +62,7 @@ jobs:
             python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$PR_SITES"
           else
             python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" \
-              --limit "$LIMIT" --shard "${{ matrix.shard }}/8"
+              --limit "$LIMIT" --shard "${{ matrix.shard }}/16"
           fi
       - name: Show what the shard read
         if: always()

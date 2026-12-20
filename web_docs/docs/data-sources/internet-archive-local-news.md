@@ -40,10 +40,13 @@ Stories come from the homepage's links, with the link text as the headline. Site
 a script (WordPress VIP, Arc XP) carry a `headline` field next to each story's URL instead. The page's own order
 (headline before URL, or after) pairs them, never a guess across stories.
 
-Politeness: every request names `open-navigator`, each shard makes one request at a time at least 1 second apart, and
-two shards run at once. A 5xx is retried once. A 429 with a wait of up to 5 minutes is waited out once; a second 429,
-or a 403, stops the shard and keeps what it has read. Patch town pages go first, because their address names the
-town. A site takes about 10 to 55 seconds, so all of them take about one to two days.
+Politeness: every request names `open-navigator`, one shard runs at a time (`max-parallel: 1`), and requests are at least
+2.5 seconds apart (24 a minute: the Wayback Machine's CDX API refuses an IP above roughly that, #4943). A 5xx is retried
+once. A 429 with a wait of up to 5 minutes is waited out once; three refused or timed-out connections in a row wait
+10 minutes once. A second 429, a second run of three refused connections, or a 403 stops the shard and keeps what it
+has read. Patch town pages go first, because their address names the town. The run uses 16 shards of about 386 sites
+each so every shard stays under the 350-minute job limit; at about 30 to 50 seconds a site, all 6,171 sites take about
+two to three days.
 
 ## How a site is matched to its place (`int_ia_local_news_site__place`)
 
