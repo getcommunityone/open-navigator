@@ -147,6 +147,27 @@ def order_meetings(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return items
 
 
+def drop_transcribed(
+    rows: Iterable[dict[str, Any]], audio_root: Path | None = None
+) -> list[dict[str, Any]]:
+    """Leave out meetings that already have a finished Pass 1 transcript (``transcribe-*.txt``).
+
+    The nightly timer reads the same meeting list every day, so without this a day would start on meetings read the
+    day before. A meeting with only some slices saved stays in: ``run_transcribe`` reuses the finished slices."""
+    if audio_root is None:
+        from llm.gemini import audio_extract as ae
+
+        audio_root = ae._audio_root()
+    out = []
+    for m in rows:
+        vid = str(m.get("video_id") or "")
+        folder = audio_root / vid
+        if vid and folder.is_dir() and any(folder.glob("transcribe-*.txt")):
+            continue
+        out.append(m)
+    return out
+
+
 RunOne = Callable[[key_state.KeyRef, dict[str, Any]], str]
 
 
@@ -398,7 +419,14 @@ def main(
     else:
         logger.error("Give --meetings (a JSON list of unread 2026 meetings)")
         return 2
-    plan = order_meetings(rows)[: args.limit]
+    unread = drop_transcribed(rows)
+    if len(unread) < len(rows):
+        logger.info(
+            "{:,} of {:,} meetings already have a transcript; left out",
+            len(rows) - len(unread),
+            len(rows),
+        )
+    plan = order_meetings(unread)[: args.limit]
 
     print(
         f"Free keys ({len(keys)}): "

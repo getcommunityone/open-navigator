@@ -1,0 +1,22 @@
+# The daily Gemini audio pass on the free keys (#3973). Install, check and stop:
+# web_docs/docs/development/batch-jobs-stage-counts.md, "The daily Gemini audio pass on the free keys".
+# Free keys only (GEMINI_KEY_TIER_n=free); every call bills 0. It reads the meetings in
+# data/cache/gemini_free_daily/meetings.json that have no transcript yet, one key at a time, until every key's
+# daily quota is used. Then it loads the new transcripts' turns (no model call).
+[Unit]
+Description=Gemini audio pass on the free keys' daily quota (#3973)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator
+EnvironmentFile=%h/projects/open-navigator/.env
+ExecStart=%h/projects/open-navigator/.venv/bin/python -m llm.gemini.free_daily --meetings data/cache/gemini_free_daily/meetings.json
+# Runs whether or not the pass ended cleanly, so every transcript finished today reaches the count.
+ExecStopPost=%h/projects/open-navigator/.venv/bin/python -m llm.claude.load_pass2 --pass1-unread
+# A .log under data/cache is what the job alerts (#4344) watch.
+StandardOutput=append:%h/projects/open-navigator/data/cache/gemini_free_daily/free_daily.log
+StandardError=inherit
+Nice=10
+# Ends before the next day's start at 00:30 Pacific.
+TimeoutStartSec=23h
+TimeoutStopSec=30min

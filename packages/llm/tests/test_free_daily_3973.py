@@ -274,3 +274,17 @@ def test_meeting_finished_on_the_next_key_is_done_once():
     assert calls == [("1", "a"), ("2", "b")]
     assert rep["done"] == ["a", "b"] and rep["left"] == 0
     assert list(rep["stopped"]) == ["GEMINI_API_KEY_1"]
+
+
+def test_drop_transcribed_keeps_unread_and_half_done(tmp_path):
+    (tmp_path / "done").mkdir()
+    (tmp_path / "done" / "transcribe-20261217T000000Z-abc.txt").write_text("T1")
+    (tmp_path / "half").mkdir()
+    (tmp_path / "half" / "transcribe-20261217T000000Z-abc-00000-raw.json").write_text(
+        "{}"
+    )
+    rows = [{"video_id": "done"}, {"video_id": "half"}, {"video_id": "new"}]
+    assert [m["video_id"] for m in fd.drop_transcribed(rows, tmp_path)] == [
+        "half",
+        "new",
+    ]
