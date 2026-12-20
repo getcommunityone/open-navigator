@@ -4771,10 +4771,11 @@ def newsletter_matches_sql(
             *scope,
         ]
         if count_only:
+            join_j = "JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id" if scope else ""
             return f"""
                 SELECT count(*) AS n FROM (
                     SELECT 1 FROM weekly_edition_item i
-                    JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
+                    {join_j}
                     WHERE {" AND ".join(where)}
                     GROUP BY i.jurisdiction_id, i.week_start
                 ) x
@@ -4808,9 +4809,10 @@ def newsletter_matches_sql(
     else:
         where = ["NOT e.is_quiet", *date_range_where("e.week_start", dates, params), *scope]
         if count_only:
+            join_j = "JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id" if scope else ""
             return f"""
                 SELECT count(*) AS n FROM weekly_edition e
-                JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
+                {join_j}
                 WHERE {" AND ".join(where)}
             """, params
         cap_p = _p(max(int(cap), 1))

@@ -3007,28 +3007,35 @@ def _clean_datamuse_terms(items: Any, q_lower: str, max_items: int) -> List[str]
 
 
 def _fetch_datamuse_sync(q: str, max_items: int) -> Dict[str, Any]:
-    """Blocking Datamuse HTTP fetch with tight timeout; raises on network error."""
+    """Blocking Datamuse HTTP fetch running /sug and /words concurrently with tight timeout."""
+    from concurrent.futures import ThreadPoolExecutor
+
     base_params: Dict[str, Any] = {}
     if _DATAMUSE_API_KEY:
         base_params["k"] = _DATAMUSE_API_KEY
     headers = {"User-Agent": "open-navigator (CommunityOne)"}
-    sug_resp = requests.get(
-        "https://api.datamuse.com/sug",
-        params={**base_params, "s": q, "max": max_items + 3},
-        headers=headers,
-        timeout=1.5,
-    )
-    sug_resp.raise_for_status()
-    ml_resp = requests.get(
-        "https://api.datamuse.com/words",
-        params={**base_params, "ml": q, "max": max_items + 6},
-        headers=headers,
-        timeout=1.5,
-    )
-    ml_resp.raise_for_status()
+
+    def _get(url: str, params: Dict[str, Any]) -> Any:
+        resp = requests.get(url, params=params, headers=headers, timeout=1.5)
+        resp.raise_for_status()
+        return resp.json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        sug_fut = pool.submit(
+            _get,
+            "https://api.datamuse.com/sug",
+            {**base_params, "s": q, "max": max_items + 3},
+        )
+        ml_fut = pool.submit(
+            _get,
+            "https://api.datamuse.com/words",
+            {**base_params, "ml": q, "max": max_items + 6},
+        )
+        sug_json = sug_fut.result()
+        ml_json = ml_fut.result()
     q_lower = q.lower()
-    suggestions = _clean_datamuse_terms(sug_resp.json(), q_lower, max_items)
-    related = _clean_datamuse_terms(ml_resp.json(), q_lower, max_items)
+    suggestions = _clean_datamuse_terms(sug_json, q_lower, max_items)
+    related = _clean_datamuse_terms(ml_json, q_lower, max_items)
     # Remove any term already shown in suggestions
     sug_set = set(suggestions)
     related = [w for w in related if w not in sug_set][:max_items]
