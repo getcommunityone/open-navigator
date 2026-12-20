@@ -20,22 +20,23 @@ so the source stays one click away on the details page. The fix works and is tes
 two small test gaps and one pre-existing de-duplication limit, none blocking.
 
 ## Scope of Change
-- Files changed: 4 in `web_app` (+41 / -23), plus this review file
+- Files changed: 5 in `web_app`, plus this review file
 - Areas touched: web_app
 - Commits:
   - 2b5d29938 fix(town): open our meeting page from Open Publica story tiles, never off-site (#4890)
   - b31769bac fix(town): zoom only story tiles that link, and test the tile's link (#4890)
+  - 2bdd64e29 test(town): match the banner hover test to linked story cards (#4890)
   - 33b0e039e docs(pr-4895): auto-write rubric review [skip review] (CI bot; this file replaces it)
 - Range reviewed: `origin/main...HEAD`
 
 ## CI Status
 | Check | Status |
 |---|---|
-| Frontend Build | pending on the latest push; read before merge |
-| Documentation Build | pending on the latest push; read before merge |
-| Backend Tests | pending on the latest push; read before merge |
-| API Types | pending on the latest push; read before merge |
-| PR conventions | pending on the latest push; read before merge |
+| Frontend Build | failed on d86e597f0: `PlacePhotoHeader.test.tsx` pinned the old `.story-card:hover` selector. Fixed in 2bdd64e29; re-run pending |
+| Documentation Build | skipped (no docs changed) |
+| Backend Tests | skipped (no Python changed) |
+| API Types | passed on d86e597f0 |
+| Trusted author | passed |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 - Secrets: clean (diff scan and the pre-commit secret hooks).
@@ -90,6 +91,9 @@ test for the tile's link. Commit b31769bac.
 
 ## Test Coverage
 Run locally on the branch after merging `main`:
+- `npx vitest run` (whole frontend suite, after 2bdd64e29): 3,956 passed, 1 failed. The failure was
+  `ChartFrame.test.tsx` ("the county map keeps its title and key…"), which this PR doesn't touch. It passes when run
+  alone (17 of 17 with `PlacePhotoHeader.test.tsx`) and passed in CI, so it is load-related, not caused by this change.
 - `npx vitest run src/pages/town/ src/components/place/`: 106 passed, 0 failed.
 - `npx tsc --noEmit`: clean.
 - `npx vite build` (to a scratch folder): OK.
