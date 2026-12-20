@@ -174,6 +174,8 @@ class _Pool:
 @pytest.fixture
 def get(monkeypatch):
     def _get(conn: _Conn, topic: str = "data-centers", **params: Any) -> httpx.Response:
+        # #3036: existing tests exercise the all-time topic_place_reading queries.
+        params.setdefault("window", "all")
         async def pool():
             return _Pool(conn)
 

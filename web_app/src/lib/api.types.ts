@@ -22796,6 +22796,11 @@ export interface components {
              * @default false
              */
             sides_comparable: boolean;
+            /**
+             * Since
+             * @description First date (YYYY-MM-DD) counted in the window; null when window is 'all' (#3036).
+             */
+            since?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
@@ -22844,6 +22849,12 @@ export interface components {
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
+            /**
+             * Window
+             * @default quarter
+             * @enum {string}
+             */
+            window: "quarter" | "year" | "all";
         };
         /**
          * TopicRecordedPlace
@@ -35704,6 +35715,8 @@ export interface operations {
                 state?: string | null;
                 /** @description A sub-question slug of the topic, or 'all'. Absent: the default. */
                 question?: string | null;
+                /** @description Time window: 'quarter' (past 92 days, default), 'year' (past 366 days), or 'all' (#3036). */
+                window?: "quarter" | "year" | "all";
             };
             header?: never;
             path: {

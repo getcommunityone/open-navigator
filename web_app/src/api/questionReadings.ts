@@ -8,11 +8,18 @@ export type ReadArea = components['schemas']['ReadArea']
 export type ReadCounts = components['schemas']['ReadCounts']
 export type ReadQuote = components['schemas']['ReadQuote']
 
-/** `question`: a slug of the topic, or `all`; absent, the API picks the question the public took sides on most here. */
-export async function fetchQuestionReadings(topic: string, o: { state?: string | null; question?: string | null } = {}): Promise<TopicQuestionReadings> {
+export type ReadWindow = 'quarter' | 'year' | 'all'
+
+/** `question`: a slug of the topic, or `all`; absent, the API picks the question the public took sides on most here.
+ *  `window`: `'quarter'` (default, past 92 days), `'year'` (past 366 days), or `'all'`. */
+export async function fetchQuestionReadings(
+  topic: string,
+  o: { state?: string | null; question?: string | null; window?: ReadWindow | null } = {},
+): Promise<TopicQuestionReadings> {
   const params: Record<string, string> = {}
   if (o.state) params.state = o.state
   if (o.question) params.question = o.question
+  if (o.window) params.window = o.window
   const res = await api.get<TopicQuestionReadings>(`/topics/${encodeURIComponent(topic)}/question-readings`, { params })
   return res.data
 }
