@@ -3,8 +3,10 @@
 # results come back as a run artifact. Load them with:
 #   gh run download <run-id> -D data/cache/ia_local_news/<run-id>
 #   python -m ingestion.internet_archive.local_news load data/cache/ia_local_news/<run-id>
-# No database, no secrets. One request at a time, 1.5 s apart, naming open-navigator; the shards run one after
-# another (max-parallel 1) so the Wayback Machine never sees two of our requests at once. A 403 or a second 429
+# No database, no secrets. Each shard makes one request at a time, at least 1 s apart, naming open-navigator; two
+# shards run at once (max-parallel 2), so the Wayback Machine never sees more than two of our requests at a time.
+# Patch town pages go first. About 55 s a site: 6,171 sites take about 47 hours, and each shard's artifact can be
+# loaded as soon as it finishes. A 403 or a second 429
 # stops a shard and keeps what it read. Docs: web_docs/docs/data-sources/internet-archive-local-news.md.
 name: Internet Archive local news
 
@@ -36,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
-      max-parallel: 1
+      max-parallel: 2
       fail-fast: false
       matrix:
         shard: ${{ github.event_name == 'pull_request' && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7]') }}

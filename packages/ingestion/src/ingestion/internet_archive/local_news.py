@@ -208,11 +208,9 @@ def parse_seed_list(text: str) -> list[Seed]:
 
 
 def is_article_url(url: str) -> bool:
-    """A story page: no query, not a section/tag/author/obituary page, and a slug of at least three words, a
-    date in the path, or a numeric id under a story/article/news segment."""
+    """A story page (its query string ignored): not a section/tag/author/obituary page, and a slug of at least
+    three words, a date in the path, or a numeric id under a story/article/news segment."""
     parts = urlsplit(url)
-    if parts.query:
-        return False
     segs = [s for s in parts.path.lower().split("/") if s]
     if not segs or any(s in _SKIP_SEGMENTS for s in segs):
         return False
@@ -450,7 +448,7 @@ def links_on_page(page: str, seed: Seed) -> dict[str, str]:
             continue
         if scope and not parts.path.lower().lstrip("/").startswith(scope):
             continue
-        if not is_article_url(absolute.split("#", 1)[0]):
+        if not is_article_url(absolute.split("#", 1)[0].split("?", 1)[0]):
             continue
         text = _clean(inner, 300)
         if not text or len(text.split()) < 4 or _NAV_TEXT.match(text):
@@ -477,9 +475,8 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
         region=None,
         articles=0,
     )
-    found: dict[
-        str, tuple[str, str, str]
-    ] = {}  # url -> (first stamp, headline, original url)
+    found: dict[str, tuple[str, str, str]] = {}  # url -> (first stamp, headline, url)
+    old: set[str] = set()
     try:
         stamps = wb.homepage_stamps(seed, since - timedelta(days=PRIOR_DAYS))
         before, chosen = pick_stamps(stamps, since)
@@ -508,7 +505,6 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
                         else prev[1],
                         url,
                     )
-        old: set[str] = set()
         if before and found:
             resp = wb.page(before, seed.site_url)
             if resp.status_code == 200:
@@ -548,8 +544,18 @@ def run_wayback(seeds: list[Seed], out: Path, since: date, wb: Wayback) -> int:
         (out / "articles.jsonl").open("a") as fa,
     ):
         for i, seed in enumerate(seeds, 1):
+            started = time.monotonic()
             try:
                 home, articles = read_site(wb, seed, since)
+                logger.info(
+                    "{}/{} {}: {} stories in {:.0f} s{}",
+                    i,
+                    len(seeds),
+                    seed.site_key,
+                    len(articles),
+                    time.monotonic() - started,
+                    f" ({home.error})" if home.error else "",
+                )
             except Blocked as exc:
                 logger.error(
                     "Stopped at site {} of {} ({}): {}",
@@ -810,6 +816,8 @@ def main(argv: list[str] | None = None) -> int:
             follow_redirects=True,
         ) as client:
             seeds = fetch_seeds(client)
+            # Best first: a Patch town page names its town, so its stories reach a place on the first run.
+            seeds = sorted(seeds, key=lambda sd: sd.host != "patch.com")
             if args.shard:
                 i, n = (int(x) for x in args.shard.split("/"))
                 seeds = seeds[i::n]

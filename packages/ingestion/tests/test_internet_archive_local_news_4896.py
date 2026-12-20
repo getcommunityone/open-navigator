@@ -49,7 +49,7 @@ def test_seed_list_keys_hosts_and_patch_towns():
         ("https://example.com/news/2026/12/council", False),  # slug too short
         ("https://example.com/tag/city-council-meeting-news", False),
         ("https://example.com/obituaries/john-smith-dies-at-age-90", False),
-        ("https://example.com/story/city-council-approves-new-budget?utm=x", False),
+        ("https://example.com/story/city-council-approves-new-budget?utm=x", True),
         ("https://example.com/uploads/city-council-approves-new-budget.jpg", False),
     ],
 )
