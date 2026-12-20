@@ -277,3 +277,101 @@ def test_our_own_population_orders_places_when_the_cache_has_none():
     ]
     order = ln.places_to_ask(places, set(), population={"0100005": 300, "01009": 90000})
     assert [p.wikidata_id for p in order] == ["Q9", "Q5", "Q7"]
+
+
+def test_api_url_and_parse_entities_match_sparql_semantics():
+    url = ln.api_url(["Q1", "Q2"])
+    qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    assert qs["action"] == ["wbgetentities"]
+    assert qs["ids"] == ["Q1|Q2"]
+    assert qs["props"] == ["claims"]
+    with pytest.raises(ValueError):
+        ln.api_url(["Q1", "bad"])
+    with pytest.raises(ValueError):
+        ln.api_url([f"Q{i}" for i in range(ln.API_BATCH + 1)])
+
+    payload = {
+        "entities": {
+            "Q1": {
+                "claims": {
+                    "P244": [
+                        {
+                            "rank": "normal",
+                            "mainsnak": {"datavalue": {"value": "n81133394"}},
+                            "qualifiers": {
+                                "P1810": [{"datavalue": {"value": " Courtland  (Ala.)"}}]
+                            },
+                        },
+                        {
+                            "rank": "deprecated",
+                            "mainsnak": {"datavalue": {"value": "n99999999"}},
+                        },
+                        {
+                            "rank": "normal",
+                            "mainsnak": {"datavalue": {"value": "sh85001234"}},
+                        },
+                    ]
+                }
+            },
+            "Q2": {"claims": {}},
+        }
+    }
+    assert ln.parse_entities(payload) == {"Q1": {"n81133394": "Courtland (Ala.)"}}
+
+
+def test_resolve_ids_supports_api_batch_size_and_max_batches():
+    places = [ln.Place(f"Q{i}", None, "AL", "city", None) for i in range(1, 6)]
+    calls: list[str] = []
+    slept: list[float] = []
+
+    def fake_api(url: str) -> Any:
+        calls.append(url)
+        return {"entities": {}}
+
+    out = list(
+        ln.resolve_ids(
+            places,
+            source="api",
+            batch_size=2,
+            max_batches=2,
+            get_json=fake_api,
+            delay=3,
+            sleep=slept.append,
+        )
+    )
+    assert [len(b) for b, _ in out] == [2, 2]
+    assert len(calls) == 2 and slept == [3]
+    assert all("action=wbgetentities" in u for u in calls)
+    with pytest.raises(ValueError):
+        list(ln.resolve_ids(places, source="api", batch_size=ln.API_BATCH + 1))
+
+
+def test_get_json_429_logs_retry_after_and_body_without_chaining(monkeypatch):
+    import urllib.error
+    from io import BytesIO
+
+    messages: list[str] = []
+    sink_id = ln.logger.add(messages.append, format="{message}")
+    err = urllib.error.HTTPError(
+        "https://query.wikidata.org/sparql?query=secret",
+        429,
+        "Too Many Requests",
+        {"Retry-After": "120"},
+        BytesIO(b"Please respect the rate limit\nretry later"),
+    )
+
+    def boom(req: Any, timeout: int = 90) -> Any:
+        raise err
+
+    try:
+        monkeypatch.setattr("urllib.request.urlopen", boom)
+        with pytest.raises(Blocked) as exc_info:
+            ln._get_json("https://query.wikidata.org/sparql?query=test")
+    finally:
+        ln.logger.remove(sink_id)
+    assert exc_info.value.retry_after == 120.0
+    assert exc_info.value.__cause__ is None
+    assert any(
+        "Retry-After='120'" in m and "Please respect the rate limit retry later" in m
+        for m in messages
+    )

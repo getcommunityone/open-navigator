@@ -54,12 +54,15 @@ from ingestion.wikidata.place_images import (
 from ingestion.wikidata.place_nicknames import census_code
 
 SPARQL_URL = "https://query.wikidata.org/sparql"
+WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 LOC_BASE = "https://id.loc.gov/authorities/names/"
 MADS = "http://www.loc.gov/mads/rdf/v1#"
 BATCH = 200
+API_BATCH = 50
 DELAY = 5.0
 LOC_DELAY = 1.0
 MAX_WAIT = 900.0
+ERROR_BODY_SNIPPET = 240
 ID_TABLE = "bronze.bronze_wikidata_place_loc_id"
 CHECK_TABLE = "bronze.bronze_wikidata_place_loc_id_check"
 LOC_TABLE = "bronze.bronze_loc_name_authority"
@@ -236,6 +239,58 @@ def parse_bindings(payload: Mapping[str, Any]) -> dict[str, dict[str, str | None
     return out
 
 
+def api_url(qids: Sequence[str]) -> str:
+    """MediaWiki Action API ``wbgetentities`` URL for up to ``API_BATCH`` items' claims (P244 + P1810)."""
+    if len(qids) > API_BATCH:
+        raise ValueError(f"at most {API_BATCH} items per wbgetentities request")
+    if not all(QID_RE.match(q) for q in qids):
+        raise ValueError("not a Wikidata item id")
+    params = {
+        "action": "wbgetentities",
+        "ids": "|".join(qids),
+        "props": "claims",
+        "format": "json",
+    }
+    return f"{WIKIDATA_API_URL}?{urllib.parse.urlencode(params)}"
+
+
+def parse_entities(payload: Mapping[str, Any]) -> dict[str, dict[str, str | None]]:
+    """Parse ``wbgetentities`` JSON into ``{qid: {loc_id: named_as_or_none}}`` matching :func:`parse_bindings`."""
+    out: dict[str, dict[str, str | None]] = {}
+    entities = payload.get("entities") or {}
+    if not isinstance(entities, Mapping):
+        return out
+    for qid, entity in entities.items():
+        if not QID_RE.match(str(qid)) or not isinstance(entity, Mapping):
+            continue
+        claims = entity.get("claims") or {}
+        if not isinstance(claims, Mapping):
+            continue
+        for stmt in claims.get("P244") or []:
+            if not isinstance(stmt, Mapping) or stmt.get("rank") == "deprecated":
+                continue
+            mainsnak = stmt.get("mainsnak") or {}
+            dv = mainsnak.get("datavalue") if isinstance(mainsnak, Mapping) else None
+            loc = str(dv.get("value") or "").strip() if isinstance(dv, Mapping) else ""
+            if not LOC_ID_RE.match(loc):
+                continue
+            named: str | None = None
+            quals = stmt.get("qualifiers") or {}
+            if isinstance(quals, Mapping):
+                for q_snak in quals.get("P1810") or []:
+                    qdv = (
+                        q_snak.get("datavalue") if isinstance(q_snak, Mapping) else None
+                    )
+                    if isinstance(qdv, Mapping) and qdv.get("value"):
+                        named = " ".join(str(qdv["value"]).split()) or None
+                        if named:
+                            break
+            ids = out.setdefault(str(qid), {})
+            if ids.get(loc) is None:
+                ids[loc] = named
+    return out
+
+
 def loc_url(loc_id: str) -> str:
     if not LOC_ID_RE.match(loc_id):
         raise ValueError(f"not a name authority id: {loc_id!r}")
@@ -270,6 +325,17 @@ def parse_loc_record(loc_id: str, payload: Any, http_status: int = 200) -> LocRe
     return LocRecord(loc_id, http_status, heading or None, types, node)
 
 
+def _error_snippet(exc: Any) -> str:
+    """Read up to ``ERROR_BODY_SNIPPET`` chars of a single-line error body without failing."""
+    try:
+        raw = exc.read(ERROR_BODY_SNIPPET * 2)
+    except Exception:  # noqa: BLE001 - diagnostics must never hide the HTTP status
+        return ""
+    text = raw.decode("utf-8", errors="replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+    text = " ".join(text.split())
+    return text[:ERROR_BODY_SNIPPET]
+
+
 def _get_json(url: str, accept: str = "application/json") -> Any:
     import urllib.error
     import urllib.request
@@ -284,13 +350,18 @@ def _get_json(url: str, accept: str = "application/json") -> Any:
             return json.load(r)
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
-            wait = (
-                retry_after_seconds(e.headers.get("Retry-After"))
-                if e.code == 429
-                else None
-            )
+            raw_wait = e.headers.get("Retry-After") if e.headers else None
+            wait = retry_after_seconds(raw_wait) if e.code == 429 else None
             host = urllib.parse.urlparse(url).netloc
-            raise Blocked(f"{host} answered {e.code}", wait) from e
+            snippet = _error_snippet(e)
+            logger.warning(
+                "{} answered {} (Retry-After={!r}, body={!r})",
+                host,
+                e.code,
+                raw_wait,
+                snippet,
+            )
+            raise Blocked(f"{host} answered {e.code}", wait) from None
         raise
 
 
@@ -320,23 +391,41 @@ def _loc_json(url: str) -> Any:
 def resolve_ids(
     places: Sequence[Place],
     *,
-    get_json: Callable[[str], Any] = _sparql_json,
+    source: str = "sparql",
+    batch_size: int | None = None,
+    max_batches: int | None = None,
+    get_json: Callable[[str], Any] | None = None,
     delay: float = DELAY,
     sleep: Callable[[float], None] = time.sleep,
     max_wait: float = MAX_WAIT,
 ) -> Iterator[tuple[list[Place], dict[str, dict[str, str | None]]]]:
-    """Each batch of places with the IDs Wikidata holds for them (a place with none is missing from the dict)."""
-    for i in range(0, len(places), BATCH):
+    """Each batch of places with the IDs Wikidata holds for them (a place with none is missing from the dict).
+
+    ``source='sparql'`` queries WDQS (up to ``BATCH`` = 200 items/call);
+    ``source='api'`` queries MediaWiki's ``wbgetentities`` action API (up to ``API_BATCH`` = 50 items/call).
+    """
+    if source not in ("sparql", "api"):
+        raise ValueError(f"unsupported source: {source!r}")
+    limit = BATCH if source == "sparql" else API_BATCH
+    size = limit if batch_size is None else batch_size
+    if size < 1 or size > limit:
+        raise ValueError(f"batch_size must be between 1 and {limit} for source={source!r}")
+    fetcher = get_json or (_sparql_json if source == "sparql" else _get_json)
+    build_url = query_url if source == "sparql" else api_url
+    parser = parse_bindings if source == "sparql" else parse_entities
+    for idx, i in enumerate(range(0, len(places), size)):
+        if max_batches is not None and idx >= max_batches:
+            break
         if i:
             sleep(delay)
-        batch = list(places[i : i + BATCH])
+        batch = list(places[i : i + size])
         payload = _ask(
-            query_url([p.wikidata_id for p in batch]),
-            get_json=get_json,
+            build_url([p.wikidata_id for p in batch]),
+            get_json=fetcher,
             sleep=sleep,
             max_wait=max_wait,
         )
-        yield batch, parse_bindings(payload)
+        yield batch, parser(payload)
 
 
 def fetch_record(
@@ -488,6 +577,24 @@ def main(argv: list[str] | None = None) -> int:
         help="ask about at most this many places (largest first)",
     )
     ap.add_argument(
+        "--source",
+        choices=("sparql", "api"),
+        default="sparql",
+        help="Wikidata endpoint: 'sparql' (WDQS, up to 200/call) or 'api' (wbgetentities, up to 50/call)",
+    )
+    ap.add_argument(
+        "--batch-size",
+        type=int,
+        default=None,
+        help=f"places per Wikidata request (default: {BATCH} for sparql, {API_BATCH} for api)",
+    )
+    ap.add_argument(
+        "--max-batches",
+        type=int,
+        default=None,
+        help="stop cleanly after at most this many Wikidata batches (resume later via --skip-days)",
+    )
+    ap.add_argument(
         "--dry-run", action="store_true", help="count the places; no query, no write"
     )
     args = ap.parse_args(argv)
@@ -495,6 +602,13 @@ def main(argv: list[str] | None = None) -> int:
     from core_lib.paths import repo_root
 
     from ingestion.pgutil import get_engine
+
+    max_batch = BATCH if args.source == "sparql" else API_BATCH
+    batch_size = max_batch if args.batch_size is None else args.batch_size
+    if batch_size < 1 or batch_size > max_batch:
+        ap.error(f"--batch-size must be between 1 and {max_batch} for --source {args.source}")
+    if args.max_batches is not None and args.max_batches < 1:
+        ap.error("--max-batches must be >= 1")
 
     cache = Path(args.cache_dir) if args.cache_dir else repo_root() / CACHE_DIR
     conn = get_engine().raw_connection()
@@ -504,17 +618,32 @@ def main(argv: list[str] | None = None) -> int:
             iter_cached_places(cache), items_done, args.limit, population_by_geoid(conn)
         )
         leftover = [i for i in pending_ids(conn, args.skip_days) if i not in ids_done]
+        total_batches = -(-len(places) // batch_size)
+        planned_batches = (
+            min(total_batches, args.max_batches)
+            if args.max_batches is not None
+            else total_batches
+        )
         logger.info(
-            "{:,} places to ask about ({:,} Wikidata queries), {:,} IDs left from an earlier run",
+            "{:,} places to ask about ({:,} of {:,} Wikidata {} queries, batch={}), {:,} IDs left from an earlier run",
             len(places),
-            -(-len(places) // BATCH),
+            planned_batches,
+            total_batches,
+            args.source,
+            batch_size,
             len(leftover),
         )
         if args.dry_run:
             return 0
         records = read_records(conn, leftover, done=ids_done, loc_delay=args.loc_delay)
         ids = with_id = 0
-        for batch, found in resolve_ids(places, delay=args.delay):
+        for batch, found in resolve_ids(
+            places,
+            source=args.source,
+            batch_size=batch_size,
+            max_batches=args.max_batches,
+            delay=args.delay,
+        ):
             ids += save_ids(conn, batch, found, fetched_at=datetime.now(UTC))
             with_id += sum(1 for p in batch if found.get(p.wikidata_id))
             new = [loc for p in batch for loc in found.get(p.wikidata_id, {})]

@@ -66,6 +66,36 @@ lowest, so the choice is stable, and lists the rest in `other_loc_ids`.
 
 `place_loc_name` isn't in the Neon sync list. Publishing it there is a separate decision.
 
+## Rate limits and recovery (#4839)
+
+The first 200-place test succeeded at `2026-12-19 13:51:44 CST` (`200` places checked, `184` IDs landed and fetched from
+`id.loc.gov`, `171` rows in `public.place_loc_name`). Two attempts to start the full run (`55,954` remaining places) were
+rejected with HTTP `429` by `query.wikidata.org` on the very first query, before SPARQL execution:
+
+- `2026-12-19 14:06:06.649 → 14:06:07.113 CST` (`464 ms`, `place_loc_names_4756_20261219T140600.log`)
+- `2026-12-19 19:36:50.781 → 19:36:51.201 CST` (`420 ms`, `place_loc_names_4756_20261219T193632.log`; no other process
+  on this machine was calling Wikidata at `19:36`)
+
+Those runs pre-dated PR #4833's `Retry-After` logging, so whether Wikidata sent a wait time or body message wasn't
+recorded. `place_loc_names.py` now logs the raw `Retry-After` header and a sanitized snippet of the `403`/`429` response
+body, and raises `Blocked(...) from None` so tracebacks stay clean. Our shared `User-Agent`
+(`open-navigator/1.0 (communityone.com/about)`) was not changed; changing how we identify ourselves (for example adding
+a scheme or contact email for Wikimedia's User-Agent policy) is an owner decision.
+
+Wait at least 24 hours after the last `429` (`>= 2026-12-20 19:37 CST`) before retrying. Prefer a small check first
+with `--max-batches` / `--batch-size`, or use MediaWiki's separate `wbgetentities` Action API (`--source api`, up to 50
+items per request):
+
+```bash
+python -m ingestion.wikidata.place_loc_names --source api --max-batches 2 --delay 10
+python -m ingestion.wikidata.place_loc_names --source sparql --batch-size 50 --max-batches 2 --delay 10
+```
+
+If both live endpoints throttle, the official Wikidata JSON dump (`https://dumps.wikimedia.org/wikidatawiki/`) avoids
+live query limits entirely. Once the full run finishes, run
+`hosting.dbt_guard -- build --select stg_wikidata__place_loc_id stg_loc__name_authority place_loc_name` and record the
+final row count and share of places with a heading here.
+
 ## Not covered yet
 
 - Places with no ID on Wikidata. A search of id.loc.gov by name and state could find many of them, but the match needs
