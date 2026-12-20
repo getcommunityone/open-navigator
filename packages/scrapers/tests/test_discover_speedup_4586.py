@@ -701,8 +701,8 @@ def test_best_first_orders_entities_then_population_4686() -> None:
         "County",
         "BigCity",
         "SmallCity",
+        "Town",  # towns before school districts (#4937)
         "District",
-        "Town",
         "SpecDist",
         "RecheckCounty",
     ]

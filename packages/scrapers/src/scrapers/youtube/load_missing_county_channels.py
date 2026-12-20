@@ -107,8 +107,11 @@ LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
 # N = nonfunctioning. They hold no meetings, so they have no channel to find (#3905).
 _NO_GOVERNMENT_FUNCSTATS = "'S', 'I', 'N'"
 DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "cities", "townships", "school_districts", "special_districts")
-# Searched in a final pass, after every state's other types (owner, 2026-12-18, #4557).
-LATE_ENTITIES: tuple[str, ...] = ("special_districts",)
+# Late passes, each over every state in turn, after every state's counties, cities and towns: school districts
+# (owner, 2026-12-20, #4937: "prioritize cities and towns before schools"), then special districts (owner,
+# 2026-12-18, #4557).
+LATE_PASSES: tuple[tuple[str, ...], ...] = (("school_districts",), ("special_districts",))
+LATE_ENTITIES: tuple[str, ...] = tuple(e for late_pass in LATE_PASSES for e in late_pass)
 _ENTITY_SPEC: dict[str, tuple[str, str]] = {
     "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
     "cities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
@@ -368,12 +371,12 @@ _BEST_FIRST_ENTITY_RANK: dict[str, int] = {
     "cities": 1,
     "municipality": 1,
     "municipalities": 1,
-    "school_district": 2,
-    "school_districts": 2,
-    "town": 3,
-    "towns": 3,
-    "township": 3,
-    "townships": 3,
+    "town": 2,
+    "towns": 2,
+    "township": 2,
+    "townships": 2,
+    "school_district": 3,
+    "school_districts": 3,
     "special_district": 4,
     "special_districts": 4,
 }
@@ -382,7 +385,7 @@ _BEST_FIRST_ENTITY_RANK: dict[str, int] = {
 def best_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """A state's places across entity types, best first (#4586, #4686).
 
-    Never-checked places before rechecks; then counties, cities, school districts, towns/townships, and special
+    Never-checked places before rechecks; then counties, cities, towns/townships, school districts (#4937), and special
     districts; then population descending (places with no population keep queue order after those with one). Stable,
     so each type's own SQL order holds among ties.
     """
@@ -1730,18 +1733,21 @@ def plan_passes(
 ) -> list[tuple[str | None, str, tuple[str, ...]]]:
     """``[(launch_filter, state, entities), ...]`` in run order (#3563, #4557).
 
-    The usual entities follow :func:`run_plan`. Special districts follow in a final pass over every state, so none is
-    searched before every state's counties, cities, towns and school districts. The launch set holds no special
-    district, so ``launch_only`` leaves them out.
+    Counties, cities and towns follow :func:`run_plan`. Then each late pass runs over every state in turn: school
+    districts (#4937), then special districts (#4557). So no school district is searched before every state's cities
+    and towns, and no special district before every school district. The launch set holds neither, so ``launch_only``
+    leaves them out.
     """
     wanted = tuple(entities)
     first = tuple(e for e in wanted if e not in LATE_ENTITIES)
-    late = tuple(e for e in wanted if e in LATE_ENTITIES)
     passes: list[tuple[str | None, str, tuple[str, ...]]] = []
     if first:
         passes += [(launch, st, first) for launch, st in run_plan(states, order=order, launch_only=launch_only)]
-    if late and not launch_only:
-        passes += [(None, st, late) for st in states]
+    if not launch_only:
+        for late_pass in LATE_PASSES:
+            late = tuple(e for e in wanted if e in late_pass)
+            if late:
+                passes += [(None, st, late) for st in states]
     return passes
 
 
