@@ -17,7 +17,7 @@ const CHORO_LEGEND_GRADIENT_STOPS = 17
 function LabelWithInfo({
   label,
   help,
-  labelClassName = 'text-xs font-semibold text-slate-500',
+  labelClassName = 'text-xs font-semibold text-slate-600',
 }: {
   label: string
   help: string
@@ -92,7 +92,7 @@ export function ChoroplethLegend({
           <span className="min-w-0 truncate">&lsaquo; {semantics?.lowEnd ?? 'Lower'}</span>
           <button
             type="button"
-            className="shrink-0 rounded px-1 text-[10px] font-medium text-slate-500 underline underline-offset-2"
+            className="shrink-0 rounded px-1 text-[10px] font-medium text-slate-700 underline underline-offset-2"
             aria-expanded={legendHelpOpen}
             aria-controls={legendHelpPanelId}
             onClick={() => setLegendHelpOpen((v) => !v)}
