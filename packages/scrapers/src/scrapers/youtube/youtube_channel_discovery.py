@@ -148,6 +148,9 @@ class YouTubeChannelDiscovery:
         "{county}County{state}",    # TuscaloosaCountyAL
     ]
     
+    #: VidNavigator search (#4887); ``None`` (an object built without ``__init__``) means off.
+    vidnav: VidNavigatorSearch | None = None
+
     def __init__(self, youtube_api_key: str | None = None, vidnavigator: VidNavigatorSearch | None = None):
         """
         Initialize YouTube discovery.
@@ -490,7 +493,7 @@ class YouTubeChannelDiscovery:
         run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own
         domain_host = re.sub(r"^www\.", "", (urlparse(homepage_url).netloc or "").lower()) if homepage_url else ""
         use_domain_search = run_api and bool(domain_host and "." in domain_host)
-        run_vidnav = not found_own and self.vidnav.can_search()
+        run_vidnav = not found_own and self._vidnav_can_search()
 
         async def google_search() -> list[dict]:
             # #4686: spend at most one YouTube search per place. A place with a usable website host gets the
@@ -1547,7 +1550,10 @@ class YouTubeChannelDiscovery:
     def searches_spent(self) -> bool:
         """True when no search can run now: every key is out of searches (#4108) and VidNavigator can't search (#4887)."""
         google_spent = bool(self.api_key and self.key_pool.has_keys and self.key_pool.current_for_search() is None)
-        return google_spent and not self.vidnav.can_search()
+        return google_spent and not self._vidnav_can_search()
+
+    def _vidnav_can_search(self) -> bool:
+        return self.vidnav is not None and self.vidnav.can_search()
 
     async def _search_vidnavigator(self, name: str, state_code: str, *, is_county: bool) -> list[dict]:
         """Channels behind a place's meeting videos on YouTube, found through VidNavigator (#4887).
@@ -1557,7 +1563,7 @@ class YouTubeChannelDiscovery:
         A failed or capped search returns ``[]`` and is logged by the client; it never counts as a finished search.
         """
         query = meeting_query(name, state_code, is_county=is_county)
-        videos = await self.vidnav.search_videos(query)
+        videos = await self.vidnav.search_videos(query) if self.vidnav is not None else None
         if videos is None:
             return []
         grouped = channels_from_videos(videos)
@@ -1735,7 +1741,8 @@ class YouTubeChannelDiscovery:
 
     async def close(self):
         """Close HTTP clients."""
-        await self.vidnav.close()
+        if self.vidnav is not None:
+            await self.vidnav.close()
         await self.client.aclose()
     
     async def __aenter__(self):
