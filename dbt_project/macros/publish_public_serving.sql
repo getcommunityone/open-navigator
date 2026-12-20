@@ -339,7 +339,7 @@
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',
     'contact_official', 'person_government', 'jurisdictions', 'civic_jurisdiction',
-    'jurisdiction_county_crosswalk', 'jurisdiction_contact',
+    'jurisdiction_county_crosswalk', 'jurisdiction_county', 'jurisdiction_contact',
     'jurisdiction_document', 'jurisdiction_finance', 'jurisdiction_finance_category',
     'jurisdiction_meeting_source', 'jurisdiction_meeting_source_history',
     'federal_award', 'jurisdiction_federal_funding', 'cdbg_allocation', 'cdbg_activity_summary',

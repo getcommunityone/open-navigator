@@ -35,7 +35,7 @@ describe('resolveStoryScope', () => {
     const r = resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 2, county: { name: 'Test County', meetings: 7 }, stateMeetings: 70 })
     expect(r).toMatchObject({ level: 'county', county: 'Test County', meetings: 7, city: null, stateCode: 'AL' })
     // #1321: the county is named with its count, and the reason says what is really drawn (the state), never county data.
-    expect(r.reason).toBe("Testville has only 2 meetings on data centers, too few to call. Test County has 7 meetings, but figures aren't broken out by county yet, so this shows Alabama.")
+    expect(r.reason).toBe('Testville has only 2 meetings on data centers, too few to call, so this shows Test County (7 meetings).')
   })
   it('city → state when the county is short too', () => {
     const r = resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 1, county: { name: 'Test County', meetings: 3 }, stateMeetings: 70 })
@@ -66,8 +66,8 @@ describe('resolveStoryScope', () => {
     expect(resolveStoryScope({ ...base, stateMeetings: 5 })).toMatchObject({ level: 'state', reason: null })
   })
   it('scopeForLevel gives the queries their scope', () => {
-    expect(scopeForLevel(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 9 }))).toEqual({ stateCode: 'AL', stateName: 'Alabama', city: 'Testville' })
-    expect(scopeForLevel(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 1, stateMeetings: 70 }))).toEqual({ stateCode: 'AL', stateName: 'Alabama', city: null })
-    expect(scopeForLevel(resolveStoryScope({ ...base, stateMeetings: 1 }))).toEqual({ stateCode: undefined, stateName: null, city: null })
+    expect(scopeForLevel(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 9 }))).toEqual({ stateCode: 'AL', stateName: 'Alabama', city: 'Testville', countyGeoid: null, county: null })
+    expect(scopeForLevel(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 1, stateMeetings: 70 }))).toEqual({ stateCode: 'AL', stateName: 'Alabama', city: null, countyGeoid: null, county: null })
+    expect(scopeForLevel(resolveStoryScope({ ...base, stateMeetings: 1 }))).toEqual({ stateCode: undefined, stateName: null, city: null, countyGeoid: null, county: null })
   })
 })

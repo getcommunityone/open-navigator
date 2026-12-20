@@ -734,11 +734,12 @@ export async function fetchTopicCaptionFacts(
   topic: string,
   state?: string,
   city?: string | null,
-  reading: { side?: TopicSide; proposition?: string } = {},
+  reading: { side?: TopicSide; proposition?: string; countyGeoid?: string | null } = {},
 ): Promise<TopicCaptionFacts> {
   const params: Record<string, string> = {}
   if (state) params.state = state
-  if (state && city) params.city = city
+  if (state && reading.countyGeoid) params.county_geoid = reading.countyGeoid
+  else if (state && city) params.city = city
   if (reading.side) params.side = reading.side
   if (reading.proposition) params.proposition = reading.proposition
   const res = await api.get<TopicCaptionFacts>(`/topics/${encodeURIComponent(topic)}/caption-facts`, { params })

@@ -26,7 +26,7 @@ export interface StoryScopeState {
   /** The level the story speaks for, and why it stepped up (#1285). */
   resolved: ResolvedScope
   /** The scope the story's queries, label and map use. */
-  effective: { stateCode?: string; stateName: string | null; city: string | null }
+  effective: { stateCode?: string; stateName: string | null; city: string | null; countyGeoid: string | null; county: string | null }
   /** The asked city's real coordinates on record, for the map pin; null when none is on record (or no city asked). */
   pin: StoryPin | null
   /** True once the pin lookup has an answer (found or not). */
@@ -86,7 +86,7 @@ export function useStoryScope(
     const f = facts.data
     const rows = ((places.data?.counts as { by_place?: ByPlaceRow[] } | undefined)?.by_place ?? []) as ByPlaceRow[]
     // The county step (#1321): only for a topic with a county grain; while its inputs load, the city is kept (no jump).
-    let county: { name: string; meetings: number } | 'unavailable' | 'unplaced' | null = 'unavailable'
+    let county: { name: string; meetings: number; geoid?: string | null } | 'unavailable' | 'unplaced' | null = 'unavailable'
     let countyPending = false
     if (countyGrain && st && c) {
       if (places.isPending || topo.isPending) countyPending = true

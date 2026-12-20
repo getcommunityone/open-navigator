@@ -21,7 +21,7 @@ export interface ScopeCounts {
    * county step is skipped and the explanation says so. `'unplaced'`: the topic has a county grain but the city's county
    * isn't on record (#1321).
    */
-  county?: { name: string; meetings: number } | 'unavailable' | 'unplaced' | null
+  county?: { name: string; meetings: number; geoid?: string | null } | 'unavailable' | 'unplaced' | null
   /** Meetings on record for the state (null while unknown). */
   stateMeetings?: number | null
 }
@@ -37,6 +37,8 @@ export interface ResolvedScope {
   city: string | null
   /** Set only at county level. */
   county: string | null
+  /** 5-digit county GEOID when the story speaks for a county (#1323). */
+  countyGeoid: string | null
   /** The place asked, by name (the city, else the state); null for national. */
   askedName: string | null
   /** Meetings on record for the place asked, when known (a real count, the one that fell short). */
@@ -70,7 +72,7 @@ export function resolveStoryScope(c: ScopeCounts): ResolvedScope {
 
 /** "Showing Alabama": what is shown, on one line. The fact that moved it (the asked place's count) is in `reason`, behind "Why?". */
 function shortReason(_c: ScopeCounts, r: Omit<ResolvedScope, 'short' | 'heroLine'>): string {
-  const shown = r.level === 'national' ? 'the whole country' : (r.stateName ?? 'the state')
+  const shown = r.level === 'national' ? 'the whole country' : r.level === 'county' && r.county ? r.county : (r.stateName ?? 'the state')
   return `Showing ${shown}`
 }
 
@@ -81,7 +83,7 @@ function resolveLevel(c: ScopeCounts): Omit<ResolvedScope, 'short' | 'heroLine'>
   const asked: ScopeLevel = city ? 'city' : stateCode ? 'state' : 'national'
   const askedName = city ?? stateName
   const askedMeetings = (city ? c.cityMeetings : stateCode ? c.stateMeetings : null) ?? null
-  const base = { asked, askedName, askedMeetings, stateCode, stateName, city: null, county: null }
+  const base = { asked, askedName, askedMeetings, stateCode, stateName, city: null, county: null, countyGeoid: null }
   const national = (why: string): Omit<ResolvedScope, 'short' | 'heroLine'> => ({ ...base, stateCode: null, stateName: null, level: 'national', meetings: null, reason: why })
   const stateLevel = (why: string | null): Omit<ResolvedScope, 'short' | 'heroLine'> => ({ ...base, level: 'state', meetings: c.stateMeetings ?? null, reason: why })
   const stateOr = (lead: string): Omit<ResolvedScope, 'short' | 'heroLine'> => {
@@ -110,10 +112,9 @@ function resolveLevel(c: ScopeCounts): Omit<ResolvedScope, 'short' | 'heroLine'>
         ...base,
         level: 'county',
         county: county.name,
+        countyGeoid: county.geoid ?? null,
         meetings: county.meetings,
-        // The county's own figures aren't served yet (#1321 follow-up): the page draws the county at its state, so the
-        // reason says the state is what is shown, never that the county's data is (CLAUDE.md: label matches the data).
-        reason: `${lead}. ${county.name} has ${plural(county.meetings)}, but figures aren't broken out by county yet, so this shows ${stateName}.`,
+        reason: `${lead}, so this shows ${county.name} (${plural(county.meetings)}).`,
       }
     }
     return stateOr(`${lead} (${county.name} has ${plural(county.meetings)})`)
@@ -122,8 +123,20 @@ function resolveLevel(c: ScopeCounts): Omit<ResolvedScope, 'short' | 'heroLine'>
   return stateOr(`${lead}. County counts aren't on record for this topic`)
 }
 
-/** The scope a story's queries and label use for a resolved level (county is drawn at its state, named in the reason). */
-export function scopeForLevel(r: ResolvedScope): { stateCode?: string; stateName: string | null; city: string | null } {
-  if (r.level === 'national') return { stateCode: undefined, stateName: null, city: null }
-  return { stateCode: r.stateCode ?? undefined, stateName: r.stateName, city: r.level === 'city' ? r.city : null }
+/** The scope a story's queries and label use for a resolved level (#1323: county uses countyGeoid). */
+export function scopeForLevel(r: ResolvedScope): {
+  stateCode?: string
+  stateName: string | null
+  city: string | null
+  countyGeoid: string | null
+  county: string | null
+} {
+  if (r.level === 'national') return { stateCode: undefined, stateName: null, city: null, countyGeoid: null, county: null }
+  return {
+    stateCode: r.stateCode ?? undefined,
+    stateName: r.stateName,
+    city: r.level === 'city' ? r.city : null,
+    countyGeoid: r.level === 'county' ? r.countyGeoid : null,
+    county: r.level === 'county' ? r.county : null,
+  }
 }
