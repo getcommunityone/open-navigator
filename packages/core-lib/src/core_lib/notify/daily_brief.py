@@ -41,7 +41,7 @@ def _read_recent_jsonl(path: Path, *, since: datetime) -> list[dict]:
         if not stamp_raw:
             continue
         try:
-            stamp = datetime.fromisoformat(str(stamp_raw).replace("Z", "+00:00"))
+            stamp = datetime.fromisoformat(str(stamp_raw))
         except ValueError:
             continue
         if stamp.tzinfo is None:

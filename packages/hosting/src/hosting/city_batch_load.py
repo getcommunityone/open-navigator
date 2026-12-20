@@ -28,11 +28,11 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from loguru import logger
-
 from core_lib.notify import ntfy
 from core_lib.notify.screenshot import DEFAULT_BASE_URL, capture_frontend_screenshot
 from core_lib.paths import repo_root
+from loguru import logger
+
 from hosting import warm_api
 
 DEFAULT_BATCH_SIZE = 5

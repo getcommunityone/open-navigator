@@ -33,7 +33,7 @@ def is_safe_route(route: str) -> bool:
     normalized = "/" + (route or "/").strip().lstrip("/")
     lower = normalized.lower()
     return not any(
-        lower == prefix or lower.startswith(prefix + "/") or lower.startswith(prefix + "?")
+        lower == prefix or lower.startswith((prefix + "/", prefix + "?"))
         for prefix in _UNSAFE_ROUTE_PREFIXES
     )
 
@@ -97,14 +97,14 @@ def capture_frontend_screenshot(
                 page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
                 try:
                     page.wait_for_load_state("networkidle", timeout=min(timeout_ms, 8000))
-                except Exception:
-                    pass  # streaming/polling requests shouldn't block a screenshot
+                except Exception as exc:  # noqa: BLE001 - streaming/polling shouldn't block a screenshot
+                    logger.debug("networkidle skipped for {}: {}", url, type(exc).__name__)
                 if wait_ms > 0:
                     page.wait_for_timeout(wait_ms)
                 page.screenshot(path=str(out_path), full_page=full_page)
             finally:
                 browser.close()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - screenshot failure must never block ntfy alerts
         logger.warning("Screenshot failed for {}: {}", url, type(exc).__name__)
         if out_path.exists():
             try:
