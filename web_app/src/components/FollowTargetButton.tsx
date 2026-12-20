@@ -165,8 +165,8 @@ export default function FollowTargetButton({
       ? 'bg-red-50 border-red-300 text-red-700'
       : 'bg-white border-gray-300 text-gray-700'
     : quiet
-      ? 'bg-white border-[#354F52] text-[#354F52] hover:bg-gray-50'
-      : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
+      ? 'bg-white border-[#0f766e] text-[#0f766e] hover:bg-teal-50'
+      : 'bg-[#0f766e] border-[#0f766e] text-white hover:bg-[#115e59]'
 
   return (
     <div className="inline-flex flex-col items-start gap-2">
