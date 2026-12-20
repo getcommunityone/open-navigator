@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { comingUpTitle, EditionView, editionTitle, groupArchive, groupByGovernment, lineHref, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
+import ThisWeek, { comingUpTitle, EditionView, editionTitle, groupArchive, groupByGovernment, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
@@ -106,12 +106,6 @@ describe('weekLabel (#3514)', () => {
   it('puts the place and the week in the title', () => {
     expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('Our Town Weekly · Sherborn, Massachusetts · 7–13 December 2026')
     expect(editionTitle(null, null)).toBe('Our Town Weekly')
-  })
-  it('links a YouTube recording at its moment, other links as they are', () => {
-    expect(lineHref({ source_url: 'https://www.youtube.com/watch?v=abcdefghijk', start_seconds: 95 })).toBe(
-      'https://www.youtube.com/watch?v=abcdefghijk&t=95',
-    )
-    expect(lineHref({ source_url: 'https://example.gov/agenda.pdf', start_seconds: 95 })).toBe('https://example.gov/agenda.pdf')
   })
 })
 
@@ -394,10 +388,10 @@ describe('headlines open our own pages, never the source site (#4893)', () => {
     expect(html).not.toContain('minutes.pdf')
     expect(html).not.toContain('granicus.com')
   })
-  it('shows a line we hold no page for as plain words, and names an agenda link as the source', () => {
+  it('shows a line we hold no page for as plain words, with a separate link named as the source', () => {
     expect(html).toContain('<span class="font-semibold text-gray-900">Board clip</span>')
     expect(html).toContain('<p class="font-semibold text-gray-900">Council agenda</p>')
-    expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the agenda<\/a>/)
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the source<\/a>/)
     expect(html.match(/target="_blank"/g)).toHaveLength(1)
   })
 })

@@ -31,7 +31,7 @@ const OPEN_PUBLICA_URL = /^https?:\/\/(?:www\.)?openpublica\.com\/meetings\/([A-
 export function storyLink(line: EditionLine): string | null {
   if (line.source_kind === 'decision') return `/decisions/${encodeURIComponent(line.source_id)}`
   if (line.source_kind !== 'meeting' && line.source_kind !== 'topic') return null
-  const start = line.start_seconds != null && line.start_seconds > 0 ? line.start_seconds : null
+  const start = line.start_seconds != null && line.start_seconds > 0 ? Math.floor(line.start_seconds) : null
   const fromUrl = OPEN_PUBLICA_URL.exec(line.source_url ?? '')?.[1]
   const openPublica = line.source_id.startsWith('openpublica:') ? line.source_id : fromUrl ? `openpublica:${fromUrl}` : null
   if (openPublica) return readMeetingHref(openPublica, start)

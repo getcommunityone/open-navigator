@@ -342,6 +342,7 @@ describe('the front page', () => {
     expect(storyLink(topic({ source_url: video }))).toBe('/meetings/video/abcdefghijk?t=95')
     expect(storyLink(topic({ source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' }))).toBe('/meetings/openpublica/6a8e5d4821c997fc88e9f3c9?t=95')
     expect(storyLink(topic({}))).toBeNull()
+    expect(storyLink(topic({ source_url: 'https://www.openpublica.com/meetings/abc123', start_seconds: 95.6 }))).toBe('/meetings/openpublica/abc123?t=95')
     expect(storyLink(line({ source_kind: 'upcoming', source_url: video }))).toBeNull()
   })
 

@@ -119,7 +119,10 @@ describe('place paper (#3555)', () => {
     expect(html).toContain('City Council 3')
     expect(html).not.toContain('City Council 4')
     expect(html).toContain('City Council Regular Meeting')
-    expect(html).toContain('https://example.gov/a.pdf')
+    // Lines open our own pages, never the source site; an agenda item we hold no page for is plain words (#4893).
+    expect(html).not.toContain('https://example.gov/a.pdf')
+    expect(html).not.toContain('target="_blank"')
+    expect(html).toContain('href="/meetings/video/abcdefghijk"')
     // Passed agenda items aren't "coming up"; topics and summaries aren't on the paper.
     expect(html).not.toContain('Planning Commission')
     expect(html).not.toContain('Housing')

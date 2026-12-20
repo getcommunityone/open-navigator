@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine } from '../api/editions'
 import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
-import { dayLabel, lineHref, weekLabel } from '../pages/ThisWeek'
+import { dayLabel, weekLabel } from '../pages/ThisWeek'
+import { storyLink } from '../utils/townFront'
 
 /**
  * The place paper (#3555), shown to readers as "Our Town Weekly" (#4213): the launch version of the weekly edition, a small local-newspaper box at the top of a
@@ -46,12 +47,18 @@ export function comingUpLines(latest: EditionDetail | null | undefined, today: s
 
 function PaperLine({ line, rollup }: { line: EditionLine; rollup: boolean }) {
   const from = rollup && line.from_name ? line.from_name.split(',')[0] : null
+  // Our own page, never the source site (#4893).
+  const to = storyLink(line)
   return (
     <li className="py-1 text-sm">
       {from && <span className="text-gray-500">{from}: </span>}
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="text-gray-900 hover:underline">
-        {line.title}
-      </a>
+      {to ? (
+        <Link to={to} className="text-gray-900 hover:underline">
+          {line.title}
+        </Link>
+      ) : (
+        <span className="text-gray-900">{line.title}</span>
+      )}
       {line.occurred_on && <span className="text-gray-500"> · {dayLabel(line.occurred_on)}</span>}
     </li>
   )
