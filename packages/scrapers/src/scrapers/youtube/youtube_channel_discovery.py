@@ -553,13 +553,12 @@ class YouTubeChannelDiscovery:
                 continue
             cid = str(channel.get('channel_id') or '')
             if cid and cid in seen_ids:
-                # The other search found it too: say so on the kept candidate.
+                # The other search found it too: say so on the kept candidate, in its own fields, because the
+                # loader ranks on ``discovery_method`` by equality (``website_scrape`` gets a bonus).
                 for existing in discovered:
                     if existing.get('channel_id') == cid and source == "VidNavigator":
                         existing['vidnavigator_hits'] = channel.get('vidnavigator_hits', 0)
-                        method = str(existing.get('discovery_method') or '')
-                        if 'vidnavigator_search' not in method:
-                            existing['discovery_method'] = f"{method}+vidnavigator_search" if method else 'vidnavigator_search'
+                        existing['also_found_by_vidnavigator'] = True
                         break
                 continue
             if url not in tested_urls:

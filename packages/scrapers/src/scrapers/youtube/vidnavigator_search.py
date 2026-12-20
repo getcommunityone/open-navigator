@@ -17,10 +17,13 @@ Owner, 2026-12-20: run it in parallel with the Google search and use both. Decis
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import math
 import os
 import re
+import tempfile
+import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -36,6 +39,16 @@ SWITCH_ENV = "VIDNAVIGATOR_SEARCH"
 CAP_ENV = "VIDNAVIGATOR_SEARCH_MONTHLY_CREDITS"
 STATE_FILE_ENV = "VIDNAVIGATOR_SEARCH_STATE_FILE"
 DEFAULT_MONTHLY_CREDITS = 20.0
+#: A query answered this recently is served from the cache, free: the loader searches a place again on a later run
+#: when its Google search was skipped, and VidNavigator's answer for it needn't be bought twice (#4887 review).
+#: Matches the loader's recheck window (``DEFAULT_RECHECK_AFTER_DAYS``).
+CACHE_DAYS = 60
+#: These answers mean the key or the account can't search: stop for the rest of the run.
+_STOP_STATUSES = (401, 402, 403)
+#: Failures in a row that stop the search for the rest of the run.
+_MAX_FAILURES_IN_A_ROW = 5
+#: The fields kept in the cache; the rest of a result isn't read.
+_CACHED_FIELDS = ("id", "title", "channel", "channel_id", "channel_url", "is_short", "is_live", "is_upcoming")
 #: VidNavigator's credits reset on this day of the month (account page, 2026-12-16).
 BILLING_DAY = 25
 #: Listing mode: 1 residential request per 30 videos returned (minimum 1), and 200 residential requests per credit.
@@ -89,17 +102,24 @@ class VidNavigatorSearch:
         *,
         monthly_credits: float = DEFAULT_MONTHLY_CREDITS,
         state_file: Path | None = None,
+        cache_dir: Path | None = None,
+        cache_days: int = CACHE_DAYS,
         client: httpx.AsyncClient | None = None,
         today: Callable[[], date] = date.today,
     ) -> None:
         self.api_key = (api_key or "").strip() or None
         self.monthly_credits = max(0.0, float(monthly_credits))
         self.state_file = state_file or _default_state_file()
+        self.cache_dir = cache_dir or self.state_file.parent / "vidnavigator_search_cache"
+        self.cache_days = max(0, int(cache_days))
         self._client = client
         self._today = today
         self._cap_logged = False
+        self.stopped_reason: str | None = None
+        self._failures_in_a_row = 0
         self.calls = 0
         self.failures = 0
+        self.cache_hits = 0
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None, **kwargs: Any) -> VidNavigatorSearch:
@@ -136,25 +156,28 @@ class VidNavigatorSearch:
         return float(self._read_spend().get("credits") or 0.0)
 
     def _add_spend(self, credits: float) -> None:
-        self.state_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.state_file, "a+") as fh:
-            fcntl.flock(fh, fcntl.LOCK_EX)  # several loader processes share one cap
-            fh.seek(0)
-            try:
-                data = json.loads(fh.read() or "{}")
-            except ValueError:
-                data = {}
-            if not isinstance(data, dict) or data.get("period_start") != self._period():
-                data = {"period_start": self._period(), "credits": 0.0, "calls": 0}
-            data["credits"] = round(float(data.get("credits") or 0.0) + credits, 6)
-            data["calls"] = int(data.get("calls") or 0) + 1
-            fh.seek(0)
-            fh.truncate()
-            fh.write(json.dumps(data, indent=1))
+        """Add a charge to the period's spend; written whole (temp file, then rename) under a lock shared by processes.
+
+        A failure to write is logged and never raised: the call was already paid for, and its results still count.
+        """
+        try:
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            lock_path = self.state_file.with_name(self.state_file.name + ".lock")
+            with open(lock_path, "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)  # several loader processes share one cap
+                data = self._read_spend()
+                data["credits"] = round(float(data.get("credits") or 0.0) + credits, 6)
+                data["calls"] = int(data.get("calls") or 0) + 1
+                fd, tmp = tempfile.mkstemp(dir=self.state_file.parent, prefix=".vidnavigator_search_state.")
+                with os.fdopen(fd, "w") as fh:
+                    fh.write(json.dumps(data, indent=1))
+                os.replace(tmp, self.state_file)
+        except OSError as exc:
+            logger.error("Could not record {:.3f} VidNavigator credits in {}: {}", credits, self.state_file, exc)
 
     def can_search(self) -> bool:
-        """True while a key is set and this period's spend is under the cap."""
-        if not self.enabled:
+        """True while a key is set, the run hasn't stopped the search, and this period's spend is under the cap."""
+        if not self.enabled or self.stopped_reason:
             return False
         if self.spent() + estimated_credits(1) <= self.monthly_credits:
             return True
@@ -173,44 +196,87 @@ class VidNavigatorSearch:
             self._client = httpx.AsyncClient(timeout=60.0, headers={"User-Agent": USER_AGENT})
         return self._client
 
+    def _cache_path(self, query: str, max_results: int) -> Path:
+        digest = hashlib.sha1(f"{query.strip().lower()}|{max_results}".encode()).hexdigest()[:20]
+        return self.cache_dir / f"{digest}.json"
+
+    def _cached(self, query: str, max_results: int) -> list[dict[str, Any]] | None:
+        path = self._cache_path(query, max_results)
+        try:
+            if time.time() - path.stat().st_mtime > self.cache_days * 86400:
+                return None
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+        results = data.get("results") if isinstance(data, dict) else None
+        return [r for r in results if isinstance(r, dict)] if isinstance(results, list) else None
+
+    def _store(self, query: str, max_results: int, results: list[dict[str, Any]]) -> None:
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            kept = [{k: r[k] for k in _CACHED_FIELDS if k in r} for r in results]
+            path = self._cache_path(query, max_results)
+            fd, tmp = tempfile.mkstemp(dir=self.cache_dir, prefix=".tmp.")
+            with os.fdopen(fd, "w") as fh:
+                fh.write(json.dumps({"query": query, "results": kept}))
+            os.replace(tmp, path)
+        except OSError as exc:
+            logger.warning("Could not cache the VidNavigator answer for {!r}: {}", query, exc)
+
+    def _failed(self, query: str, status: int | None, detail: str) -> None:
+        self.failures += 1
+        self._failures_in_a_row += 1
+        logger.error("VidNavigator search for {!r} failed: {}", query, detail)
+        if status in _STOP_STATUSES:
+            self.stopped_reason = f"HTTP {status}"
+        elif self._failures_in_a_row >= _MAX_FAILURES_IN_A_ROW:
+            self.stopped_reason = f"{self._failures_in_a_row} failures in a row"
+        if self.stopped_reason:
+            logger.warning("VidNavigator search stopped for this run: {}", self.stopped_reason)
+
     async def search_videos(self, query: str, max_results: int = 20) -> list[dict[str, Any]] | None:
         """YouTube's own listing of videos for ``query``; ``None`` when no search ran (off, capped or failed).
 
         An empty list means VidNavigator searched and YouTube had nothing. A failure is never reported as that.
+        A query answered in the last ``cache_days`` days comes from the cache and costs nothing.
         """
+        if not self.enabled or self.stopped_reason:
+            return None
+        max_results = max(1, min(int(max_results), 100))
+        cached = self._cached(query, max_results)
+        if cached is not None:
+            self.cache_hits += 1
+            return cached
         if not self.can_search():
             return None
         body = {
             "query": query[:500],
             "analyze": False,
             "type": "videos",
-            "max_results": max(1, min(int(max_results), 100)),
+            "max_results": max_results,
             "include_usage": True,
         }
         self.calls += 1
         try:
             response = await self._http().post(API_URL, json=body, headers={"X-API-Key": self.api_key or ""})
         except httpx.HTTPError as exc:
-            self.failures += 1
-            logger.error("VidNavigator search for {!r} failed: {}", query, type(exc).__name__)
+            self._failed(query, None, type(exc).__name__)
             return None
         try:
             data = response.json()
         except ValueError:
             data = None
         if response.status_code != 200 or not isinstance(data, dict) or data.get("status") != "success":
-            self.failures += 1
             error = data.get("error") if isinstance(data, dict) else None
-            logger.error(
-                "VidNavigator search for {!r} answered HTTP {}{}",
-                query, response.status_code, f": {error}" if error else "",
-            )
+            self._failed(query, response.status_code, f"HTTP {response.status_code}{f': {error}' if error else ''}")
             return None
+        self._failures_in_a_row = 0
         results = (data.get("data") or {}).get("results") or []
         results = [r for r in results if isinstance(r, dict)]
         usage = data.get("usage") or (data.get("data") or {}).get("usage") or {}
         credits = usage.get("total_credits") if isinstance(usage, dict) else None
         self._add_spend(float(credits) if isinstance(credits, (int, float)) else estimated_credits(len(results)))
+        self._store(query, max_results, results)
         return results
 
     async def close(self) -> None:

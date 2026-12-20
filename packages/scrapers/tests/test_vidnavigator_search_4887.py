@@ -154,6 +154,78 @@ def test_no_key_or_switched_off_never_searches(tmp_path):
     assert on.enabled and on.monthly_credits == 3.0
 
 
+def test_an_answered_query_is_served_from_the_cache_for_free(tmp_path):
+    seen: list[dict] = []
+    vn = searcher(tmp_path, httpx.Response(200, json=answer([video("UCaaa", "City of A")])), seen=seen)
+    first = run(vn.search_videos("A AL council meeting"))
+    again = run(vn.search_videos("a al council meeting "))  # same words, other case and spacing
+    assert len(seen) == 1, "the second search must not reach VidNavigator"
+    assert [r["channel_id"] for r in again] == [r["channel_id"] for r in first] == ["UCaaa"]
+    assert vn.cache_hits == 1 and vn.spent() == 0.005
+
+
+def test_an_old_cache_entry_is_searched_again(tmp_path):
+    seen: list[dict] = []
+    vn = searcher(
+        tmp_path,
+        httpx.Response(200, json=answer([video("UCaaa", "City of A")])),
+        httpx.Response(200, json=answer([video("UCbbb", "City of A")])),
+        seen=seen,
+    )
+    vn.cache_days = 0
+    run(vn.search_videos("A AL council meeting"))
+    run(vn.search_videos("A AL council meeting"))
+    assert len(seen) == 2
+
+
+@pytest.mark.parametrize("status", [401, 402, 403])
+def test_an_account_refusal_stops_search_for_the_run(tmp_path, status, warnings):
+    seen: list[dict] = []
+    vn = searcher(tmp_path, httpx.Response(status, json={"status": "error", "error": "no"}), seen=seen)
+    assert run(vn.search_videos("A")) is None
+    assert run(vn.search_videos("B")) is None
+    assert len(seen) == 1 and not vn.can_search()
+    assert sum("stopped for this run" in w for w in warnings) == 1
+
+
+def test_five_failures_in_a_row_stop_search_for_the_run(tmp_path):
+    seen: list[dict] = []
+    vn = searcher(tmp_path, *[httpx.Response(500, text="x")] * 6, seen=seen)
+    for i in range(6):
+        run(vn.search_videos(f"Q{i}"))
+    assert len(seen) == 5 and vn.stopped_reason == "5 failures in a row"
+
+
+def test_a_success_resets_the_failure_count(tmp_path):
+    responses = [httpx.Response(500, text="x")] * 4 + [httpx.Response(200, json=answer([]))] + [
+        httpx.Response(500, text="x")
+    ] * 4
+    vn = searcher(tmp_path, *responses)
+    for i in range(9):
+        run(vn.search_videos(f"Q{i}"))
+    assert vn.stopped_reason is None
+
+
+def test_a_spend_file_that_cannot_be_written_keeps_the_paid_results(tmp_path, monkeypatch):
+    vn = searcher(tmp_path, httpx.Response(200, json=answer([video("UCaaa", "City of A")])))
+
+    def refuse(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("scrapers.youtube.vidnavigator_search.tempfile.mkstemp", refuse)
+    out = run(vn.search_videos("A AL council meeting"))
+    assert out and out[0]["channel_id"] == "UCaaa"
+
+
+def test_the_spend_file_is_written_whole(tmp_path):
+    vn = searcher(tmp_path, *[httpx.Response(200, json=answer([]))] * 3)
+    for q in ("A", "B", "C"):
+        run(vn.search_videos(q))
+    state = json.loads((tmp_path / "vn.json").read_text())
+    assert state["calls"] == 3 and state["credits"] == 0.015
+    assert not [p.name for p in tmp_path.iterdir() if p.name.startswith(".vidnavigator_search_state.")]
+
+
 def test_billing_period_and_cost_helpers():
     assert billing_period_start(date(2026, 12, 24)) == date(2026, 11, 25)
     assert billing_period_start(date(2026, 12, 25)) == date(2026, 12, 25)
@@ -248,8 +320,39 @@ def test_both_searches_run_at_once_and_a_shared_hit_is_kept_once(monkeypatch):
     assert started == ["google", "vidnav"]
     by_id = {c["channel_id"]: c for c in found}
     assert set(by_id) == {"UCaaa", "UCbbb"}
-    assert by_id["UCaaa"]["discovery_method"] == "youtube_api+vidnavigator_search"
+    # The loader ranks on discovery_method by equality, so a shared hit keeps its own method and is marked apart.
+    assert by_id["UCaaa"]["discovery_method"] == "youtube_api"
+    assert by_id["UCaaa"]["also_found_by_vidnavigator"] is True
     assert by_id["UCbbb"]["discovery_method"] == "vidnavigator_search"
+    run(d.close())
+
+
+def test_the_domain_search_and_vidnavigator_both_feed_candidates(monkeypatch):
+    vn = FakeVidNav([video("UCbbb", "City of Tuscaloosa")])
+    d = discovery_with(vn)
+    monkeypatch.setattr(d, "api_key", yk.KEY_ENV)
+    monkeypatch.setattr(type(d.key_pool), "has_keys", property(lambda self: True))
+
+    async def domain(url):
+        return [{"channel_url": "https://www.youtube.com/channel/UCaaa", "channel_id": "UCaaa",
+                 "channel_title": "Tuscaloosa City", "discovery_method": "domain_search", "confidence": 0.98}]
+
+    async def name(*_a):
+        raise AssertionError("a place with a website gets only the domain search (#4686)")
+
+    async def no_stats(ids, what):
+        return {}
+
+    monkeypatch.setattr(d, "_search_youtube_by_domain", domain)
+    monkeypatch.setattr(d, "_search_youtube_api", name)
+    monkeypatch.setattr(d, "_channel_stats", no_stats)
+    found = run(d.discover_channels(
+        "Tuscaloosa", "AL", homepage_url="https://www.tuscaloosa.com", skip_website_scrape=True,
+        skip_handle_patterns=True,
+    ))
+    assert {c["channel_id"]: c["discovery_method"] for c in found} == {
+        "UCaaa": "domain_search", "UCbbb": "vidnavigator_search",
+    }
     run(d.close())
 
 

@@ -16,8 +16,8 @@ Channel discovery searches for a place's YouTube channel through two services at
 - the **YouTube Data API** `search.list`, as before. Each search costs 100 of a key's 10,000 daily units, so a key
   gets about 100 searches a day, and discovery used to wait a day once the keys ran out (#3689, #4108);
 - **VidNavigator** (our Gold sponsor), `POST https://api.vidnavigator.com/v1/youtube/search` in listing mode
-  (`analyze: false`). This returns YouTube's own list of videos for the words "<place> <state> council meeting" (or
-  "<county> County <state> commission meeting"), and discovery groups the videos by channel.
+  (`analyze: false`). This returns YouTube's own list of videos for words like "Tuscaloosa AL council meeting" (or
+  "Tuscaloosa County AL commission meeting" for a county), and discovery groups the videos by channel.
 
 Owner, 2026-12-20: "run in parallel and use both now". VidNavigator bills these calls as "residential requests",
 which suggests it reads YouTube through residential proxy addresses. Our own scraping rules (AGENTS.md, "Scraping")
@@ -35,7 +35,15 @@ forbid us from rotating proxies ourselves. The owner decided that using this ven
 - When every Google key is out of searches, VidNavigator keeps searching and places no longer wait. A place where
   the Google search was skipped and nothing was kept is searched again on a later run, as before.
 - A failed VidNavigator call (HTTP error, 429, no JSON) is logged and counts as "not searched", never as "searched,
-  found nothing".
+  found nothing". A 401, 402 or 403, or 5 failures in a row, stops VidNavigator search for the rest of the run.
+- Each answer is cached for 60 days (the loader's recheck window) in `data/cache/vidnavigator_search_cache/`, keeping
+  only the fields discovery reads. A place searched again on a later run, because its Google search was skipped, reuses
+  the cached answer and costs nothing.
+- A channel both services find keeps the method that found it first; `also_found_by_vidnavigator` marks it, because the
+  loader ranks on `discovery_method` by exact match.
+- **On by default wherever the key is set.** Any code that builds `YouTubeChannelDiscovery` while
+  `VIDNAVIGATOR_API_KEY` is in the environment (a loader's `load_dotenv` puts it there) searches through VidNavigator.
+  Set `VIDNAVIGATOR_SEARCH=0` to keep a run on Google only.
 
 ## Cost and cap
 
@@ -53,7 +61,8 @@ about 167 credits, more than a whole month's 100. At the default cap it covers a
 first (largest population), alongside the Google keys' allowance of about 100 searches per key per day.
 
 The spend is kept in `data/cache/vidnavigator_search_state.json` (`period_start`, `credits`, `calls`; no key), shared by
-every loader process through a file lock. At the cap the search stops, logs one warning, and resumes on the 25th.
+every loader process through a file lock and written whole (temp file, then rename); a failed write is logged and
+never loses results already paid for. At the cap the search stops, logs one warning, and resumes on the 25th.
 
 ## Settings
 
