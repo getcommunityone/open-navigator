@@ -464,6 +464,7 @@ For bulk data access, API integration, or civic tech collaborations, reach out t
 - Yes **Link to Datamuse:** Required (or strongly requested) for free tier users
 - Yes **Credit in documentation:** Mention "Powered by Datamuse API"
 - Example: `<a href="https://www.datamuse.com/">Powered by Datamuse API</a>`
+- Used in search via the cached backend endpoint `GET /api/search/related` (related-term chips on `/search`, credited inline with "via Datamuse"). An API key (`DATAMUSE_API_KEY`) will be required starting 2027-02-01.
 
 **Restrictions:**
 - No **No scraping of web interfaces** - Use official API, not web scraping
@@ -4864,6 +4865,13 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   https://query.wikidata.org/sparql . Wikidata is CC0. Every nickname shows unless a person hid it, and it links to
   its Wikidata item (#4425). Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
   [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.
+
+### Internet Archive local news (#4896)
+
+- **Internet Archive, Local News – U.S. collection**: https://archive.org/details/local-news-us , read through the
+  Wayback Machine CDX API (https://web.archive.org/cdx/search/cdx) and saved homepages. We keep each story's headline,
+  date and link, and link to the saved copy; no article text. Loader: `python -m ingestion.internet_archive.local_news`.
+  Page: [Internet Archive local news](./internet-archive-local-news.md). Date reviewed: 20 Dec 2026.
 
 ### Library of Congress place names (#4756)
 

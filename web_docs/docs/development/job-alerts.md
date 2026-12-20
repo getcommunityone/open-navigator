@@ -72,12 +72,22 @@ Environment variables (values never logged or committed):
 - `NTFY_TOKEN` (optional bearer token for access-controlled topics)
 - `NTFY_HOST` (falls back to `JOB_WATCH_NTFY_SERVER`, default `https://ntfy.sh`)
 
-### Screenshots
+### Screenshots (private Google Drive)
 
 `core_lib.notify.screenshot` captures a public local frontend route (default `http://localhost:5173/`) into
 `data/cache/ntfy_screenshots/` with Playwright. Admin routes (`/admin`, `/api/admin`) are refused by default.
-When a screenshot is passed to `ntfy`, it is attached with an HTTP `PUT` request. If the local site is down,
-Playwright is missing, or capture times out, the helper returns `None` and the alert is still sent as plain text.
+Screenshots are uploaded privately to `gdrive:open-navigator-screenshots/ntfy` with `rclone copyto` (never
+`rclone link`, never changing sharing permissions), and only the owner-only Drive file URL
+(`https://drive.google.com/file/d/<ID>/view`) is included in the message text.
+
+On a public ntfy topic (when `NTFY_TOKEN` is unset), `core_lib.notify.ntfy` **refuses** to attach raw image bytes.
+Raw `PUT` image attachments are sent only when `NTFY_TOKEN` is set. If capture or upload fails, the alert is still
+sent as plain text.
+
+Optional environment variables:
+
+- `NTFY_DRIVE_REMOTE` (default `gdrive:`)
+- `NTFY_DRIVE_SCREENSHOT_FOLDER` (default `open-navigator-screenshots/ntfy`)
 
 ```bash
 .venv/bin/python -m core_lib.notify.screenshot --route /

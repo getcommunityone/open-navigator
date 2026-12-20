@@ -114,20 +114,33 @@ def test_missing_topic_returns_false():
 def test_screenshot_put_attachment_and_missing_fallback(tmp_path, monkeypatch):
     captured: list[dict] = []
     monkeypatch.setattr(ntfy.urllib.request, "urlopen", _fake_urlopen(captured))
-    env = {"NTFY_TOPIC": "topic-main"}
     img = tmp_path / "shot.png"
     img.write_bytes(b"\x89PNG\r\n\x1a\nfake")
 
+    # Public topic (no NTFY_TOKEN): never attach raw image bytes to ntfy
     assert (
         ntfy.result(
             "City batch done",
             ntfy.plain_body("Updated 5 cities.", detail="Tuscaloosa, Atlanta.", need="nothing"),
             screenshot=img,
-            env=env,
+            env={"NTFY_TOPIC": "topic-main"},
         )
         is True
     )
-    req = captured[0]
+    assert captured[0]["method"] == "POST"
+
+    # Token-protected topic: attaches screenshot via PUT
+    auth_env = {"NTFY_TOPIC": "topic-main", "NTFY_TOKEN": "tk_secret"}
+    assert (
+        ntfy.result(
+            "City batch done",
+            ntfy.plain_body("Updated 5 cities.", detail="Tuscaloosa, Atlanta.", need="nothing"),
+            screenshot=img,
+            env=auth_env,
+        )
+        is True
+    )
+    req = captured[1]
     assert req["method"] == "PUT"
     assert req["data"] == img.read_bytes()
     assert req["headers"]["x-filename"] == "shot.png"
@@ -140,11 +153,46 @@ def test_screenshot_put_attachment_and_missing_fallback(tmp_path, monkeypatch):
             "City batch done",
             ntfy.plain_body("Updated 5 cities.", need="nothing"),
             screenshot=tmp_path / "missing.png",
-            env=env,
+            env=auth_env,
         )
         is True
     )
-    assert captured[1]["method"] == "POST"
+    assert captured[2]["method"] == "POST"
+
+
+def test_upload_screenshot_to_drive_private_url(tmp_path):
+    img = tmp_path / "brief.png"
+    img.write_bytes(b"\x89PNGfake")
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        if cmd[1] == "copyto":
+            return mock.Mock(returncode=0, stdout="")
+        if cmd[1] == "lsjson":
+            return mock.Mock(returncode=0, stdout=json.dumps({"ID": "abc123XYZ"}))
+        raise AssertionError(f"unexpected rclone command: {cmd}")
+
+    url = screenshot.upload_screenshot_to_drive(img, runner=fake_run, env={})
+    assert url == "https://drive.google.com/file/d/abc123XYZ/view"
+    assert calls[0] == [
+        "rclone",
+        "copyto",
+        str(img),
+        "gdrive:open-navigator-screenshots/ntfy/brief.png",
+    ]
+    assert calls[1] == [
+        "rclone",
+        "lsjson",
+        "--stat",
+        "gdrive:open-navigator-screenshots/ntfy/brief.png",
+    ]
+    assert all("link" not in c for c in calls)
+
+    def fail_run(cmd, **kwargs):
+        return mock.Mock(returncode=1, stdout="")
+
+    assert screenshot.upload_screenshot_to_drive(img, runner=fail_run, env={}) is None
 
 
 def test_screenshot_route_safety_and_prune(tmp_path):

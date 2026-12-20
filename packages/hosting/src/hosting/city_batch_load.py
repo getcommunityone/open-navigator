@@ -29,7 +29,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from core_lib.notify import ntfy
-from core_lib.notify.screenshot import DEFAULT_BASE_URL, capture_frontend_screenshot
+from core_lib.notify.screenshot import (
+    DEFAULT_BASE_URL,
+    capture_frontend_screenshot,
+    upload_screenshot_to_drive,
+)
 from core_lib.paths import repo_root
 from loguru import logger
 
@@ -263,31 +267,34 @@ def run_batch(
 
     if send_notify:
         when = ntfy.central_time(finished)
+        drive_url = upload_screenshot_to_drive(screenshot, env=os.environ) if screenshot else None
+        shot_note = f" Screenshot (private Drive): {drive_url}" if drive_url else ""
+        attach = screenshot if ntfy.ntfy_token(os.environ) else None
         try:
             if ok:
                 body = ntfy.plain_body(
                     f"A small batch of {len(cities)} cities is pushed to the local site.",
-                    detail=f"Cities: {city_label}. Finished at {when}.",
+                    detail=f"Cities: {city_label}. Finished at {when}.{shot_note}",
                     need="nothing",
                 )
                 ntfy.result(
                     f"City batch updated ({len(cities)} cities)",
                     body,
-                    screenshot=screenshot,
+                    screenshot=attach,
                     env=os.environ,
                 )
             else:
                 failed_step = "dbt build" if dbt_ok is False else "local API warm"
                 body = ntfy.plain_body(
                     f"The {failed_step} step failed for this city batch.",
-                    detail=f"Cities: {city_label}. Finished at {when}.",
+                    detail=f"Cities: {city_label}. Finished at {when}.{shot_note}",
                     need="check the city batch log and re-run it",
                 )
                 ntfy.needs_you(
                     "City batch needs a look",
                     body,
                     action_id="",
-                    screenshot=screenshot,
+                    screenshot=attach,
                     env=os.environ,
                 )
         except OSError as exc:
