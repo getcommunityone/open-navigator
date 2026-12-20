@@ -823,11 +823,13 @@ function UnifiedSearchInner() {
     queryKey: ['advanced-filter-topics'],
     queryFn: () => fetchTopics(),
     staleTime: 10 * 60 * 1000,
+    enabled: showFilters || Boolean(selectedTopicId) || Boolean(selectedCauseId),
   })
   const { data: questionOptions } = useQuery<PolicyQuestionSummary[]>({
     queryKey: ['advanced-filter-questions'],
     queryFn: () => fetchPolicyQuestions({ limit: 200 }),
     staleTime: 10 * 60 * 1000,
+    enabled: showFilters || Boolean(selectedQuestionId),
   })
 
   // Whether the current inputs constitute a runnable search (query OR a

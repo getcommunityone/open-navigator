@@ -46,7 +46,12 @@ export async function fetchTabCounts(
   const first = await get({ ...baseParams, ...extraParams, types: types.join(','), limit: 1, page: 1, counts_only: 'true' })
   const totals: Record<string, number | undefined> = { ...(first.type_totals ?? {}) }
   const unserved = new Set(Array.isArray(first.unserved_types) ? first.unserved_types : [])
-  const missing = types.filter((t) => typeof totals[t] !== 'number' && !unserved.has(t))
+  const hasPlaceScope = Boolean(baseParams.state || baseParams.city || baseParams.jurisdiction_id)
+  // Unscoped `grants` intentionally has no count query (6.7M-row table); never fire a
+  // slow fallback limit=1 row fetch just to have the backend omit the total anyway.
+  const missing = types.filter(
+    (t) => typeof totals[t] !== 'number' && !unserved.has(t) && (t !== 'grants' || hasPlaceScope),
+  )
   if (missing.length > 0) {
     try {
       const second = await get({ ...baseParams, types: missing.join(','), limit: 1, page: 1 })
