@@ -598,6 +598,9 @@ def _searched_channel_rejection(
         )
     ) or _run_together_name(title, handle_text(url), jurisdiction_name, jurisdiction_type) or _only_names_government(
         title, jurisdiction_name, state_code
+    ) or (
+        (jurisdiction_type or "").strip().lower() == "school_district"
+        and _title_names_school_district_board(named_text, jurisdiction_name)
     )
     if own_website and (names_government or whole_name):
         return None
@@ -611,6 +614,60 @@ def _searched_channel_rejection(
 def _plain_words(text: str) -> str:
     """Lower-case words with single spaces, for whole-name matches: ``"St. Mary's"`` -> ``" st mary s "``."""
     return f" {' '.join(re.findall(r'[a-z0-9]+', (text or '').lower()))} "
+
+
+# Longest first, so "unified school district" is stripped before "school district".
+_SCHOOL_DISTRICT_NAME_TAILS = (
+    "independent school district",
+    "consolidated school district",
+    "unified school district",
+    "school district",
+    "board of education",
+    "public schools",
+    "city schools",
+    "county schools",
+)
+# A searched school-board channel often uses one of these instead of the district's legal name (#4927).
+_SCHOOL_BOARD_TITLE_FORMS = (
+    "board of education",
+    "public schools",
+    "city schools",
+    "county schools",
+    "schools",
+)
+_SINGLE_SCHOOL_RE = re.compile(
+    r"\b(?:high school|middle school|elementary|football|athletics)\b",
+    re.IGNORECASE,
+)
+
+
+def _school_district_place(jurisdiction_name: str) -> str:
+    """The place a school district is named for: ``Winston County School District`` -> ``winston county``."""
+    name = _plain_words(jurisdiction_name).strip()
+    for tail in _SCHOOL_DISTRICT_NAME_TAILS:
+        if name.endswith(f" {tail}"):
+            return name[: -(len(tail) + 1)].strip()
+        if name == tail:
+            return ""
+    return name
+
+
+def _title_names_school_district_board(title: str, jurisdiction_name: str) -> bool:
+    """True when ``title`` names this district's place with a school-board form (#4927).
+
+    ``Winston County Schools`` and ``Winston County Board of Education`` name Winston County
+    School District. A single school (``Maricopa High School Football``), another district, a
+    sheriff, a newsroom, or the city's own channel (``City of Valdez, Alaska``) do not.
+    """
+    place = _school_district_place(jurisdiction_name)
+    if len(place) < 3:
+        return False
+    words = _plain_words(title)
+    if f" {place} " not in words:
+        return False
+    if _SINGLE_SCHOOL_RE.search(title or "") and not _SINGLE_SCHOOL_RE.search(jurisdiction_name or ""):
+        return False
+    return any(f" {form} " in words for form in _SCHOOL_BOARD_TITLE_FORMS)
 
 
 # A school district, sheriff, church or newsroom carries the place's name but isn't its governing body.
