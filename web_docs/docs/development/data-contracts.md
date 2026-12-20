@@ -84,6 +84,7 @@ one is left out but isn't listed here.
 | `body_membership.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445) |
 | `legislative_district_member.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445); the member table names each seat holder (#4404) |
 | `news_story.news_item_id` | `news_item.news_item_id` | `news_item` (gold only until its own serving step) is published with a contract (#1834) |
+| `place_local_news.news_item_id` | `news_item.news_item_id` | `news_item` (gold only until its own serving step) is published with a contract (#1834) |
 | `news_story.topic_slug` | `curated_topics.query_id` | never on purpose: `curated_topics` is a seed, kept in gold (#1834) |
 | `news_story.paste_story_id` | `stg_news_paste_story.paste_story_id` | never on purpose: `stg_news_paste_story` is a staging view of pasted Google News stories, which Postgres can't reference; checked by a dbt relationships test instead (#3199) |
 | `organization_meeting_mention.event_person_id` | `event_person.event_person_id` | never as a constraint: `event_person` is partitioned and keyed with `extracted_at`, so Postgres can't reference `event_person_id` alone; checked by a dbt relationships test instead (#1063) |
