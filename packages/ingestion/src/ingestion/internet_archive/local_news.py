@@ -143,6 +143,7 @@ class Article:
     published_on: str | None
     capture_at: str
     wayback_url: str
+    author: str | None = None
 
 
 @dataclass
@@ -493,7 +494,72 @@ _DATA_URL = re.compile(
 _DATA_HEADLINE = re.compile(
     r'"(?:headline|headlines"\s*:\s*\{\s*"basic)"\s*:\s*"((?:[^"\\]|\\.){10,400})"'
 )
+_DATA_AUTHORS_BLOCK = re.compile(r'"authors"\s*:\s*\[([^\]]{0,2000})\]')
+_DATA_AUTHOR_OBJ = re.compile(r'"author"\s*:\s*\{([^}]{0,800})\}')
+_DATA_AUTHOR_NAME = re.compile(r'"name"\s*:\s*"((?:[^"\\]|\\.){2,120})"')
+_DATA_AUTHOR_STR = re.compile(r'"author"\s*:\s*"((?:[^"\\]|\\.){2,120})"')
 PAIR_CHARS = 2500
+
+
+def _clean_author(raw: str) -> str | None:
+    text = _clean(_json_text(raw), 120)
+    if not text:
+        return None
+    text = re.sub(r"^by\s+", "", text, flags=re.IGNORECASE).strip()
+    if not text or len(text) < 2 or len(text) > 100 or "http" in text.lower():
+        return None
+    return text
+
+
+def _author_entries(page: str) -> list[tuple[int, str]]:
+    """(char offset, byline) pairs found in embedded page JSON (public journalist bylines)."""
+    entries: list[tuple[int, str]] = []
+    for m in _DATA_AUTHORS_BLOCK.finditer(page):
+        names: list[str] = []
+        for nm in _DATA_AUTHOR_NAME.finditer(m.group(1)):
+            cleaned = _clean_author(nm.group(1))
+            if cleaned and cleaned not in names:
+                names.append(cleaned)
+        if names:
+            entries.append((m.start(), ", ".join(names[:3])))
+    for m in _DATA_AUTHOR_OBJ.finditer(page):
+        nm = _DATA_AUTHOR_NAME.search(m.group(1))
+        if nm:
+            cleaned = _clean_author(nm.group(1))
+            if cleaned:
+                entries.append((m.start(), cleaned))
+    for m in _DATA_AUTHOR_STR.finditer(page):
+        cleaned = _clean_author(m.group(1))
+        if cleaned:
+            entries.append((m.start(), cleaned))
+    entries.sort(key=lambda pair: pair[0])
+    return entries
+
+
+def authors_on_page(page: str, seed: Seed) -> dict[str, str]:
+    """Story URL -> journalist byline from embedded page data, paired strictly within each
+    story's own stretch between URLs (never guessing across stories)."""
+    authors = _author_entries(page)
+    urls = [
+        (m.start(), _story_url(_json_text(m.group(1)), seed))
+        for m in _DATA_URL.finditer(page)
+    ]
+    found = [(pos, u) for pos, u in urls if u]
+    if not authors or not found:
+        return {}
+    before: dict[str, str] = {}
+    after: dict[str, str] = {}
+    for i, (pos, url) in enumerate(found):
+        lo = found[i - 1][0] if i else pos - PAIR_CHARS
+        hi = found[i + 1][0] if i + 1 < len(found) else pos + PAIR_CHARS
+        prev = [a for p, a in authors if max(lo, pos - PAIR_CHARS) < p < pos]
+        nxt = [a for p, a in authors if pos < p < min(hi, pos + PAIR_CHARS)]
+        if prev:
+            before.setdefault(url, prev[-1])
+        if nxt:
+            after.setdefault(url, nxt[0])
+    chosen = before if len(before) >= len(after) else after
+    return chosen
 
 
 def _story_url(href: str, seed: Seed) -> str | None:
@@ -585,7 +651,9 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
         region=None,
         articles=0,
     )
-    found: dict[str, tuple[str, str, str]] = {}  # url -> (first stamp, headline, url)
+    found: dict[
+        str, tuple[str, str, str | None]
+    ] = {}  # url -> (first stamp, headline, author)
     old: set[str] = set()
     try:
         stamps = wb.homepage_stamps(seed, since - timedelta(days=PRIOR_DAYS))
@@ -605,16 +673,20 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
             if n == 0:
                 for k, v in parse_home(text).items():
                     setattr(home, k, v)
+            page_authors = authors_on_page(text, seed)
             for url, headline in links_on_page(text, seed).items():
                 prev = found.get(url)
+                author = page_authors.get(url)
                 if prev is None or stamp < prev[0]:
                     found[url] = (
                         stamp,
                         headline
                         if prev is None or len(headline) >= len(prev[1])
                         else prev[1],
-                        url,
+                        author or (prev[2] if prev else None),
                     )
+                elif not prev[2] and author:
+                    found[url] = (prev[0], prev[1], author)
         if before and found:
             resp = wb.page(before, seed.site_url)
             if resp.status_code == 200:
@@ -624,7 +696,7 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
     except (httpx.HTTPError, ValueError) as exc:
         home.error = f"{type(exc).__name__}: {exc}"[:300]
     articles: list[Article] = []
-    for url, (stamp, headline, _orig) in found.items():
+    for url, (stamp, headline, author) in found.items():
         day = date_in_url(url)
         if day is not None and day < since:
             continue
@@ -638,6 +710,7 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
                 published_on=day.isoformat() if day else None,
                 capture_at=_stamp_iso(stamp),
                 wayback_url=WAYBACK_LINK.format(stamp=stamp, url=seed.site_url),
+                author=author,
             )
         )
     articles.sort(key=lambda a: a.capture_at, reverse=True)
@@ -770,6 +843,8 @@ def item_row(a: dict[str, Any]) -> tuple[Any, ...]:
         "site_key": a["site_key"],
         "title_from": "link_text",
     }
+    if a.get("author"):
+        raw["author"] = a["author"]
     return (
         news_item_id(SOURCE, a["url"]),
         SOURCE,
