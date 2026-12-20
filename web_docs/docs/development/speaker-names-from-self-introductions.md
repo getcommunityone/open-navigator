@@ -97,6 +97,48 @@ must never be shown as a first name. The rules and their tests are in
    `https://archive.org/` `audio_url` via native HTML5 `<video controls>` (or `<audio controls>` for audio-only files)
    with `#t=<seconds>` seeking (#3064), and hides `"No video"` when playable media is present.
 
+## Open Publica speaker numbers (#4892)
+
+Open Publica labels each transcript segment with a speaker number and, for some meetings, sends a `speaker_names` map
+from number to name. On 2026-12-20 the local warehouse held 18,849 diarized Open Publica meetings, and about 11,700 of
+them came with no names, so their speakers stayed `op:S<n>` in the full meeting read (`llm.openpublica.turns`, #3410).
+The introductions above can't name those numbers: they are placed by character offset, and none of the Open Publica
+introductions had a time.
+
+`python -m ingestion.openpublica.speaker_names` names them turn by turn instead, with rules only (no model, no
+network):
+
+| `name_source` | Rule |
+|---|---|
+| `openpublica` | Open Publica's own `speaker_names` entry. It always wins. |
+| `self_intro` | A self-introduction (the patterns above) inside the speaker's own turn. The loose "Hi, I'm …" form needs a first and last name. |
+| `chair_call` | "Next speaker is …", "Jane Doe, you have three minutes": names the next different speaker, if they start within 120 seconds. |
+| `roll_call` | A turn that ends with a title and surname ("Councilmember Smith?") and a short answer from a different speaker (here, present, aye, yes, no). Stored as title and surname. |
+| `conflict` | Two different names for one number. Open Publica often gives the podium microphone one number for every resident, so that number stays unnamed. |
+| `suppressed` | The speaker said they are a student or a minor. Never named. |
+| `none` | No evidence. |
+
+It writes `bronze.bronze_openpublica_speaker_name`, one row per meeting and speaker number, PK
+`(meeting_id, speaker_number)`, private warehouse only. A run does only the meetings not yet done at the current
+`extractor_version`, newest meeting first; `--all` redoes every meeting.
+
+**Where the names are used.** `llm.openpublica.turns` reads the table and fills only the numbers Open Publica left
+unnamed, before roles are set (so a name can match the officials roster). An official keeps the full name. Anyone else
+is "First L."; a derived name of a non-official is dropped at a school board meeting, and a roll-call name (a title
+and surname only) is kept only for an official.
+
+**When it runs.** It is free, so it runs in the light part of every schedule, and always before a full read:
+
+- after the 3:00 a.m. Open Publica pull, on the night's new transcripts (`openpublica-nightly.service`);
+- as the `speaker-names` step of the batch launcher (`youtube_run_priority_states_last_n.sh`), which Run all starts
+  with the other light steps;
+- at the start of `analyze-full`, before the full analysis.
+
+**Speed (2026-12-20, owner's warehouse).** A dry run read 500 meetings in 63 seconds, about 477 meetings a minute: the
+whole backlog of 18,849 diarized meetings takes about 40 minutes, and a night's new transcripts take seconds. Of
+9,718 speaker numbers in those 500 meetings, Open Publica had named 466. The step named 1,697 more (1,268 from
+self-introductions, 169 from chair calls, 260 from roll call), left 324 unnamed as conflicts and suppressed 77.
+
 ## Privacy
 
 This follows [Privacy and data ethics](privacy-and-data-ethics.md) and
