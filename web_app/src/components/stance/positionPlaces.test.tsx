@@ -155,7 +155,7 @@ function render(byPlace: TopicPlaces['by_place'], positions: Partial<DataCenterP
     ...extra,
   } satisfies TopicPlaces)
   qc.setQueryData(['data-centers', 'site-points', 'AL'], [])
-  qc.setQueryData(['data-centers', 'positions', 'by-place', 'AL'], { available: true, by_state: [], by_place: [], ...positions })
+  qc.setQueryData(['stance', 'chart', 'positions', 'AL', ''], { available: true, by_state: [], by_place: [], ...positions })
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
