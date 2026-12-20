@@ -1,0 +1,28 @@
+# Self-hosted ntfy server for owner alerts (#4944). How to install, check and stop it:
+# web_docs/docs/development/job-alerts.md. Mounted read-only into the container by ntfy-server.service.
+#
+# The public address (base-url) is set by NTFY_BASE_URL in ~/.config/open-navigator/ntfy/server.env, because it is
+# this machine's Tailscale name. Nothing here is secret: users and tokens live in the auth file, never in git.
+
+# Inside the container; the unit publishes it on 127.0.0.1:8095 only. Tailscale serve is the only way in.
+listen-http: ":80"
+behind-proxy: true
+
+# Message cache, so the phone gets what it missed while it was offline.
+cache-file: /var/lib/ntfy/cache.db
+cache-duration: 72h
+
+# Private by default: nobody reads or writes without a login or a token.
+auth-file: /var/lib/ntfy/user.db
+auth-default-access: deny-all
+enable-login: true
+enable-signup: false
+
+# Screenshots and other attachments, kept 3 days.
+attachment-cache-dir: /var/lib/ntfy/attachments
+attachment-total-size-limit: 1G
+attachment-file-size-limit: 25M
+attachment-expiry-duration: 72h
+
+# Android only: the app keeps its own connection open, so no ntfy.sh relay (upstream-base-url) is needed.
+log-level: info
