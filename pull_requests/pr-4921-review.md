@@ -5,7 +5,7 @@ title: "feat(search): overhaul relevance, phrase matching, typeahead, filters, s
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: 233298364581e7aabbc1f52949681ab9f91fb767
+head_sha: 4b039ed27f791fd15a7c563507da4a9b7ecff911
 verdict: approve
 ---
 
@@ -29,7 +29,7 @@ Automated review (#648) for PR #4921 on `feat/4900-search-overhaul`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `233298364581`.
+See the PR checks on `4b039ed27f79`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
