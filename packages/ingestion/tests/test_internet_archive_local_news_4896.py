@@ -219,6 +219,59 @@ def test_wayback_stops_on_403_or_untimed_or_long_429(status, headers):
         )
 
 
+def test_wayback_cools_down_once_on_refused_connections_then_stops():
+    slept: list[float] = []
+    outcomes: list[Exception | int] = [
+        httpx.ConnectError("refused"),
+        httpx.ConnectTimeout("timed out"),
+        httpx.ConnectError("refused"),
+        200,
+        httpx.ConnectError("refused"),
+        httpx.ConnectError("refused"),
+        httpx.ConnectTimeout("timed out"),
+    ]
+    idx = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal idx
+        item = outcomes[idx]
+        idx += 1
+        if isinstance(item, Exception):
+            raise item
+        return httpx.Response(item, text="ok")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    wb = ln.Wayback(client, delay=0, sleep=slept.append)
+
+    for _ in range(ln.CONNECT_FAILS):
+        with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
+            wb.get("https://web.archive.org/cdx/search/cdx")
+    assert slept == [ln.COOLDOWN]
+
+    # A successful response resets the consecutive counter.
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 200
+
+    for _ in range(ln.CONNECT_FAILS - 1):
+        with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
+            wb.get("https://web.archive.org/cdx/search/cdx")
+    with pytest.raises(ln.Blocked):
+        wb.get("https://web.archive.org/cdx/search/cdx")
+    assert slept == [ln.COOLDOWN]
+
+
+def test_wayback_enforces_default_delay_pace():
+    assert ln.DELAY == 2.5
+    assert ln.CONNECT_FAILS == 3
+    assert ln.COOLDOWN == 600.0
+    slept: list[float] = []
+    client, _ = _client([(200, {}), (200, {})])
+    wb = ln.Wayback(client, sleep=slept.append)
+    wb.get("https://web.archive.org/cdx/search/cdx")
+    wb.get("https://web.archive.org/cdx/search/cdx")
+    assert len(slept) == 1
+    assert 0 < slept[0] <= ln.DELAY
+
+
 def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
     inner = _wayback_handler({"20261215101010": HOME}, "20261215101010\n")
 

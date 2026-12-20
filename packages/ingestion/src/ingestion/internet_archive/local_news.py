@@ -22,8 +22,10 @@ read through the Wayback Machine's public CDX API instead.
   ``bronze.bronze_news_item`` with ``source = 'ia_local_news'``. Upsert only.
 
 Politeness (AGENTS.md, "Scraping"): every request names ``open-navigator``, one at a time, at least
-``DELAY`` seconds apart. A 429 with a Retry-After of at most ``MAX_WAIT`` is waited out once; a second 429,
-an untimed one, or a 403 stops the run (exit 3) with everything gathered so far written. Only a story's headline
+``DELAY`` seconds apart (24 a minute: the Wayback Machine's CDX API refuses an IP above roughly that, #4943). A 429
+with a Retry-After of at most ``MAX_WAIT`` is waited out once; a second 429, an untimed one, or a 403 stops the run
+(exit 3) with everything gathered so far written. ``CONNECT_FAILS`` refused or timed-out connections in a row are the
+Wayback Machine throttling us: the reader waits ``COOLDOWN`` seconds once, and the next such run stops it (exit 3). Only a story's headline
 (its link text on the site's own homepage), its date and its link are kept: no article text.
 """
 
@@ -52,12 +54,14 @@ CDX_URL = "https://web.archive.org/cdx/search/cdx"
 REPLAY_URL = "https://web.archive.org/web/{stamp}id_/{url}"
 WAYBACK_LINK = "https://web.archive.org/web/{stamp}/{url}"
 USER_AGENT = "open-navigator/1.0 (civic research; https://github.com/getcommunityone/open-navigator)"
-DELAY = 1.0
+DELAY = 2.5
 MAX_WAIT = 300.0
 PRIOR_DAYS = 10
 HOME_READS = 3
 HOME_BYTES = 400_000
 MAX_FAILURES_IN_A_ROW = 25
+CONNECT_FAILS = 3
+COOLDOWN = 600.0
 
 SITE_TABLE = "bronze.bronze_ia_local_news_site"
 HOME_TABLE = "bronze.bronze_ia_local_news_site_home"
@@ -331,7 +335,8 @@ def parse_home(page: str) -> dict[str, str | None]:
 
 
 class Wayback:
-    """One request at a time, ``delay`` seconds apart; stops on a 403 or a second 429."""
+    """One request at a time, ``delay`` seconds apart; stops on a 403, a second 429 or a second run of refused
+    connections."""
 
     def __init__(
         self,
@@ -344,6 +349,8 @@ class Wayback:
         self.sleep = sleep
         self._last = 0.0
         self._waited_429 = False
+        self._connect_fails = 0
+        self._cooled = False
 
     def get(
         self,
@@ -355,7 +362,12 @@ class Wayback:
         if gap > 0:
             self.sleep(gap)
         self._last = time.monotonic()
-        resp = self.client.get(url, params=params)
+        try:
+            resp = self.client.get(url, params=params)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            self._refused(url, exc)
+            raise
+        self._connect_fails = 0
         if resp.status_code == 403:
             raise Blocked(f"403 from {url}")
         if resp.status_code >= 500 and not retried:
@@ -373,6 +385,25 @@ class Wayback:
             self._last = time.monotonic()
             return self.get(url, params)
         return resp
+
+    def _refused(self, url: str, exc: Exception) -> None:
+        """Count a refused connection; wait once after ``CONNECT_FAILS`` in a row, stop on the next run."""
+        self._connect_fails += 1
+        if self._connect_fails < CONNECT_FAILS:
+            return
+        if self._cooled:
+            raise Blocked(
+                f"{self._connect_fails} refused connections in a row again ({url}: {type(exc).__name__})"
+            )
+        self._cooled = True
+        self._connect_fails = 0
+        logger.warning(
+            "{} refused connections in a row: the Wayback Machine is throttling us; waiting {:.0f} s once",
+            CONNECT_FAILS,
+            COOLDOWN,
+        )
+        self.sleep(COOLDOWN)
+        self._last = time.monotonic()
 
     def homepage_stamps(self, seed: Seed, start: date) -> list[str]:
         """One capture a day of the site's homepage since ``start``, oldest first (an exact-URL lookup: fast)."""
