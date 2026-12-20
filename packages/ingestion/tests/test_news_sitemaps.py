@@ -136,8 +136,8 @@ def test_seeds_every_feed_has_an_outlet_and_a_feed_kind():
     feeds = news_feeds.read_feed_seed()
     assert all(f.outlet_key in keys for f in feeds)
     assert {f.feed_kind for f in feeds} <= {"rss", "news_sitemap", "podcast_rss"}
-    # every outlet came from a feed row; nothing is filled in that wasn't checked
-    assert {f.outlet_key for f in feeds} == set(keys)
+    # Every feed has an outlet; news_outlet.csv may also list curated archive.org outlets (#4976).
+    assert {f.outlet_key for f in feeds} <= set(keys)
     assert all(o["transcribe"] == "false" and not o["license"] and not o["transcript_rights"] for o in outlets)
 
 

@@ -850,6 +850,33 @@ def load_dir(conn: Any, folder: Path) -> tuple[int, int]:
     return homes, items
 
 
+def select_sites(seeds: list[Seed], wanted: list[str]) -> list[Seed]:
+    """Select requested site keys from ``seeds``, synthesizing a ``https://`` Seed for any
+    non-competitor domain not in the archive.org seed list (#4976)."""
+    by_key = {sd.site_key: sd for sd in seeds}
+    out: list[Seed] = []
+    for raw in wanted:
+        key = raw.strip().lower().rstrip("/")
+        if not key or is_excluded_host(key):
+            continue
+        if key in by_key:
+            out.append(by_key[key])
+            continue
+        host = _bare_host(key.split("/", 1)[0])
+        if "." not in host:
+            continue
+        path = "/" + key.split("/", 1)[1] if "/" in key else "/"
+        out.append(
+            Seed(
+                site_url=f"https://{host}{path}",
+                host=host,
+                path=path,
+                site_key=site_key_for(host, path),
+            )
+        )
+    return out
+
+
 def fetch_seeds(client: httpx.Client) -> list[Seed]:
     resp = client.get(SEED_URL, follow_redirects=True)
     resp.raise_for_status()
@@ -931,8 +958,7 @@ def main(argv: list[str] | None = None) -> int:
                 seeds = seeds[i::n]
             if args.sites:
                 wanted = [k.strip() for k in args.sites.split(",") if k.strip()]
-                by_key = {sd.site_key: sd for sd in seeds}
-                seeds = [by_key[k] for k in wanted if k in by_key]
+                seeds = select_sites(seeds, wanted)
             seeds = seeds[args.start_at :]
             if args.limit:
                 seeds = seeds[: args.limit]
