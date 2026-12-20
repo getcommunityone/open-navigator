@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Cog6ToothIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import SocialStats from '../components/SocialStats'
+import PartnerFeedbackSection from '../components/PartnerFeedbackSection'
 
 export default function Profile() {
   const { user } = useAuth()
@@ -81,6 +82,8 @@ export default function Profile() {
             Open Following in Settings →
           </Link>
         </div>
+
+        <PartnerFeedbackSection />
       </div>
     </div>
   )
