@@ -65,3 +65,45 @@ def test_derived_display():
         == "Councilmember Smith"
     )
     assert op.derived_display(["smith"], "mr", "roll_call") == "Mr. Smith"
+
+
+def test_a_chair_call_name_never_lands_on_an_official():
+    segs = [
+        seg(0, 0, 1, "Please call the roll. Councilmember Smith?"),
+        seg(1, 4, 4, "Here."),
+    ]
+    m = op.build_meeting(
+        "openpublica:m2",
+        segs,
+        {},
+        set(),
+        set(),
+        use_model=False,
+        derived_names={4: ("Jane Doe", "chair_call")},
+    )
+    assert m.roles[4] == "official"
+    assert 4 not in m.names
+
+
+def test_is_school_board():
+    assert op.is_school_board({"jurisdiction_type": "school_district"})
+    assert op.is_school_board(
+        {"jurisdiction_type": None, "jurisdiction_name": "Lincoln County Schools"}
+    )
+    assert op.is_school_board(
+        {"jurisdiction_type": None, "title": "Board of Education regular meeting"}
+    )
+    assert op.is_school_board(None)
+    assert not op.is_school_board(
+        {
+            "jurisdiction_type": "municipality",
+            "jurisdiction_name": "Athens",
+            "title": "City Council",
+        }
+    )
+    assert not op.is_school_board(
+        {
+            "jurisdiction_type": None,
+            "jurisdiction_name": "Unified Government of Wyandotte County",
+        }
+    )

@@ -112,8 +112,8 @@ network):
 |---|---|
 | `openpublica` | Open Publica's own `speaker_names` entry. It always wins. |
 | `self_intro` | A self-introduction (the patterns above) inside the speaker's own turn. The loose "Hi, I'm …" form needs a first and last name. |
-| `chair_call` | "Next speaker is …", "Jane Doe, you have three minutes": names the next different speaker, if they start within 120 seconds. |
-| `roll_call` | A turn that ends with a title and surname ("Councilmember Smith?") and a short answer from a different speaker (here, present, aye, yes, no). Stored as title and surname. |
+| `chair_call` | "Next speaker is …", "Jane Doe, you have three minutes": names the first different speaker who then says at least 6 words, within 120 seconds of the end of the calling turn. Short interjections ("Thank you, madam chair") are skipped, and the student check reads the called person's own words. |
+| `roll_call` | A short turn (8 words or fewer, or one that says "roll") ending with a title and surname ("Councilmember Smith?"), then a short answer from a different speaker (here, present, aye, yes, no). Not after "motion by", "seconded by" or "thank you". Stored as title and surname. |
 | `conflict` | Two different names for one number. Open Publica often gives the podium microphone one number for every resident, so that number stays unnamed. |
 | `suppressed` | The speaker said they are a student or a minor. Never named. |
 | `none` | No evidence. |
@@ -123,9 +123,11 @@ It writes `bronze.bronze_openpublica_speaker_name`, one row per meeting and spea
 `extractor_version`, newest meeting first; `--all` redoes every meeting.
 
 **Where the names are used.** `llm.openpublica.turns` reads the table and fills only the numbers Open Publica left
-unnamed, before roles are set (so a name can match the officials roster). An official keeps the full name. Anyone else
-is "First L."; a derived name of a non-official is dropped at a school board meeting, and a roll-call name (a title
-and surname only) is kept only for an official.
+unnamed, before roles are set (so a name can match the officials roster). An official keeps a name from their own
+introduction or the roll call, never from a chair call, so a resident's name can't land on an official. Anyone else is
+"First L."; a derived name of a non-official is dropped at a school board meeting (jurisdiction type
+`school_district`, a school word in the government, body or meeting title, or a meeting we can't place), and a
+roll-call name (a title and surname only) is kept only for an official.
 
 **When it runs.** It is free, so it runs in the light part of every schedule, and always before a full read:
 
@@ -134,10 +136,12 @@ and surname only) is kept only for an official.
   with the other light steps;
 - at the start of `analyze-full`, before the full analysis.
 
-**Speed (2026-12-20, owner's warehouse).** A dry run read 500 meetings in 63 seconds, about 477 meetings a minute: the
-whole backlog of 18,849 diarized meetings takes about 40 minutes, and a night's new transcripts take seconds. Of
-9,718 speaker numbers in those 500 meetings, Open Publica had named 466. The step named 1,697 more (1,268 from
-self-introductions, 169 from chair calls, 260 from roll call), left 324 unnamed as conflicts and suppressed 77.
+**Speed (2026-12-20, owner's warehouse).** The rules name about 520 meetings a minute (100 meetings in 11.6 s,
+profiled). Picking the meetings to do is one query that took 19 to 86 seconds, depending on how busy the warehouse
+was. The whole backlog of 18,849 diarized meetings takes about 40 minutes, and a night's new transcripts take seconds.
+In a dry run on the newest 500 meetings, Open Publica had named 466 of 9,718 speaker numbers. The step named 1,632
+more (1,251 from self-introductions, 168 from chair calls, 213 from roll call), left 283 unnamed as conflicts and
+suppressed 76.
 
 ## Privacy
 

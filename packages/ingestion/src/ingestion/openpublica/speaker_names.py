@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from llm.openpublica.turns import (
+    MAX_TURN_SECONDS,
     RawTurn,
     derived_display,
     merge_segments,
@@ -68,6 +69,10 @@ BRONZE_TABLE = "bronze.bronze_openpublica_speaker_name"
 CALL_WINDOW_SECONDS = 120
 #: Characters of the named speaker's own words checked for a student or minor.
 MINOR_CHECK_CHARS = 500
+#: A chair call skips short interjections by others ("Thank you, madam chair") to reach the person called.
+CALLED_MIN_WORDS = 6
+#: A roll call is a short turn ("Councilmember Smith?"), unless the turn says "roll".
+ROLL_CALL_MAX_WORDS = 8
 
 SELF_PATTERNS = frozenset(
     {"my_name_is", "i_am_live", "this_is_from", "greeting_name", "i_am_name"}
@@ -94,12 +99,32 @@ _ROLL_CALL = re.compile(
     rf"\b(?P<title>{_ROLL_TITLE})\.?\s+(?P<surname>[A-Za-z][A-Za-z'’\-]{{1,24}})\W*$",
     re.IGNORECASE,
 )
+#: "motion by Commissioner Jones", "seconded by Mr. Smith", "thank you, Mr. Smith": a name said, not a roll call.
+_NOT_A_ROLL_CALL = re.compile(
+    r"\b(?:by|motion|moved?|second(?:ed)?|thanks?|thank\s+you)\b[^.?!]{0,30}$",
+    re.IGNORECASE,
+)
+_ROLL_CUE = re.compile(r"\broll\b", re.IGNORECASE)
 _ROLL_ANSWER = re.compile(
-    r"^\W*(?:here|present|aye|yes|yea|yeah|no|nay|abstain)\W*(?:here\W*)?$", re.IGNORECASE
+    r"^\W*(?:here|present|aye|yes|yea|yeah|no|nay|abstain)\W*(?:here\W*)?$",
+    re.IGNORECASE,
 )
 #: Words that follow a title without being a surname ("Mr. Chairman", "Madam Mayor", "Member present").
 _NOT_ROLL_SURNAME = frozenset(
-    ["chair", "chairman", "chairwoman", "chairperson", "president", "vice", "clerk", "secretary", "attorney", "manager", "present", "here"]
+    [
+        "chair",
+        "chairman",
+        "chairwoman",
+        "chairperson",
+        "president",
+        "vice",
+        "clerk",
+        "secretary",
+        "attorney",
+        "manager",
+        "present",
+        "here",
+    ]
 )
 
 
@@ -152,6 +177,37 @@ def _next_other(turns: Sequence[RawTurn], i: int) -> int | None:
     return None
 
 
+def _window_start(turns: Sequence[RawTurn], i: int) -> int:
+    """About when turn ``i`` ended: the next turn's start, but never past the 90-second cap of a merged turn."""
+    cap = turns[i].start + MAX_TURN_SECONDS
+    return min(turns[i + 1].start, cap) if i + 1 < len(turns) else turns[i].start
+
+
+def _called_speaker(turns: Sequence[RawTurn], i: int) -> int | None:
+    """Index of the turn of the person a chair call in turn ``i`` hands the floor to: the first different speaker who
+    says at least ``CALLED_MIN_WORDS`` words within ``CALL_WINDOW_SECONDS``, skipping short interjections. None if no
+    one does."""
+    base = _window_start(turns, i)
+    for j in range(i + 1, len(turns)):
+        if turns[j].start - base > CALL_WINDOW_SECONDS:
+            return None
+        if (
+            turns[j].speaker != turns[i].speaker
+            and len(turns[j].text.split()) >= CALLED_MIN_WORDS
+        ):
+            return j
+    return None
+
+
+def _is_roll_call(turn: RawTurn, m: re.Match[str]) -> bool:
+    """A short turn that ends with a title and surname, not after "motion by", "seconded by" or "thank you"."""
+    if _NOT_A_ROLL_CALL.search(turn.text[: m.start("title")]):
+        return False
+    return len(turn.text.split()) <= ROLL_CALL_MAX_WORDS or bool(
+        _ROLL_CUE.search(turn.text)
+    )
+
+
 def _own_words(turns: Sequence[RawTurn], j: int) -> str:
     """The first ``MINOR_CHECK_CHARS`` of speaker ``turns[j]``'s words from turn ``j`` on, while they keep speaking."""
     out: list[str] = []
@@ -188,8 +244,8 @@ def find_evidence(turns: Sequence[RawTurn]) -> list[Evidence]:
                     )
                 )
             elif intro.pattern_id in CHAIR_PATTERNS:
-                j = _next_other(turns, i)
-                if j is None or turns[j].start - turn.start > CALL_WINDOW_SECONDS:
+                j = _called_speaker(turns, i)
+                if j is None:
                     continue
                 found.append(
                     Evidence(
@@ -202,8 +258,10 @@ def find_evidence(turns: Sequence[RawTurn]) -> list[Evidence]:
                         intro.mentions_minor or mentions_minor(_own_words(turns, j)),
                     )
                 )
-        m = _ROLL_CALL.search(turn.text[-80:])
-        if m:
+        # only the turn's last 80 characters: the pattern is anchored at the end, and a whole turn was 5x slower
+        tail_at = max(0, len(turn.text) - 80)
+        m = _ROLL_CALL.search(turn.text, tail_at)
+        if m and _is_roll_call(turn, m):
             surname = m.group("surname").strip("'’-").lower()
             if (
                 surname in _NOT_ROLL_SURNAME
@@ -212,7 +270,10 @@ def find_evidence(turns: Sequence[RawTurn]) -> list[Evidence]:
             ):
                 continue
             j = _next_other(turns, i)
-            if j is None or turns[j].start - turn.start > CALL_WINDOW_SECONDS:
+            if (
+                j is None
+                or turns[j].start - _window_start(turns, i) > CALL_WINDOW_SECONDS
+            ):
                 continue
             if not _ROLL_ANSWER.match(turns[j].text):
                 continue
@@ -393,7 +454,10 @@ def iter_meetings(conn: Any, ids: Sequence[str]) -> Iterator[tuple[str, Any, Any
 
 
 def write_names(conn: Any, meeting_id: str, names: Iterable[SpeakerName]) -> int:
-    """Replace one meeting's rows. Returns the rows written."""
+    """Replace one meeting's rows. Returns the rows written.
+
+    An upsert, so two runs naming the same meeting at once (Run all's step and analyze-full's) don't collide on the
+    primary key; rows for speaker numbers the meeting no longer has are removed."""
     rows = [
         (
             meeting_id,
@@ -408,14 +472,21 @@ def write_names(conn: Any, meeting_id: str, names: Iterable[SpeakerName]) -> int
         for n in names
     ]
     with conn.cursor() as cur:
-        cur.execute(f"DELETE FROM {BRONZE_TABLE} WHERE meeting_id = %s", (meeting_id,))
+        cur.execute(
+            f"DELETE FROM {BRONZE_TABLE} WHERE meeting_id = %s AND NOT (speaker_number = ANY(%s))",
+            (meeting_id, [r[1] for r in rows]),
+        )
         if rows:
             from psycopg2.extras import execute_values
 
             execute_values(
                 cur,
                 f"INSERT INTO {BRONZE_TABLE} (meeting_id, speaker_number, name_source, name_tokens, title_token, "
-                "evidence_seconds, evidence_text, extractor_version) VALUES %s",
+                "evidence_seconds, evidence_text, extractor_version) VALUES %s "
+                "ON CONFLICT (meeting_id, speaker_number) DO UPDATE SET name_source = EXCLUDED.name_source, "
+                "name_tokens = EXCLUDED.name_tokens, title_token = EXCLUDED.title_token, "
+                "evidence_seconds = EXCLUDED.evidence_seconds, evidence_text = EXCLUDED.evidence_text, "
+                "extractor_version = EXCLUDED.extractor_version, extracted_at = now()",
                 rows,
             )
     return len(rows)

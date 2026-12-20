@@ -253,6 +253,24 @@ def name_key(name: str) -> str:
     return f"{toks[0]} {toks[-1]}" if len(toks) >= 2 else ""
 
 
+#: #4892: a school board by name, when the jurisdiction type is missing (the jurisdictions join found no match).
+_SCHOOL_BOARD_RE = re.compile(
+    r"\b(?:schools?|board\s+of\s+(?:ed|education)|boe|isd|usd)\b",
+    re.IGNORECASE,
+)
+
+
+def is_school_board(place: dict[str, Any] | None) -> bool:
+    """A school board meeting: jurisdiction type ``school_district``, or a school word in the government's name, the
+    body or the meeting title. A meeting we can't place at all counts as one, so no resident is named there."""
+    if not place:
+        return True
+    if (place.get("jurisdiction_type") or "") == "school_district":
+        return True
+    text = " ".join(str(place.get(k) or "") for k in ("jurisdiction_name", "body_name", "title"))
+    return bool(_SCHOOL_BOARD_RE.search(text))
+
+
 _TITLE_WORDS = {"mr": "Mr.", "mrs": "Mrs.", "ms": "Ms.", "dr": "Dr.", "councilmember": "Councilmember"}
 
 
@@ -579,9 +597,10 @@ def build_meeting(
     role, when ``use_model`` is False, or when its worst case would pass ``budget_usd``.
 
     ``derived_names`` (#4892) is ``{speaker number: (name, name_source)}`` from ``bronze_openpublica_speaker_name``:
-    names heard in the meeting for numbers OpenPublica left unnamed. They fill only those numbers. A derived name is
-    kept for an official; for anyone else it is dropped at a school board meeting and after a roll call (a title and
-    surname alone can't make "First L."), and otherwise shortened like every other name."""
+    names heard in the meeting for numbers OpenPublica left unnamed. They fill only those numbers. An official keeps a
+    derived name from their own introduction or the roll call, never from a chair call. For anyone else a derived name
+    is dropped at a school board meeting and after a roll call (a title and surname alone can't make "First L."), and
+    otherwise shortened like every other name."""
     turns = merge_segments(segments)
     raw_names = speaker_name_map(speaker_names)
     derived_source: dict[int, str] = {}
@@ -613,13 +632,14 @@ def build_meeting(
     for sp in present:
         roles.setdefault(sp, "unknown")
         nm = raw_names.get(sp)
-        if (
-            nm
-            and sp in derived_source
-            and roles[sp] != "official"
-            and (school_board or derived_source[sp] == "roll_call")
-        ):
-            nm = None
+        if nm and sp in derived_source:
+            if roles[sp] == "official":
+                # a chair call can land on whoever answers it; an official's name comes from their own words or
+                # the roll call only, so a resident's name never shows on an official
+                if derived_source[sp] == "chair_call":
+                    nm = None
+            elif school_board or derived_source[sp] == "roll_call":
+                nm = None
         if nm:  # officials keep the full name; everyone else is "First L."
             meeting.names[sp] = nm if roles[sp] == "official" else short_name(nm)
     return meeting
@@ -695,14 +715,13 @@ def fetch_meeting_inputs(
                             r["name_source"],
                         )
             cur.execute(
-                "SELECT meeting_id, jurisdiction_name, state_code, jurisdiction_type "
+                "SELECT meeting_id, jurisdiction_name, state_code, jurisdiction_type, title, body_name "
                 "FROM gold.meeting_openpublica WHERE meeting_id = ANY(%s)",
                 [meeting_ids],
             )
             places = {r["meeting_id"]: r for r in cur.fetchall()}
-            for mid, p in places.items():
-                if mid in out:
-                    out[mid]["school_board"] = (p.get("jurisdiction_type") or "") == "school_district"
+            for mid, data in out.items():
+                data["school_board"] = is_school_board(places.get(mid))
             cur.execute(
                 "SELECT meeting_id, speaker_name FROM bronze.bronze_openpublica_comment_speaker "
                 "WHERE is_official AND meeting_id = ANY(%s)",

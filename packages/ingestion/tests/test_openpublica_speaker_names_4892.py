@@ -158,3 +158,75 @@ def test_loose_i_am_form_needs_a_first_and_last_name():
     assert names[2].name_source == "none"
     names = name_speakers([seg(0, 0, 2, "Hi, I'm Dana Price.")], {})
     assert names[2].name_tokens == ("dana", "price")
+
+
+def test_motion_by_or_thank_you_is_not_a_roll_call():
+    names = name_speakers(
+        [seg(0, 0, 1, "We have a motion by Commissioner Jones."), seg(1, 4, 2, "Aye.")],
+        {},
+    )
+    assert names[2].name_source == "none"
+    names = name_speakers(
+        [seg(0, 0, 1, "Thank you for coming, Mr. Smith."), seg(1, 4, 4, "Yes.")], {}
+    )
+    assert names[4].name_source == "none"
+
+
+def test_long_turn_ending_in_a_name_is_not_a_roll_call_unless_it_says_roll():
+    long_turn = "We spent a long time on the budget tonight and I want to recognize Commissioner Jones"
+    names = name_speakers([seg(0, 0, 1, long_turn), seg(1, 4, 2, "Yes.")], {})
+    assert names[2].name_source == "none"
+    names = name_speakers(
+        [
+            seg(
+                0,
+                0,
+                1,
+                "Madam clerk, will you please call the roll for us tonight. Commissioner Jones?",
+            ),
+            seg(1, 4, 2, "Here."),
+        ],
+        {},
+    )
+    assert names[2].name_source == "roll_call"
+
+
+def test_chair_call_skips_a_short_interjection_and_checks_the_called_person():
+    names = name_speakers(
+        [
+            seg(0, 0, 1, "Our next speaker is Jane Doe."),
+            seg(1, 3, 5, "Thank you madam chair."),
+            seg(
+                2,
+                6,
+                6,
+                "Hi, I'm a senior at Lincoln High and I want to talk about the bus routes.",
+            ),
+        ],
+        {},
+    )
+    assert names[5].name_source == "none"
+    assert names[6].name_source == "suppressed"
+
+
+def test_chair_call_window_counts_from_the_end_of_a_long_calling_turn():
+    names = name_speakers(
+        [
+            seg(
+                0,
+                0,
+                1,
+                "Welcome everyone to tonight's public hearing on the new park plan.",
+            ),
+            seg(1, 80, 1, "Our next speaker is Sam Lee."),
+            seg(2, 90, 9, "Okay."),
+            seg(
+                3,
+                200,
+                3,
+                "Thank you for having me tonight. I want to talk about the road.",
+            ),
+        ],
+        {},
+    )
+    assert names[3].name_source == "chair_call"
