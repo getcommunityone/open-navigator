@@ -560,10 +560,12 @@ _BACKFILL_SCRIPT = "packages/scrapers/src/scrapers/youtube/backfill_transcripts.
 # analyze-full / reports-full are opt-in and require full_filters (#755).
 # Stages 1–5 started together by Run all (#763). Each is its own launch.json
 # entry with its own log / Stop / VPN auto-resume — not a sequential chain.
+# speaker-names (#4892): free, rules-only names for Open Publica speaker numbers; analyze-full also runs it first.
 _RUN_ALL_PARALLEL_STEPS = (
     "discover",
     "catalog",
     "captions",
+    "speaker-names",
     "analyze-light",
     "reports-light",
 )
@@ -571,6 +573,7 @@ _LAUNCH_STEPS = (
     "discover",
     "catalog",
     "captions",
+    "speaker-names",
     "backfill",
     "analyze",
     "analyze-light",
@@ -583,7 +586,8 @@ _LAUNCH_STEPS = (
 _FULL_FILTER_STEPS = frozenset({"analyze-full", "reports-full"})
 _FULL_FILTER_KEYS = frozenset({"has_decisions", "interestingness", "data_center"})
 # Steps that talk to YouTube and must wait for the VPN tunnel before auto-resume (#752).
-_LAUNCH_STEPS_NEED_VPN = frozenset(_LAUNCH_STEPS)
+# speaker-names reads only the local warehouse: it never waits for the VPN.
+_LAUNCH_STEPS_NEED_VPN = frozenset(_LAUNCH_STEPS) - {"speaker-names"}
 _STATE_RE = re.compile(r"^[A-Z]{2}$")
 _VPN_EXIT_CODE = 5
 # A child that died without writing a numeric exit code (#3414). The first line
