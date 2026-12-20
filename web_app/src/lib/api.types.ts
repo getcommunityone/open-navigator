@@ -3623,6 +3623,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/internet-archive-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Internet Archive Meetings
+         * @description List matched government-body meetings from archive.org for a jurisdiction.
+         */
+        get: operations["list_internet_archive_meetings_api_internet_archive_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/internet-archive-meetings/{identifier}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Internet Archive Transcript
+         * @description Return the loaded timestamped transcript for an archive.org meeting.
+         */
+        get: operations["get_internet_archive_transcript_api_internet_archive_meetings__identifier__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/job-resources/points": {
         parameters: {
             query?: never;
@@ -4764,7 +4804,9 @@ export interface paths {
         };
         /**
          * News
-         * @description Local-government news headlines for a topic and place, newest first, each with the topic word marked.
+         * @description Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
+         *     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
+         *     (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
          *
          *     Example:
          *         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -7755,6 +7797,64 @@ export interface components {
             /** Items */
             items: components["schemas"]["ApplicationLink"][];
             scope: components["schemas"]["JobClaimScope"];
+        };
+        /** ArchiveOrgMeetingItem */
+        ArchiveOrgMeetingItem: {
+            /** Creator */
+            creator?: string | null;
+            /** Embed Url */
+            embed_url: string;
+            /** Has Transcript */
+            has_transcript: boolean;
+            /** Identifier */
+            identifier: string;
+            /** In Meeting Video Jurisdiction */
+            in_meeting_video_jurisdiction: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Match Method */
+            match_method: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Summary Status */
+            summary_status: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Transcript Segment Count
+             * @default 0
+             */
+            transcript_segment_count: number;
+            /** Youtube Url */
+            youtube_url?: string | null;
+            /** Youtube Video Id */
+            youtube_video_id?: string | null;
+        };
+        /** ArchiveOrgMeetingsResponse */
+        ArchiveOrgMeetingsResponse: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Meetings */
+            meetings: components["schemas"]["ArchiveOrgMeetingItem"][];
+            /** Since */
+            since?: string | null;
+            /** Total */
+            total: number;
+        };
+        /** ArchiveOrgTranscriptResponse */
+        ArchiveOrgTranscriptResponse: {
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Identifier */
+            identifier: string;
+            /** Segment Count */
+            segment_count: number;
+            /** Segments */
+            segments: components["schemas"]["api__routes__internet_archive_meetings__TranscriptSegment"][];
+            /** Source */
+            source: string;
         };
         /** AreaConcern */
         AreaConcern: {
@@ -15696,6 +15796,11 @@ export interface components {
         /** NewsItem */
         NewsItem: {
             /**
+             * Archive Url
+             * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site (source 'ia_local_news', #4916), else null.
+             */
+            archive_url?: string | null;
+            /**
              * News Item Id
              * @description The feed item; null for a story a person pasted (#3199).
              */
@@ -16158,7 +16263,7 @@ export interface components {
             /** Openpublica Url */
             openpublica_url: string;
             /** Segments */
-            segments: components["schemas"]["TranscriptSegment"][];
+            segments: components["schemas"]["api__routes__openpublica_meetings__TranscriptSegment"][];
             /** Source Url */
             source_url?: string | null;
             /** State Code */
@@ -23298,17 +23403,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** TranscriptSegment */
-        TranscriptSegment: {
-            /** End */
-            end?: number | null;
-            /** Speaker */
-            speaker?: string | null;
-            /** Start */
-            start?: number | null;
-            /** Text */
-            text: string;
-        };
         /** TrendEvidence */
         TrendEvidence: {
             /**
@@ -24443,6 +24537,15 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
+        /** TranscriptSegment */
+        api__routes__internet_archive_meetings__TranscriptSegment: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /** LocationPoint */
         api__routes__locations__LocationPoint: {
             /** City */
@@ -24496,6 +24599,17 @@ export interface components {
             location_name?: string | null;
             /** Time */
             time?: string | null;
+        };
+        /** TranscriptSegment */
+        api__routes__openpublica_meetings__TranscriptSegment: {
+            /** End */
+            end?: number | null;
+            /** Speaker */
+            speaker?: string | null;
+            /** Start */
+            start?: number | null;
+            /** Text */
+            text: string;
         };
         /** TimelineYear */
         api__routes__topic_timeline__TimelineYear: {
@@ -30414,6 +30528,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShelterPoints"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_internet_archive_meetings_api_internet_archive_meetings_get: {
+        parameters: {
+            query: {
+                jurisdiction_id: string;
+                /** @description Only meetings dated on or after YYYY-MM-DD. */
+                since?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveOrgMeetingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_internet_archive_transcript_api_internet_archive_meetings__identifier__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveOrgTranscriptResponse"];
                 };
             };
             /** @description Validation Error */

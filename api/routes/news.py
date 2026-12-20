@@ -47,6 +47,13 @@ class NewsItem(BaseModel):
     story_at: datetime | None = None
     story_at_precision: str | None = Field(None, description="'exact', 'day' or 'about' (counted back from a relative age).")
     state_code: str | None = None
+    archive_url: str | None = Field(
+        None,
+        description=(
+            "The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's "
+            "own news site (source 'ia_local_news', #4916), else null."
+        ),
+    )
 
 
 class NewsResponse(BaseModel):
@@ -172,6 +179,44 @@ def build_news_query(
     return sql, params
 
 
+#: How far back a place's own news-site stories are served (#4916): the last four weeks.
+LOCAL_NEWS_DAYS = 28
+
+
+def build_local_news_query(
+    state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+) -> tuple[str, list] | None:
+    """SQL and params for the local government stories from a place's own news site (``place_local_news``, #4916),
+    from the last ``LOCAL_NEWS_DAYS`` days, newest first, capped. None for a national request: these stories are
+    only ever shown for the place they serve. Rows have the same columns as ``build_news_query``'s, plus
+    ``archive_url``."""
+    if not (state_code or city or jurisdiction_id):
+        return None
+    params: list = [state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP, LOCAL_NEWS_DAYS]
+    exact = ""
+    if jurisdiction_id:
+        params.append(jurisdiction_id)
+        exact = "      AND l.jurisdiction_id = $5::text\n"
+    sql = """
+    SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug, l.title, l.match_text,
+           l.url, 'article' AS url_kind, 'ia_local_news' AS source, l.publisher, l.story_at, l.story_at_precision,
+           l.state_code, j.name AS jurisdiction_name, l.archive_url
+    FROM place_local_news l
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
+    WHERE ($1::text IS NULL OR l.state_code = $1::text)
+      AND ($2::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$2::text") + """))
+      AND l.story_at >= now() - make_interval(days => $4::int)
+""" + exact + """    ORDER BY l.story_at DESC NULLS LAST, l.place_local_news_id
+    LIMIT $3::int
+    """
+    return sql, params
+
+
+def newest_first(rows: Iterable[Any]) -> list[Any]:
+    """Rows from both queries in one list, newest first; a row with no date goes last."""
+    return sorted(rows, key=lambda r: (r["story_at"] is not None, r["story_at"] or datetime.min), reverse=True)
+
+
 @router.get("", response_model=NewsResponse)
 async def news(
     topic: str | None = Query(None, description="Curated topic slug (curated_topics.query_id)."),
@@ -180,7 +225,9 @@ async def news(
     jurisdiction_id: str | None = Query(None, description="One government exactly, by its id (#4219)."),
     limit: int = Query(10, ge=1, le=50),
 ) -> NewsResponse:
-    """Local-government news headlines for a topic and place, newest first, each with the topic word marked.
+    """Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
+    topic and a place, the place's own local news sites' local government stories from the last four weeks come too
+    (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
 
     Example:
         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -200,6 +247,14 @@ async def news(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
+                local = build_local_news_query(state_code, city_clean, place_id) if not topic_clean else None
+                if local:
+                    try:
+                        local_rows = await conn.fetch(local[0], *local[1])
+                    except asyncpg.exceptions.UndefinedTableError:
+                        local_rows = []  # not published here yet (#4916): the other stories still serve
+                    rows = newest_first([*rows, *local_rows])
+                    span.set_attribute("news.local_site_candidates", len(local_rows))
                 latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
                 tracked = bool(await conn.fetchval(TOPIC_TRACKED_SQL, topic_clean)) if topic_clean else None
                 await ensure_place_names(conn, [state_code, *(r["state_code"] for r in rows)])
@@ -227,6 +282,7 @@ async def news(
                 story_at=r["story_at"],
                 story_at_precision=r.get("story_at_precision"),
                 state_code=r["state_code"],
+                archive_url=r.get("archive_url"),
             )
             for r in kept[:limit]
         ]

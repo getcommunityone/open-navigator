@@ -1095,6 +1095,11 @@ outputPorts:
   contractId: open-navigator-public-news_story
   type: table
   description: The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline.
+- name: place_local_news
+  version: 1.0.0
+  contractId: open-navigator-public-place_local_news
+  type: table
+  description: The local government stories from each place's own local news site (#4916), served on its Local News tab.
 - name: weekly_edition
   version: 1.0.0
   contractId: open-navigator-public-weekly_edition

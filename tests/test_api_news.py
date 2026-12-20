@@ -314,3 +314,73 @@ def test_the_api_uses_the_cached_place_names_of_the_state():
         assert not news_routes.passes_name_gate("Jackson council approves data center", None, None)
     finally:
         news_routes._place_names_cache.pop("MS", None)
+
+
+# ---- a place's own news-site stories from the Internet Archive (#4916) ----
+
+
+class _LocalConn(_Conn):
+    """news_story answers ``rows``; place_local_news answers ``local`` (or raises ``local_error``)."""
+
+    def __init__(self, rows=None, local=None, local_error: Exception | None = None):
+        super().__init__(rows)
+        self.local = local or []
+        self.local_error = local_error
+
+    async def fetch(self, sql: str, *params: Any):
+        if "FROM place_local_news" in sql:
+            self.calls.append((sql, params))
+            if self.local_error:
+                raise self.local_error
+            return self.local
+        return await super().fetch(sql, *params)
+
+
+def _local(**kw) -> dict[str, Any]:
+    base = _row(
+        news_story_id="l1", news_item_id="i1", topic_slug="local-news", title="City Council delays budget vote",
+        match_text="City Council", url="https://patch.com/alabama/tuscaloosa/council-delays-budget-vote",
+        url_kind="article", source="ia_local_news", publisher="Tuscaloosa, AL Patch",
+        story_at=datetime(2026, 12, 15, tzinfo=UTC), story_at_precision="about",
+        archive_url="https://web.archive.org/web/20261215101010/https://patch.com/alabama/tuscaloosa",
+    )
+    base.update(kw)
+    return base
+
+
+def test_local_news_query_is_place_scoped_and_four_weeks_back():
+    assert news_routes.build_local_news_query(None, None, None) is None  # never national
+    sql, params = news_routes.build_local_news_query("AL", None, "tuscaloosa_0177256")
+    assert "FROM place_local_news" in sql and "make_interval(days => $4::int)" in sql
+    assert "l.jurisdiction_id = $5::text" in sql
+    assert params == ["AL", None, news_routes.CANDIDATE_CAP, 28, "tuscaloosa_0177256"]
+
+
+def test_a_place_without_a_topic_gets_its_news_site_stories_newest_first(monkeypatch):
+    conn = _LocalConn([_row(story_at=datetime(2026, 12, 1, tzinfo=UTC))], [_local()])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["l1", "s1"]
+    local = body["items"][0]
+    assert local["source"] == "ia_local_news" and local["publisher"] == "Tuscaloosa, AL Patch"
+    assert local["title_marked"] == "<mark>City Council</mark> delays budget vote"
+    assert local["archive_url"].startswith("https://web.archive.org/web/")
+    assert body["items"][1]["archive_url"] is None
+
+
+def test_a_topic_request_reads_no_news_site_stories(monkeypatch):
+    conn = _LocalConn([_row()], [_local()])
+    body = _get(monkeypatch, conn, {"topic": "data-centers", "jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["s1"]
+    assert all("place_local_news" not in sql for sql, _ in conn.calls)
+
+
+def test_news_site_stories_pass_the_same_name_gate(monkeypatch):
+    conn = _LocalConn([], [_local(title="Mary Ann Smith joins city council race")])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert body["items"] == [] and body["total"] == 0
+
+
+def test_an_unpublished_place_local_news_still_serves_the_other_stories(monkeypatch):
+    conn = _LocalConn([_row()], local_error=asyncpg.exceptions.UndefinedTableError("place_local_news"))
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["s1"]
