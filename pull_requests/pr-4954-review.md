@@ -5,7 +5,7 @@ title: "perf(map): omit null fields from site-points and drop stale county on st
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: 3e1641426c2581132aa9f613bc430744cfe9b35b
+head_sha: 656714f2cf6212ac36e5e551f9b3decb3eccc6fd
 verdict: approve
 ---
 
@@ -18,12 +18,12 @@ Automated review (#648) for PR #4954 on `perf/4951-map-site-points-county`. Heur
 
 ## Scope of Change
 
-- `api/routes/data_center_site_points.py`
+- `pull_requests/pr-4954-review.md`
 - `web_app/src/pages/HomeV9.tsx`
 
 ## CI Status
 
-See the PR checks on `3e1641426c25`.
+See the PR checks on `656714f2cf62`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
