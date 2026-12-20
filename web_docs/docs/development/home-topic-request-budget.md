@@ -51,9 +51,14 @@ at 20 s (`REQUEST_TIMEOUT_MS`), and API workers died mid-request (`Child process
     - `GET /api/topics/homelessness-and-shelters/outcomes`: `1.672 s` (`5.8 KB`)
     - `GET /api/topics/data-centers/caption-facts`: **`14.438 s`** (`10.3 KB`)
   - Warm 20-parallel mixed home burst: **`0.297 s` total**, all 20 HTTP `200` (`149–179 ms` each).
-- **Still open on #3479:** cold SQL latency on `GET /api/topics/yoy` (`17.78 s`) and `GET /api/topics/data-centers/caption-facts`
-  (`14.44 s`) under load average ~20, and a full 40-parallel cold multi-worker uvicorn run confirming zero
-  `Child process … died` events.
+- **Index-only `has_story` lookup on `GET /api/topics/yoy` (#3479).** `EXPLAIN ANALYZE` on 2026-12-19 found
+  that computing `has_story` via `SELECT DISTINCT topic_id FROM topic_transcript_link` ran a parallel sequential
+  scan over ~1.68 M rows (**`38.6 s`** of a **`53.7 s`** execution). Replacing it with a correlated
+  `EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)` uses the `(topic_id, state_code)`
+  index-only scan (`0.006 ms × 67` curated loops = **`0.4 ms`** warm, **`56 ms`** cold), cutting `yoy_sql` from
+  `53.7 s` to **`8.8 s` cold / `0.40 s` warm** with the identical `68` `has_story=true` rows.
+- **Still open on #3479:** cold SQL latency on `GET /api/topics/data-centers/caption-facts` (`14.44 s`) under load
+  average ~20, plus a full 40-parallel cold multi-worker uvicorn run confirming zero `Child process … died` events.
 
 ## Read first
 
