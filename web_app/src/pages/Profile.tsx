@@ -14,9 +14,9 @@ export default function Profile() {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#F1F5F9' }}>
         <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4" style={{ color: '#354F52' }}>
+          <h1 className="text-2xl font-bold mb-4" style={{ color: '#354F52' }}>
             Please sign in
-          </h2>
+          </h1>
           <p className="text-gray-600">You need to be signed in to view your profile</p>
         </div>
       </div>

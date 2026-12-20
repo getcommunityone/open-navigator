@@ -288,6 +288,7 @@ function Message({ children, testId }: { children: React.ReactNode; testId?: str
   return (
     <Shell>
       <div className="rounded-lg border border-gray-200 bg-white p-10 text-center text-gray-600" data-testid={testId}>
+        <h1 className="mb-2 text-2xl font-bold text-gray-900">{NEWSLETTER_NAME}</h1>
         {children}
       </div>
     </Shell>
