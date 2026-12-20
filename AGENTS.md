@@ -103,11 +103,15 @@ asked.
   gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, find the story it
   serves: story keys such as `CORE-4.2` or `READ-3.1` are in Jira and on the Stories tab of the current plan workbook
   (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents). Start the issue body with a `Story:` line naming it
-  (`Story: READ-3.1`); the Attributes table's `User story` row counts too. Then, right after opening the issue, file it:
+  (`Story: READ-3.1`); the Attributes table's `User story` row counts too. **Always run the Jira sync right after
+  opening the issue — before starting work or opening the PR (owner, 2026-12-20):**
 
   ```bash
-  python3 ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
+  ~/projects/agile-navigator/.venv/bin/python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
+
+  (Fall back to `python3` if `.venv` is not present.) Do not defer this to the owner or to the end of the session
+  when `~/projects/agile-navigator` is available.
 
   In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
   Jira key is added by the network proxy, so clone agile-navigator into a temporary folder and run the same command:
