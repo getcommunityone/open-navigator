@@ -106,16 +106,18 @@ export default function PlaceNewsList({ items, heading: Heading = 'h2' }: { item
                   Search for this story
                 </a>
               )}
-              {/* A story from the place's own news site (#4916): the Internet Archive's copy of the page that listed it. */}
+              {/* A story from the place's own news site (#4916): quiet attribution link to the Internet Archive homepage snapshot. */}
               {n.archive_url && (
                 <a
                   href={n.archive_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-teal-800 hover:underline"
+                  title="Internet Archive snapshot of the homepage where this headline appeared"
+                  aria-label="Archived homepage snapshot at the Internet Archive"
+                  className="ml-auto text-xs text-gray-500 hover:text-teal-800 hover:underline"
                   data-testid="news-archive-link"
                 >
-                  Saved copy at the Internet Archive
+                  Archived
                 </a>
               )}
             </div>

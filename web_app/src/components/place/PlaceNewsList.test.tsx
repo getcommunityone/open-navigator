@@ -39,7 +39,9 @@ describe('PlaceNewsList', () => {
     expect(html).toContain(`href="${base.url}"`)
     expect(html).toContain('Dec 10, 2026 · By Jane Reporter')
     expect(html).toContain(`href="${base.archive_url}"`)
-    expect(html).toContain('Saved copy at the Internet Archive')
+    expect(html).toContain('aria-label="Archived homepage snapshot at the Internet Archive"')
+    expect(html).toContain('title="Internet Archive snapshot of the homepage where this headline appeared"')
+    expect(html).toContain('>Archived</a>')
   })
 
   it('shows relative times for stories from the last 7 days', () => {
