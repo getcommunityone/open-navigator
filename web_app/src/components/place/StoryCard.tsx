@@ -31,13 +31,7 @@ export default function StoryCard({ line, rollup, index, sizes }: {
       <div className="story-card__text">
         <p className="story-card__kicker">{kicker}</p>
         <h3 className="story-card__title">
-          {link.internal ? (
-            <Link to={link.to}>{title}</Link>
-          ) : (
-            <a href={link.to} target="_blank" rel="noopener noreferrer">
-              {title}
-            </a>
-          )}
+          {link ? <Link to={link}>{title}</Link> : title}
         </h3>
         <p className="story-card__meta">{meta.filter(Boolean).join(' • ')}</p>
       </div>
