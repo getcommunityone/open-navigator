@@ -314,9 +314,26 @@ def channels_from_videos(videos: list[dict[str, Any]], *, limit: int = 5) -> lis
     return ranked[:limit]
 
 
-def meeting_query(name: str, state_code: str, *, is_county: bool) -> str:
-    """The search words for a place's meeting videos: "Tuscaloosa AL city council meeting"."""
-    plain = re.sub(r"\s+county$", "", (name or "").strip(), flags=re.IGNORECASE)
-    body = f"{plain} County {state_code} commission meeting" if is_county else f"{plain} {state_code} council meeting"
-    return re.sub(r"\s+", " ", body).strip()
+_SCHOOL_NAME = re.compile(r"\b(?:school|schools|isd|cisd|usd|unified)\b", re.IGNORECASE)
+_BOARD_NAME = re.compile(r"\b(?:township|district|authority|commission|board)\b", re.IGNORECASE)
 
+
+def meeting_query(name: str, state_code: str, *, is_county: bool) -> str:
+    """The search words for a place's meeting videos, by the kind of body that meets (#4922).
+
+    - county: "Tuscaloosa County AL commission meeting"
+    - school district: "Valdez City School District AK school board meeting"
+    - township or special district: "Hanover Township PA board meeting"
+    - any other place: "Tuscaloosa AL council meeting"
+
+    "Council meeting" for a school district returned city councils and TV news, and no channel was kept.
+    """
+    plain = re.sub(r"\s+", " ", (name or "").strip())
+    if is_county:
+        plain = re.sub(r"\s+county$", "", plain, flags=re.IGNORECASE)
+        return f"{plain} County {state_code} commission meeting"
+    if _SCHOOL_NAME.search(plain):
+        return f"{plain} {state_code} school board meeting"
+    if _BOARD_NAME.search(plain):
+        return f"{plain} {state_code} board meeting"
+    return f"{plain} {state_code} council meeting"

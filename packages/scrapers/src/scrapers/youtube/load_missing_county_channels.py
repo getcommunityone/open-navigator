@@ -624,10 +624,13 @@ def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: s
 
     A special district's own name can hold one of those words (a fire, library or hospital district), so for one only
     the words outside its name count: "North Tahoe Fire Protection District" is that district, "North Tahoe Fire
-    Department" is not the North Tahoe Public Utility District (#4557).
+    Department" is not the North Tahoe Public Utility District (#4557). A school district's name holds "school", so
+    the same goes for it: "Maricopa Unified School District" is that district (#4922).
     """
-    if (jurisdiction_type or "").strip().lower() == "special_district":
+    if (jurisdiction_type or "").strip().lower() in ("special_district", "school_district"):
         own = set(_plain_words(jurisdiction_name).split())
+        if "school" in own:
+            own.add("schools")  # "Winston County Schools" is the Winston County School District's own name
         title = " ".join(w for w in _plain_words(title).split() if w not in own)
     return _OTHER_BODY_RE.search(title) is not None
 

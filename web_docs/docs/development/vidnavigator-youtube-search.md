@@ -16,8 +16,20 @@ Channel discovery searches for a place's YouTube channel through two services at
 - the **YouTube Data API** `search.list`, as before. Each search costs 100 of a key's 10,000 daily units, so a key
   gets about 100 searches a day, and discovery used to wait a day once the keys ran out (#3689, #4108);
 - **VidNavigator** (our Gold sponsor), `POST https://api.vidnavigator.com/v1/youtube/search` in listing mode
-  (`analyze: false`). This returns YouTube's own list of videos for words like "Tuscaloosa AL council meeting" (or
-  "Tuscaloosa County AL commission meeting" for a county), and discovery groups the videos by channel.
+  (`analyze: false`). This returns YouTube's own list of videos for words naming the body that meets, and discovery groups
+  the videos by channel (#4922):
+  - county: "Tuscaloosa County AL commission meeting";
+  - school district (School, Schools, ISD, USD, Unified in the name): "Valdez City School District AK school board meeting";
+  - township or special district (Township, District, Authority, Commission, Board): "Hanover Township PA board meeting";
+  - any other place: "Tuscaloosa AL council meeting".
+
+  The first version said "council meeting" for every place that isn't a county. Its first 97 searches on 2026-12-20,
+  mostly school districts, returned city councils and TV news, and no channel was kept.
+
+  The same check found the loader's gate rejecting a school district's own channel: it read "school" in "Maricopa
+  Unified School District" as a sign of another body. A school district's own name is now ignored in that check, as a
+  special district's already was (#4557, #4922). Titles of the form "Winston County Schools" or "Winston County Board
+  of Education" still fail the gate's name check (#4927).
 
 Owner, 2026-12-20: "run in parallel and use both now". VidNavigator bills these calls as "residential requests",
 which suggests it reads YouTube through residential proxy addresses. Our own scraping rules (AGENTS.md, "Scraping")
