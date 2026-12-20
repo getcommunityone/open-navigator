@@ -27,6 +27,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { stateName } from '../utils/routeMeta'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
 import { homeDrilledPlace } from '../utils/headerPlace'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
 const TEAL = '#0f766e'
@@ -465,6 +466,9 @@ export default function HomeV9() {
           <p style={{ fontSize: 16, color: '#44403c', lineHeight: 1.5, margin: '8px 0 0', maxWidth: '46em' }}>
             We read public records: meeting videos, agendas, votes, budgets and nonprofit filings. We link to the
             records behind what we say. CommunityOne is a nonprofit, and the site is free.
+          </p>
+          <p data-neutral-line="" style={{ fontSize: 14, color: '#44403c', lineHeight: 1.5, margin: '8px 0 0', maxWidth: '46em' }}>
+            {NEUTRAL_LINE}
           </p>
           <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: '4px 24px' }}>
             {TRUST_LINKS.map((l) => (

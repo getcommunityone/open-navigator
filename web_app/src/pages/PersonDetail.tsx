@@ -17,6 +17,7 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
 import PageSkeleton from '../components/loading/PageSkeleton'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface PersonOrganization {
   title: string | null
@@ -194,6 +195,7 @@ export default function PersonDetail() {
 
             <div className="flex-1 min-w-0">
               <h1 className="text-3xl font-bold text-gray-900 mb-3">{person.name}</h1>
+              <NeutralLineNote className="mb-3 text-sm text-gray-600" />
 
               {/* Follow this leader (#3569): keyed by the official's own id; the button hides itself for anyone the
                   follows API doesn't serve as a leader (its count answers 404). */}

@@ -13,6 +13,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import api from '../lib/api'
 import { advocacyMeetingCountLabel } from '../utils/advocacyMeetingCount'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface AdvocacyTopic {
   icon: ComponentType<SVGProps<SVGSVGElement>>
@@ -133,6 +134,7 @@ export default function AdvocacyTopics() {
           <p className="text-gray-600">
             Track what your community is discussing. Find advocacy opportunities and get involved in local decision-making.
           </p>
+          <NeutralLineNote />
         </div>
 
         <div className="bg-white rounded-lg shadow-sm p-8 mb-8 text-center border-l-4" style={{ borderColor: '#52796F' }}>

@@ -8,6 +8,7 @@ import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import { busyProps } from '../components/loading/words'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 /**
  * Organization page (#1015) at /organizations/:masterOrgId: who the organization is (from the organization master
@@ -118,6 +119,7 @@ export default function OrganizationPage() {
       <p className="font-mono text-xs text-teal-700">Organization</p>
       <h1 className="mt-2 font-serif text-3xl font-bold text-stone-900 sm:text-4xl">{o.name}</h1>
       {kind && <p className="mt-1 text-stone-600">{kind}</p>}
+      <NeutralLineNote className="mt-3 text-sm text-stone-600" />
 
       <dl className="mt-6 grid gap-x-8 gap-y-3 rounded-xl border border-stone-200 bg-white p-5 text-sm sm:grid-cols-2">
         {brands.length > 0 && (
