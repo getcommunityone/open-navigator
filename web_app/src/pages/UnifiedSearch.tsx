@@ -2435,7 +2435,7 @@ function UnifiedSearchInner() {
                   <div className="space-y-3">
                     {grouped(RESULT_TYPES, (t) => t.type).map((group) => (
                       <div key={group.heading} className="space-y-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                        <p className="text-[11px] font-semibold text-gray-600">
                           {group.heading}
                         </p>
                         {group.items.map(({ type, label }) => {
@@ -2824,7 +2824,7 @@ function UnifiedSearchInner() {
                         href="https://www.datamuse.com/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-1 text-[11px] text-gray-400 hover:text-gray-600"
+                        className="ml-1 text-[11px] text-gray-500 hover:text-gray-700"
                       >
                         via Datamuse
                       </a>
