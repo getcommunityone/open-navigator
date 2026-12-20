@@ -40,6 +40,12 @@ with outlet_stories as (
     left join {{ ref('stg_ia_local_news__site') }} as site on site.site_key = sp.site_key
     where s.source = 'ia_local_news'
       and s.title is not null
+      -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.
+      and split_part(s.outlet_key, '/', 1) not in (
+          'patch.com', 'americansentiment.com', 'prophecygov.com', 'groundvue.org',
+          'uslege.ai', 'myhamlet.com', 'govwell.com', 'citizenportal.ai',
+          'mytownview.com', 'aware-lens.com', 'fiscalnote.com', 'civictally.com'
+      )
       and s.url !~* '/(sports?|obituar(y|ies)|obits|opinion|letters|entertainment|lifestyle|food|recipes|weather|puzzles|games)(/|$)'
 ),
 

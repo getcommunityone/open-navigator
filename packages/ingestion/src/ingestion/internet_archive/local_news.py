@@ -178,8 +178,34 @@ def site_key_for(host: str, path: str) -> str:
     return host
 
 
+# Proprietary competitors excluded from local news links/fetches (owner, 2026-12-20, #4962).
+# openpublica.com is explicitly allowed. Keep in sync with web_docs/docs/data-sources/citations.md.
+EXCLUDED_COMPETITOR_HOSTS = (
+    "patch.com",
+    "americansentiment.com",
+    "prophecygov.com",
+    "groundvue.org",
+    "uslege.ai",
+    "myhamlet.com",
+    "govwell.com",
+    "citizenportal.ai",
+    "mytownview.com",
+    "aware-lens.com",
+    "fiscalnote.com",
+    "civictally.com",
+)
+
+
+def is_excluded_host(host_or_key: str) -> bool:
+    """True when a host or site_key belongs to an excluded competitor (never openpublica.com)."""
+    host = _bare_host(host_or_key.split("/", 1)[0])
+    if host == "openpublica.com" or host.endswith(".openpublica.com"):
+        return False
+    return any(host == h or host.endswith("." + h) for h in EXCLUDED_COMPETITOR_HOSTS)
+
+
 def parse_seed_list(text: str) -> list[Seed]:
-    """One Seed per distinct site key, in list order. Bare hosts get http://; fragments and queries go."""
+    """One Seed per distinct non-competitor site key, in list order. Bare hosts get http://; fragments and queries go."""
     seen: set[str] = set()
     out: list[Seed] = []
     for raw in text.splitlines():
@@ -190,7 +216,7 @@ def parse_seed_list(text: str) -> list[Seed]:
             line = "http://" + line
         parts = urlsplit(line)
         host = _bare_host(parts.netloc)
-        if not host or "." not in host:
+        if not host or "." not in host or is_excluded_host(host):
             continue
         path = parts.path or "/"
         key = site_key_for(host, path)
@@ -900,8 +926,6 @@ def main(argv: list[str] | None = None) -> int:
             follow_redirects=True,
         ) as client:
             seeds = fetch_seeds(client)
-            # Best first: a Patch town page names its town, so its stories reach a place on the first run.
-            seeds = sorted(seeds, key=lambda sd: sd.host != "patch.com")
             if args.shard:
                 i, n = (int(x) for x in args.shard.split("/"))
                 seeds = seeds[i::n]

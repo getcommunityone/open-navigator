@@ -1383,7 +1383,7 @@ One public back issue from each, so you can see what a subscriber gets. "Email c
 
 - **Website:** https://patch.com/ (community list: https://patch.com/map)
 - **Coverage:** Patch gives two figures. Its home page says "30,000 U.S. communities"; its community list says it is "currently in 17249 communities."
-- **Can we use the content?** No. The [terms](https://patch.com/terms) forbid "spiders, robots, data mining techniques" and using the content to train AI. Link and credit only: our news lists can show a Patch headline and link that the [GDELT](https://www.gdeltproject.org/) news index names, but we don't fetch or copy its articles.
+- **Can we use the content?** No. The [terms](https://patch.com/terms) forbid "spiders, robots, data mining techniques" and using the content to train AI. Treated as a **proprietary competitor** (owner, 2026-12-20, #4962): host blocked in `community_events.py` (`BLOCKED_HOSTS`) and excluded from the Internet Archive local news pipeline (`EXCLUDED_COMPETITOR_HOSTS`, `int_ia_local_news_site__place`, `place_local_news`). We do not fetch, copy, or link to Patch stories.
 
 **BibTeX:**
 ```bibtex
@@ -1430,6 +1430,7 @@ One public back issue from each, so you can see what a subscriber gets. "Email c
 - [Citizen Portal](#citizen-portal)
 - [MyTownView](#mytownview)
 - [Aware Lens](#aware-lens)
+- [Patch](#patch) (full entry above; also in `BLOCKED_HOSTS` and excluded from Internet Archive local news, #4962)
 - [OpenPublica](#openpublica) (full entry under [Public meeting search and transcript services](#public-meeting-search-and-transcript-services), because we also load its meetings)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category CommunityOne Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
