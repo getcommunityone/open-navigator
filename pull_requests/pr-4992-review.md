@@ -5,7 +5,7 @@ title: "feat(town): render Coming up as vertical-scrolling topic-illustrated eve
 author: jcbowyer
 reviewed_at: 2026-12-20
 reviewer: github-actions
-head_sha: 695f704411e001c7482b3070edef4a0e06d7f705
+head_sha: 10eeabb5c27001e08fad030a8fbd714f0cace7d1
 verdict: approve
 ---
 
@@ -18,12 +18,13 @@ Automated review (#648) for PR #4992 on `feat/4990-coming-up-event-cards`. Heuri
 
 ## Scope of Change
 
+- `pull_requests/pr-4992-review.md`
 - `web_app/src/pages/town/TownFrontPage.tsx`
 - `web_app/src/pages/town/town.test.tsx`
 
 ## CI Status
 
-See the PR checks on `695f704411e0`.
+See the PR checks on `10eeabb5c270`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
