@@ -340,6 +340,22 @@ describe('the front page', () => {
     expect(storyLink(line({}))).toBeNull()
   })
 
+  it('draws a tile that opens our meeting page in the same tab, or no link at all (#4890)', () => {
+    const op = line({ title: 'Council meeting', source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' })
+    const title = (html: string) => html.match(/<h3 class="story-card__title">(.*?)<\/h3>/)?.[1] ?? ''
+    const linked = draw(<TopStories edition={edition({ meetings: [op] })} place={town} today="2026-12-17" />)
+    expect(title(linked)).toContain('href="/meetings/openpublica/6a8e5d4821c997fc88e9f3c9"')
+    expect(title(linked)).not.toContain('_blank')
+    expect(linked).not.toContain('openpublica.com')
+    expect(linked).toContain('story-card--linked')
+    const clip = line({ title: 'Board clip', source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' })
+    const plain = draw(<TopStories edition={edition({ meetings: [clip] })} place={town} today="2026-12-17" />)
+    expect(title(plain)).not.toContain('<a')
+    expect(title(plain)).toContain('Board clip')
+    expect(plain).not.toContain('story-card--linked')
+    expect(plain).not.toContain('granicus.com')
+  })
+
   it('lists only what is today or later, and nothing when there is none', () => {
     const e = edition({ next_week: [line({ title: 'Past', occurred_on: '2026-01-01' }), line({ title: 'Later', occurred_on: '2026-01-09' }), line({ title: 'Now', occurred_on: '2026-01-06' })] })
     const up = comingUp(e, '2026-01-06')
