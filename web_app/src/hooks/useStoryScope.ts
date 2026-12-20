@@ -56,12 +56,16 @@ export function useStoryScope(
   city: string | null | undefined,
   /** #3479: false skips the caption / pin / county reads when this topic's card is not shown. */
   enabled = true,
+  askedCountyGeoid: string | null | undefined = null,
 ): StoryScopeState {
   const st = stateCode ?? undefined
-  const c = st ? (city ?? '').trim() || null : null
+  const askedCounty = st && askedCountyGeoid && /^\d{5}$/.test(askedCountyGeoid) ? askedCountyGeoid : null
+  const c = st && !askedCounty ? (city ?? '').trim() || null : null
   const facts = useQuery({
-    queryKey: ['caption-facts', topicSlug, st ?? '', c ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(topicSlug, st, c),
+    queryKey: askedCounty
+      ? ['caption-facts', topicSlug, st ?? '', '', askedCounty]
+      : ['caption-facts', topicSlug, st ?? '', c ?? ''],
+    queryFn: () => fetchTopicCaptionFacts(topicSlug, st, c, { countyGeoid: askedCounty }),
     enabled: enabled && Boolean(st),
     staleTime: 5 * 60_000,
     retry: 1,
@@ -99,22 +103,38 @@ export function useStoryScope(
         county = feat ? countyMeetings(feat, rows, feats, project) : 'unplaced'
       }
     }
-    const resolved = resolveStoryScope({
-      topic: topicNoun,
-      stateCode: st,
-      stateName,
-      city: c,
-      cityMeetings: c && f && !countyPending ? (f.meetings ?? 0) : null,
-      county,
-      stateMeetings: st && f ? (f.states.find((s) => s.state_code === st)?.meetings ?? 0) : null,
-    })
+    const resolved = askedCounty
+      ? {
+          asked: 'county' as const,
+          level: 'county' as const,
+          stateCode: st ?? null,
+          stateName,
+          city: null,
+          county: f?.scope.county ?? f?.place ?? askedCounty,
+          countyGeoid: askedCounty,
+          askedName: f?.scope.county ?? askedCounty,
+          askedMeetings: f?.meetings ?? null,
+          meetings: f?.meetings ?? null,
+          reason: null,
+          short: null,
+          heroLine: null,
+        }
+      : resolveStoryScope({
+          topic: topicNoun,
+          stateCode: st,
+          stateName,
+          city: c,
+          cityMeetings: c && f && !countyPending ? (f.meetings ?? 0) : null,
+          county,
+          stateMeetings: st && f ? (f.states.find((s) => s.state_code === st)?.meetings ?? 0) : null,
+        })
     const byPlace = (places.data?.counts as { by_place?: { jurisdiction_name?: string | null; latitude?: number | null; longitude?: number | null }[] } | undefined)?.by_place
     const hit = c ? byPlace?.find((p) => norm(p.jurisdiction_name) === norm(c) && p.latitude != null && p.longitude != null) : undefined
     const pin = hit && c ? { name: c, lat: hit.latitude!, lon: hit.longitude! } : null
     // #3479: an idle topic is settled at once — nothing is waiting on its caption or county reads.
-    const settled = !enabled || !st || (!facts.isPending && !countyPending)
+    const settled = !enabled || !st || (!facts.isPending && (askedCounty ? true : !countyPending))
     return { resolved, effective: scopeForLevel(resolved), pin, pinKnown: !enabled || !c || !places.isPending, settled }
-  }, [enabled, facts.data, facts.isPending, places.data, places.isPending, places.isError, topo.data, topo.isPending, topo.isError, countyGrain, saved, st, c, topicNoun])
+  }, [enabled, facts.data, facts.isPending, places.data, places.isPending, places.isError, topo.data, topo.isPending, topo.isError, countyGrain, saved, st, c, topicNoun, askedCounty])
 }
 
 /**

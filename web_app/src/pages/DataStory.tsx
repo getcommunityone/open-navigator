@@ -110,7 +110,8 @@ export default function DataStory() {
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const asked = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity)
+  const askedCounty = askedState ? (sp.get('county') ?? '').trim() || null : null
+  const asked = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity, true, askedCounty)
   // #1564: the story's data is fetched for the level it speaks for, so it waits until that level is known. Starting at the
   // place asked and then stepping up fetched every screen twice (a town with few meetings, then its state), seconds of a
   // blank map. The home map warms this check while its drill zooms, so it is usually ready on arrival. Once the story is
@@ -161,7 +162,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const askedQuery = scopeQuery({ stateCode: askedState, city: askedCity })
+  const askedCounty = askedState ? (sp.get('county') ?? '').trim() || null : null
+  const askedQuery = scopeQuery({ stateCode: askedState, city: askedCity, countyGeoid: askedCounty })
   const stateCode = placeScope.effective.stateCode
   const stateName = placeScope.effective.stateName
   const city = placeScope.effective.city

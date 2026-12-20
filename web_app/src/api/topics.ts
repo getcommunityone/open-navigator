@@ -625,7 +625,7 @@ export interface CaptionStateCount {
 export interface TopicCaptionFacts {
   topic: string
   topic_id: number
-  scope: { level: string; state_code: string | null; state: string | null; city: string | null }
+  scope: { level: string; state_code: string | null; state: string | null; city: string | null; county_geoid?: string | null; county?: string | null }
   meetings: number | null
   /** #1292: true when `meetings` is the nation's or a state's topic_meeting_year count, which `/counted-meetings` lists. */
   meetings_listed?: boolean
