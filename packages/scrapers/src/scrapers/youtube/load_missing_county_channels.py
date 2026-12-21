@@ -1156,6 +1156,7 @@ async def discover_channels(
                         county_name,
                     )
                 skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
+                vidnav_before = int(getattr(discovery, "vidnav_searches_finished", 0) or 0)
                 site_finished = False
 
                 def own_channel(
@@ -1264,7 +1265,10 @@ async def discover_channels(
                     }
                 )
                 quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
-                if quota_skipped:
+                # #5051: a VidNavigator search that answered is a finished search, so a Google quota skip alone no
+                # longer sends the place back to the queue.
+                vidnav_searched = int(getattr(discovery, "vidnav_searches_finished", 0) or 0) > vidnav_before
+                if quota_skipped and not vidnav_searched:
                     note_reject(row.get("jurisdiction_id"), "quotaExceeded")
                 if found_batch is not None and out[-1].get("channel_id"):
                     # Stamped once the batch holding it is loaded; a stop before that repeats the place (#4108).
@@ -1279,7 +1283,7 @@ async def discover_channels(
                     if site_finished and stored:
                         # The website and guessed handles are done: a rerun needs only the search (#3693, #4586).
                         report_site_checked(row)
-                    if quota_skipped and not top:
+                    if quota_skipped and not top and not vidnav_searched:
                         # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
                         # and the next run (after the reset) tries the search again (#3563). The website check, when
                         # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
@@ -1428,6 +1432,7 @@ def discover_one_state(
     load_batch_size: int = DEFAULT_LOAD_BATCH_ROWS,
     load_batch_seconds: float = DEFAULT_LOAD_BATCH_SECONDS,
     timer: DiscoverTimer | None = None,
+    skip_jids: frozenset[str] = frozenset(),
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1438,6 +1443,7 @@ def discover_one_state(
     Places come best first across the state's entity types (#4586).
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     ``issues``, when set, collects operator blocks and noise for the run summary (#710).
+    ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
     """
     if issues is not None:
         issues.note_state(state_code)
@@ -1454,6 +1460,8 @@ def discover_one_state(
             launch_min_population=launch_min_population,
         )
         scope = f" ({'launch set' if launch == 'only' else 'outside the launch set'})" if launch else ""
+        if skip_jids:
+            entity_rows = [r for r in entity_rows if str(r.get("jurisdiction_id") or "") not in skip_jids]
         logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
         missing.extend(entity_rows)
     missing = best_first(missing)
@@ -1603,7 +1611,10 @@ def main() -> int:
     p.add_argument(
         "--cohort",
         default="",
-        help="Launch cohort (e.g. data_centers restricts to data-center jurisdictions)",
+        help=(
+            "Launch cohort: data_centers restricts to data-center jurisdictions, large_cities to cities of "
+            "100,000+ people (#5051)"
+        ),
     )
     p.add_argument(
         "--load",
@@ -1716,13 +1727,24 @@ def main() -> int:
 
     cohort = (args.cohort or "").strip().lower()
     data_center_jids: frozenset[str] | None = None
-    if cohort == "data_centers":
-        from api.batch_jobs.cohorts import data_center_jurisdiction_ids
+    from api.batch_jobs.held_places import recent_meeting_jurisdiction_ids
 
-        with psycopg2.connect(db_url) as conn:
-            data_center_jids = frozenset(data_center_jurisdiction_ids(conn))
+    with psycopg2.connect(db_url) as conn:
+        # #5051: a place with meetings on 2+ dates in the last 30 days, from any source we hold (archive.org
+        # included), is found for launch and isn't searched.
+        recent_jids = frozenset(recent_meeting_jurisdiction_ids(conn))
+        if cohort in ("data_centers", "large_cities"):
+            from api.batch_jobs.cohorts import cohort_jurisdiction_ids
+
+            data_center_jids = frozenset(cohort_jurisdiction_ids(cohort, conn) or ())
+    logger.info("Places with meetings on 2+ dates in the last 30 days, not searched: {:,}", len(recent_jids))
+    if cohort in ("data_centers", "large_cities"):
         if not data_center_jids:
-            logger.warning("data_centers cohort: no jurisdiction ids in warehouse")
+            logger.warning("{} cohort: no jurisdiction ids in warehouse", cohort)
+            return 0
+        data_center_jids = data_center_jids - recent_jids
+        if not data_center_jids:
+            logger.success("{} cohort: every place already has recent meetings", cohort)
             return 0
 
     if args.states.strip():
@@ -1763,6 +1785,7 @@ def main() -> int:
                 load_batch_size=int(args.load_batch_size),
                 load_batch_seconds=float(args.load_batch_seconds),
                 timer=timer,
+                skip_jids=recent_jids,
             )
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())

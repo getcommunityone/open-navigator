@@ -363,6 +363,7 @@ CIVIC_SERVING = frozenset(
         # static lookup (~32k city→county rows). Required by the county_fips
         # search filter — must exist on Neon or that API leg errors.
         "jurisdiction_county_crosswalk",
+        "jurisdiction_county",
         # finance / money lenses — jurisdiction_finance_category (~40 MB) is
         # required by /api/local-finance/combined and the homepage money game;
         # without it those routes 500 on Neon.

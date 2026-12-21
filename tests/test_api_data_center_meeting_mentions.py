@@ -136,6 +136,8 @@ def test_city_scope_counts_evidence_and_jump(get) -> None:
     assert body["scope"] == {
         "level": "city", "state_code": "NC", "state": "North Carolina", "city": "Charlotte", "jurisdiction_id": None,
         "jurisdiction_type": "city",
+        "county_geoid": None,
+        "county": None,
     }
     assert body["counts"] == {"passages": 30, "meetings": 1, "site_specific": 0, "by_state": [], "by_place": []}
     (item,) = body["items"]

@@ -1018,7 +1018,7 @@ export interface paths {
         };
         /**
          * List Cohorts
-         * @description State-code lists for priority, data-center, and full-US launch cohorts.
+         * @description State-code lists for the cities-of-100,000+, priority, data-center, and full-US launch cohorts.
          */
         get: operations["list_cohorts_api_batch_jobs_cohorts_get"];
         put?: never;
@@ -4820,6 +4820,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news/{news_story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News Detail
+         * @description Return source, archive.org link (when held), summary (when held), and citations for one news story (#5045).
+         */
+        get: operations["get_news_detail_api_news__news_story_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/newsletter/confirm": {
         parameters: {
             query?: never;
@@ -5399,6 +5419,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/meeting-participation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Meeting Participation
+         * @description Official in-person attendance, parking, and advance written-comment instructions for a place's public meetings.
+         */
+        get: operations["place_meeting_participation_api_places__jurisdiction_id__meeting_participation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{jurisdiction_id}/public-safety": {
         parameters: {
             query?: never;
@@ -5763,6 +5803,29 @@ export interface paths {
          *     - `/api/search?q=healthcare&types=bills&state=MA` - Search bills in Massachusetts
          */
         get: operations["unified_search_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Related Terms
+         * @description Cached completions and related-term chips powered by Datamuse API.
+         *
+         *     Fails open to empty lists with ``source: "unavailable"`` on timeout or network error
+         *     so search UI is never blocked. Credit: Powered by Datamuse API (see citations.md).
+         */
+        get: operations["search_related_terms_api_search_related_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8937,9 +9000,13 @@ export interface components {
         CaptionScope: {
             /** City */
             city?: string | null;
+            /** County */
+            county?: string | null;
+            /** County Geoid */
+            county_geoid?: string | null;
             /**
              * Level
-             * @description national, state or city.
+             * @description national, state, county or city.
              */
             level: string;
             /** State */
@@ -9383,6 +9450,11 @@ export interface components {
             all: string[];
             /** Data Centers */
             data_centers: string[];
+            /**
+             * Large Cities
+             * @default []
+             */
+            large_cities: string[];
             /** Priority */
             priority: string[];
         };
@@ -13661,6 +13733,16 @@ export interface components {
              */
             city?: string | null;
             /**
+             * County
+             * @description County name for county_geoid, when the mapping has one.
+             */
+            county?: string | null;
+            /**
+             * County Geoid
+             * @description 5-digit county GEOID (#1323). Narrows to governments mapped to that county.
+             */
+            county_geoid?: string | null;
+            /**
              * Jurisdiction Id
              * @description Exact jurisdiction_id filter.
              */
@@ -13674,7 +13756,7 @@ export interface components {
              * Level
              * @enum {string}
              */
-            level: "national" | "state" | "city" | "jurisdiction";
+            level: "national" | "state" | "county" | "city" | "jurisdiction";
             /**
              * State
              * @description Full state name for state_code, if known.
@@ -15395,6 +15477,54 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** MeetingParticipation */
+        MeetingParticipation: {
+            /** Broadcast Info */
+            broadcast_info?: string | null;
+            /** Checked Date */
+            checked_date: string;
+            /** Facebook Url */
+            facebook_url?: string | null;
+            /** In Person Instructions */
+            in_person_instructions?: string | null;
+            /** Meeting Notice Url */
+            meeting_notice_url?: string | null;
+            /** Meetings Page Url */
+            meetings_page_url?: string | null;
+            /** Parking Instructions */
+            parking_instructions?: string | null;
+            /** Public Comment Rules */
+            public_comment_rules?: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Supplemental Info Instructions */
+            supplemental_info_instructions?: string | null;
+            /** Venue Address */
+            venue_address?: string | null;
+            /** Written Comment Accepted */
+            written_comment_accepted?: boolean | null;
+            /** Written Comment Email */
+            written_comment_email?: string | null;
+            /** Written Comment Instructions */
+            written_comment_instructions?: string | null;
+            /** Written Comment Url */
+            written_comment_url?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
+        };
+        /** MeetingParticipationResponse */
+        MeetingParticipationResponse: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Note */
+            note?: string | null;
+            participation?: components["schemas"]["MeetingParticipation"] | null;
+        };
         /**
          * MeetingRecord
          * @description The PARSED official agenda/minutes content for the decision's meeting
@@ -15793,6 +15923,64 @@ export interface components {
          * @enum {string}
          */
         NeutralMode: "exclude" | "include";
+        /**
+         * NewsCitation
+         * @description One verifiable source link held for a news story (#5045).
+         */
+        NewsCitation: {
+            /**
+             * Kind
+             * @description 'source' (publisher or search link) or 'archive' (archive.org snapshot).
+             */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * NewsDetail
+         * @description Intermediary detail view for one news story (#5045).
+         */
+        NewsDetail: {
+            /** Archive Url */
+            archive_url?: string | null;
+            /** Author */
+            author?: string | null;
+            /** Citations */
+            citations?: components["schemas"]["NewsCitation"][];
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** News Item Id */
+            news_item_id?: string | null;
+            /** News Story Id */
+            news_story_id: string;
+            /** Publisher */
+            publisher?: string | null;
+            /** Source */
+            source?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Story At */
+            story_at?: string | null;
+            /** Story At Precision */
+            story_at_precision?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Slug */
+            topic_slug?: string | null;
+            /** Url */
+            url: string;
+            /**
+             * Url Kind
+             * @default article
+             */
+            url_kind: string;
+        };
         /** NewsItem */
         NewsItem: {
             /**
@@ -15800,6 +15988,11 @@ export interface components {
              * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site (source 'ia_local_news', #4916), else null.
              */
             archive_url?: string | null;
+            /**
+             * Author
+             * @description Journalist byline when available (#4991).
+             */
+            author?: string | null;
             /**
              * News Item Id
              * @description The feed item; null for a story a person pasted (#3199).
@@ -23868,6 +24061,8 @@ export interface components {
             items: components["schemas"]["UpcomingMeeting"][];
             /** Jurisdiction Id */
             jurisdiction_id: string;
+            /** @description Official instructions for attending in person or submitting written comments, when on record. */
+            participation?: components["schemas"]["MeetingParticipation"] | null;
             /**
              * Total
              * @description Upcoming meetings on record for the place, before the limit.
@@ -26328,7 +26523,7 @@ export interface operations {
                 /** @description summary = aggregates + batch list (default); standard/full load jurisdiction payloads (slow) */
                 detail?: string;
                 batch_limit?: number;
-                /** @description Launch cohort; data_centers scopes stage_report to DC jurisdictions */
+                /** @description Launch cohort; data_centers and large_cities scope stage_report to their places */
                 cohort?: string | null;
             };
             header?: never;
@@ -26380,7 +26575,7 @@ export interface operations {
     discover_misses_route_api_batch_jobs_discover_misses_get: {
         parameters: {
             query?: {
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -26461,7 +26656,7 @@ export interface operations {
             query?: {
                 /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -26506,7 +26701,7 @@ export interface operations {
             query?: {
                 /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -26873,7 +27068,7 @@ export interface operations {
                 refresh_files?: boolean;
                 /** @description When true, refresh transcript counts from bronze each tick (heavier) */
                 enrich_bronze?: boolean;
-                /** @description Launch cohort; data_centers scopes stage_report to DC jurisdictions */
+                /** @description Launch cohort; data_centers and large_cities scope stage_report to their places */
                 cohort?: string | null;
             };
             header?: never;
@@ -27978,6 +28173,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description upcoming (today or later), past, or all. */
                 when?: "upcoming" | "past" | "all";
                 limit?: number;
@@ -28131,6 +28328,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name (city or government), not a longer name containing it. */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Only events about this data_center_project. */
                 project_id?: string | null;
                 limit?: number;
@@ -28168,6 +28367,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
             };
             header?: never;
             path?: never;
@@ -28202,6 +28403,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Filter decisions to a single calendar year (#4751). */
                 year?: number | null;
                 /** @description Filter decisions by relevance classification (#4751). */
@@ -28318,6 +28521,8 @@ export interface operations {
                 city?: string | null;
                 /** @description Exact jurisdiction_id. */
                 jurisdiction_id?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Max rows (1..500). */
                 limit?: number;
                 /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
@@ -28356,6 +28561,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Only passages linked to this data_center_site_id. */
                 site_id?: string | null;
                 /** @description site_specific (names a tracked site/owner) or data_center. */
@@ -28401,6 +28608,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Quotes per side. */
                 limit?: number;
                 /** @description If set, up to this many quotes per state and side instead of `limit` per side (the home map). */
@@ -28439,6 +28648,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the project's city or one of its governments. */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description One data_center_project. */
                 project_id?: string | null;
                 /** @description curated (announcements/news) or epoch. */
@@ -32461,6 +32672,37 @@ export interface operations {
             };
         };
     };
+    get_news_detail_api_news__news_story_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                news_story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirm_api_newsletter_confirm_post: {
         parameters: {
             query?: never;
@@ -33477,6 +33719,38 @@ export interface operations {
             };
         };
     };
+    place_meeting_participation_api_places__jurisdiction_id__meeting_participation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingParticipationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     place_public_safety_api_places__jurisdiction_id__public_safety_get: {
         parameters: {
             query?: {
@@ -34082,12 +34356,48 @@ export interface operations {
                 enrich?: boolean;
                 /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
+                /** @description When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories. */
+                per_type?: boolean;
                 /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
                 date_from?: string | null;
                 /** @description Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from. */
                 date_to?: string | null;
                 /** @description Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc */
                 sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_related_terms_api_search_related_get: {
+        parameters: {
+            query: {
+                /** @description Query to complete or expand with related terms */
+                q: string;
+                /** @description Maximum terms per list */
+                max?: number;
             };
             header?: never;
             path?: never;
@@ -35320,6 +35630,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional city (with a state); case-insensitive name match. */
                 city?: string | null;
+                /** @description Optional 5-digit county GEOID (with a state) (#1323). */
+                county_geoid?: string | null;
                 /** @description #2016: whose position the public_* counts are for topics with v4 proposition readings: 'public', 'council' or 'all'. Ignored for v1 topics. */
                 side?: components["schemas"]["TopicSide"];
                 /** @description #2016: the one proposition to read (full slug). Default: the most contested proposition for the scope (#2101), else p1; 422 if it is not one of the topic's propositions. Ignored for v1 topics. */

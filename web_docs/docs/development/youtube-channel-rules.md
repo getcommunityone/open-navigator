@@ -76,6 +76,9 @@ Tests: `packages/scrapers/tests/test_catalog_discovered_channels_4738.py`.
   `youtube_channel_attribution_override` (with per-video rows winning over channel-wide rows). This routes
   `UCu73ZXEpzlx-clzs0Cg-6UQ` (`Ypsilanti Township`, `st_fips = 2689160`) to `ypsilanti_charter_2616189160` without
   moving the separate `City of Ypsilanti` (`st_fips = 2689140`, `UCdt2va7KtXTckQ_eWPrC1-Q`) meetings.
+- **Empty bronze channel ids (#4810):** `int_youtube__attribution_override` also reads
+  `int_localview_youtube_video_channels` when `bronze.bronze_event_youtube.channel_id` is empty, so
+  `place_transcribed_meeting` does not keep the YouTube catalog's old city for those copies.
 - **`Santa Clarita` -> `Santa Clara`:** `source_place_correction.csv` routes `('localview', 'CA', 'Santa Clarita')` to
   `santa_clara_0669084`; all 670 rows on that key come from `City of Santa Clara` (`UCBMGaWSyRhcGxg0fSG4msDA`).
 - **`Next Door Radio` (`UC35Csc9ZhLHv0VC7hRuOrYw`) kept as a civic uploader:** the channel is flagged

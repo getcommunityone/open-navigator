@@ -452,15 +452,16 @@ def _stage_report_filters(
     """Return ``(jurisdiction_ids, state_codes)`` filters for a launch cohort.
 
     - ``data_centers``: jurisdiction_id ∈ DC site-belt ∪ meeting-mention set
+    - ``large_cities``: governing cities of 100,000+ people (#5051)
     - ``priority``: state_code ∈ priority launch states
     - ``all`` / unset: no filter (full warehouse)
     """
     cohort_norm = (cohort or "").strip().lower() or None
-    if cohort_norm == "data_centers":
-        from api.batch_jobs.cohorts import data_center_jurisdiction_ids
+    if cohort_norm in ("data_centers", "large_cities"):
+        from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
-        dc_ids = data_center_jurisdiction_ids(conn)
-        return (list(dc_ids) if dc_ids else [], None)
+        ids = cohort_jurisdiction_ids(cohort_norm, conn)
+        return (list(ids) if ids else [], None)
     if cohort_norm == "priority":
         from api.batch_jobs.cohorts import PRIORITY_STATE_CODES
 

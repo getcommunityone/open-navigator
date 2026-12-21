@@ -354,6 +354,7 @@ describe('counties and states shade by real meetings (#2916)', () => {
     expect(ramp.shape).toBe('ramp')
     expect(ramp.ramp).toBe(MEETINGS_RAMP)
     expect(ramp.label).toBe('Meetings on license plate readers: 1 to 12')
+    expect(meetingsKey('data centers', 12)[0]!.label).toBe('Meetings whose records mention data centers: 1 to 12')
     expect(none.color).toBe(MEETINGS_NONE)
   })
 })

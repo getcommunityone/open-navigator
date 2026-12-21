@@ -45,11 +45,15 @@ cd dbt_project
 dbt build --select resident_money_program_curated resident_money_program
 ```
 
-## Initial coverage (2026-12-20)
+## Initial coverage (checked 2026-12-21)
 
-- **Atlanta, GA (`atlanta_1304000`):** Atlanta E-Bike Rebate Program (ARC), Atlanta Small Business Recovery Fund
-  (Invest Atlanta), Atlanta Affordable Housing Trust Fund, Atlanta Short-Term Rental License (Airbnb / Vrbo).
+- **Atlanta, GA (`atlanta_1304000`):** Atlanta E-Bike Rebate Program (Atlanta Regional Commission) and the City of
+  Atlanta Recovery Fund for small businesses (Invest Atlanta; applications are closed).
 - **Georgia (statewide):** Georgia boat registration (reused from `public_service_link_curated`, checked 2026-12-07;
   `money|entertainment`), Georgia Weapons Carry License (`money|entertainment`).
 - **Alabama (statewide):** Alabama boat registration (reused from `public_service_link_curated`, checked 2026-12-07;
   `money|entertainment`).
+
+**Not listed yet:** Atlanta's short-term rental license and its Affordable Housing Trust Fund. The city's website refused
+our automated read (HTTP 403) on 2026-12-21, so a person has to open those pages before we show a fee or an amount. A row
+needs the exact official page that states it: a home page is not a source.

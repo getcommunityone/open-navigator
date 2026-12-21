@@ -634,10 +634,18 @@ def select_sql(
     ``openpublica:<meeting_id>``; ``analyzed_only`` is a YouTube-only filter."""
     from llm.typesafe import transcript_source as ts
 
-    if ts.check_source(source) == "openpublica":
+    checked = ts.check_source(source)
+    if checked == "openpublica":
         if analyzed_only:
             raise ValueError("--analyzed-only reads YouTube analysis; it can't be used with --source openpublica")
         return _openpublica_select_sql(
+            states=states, jurisdiction_id=jurisdiction_id, rescreen=rescreen,
+            cohorts=cohorts, video_ids=video_ids,
+        )
+    if checked == "internet_archive":
+        if analyzed_only:
+            raise ValueError("--analyzed-only reads YouTube analysis; it can't be used with --source internet_archive")
+        return _internet_archive_select_sql(
             states=states, jurisdiction_id=jurisdiction_id, rescreen=rescreen,
             cohorts=cohorts, video_ids=video_ids,
         )
@@ -718,6 +726,49 @@ def _openpublica_select_sql(
                m.meeting_date AS published_at
         FROM bronze.bronze_openpublica_transcript t
         JOIN public.meeting_openpublica m ON m.meeting_id = t.meeting_id
+        WHERE {" AND ".join(where)}
+    """
+    return f"SELECT * FROM ({sql}) v ORDER BY published_at DESC NULLS LAST, video_id LIMIT %s", params
+
+
+def _internet_archive_select_sql(
+    *,
+    states: Iterable[str],
+    jurisdiction_id: str,
+    rescreen: bool,
+    cohorts: Iterable[str] = (),
+    video_ids: Sequence[str] | None = None,
+) -> tuple[str, list[Any]]:
+    """The Internet Archive twin of :func:`select_sql` (#5028): key ``ia:<identifier>``."""
+    where = ["t.status = 'ok'", "t.transcript_text IS NOT NULL"]
+    params: list[Any] = []
+    state_list = [s.strip().upper() for s in states if s and s.strip()]
+    if state_list:
+        where.append("j.state_code = ANY(%s)")
+        params.append(state_list)
+    if jurisdiction_id:
+        where.append("m.jurisdiction_id = %s")
+        params.append(jurisdiction_id)
+    if video_ids is not None:
+        where.append("('ia:' || t.identifier) = ANY(%s)")
+        params.append(list(video_ids))
+    cohort_list = [c for c in cohorts if c]
+    if cohort_list:
+        where.append(
+            "(" + " OR ".join(COHORTS[c].replace("t.video_id", "('ia:' || t.identifier)") for c in cohort_list) + ")"
+        )
+    if not rescreen:
+        where.append(
+            f"NOT EXISTS (SELECT 1 FROM {TABLE} s WHERE s.video_id = ('ia:' || t.identifier) "
+            "AND s.question_version = %s)"
+        )
+        params.append(QUESTION_VERSION)
+    sql = f"""
+        SELECT ('ia:' || t.identifier) AS video_id, t.transcript_text AS raw_text,
+               m.meeting_date AS published_at
+        FROM bronze.bronze_internet_archive_transcript t
+        JOIN public.meeting_internet_archive m ON m.identifier = t.identifier
+        LEFT JOIN public.jurisdictions j ON j.jurisdiction_id = m.jurisdiction_id
         WHERE {" AND ".join(where)}
     """
     return f"SELECT * FROM ({sql}) v ORDER BY published_at DESC NULLS LAST, video_id LIMIT %s", params
@@ -1001,7 +1052,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
     conn = psycopg2.connect(database_url)
     try:
-        if args.dry_run and getattr(args, "source", "youtube") == "openpublica":
+        if args.dry_run and getattr(args, "source", "youtube") in ("openpublica", "internet_archive"):
             # A dry run writes nothing (#1201): no DDL on the live table. With no table yet, nothing is screened.
             with conn.cursor() as cur:
                 cur.execute("SELECT to_regclass(%s) IS NOT NULL", [TABLE])
@@ -1121,8 +1172,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--source",
         choices=SOURCES,
         default=DEFAULT_SOURCE,
-        help="Where transcripts come from: youtube (bronze_event_youtube_transcript, the default) or openpublica "
-        "(bronze_openpublica_transcript, keyed openpublica:<meeting_id>) (#2933)",
+        help="Where transcripts come from: youtube (default), openpublica (openpublica:<meeting_id>, #2933), "
+        "or internet_archive (bronze_internet_archive_transcript, keyed ia:<identifier>, #5028)",
     )
     p.add_argument(
         "--video-ids-file",

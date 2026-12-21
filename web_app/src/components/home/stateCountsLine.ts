@@ -19,7 +19,12 @@ export interface StateCounts {
 }
 
 export function stateCountsLine(o: StateCounts): string {
-  const head = o.meetings > 0 ? `${plural(o.meetings, 'meeting', 'meetings')} where ${o.subject} came up` : 'no meetings found'
+  const mention = o.subject === 'a data center' || o.subject === 'data centers'
+  const head = o.meetings > 0
+    ? mention
+      ? `${plural(o.meetings, 'meeting', 'meetings')} whose records mention data centers`
+      : `${plural(o.meetings, 'meeting', 'meetings')} where ${o.subject} came up`
+    : 'no meetings found'
   // A sides line that is a sentence of its own ("In 3 meetings where the public spoke: …") follows a semicolon here.
   const sides = o.sides ? o.sides.replace(/^In /, 'in ') : null
   // `missing` ("no side known") is about speakers counted by hand; `lean` is a reading of the meeting. With a lean to

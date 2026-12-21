@@ -1,14 +1,45 @@
+import { useState } from 'react'
 import HowCalculated from '../stance/HowCalculated'
 import type { ReasonLine, ReasonSide, SideReasonsView } from './sideReasons'
 
+function PeopleList({ people }: { people: ReasonLine['people'] }) {
+  return (
+    <ul className="m-0 mt-1 list-none space-y-1 p-0">
+      {people.map((p) => (
+        <li key={p.key} data-reason-person="">
+          <span className="font-medium text-stone-800">{p.name}</span>
+          {p.place ? <span className="text-stone-600"> · {p.place}</span> : null}
+          {p.quote ? (
+            <q className="block line-clamp-3" title={p.quote}>
+              {p.quote}
+            </q>
+          ) : null}
+          {p.href ? (
+            <a className="underline" href={p.href} data-reason-watch="">
+              Watch video
+            </a>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Card({ line, applicant, color }: { line: ReasonLine; applicant?: boolean; color: string }) {
+  const [hovered, setHovered] = useState(false)
+  const [open, setOpen] = useState(false)
+  const hasPeople = line.people.length > 0
   return (
     <li
-      className="rounded-md border border-stone-200 bg-white px-2 py-1.5 text-sm leading-snug text-stone-800"
+      className="relative rounded-md border border-stone-200 bg-white px-2 py-1.5 text-sm leading-snug text-stone-800"
       style={{ borderLeft: `4px solid ${color}` }}
       data-reason={line.key}
       data-voice={applicant ? 'applicant' : 'resident'}
       data-judgment={line.isJudgment ? '' : undefined}
+      onMouseEnter={hasPeople ? () => setHovered(true) : undefined}
+      onMouseLeave={hasPeople ? () => setHovered(false) : undefined}
+      onFocus={hasPeople ? () => setHovered(true) : undefined}
+      onBlur={hasPeople ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHovered(false) } : undefined}
     >
       {line.frame ? (
         <span className="block text-[11px] text-stone-500" data-reason-frame="">
@@ -23,31 +54,30 @@ function Card({ line, applicant, color }: { line: ReasonLine; applicant?: boolea
           {line.cause}
         </span>
       ) : null}
-      {line.people.length ? (
-        <details className="mt-0.5 text-xs text-stone-700" data-reason-people="">
-          <summary className="cursor-pointer list-none text-stone-600 hover:text-stone-900" data-reason-who="">
-            {line.who} <span aria-hidden="true">→</span>
-            <span className="sr-only"> Show who said it</span>
-          </summary>
-          <ul className="m-0 mt-1 list-none space-y-1 p-0">
-            {line.people.map((p) => (
-              <li key={p.key} data-reason-person="">
-                <span className="font-medium text-stone-800">{p.name}</span>
-                {p.place ? <span className="text-stone-600"> · {p.place}</span> : null}
-                {p.quote ? (
-                  <q className="block line-clamp-3" title={p.quote}>
-                    {p.quote}
-                  </q>
-                ) : null}
-                {p.href ? (
-                  <a className="underline" href={p.href} data-reason-watch="">
-                    Watch video
-                  </a>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </details>
+      {hasPeople ? (
+        <>
+          <details
+            className="mt-0.5 text-xs text-stone-700"
+            data-reason-people=""
+            onToggle={(e) => setOpen(e.currentTarget.open)}
+          >
+            <summary className="cursor-pointer list-none text-stone-600 hover:text-stone-900" data-reason-who="">
+              {line.who} <span aria-hidden="true">→</span>
+              <span className="sr-only"> Show who said it</span>
+            </summary>
+            <PeopleList people={line.people} />
+          </details>
+          {hovered && !open ? (
+            <div
+              role="tooltip"
+              className="absolute left-0 right-0 top-full z-20 mt-1 rounded-md border border-stone-300 bg-white p-2.5 text-xs text-stone-700 shadow-lg"
+              data-reason-hover-speakers=""
+            >
+              <p className="m-0 font-semibold text-stone-900">{line.who}</p>
+              <PeopleList people={line.people} />
+            </div>
+          ) : null}
+        </>
       ) : line.who ? (
         <span className="mt-0.5 block text-xs text-stone-600" data-reason-who="">
           {line.who}
@@ -92,8 +122,9 @@ function Side({ s }: { s: ReasonSide }) {
  * (web_docs/docs/development/frame-analysis.md). The topic's problem statement and the question sit above. Against is red and
  * For is green. Each card is one reason 2 or more people gave: its sentence is the group's moral judgment in plain words (the
  * reason list's own words when no judgment is served), the cause in smaller text, then "Name · Place · and N others →", which
- * opens the people with their own checked quotes and a Watch video link. The applicant and people speaking for them have
- * their own cards. How the cards are made, what is left out and the list version are behind the ⓘ.
+ * opens the people with their own checked quotes and a Watch video link. Hovering or focusing the card also previews the
+ * speakers without requiring a click (#5055). The applicant and people speaking for them have their own cards. How the cards
+ * are made, what is left out and the list version are behind the ⓘ.
  */
 export default function SideReasons({ view, compact = false }: { view: SideReasonsView | null | undefined; compact?: boolean }) {
   if (!view) return null
