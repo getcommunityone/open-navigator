@@ -52,7 +52,7 @@ schema:
     name: jurisdiction_id
     logicalType: string
     physicalType: text
-    description: The city or town the story's news site serves (int_ia_local_news_site__place).
+    description: The county, city, or town named in the headline (in the outlet's state), falling back to the outlet's home place (int_ia_local_news_site__place).
     required: true
     relationships:
     - type: foreignKey
