@@ -289,3 +289,123 @@ async def news(
             for r in kept[:limit]
         ]
         return NewsResponse(items=items, total=len(kept), checked_through=latest, topic_tracked=tracked)
+
+
+class NewsCitation(BaseModel):
+    """One verifiable source link held for a news story (#5045)."""
+
+    label: str
+    url: str
+    kind: str = Field(..., description="'source' (publisher or search link) or 'archive' (archive.org snapshot).")
+
+
+class NewsDetail(BaseModel):
+    """Intermediary detail view for one news story (#5045)."""
+
+    news_story_id: str
+    news_item_id: str | None = None
+    title: str
+    url: str
+    url_kind: str = "article"
+    archive_url: str | None = None
+    publisher: str | None = None
+    author: str | None = None
+    source: str | None = None
+    story_at: datetime | None = None
+    story_at_precision: str | None = None
+    state_code: str | None = None
+    jurisdiction_id: str | None = None
+    jurisdiction_name: str | None = None
+    topic_slug: str | None = None
+    summary: str | None = None
+    citations: list[NewsCitation] = Field(default_factory=list)
+
+
+_NEWS_DETAIL_FROM_STORY_SQL = """
+    SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.url, s.url_kind,
+           s.source, s.publisher, s.story_at, s.story_at_precision, s.state_code,
+           s.jurisdiction_id, j.name AS jurisdiction_name,
+           l.archive_url, l.author
+    FROM news_story s
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
+    LEFT JOIN LATERAL (
+        SELECT p.archive_url, p.author
+        FROM place_local_news p
+        WHERE p.news_item_id = s.news_item_id OR p.url = s.url
+        ORDER BY (p.archive_url IS NOT NULL AND p.archive_url <> '') DESC
+        LIMIT 1
+    ) l ON TRUE
+    WHERE s.news_story_id = $1::text
+    LIMIT 1
+"""
+
+_NEWS_DETAIL_FROM_LOCAL_SQL = """
+    SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug,
+           l.title, l.url, 'article' AS url_kind,
+           l.site_key AS source, l.publisher, l.story_at, l.story_at_precision, l.state_code,
+           l.jurisdiction_id, j.name AS jurisdiction_name,
+           l.archive_url, l.author
+    FROM place_local_news l
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
+    WHERE l.place_local_news_id = $1::text
+    LIMIT 1
+"""
+
+
+@router.get("/{news_story_id}", response_model=NewsDetail)
+async def get_news_detail(news_story_id: str) -> NewsDetail:
+    """Return source, archive.org link (when held), summary (when held), and citations for one news story (#5045)."""
+    pool = await get_db_pool()
+    row = None
+    try:
+        async with pool.acquire() as conn:
+            try:
+                row = await conn.fetchrow(_NEWS_DETAIL_FROM_STORY_SQL, news_story_id)
+            except asyncpg.exceptions.UndefinedTableError:
+                row = None
+            if row is None:
+                try:
+                    row = await conn.fetchrow(_NEWS_DETAIL_FROM_LOCAL_SQL, news_story_id)
+                except asyncpg.exceptions.UndefinedTableError:
+                    row = None
+    except Exception as exc:
+        logger.exception("news detail failed")
+        raise HTTPException(status_code=503, detail="News is unavailable right now.") from exc
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="News story not found.")
+
+    url_kind = row["url_kind"] or "article"
+    publisher = row["publisher"]
+    url = row["url"]
+    archive_url = row["archive_url"]
+    citations: list[NewsCitation] = []
+    if url:
+        label = (
+            f"Headline search ({publisher})" if url_kind == "search" and publisher
+            else "Headline search" if url_kind == "search"
+            else publisher or "Original source"
+        )
+        citations.append(NewsCitation(label=label, url=url, kind="source"))
+    if archive_url:
+        citations.append(NewsCitation(label="Internet Archive (archive.org) snapshot", url=archive_url, kind="archive"))
+
+    return NewsDetail(
+        news_story_id=row["news_story_id"],
+        news_item_id=row["news_item_id"],
+        title=_MARK_TAG_RE.sub("", row["title"] or ""),
+        url=url,
+        url_kind=url_kind,
+        archive_url=archive_url,
+        publisher=publisher,
+        author=row["author"],
+        source=row["source"],
+        story_at=row["story_at"],
+        story_at_precision=row["story_at_precision"],
+        state_code=row["state_code"],
+        jurisdiction_id=row["jurisdiction_id"],
+        jurisdiction_name=row["jurisdiction_name"],
+        topic_slug=row["topic_slug"],
+        summary=None,
+        citations=citations,
+    )
