@@ -47,7 +47,7 @@ variable "agilenav_public" {
 }
 
 variable "discover_offload_image" {
-  description = "Container image in ACR for the Discover website-read worker, as repository:tag. Empty creates no Container Apps Job (#4687)."
+  description = "Container image in ACR for the Discover website-read worker, as repository:tag. Empty creates none of the Discover offload resources (#4687, #5062)."
   type        = string
   default     = ""
 }

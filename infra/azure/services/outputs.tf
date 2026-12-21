@@ -35,9 +35,9 @@ output "agilenav_auth_client_id" {
 }
 output "discover_sites_container_name" {
   description = "Private Blob container for Discover offload todo/done JSONL batches (#4687)."
-  value       = azurerm_storage_container.discover_sites.name
+  value       = one(azurerm_storage_container.discover_sites[*].name)
 }
 output "discover_sites_identity_client_id" {
   description = "Client id of the managed identity used by the Discover offload Container Apps Job (#4687)."
-  value       = azurerm_user_assigned_identity.discover_sites.client_id
+  value       = one(azurerm_user_assigned_identity.discover_sites[*].client_id)
 }
