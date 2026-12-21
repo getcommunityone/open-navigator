@@ -47,8 +47,11 @@ describe('story pictures', () => {
     expect(decision('Approval of agreement 24-118')).toBe('city-hall')
   })
 
-  it('shows a meeting as a meeting, whatever its title says', () => {
-    expect(storyPicture({ title: 'Parks Board', subject: null, source_kind: 'meeting' })).toBe('public-meeting')
+  it('gives a meeting its topic picture when matched, and falls back to public-meeting otherwise (#4977)', () => {
+    expect(storyPicture({ title: 'Parks Board', subject: null, source_kind: 'meeting' })).toBe('parks')
+    expect(storyPicture({ title: 'Tuscaloosa Community Development Meeting', subject: null, source_kind: 'meeting' })).toBe('shops-and-business')
+    expect(storyPicture({ title: 'Tuscaloosa City Council Certifies District 5 Special Election', subject: null, source_kind: 'meeting' })).toBe('city-hall')
+    expect(storyPicture({ title: 'Tuscaloosa Administration Committee Meeting', subject: null, source_kind: 'meeting' })).toBe('public-meeting')
   })
 
   it("gives a question a drawing by its own words, then its theme (#4359)", () => {

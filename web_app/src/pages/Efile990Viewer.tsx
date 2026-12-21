@@ -7,6 +7,7 @@ import {
   BuildingOffice2Icon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 // Mirrors api/routes/efile990.py -> Efile990
 interface Address {
@@ -182,6 +183,7 @@ export default function Efile990Viewer() {
         <p className="text-sm text-gray-500 mt-1">
           Parses a raw return from the GivingTuesday 990 data lake by its object id.
         </p>
+        <NeutralLineNote />
       </div>
 
       <form onSubmit={submit} className="flex gap-2 mb-8">

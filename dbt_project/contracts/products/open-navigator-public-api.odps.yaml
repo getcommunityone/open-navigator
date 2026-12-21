@@ -40,6 +40,11 @@ outputPorts:
   contractId: open-navigator-public-event_meeting_document
   type: table
   description: Scraped meeting AGENDA / MINUTES PDFs linked to the meeting they belong to (public.event_meeting), so the API can show document links on a decision / meeting.
+- name: meeting_document
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_document
+  type: table
+  description: Parsed official agenda and minutes content from llm.gemini.meeting_document_enrichment, so the API can attach the meeting record to a decision.
 - name: event_analysis_provenance
   version: 1.0.0
   contractId: open-navigator-public-event_analysis_provenance
@@ -100,6 +105,11 @@ outputPorts:
   contractId: open-navigator-public-jurisdictions
   type: table
   description: API-ready jurisdiction table consumed by search_jurisdictions_pg (api/routes/search_postgres.py) and the frontend jurisdiction search.
+- name: civic_jurisdiction
+  version: 1.0.0
+  contractId: open-navigator-public-civic_jurisdiction
+  type: table
+  description: Civic jurisdictions (cities, counties, townships, school districts) served to the API for stats and lookups.
 - name: jurisdiction_county_crosswalk
   version: 1.0.0
   contractId: open-navigator-public-jurisdiction_county_crosswalk

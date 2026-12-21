@@ -2,9 +2,9 @@
 
 /*
     The one place each Internet Archive local news site serves (#4896). Grain: one row per site_key.
-    Three rules, tried in this order; the first that names exactly one city or town wins:
-      patch_path        a Patch town page, patch.com/<state>/<town>: the state by its name, the town by its name with
-                        spaces and hyphens ignored and a trailing state code dropped (beverlyhills, concord-ca).
+    Four rules, tried in this order; the first that names exactly one city or town wins:
+      news_outlet_seed  curated home_jurisdiction_id in seeds/news_outlet.csv, matched by bare host (#4976).
+      patch_path        a Patch town page, patch.com/<state>/<town>: (excluded as a competitor, #4962).
       jsonld_address    the homepage's JSON-LD address: addressRegion (a state code or name) and addressLocality.
       title_city_state  "City, ST" or "City, State" in the homepage title, then og:site_name, then description.
     A name is the jurisdiction's name without a trailing city/town/village/township/borough. When a name fits a
@@ -48,7 +48,29 @@ sites as (
       and split_part(s.site_key, '/', 1) !~* '\.(patch\.com|americansentiment\.com|prophecygov\.com|groundvue\.org|uslege\.ai|myhamlet\.com|govwell\.com|citizenportal\.ai|mytownview\.com|aware-lens\.com|fiscalnote\.com|civictally\.com)$'
 ),
 
+curated_outlets as (
+    select
+        regexp_replace(lower(split_part(regexp_replace(o.website_url, '^https?://', ''), '/', 1)), '^www\.', '') as host,
+        o.home_jurisdiction_id as jurisdiction_id
+    from {{ ref('news_outlet') }} as o
+    where o.home_jurisdiction_id is not null
+      and o.home_jurisdiction_id <> ''
+      and o.website_url is not null
+),
+
 candidates as (
+    -- news_outlet_seed: explicit curated outlet -> home place (#4976)
+    select
+        s.site_key, p.jurisdiction_id,
+        1 as type_rank,
+        0 as rule_rank, 'news_outlet_seed'::text as match_basis
+    from sites as s
+    join curated_outlets as co
+        on co.host = split_part(s.site_key, '/', 1)
+    join places as p
+        on p.jurisdiction_id = co.jurisdiction_id
+
+    union all
     -- patch_path: words run together or hyphenated, and a trailing state code dropped ("concord-ca")
     select
         s.site_key, p.jurisdiction_id,

@@ -54,8 +54,11 @@ models:
       - name: archive_url
         description: "The Internet Archive's saved copy of the homepage that listed the story."
         data_type: text
+      - name: author
+        description: "Journalist byline when available from embedded page data (#4991)."
+        data_type: text
       - name: publisher
-        description: "The site's own name (og:site_name), else its site_key."
+        description: "The curated outlet name (news_outlet.outlet_name), else the site's own name (og:site_name), else its site_key."
         data_type: text
       - name: story_at
         description: "The date in the story's URL, else when a saved homepage first listed it."
@@ -80,17 +83,17 @@ unit_tests:
       - input: ref('stg_news_item')
         format: sql
         rows: |
-          select 'a' as news_item_id, 'ia_local_news' as source, 'tuscaloosa-example.org' as outlet_key, 'https://tuscaloosa-example.org/council-delays-budget-vote' as url, 'City Council delays budget vote until January' as title, null::text as archive_url, '2026-12-15'::timestamptz as published_at, '2026-12-15'::timestamptz as story_at
+          select 'a' as news_item_id, 'ia_local_news' as source, 'tuscaloosa-example.org' as outlet_key, 'https://tuscaloosa-example.org/council-delays-budget-vote' as url, 'City Council delays budget vote until January' as title, null::text as archive_url, 'Jane Reporter'::text as author, '2026-12-15'::timestamptz as published_at, '2026-12-15'::timestamptz as story_at
           union all
-          select 'b', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/holiday-lights-open-downtown', 'Holiday lights open downtown this weekend', null, null, '2026-12-16'::timestamptz
+          select 'b', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/holiday-lights-open-downtown', 'Holiday lights open downtown this weekend', null, null, null, '2026-12-16'::timestamptz
           union all
-          select 'c', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/sports/county-commission-cup-final', 'County commission cup final set for Friday', null, null, '2026-12-16'::timestamptz
+          select 'c', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/sports/county-commission-cup-final', 'County commission cup final set for Friday', null, null, null, '2026-12-16'::timestamptz
           union all
-          select 'e', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race', 'Mary Jones joins city council race', null, null, '2026-12-16'::timestamptz
+          select 'e', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race', 'Mary Jones joins city council race', null, null, null, '2026-12-16'::timestamptz
           union all
-          select 'd', 'gdelt_gkg', 'tuscaloosa-example.org', 'https://example.com/mayor-signs-order', 'Mayor signs new order on parking', null, null, '2026-12-16'::timestamptz
+          select 'd', 'gdelt_gkg', 'tuscaloosa-example.org', 'https://example.com/mayor-signs-order', 'Mayor signs new order on parking', null, null, null, '2026-12-16'::timestamptz
           union all
-          select 'f', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget', 'City Council approves budget', null, null, '2026-12-16'::timestamptz
+          select 'f', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget', 'City Council approves budget', null, null, null, '2026-12-16'::timestamptz
       - input: ref('news_item')
         format: sql
         rows: |
@@ -105,6 +108,10 @@ unit_tests:
         rows: |
           select 'tuscaloosa-example.org' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
           union all select 'patch.com/alabama/tuscaloosa', 'tuscaloosa_0177256'
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://www.tuscaloosa-example.org' as website_url, 'Tuscaloosa Example News' as outlet_name
       - input: ref('stg_ia_local_news__site')
         format: sql
         rows: |
@@ -137,4 +144,4 @@ unit_tests:
           select 'nobody listed' as term
     expect:
       rows:
-        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example", story_at_precision: exact}
+        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example News", author: "Jane Reporter", story_at_precision: exact}

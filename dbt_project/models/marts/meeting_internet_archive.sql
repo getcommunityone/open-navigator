@@ -32,7 +32,9 @@ select
     end as youtube_url,
     s.match_method,
     s.in_meeting_video_jurisdiction,
+    b.subjects,
     false::boolean as has_transcript,
     'none'::text as summary_status,
     s.fetched_at
 from src as s
+left join {{ ref('stg_bronze_internet_archive_item') }} as b using (identifier)

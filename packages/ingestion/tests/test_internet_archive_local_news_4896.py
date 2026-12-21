@@ -40,6 +40,16 @@ def test_seed_list_keys_hosts_and_excludes_competitors():
     assert ln.is_excluded_host("seattletimes.com") is False
 
 
+def test_select_sites_allows_extra_non_competitor_domains():
+    seeds = ln.parse_seed_list("https://ajc.com/\nhttps://seattletimes.com/")
+    got = ln.select_sites(
+        seeds,
+        ["ajc.com", "tuscaloosathread.com", "patch.com/alabama/tuscaloosa"],
+    )
+    assert [s.site_key for s in got] == ["ajc.com", "tuscaloosathread.com"]
+    assert got[1].site_url == "https://tuscaloosathread.com/"
+
+
 @pytest.mark.parametrize(
     "url,ok",
     [
@@ -219,14 +229,26 @@ def test_wayback_waits_out_one_timed_429_then_stops_on_the_second():
 
 
 @pytest.mark.parametrize(
-    "status,headers", [(403, {}), (429, {}), (429, {"Retry-After": "3600"})]
+    "status,headers", [(429, {}), (429, {"Retry-After": "3600"})]
 )
-def test_wayback_stops_on_403_or_untimed_or_long_429(status, headers):
+def test_wayback_stops_on_untimed_or_long_429(status, headers):
     client, _ = _client([(status, headers)])
     with pytest.raises(ln.Blocked):
         ln.Wayback(client, delay=0, sleep=lambda s: None).get(
             "https://web.archive.org/x"
         )
+
+
+def test_wayback_skips_isolated_403_and_stops_on_consecutive_403s():
+    # Isolated per-site 403 (e.g. robots-excluded domains like app.com) returns 403 and resets on 200.
+    client, _ = _client([(403, {}), (200, {}), (403, {}), (403, {}), (403, {})])
+    wb = ln.Wayback(client, delay=0, sleep=lambda s: None)
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 403
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 200
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 403
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 403
+    with pytest.raises(ln.Blocked):
+        wb.get("https://web.archive.org/cdx/search/cdx")
 
 
 def test_wayback_cools_down_once_on_refused_connections_then_stops():
@@ -287,7 +309,7 @@ def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "second.com" in str(request.url):
-            return httpx.Response(403)
+            return httpx.Response(429)
         return inner(request)
 
     wb = ln.Wayback(
@@ -309,6 +331,27 @@ def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
     assert "Council approves new park plan for downtown" in {a["title"] for a in arts}
 
 
+def test_authors_on_page_reads_embedded_bylines_without_crossing_stories():
+    seed = ln.parse_seed_list("http://seattletimes.com/")[0]
+    page = (
+        '<script>{"stories":['
+        '{"headline":"Rep. Adam Smith returns to power with new views",'
+        '"authors":[{"name":"Jane Reporter"},{"name":"Sam Writer"}],'
+        '"permalink":"https:\\/\\/www.seattletimes.com\\/seattle-news\\/politics\\/rep-adam-smith-returns-to-power\\/"},'
+        '{"headline":"County council delays vote on the transit levy",'
+        '"authors":[{"name":"By Alex Editor"}],'
+        '"canonical_url":"/seattle-news/politics/county-council-delays-transit-levy-vote/"}]}</script>'
+    )
+    assert ln.authors_on_page(page, seed) == {
+        "https://seattletimes.com/seattle-news/politics/rep-adam-smith-returns-to-power": (
+            "Jane Reporter, Sam Writer"
+        ),
+        "https://seattletimes.com/seattle-news/politics/county-council-delays-transit-levy-vote": (
+            "Alex Editor"
+        ),
+    }
+
+
 def test_item_row_uses_the_first_capture_and_url_date():
     a = {
         "site_key": "example.com",
@@ -317,9 +360,11 @@ def test_item_row_uses_the_first_capture_and_url_date():
         "published_on": "2026-12-14",
         "capture_at": "2026-12-15T10:10:10+00:00",
         "wayback_url": "https://web.archive.org/web/1/x",
+        "author": "Jane Reporter",
     }
     row = ln.item_row(a)
     assert row[1] == "ia_local_news" and row[3] == "example.com"
     assert row[7] == "2026-12-14T00:00:00+00:00"
     assert row[10] == "2026-12-15T10:10:10+00:00"
     assert row[9].adapted["title_from"] == "link_text"
+    assert row[9].adapted["author"] == "Jane Reporter"

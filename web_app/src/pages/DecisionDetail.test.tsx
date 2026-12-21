@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import DecisionDetail, { isNoActionOutcome, outcomeChipLabel } from './DecisionDetail'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
 vi.mock('../components/MeetingPlayer', () => ({ default: () => <div data-testid="player" /> }))
@@ -53,6 +54,10 @@ describe('outcomeChipLabel (release review rc.1)', () => {
   it('always draws the chip on the page', () => {
     expect(render({ ...BASE, outcome: 'Approved' })).toContain('Outcome: Approved')
     expect(render({ ...BASE, outcome: null })).toContain('Outcome: not recorded')
+  })
+
+  it('shows the neutrality line on the decision page (#4881)', () => {
+    expect(render({ ...BASE, outcome: 'Approved' })).toContain(NEUTRAL_LINE)
   })
 })
 

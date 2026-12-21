@@ -652,6 +652,14 @@ def test_left_out_relations_are_documented():
         )
 
 
+def test_meeting_document_and_civic_jurisdiction_have_contracts():
+    built = odcs.build_contracts(DBT)
+    assert "meeting_document" in built.contracts
+    assert "civic_jurisdiction" in built.contracts
+    assert "meeting_document" not in built.left_out
+    assert "civic_jurisdiction" not in built.left_out
+
+
 def test_left_out_foreign_keys_are_documented():
     lines = DOCS_PAGE.read_text(encoding="utf-8").splitlines()
     for key in odcs.build_contracts(DBT).left_out_keys:

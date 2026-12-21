@@ -17,8 +17,8 @@ models:
           - relationships:
               arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
       - name: match_basis
-        description: "The rule that matched: patch_path, jsonld_address or title_city_state."
+        description: "The rule that matched: news_outlet_seed, patch_path, jsonld_address or title_city_state."
         tests:
           - not_null
           - accepted_values:
-              arguments: {values: ['patch_path', 'jsonld_address', 'title_city_state']}
+              arguments: {values: ['news_outlet_seed', 'patch_path', 'jsonld_address', 'title_city_state']}

@@ -702,6 +702,59 @@ def load_cues(cur: Any, video_ids: Sequence[str]) -> dict[str, list[Cue]]:
     return out
 
 
+# A re-split keeps an old comment_segment_id when the new span still covers the old one (#4862).
+# Unnamed speakers hash that id, so a 50 ms caption drift must not mint a new comment or speaker key.
+ID_REUSE_MIN_OVERLAP = 0.5
+ID_REUSE_START_SLACK_SECONDS = 2.0
+
+
+def _overlap_seconds(a0: float, a1: float, b0: float, b1: float) -> float:
+    return max(0.0, min(a1, b1) - max(a0, b0))
+
+
+def reuse_comment_segment_ids(
+    rows: list[tuple[Any, ...]],
+    existing: list[tuple[str, float, float]],
+) -> list[tuple[Any, ...]]:
+    """Keep prior comment_segment_id values when a re-split still covers the old span.
+
+    ``rows`` are ``Comment.row()`` tuples. ``existing`` is ``(comment_segment_id, start, end)``
+    for the same video. Each old id is used at most once; unmatched new comments keep the
+    time-hash id.
+    """
+    if not rows or not existing:
+        return rows
+    candidates: list[tuple[float, int, int, str]] = []
+    for i, row in enumerate(rows):
+        start, end = float(row[4]), float(row[5])
+        for j, (old_id, old_start, old_end) in enumerate(existing):
+            overlap = _overlap_seconds(start, end, float(old_start), float(old_end))
+            if overlap <= 0:
+                continue
+            shorter = min(end - start, float(old_end) - float(old_start)) or 1.0
+            if overlap / shorter >= ID_REUSE_MIN_OVERLAP or abs(start - float(old_start)) <= ID_REUSE_START_SLACK_SECONDS:
+                candidates.append((overlap, i, j, old_id))
+    candidates.sort(reverse=True)
+    used_new: set[int] = set()
+    used_old: set[int] = set()
+    assigned: dict[int, str] = {}
+    for _overlap, i, j, old_id in candidates:
+        if i in used_new or j in used_old:
+            continue
+        assigned[i] = old_id
+        used_new.add(i)
+        used_old.add(j)
+    if not assigned:
+        return rows
+    out: list[tuple[Any, ...]] = []
+    for i, row in enumerate(rows):
+        if i in assigned:
+            out.append((assigned[i],) + tuple(row[1:]))
+        else:
+            out.append(row)
+    return out
+
+
 def _segment_one(item: tuple[str, list[Cue]]) -> tuple[str, list[tuple[Any, ...]], list[str]]:
     """Worker: one meeting's rows, plus a few log lines for --show."""
     vid, cues = item
@@ -760,9 +813,23 @@ def run(
                         logger.info(line)
             if not dry_run:
                 # Re-segmenting a meeting replaces its rows, so a changed boundary leaves no stale comment.
+                # Keep the old comment_segment_id when the new span still covers that comment (#4862).
+                existing_by_video: dict[str, list[tuple[str, float, float]]] = {}
+                cur.execute(
+                    f"SELECT comment_segment_id, video_id, start_seconds, end_seconds FROM {TABLE} WHERE video_id = any(%s)",
+                    (list(chunk),),
+                )
+                for old_id, vid, start, end in cur.fetchall():
+                    existing_by_video.setdefault(vid, []).append((old_id, float(start), float(end)))
+                reused: list[tuple[Any, ...]] = []
+                by_video: dict[str, list[tuple[Any, ...]]] = {}
+                for row in rows:
+                    by_video.setdefault(row[1], []).append(row)
+                for vid, vid_rows in by_video.items():
+                    reused.extend(reuse_comment_segment_ids(vid_rows, existing_by_video.get(vid, [])))
                 cur.execute(f"DELETE FROM {TABLE} WHERE video_id = any(%s)", (list(chunk),))
-                if rows:
-                    execute_values(cur, INSERT_SQL, rows, page_size=500)
+                if reused:
+                    execute_values(cur, INSERT_SQL, reused, page_size=500)
                 conn.commit()
             logger.info("{:,}/{:,} meetings, {:,} comments so far", min(i + batch, len(ids)), len(ids), stats["comments"])
         if pool:

@@ -133,6 +133,7 @@ const TITLE_RULES: [RegExp, StoryPictureName][] = [
   [words('sidewalks?|crosswalks?|streets?(?:cape)?|roads?|(?:re)?paving|resurfacing|repaved?|potholes?|traffic|bridges?|intersections?|motor vehicles?|vehicle types?|speed (?:limit|hump|bump|table)s?|highways?|street ?lights?'), 'streets-and-traffic'],
   [words('affordable housing|housing|apartments?|duplex(?:es)?|townhomes?|townhouses?|short[- ]term rentals?|accessory dwelling(?: unit)?s?|adus?|rental|dwellings?|tenants?'), 'housing'],
   [words('budget|tax|taxes|taxation|millage|levy|bonds?|audit|appropriations?|salary|salaries|pay raise|cost[- ]of[- ]living'), 'budget-and-taxes'],
+  [words('community development|economic development'), 'shops-and-business'],
   [words('rezon(?:e|ing)|zoning|subdivision|plat|variance|setbacks?|annex(?:ation)?|land use|easements?|site plan|special exception|conditional use'), 'zoning-and-land-use'],
   [words('proclamations?|proclaim(?:s|ed)?|appoint(?:s|ed|ments?)?|reappoint(?:s|ed|ments?)?|elections?|trustees?|minutes'), 'city-hall'],
 ]
@@ -172,11 +173,10 @@ export const topicPicture = (t: { query_id?: string | null; name: string }): Sto
 export const questionPicture = (q: { canonical_text?: string | null; primary_theme?: string | null }): StoryPictureName =>
   storyPicture({ title: q.canonical_text ?? '', source_kind: 'decision', subject: (q.primary_theme ?? '').replace(/_/g, ' ') })
 
-/** A decision's picture: its title's own words first, then its broad subject, then city hall. Anything else is a meeting. */
+/** A story's picture: its title's own words first, then its broad subject, then city hall (decision) or public meeting. */
 export function storyPicture(line: Pick<EditionLine, 'title' | 'source_kind' | 'subject'>): StoryPictureName {
-  if (line.source_kind !== 'decision') return 'public-meeting'
   const title = NAMES.reduce((t, name) => t.replace(name, ' '), line.title ?? '')
   for (const [pattern, name] of TITLE_RULES) if (pattern.test(title)) return name
   for (const [pattern, name] of SUBJECT_RULES) if (pattern.test(line.subject ?? '')) return name
-  return 'city-hall'
+  return line.source_kind === 'decision' ? 'city-hall' : 'public-meeting'
 }

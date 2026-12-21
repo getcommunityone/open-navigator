@@ -55,7 +55,7 @@ The first rule that names exactly one city or town wins:
 
 | Rule | Example |
 |---|---|
-| `patch_path`: a Patch town page's state and town, with spaces and hyphens ignored and a trailing state code dropped | `patch.com/california/beverlyhills` → Beverly Hills, CA |
+| `news_outlet_seed`: curated `home_jurisdiction_id` in `dbt_project/seeds/news_outlet.csv`, matched by bare host (#4976) | `ajc.com` → Atlanta, GA; `seattletimes.com` → Seattle, WA |
 | `jsonld_address`: the `addressLocality` and `addressRegion` in the homepage's structured data | `tuscaloosanews.com` → Tuscaloosa, AL |
 | `title_city_state`: "City, ST" or "City, State" in the homepage title, then site name, then description | "Example Gazette \| Springfield, MO" |
 

@@ -1,0 +1,107 @@
+version: 2
+
+# public.civic_jurisdiction — OCD/Popolo civic jurisdictions (#619).
+# One row per legacy_id. `id` is unique so gold.civic_organization can keep its FK.
+
+models:
+  - name: civic_jurisdiction
+    description: >
+      public.civic_jurisdiction — civic jurisdictions (cities, counties, townships,
+      school districts) served to the API for stats and lookups. One row per
+      legacy_id. `state` is the 2-letter code on this table, matching the served
+      columns that existed before the wrap. `id` is the canonical string id
+      (stringified legacy_id) and is unique.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'jurisdictions']
+    columns:
+      - name: legacy_id
+        description: "Integer surrogate primary key."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: name
+        description: "Jurisdiction name as loaded."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: classification
+        description: "city, county, township, or school_district."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['city', 'county', 'township', 'school_district']
+      - name: state
+        description: "2-letter state code (this table's `state` column)."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: county
+        description: "County name when the loader stored one; otherwise null."
+        data_type: varchar
+      - name: geoid
+        description: "Census GEOID when known."
+        data_type: varchar
+      - name: fips_code
+        description: "FIPS code when known."
+        data_type: varchar
+      - name: population
+        description: "Population when the loader stored one; otherwise null."
+        data_type: integer
+      - name: area_sq_miles
+        description: "Land area in square miles when known."
+        data_type: numeric
+      - name: source
+        description: "Loader source label, for example census."
+        data_type: varchar
+      - name: updated_at
+        description: "When the row was last updated."
+        data_type: timestamp with time zone
+      - name: id
+        description: "Canonical civic jurisdiction id (stringified legacy_id). Unique; gold.civic_organization references it."
+        data_type: varchar
+        constraints:
+          - type: unique
+        data_tests:
+          - unique
+      - name: created_at
+        description: "When the row was created."
+        data_type: timestamp with time zone
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: extras
+        description: "Extra OCD/Popolo fields as JSON. Empty object when none."
+        data_type: jsonb
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: url
+        description: "Jurisdiction URL when known."
+        data_type: varchar
+      - name: division_id
+        description: "OCD division id when known. Parent civic_division is not a contracted served model, so this wrap declares no foreign key."
+        data_type: varchar
+      - name: latest_bill_update
+        description: "Latest bill update timestamp when known."
+        data_type: timestamp with time zone
+      - name: latest_people_update
+        description: "Latest people update timestamp when known."
+        data_type: timestamp with time zone

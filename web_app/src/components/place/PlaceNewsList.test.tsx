@@ -1,45 +1,108 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import PlaceNewsList from './PlaceNewsList'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewsItem } from '../../api/news'
+import { newsDate } from '../stance/NewsBlock'
+import PlaceNewsList from './PlaceNewsList'
 
-const feed: NewsItem = {
+const base: NewsItem = {
   news_story_id: 's1',
-  news_item_id: 'n1',
-  title: 'Council delays data center vote',
-  title_marked: 'Council delays <mark>data center</mark> vote',
-  url: 'https://news.example/a',
+  news_item_id: 'i1',
+  title: 'Dunwoody City Council passes 2027 budget',
+  title_marked: 'Dunwoody <mark>City Council</mark> passes 2027 budget',
+  url: 'https://roughdraftatlanta.com/2026/12/14/dunwoody-budget',
   url_kind: 'article',
-  publisher: 'Example Times',
-  story_at: '2026-12-01T00:00:00Z',
+  publisher: 'Rough Draft Atlanta',
+  author: 'Jane Reporter',
+  story_at: '2026-12-10T12:00:00Z',
   story_at_precision: 'exact',
-  state_code: 'AL',
+  state_code: 'GA',
+  archive_url: 'https://web.archive.org/web/20261215/https://roughdraftatlanta.com/',
 }
 
-const local: NewsItem = {
-  ...feed,
-  news_story_id: 'l1',
-  title: 'City Council delays budget vote',
-  url: 'https://patch.com/alabama/tuscaloosa/council-delays-budget-vote',
-  source: 'ia_local_news',
-  publisher: 'Tuscaloosa, AL Patch',
-  story_at: '2026-12-15T10:10:10Z',
-  story_at_precision: 'about',
-  archive_url: 'https://web.archive.org/web/20261215101010/https://patch.com/alabama/tuscaloosa',
-}
-
-describe('PlaceNewsList (#4916)', () => {
-  it('links a news-site story to its page and to the Internet Archive copy', () => {
-    const html = renderToStaticMarkup(<PlaceNewsList items={[local]} />)
-    expect(html).toContain('href="https://patch.com/alabama/tuscaloosa/council-delays-budget-vote"')
-    expect(html).toContain('data-testid="news-archive-link"')
-    expect(html).toContain('href="https://web.archive.org/web/20261215101010/https://patch.com/alabama/tuscaloosa"')
-    expect(html).toContain('Tuscaloosa, AL Patch · about Dec 15, 2026')
+describe('PlaceNewsList', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-20T18:00:00Z'))
   })
 
-  it('shows no archive link for a story without one', () => {
-    const html = renderToStaticMarkup(<PlaceNewsList items={[feed]} />)
-    expect(html).not.toContain('news-archive-link')
-    expect(html).toContain('Example Times · Dec 1, 2026')
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('renders direct publisher favicon, linked headline, date, author, and archive link', () => {
+    const html = renderToStaticMarkup(<PlaceNewsList items={[base]} />)
+    expect(html).toContain('data-testid="news-publisher-favicon"')
+    expect(html).toContain('src="https://roughdraftatlanta.com/favicon.ico"')
+    expect(html).toContain('referrerPolicy="no-referrer"')
+    expect(html).toContain('loading="lazy"')
+    expect(html).toContain('Rough Draft Atlanta')
+    expect(html).toContain(`href="${base.url}"`)
+    expect(html).toContain('Dec 10, 2026 · By Jane Reporter')
+    expect(html).toContain(`href="${base.archive_url}"`)
+    expect(html).toContain('aria-label="Archived homepage snapshot at the Internet Archive"')
+    expect(html).toContain('title="Internet Archive snapshot of the homepage where this headline appeared"')
+    expect(html).toContain('>Archived</a>')
+  })
+
+  it('shows relative times for stories from the last 7 days', () => {
+    const recent: NewsItem = {
+      ...base,
+      news_story_id: 's-recent',
+      story_at: '2026-12-18T12:00:00Z',
+      story_at_precision: 'about',
+    }
+    const html = renderToStaticMarkup(<PlaceNewsList items={[recent]} />)
+    expect(html).toContain('about 2 days ago · By Jane Reporter')
+  })
+
+  it('strips www. for favicon host and omits author when absent', () => {
+    const item: NewsItem = {
+      ...base,
+      news_story_id: 's2',
+      publisher: null,
+      author: null,
+      url: 'https://www.seattletimes.com/seattle-news/transit',
+      archive_url: null,
+    }
+    const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
+    expect(html).toContain('src="https://seattletimes.com/favicon.ico"')
+    expect(html).toContain('seattletimes.com')
+    expect(html).toContain('Dec 10, 2026')
+    expect(html).not.toContain('By ')
+    expect(html).not.toContain('data-testid="news-archive-link"')
+  })
+
+  it('keeps search-only pasted stories as plain text with monogram badge and search link', () => {
+    const item: NewsItem = {
+      ...base,
+      news_story_id: 's3',
+      url_kind: 'search',
+      url: 'https://news.google.com/search?q=test',
+    }
+    const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
+    expect(html).toContain('data-testid="news-publisher-badge">RD</span>')
+    expect(html).not.toContain('data-testid="news-publisher-favicon"')
+    expect(html).toContain(base.title)
+    expect(html).toContain('Search for this story')
+    expect(html).toContain(`href="${item.url}"`)
+    expect(html).not.toContain(`>${base.title}</a>`)
+  })
+})
+
+describe('newsDate', () => {
+  const now = new Date('2026-12-20T18:00:00Z')
+
+  it('formats timestamps within the last week relatively', () => {
+    expect(newsDate('2026-12-20T17:59:45Z', 'exact', now)).toBe('just now')
+    expect(newsDate('2026-12-20T17:55:00Z', 'exact', now)).toBe('5 minutes ago')
+    expect(newsDate('2026-12-20T17:00:00Z', 'exact', now)).toBe('1 hour ago')
+    expect(newsDate('2026-12-20T13:00:00Z', 'exact', now)).toBe('5 hours ago')
+    expect(newsDate('2026-12-19T17:00:00Z', 'exact', now)).toBe('1 day ago')
+    expect(newsDate('2026-12-18T12:00:00Z', 'about', now)).toBe('about 2 days ago')
+  })
+
+  it('formats timestamps 7+ days old as absolute UTC dates', () => {
+    expect(newsDate('2026-12-13T18:00:00Z', 'exact', now)).toBe('Dec 13, 2026')
+    expect(newsDate('2026-11-22T12:00:00Z', 'about', now)).toBe('about Nov 22, 2026')
   })
 })

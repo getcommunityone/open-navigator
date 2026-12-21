@@ -1,0 +1,130 @@
+version: 2
+
+models:
+  - name: how_to_action
+    description: >
+      Resident "How Do I" actions, directions and electronic submissions across jurisdictions
+      and governing bodies (#4989). One row per (jurisdiction_id, body_key, action_key).
+      Empty body_key values in the seed normalize to '__jurisdiction__' (scope = 'jurisdiction');
+      body-specific rows use governing_body.body_key (scope = 'body') and link to
+      governing_body_id when that body exists in governing_body. Contact and submission labels
+      are neutral and never pre-fill a position.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'help']
+    constraints:
+      - type: primary_key
+        columns: [how_to_action_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: how_to_action_id
+        description: "md5(jurisdiction_id|body_key|action_key)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The city, town, county or district the row applies to."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: governing_body_id
+        description: "FK to governing_body when scope = 'body' and the body is in governing_body; null otherwise."
+        data_type: text
+      - name: body_key
+        description: "governing_body.body_key, or '__jurisdiction__' for jurisdiction-wide actions."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: scope
+        description: "'body' (tied to a governing body) or 'jurisdiction' (city/county-wide)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['body', 'jurisdiction']
+      - name: action_key
+        description: "Standardized resident action slug."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - contact_office
+                  - find_representative
+                  - find_police_zone
+                  - open_records
+                  - electronic_submission
+                  - public_comment
+                  - meeting_directions
+                  - proclamation
+                  - city_hall_tour
+                  - claim_for_damages
+                  - enotification
+      - name: label
+        description: "The action's own wording on the official government page."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: channel
+        description: "How the resident acts (portal, web_form, email, phone, in_person, mail, page)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['portal', 'web_form', 'email', 'phone', 'in_person', 'mail', 'page']
+      - name: url
+        description: "Official URL where the resident takes the action; null when none is listed."
+        data_type: text
+      - name: email
+        description: "Official email address for the action when listed."
+        data_type: text
+      - name: phone
+        description: "Official phone number for the action when listed."
+        data_type: text
+      - name: address
+        description: "Official physical address / directions when listed."
+        data_type: text
+      - name: steps
+        description: "Steps in the official page's own words."
+        data_type: text[]
+      - name: source_url
+        description: "The official page where the row was read."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: checked_date
+        description: "Date the official page was read."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: notes
+        description: "Hours, caveats or provenance notes from the official page."
+        data_type: text
+      - name: state_code
+        description: "Two-letter USPS state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+        constraints:
+          - type: not_null

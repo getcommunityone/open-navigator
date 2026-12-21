@@ -42,15 +42,13 @@ served dbt models that were missing them (`event_meeting`, `event_decision`, `ev
 `event_topic`, `event_place_geocoded`, `jurisdiction_state_aggregate`, `jurisdiction_mapping_analysis`). A test fails
 when a served relation has no contract and isn't listed here.
 
-**2026-11-19 choice (#271):** `meeting_document` and `civic_jurisdiction` stay on the `served` list (Neon and the API
-still need them) but are not dbt models yet, so they keep no ODCS file. Wrapping them as contracted dbt models (or
-dropping them from `served`) is [#619](https://github.com/getcommunityone/open-navigator/issues/619) — do not remove
-them from Neon sync in the meantime.
+**2026-11-19 choice (#271):** `meeting_document` and `civic_jurisdiction` stayed on the `served` list (Neon and the API
+still need them) while they were not dbt models. [#619](https://github.com/getcommunityone/open-navigator/issues/619)
+wraps both as contracted dbt models. The Python loader writes `bronze.bronze_meeting_document`; a dbt pre-hook copies
+existing gold rows into bronze (and fills any gold rows bronze lacks) so the served grain does not change.
 
 | Relation | Why it has no contract |
 |---|---|
-| `meeting_document` | not a dbt model: a Python loader (`packages/llm/src/llm/gemini/meeting_document_enrichment.py`) writes it |
-| `civic_jurisdiction` | no dbt model in `dbt_project/models` (loaded via hosting/neon migrate) |
 | `grants_workforce_keyword` | a dbt seed (one row per keyword, primary key `keyword`), not a model; the `/api/funding/grants` workforce match reads it (#2835) |
 | `event_document_lexicon` | no enforced contract on the model yet; one row per word in our transcripts (primary key `word`), read by search to correct a misspelled query (#4179) |
 
