@@ -89,3 +89,12 @@ Tests: `packages/scrapers/tests/test_catalog_discovered_channels_4738.py`.
   Meetings, where `oxford_3749800` otherwise holds only 6 recorded meetings.
 
 Test: `dbt_project/tests/assert_recorded_meeting_santa_clara_ypsilanti_4810.sql`.
+
+## A channel that films many governments (#5070)
+
+New Brunswick Today (`UCK2FalZUk86UEXRWt-lFRDQ`) films meetings of about 30 New Jersey towns and counties. Until 2026-12-21
+one channel-wide line filed all of them under New Brunswick: 2,642 recorded meetings, 2,137 with a title that doesn't name it.
+Its channel-wide line in `youtube_channel_attribution_override` now has an empty `jurisdiction_id`, and each meeting whose
+title starts with one government's name and one of its boards has its own line. School boards, state bodies, news clips and
+names shared by several New Jersey governments (Franklin, Monroe) get no place. New videos on the channel get none either, until
+a line is added.

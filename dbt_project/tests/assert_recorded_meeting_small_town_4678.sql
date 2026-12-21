@@ -6,6 +6,9 @@
 Montezuma town CO -> Montezuma County CO), plus verifying int_recorded_meeting honors
 int_youtube__attribution_override (including NULL unattributed overrides).
 
+The right-place check doesn't ask for the source's wrong label: event_documents takes the reviewed place once it
+syncs (#5067), so the label may already be corrected (#5070). The wrong-place check covers any label still wrong.
+
 Output: one row per failed check.
 */
 
@@ -55,8 +58,6 @@ checks as (
         from {{ ref('int_recorded_meeting') }} as r
         inner join doc_source as d on d.video_id = r.video_id
         where d.document_source = e.document_source
-          and d.state_code = e.state_code
-          and d.jurisdiction_name = e.jurisdiction_name
           and r.jurisdiction_id = e.right_id
           and r.state_code = e.right_state
     )
