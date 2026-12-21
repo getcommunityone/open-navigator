@@ -19,6 +19,7 @@ import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { useHeroMap } from './heroMapHost'
 import { buildTopicMapProps } from './topicMapProps'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
@@ -134,10 +135,37 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const mapOnly = mapDrill.state != null
   const reads = useQuestionReads({ topic: def.slug, subject: topicNoun.toLowerCase(), mapState: mapState ?? null, sp, setSp })
   const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
+  useHeroMap(
+    stateCounts.isError && (Boolean(mapState) || states.isError) ? (
+      <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
+    ) : (
+      <HomeStoryMap
+        topicId={def.topicId}
+        mapState={mapState ?? null}
+        onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
+        {...buildTopicMapProps({
+          slug: def.slug,
+          subject: topicNoun.toLowerCase(),
+          mapState: mapState ?? null,
+          highlight: scope.stateCode ?? null,
+          scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
+          byState: stateCounts.data?.states ?? states.data?.states,
+          quotes,
+          cardSlot,
+          kpiSlot,
+          href: (code) => storyHref(def.slug, code, 'screen=overview'),
+          reads,
+          positions,
+          insightExtras: { years: natYears, ...natHeatConcern },
+          officialsTotal: facts.data?.disagreement_meetings ?? null,
+          onDrillStart: (code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId),
+        })}
+      />
+    ),
+  )
 
   return (
-    <div className="home-story-card" data-scope-level={scope.city ? 'city' : scope.stateCode ? 'state' : 'national'}>
-      {/* Keyed text only: the map keeps its boxes and recolours in place when the topic changes (#1416). */}
       <HomeStoryCardBody
         textKey={def.slug}
         head={<>
@@ -182,41 +210,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         {!phone && whatNext}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
-        map={
-      <div className="home-story-map">
-        {stateCounts.isError && (Boolean(mapState) || states.isError) ? (
-          <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-        ) : (
-          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
-          <HomeStoryMap
-            topicId={def.topicId}
-            mapState={mapState ?? null}
-            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
-            {...buildTopicMapProps({
-              slug: def.slug,
-              subject: topicNoun.toLowerCase(),
-              mapState: mapState ?? null,
-              highlight: scope.stateCode ?? null,
-              scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
-              byState: stateCounts.data?.states ?? states.data?.states,
-              quotes,
-              cardSlot,
-              kpiSlot,
-              href: (code) => storyHref(def.slug, code, 'screen=overview'),
-              reads,
-              positions,
-              insightExtras: { years: natYears, ...natHeatConcern },
-              // The count for the scope in effect, the one the card's paragraph prints (#1760).
-              officialsTotal: facts.data?.disagreement_meetings ?? null,
-              onDrillStart: (code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId),
-            })}
-          />
-        )}
-      </div>
-        }
+        map={null}
       />
-    </div>
   )
 }
 

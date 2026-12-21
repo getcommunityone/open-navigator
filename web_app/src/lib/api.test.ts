@@ -28,6 +28,13 @@ beforeAll(async () => {
       const url = String(input)
       sent.push({ url, headers: new Headers(init.headers) })
       if (url.includes('/offline')) throw new TypeError('Failed to fetch')
+      if (url.includes('/slow')) {
+        const signal = init.signal as AbortSignal
+        await new Promise((_, reject) => {
+          if (signal.aborted) reject(signal.reason)
+          signal.addEventListener('abort', () => reject(signal.reason))
+        })
+      }
       const status = url.includes('/missing') ? 404 : 200
       return new Response(JSON.stringify({ ok: status === 200 }), {
         status,
@@ -106,5 +113,35 @@ describe('tracedFetch, for code that calls fetch directly', () => {
     const { traceId, spanId } = span.spanContext()
     expect(sent[0].headers.get('traceparent')).toBe(`00-${traceId}-${spanId}-01`)
     expect(sent[0].headers.get('content-type')).toBe('application/json') // the caller's headers are kept
+  })
+})
+
+// A page that unmounts, or starts a newer request, cancels its old one on purpose (#4878).
+describe('cancelled and timed-out requests', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('does not log or trace a request the caller cancelled as a failure', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const ctl = new AbortController()
+    const request = api.get('/slow', { signal: ctl.signal })
+    ctl.abort()
+    await expect(request).rejects.toMatchObject({ isCancelled: true })
+    expect(logged).not.toHaveBeenCalled()
+    expect(onlySpan().status.code).not.toBe(SpanStatusCode.ERROR)
+  })
+
+  it('still logs a request that ran out of time', async () => {
+    vi.useFakeTimers()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const failed = expect(api.get('/slow', { signal: new AbortController().signal })).rejects.toMatchObject({
+      isTimeout: true,
+    })
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
+    await failed
+    expect(logged).toHaveBeenCalledWith('[FETCH] Timeout/abort:', expect.stringContaining('/slow'))
+    expect(onlySpan().status.code).toBe(SpanStatusCode.ERROR)
   })
 })

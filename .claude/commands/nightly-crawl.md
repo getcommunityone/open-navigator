@@ -317,11 +317,13 @@ the `nightly_meetings` build below moves `meeting_browse`, `event_decision` and 
 
 Then the meeting list and the tables under it, by name (#4523). They are tagged `protected_after_drop`, so
 `nightly_safe` skips them, and from late November the live meeting list stopped getting new meetings. The
-`nightly_meetings` selector rebuilds just these eight. Each one carries a check inside its own transaction: the meeting
+`nightly_meetings` selector rebuilds just these eight, and first `int_event_documents__meta`, the list
+`event_documents` finds new transcripts in (#5067). Each of the eight carries a check inside its own transaction: the meeting
 list and the two transcript tables roll back if they would lose any meeting or video they already had, other than
 ones removed for a recorded reason such as a junk channel (`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
 (`guard_no_shrink`). Build it as `nightly_meetings_topic_nightly`, which leaves out three topic tests that dbt pulls in
-and that fail until the topic links step below has scanned the new transcripts (#4582). Record the list's size and
+and that fail until the topic links step below has scanned the new transcripts (#4582), and four
+`assert_recorded_meeting_*` tests, which run when `int_recorded_meeting` is built (#5067). Record the list's size and
 newest date before and after:
 
 ```bash
@@ -353,17 +355,18 @@ cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 --
 
 A failure here is handled like the rebuild above: stop before publishing, report the node and its error line.
 
-Check the trending-terms privacy guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
-in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751):
+Check the yearly-total and trending-terms guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
+in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751, #1752):
 
 ```bash
 cd dbt_project && .venv_dbt/bin/dbt test --select \
+  assert_trending_meeting_base_matches_recorded_year \
   assert_trending_term_sensitive_matches_candidate \
   assert_trending_term_evidence_no_speaker_on_sensitive
 ```
 
-If either fails, **stop before step 5 (Publish to Neon)** until you rebuild `int_trending_term__candidate`,
-`trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
+If any fails, **stop before step 5 (Publish to Neon)** until you rebuild `int_trending_term__meeting`,
+`int_trending_term__candidate`, `trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
 `CIVIC_SERVING` and has no `--exclude` flag, so leaving them out requires an explicit `--only` list without them).
 
 Then rebuild the website matching quality page (#2759). It selects its models by name, so it rebuilds nothing else, and

@@ -237,6 +237,7 @@ from scripts.discovery.jurisdiction_discovery_pipeline import (
     jurisdiction_pk_from_geoid,
     resolve_database_url,
 )
+from core_lib.http import USER_AGENT
 from core_lib.jurisdictions.jurisdiction_id import parse_jurisdiction_id as _parse_jurisdiction_id
 from core_lib.gdrive_paths import (
     resolve_scraped_meetings_output_root,
@@ -1713,10 +1714,7 @@ class MeetingsScrapeResult:
     civicclerk_tenant: str = ""
 
 
-_DEFAULT_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/120.0.0.0 Safari/537.36 OpenNavigatorMeetings/1.0"
-)
+_DEFAULT_UA = USER_AGENT
 
 
 def _http_verify() -> bool:

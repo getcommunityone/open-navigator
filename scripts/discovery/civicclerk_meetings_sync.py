@@ -53,12 +53,10 @@ from scrapers.discovery.meeting_document_naming import (
 )
 from scripts.discovery.meetings_platform_heuristics import classify_document
 from core_lib.gdrive_paths import resolve_scraped_meetings_output_root
+from core_lib.http import USER_AGENT
 from scripts.utils.http_url_normalize import normalize_http_url_path_encoding as _normalize_http_url_path_encoding
 
-_DEFAULT_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/120.0.0.0 Safari/537.36 OpenNavigatorMeetings/1.0"
-)
+_DEFAULT_UA = USER_AGENT
 
 _DOWNLOADABLE_TYPES = frozenset(
     {"agenda", "agenda packet", "minutes", "notice", "other", "packet", "supplement"}

@@ -64,12 +64,12 @@ describe('the chain from meeting to outcome (#1314)', () => {
     })
     const counted: ChainMeetings = { status: 'ready', count: 89 }
     expect(outcomesHeadline(d, 'data centers', 'Alabama', counted)).toBe(
-      'In Alabama, data centers came up in 89 meetings; local bodies voted or put it off in 32.',
+      'In Alabama, records mention data centers in 89 meetings; local bodies voted or put it off in 32.',
     )
     expect(chainSteps(d, 'data centers', words, counted).find((s) => s.id === 'meetings')).toMatchObject({
       count: 89,
       available: true,
-      line: 'Meetings where data centers came up.',
+      line: 'Meetings whose records mention data centers.',
     })
   })
 

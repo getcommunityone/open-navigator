@@ -79,6 +79,9 @@ function PublisherBadge({ item, label }: { item: NewsItem; label: string }) {
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
+        onLoad={(e) => {
+          if (e.currentTarget.naturalWidth === 0) setFailed(true)
+        }}
         className="h-5 w-5 shrink-0 rounded-sm object-contain"
         data-testid="news-publisher-favicon"
       />

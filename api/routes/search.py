@@ -2383,14 +2383,14 @@ async def unified_search(
         # A parallel data change is folding homeowners/residents into mdm_person, so
         # this category will include residents automatically — no API change needed.
         if 'persons' in requested_types:
-            search_tasks.append(('persons', search_postgres.search_persons_pg(q, state, city=city, jurisdiction_id=jurisdiction_id, limit=search_limit)))
+            search_tasks.append(('persons', search_postgres.search_persons_pg(q, state, city=city, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset)))
 
         # "leaders" — elected/appointed government officials (contact_official),
         # title-aware so a query like "Mayor" returns officials (result_type='leader').
         # This is now its OWN category, distinct from "persons". (Aliases
         # 'contacts'/'officials' already normalized to 'leaders' above.)
         if 'leaders' in requested_types:
-            search_tasks.append(('leaders', search_postgres.search_officials_pg(q, state, city=city, limit=search_limit, county_fips=county_fips)))
+            search_tasks.append(('leaders', search_postgres.search_officials_pg(q, state, city=city, limit=search_limit, offset=search_offset, county_fips=county_fips)))
 
         if 'meetings' in requested_types:
             search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort, body_type=body_type, dates=dates)))

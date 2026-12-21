@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -26,6 +27,10 @@ APPEND_ONLY = {
     "event_decision",
 }
 
+# Built first in the same run: event_documents finds new transcripts and refreshes places and dates from it (#5067).
+# A plain table rebuild; event_documents' own key guard stops a short one from removing transcripts.
+SYNC_INPUTS = {"int_event_documents__meta"}
+
 
 def selector_models() -> set[str]:
     selectors = yaml.safe_load(SELECTORS.read_text())["selectors"]
@@ -44,7 +49,16 @@ def model_sql(name: str) -> str:
 
 
 def test_selector_is_exactly_the_guarded_models() -> None:
-    assert selector_models() == set(KEY_GUARDED) | SHRINK_GUARDED | APPEND_ONLY
+    assert selector_models() == set(KEY_GUARDED) | SHRINK_GUARDED | APPEND_ONLY | SYNC_INPUTS
+
+
+def test_the_tables_the_sync_reads_are_built_in_the_same_run() -> None:
+    """A stale int_event_documents__meta hides new transcripts and reviewed places from event_documents (#5067)."""
+    sync = (DBT / "macros" / "event_documents_sync.sql").read_text()
+    read = set(re.findall(r"ref\('(int_event_documents__\w+)'\)", sync + model_sql("event_documents")))
+    tables = {name for name in read if "materialized='table'" in model_sql(name)}
+    assert tables == SYNC_INPUTS
+    assert tables <= selector_models()
 
 
 def test_key_guarded_models_carry_the_post_hook() -> None:

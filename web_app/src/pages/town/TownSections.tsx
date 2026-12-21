@@ -20,6 +20,7 @@ import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
 import PastRecordings from '../../components/place/PastRecordings'
 import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
+import { ResidentMoneyPrograms } from '../../components/place/ResidentMoneyPrograms'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
@@ -27,6 +28,9 @@ import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import MeetingDocumentsByYear from '../MeetingDocuments'
 import { townLabel, useTown } from './TownLayout'
+import SectionHero from './SectionHero'
+import { storyPicture } from '../../utils/storyPictures'
+import { formatRelativeDate } from '../../utils/relativeDate'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -51,38 +55,57 @@ function MeetingsPage() {
     !data.recentError &&
     data.recentMeetings.length === 0 &&
     ['contested', 'flags'].every((id) => !data.lensById[id] || data.lensById[id]!.cards.length === 0)
+  const leadMeeting = data.recentMeetings[0]
+  const leadMeetingPic = leadMeeting
+    ? storyPicture({ title: leadMeeting.title ?? '', source_kind: 'meeting', subject: null })
+    : 'public-meeting'
   return (
     <div data-testid="town-meetings">
       <SectionTitle>Meetings in {place.name}</SectionTitle>
-      {/* #4400: the next meetings first, each with Add to calendar; the record of past ones follows. */}
-      <TownComingUp place={place} />
-      {/* The latest list reaches back 180 days; a place recorded only before that still has recordings (#4221). */}
-      {none && (
-        <PastRecordings
-          jurisdictionId={place.jurisdiction_id}
-          placeName={place.name}
-          fallback={
-            <p className="mt-4 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-recorded-meetings">
-              {place.jurisdiction_type === 'county'
-                ? `No recorded meetings of ${place.name}’s own government yet.`
-                : `No recorded meetings for ${place.name} yet.`}
-            </p>
-          }
-        />
-      )}
-      {data.recentPending && (
-        <div className="mt-6">
-          <PanelSkeleton what="the latest meetings" minHeight={420} />
+      <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="min-w-0">
+          <SectionHero
+            picture={leadMeetingPic}
+            kicker="Latest meeting"
+            title={leadMeeting?.title ?? `Public meetings in ${place.name}`}
+            meta={leadMeeting?.date ? formatRelativeDate(leadMeeting.date) : 'Upcoming agendas, recordings and transcripts.'}
+            to={leadMeeting?.meeting_id ? `/meetings/${leadMeeting.meeting_id}` : undefined}
+            actionLabel={leadMeeting?.meeting_id ? 'Open meeting details' : undefined}
+            testId="meetings-hero"
+          />
+          {/* The latest list reaches back 180 days; a place recorded only before that still has recordings (#4221). */}
+          {none && (
+            <PastRecordings
+              jurisdictionId={place.jurisdiction_id}
+              placeName={place.name}
+              fallback={
+                <p className="mt-4 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-recorded-meetings">
+                  {place.jurisdiction_type === 'county'
+                    ? `No recorded meetings of ${place.name}’s own government yet.`
+                    : `No recorded meetings for ${place.name} yet.`}
+                </p>
+              }
+            />
+          )}
+          {data.recentPending && (
+            <div className="mt-6">
+              <PanelSkeleton what="the latest meetings" minHeight={420} />
+            </div>
+          )}
+          <MeetingHighlights data={data} placeLabel={place.name} quietWhenEmpty />
+          <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          <div className="mt-10">
+            <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          </div>
+          <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
         </div>
-      )}
-      <MeetingHighlights data={data} placeLabel={place.name} quietWhenEmpty />
-      <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      <div className="mt-10">
-        <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+        <aside className="min-w-0 space-y-6">
+          {/* #4400: the next meetings, each with Add to calendar. */}
+          <TownComingUp place={place} />
+          <TownFollow place={place} kind="follow" />
+        </aside>
       </div>
-      <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
-      <TownFollow place={place} kind="follow" />
     </div>
   )
 }
@@ -110,23 +133,30 @@ export function LocalLaws({ items, total, placeName }: { items: LegislationItem[
       <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
         {items.map((i) => {
           const title = `${i.identifier}: ${i.title}`
-          const cls = 'font-medium text-gray-900 hover:underline'
+          const isExternal = /^https?:\/\//.test(i.url)
+          const meta = [i.status ? i.status.charAt(0).toUpperCase() + i.status.slice(1) : null, lawDate(i.final_action_date ?? i.introduced_date)]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <li key={i.legislative_item_id} className="px-4 py-3">
-              {/^https?:\/\//.test(i.url) ? (
-                <a href={i.url} target="_blank" rel="noopener noreferrer" className={cls}>
-                  {title}
-                </a>
+              {isExternal ? (
+                <span className="font-medium text-gray-900">{title}</span>
               ) : (
-                <Link to={i.url} className={cls}>
+                <Link to={i.url} className="font-medium text-gray-900 hover:underline">
                   {title}
                 </Link>
               )}
-              <p className="text-sm text-gray-600">
-                {[i.status ? i.status.charAt(0).toUpperCase() + i.status.slice(1) : null, lawDate(i.final_action_date ?? i.introduced_date)]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
+              {(meta || isExternal) && (
+                <p className="text-sm text-gray-600">
+                  {meta}
+                  {meta && isExternal ? ' · ' : null}
+                  {isExternal && (
+                    <a href={i.url} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline hover:text-teal-900">
+                      View the source
+                    </a>
+                  )}
+                </p>
+              )}
             </li>
           )
         })}
@@ -188,22 +218,65 @@ export function TownGovernment() {
     staleTime: 30 * 60_000,
     retry: 1,
   })
+  const leadLaw = laws.data?.items[0]
+  const leadLawUrl = leadLaw?.url ?? ''
+  const leadLawMeta = leadLaw
+    ? [leadLaw.status ? leadLaw.status.charAt(0).toUpperCase() + leadLaw.status.slice(1) : null, lawDate(leadLaw.final_action_date ?? leadLaw.introduced_date)]
+        .filter(Boolean)
+        .join(' · ')
+    : null
   return (
     <div data-testid="town-government">
       <div className="mb-6">
         <SectionTitle>Government in {place.name}</SectionTitle>
-        <p className="mt-2 text-gray-700">
-          Not sure who makes the decisions where you live?{' '}
-          <Link to="/who-governs" className="font-semibold text-teal-800 underline">
-            Look it up by ZIP code
-          </Link>
-        </p>
-        <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       </div>
-      <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
-      {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}
-      <PlaceMoneyAndTalk jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      {contacts.data && <ContactOfficials contacts={contacts.data} place={place} />}
+      <div className="grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="min-w-0">
+          {leadLaw ? (
+            <SectionHero
+              picture="laws"
+              kicker="Latest local law"
+              title={`${leadLaw.identifier}: ${leadLaw.title}`}
+              meta={leadLawMeta}
+              to={/^https?:\/\//.test(leadLawUrl) ? undefined : leadLawUrl}
+              externalHref={/^https?:\/\//.test(leadLawUrl) ? leadLawUrl : undefined}
+              actionLabel={/^https?:\/\//.test(leadLawUrl) ? 'View the source' : 'Read details'}
+              testId="government-hero"
+            />
+          ) : (
+            <SectionHero
+              picture="city-hall"
+              kicker="Local government"
+              title={`Who governs ${place.name}`}
+              meta="Council, boards, ordinances and public records on file."
+              to="/who-governs"
+              actionLabel="Look up by ZIP code"
+              testId="government-hero"
+            />
+          )}
+          <div className="mt-6">
+            <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
+          </div>
+          {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}
+          <PlaceMoneyAndTalk jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+        </div>
+        <aside className="min-w-0 space-y-6">
+          <div className="rounded-xl border border-gray-200 bg-white p-5">
+            <p className="text-sm text-gray-700">
+              Not sure who makes the decisions where you live?{' '}
+              <Link to="/who-governs" className="font-semibold text-teal-800 underline">
+                Look it up by ZIP code
+              </Link>
+            </p>
+            <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          </div>
+          {contacts.data && (
+            <div className="[&>section]:mt-0">
+              <ContactOfficials contacts={contacts.data} place={place} />
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   )
 }
@@ -217,24 +290,48 @@ export function TownMoney() {
   return (
     <div data-testid="town-money">
       <SectionTitle>{PLAIN_NAMES.taxes}</SectionTitle>
-      <p className="mb-5 mt-2 text-gray-700">See what you pay, where it goes and what it means for your grandkids.</p>
-      <MoneyGameModal
-        key={place.jurisdiction_id}
-        inline
-        open
-        onClose={() => undefined}
-        stateCode={isCounty || isCity ? (place.state_code ?? undefined) : undefined}
-        city={isCity ? place.name : undefined}
-        county={isCounty ? place.name : (place.county_name ?? undefined)}
-        requestedLabel={isCounty || isCity ? place.name : undefined}
-      />
-      <section className="mt-12" aria-labelledby="money-moves">
-        <h2 id="money-moves" className="mb-3 text-2xl font-bold text-gray-900">
-          {PLAIN_NAMES.spending}
-        </h2>
-        <FollowTheMoney embedded jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      </section>
-      <TownFollow place={place} kind="follow" />
+      <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="min-w-0">
+          <SectionHero
+            picture="budget-and-taxes"
+            kicker="Budgets & taxes"
+            title={`Where taxes go in ${place.name}`}
+            meta="See what you pay, where it goes and what it means for your grandkids."
+            testId="money-hero"
+          />
+          <div className="mt-6">
+            <MoneyGameModal
+              key={place.jurisdiction_id}
+              inline
+              open
+              onClose={() => undefined}
+              stateCode={isCounty || isCity ? (place.state_code ?? undefined) : undefined}
+              city={isCity ? place.name : undefined}
+              county={isCounty ? place.name : (place.county_name ?? undefined)}
+              requestedLabel={isCounty || isCity ? place.name : undefined}
+            />
+          </div>
+          <section className="mt-10" aria-labelledby="money-moves">
+            <h2 id="money-moves" className="mb-3 text-2xl font-bold text-gray-900">
+              {PLAIN_NAMES.spending}
+            </h2>
+            <FollowTheMoney embedded jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          </section>
+          <ResidentMoneyPrograms jurisdictionId={place.jurisdiction_id} placeName={place.name} mode="money" />
+        </div>
+        <aside className="min-w-0 space-y-6">
+          <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-700">
+            <p className="font-semibold text-gray-900">Compare spending & talk</p>
+            <p className="mt-1">
+              See how {place.name}’s budget lines up with what came up in recent public meetings on the{' '}
+              <Link to="../government" relative="path" className="font-semibold text-teal-800 underline">
+                Government tab
+              </Link>.
+            </p>
+          </div>
+          <TownFollow place={place} kind="follow" />
+        </aside>
+      </div>
       <GiveLine lead="Was this useful?" action="" topic="" stateCode={place.state_code ?? null} />
     </div>
   )
@@ -249,8 +346,23 @@ export function TownCommunity() {
       <div className="mb-6">
         <SectionTitle>Community in {place.name}</SectionTitle>
       </div>
-      <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      <PlacesOfWorship jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      <div className="grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="min-w-0">
+          <SectionHero
+            picture="shelters"
+            kicker="Local help & community"
+            title={`Community resources in ${place.name}`}
+            meta="Shelter, food, health care and community organizations nearby."
+            testId="community-hero"
+          />
+          <div className="mt-6">
+            <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          </div>
+        </div>
+        <aside className="min-w-0 space-y-6">
+          <PlacesOfWorship jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+        </aside>
+      </div>
     </div>
   )
 }

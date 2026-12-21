@@ -164,6 +164,8 @@ class YouTubeChannelDiscovery:
         self.key_pool = YouTubeKeyPool.from_env(preferred=youtube_api_key)
         self.api_key = youtube_api_key or (KEY_ENV if self.key_pool.has_keys else None)
         self.api_calls_skipped = 0
+        # #5051: VidNavigator searches that answered (a cached answer counts); a failed call doesn't.
+        self.vidnav_searches_finished = 0
         # Set once the API answers 429 or every key is out of quota: later searches are skipped for the run (#3689).
         self.api_search_stopped = False
         # VidNavigator's YouTube search, run alongside the API search (#4887); no key leaves it off.
@@ -1153,6 +1155,14 @@ class YouTubeChannelDiscovery:
                             )
                         )
                 except Exception as exc:
+                    if isinstance(exc, (httpx.TimeoutException, httpx.TransportError)):
+                        # Stop hammering guessed search URLs on a hanging or unreachable host (#4687).
+                        logger.debug(
+                            "YouTube scrape: {} transport failure ({}); stopping site search on this host",
+                            search_url,
+                            type(exc).__name__,
+                        )
+                        return channels, home_status
                     logger.trace(f"Site search scrape failed for {search_url}: {exc}")
                 if channels:
                     return channels, home_status
@@ -1565,6 +1575,7 @@ class YouTubeChannelDiscovery:
         videos = await self.vidnav.search_videos(query) if self.vidnav is not None else None
         if videos is None:
             return []
+        self.vidnav_searches_finished += 1
         grouped = channels_from_videos(videos)
         logger.info("VidNavigator search {!r}: {} video(s), {} channel(s)", query, len(videos), len(grouped))
         stats_by_id: dict[str, dict[str, Any]] = {}

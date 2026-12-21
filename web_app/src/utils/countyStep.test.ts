@@ -36,8 +36,8 @@ describe('countyOfPlace', () => {
 
 describe('countyMeetings', () => {
   it('the county government plus every place inside the county', () => {
-    expect(countyMeetings(walton, byPlace, feats, project)).toEqual({ name: 'Walton County', meetings: 5 })
-    expect(countyMeetings(okaloosa, byPlace, feats, project)).toEqual({ name: 'Okaloosa County', meetings: 4 })
+    expect(countyMeetings(walton, byPlace, feats, project)).toEqual({ name: 'Walton County', meetings: 5, geoid: walton.id })
+    expect(countyMeetings(okaloosa, byPlace, feats, project)).toEqual({ name: 'Okaloosa County', meetings: 4, geoid: okaloosa.id })
   })
   it('names counties as people say them, parishes in Louisiana', () => {
     expect(countyLabel('Walton', '12')).toBe('Walton County')

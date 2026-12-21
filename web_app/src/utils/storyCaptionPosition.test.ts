@@ -142,7 +142,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     expect(s.kind).toBe('wider_position')
     expect(s.widerPlace).toBe('Alabama')
     expect(captionText(s, 'data centers')).toBe("In most meetings we've read in Alabama, residents who spoke were against data centers.")
-    expect(s.basis).toMatch(/^Tuscaloosa, Alabama talked about data centers in 2 meetings\. Of its 2 meetings read, the public spoke in 1, under the 3 a conclusion of its own needs\. Across Alabama, /)
+    expect(s.basis).toMatch(/^Tuscaloosa, Alabama has 2 meetings whose records mention data centers\. Of its 2 meetings read, the public spoke in 1, under the 3 a conclusion of its own needs\. Across Alabama, /)
   })
 
   const NATIONAL_DC = { level: 'national' as const, state_code: null, state: null, lean_meetings: 900, public_against_meetings: 300, public_against_states: 30, public_for_meetings: 20, public_split_meetings: 20, public_silent_meetings: 560, disagreement_meetings: 0 }
@@ -153,7 +153,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     expect(n.basis).toMatch(/^Most meetings were against data centers: 310 of 341 where the public spoke\. /)
     // A place too thin of its own never borrows America's conclusion (#1316): it keeps its own count title.
     const t = pickCaption('data-centers', facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [NATIONAL_DC] }), tus)
-    expect(captionText(t, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
+    expect(captionText(t, 'data centers')).toBe('Tuscaloosa, Alabama has 2 meetings whose records mention data centers.')
     const sp = pickCaption('short-term-rentals', facts({ against: 30, for: 30, split: 10, silent: 0 }), nat)
     expect(captionText(sp, 'short-term rentals')).toBe("In meetings we've read in America, residents who spoke were divided on short-term rentals.")
     const ca: StoryScope = { stateCode: 'CA', stateName: 'California', city: null }
@@ -180,7 +180,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const f = facts({ against: 0, for: 0, split: 0, silent: 5 }, cle, { wider: [ohRed, NATIONAL_DC] })
     const c = pickCaption('data-centers', f, cle)
     expect(c.kind).toBe('wider_position')
-    expect(c.basis).toMatch(/^Cleveland, Ohio talked about data centers in 700 meetings\. Of its 5 meetings read, the public spoke on it in none\./)
+    expect(c.basis).toMatch(/^Cleveland, Ohio has 700 meetings whose records mention data centers\. Of its 5 meetings read, the public spoke on it in none\./)
     expect(c.basis).not.toMatch(/\b0 /)
   })
 

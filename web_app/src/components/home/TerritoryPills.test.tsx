@@ -85,7 +85,7 @@ describe('pill colour and the 0-meeting state (#1137)', () => {
 
   it('uses totalMeetings for the title and explains unplaced meetings in the caption (#4780)', () => {
     const html = renderMap([al, pr], { totalMeetings: 100 })
-    expect(html).toContain('100 meetings nationwide')
+    expect(html).toContain('Records nationwide mention data centers in 100 meetings')
     expect(html).toContain('60 placed in a state; 40 meetings are not placed in a state')
   })
 

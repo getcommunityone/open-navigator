@@ -29,6 +29,14 @@ check tries again.
 
 **What it can't see:** a job that keeps writing its log but gets nothing done, and a machine that is off or asleep.
 
+## It restarts dead Batch jobs launches (#5051)
+
+Each check also asks the local API for the Batch jobs launch status (`GET /api/batch-jobs/launch` on
+`JOB_WATCH_API_URL`, default `http://localhost:8001`). That call is what restarts a launch that died with no exit status.
+Before #5051 only the open Batch jobs page made it, so a Discover run that died at night stayed down until morning. Set
+`JOB_WATCH_API_URL=0` to turn the call off. When the API is down the check logs that and goes on with its alerts. The
+call stays on this machine.
+
 ## What leaves the machine
 
 Alerts go through [ntfy](https://ntfy.sh). Since #4944 they go to our own ntfy server on this machine, reached by the
@@ -171,3 +179,6 @@ the local frontend quickly:
 .venv/bin/python -m hosting.city_batch_load --batch-size 5 --selector nightly_meetings_topic_nightly
 .venv/bin/python -m hosting.city_batch_load --cities tuscaloosa-al,atlanta-ga --no-dbt
 ```
+
+`nightly_meetings_topic_nightly` leaves out the seven topic and recorded-meeting tests that the topic nightly's second step
+runs (#5067). A city batch has no such step, so they run at the next topic nightly.

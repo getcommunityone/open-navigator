@@ -811,6 +811,10 @@ app.include_router(funding_grants_routes.router, prefix="/api")
 from api.routes import public_services as public_services_routes
 
 app.include_router(public_services_routes.router, prefix="/api")
+# Resident-facing money programs, incentives, STR fees, and boat/gun licenses.
+from api.routes import money_programs as money_programs_routes
+
+app.include_router(money_programs_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Which release is running (#3594): GET /api/version.
 from api.routes import version as version_routes

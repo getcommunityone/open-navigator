@@ -846,7 +846,8 @@ async def search_persons_pg(
     state: Optional[str] = None,
     city: Optional[str] = None,
     jurisdiction_id: Optional[str] = None,
-    limit: int = 10
+    limit: int = 10,
+    offset: int = 0,
 ) -> List[SearchResult]:
     """
     Search people using PostgreSQL, backed by the MDM person master (mdm_person).
@@ -961,9 +962,11 @@ async def search_persons_pg(
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
-        # limit param is shared by both branches
+        # limit/offset params are shared by both branches (#5018)
         limit_idx = idx
         params.append(limit)
+        offset_idx = idx + 1
+        params.append(max(offset, 0))
 
         base_select = f"""
             p.master_person_id,
@@ -1018,7 +1021,7 @@ async def search_persons_pg(
                         ORDER BY {inner_order}
                     ) dd
                     ORDER BY {outer_order}
-                    LIMIT ${limit_idx}
+                    LIMIT ${limit_idx} OFFSET ${offset_idx}
                 ) d
                 {lateral}
                 ORDER BY {outer_order}
@@ -1049,7 +1052,7 @@ async def search_persons_pg(
                         LIMIT {PERSON_CANDIDATE_CAP}
                     ) p
                     ORDER BY p.master_person_id
-                    LIMIT ${limit_idx}
+                    LIMIT ${limit_idx} OFFSET ${offset_idx}
                 ) d
                 {lateral}
                 ORDER BY {outer_order}
@@ -1137,6 +1140,7 @@ async def search_officials_pg(
     state: Optional[str] = None,
     city: Optional[str] = None,
     limit: int = 10,
+    offset: int = 0,
     county_fips: Optional[str] = None,
 ) -> List[SearchResult]:
     """
@@ -1289,12 +1293,14 @@ async def search_officials_pg(
 
         limit_idx = idx
         params.append(limit)
+        offset_idx = idx + 1
+        params.append(max(offset, 0))
 
         cols = """id, full_name, title, jurisdiction, state_code, state,
                   party, district, office, email, phone, photo_url, is_current"""
 
         # Inner query caps the candidate scan (trgm GIN fills it fast); the outer
-        # select ranks + orders only the capped set, then trims to `limit`.
+        # select ranks + orders only the capped set, then trims to `limit`/`offset` (#5018).
         sql = f"""
             SELECT {cols}, score
             FROM (
@@ -1304,7 +1310,7 @@ async def search_officials_pg(
                 LIMIT {OFFICIAL_CANDIDATE_CAP}
             ) cand
             ORDER BY {order_by}
-            LIMIT ${limit_idx}
+            LIMIT ${limit_idx} OFFSET ${offset_idx}
         """
 
         async with pool.acquire() as conn:
@@ -4693,6 +4699,7 @@ async def search_news_pg(
         date_str = story_at.strftime('%Y-%m-%d') if story_at else None
         publisher = r.get("publisher") or ''
         place = r.get("jurisdiction_name") or r.get("state_code") or ''
+        story_id = r.get('news_story_id')
         results.append(SearchResult(
             result_type='news',
             title=re.sub(r"</?mark>", "", r["title"] or "", flags=re.IGNORECASE),
@@ -4701,10 +4708,12 @@ async def search_news_pg(
                 p for p in (publisher, date_str, place, "link searches for the headline" if r.get("url_kind") == "search" else None) if p
             ),
             description=r.get("snippet") or r["title"] or '',
-            url=r["url"],
+            # #5045: open our intermediary news page (source, archive.org when held, summary, citations).
+            url=f"/news/{quote(str(story_id), safe='')}" if story_id else r["url"],
             score=1.0,
             metadata={
-                'news_story_id': r.get('news_story_id'),
+                'news_story_id': story_id,
+                'source_url': r["url"],
                 'source': publisher or None,
                 'date': date_str,
                 'state_code': r.get('state_code'),

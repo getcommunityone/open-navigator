@@ -30,6 +30,7 @@ import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { HeroMapHostProvider, HeroMapSlot, useHeroMap } from './heroMapHost'
 import { buildTopicMapProps } from './topicMapProps'
 import { HomeKpiRows } from './HomeOutcomesScroller'
 import { useInsightYears } from '../chart/useInsightYears'
@@ -98,7 +99,15 @@ export function subjectWords(name: string): string {
     .join(' ')
 }
 
-export default function HomeDataStories({ stateCode, city = null, onPlaceApply }: Props) {
+export default function HomeDataStories(props: Props) {
+  return (
+    <HeroMapHostProvider>
+      <HomeDataStoriesInner {...props} />
+    </HeroMapHostProvider>
+  )
+}
+
+function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
   // The place asked (the URL keeps it) and the place the story speaks for (#1285): a city with fewer than 5 meetings steps
   // up to its state, a state with fewer to the country, and the subtitle says why. Title, counts, quotes and map follow it.
@@ -330,6 +339,39 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
   const mapToCountry = () => (scope.stateCode && !mapOnly ? applyPlace?.(null, null) : mapDrill.open(null))
+  const showingDc = !resolving && !(candidate && hot.yoy) && !topicDef
+  useHeroMap(
+    showingDc
+      ? (!mapState && national.isError) || topicStates.isError ? (
+          <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
+        ) : (
+          <HomeStoryMap
+            topicId={topicId}
+            mapState={mapState ?? null}
+            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
+            {...buildTopicMapProps({
+              slug: 'data-centers',
+              subject: dcTopic,
+              mapState: mapState ?? null,
+              highlight: scope.stateCode ?? null,
+              scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
+              byState: topicStates.data?.states,
+              quotes,
+              cardSlot,
+              kpiSlot,
+              href: (code) => storyHref('data-centers', code, 'screen=overview'),
+              reads,
+              positions,
+              insightExtras: { years: dcYears, ...dcHeatConcern },
+              officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
+              onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
+              rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true },
+            })}
+          />
+        )
+      : undefined,
+  )
 
   // What happens next (#1302). On a wide screen its facts sit in the story card's text column under Start, or in the drilled
   // card (#2518), so each shows once; the strip under the story is the phone's.
@@ -374,12 +416,18 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               <PanelSkeleton what="this story" minHeight={240} />
             )}
           </div>
-        ) : candidate && hot.yoy ? (
-          <HomeCandidateTopicCard key={candidate.slug} topic={candidate} yoy={hot.yoy} onPlaceApply={applyPlace} topicControl={topicControl} />
+        ) : (
+        <div
+          className="home-story-card"
+          data-scope-level={scopeLevel}
+          data-hero-topic={candidate && hot.yoy ? candidate.slug : undefined}
+          data-hero-kind={candidate && hot.yoy ? 'meetings' : undefined}
+        >
+        {candidate && hot.yoy ? (
+          <HomeCandidateTopicCard topic={candidate} yoy={hot.yoy} onPlaceApply={applyPlace} topicControl={topicControl} />
         ) : topicDef ? (
           <HomeTopicStoryCard def={topicDef} scope={asked} query={q} onPlaceApply={applyPlace} topicControl={topicControl} whatNext={factsColumn} />
         ) : (
-        <div className="home-story-card" data-scope-level={scopeLevel} key="data-centers">
           <HomeStoryCardBody
             textKey="data-centers"
             head={<>
@@ -431,44 +479,10 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               slotRef={setCardSlot}
             />
             </>}
-            map={
-          <div className="home-story-map">
-            {(!mapState && national.isError) || topicStates.isError ? (
-              <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-            ) : (
-              <>
-              {/* The country is the square map; a state is the shape map, flown into from the squares (#2431). */}
-              <HomeStoryMap
-                topicId={topicId}
-                mapState={mapState ?? null}
-                onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
-                {...buildTopicMapProps({
-                  slug: 'data-centers',
-                  subject: dcTopic,
-                  mapState: mapState ?? null,
-                  highlight: scope.stateCode ?? null,
-                  // #2468: the county of the city in the URL is marked even when the story steps up to the state.
-                  scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
-                  byState: topicStates.data?.states,
-                  quotes,
-                  cardSlot,
-                  kpiSlot,
-                  href: (code) => storyHref('data-centers', code, 'screen=overview'),
-                  reads,
-                  positions,
-                  insightExtras: { years: dcYears, ...dcHeatConcern },
-                  // The count for the scope in effect, the one the paragraph above prints (#1760).
-                  officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
-                  onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
-                  rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true },
-                })}
-              />
-              </>
-            )}
-          </div>
-            }
+            map={null}
           />
+        )}
+        <HeroMapSlot />
         </div>
         )}
         </div>

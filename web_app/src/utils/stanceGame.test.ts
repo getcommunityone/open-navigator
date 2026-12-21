@@ -326,7 +326,7 @@ describe('dots drawn from a count', () => {
     const spec = chartSpec('meeting-mentions', { counts: { passages: 6323, meetings: 1859, site_specific: 0 }, items: [] } as never, null, 'meetings')!
     expect(spec.perDot).toBe(10)
     expect(spec.drawn).toBe(186)
-    expect(spec.groups[0]!.heading).toBe('Meetings where a data center came up · 1,859 meetings')
+    expect(spec.groups[0]!.heading).toBe('Meetings whose records mention data centers · 1,859 meetings')
     expect(spec.groups[0]!.dots.reduce((a, d) => a + (d.weight ?? 1), 0)).toBe(1859)
     expect(spec.drawn).toBeLessThanOrEqual(COUNT_DOT_CAP)
     const big = chartSpec('concerns', { items: [], national: [{ concern: 'noise', mention_count: 700 }, { concern: 'water', mention_count: 501 }] } as never)!

@@ -8,8 +8,9 @@
 /*
     One row per recorded meeting dated in the comparison years (#1399): the meeting base of trending terms.
 
-    "Recorded meeting" is recorded_meeting_year's definition, row for row (a distinct meeting video in
-    event_youtube_with_jurisdiction with a usable transcript, dated, not in the future), so summing this model per year
+    "Recorded meeting" is recorded_meeting_year's definition, row for row (#1752, #2596, #3218): the
+    int_recorded_meeting catalog (event_documents transcripts plus YouTube videos with a transcript), one row
+    per meeting_source_map meeting_key, dated by that map, student events left out. Summing this model per year
     gives recorded_meeting_year's totals (tests/test_trending_terms.py checks it).
 
     counted = the meeting enters the trending-term counts and their denominator:
@@ -27,25 +28,42 @@
 {%- set ya = var('trending_year_a', 2025) %}
 {%- set yb = var('trending_year_b', 2026) %}
 
-with transcripts as (
-    select distinct video_id
-    from {{ ref('stg_bronze_event_youtube_transcript') }}
+with keyed as (
+    select
+        m.video_id,
+        coalesce(k.meeting_date, m.meeting_date) as meeting_date,
+        m.state_code,
+        m.state,
+        m.jurisdiction_id,
+        m.jurisdiction_name,
+        m.jurisdiction_type,
+        m.title as video_title,
+        coalesce(k.meeting_key, m.video_id) as meeting_key
+    from {{ ref('int_recorded_meeting') }} as m
+    left join {{ ref('meeting_source_map') }} as k on k.source_id = m.video_id
+    where m.meeting_date is not null
+      and not exists (
+          select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+      )
+      and not exists (
+          select 1 from {{ ref('student_event_video') }} as sv
+          where sv.video_id = coalesce(k.meeting_key, m.video_id)
+      )
 ),
 
+-- #3218: one row per meeting, the main copy first, as recorded_meeting_year does.
 meetings as (
-    select distinct on (e.video_id)
-        e.video_id,
-        case when e.event_date > current_date then null else e.event_date end as meeting_date,
-        nullif(trim(e.state_code), '')                                        as state_code,
-        nullif(trim(e.state), '')                                             as state,
-        nullif(trim(e.jurisdiction_id), '')                                   as jurisdiction_id,
-        nullif(trim(e.jurisdiction_name), '')                                 as jurisdiction_name,
-        nullif(trim(e.jurisdiction_type), '')                                 as jurisdiction_type,
-        nullif(trim(e.title), '')                                             as video_title
-    from {{ ref('event_youtube_with_jurisdiction') }} as e
-    inner join transcripts as t on t.video_id = e.video_id
-    where nullif(trim(e.video_id), '') is not null
-    order by e.video_id, e.event_date desc nulls last
+    select distinct on (meeting_key)
+        video_id,
+        meeting_date,
+        state_code,
+        state,
+        jurisdiction_id,
+        jurisdiction_name,
+        jurisdiction_type,
+        video_title
+    from keyed
+    order by meeting_key, (video_id = meeting_key) desc, video_id
 ),
 
 docs as (
@@ -82,6 +100,7 @@ classified as (
     left join docs as d on d.video_id = m.video_id
     left join turns as t on t.video_id = m.video_id
     where m.meeting_date is not null
+      and m.meeting_date <= current_date
       and extract(year from m.meeting_date)::int in ({{ ya }}, {{ yb }})
 )
 

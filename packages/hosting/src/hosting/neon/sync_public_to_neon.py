@@ -363,6 +363,7 @@ CIVIC_SERVING = frozenset(
         # static lookup (~32k city→county rows). Required by the county_fips
         # search filter — must exist on Neon or that API leg errors.
         "jurisdiction_county_crosswalk",
+        "jurisdiction_county",
         # finance / money lenses — jurisdiction_finance_category (~40 MB) is
         # required by /api/local-finance/combined and the homepage money game;
         # without it those routes 500 on Neon.
@@ -520,6 +521,8 @@ LAKEBASE_SERVING = frozenset(
         # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
         "homeless_resource",
         "public_service_link",
+        # resident incentives, programs and licenses for /api/money-programs (#5022)
+        "resident_money_program",
         # ZIP centroids for /api/health-centers/nearby (#2375): one small row per ZCTA, ~33k rows, a few MB.
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
