@@ -77,14 +77,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             Open {town.name}’s page
           </Link>
         )}
-        <button
-          type="button"
-          onClick={() => document.getElementById('home-weekly')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-          className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
-          data-testid="home-follow-jump"
-        >
-          Get {town.name}’s week by email
-        </button>
+        {place.data !== null && (
+          <button
+            type="button"
+            onClick={() => document.getElementById('home-email-signup')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
+            data-testid="home-email-jump"
+          >
+            Get {town.name}’s week by email
+          </button>
+        )}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
@@ -148,7 +150,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
         />
       )}
       {place.data && (
-        <div id="home-weekly">
+        <div id="home-email-signup">
           <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />
         </div>
       )}

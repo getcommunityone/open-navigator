@@ -136,7 +136,7 @@ export default function DiscussionBreakdown({
         data-testid="outcomes-summary-strip"
       >
         <div className="p-5 sm:border-r sm:border-stone-300 border-b sm:border-b-0 border-stone-300">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-700">
+          <p className="font-mono text-xs tracking-[0.14em] text-stone-700">
             Recorded decisions
           </p>
           <p className="mt-1.5 font-serif text-2xl sm:text-[26px] leading-tight text-stone-900">
@@ -164,7 +164,7 @@ export default function DiscussionBreakdown({
         </div>
 
         <div className="p-5">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-700">
+          <p className="font-mono text-xs tracking-[0.14em] text-stone-700">
             Recorded committee votes
           </p>
           <p className="mt-1.5 font-serif text-2xl sm:text-[26px] leading-tight text-stone-900">
@@ -188,11 +188,11 @@ export default function DiscussionBreakdown({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-900 pb-2.5">
         <h2
           id="discussion-breakdown-heading"
-          className="text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-stone-900"
+          className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-stone-900"
         >
           Discussion breakdown — share of {placeName} decisions
         </h2>
-        <div className="inline-flex rounded border border-stone-700 bg-white/70 text-[11px] font-semibold uppercase tracking-wider" role="group" aria-label="Breakdown view">
+        <div className="inline-flex rounded border border-stone-700 bg-white/70 text-[11px] font-semibold tracking-wider" role="group" aria-label="Breakdown view">
           <button
             type="button"
             aria-pressed={mode === 'topic'}
@@ -217,7 +217,7 @@ export default function DiscussionBreakdown({
           {data.topics.map((row) => (
             <li key={row.label} className="grid grid-cols-[minmax(140px,1fr)_1fr] sm:grid-cols-[minmax(220px,360px)_1fr] items-center gap-3 sm:gap-5">
               <span
-                className="truncate text-xs sm:text-[13px] uppercase tracking-[0.06em] text-stone-900"
+                className="truncate text-xs sm:text-[13px] tracking-[0.06em] text-stone-900"
                 title={`${row.label} (${row.count} of ${data.totalDecisions} decisions)`}
               >
                 {row.label}
@@ -241,7 +241,7 @@ export default function DiscussionBreakdown({
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-400/70 pt-2.5 text-[11px] uppercase tracking-[0.08em] text-stone-700">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-400/70 pt-2.5 text-[11px] tracking-[0.08em] text-stone-700">
         <span>
           Based on {data.totalDecisions} recorded decisions across the {data.meetingsRead} most recent {placeName} meetings
         </span>
