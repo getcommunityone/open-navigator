@@ -23,7 +23,7 @@ describe('resolveStoryScope', () => {
   })
   it('hero line: only the shown state\'s own count, said once (#2499)', () => {
     const r = resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 2, county: 'unavailable', stateMeetings: 89 })
-    expect(r.heroLine).toBe('Alabama had 89 meetings on data centers.')
+    expect(r.heroLine).toBe('Alabama had 89 meetings whose records mention data centers.')
     expect(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 5, stateMeetings: 70 }).heroLine).toBeNull()
     expect(resolveStoryScope({ ...base, stateMeetings: 4 }).heroLine).toBeNull()
     expect(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 2, county: { name: 'Test County', meetings: 7 }, stateMeetings: 70 }).heroLine).toBeNull()

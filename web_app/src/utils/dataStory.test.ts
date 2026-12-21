@@ -175,7 +175,7 @@ describe('screenText on a full fixture', () => {
     expect(by.jobs!.headline).toBe('Meetings in Alabama include 12 claims about construction jobs and 7 claims about operations jobs.')
     expect(by.jobs!.context).toContain('Construction claims outnumber operations claims by 5.')
     expect(by.concerns!.headline).toContain('30 of 40 mentions (75%)')
-    expect(by.meetings!.headline).toBe('A data center came up in 3 meetings in Alabama, in 5 quoted passages.')
+    expect(by.meetings!.headline).toBe('Alabama has 3 meetings whose records mention data centers, in 5 quoted passages.')
     expect(by.meetings!.context).toContain('1 passage in 2022, 2 passages in 2024')
     expect(by.agendas!.headline).toContain('In Alabama, 11 meeting agendas name a data center: 2 for upcoming meetings, 9 for past ones.')
     expect(by.decisions!.headline).toBe('Of 7 decisions on a data center item in Alabama, 4 were debated and 3 were taken up without debate.')
@@ -391,7 +391,7 @@ describe('stats and links', () => {
     expect(statsScopeNote(state, al)).toBe('Counts for Alabama.')
     const city = storyStats(full, tus)
     expect(city.find((s) => s.key === 'sites')!.label).toBe('data center sites on record in Alabama, from Epoch AI and the US Data Center Registry')
-    expect(city.find((s) => s.key === 'meetings')!.label).toBe('meetings where a data center came up')
+    expect(city.find((s) => s.key === 'meetings')!.label).toBe('meetings whose records mention data centers')
     expect(statsScopeNote(city, tus)).toContain('except sites')
     expect(statsScopeNote(city, tus)).toContain('Tuscaloosa, Alabama')
     expect(statsScopeNote(city, tus)).toContain('for Alabama')
@@ -435,7 +435,7 @@ describe('overview headline at a place (#1115)', () => {
   it('says how many speakers spoke against when two thirds or more did (#4566: no verdict for the place)', () => {
     const t = screenText(overview, withSpeakers(1, 11, 0, 0, votedAgainst), ready, al)
     expect(t.headline).toBe('In Alabama, 11 of 12 speakers spoke against data centers.')
-    expect(t.context).toBe('A data center came up in 3 meetings.')
+    expect(t.context).toBe('Alabama has 3 meetings whose records mention data centers.')
   })
   it('a lean opposite the recorded votes is stated as divided, with both (#1289)', () => {
     expect(screenText(overview, withSpeakers(1, 11), ready, al).headline).toBe(
@@ -462,13 +462,13 @@ describe('overview headline at a place (#1115)', () => {
   // repeats it, and with a conclusion caption it leads with its own count of the record (never a stronger speaker claim).
   it("never repeats the page's caption: leads with its own count of the record", () => {
     const hates = screenText(overview, withSpeakers(1, 11), ready, al, null, { kind: 'position', text: 'Alabama hates data centers.' })
-    expect(hates.headline).toBe('A data center came up in 3 meetings in Alabama.')
+    expect(hates.headline).toBe('Alabama has 3 meetings whose records mention data centers.')
     expect(hates.context).toBe('')
     const divided = screenText(overview, full, ready, tus, null, { kind: 'disagreement', text: 'Tuscaloosa, Alabama is divided on data centers.' })
-    expect(divided.headline).toBe('A data center came up in 3 meetings in Tuscaloosa, Alabama.')
+    expect(divided.headline).toBe('Tuscaloosa, Alabama has 3 meetings whose records mention data centers.')
     // A count caption that says the same thing as the count line falls to the next line of the record.
-    const same = screenText(overview, withSpeakers(1, 11), ready, al, null, { kind: 'volume', text: 'A data center came up in 3 meetings in Alabama' })
-    expect(same.headline).not.toBe('A data center came up in 3 meetings in Alabama.')
+    const same = screenText(overview, withSpeakers(1, 11), ready, al, null, { kind: 'volume', text: 'Alabama has 3 meetings whose records mention data centers' })
+    expect(same.headline).not.toBe('Alabama has 3 meetings whose records mention data centers.')
     const question = screenText(overview, withSpeakers(1, 11, 0, 0, votedAgainst), ready, al, null, { kind: 'question', text: 'Should Alabama pause data centers?' })
     expect(question.headline).toBe('In Alabama, 11 of 12 speakers spoke against data centers.')
   })
@@ -479,13 +479,13 @@ describe('overview headline at a place (#1115)', () => {
   })
   it('keeps the neutral count below the national minimum of speakers', () => {
     const t = screenText(overview, withSpeakers(0, 9), ready, al)
-    expect(t.headline).toBe('A data center came up in 3 meetings in Alabama.')
+    expect(t.headline).toBe('Alabama has 3 meetings whose records mention data centers.')
     expect(t.context).toBe('')
     expect(overviewLean(withSpeakers(0, 9).positions as never, 'Alabama')).toBeNull()
     expect(overviewLean(positions({}, false), 'Alabama')).toBeNull()
   })
   it('keeps the neutral count nationally', () => {
-    expect(screenText(overview, withSpeakers(1, 11), ready, nat).headline).toBe('A data center came up in 3 meetings nationally.')
+    expect(screenText(overview, withSpeakers(1, 11), ready, nat).headline).toBe('America has 3 meetings whose records mention data centers.')
   })
 })
 
@@ -596,14 +596,14 @@ describe('the Overview headline counts the map\'s meetings (#2077)', () => {
 
   it('says the caption facts\' meetings, not the mention set\'s', () => {
     const t = screenText(overview, full, ready, nat, null, { kind: 'volume', text: 'Data centers came up in the news.', meetings: mapMeetings })
-    expect(t.headline).toBe(`A data center came up in ${mapMeetings.toLocaleString('en-US')} meetings nationally.`)
+    expect(t.headline).toBe(`America has ${mapMeetings.toLocaleString('en-US')} meetings whose records mention data centers.`)
     expect(t.headline).not.toContain(mentionMeetings.toLocaleString('en-US') + ' meetings')
   })
 
   it('the stats row leads with the same count and the note says so', () => {
     const stats = storyStats(full, nat, ready, mapMeetings)
     expect(stats[0]).toMatchObject({ key: 'meetings', value: mapMeetings })
-    expect(statsScopeNote(stats, nat, mapMeetings)).toContain('first count is the meetings the map shows')
+    expect(statsScopeNote(stats, nat, mapMeetings)).toContain('first count is meetings whose records mention data centers')
     // The passages count names its own set, so no count from the wider set sits unlabelled under the headline.
     const passages = stats.find((s) => s.key === 'passages')!
     expect(passages.label).toContain(`from ${mentionMeetings.toLocaleString('en-US')} meetings whose records mention data centers`)
