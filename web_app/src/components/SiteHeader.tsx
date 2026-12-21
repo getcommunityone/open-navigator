@@ -101,10 +101,10 @@ const HEADER_CSS = `
 .site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; scroll-snap-type: x proximity; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
 .site-header .sh-trend-track { display: flex; align-items: center; gap: 8px; width: max-content; }
-.site-header .sh-trend-arrows { display: flex; align-items: center; gap: 2px; flex: none; }
-.site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: ${TEAL_DARK}; cursor: pointer; }
-.site-header .sh-trend-arrow:hover { background: ${TEAL_TINT}; }
-.site-header .sh-trend-arrow:disabled { visibility: hidden; }
+.site-header .sh-trend-arrows { display: flex; align-items: center; gap: 4px; flex: none; padding-left: 4px; }
+.site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; cursor: pointer; }
+.site-header .sh-trend-arrow:hover:not(:disabled) { background: ${TEAL_TINT}; }
+.site-header .sh-trend-arrow:disabled { opacity: 0.35; cursor: default; }
 .site-header .sh-pill[data-clipped] { visibility: hidden; }
 .site-header .sh-pill { scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }

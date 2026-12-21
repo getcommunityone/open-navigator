@@ -19,6 +19,7 @@ import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
+import { usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
@@ -29,7 +30,8 @@ import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
-import TownTopicMoments from './TownTopicMoments'
+import { newsTopicLabel } from '../../components/place/PlaceNewsList'
+import { PublicSafetyNewsSection } from './TownPublicSafety'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 /**
@@ -421,6 +423,93 @@ function DataStories({ place }: { place: PlaceIdentity }) {
   )
 }
 
+/**
+ * Multi-topic news overview on a town's front page (#5044): replaces the single hardcoded animal shelter block with
+ * topic filter pills and a 2-column StoryCard overlay grid spanning multiple topics (round-robin under "All topics").
+ */
+function TownTopicsOverview({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  const { data } = usePlacePublicSafetyNews(place.jurisdiction_id)
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
+  const items = data?.items ?? []
+  if (items.length === 0) return null
+
+  const counts = new Map<string, number>()
+  for (const item of items) counts.set(item.topic_slug, (counts.get(item.topic_slug) ?? 0) + 1)
+  const topics = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
+
+  let shown = items
+  if (selectedTopic && counts.has(selectedTopic)) {
+    shown = items.filter((item) => item.topic_slug === selectedTopic).slice(0, 4)
+  } else {
+    // Round-robin across topics so multiple topics are visible at once instead of one topic filling all 4 cards.
+    const buckets = topics.map(([slug]) => items.filter((i) => i.topic_slug === slug))
+    const picked: typeof items = []
+    let round = 0
+    while (picked.length < 4) {
+      let added = false
+      for (const b of buckets) {
+        if (round < b.length && picked.length < 4) {
+          picked.push(b[round])
+          added = true
+        }
+      }
+      if (!added) break
+      round += 1
+    }
+    shown = picked
+  }
+
+  return (
+    <section className={rule} aria-labelledby="topics-in-town" data-testid="town-topics-overview">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="topics-in-town" className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>
+          Topics in {place.name}
+        </h2>
+        <div className="flex flex-wrap gap-4 text-sm font-semibold">
+          <Link to={townPath(place.jurisdiction_id, 'public-safety')} className="text-teal-800 underline">
+            See public safety
+          </Link>
+          <Link to={townPath(place.jurisdiction_id, 'news')} className="text-teal-800 underline">
+            See all local news
+          </Link>
+        </div>
+      </div>
+
+      {topics.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter stories by topic">
+          <button
+            type="button"
+            onClick={() => setSelectedTopic(null)}
+            aria-pressed={selectedTopic === null}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              selectedTopic === null ? 'bg-teal-800 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
+            }`}
+          >
+            All topics ({items.length})
+          </button>
+          {topics.map(([slug, n]) => (
+            <button
+              key={slug}
+              type="button"
+              onClick={() => setSelectedTopic(slug)}
+              aria-pressed={selectedTopic === slug}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                selectedTopic === slug ? 'bg-teal-800 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
+              }`}
+            >
+              {newsTopicLabel(slug)} ({n})
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-4">
+        <PublicSafetyNewsSection items={shown} place={place} />
+      </div>
+    </section>
+  )
+}
+
 export default function TownFrontPage() {
   const place = useTown()
   const id = place.jurisdiction_id
@@ -564,7 +653,7 @@ export default function TownFrontPage() {
         </div>
       )}
       <NextEvents data={events.data} place={place} />
-      <TownTopicMoments place={place} />
+      <TownTopicsOverview place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />

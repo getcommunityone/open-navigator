@@ -38,6 +38,11 @@ _MARK_TAG_RE = re.compile(r"</?mark>", re.IGNORECASE)
 class NewsItem(BaseModel):
     news_story_id: str
     news_item_id: str | None = Field(None, description="The feed item; null for a story a person pasted (#3199).")
+    topic_slug: str | None = Field(None, description="Curated topic slug matched by this story (#5009).")
+    topic_confidence: float | None = Field(None, description="Jev confidence for the classified public-safety topic (#5009).")
+    is_serious_public_safety_p: float | None = Field(None, description="Jev probability (0-1) that the item is a serious public-safety matter (#5009).")
+    is_policy_or_budget_p: float | None = Field(None, description="Jev probability (0-1) that the item is about policy, budget, or staffing (#5009).")
+    severity_score: float | None = Field(None, description="Jev 0-3 severity rubric score (#5009).")
     title: str
     title_marked: str = Field(..., description="The headline with the topic word in <mark>; render with highlightSnippet.")
     url: str = Field(..., description="The publisher's link, or a search for the headline when url_kind is 'search'.")
@@ -135,6 +140,25 @@ def passes_name_gate(title: str, state_code: str | None, jurisdiction: str | Non
     return redact_text(title, state_code, jurisdiction) == title
 
 
+#: Optional Jev public-safety rationale lookup (#5009); skipped gracefully if the staging view is absent.
+JEV_RATIONALE_SQL = (
+    "SELECT news_item_id, topic_confidence, is_serious_public_safety_p, is_policy_or_budget_p, severity_score "
+    "FROM stg_jev__public_safety_news WHERE news_item_id = ANY($1::text[])"
+)
+
+
+async def fetch_jev_rationale(conn: Any, news_item_ids: Iterable[str | None]) -> dict[str, dict[str, Any]]:
+    """Fetch optional Jev public-safety rationale signals for the returned feed items."""
+    ids = sorted({nid for nid in news_item_ids if nid})
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(JEV_RATIONALE_SQL, ids)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+        return {}
+    return {r["news_item_id"]: dict(r) for r in rows}
+
+
 def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
     """Name gate and de-duplication over candidate rows (newest first). Returns (kept, withheld_by_name_gate).
     Two rows with one headline (the same story under two URLs, or one story under two topics) keep the first."""
@@ -157,15 +181,23 @@ def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
 
 
 def build_news_query(
-    topic: str | None, state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+    topic: str | None,
+    state_code: str | None,
+    city: str | None,
+    jurisdiction_id: str | None = None,
+    topics: list[str] | None = None,
 ) -> tuple[str, list]:
     """SQL and params: candidate stories in scope, newest first, capped. The place name comes from ``jurisdictions``.
-    ``jurisdiction_id`` is one government exactly (#4219), where ``city`` matches any place of that name."""
+    ``jurisdiction_id`` is one government exactly (#4219), where ``city`` matches any place of that name.
+    ``topics`` narrows to any of the given curated topic slugs (#5009)."""
     params: list = [topic, state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP]
-    exact = ""
+    extra = ""
     if jurisdiction_id:
         params.append(jurisdiction_id)
-        exact = "      AND s.jurisdiction_id = $5::text\n"
+        extra += f"      AND s.jurisdiction_id = ${len(params)}::text\n"
+    if topics:
+        params.append(topics)
+        extra += f"      AND s.topic_slug = ANY(${len(params)}::text[])\n"
     sql = """
     SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.match_text, s.url, s.url_kind, s.source,
            s.publisher, s.story_at, s.story_at_precision, s.state_code, j.name AS jurisdiction_name
@@ -174,7 +206,7 @@ def build_news_query(
     WHERE ($1::text IS NULL OR s.topic_slug = $1::text)
       AND ($2::text IS NULL OR s.state_code = $2::text)
       AND ($3::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$3::text") + """))
-""" + exact + """    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
+""" + extra + """    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
     LIMIT $4::int
     """
     return sql, params
@@ -221,6 +253,7 @@ def newest_first(rows: Iterable[Any]) -> list[Any]:
 @router.get("", response_model=NewsResponse)
 async def news(
     topic: str | None = Query(None, description="Curated topic slug (curated_topics.query_id)."),
+    topics: str | None = Query(None, description="Optional comma-separated curated topic slugs (#5009)."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
     city: str | None = Query(None, description="Optional city; case-insensitive match on the place name."),
     jurisdiction_id: str | None = Query(None, description="One government exactly, by its id (#4219)."),
@@ -234,6 +267,11 @@ async def news(
         GET /api/news?topic=data-centers&state=AL&limit=5
     """
     topic_clean = topic.strip().lower() if topic and topic.strip() else None
+    topics_list = (
+        sorted({t.strip().lower() for t in topics.split(",") if t.strip()})
+        if topics and topics.strip()
+        else None
+    )
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() else None
     try:
@@ -241,9 +279,10 @@ async def news(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     with tracer.start_as_current_span("news.list") as span:
-        span.set_attribute("news.topic", topic_clean or "")
+        span.set_attribute("news.topic", topic_clean or (",".join(topics_list) if topics_list else ""))
         span.set_attribute("news.scope_level", "place" if place_id else "city" if city_clean else ("state" if state_code else "national"))
-        sql, params = build_news_query(topic_clean, state_code, city_clean, place_id)
+        sql, params = build_news_query(topic_clean, state_code, city_clean, place_id, topics_list)
+        rationale: dict[str, dict[str, Any]] = {}
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -258,6 +297,7 @@ async def news(
                     span.set_attribute("news.local_site_candidates", len(local_rows))
                 latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
                 tracked = bool(await conn.fetchval(TOPIC_TRACKED_SQL, topic_clean)) if topic_clean else None
+                rationale = await fetch_jev_rationale(conn, (r.get("news_item_id") for r in rows))
                 await ensure_place_names(conn, [state_code, *(r["state_code"] for r in rows)])
             await ensure_officials()
         except asyncpg.exceptions.UndefinedTableError:
@@ -274,6 +314,11 @@ async def news(
             NewsItem(
                 news_story_id=r["news_story_id"],
                 news_item_id=r["news_item_id"],
+                topic_slug=r.get("topic_slug"),
+                topic_confidence=(rationale.get(r["news_item_id"] or "", {}).get("topic_confidence")),
+                is_serious_public_safety_p=(rationale.get(r["news_item_id"] or "", {}).get("is_serious_public_safety_p")),
+                is_policy_or_budget_p=(rationale.get(r["news_item_id"] or "", {}).get("is_policy_or_budget_p")),
+                severity_score=(rationale.get(r["news_item_id"] or "", {}).get("severity_score")),
                 title=_MARK_TAG_RE.sub("", r["title"]),
                 title_marked=mark_title(r["title"], r["match_text"]),
                 url=r["url"],

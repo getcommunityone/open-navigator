@@ -26,6 +26,8 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         if "FROM jurisdictions" in sql:  # the gate's city and town names (#3251): none in these route tests
             return []
+        if "FROM stg_jev__public_safety_news" in sql:
+            return getattr(self, "rationale_rows", [])
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -129,6 +131,34 @@ def test_sql_scopes_to_one_government_by_id():
     assert "s.jurisdiction_id = $5::text" in sql and params[4] == "leavenworth_20103"
     plain, plain_params = news_routes.build_news_query(None, None, None)
     assert "$5" not in plain and len(plain_params) == 4
+
+
+def test_sql_and_route_filter_by_topics_and_return_topic_slug(monkeypatch):
+    """#5009: comma-separated topics filter public-safety news, and each item carries its topic_slug."""
+    sql, params = news_routes.build_news_query(None, None, None, "tuscaloosa_0177256", ["fire-and-ems", "police-staffing"])
+    assert "s.jurisdiction_id = $5::text" in sql and params[4] == "tuscaloosa_0177256"
+    assert "s.topic_slug = ANY($6::text[])" in sql and params[5] == ["fire-and-ems", "police-staffing"]
+
+    conn = _Conn([_row(topic_slug="police-staffing", title="City council approves police budget increase", match_text="police budget")])
+    conn.rationale_rows = [
+        {
+            "news_item_id": "n1",
+            "topic_confidence": 0.91,
+            "is_serious_public_safety_p": 0.22,
+            "is_policy_or_budget_p": 0.96,
+            "severity_score": 1.1,
+        }
+    ]
+    r = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256", "topics": "police-staffing, fire-and-ems, police-staffing"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1
+    assert body["items"][0]["topic_slug"] == "police-staffing"
+    assert body["items"][0]["topic_confidence"] == 0.91
+    assert body["items"][0]["is_policy_or_budget_p"] == 0.96
+    assert body["items"][0]["severity_score"] == 1.1
+    assert body["topic_tracked"] is None
+    assert any(p[-1] == ["fire-and-ems", "police-staffing"] for _, p in conn.calls)
 
 
 def test_a_bad_place_id_is_rejected(monkeypatch):

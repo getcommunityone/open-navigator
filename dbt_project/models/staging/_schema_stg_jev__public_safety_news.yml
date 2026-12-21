@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: stg_jev__public_safety_news
+    description: >
+      Jev's public-safety topic classification and structured rationale signals (#5009), one row per news_item_id.
+      Stores the chosen topic slug, confidence, per-label probabilities, seriousness probability, policy/budget
+      probability, 0-3 severity rubric score, and optional source tags. Empty when the classifier has not run.
+    columns:
+      - name: news_item_id
+        description: "bronze_news_item.news_item_id. Primary key."
+        tests: [unique, not_null]
+      - name: question_version
+        description: "Hash of the question wording when the answer was given."
+        tests: [not_null]
+      - name: model
+        description: "The Jev model that answered."
+      - name: public_safety_topic
+        description: "Chosen curated public-safety topic slug, or 'other'."
+      - name: topic_confidence
+        description: "Jev confidence score for public_safety_topic."
+      - name: topic_probabilities
+        description: "Per-label probability map returned by Jev (jsonb)."
+      - name: is_serious_public_safety_p
+        description: "Probability (0 to 1) the item involves a serious crime, major fire, or major emergency."
+      - name: is_serious_public_safety
+        description: "is_serious_public_safety_p >= 0.5."
+      - name: is_policy_or_budget_p
+        description: "Probability (0 to 1) the item reports a local government policy, budget, staffing, or vote."
+      - name: is_policy_or_budget
+        description: "is_policy_or_budget_p >= 0.5."
+      - name: severity_score
+        description: "Rubric severity score from 0 (not public safety) to 3 (serious crime, major fire, or emergency)."
+      - name: source_tags
+        description: "Deduplicated source tags/subjects passed to Jev (e.g. archive.org subjects)."
+      - name: classified_at
+        description: "When Jev classified the item."

@@ -8,6 +8,18 @@ import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
+import type { StoryPictureName } from '../../utils/storyPictures'
+
+function sectionFallbackHero(pathname: string): StoryPictureName {
+  if (/\/public-safety\/?$/.test(pathname)) return 'public-safety'
+  if (/\/government\/?$/.test(pathname)) return 'city-hall'
+  if (/\/community\/?$/.test(pathname)) return 'shelters'
+  if (/\/schools\/?$/.test(pathname)) return 'schools'
+  if (/\/events\/?$/.test(pathname)) return 'events'
+  if (/\/meetings\/?$/.test(pathname)) return 'public-meeting'
+  if (/\/money\/?$/.test(pathname)) return 'budget-and-taxes'
+  return 'city-hall'
+}
 import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
 import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
@@ -39,10 +51,12 @@ export function townLabel(place: Pick<PlaceIdentity, 'name' | 'state'>): string 
   return place.state ? `${place.name}, ${place.state}` : place.name
 }
 
-export function TownMasthead({ place, photo, front, weekly = true, events = false, news = false, schools = false, publicSafety = false, today = new Date() }: {
+export function TownMasthead({ place, photo, fallbackPicture, front, weekly = true, events = false, news = false, schools = false, publicSafety = false, today = new Date() }: {
   place: PlaceIdentity
   /** Undefined while it is being looked up, null when the town has none. */
   photo: PlacePhoto | null | undefined
+  /** Section illustration shown when the place has no Wikimedia photo (#5044). */
+  fallbackPicture?: StoryPictureName
   /** On the front page the town's name is the page's heading; a section page has its own. */
   front: boolean
   /** Whether the town has a weekly edition; without one, nothing links to it. */
@@ -114,7 +128,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
         </ol>
       </nav>
 
-      <PlacePhotoHeader placeName={townLabel(place)} photo={photo}>
+      <PlacePhotoHeader placeName={townLabel(place)} photo={photo} fallbackPicture={fallbackPicture}>
         <div data-testid="town-masthead">
           <p className="place-banner__eyebrow">Our Town</p>
           <Name className="place-banner__name">{place.name}</Name>
@@ -263,7 +277,7 @@ export default function TownLayout() {
         )}
         {place.data && (
           <>
-            <TownMasthead place={place.data} photo={photo.isPending ? undefined : (photo.data?.photo ?? null)} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} events={(events.data?.total ?? 0) > 0} news={(news.data?.total ?? 0) > 0} schools={(schools.data ?? 0) > 0} publicSafety={(publicSafety.data ?? 0) > 0} />
+            <TownMasthead place={place.data} photo={photo.isPending ? undefined : (photo.data?.photo ?? null)} fallbackPicture={sectionFallbackHero(pathname)} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} events={(events.data?.total ?? 0) > 0} news={(news.data?.total ?? 0) > 0} schools={(schools.data ?? 0) > 0} publicSafety={(publicSafety.data ?? 0) > 0} />
             <div className="pt-6">
               {/* Its own boundary, so the masthead and tabs stay while a tab's code loads. */}
               <LazyRouteBoundary key={pathname} name="This section">

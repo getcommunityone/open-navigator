@@ -20,7 +20,13 @@ import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
 import TownLayout, { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
-import { directionsHref, PublicSafetyBody } from './TownPublicSafety'
+import {
+  directionsHref,
+  isPublicSafetyEvent,
+  PublicSafetyBody,
+  PublicSafetyEventsSection,
+  PublicSafetyNewsSection,
+} from './TownPublicSafety'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -704,6 +710,79 @@ describe('public safety (#4225)', () => {
     expect(directionsHref({ lat: null, lon: null, address: '1 Main St', city: 'Testville', zip: null })).toBe(
       'https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Testville',
     )
+  })
+
+  it('shows the major story as a single hero card and remaining stories as smaller tiles underneath (#5009)', () => {
+    expect(draw(<PublicSafetyNewsSection items={[]} place={town} />)).toBe('')
+    const html = draw(
+      <PublicSafetyNewsSection
+        place={town}
+        items={[
+          {
+            news_item_id: 'n1',
+            topic_slug: 'violent-crime',
+            title: 'Suspect arrested in connection to Little Rock homicide',
+            url: 'https://news.example/homicide',
+            publisher: 'Example Times',
+            story_at: '2026-12-01T12:00:00Z',
+            source_layer: 'jev_classified',
+          },
+          {
+            news_item_id: 'n2',
+            topic_slug: 'fire-and-ems',
+            title: 'City opens new fire station downtown',
+            url: 'https://news.example/fire',
+            publisher: 'Example Times',
+            story_at: '2026-12-02T12:00:00Z',
+            source_layer: 'jev_classified',
+          },
+        ]}
+      />,
+    )
+    expect(html).toContain('Public safety in the news')
+    expect(html).toContain('data-testid="public-safety-hero"')
+    expect(html).toContain('data-testid="public-safety-tiles"')
+    expect(html).toContain('data-testid="public-safety-tile"')
+    expect(html).toContain('Suspect arrested in connection to Little Rock homicide')
+    expect(html).toContain('City opens new fire station downtown')
+    expect(html).toContain('Violent crime')
+    expect(html).toContain('Fire and EMS')
+    expect(html.match(/data-testid="public-safety-hero"/g)?.length).toBe(1)
+    expect(html).toContain('Headlines naming private people are withheld')
+    expect(html).toContain('/jurisdiction/testville_0100001/news')
+  })
+
+  it('filters and renders public safety events, omitting non-safety events and empty sections (#5009)', () => {
+    const mk = (id: string, title: string, host_name = 'City of Testville') => ({
+      local_event_id: id,
+      host_kind: 'city' as const,
+      host_name,
+      jurisdiction_id: 'testville_0100001',
+      state_code: 'AL',
+      title,
+      event_date: '2099-05-01',
+      event_end_date: null,
+      date_inferred: false,
+      start_time: '10:00',
+      location: 'City Hall',
+      ticket_url: null,
+      source_url: 'https://testville.gov/events/' + id,
+      fetched_at: '2099-04-01T00:00:00Z',
+      more_dates: 0,
+    })
+    const concert = mk('e1', 'Friday Night Jazz')
+    const cop = mk('e2', 'Coffee with a Cop', 'Testville Police Department')
+    const fire = mk('e3', 'Fire Safety Open House')
+    expect(isPublicSafetyEvent(concert)).toBe(false)
+    expect(isPublicSafetyEvent(cop)).toBe(true)
+    expect(isPublicSafetyEvent(fire)).toBe(true)
+    expect(draw(<PublicSafetyEventsSection events={[concert]} place={town} />)).toBe('')
+    const html = draw(<PublicSafetyEventsSection events={[concert, cop, fire]} place={town} />)
+    expect(html).toContain('Public safety events')
+    expect(html).toContain('Coffee with a Cop')
+    expect(html).toContain('Fire Safety Open House')
+    expect(html).not.toContain('Friday Night Jazz')
+    expect(html).toContain('/jurisdiction/testville_0100001/events')
   })
 })
 
