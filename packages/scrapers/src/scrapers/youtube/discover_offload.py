@@ -7,10 +7,11 @@ imports ``done/<batch>.jsonl`` results back into the existing ``site_checked_at`
 Only website reads are offloaded: guessed YouTube handles, YouTube URLs, and YouTube API searches always stay on
 this machine. With Azure off, Discover runs exactly as today.
 
-CLI (local files; move to/from Blob container ``discover-sites`` with ``az`` or a future job)::
+CLI (local files; ``run`` can upload a todo batch when the owner has the Azure resources)::
 
     python -m scrapers.youtube.discover_offload export --input places.json --out todo/batch-001.jsonl
     python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl [--apply]
+    python -m scrapers.youtube.discover_offload run --input places.json --workdir /tmp/offload
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -27,7 +29,11 @@ from typing import Any
 
 from loguru import logger
 
-from scrapers.youtube.discover_speed import is_malformed_website_url, is_youtube_url, site_host
+from scrapers.youtube.discover_speed import (
+    is_malformed_website_url,
+    is_youtube_url,
+    site_host,
+)
 
 BLOB_CONTAINER = "discover-sites"
 DEFAULT_LEASE_SECONDS = 7200
@@ -237,6 +243,143 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _azure_env(name: str, default: str) -> str:
+    import os
+
+    return (os.getenv(name) or default).strip()
+
+
+def run_offload_batch(
+    *,
+    places_json: Path,
+    workdir: Path,
+    azure_share: float = DEFAULT_AZURE_SHARE,
+    lease_seconds: int = DEFAULT_LEASE_SECONDS,
+    upload: bool = False,
+    start_job: bool = False,
+    run_local: bool = False,
+    batch: str | None = None,
+    az_runner: Callable[[list[str]], int] | None = None,
+) -> dict[str, Any]:
+    """Export a todo batch; optionally upload, start the Azure job, or run local Discover.
+
+    Creates nothing in Azure. Upload and job start need resources the owner already applied.
+    Local Discover is off by default so a unit test never starts a crawl.
+    """
+    raw = json.loads(places_json.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        raise SystemExit("Input JSON must be a list of place objects")
+    stamp = batch or datetime.now(UTC).strftime("batch-%Y%m%d-%H%M%S")
+    workdir.mkdir(parents=True, exist_ok=True)
+    todo_path = workdir / f"{stamp}_todo.jsonl"
+    done_path = workdir / f"{stamp}_done.jsonl"
+    stats = export_todo_jsonl(
+        raw,
+        todo_path,
+        lease_seconds=lease_seconds,
+        azure_share=azure_share,
+    )
+    storage = _azure_env("AZURE_STORAGE_ACCOUNT", "stopennavprodeus001")
+    container = _azure_env("AZURE_STORAGE_CONTAINER", BLOB_CONTAINER)
+    job = _azure_env("AZURE_DISCOVER_JOB_NAME", "caj-opennav-discover-sites-001")
+    rg = _azure_env("AZURE_RESOURCE_GROUP", "rg-opennav-services-prod-eastus-001")
+    runner = az_runner or (lambda argv: subprocess.run(argv, check=False).returncode)
+
+    uploaded = False
+    if upload:
+        rc = runner(
+            [
+                "az",
+                "storage",
+                "blob",
+                "upload",
+                "--account-name",
+                storage,
+                "--container-name",
+                container,
+                "--name",
+                f"todo/{stamp}.jsonl",
+                "--file",
+                str(todo_path),
+                "--auth-mode",
+                "login",
+                "--overwrite",
+            ]
+        )
+        if rc != 0:
+            raise SystemExit(f"az storage blob upload failed with exit {rc}")
+        uploaded = True
+
+    started = False
+    if start_job:
+        rc = runner(
+            [
+                "az",
+                "containerapp",
+                "job",
+                "start",
+                "--name",
+                job,
+                "--resource-group",
+                rg,
+            ]
+        )
+        if rc != 0:
+            raise SystemExit(f"az containerapp job start failed with exit {rc}")
+        started = True
+
+    local_rc: int | None = None
+    if run_local:
+        local_rc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scrapers.youtube.load_missing_county_channels",
+                "--load",
+                "--offload-todo",
+                str(todo_path),
+            ],
+            check=False,
+        ).returncode
+
+    return {
+        "batch": stamp,
+        "todo": str(todo_path),
+        "done": str(done_path),
+        "exported": stats.exported,
+        "kept_local": stats.kept_local,
+        "skipped_invalid": stats.skipped_invalid,
+        "uploaded": uploaded,
+        "started": started,
+        "local_rc": local_rc,
+        "import_hint": (
+            f"az storage blob download --account-name {storage} --container-name {container} "
+            f"--name done/{stamp}.jsonl --file {done_path} --auth-mode login && "
+            f"python -m scrapers.youtube.discover_offload import --input {done_path} --apply"
+        ),
+    }
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    result = run_offload_batch(
+        places_json=Path(args.input),
+        workdir=Path(args.workdir),
+        azure_share=args.azure_share,
+        lease_seconds=args.lease_seconds,
+        upload=args.upload,
+        start_job=args.start_job,
+        run_local=args.run_local,
+        batch=args.batch,
+    )
+    print(
+        f"batch={result['batch']} exported={result['exported']} kept_local={result['kept_local']} "
+        f"uploaded={result['uploaded']} started={result['started']} todo={result['todo']}"
+    )
+    print("When Azure finishes:")
+    print(result["import_hint"])
+    return 0 if result["local_rc"] in (None, 0) else int(result["local_rc"])
+
+
 def load_active_leased_hosts(
     todo_paths: Iterable[Path | str],
     *,
@@ -276,6 +419,7 @@ def _cmd_import(args: argparse.Namespace) -> int:
         import os
 
         import psycopg2
+
         from scrapers.youtube.discover_progress import stamp_site_checked
 
         dsn = (args.database_url or os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
@@ -321,6 +465,24 @@ def main(argv: list[str] | None = None) -> int:
     p_imp.add_argument("--apply", action="store_true", help="Stamp site_checked_at in the local warehouse")
     p_imp.add_argument("--database-url", help="Local warehouse DSN (default: OPEN_NAVIGATOR_DATABASE_URL)")
     p_imp.set_defaults(func=_cmd_import)
+
+    p_run = sub.add_parser(
+        "run",
+        help="Export a todo batch; upload/start Azure only when asked (#5062)",
+    )
+    p_run.add_argument("--input", required=True, help="JSON list of candidate place objects")
+    p_run.add_argument("--workdir", default="/tmp/discover-offload", help="Where to write todo/done JSONL")
+    p_run.add_argument("--azure-share", type=float, default=DEFAULT_AZURE_SHARE)
+    p_run.add_argument("--lease-seconds", type=int, default=DEFAULT_LEASE_SECONDS)
+    p_run.add_argument("--batch", help="Batch id (default: batch-YYYYMMDD-HHMMSS UTC)")
+    p_run.add_argument("--upload", action="store_true", help="Upload todo/<batch>.jsonl with az (owner resources)")
+    p_run.add_argument("--start-job", action="store_true", help="Start the Azure Container Apps job")
+    p_run.add_argument(
+        "--run-local",
+        action="store_true",
+        help="Also run local Discover, skipping hosts leased in the todo file",
+    )
+    p_run.set_defaults(func=_cmd_run)
 
     args = parser.parse_args(argv)
     return int(args.func(args))
