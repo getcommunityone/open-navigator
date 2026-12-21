@@ -18,7 +18,7 @@ import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
-import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
@@ -256,7 +256,17 @@ export function NextEvents({ data, place }: { data: LocalEvents | undefined; pla
 const NEWS_PAGE_SIZE = 3
 
 /** The town's news headlines (#4219), shown prominently with a clean pager (no inner scrollbar). */
-export function LatestNews({ data, place }: { data: NewsResponse | undefined; place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+export function LatestNews({
+  data,
+  place,
+  title,
+  subtitle,
+}: {
+  data: NewsResponse | undefined
+  place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  title?: string
+  subtitle?: string
+}) {
   const [page, setPage] = useState(0)
   if (!data || data.items.length === 0) return null
 
@@ -269,9 +279,12 @@ export function LatestNews({ data, place }: { data: NewsResponse | undefined; pl
   return (
     <section className={rule} aria-labelledby="town-news" data-testid="latest-news">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="town-news" className="text-xl font-bold text-gray-900">
-          {place.name} in the news
-        </h2>
+        <div>
+          <h2 id="town-news" className="text-xl font-bold text-gray-900">
+            {title ?? `${place.name} in the news`}
+          </h2>
+          {subtitle && <p className="mt-1 text-sm text-gray-600">{subtitle}</p>}
+        </div>
         <span className="text-xs font-medium text-gray-600" data-testid="latest-news-count">
           {data.items.length > NEWS_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${data.items.length.toLocaleString()}`
@@ -421,6 +434,9 @@ export default function TownFrontPage() {
   const events = usePlaceEvents(id)
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
+  const stateNews = useStateNews(place.state_code, news.isSuccess && !hasNews)
+  const shownNews = hasNews ? news.data : stateNews.data
+  const showingStateFallback = !hasNews && (stateNews.data?.items.length ?? 0) > 0
 
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
   const failed = list.isError || leadEdition.isError
@@ -482,7 +498,18 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      {hasNews && <LatestNews data={news.data} place={place} />}
+      {(hasNews || showingStateFallback) && (
+        <LatestNews
+          data={shownNews}
+          place={place}
+          title={showingStateFallback ? `${place.state_code} news` : undefined}
+          subtitle={
+            showingStateFallback
+              ? `No stories matched ${place.name} directly yet. Recent stories from across ${place.state_code}:`
+              : undefined
+          }
+        />
+      )}
       {meetings.isPending && !meetingsFailed && (
         <div className={rule}>
           <PanelSkeleton what="the latest meetings" minHeight={420} />

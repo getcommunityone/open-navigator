@@ -47,3 +47,9 @@ export async function fetchPlaceNews(jurisdictionId: string): Promise<NewsRespon
   const { data } = await api.get<NewsResponse>('/news', { params: { jurisdiction_id: jurisdictionId, limit: 50 } })
   return data
 }
+
+/** Recent news across a state, used when a town has no directly matched stories yet. */
+export async function fetchStateNews(stateCode: string, limit = 12): Promise<NewsResponse> {
+  const { data } = await api.get<NewsResponse>('/news', { params: { state: stateCode, limit } })
+  return data
+}
