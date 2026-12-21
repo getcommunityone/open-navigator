@@ -66,6 +66,9 @@ models:
         description: True when youtube_video_id already appears in meeting_video_jurisdiction.
         constraints:
           - type: not_null
+      - name: subjects
+        data_type: text[]
+        description: Topic tags from archive.org item metadata (#5012).
       - name: has_transcript
         data_type: boolean
         description: True only when real captions/transcript segments have been loaded.
