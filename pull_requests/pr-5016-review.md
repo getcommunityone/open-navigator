@@ -5,7 +5,7 @@ title: "feat(places): add public safety news, events, topic badges, and Jev clas
 author: jcbowyer
 reviewed_at: 2026-12-21
 reviewer: github-actions
-head_sha: baea80d9a209a1a9f1cfefa13d5f0953b52f3fdf
+head_sha: 12bd49b487fadc4bd0a336347bf266ab36bc5df7
 verdict: approve
 ---
 
@@ -19,11 +19,16 @@ Automated review (#648) for PR #5016 on `feat/5009-public-safety-news-events`. H
 ## Scope of Change
 
 - `api/routes/news.py`
+- `dbt_project/models/marts/_schema_news_item_organization.yml`
+- `dbt_project/models/marts/_schema_news_item_person.yml`
+- `dbt_project/models/marts/news_item_organization.sql`
+- `dbt_project/models/marts/news_item_person.sql`
 - `dbt_project/models/staging/_schema_stg_jev__public_safety_news.yml`
 - `dbt_project/models/staging/_staging.yml`
 - `dbt_project/models/staging/stg_jev__public_safety_news.sql`
 - `packages/llm/src/llm/typesafe/classify_public_safety_news.py`
 - `packages/llm/tests/test_classify_public_safety_news.py`
+- `pull_requests/pr-5016-review.md`
 - `tests/test_api_news.py`
 - `web_app/src/api/news.ts`
 - `web_app/src/components/place/PlaceNewsList.tsx`
@@ -34,7 +39,7 @@ Automated review (#648) for PR #5016 on `feat/5009-public-safety-news-events`. H
 
 ## CI Status
 
-See the PR checks on `baea80d9a209`.
+See the PR checks on `12bd49b487fa`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
