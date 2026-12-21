@@ -229,14 +229,26 @@ def test_wayback_waits_out_one_timed_429_then_stops_on_the_second():
 
 
 @pytest.mark.parametrize(
-    "status,headers", [(403, {}), (429, {}), (429, {"Retry-After": "3600"})]
+    "status,headers", [(429, {}), (429, {"Retry-After": "3600"})]
 )
-def test_wayback_stops_on_403_or_untimed_or_long_429(status, headers):
+def test_wayback_stops_on_untimed_or_long_429(status, headers):
     client, _ = _client([(status, headers)])
     with pytest.raises(ln.Blocked):
         ln.Wayback(client, delay=0, sleep=lambda s: None).get(
             "https://web.archive.org/x"
         )
+
+
+def test_wayback_skips_isolated_403_and_stops_on_consecutive_403s():
+    # Isolated per-site 403 (e.g. robots-excluded domains like app.com) returns 403 and resets on 200.
+    client, _ = _client([(403, {}), (200, {}), (403, {}), (403, {}), (403, {})])
+    wb = ln.Wayback(client, delay=0, sleep=lambda s: None)
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 403
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 200
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 403
+    assert wb.get("https://web.archive.org/cdx/search/cdx").status_code == 403
+    with pytest.raises(ln.Blocked):
+        wb.get("https://web.archive.org/cdx/search/cdx")
 
 
 def test_wayback_cools_down_once_on_refused_connections_then_stops():
@@ -297,7 +309,7 @@ def test_run_wayback_writes_partial_output_and_exits_3_when_blocked(tmp_path):
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "second.com" in str(request.url):
-            return httpx.Response(403)
+            return httpx.Response(429)
         return inner(request)
 
     wb = ln.Wayback(

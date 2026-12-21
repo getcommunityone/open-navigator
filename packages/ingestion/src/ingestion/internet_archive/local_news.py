@@ -61,6 +61,7 @@ HOME_READS = 3
 HOME_BYTES = 400_000
 MAX_FAILURES_IN_A_ROW = 25
 CONNECT_FAILS = 3
+FORBIDDEN_FAILS = 3
 COOLDOWN = 600.0
 
 SITE_TABLE = "bronze.bronze_ia_local_news_site"
@@ -362,8 +363,8 @@ def parse_home(page: str) -> dict[str, str | None]:
 
 
 class Wayback:
-    """One request at a time, ``delay`` seconds apart; stops on a 403, a second 429 or a second run of refused
-    connections."""
+    """One request at a time, ``delay`` seconds apart; skips an isolated per-site 403 (e.g. robots-excluded domains)
+    and stops on ``FORBIDDEN_FAILS`` 403s in a row, a second 429, or a second run of refused connections."""
 
     def __init__(
         self,
@@ -377,6 +378,7 @@ class Wayback:
         self._last = 0.0
         self._waited_429 = False
         self._connect_fails = 0
+        self._forbidden_fails = 0
         self._cooled = False
 
     def get(
@@ -396,7 +398,17 @@ class Wayback:
             raise
         self._connect_fails = 0
         if resp.status_code == 403:
-            raise Blocked(f"403 from {url}")
+            self._forbidden_fails += 1
+            if self._forbidden_fails >= FORBIDDEN_FAILS:
+                raise Blocked(f"{self._forbidden_fails} 403s in a row (last: {url})")
+            logger.warning(
+                "403 from {} ({} of {} in a row; skipping this site)",
+                url,
+                self._forbidden_fails,
+                FORBIDDEN_FAILS,
+            )
+            return resp
+        self._forbidden_fails = 0
         if resp.status_code >= 500 and not retried:
             self.sleep(5)
             return self.get(url, params, retried=True)
