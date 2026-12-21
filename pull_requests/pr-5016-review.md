@@ -5,7 +5,7 @@ title: "feat(places): add public safety news, events, topic badges, and Jev clas
 author: jcbowyer
 reviewed_at: 2026-12-21
 reviewer: github-actions
-head_sha: 5064f33d826fbeba382ae2dde0f025135fe10af3
+head_sha: a6033eed3c08a2729738ccee51351c5808a13fe5
 verdict: approve
 ---
 
@@ -33,16 +33,20 @@ Automated review (#648) for PR #5016 on `feat/5009-public-safety-news-events`. H
 - `tests/test_api_news.py`
 - `web_app/src/api/news.ts`
 - `web_app/src/api/placePublicSafety.ts`
+- `web_app/src/components/PlacePhotoHeader.tsx`
+- `web_app/src/components/SiteHeader.tsx`
 - `web_app/src/components/place/PlaceNewsList.tsx`
 - `web_app/src/hooks/usePlaceNews.ts`
 - `web_app/src/hooks/usePlacePublicSafety.ts`
+- `web_app/src/pages/town/TownFrontPage.tsx`
+- `web_app/src/pages/town/TownLayout.tsx`
 - `web_app/src/pages/town/TownPublicSafety.tsx`
 - `web_app/src/pages/town/town.test.tsx`
 - `web_docs/docs/development/your-town-pages.md`
 
 ## CI Status
 
-See the PR checks on `5064f33d826f`.
+See the PR checks on `a6033eed3c08`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
