@@ -58,6 +58,41 @@ function safeUrl(url: string | null): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null
 }
 
+/** Short, plain-language summary built strictly from the record on file (no invented text). */
+function plainSummary(
+  ordinance: NonNullable<OrdinanceDetailResponse['ordinance']>,
+  status: string | null,
+  introduced: string | null,
+  finalAction: string | null,
+  actions: OrdinanceAction[],
+  actionsAvailable: boolean,
+): string {
+  const kind = ordinance.item_subtype === 'ordinance_amendment' ? 'an amendment to a local ordinance' : 'a local ordinance'
+  const place = ordinance.jurisdiction_name ? ` in ${ordinance.jurisdiction_name}` : ''
+  const parts: string[] = [`${ordinance.identifier} is ${kind}${place}.`]
+  if (status && finalAction) {
+    parts.push(`Its recorded status is ${status.toLowerCase()}, with final action on ${finalAction}.`)
+  } else if (status) {
+    parts.push(`Its recorded status is ${status.toLowerCase()}.`)
+  } else if (finalAction) {
+    parts.push(`Final action was recorded on ${finalAction}.`)
+  }
+  if (introduced && introduced !== finalAction) {
+    parts.push(`It was introduced on ${introduced}.`)
+  }
+  if (actionsAvailable && actions.length > 0) {
+    const latest = actions[actions.length - 1]
+    const latestWhen = formatDate(latest.meeting_date)
+    const latestWhat = actionLabel(latest).toLowerCase()
+    parts.push(
+      latestWhen
+        ? `The most recent action on record is ${latestWhat} on ${latestWhen}.`
+        : `The most recent action on record is ${latestWhat}.`,
+    )
+  }
+  return parts.join(' ')
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen page-bg py-8">
@@ -107,6 +142,7 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
   const introduced = formatDate(ordinance.introduced_date)
   const finalAction = formatDate(ordinance.final_action_date)
   const sourceHref = safeUrl(ordinance.source_url)
+  const summary = plainSummary(ordinance, status, introduced, finalAction, actions, actionsAvailable)
 
   return (
     <Shell>
@@ -124,6 +160,13 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
           </p>
         )}
 
+        <section className="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4" aria-labelledby="ordinance-summary">
+          <h2 id="ordinance-summary" className="text-sm font-semibold text-gray-900">
+            Summary
+          </h2>
+          <p className="mt-1 text-sm text-gray-800">{summary}</p>
+        </section>
+
         <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
           <div>
             <dt className="text-gray-500">Status</dt>
@@ -139,19 +182,11 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
           </div>
         </dl>
 
-        {sourceHref && (
-          <p className="mt-4 text-sm">
-            <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-              View the meeting record
-            </a>
-          </p>
-        )}
-
         <section className="mt-6" aria-labelledby="ordinance-text">
           <h2 id="ordinance-text" className="text-lg font-semibold text-gray-900 mb-2">
             Full text
           </h2>
-          <p className="text-sm text-gray-600">We don't hold the text of this ordinance yet. The meeting record above is where it came up.</p>
+          <p className="text-sm text-gray-600">We don't hold the text of this ordinance yet. Use the source link at the bottom of this page to see the meeting record.</p>
         </section>
 
         <section className="mt-6" aria-labelledby="ordinance-actions">
@@ -186,6 +221,19 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
 
         {/* #4252 */}
         <RecordActions kind="ordinance" placeName={ordinance.jurisdiction_name} stateCode={ordinance.state_code} />
+
+        {sourceHref && (
+          <section className="mt-6 border-t border-gray-200 pt-4 text-sm" aria-labelledby="ordinance-source">
+            <h2 id="ordinance-source" className="text-sm font-semibold text-gray-900">
+              Source
+            </h2>
+            <p className="mt-1">
+              <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                View the meeting record
+              </a>
+            </p>
+          </section>
+        )}
 
         <p className="mt-6 text-sm">
           <Link to="/" className="text-blue-600 hover:underline">

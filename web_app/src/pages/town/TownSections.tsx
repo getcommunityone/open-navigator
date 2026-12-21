@@ -110,23 +110,30 @@ export function LocalLaws({ items, total, placeName }: { items: LegislationItem[
       <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
         {items.map((i) => {
           const title = `${i.identifier}: ${i.title}`
-          const cls = 'font-medium text-gray-900 hover:underline'
+          const isExternal = /^https?:\/\//.test(i.url)
+          const meta = [i.status ? i.status.charAt(0).toUpperCase() + i.status.slice(1) : null, lawDate(i.final_action_date ?? i.introduced_date)]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <li key={i.legislative_item_id} className="px-4 py-3">
-              {/^https?:\/\//.test(i.url) ? (
-                <a href={i.url} target="_blank" rel="noopener noreferrer" className={cls}>
-                  {title}
-                </a>
+              {isExternal ? (
+                <span className="font-medium text-gray-900">{title}</span>
               ) : (
-                <Link to={i.url} className={cls}>
+                <Link to={i.url} className="font-medium text-gray-900 hover:underline">
                   {title}
                 </Link>
               )}
-              <p className="text-sm text-gray-600">
-                {[i.status ? i.status.charAt(0).toUpperCase() + i.status.slice(1) : null, lawDate(i.final_action_date ?? i.introduced_date)]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
+              {(meta || isExternal) && (
+                <p className="text-sm text-gray-600">
+                  {meta}
+                  {meta && isExternal ? ' · ' : null}
+                  {isExternal && (
+                    <a href={i.url} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline hover:text-teal-900">
+                      View the source
+                    </a>
+                  )}
+                </p>
+              )}
             </li>
           )
         })}
