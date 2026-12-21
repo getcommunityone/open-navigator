@@ -134,19 +134,44 @@ city_hits as (
         m.site_key,
         m.home_jurisdiction_id,
         j.jurisdiction_id,
-        j.name                                       as matched_name,
+        case
+            when j.name ~* '^([a-z][a-z .]+)-[a-z][a-z .]+\s+county$'
+            then regexp_replace(j.name, '^([a-z][a-z .]+)-.*$', '\1', 'i')
+            else j.name
+        end                                          as matched_name,
         2                                            as match_rank,
-        length(j.name)                               as name_len,
-        position(lower(j.name) in lower(m.title))    as pos
+        length(
+            case
+                when j.name ~* '^([a-z][a-z .]+)-[a-z][a-z .]+\s+county$'
+                then regexp_replace(j.name, '^([a-z][a-z .]+)-.*$', '\1', 'i')
+                else j.name
+            end
+        )                                            as name_len,
+        position(
+            lower(
+                case
+                    when j.name ~* '^([a-z][a-z .]+)-[a-z][a-z .]+\s+county$'
+                    then regexp_replace(j.name, '^([a-z][a-z .]+)-.*$', '\1', 'i')
+                    else j.name
+                end
+            ) in lower(m.title)
+        )                                            as pos
     from matched as m
     join {{ ref('jurisdictions') }} as j
         on j.state_code = m.home_state_code
-        and j.jurisdiction_type in ('city', 'town')
+        and j.jurisdiction_type in ('city', 'town', 'consolidated_city_county')
         and j.name !~* '\mCCD$'
         and length(j.name) >= 4
         and lower(j.name) <> lower(m.home_state_name)
         and m.title ~* (
-            '\m' || regexp_replace(j.name, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g')
+            '\m' || regexp_replace(
+                case
+                    when j.name ~* '^([a-z][a-z .]+)-[a-z][a-z .]+\s+county$'
+                    then regexp_replace(j.name, '^([a-z][a-z .]+)-.*$', '\1', 'i')
+                    else j.name
+                end,
+                '([.^$*+?()\[\]{}|\\])', '\\\1', 'g'
+            )
             || '\M(?!\s+(county|parish|borough)\M)'
         )
         and not exists (
