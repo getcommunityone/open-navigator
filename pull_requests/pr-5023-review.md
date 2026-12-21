@@ -5,7 +5,7 @@ title: "feat(discover): stop site-search stalls, add offload lease skipping and 
 author: jcbowyer
 reviewed_at: 2026-12-21
 reviewer: github-actions
-head_sha: 8d7f491778130034120bf1ca296d097ce5d658a8
+head_sha: 4bc850923b168deed408c37c7edb496261af5157
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5023 on `feat/4687-discover-parallel-azure`. Heu
 
 ## Scope of Change
 
+- `Dockerfile.discover-worker`
 - `infra/azure/services/discover_offload.tf`
 - `infra/azure/services/outputs.tf`
 - `infra/azure/services/variables.tf`
@@ -25,10 +26,12 @@ Automated review (#648) for PR #5023 on `feat/4687-discover-parallel-azure`. Heu
 - `packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py`
 - `packages/scrapers/src/scrapers/youtube/youtube_channel_discovery.py`
 - `packages/scrapers/tests/test_discover_offload_4687.py`
+- `pull_requests/pr-5023-review.md`
+- `scripts/run_discover_offload_azure.sh`
 
 ## CI Status
 
-See the PR checks on `8d7f49177813`.
+See the PR checks on `4bc850923b16`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
