@@ -12,9 +12,9 @@
     A story is here when:
       1. it came from an Internet Archive local news site (stg_news_item.source = 'ia_local_news', #4896) that
          serves one city or town (int_ia_local_news_site__place), and
-      2. its headline names a local government body, action or public service, as whole words (the free rule
-         below; no paid screen): a council, board, mayor or vote; a budget, tax or zoning; or a public service such
-         as parks, transit, sidewalks or the library. match_text is the first such word, kept as the evidence.
+      2. Jev's headline screen says a local government body acted (stg_jev__news_headline_screen.is_local_government_action,
+         #5024, the same gate as news_story). match_text is the first local government word in the headline when present,
+         kept as optional highlight evidence (nullable).
       3. it passes news_gate, the same headline gate as news_story (no given name, initial, withheld term or
          all-capitals headline; topic_slug is 'local-news', which is not a school topic).
     jurisdiction_id is assigned by matching the headline against exact county, city, and town names in the outlet's
@@ -26,7 +26,17 @@
     story_at_precision: 'exact' when the URL dates the story, else 'about' (the day a saved homepage first listed it).
 */
 
-with outlet_names as (
+with screened as (
+    select
+        n.news_item_id,
+        bool_or(sc.is_local_government_action) as is_local_government_action
+    from {{ ref('news_item') }} as n
+    join {{ ref('stg_news_item') }} as s on s.url = n.url
+    join {{ ref('stg_jev__news_headline_screen') }} as sc on sc.news_item_id = s.news_item_id
+    group by n.news_item_id
+),
+
+outlet_names as (
     select distinct on (host)
         regexp_replace(lower(split_part(regexp_replace(o.website_url, '^https?://', ''), '/', 1)), '^www\.', '') as host,
         o.outlet_name
@@ -60,11 +70,13 @@ outlet_stories as (
         coalesce(outlet.outlet_name, site.home_site_name, sp.site_key)  as publisher
     from {{ ref('stg_news_item') }} as s
     join {{ ref('news_item') }} as n on n.url = s.url
+    join screened on screened.news_item_id = n.news_item_id
     join {{ ref('int_ia_local_news_site__place') }} as sp on sp.site_key = s.outlet_key
     join {{ ref('jurisdictions') }} as jh on jh.jurisdiction_id = sp.jurisdiction_id
     left join {{ ref('stg_ia_local_news__site') }} as site on site.site_key = sp.site_key
     left join outlet_names as outlet on outlet.host = split_part(sp.site_key, '/', 1)
     where s.source = 'ia_local_news'
+      and screened.is_local_government_action
       and s.title is not null
       -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.
       and split_part(s.outlet_key, '/', 1) not in (
@@ -114,7 +126,6 @@ county_hits as (
         on j.state_code = m.home_state_code
         and j.jurisdiction_type = 'county'
         and m.title ~* ('\m' || regexp_replace(j.name, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') || '\M')
-    where m.match_text is not null
 ),
 
 city_hits as (
@@ -145,7 +156,6 @@ city_hits as (
               and c.site_key = m.site_key
               and lower(c.matched_name) = lower(j.name) || ' county'
         )
-    where m.match_text is not null
 ),
 
 headline_place as (
@@ -176,7 +186,6 @@ reassigned as (
     left join headline_place as hp
         on hp.news_item_id = m.news_item_id
         and hp.site_key = m.site_key
-    where m.match_text is not null
 ),
 
 candidates as (
