@@ -846,7 +846,8 @@ async def search_persons_pg(
     state: Optional[str] = None,
     city: Optional[str] = None,
     jurisdiction_id: Optional[str] = None,
-    limit: int = 10
+    limit: int = 10,
+    offset: int = 0,
 ) -> List[SearchResult]:
     """
     Search people using PostgreSQL, backed by the MDM person master (mdm_person).
@@ -961,9 +962,11 @@ async def search_persons_pg(
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
-        # limit param is shared by both branches
+        # limit/offset params are shared by both branches (#5018)
         limit_idx = idx
         params.append(limit)
+        offset_idx = idx + 1
+        params.append(max(offset, 0))
 
         base_select = f"""
             p.master_person_id,
@@ -1018,7 +1021,7 @@ async def search_persons_pg(
                         ORDER BY {inner_order}
                     ) dd
                     ORDER BY {outer_order}
-                    LIMIT ${limit_idx}
+                    LIMIT ${limit_idx} OFFSET ${offset_idx}
                 ) d
                 {lateral}
                 ORDER BY {outer_order}
@@ -1049,7 +1052,7 @@ async def search_persons_pg(
                         LIMIT {PERSON_CANDIDATE_CAP}
                     ) p
                     ORDER BY p.master_person_id
-                    LIMIT ${limit_idx}
+                    LIMIT ${limit_idx} OFFSET ${offset_idx}
                 ) d
                 {lateral}
                 ORDER BY {outer_order}
@@ -1137,6 +1140,7 @@ async def search_officials_pg(
     state: Optional[str] = None,
     city: Optional[str] = None,
     limit: int = 10,
+    offset: int = 0,
     county_fips: Optional[str] = None,
 ) -> List[SearchResult]:
     """
@@ -1289,12 +1293,14 @@ async def search_officials_pg(
 
         limit_idx = idx
         params.append(limit)
+        offset_idx = idx + 1
+        params.append(max(offset, 0))
 
         cols = """id, full_name, title, jurisdiction, state_code, state,
                   party, district, office, email, phone, photo_url, is_current"""
 
         # Inner query caps the candidate scan (trgm GIN fills it fast); the outer
-        # select ranks + orders only the capped set, then trims to `limit`.
+        # select ranks + orders only the capped set, then trims to `limit`/`offset` (#5018).
         sql = f"""
             SELECT {cols}, score
             FROM (
@@ -1304,7 +1310,7 @@ async def search_officials_pg(
                 LIMIT {OFFICIAL_CANDIDATE_CAP}
             ) cand
             ORDER BY {order_by}
-            LIMIT ${limit_idx}
+            LIMIT ${limit_idx} OFFSET ${offset_idx}
         """
 
         async with pool.acquire() as conn:
