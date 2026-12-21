@@ -117,47 +117,68 @@ function comingUpBadge(iso: string, today: string): string {
   return dayLabel(iso) ?? iso
 }
 
+const COMING_UP_PAGE_SIZE = 3
+
 export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today: string; place: Pick<PlaceIdentity, 'name'> }) {
+  const [page, setPage] = useState(0)
   if (items.length === 0) return null
+
+  const totalPages = Math.ceil(items.length / COMING_UP_PAGE_SIZE)
+  const currentPage = Math.min(page, totalPages - 1)
+  const start = currentPage * COMING_UP_PAGE_SIZE
+  const visible = items.slice(start, start + COMING_UP_PAGE_SIZE)
+
   return (
     <section aria-labelledby="coming-up" data-testid="coming-up">
-      <h2 id="coming-up" className="text-lg font-bold text-gray-900">
-        Coming up in {place.name}
-      </h2>
-      <ul className="mt-3 max-h-[34rem] space-y-3 overflow-y-auto pr-1">
-        {items.slice(0, 12).map((m) => {
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="coming-up" className="text-lg font-bold text-gray-900">
+          Coming up in {place.name}
+        </h2>
+        {items.length > COMING_UP_PAGE_SIZE && (
+          <span className="text-xs font-medium text-gray-600" data-testid="coming-up-count">
+            {start + 1}–{start + visible.length} of {items.length.toLocaleString()}
+          </span>
+        )}
+      </div>
+      <ul className="mt-3 space-y-3">
+        {visible.map((m) => {
           const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
           const badge = comingUpBadge(m.date, today)
           const dateLabel = m.date === today ? 'Today' : dayLabel(m.date)
           const timeText = m.details[0] ?? ''
           const locationText = m.details.slice(1).join(' · ')
+          const metaLine = [dateLabel, timeText, locationText].filter(Boolean).join(' · ')
           return (
             <li
               key={m.key}
-              className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+              className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-gray-900 text-white shadow-sm transition-shadow hover:shadow-md"
               data-testid="coming-up-card"
             >
-              <div className="relative aspect-[16/9] w-full overflow-hidden bg-gray-100">
-                <StoryPicture name={pic} className="h-full w-full object-cover" sizes="(min-width: 1024px) 360px, 100vw" />
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-gray-900/80 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
+              <StoryPicture name={pic} className="h-full w-full object-cover" sizes="(min-width: 1024px) 360px, 100vw" />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-gray-950/95 via-gray-950/55 to-gray-950/20"
+              />
+              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-2.5">
+                <span className="rounded-full bg-gray-950/80 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
                   {badge}
                 </span>
                 {m.canceled && (
-                  <span className="absolute right-2.5 top-2.5 rounded-full bg-gray-900/80 px-2.5 py-0.5 text-xs font-semibold text-white">
+                  <span className="rounded-full bg-gray-950/85 px-2.5 py-0.5 text-xs font-semibold text-white">
                     Canceled
                   </span>
                 )}
               </div>
-              <div className="p-3">
-                <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-gray-900">{m.title}</h3>
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-600">
-                  <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
-                  <span className="truncate">{[dateLabel, timeText].filter(Boolean).join(' · ')}</span>
-                </p>
-                {locationText && (
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-600">
-                    <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
-                    <span className="truncate">{locationText}</span>
+              <div className="absolute inset-x-0 bottom-0 p-3">
+                <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white">{m.title}</h3>
+                {metaLine && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-200">
+                    {locationText ? (
+                      <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-gray-300" aria-hidden="true" />
+                    ) : (
+                      <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-gray-300" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{metaLine}</span>
                   </p>
                 )}
                 {/* We hold no page for a coming meeting, so its source is a link of its own, named as the source (#4912). */}
@@ -166,7 +187,7 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
                     href={m.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-teal-800 hover:underline"
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 underline underline-offset-2 hover:text-white"
                   >
                     <DocumentTextIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{m.hrefLabel}</span>
@@ -177,6 +198,33 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
           )
         })}
       </ul>
+      {totalPages > 1 && (
+        <nav
+          aria-label={`Upcoming meetings in ${place.name}`}
+          data-testid="coming-up-pager"
+          className="mt-3 flex items-center justify-between gap-2 border-t border-gray-200 pt-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={currentPage === 0}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Prev
+          </button>
+          <span className="text-xs font-medium text-gray-600">
+            Page {currentPage + 1} of {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={currentPage >= totalPages - 1}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </nav>
+      )}
     </section>
   )
 }
@@ -205,22 +253,59 @@ export function NextEvents({ data, place }: { data: LocalEvents | undefined; pla
   )
 }
 
-/** The newest few headlines about the town (#4219), beside the top stories when there are some. */
+const NEWS_PAGE_SIZE = 3
+
+/** The town's news headlines (#4219), shown prominently with a clean pager (no inner scrollbar). */
 export function LatestNews({ data, place }: { data: NewsResponse | undefined; place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  const [page, setPage] = useState(0)
   if (!data || data.items.length === 0) return null
+
+  const totalPages = Math.ceil(data.items.length / NEWS_PAGE_SIZE)
+  const currentPage = Math.min(page, totalPages - 1)
+  const start = currentPage * NEWS_PAGE_SIZE
+  const visible = data.items.slice(start, start + NEWS_PAGE_SIZE)
+  const end = start + visible.length
+
   return (
-    <section aria-labelledby="town-news" data-testid="latest-news">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="town-news" className="text-lg font-bold text-gray-900">
+    <section className={rule} aria-labelledby="town-news" data-testid="latest-news">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="town-news" className="text-xl font-bold text-gray-900">
           {place.name} in the news
         </h2>
-        {data.total > 3 && (
-          <Link to={townPath(place.jurisdiction_id, 'news')} className="text-sm font-semibold text-teal-800 hover:underline">
-            All {data.total.toLocaleString()} →
-          </Link>
-        )}
+        <span className="text-xs font-medium text-gray-600" data-testid="latest-news-count">
+          {data.items.length > NEWS_PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${data.items.length.toLocaleString()}`
+            : `${data.items.length.toLocaleString()} ${data.items.length === 1 ? 'story' : 'stories'}`}
+        </span>
       </div>
-      <PlaceNewsList items={data.items.slice(0, 3)} heading="h3" />
+      <PlaceNewsList items={visible} heading="h3" />
+      {totalPages > 1 && (
+        <nav
+          aria-label={`${place.name} news pages`}
+          data-testid="latest-news-pager"
+          className="mt-3 flex items-center justify-between gap-2 border-t border-gray-200 pt-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={currentPage === 0}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Newer
+          </button>
+          <span className="text-xs font-medium text-gray-600">
+            Page {currentPage + 1} of {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={currentPage >= totalPages - 1}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Older →
+          </button>
+        </nav>
+      )}
     </section>
   )
 }
@@ -377,8 +462,8 @@ export default function TownFrontPage() {
           }
         />
       )}
-      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || hasNews || comingUp.isPending || comingUpFailed) && (
-        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || hasNews || comingUp.isPending || comingUpFailed) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending || comingUpFailed) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending || comingUpFailed) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
             <TopStories edition={edition} place={place} today={today} weeks={weeks} onPick={setPicked} />
           )}
@@ -394,10 +479,10 @@ export default function TownFrontPage() {
               />
             )}
             <ComingUp items={upcoming} today={today} place={place} />
-            <LatestNews data={news.data} place={place} />
           </div>
         </div>
       )}
+      {hasNews && <LatestNews data={news.data} place={place} />}
       {meetings.isPending && !meetingsFailed && (
         <div className={rule}>
           <PanelSkeleton what="the latest meetings" minHeight={420} />

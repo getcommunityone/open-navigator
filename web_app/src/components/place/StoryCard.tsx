@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom'
 import type { EditionLine } from '../../api/editions'
 import { themeLabel } from '../../lib/themeLabel'
 import { storyPicture } from '../../utils/storyPictures'
+import { formatRelativeDate } from '../../utils/relativeDate'
 import { cardTitle, storyLink } from '../../utils/townFront'
 import StoryPicture, { PictureCredit } from '../StoryPicture'
 import './StoryCard.css'
 
-const shortDate = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const shortDate = (iso: string) => formatRelativeDate(iso)
 
 /** One story: its picture, with its subject, headline and who, what and when over it (#4369). Every word is the record's. */
 export default function StoryCard({ line, rollup, index, sizes }: {

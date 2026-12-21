@@ -11,6 +11,7 @@ import { telHref } from '../../utils/officialScripts'
 import { shortDate, townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { townLabel, useTown } from './TownLayout'
+import SectionHero from './SectionHero'
 
 const FIRST = 30
 const isWeb = (url: string | null | undefined): url is string => /^https?:\/\//i.test(url ?? '')
@@ -84,42 +85,75 @@ export function SchoolsBody({ data, place }: { data: PlaceSchools; place: { juri
         We have no public schools on file for {place.name}.
       </p>
     )
+  const leadDistrict = [...data.districts].sort((a, b) => (b.meetings - a.meetings) || (b.schools - a.schools))[0]
+  const leadMeta = leadDistrict
+    ? [
+        count(leadDistrict.schools, 'school', 'schools'),
+        leadDistrict.meetings > 0 ? count(leadDistrict.meetings, 'recorded board meeting', 'recorded board meetings') : null,
+        leadDistrict.last_meeting_date ? `Latest ${shortDate(leadDistrict.last_meeting_date)}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : `${count(data.schools.length, 'public school', 'public schools')} on file`
+
   return (
-    <>
-      {data.districts.length > 0 && (
-        <section className="mt-6" aria-labelledby="districts">
-          <h2 id="districts" className="text-2xl font-bold text-gray-900">
-            {data.districts.length === 1 ? 'School district' : 'School districts'}
+    <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
+      <div className="min-w-0">
+        <SectionHero
+          picture="schools"
+          kicker={leadDistrict ? 'School district' : 'Public schools'}
+          title={leadDistrict ? leadDistrict.name : `Public schools in ${place.name}`}
+          meta={leadMeta}
+          to={leadDistrict && leadDistrict.jurisdiction_id !== place.jurisdiction_id ? townPath(leadDistrict.jurisdiction_id) : undefined}
+          externalHref={leadDistrict && isWeb(leadDistrict.website_url) ? leadDistrict.website_url : undefined}
+          actionLabel={
+            leadDistrict
+              ? leadDistrict.jurisdiction_id !== place.jurisdiction_id
+                ? 'Open district page'
+                : isWeb(leadDistrict.website_url)
+                  ? 'District website'
+                  : undefined
+              : undefined
+          }
+          testId="schools-hero"
+        />
+        <section className="mt-8" aria-labelledby="schools">
+          <h2 id="schools" className="text-2xl font-bold text-gray-900">
+            {count(data.schools.length, 'public school', 'public schools')}
           </h2>
-          <ul className="mt-3 grid gap-4 sm:grid-cols-2" data-testid="town-districts">
-            {data.districts.map((d) => (
-              <DistrictCard key={d.jurisdiction_id} d={d} own={d.jurisdiction_id === place.jurisdiction_id} />
+          <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white sm:grid sm:grid-cols-2 sm:divide-y-0" data-testid="town-school-list">
+            {shown.map((s) => (
+              <SchoolRow key={s.ncessch} s={s} runBy={ownDistrict ? undefined : (districtNames.get(s.school_district_jurisdiction_id ?? '') ?? s.district_name)} />
             ))}
           </ul>
+          {shown.length < data.schools.length && (
+            <button type="button" onClick={() => setAll(true)} className="mt-3 rounded-full border border-gray-400 bg-white px-5 py-2 font-semibold text-gray-900 hover:bg-gray-50">
+              Show all {data.schools.length.toLocaleString()}
+            </button>
+          )}
+          <p className="mt-4 text-sm text-gray-600" data-testid="schools-source">
+            From the federal directory of public schools (NCES){data.school_year ? `, ${data.school_year} school year` : ''}.
+            {(place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town') &&
+              ` Listed by street address, so a few may be just outside ${place.name}, and a few that serve it may be missing.`}{' '}
+            Private schools are not in it.
+          </p>
         </section>
-      )}
-      <section className="mt-10" aria-labelledby="schools">
-        <h2 id="schools" className="text-2xl font-bold text-gray-900">
-          {count(data.schools.length, 'public school', 'public schools')}
-        </h2>
-        <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white sm:grid sm:grid-cols-2 sm:divide-y-0" data-testid="town-school-list">
-          {shown.map((s) => (
-            <SchoolRow key={s.ncessch} s={s} runBy={ownDistrict ? undefined : (districtNames.get(s.school_district_jurisdiction_id ?? '') ?? s.district_name)} />
-          ))}
-        </ul>
-        {shown.length < data.schools.length && (
-          <button type="button" onClick={() => setAll(true)} className="mt-3 rounded-full border border-gray-400 bg-white px-5 py-2 font-semibold text-gray-900 hover:bg-gray-50">
-            Show all {data.schools.length.toLocaleString()}
-          </button>
+      </div>
+      <aside className="min-w-0">
+        {data.districts.length > 0 && (
+          <section aria-labelledby="districts">
+            <h2 id="districts" className="text-xl font-bold text-gray-900">
+              {data.districts.length === 1 ? 'School district' : 'School districts'}
+            </h2>
+            <ul className="mt-3 space-y-4" data-testid="town-districts">
+              {data.districts.map((d) => (
+                <DistrictCard key={d.jurisdiction_id} d={d} own={d.jurisdiction_id === place.jurisdiction_id} />
+              ))}
+            </ul>
+          </section>
         )}
-        <p className="mt-4 text-sm text-gray-600" data-testid="schools-source">
-          From the federal directory of public schools (NCES){data.school_year ? `, ${data.school_year} school year` : ''}.
-          {(place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town') &&
-            ` Listed by street address, so a few may be just outside ${place.name}, and a few that serve it may be missing.`}{' '}
-          Private schools are not in it.
-        </p>
-      </section>
-    </>
+      </aside>
+    </div>
   )
 }
 

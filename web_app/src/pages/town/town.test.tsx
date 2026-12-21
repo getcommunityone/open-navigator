@@ -85,9 +85,9 @@ describe('addresses and tabs', () => {
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
     expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
-    // #4219: Local News comes right after the Front Page, and only when we hold a story about the town.
+    // Local News lives on the Front Page ("in the news"), not as its own tab.
     expect(tabs.map((t) => t.label)).not.toContain('Local News')
-    expect(townTabs('testville_0100001', { news: true }).map((t) => t.label).slice(0, 3)).toEqual(['Front Page', 'Local News', 'Government'])
+    expect(townTabs('testville_0100001', { news: true }).map((t) => t.label)).not.toContain('Local News')
     // #4221: and the Schools tab only when it has public schools on file.
     expect(tabs.map((t) => t.label)).not.toContain('Schools')
     expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
@@ -167,13 +167,17 @@ describe('local news on the front page (#4219)', () => {
     ({ news_story_id: `s${n}`, title: `Council story ${n}`, title_marked: '', url: `https://news.example/${n}`, url_kind: 'article', publisher: 'Example Times', story_at: '2026-12-01T12:00:00Z', ...over }) as NewsItem
   const page = (items: NewsItem[]) => ({ items, total: items.length, checked_through: null, topic_tracked: null }) as unknown as NewsResponse
 
-  it('shows the newest three with the newsroom named, and links to the rest', () => {
+  it('shows three stories with a clean pager and no inner scrollbar', () => {
     const html = draw(<LatestNews data={page([1, 2, 3, 4].map((n) => story(n)))} place={town} />)
     expect(html).toContain('Testville in the news')
+    expect(html).not.toContain('overflow-y-auto')
+    expect(html).toContain('data-testid="latest-news-pager"')
+    expect(html).toContain('Showing 1–3 of 4')
+    expect(html).toContain('Page 1 of 2')
     expect(html).toContain('href="https://news.example/1"')
     expect(html).toContain('Example Times')
     expect(html).not.toContain('Council story 4')
-    expect(html).toContain('href="/jurisdiction/testville_0100001/news"')
+    expect(html).not.toContain('href="/jurisdiction/testville_0100001/news"')
   })
 
   it('never shows a search as the story itself', () => {
@@ -260,7 +264,7 @@ describe('the front page', () => {
     expect(html).toContain('href="/meetings/video/abcdefghijk"')
     expect(html).toContain('>Zoning and land use<')
     expect(html).toContain('>Public meeting<')
-    expect(html).toContain('Approved • Dec 8, 2026')
+    expect(html).toMatch(/Approved • (?:Dec 8, 2026|\d+ days ago)/)
     expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
     expect(html).not.toContain('not photos of real places') // the line under the cards is gone (#4788)
   })
