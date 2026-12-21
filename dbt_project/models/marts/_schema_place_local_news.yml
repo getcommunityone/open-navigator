@@ -35,7 +35,7 @@ models:
         data_type: text
         constraints: [{type: not_null}]
       - name: jurisdiction_id
-        description: "The city or town the story's news site serves (int_ia_local_news_site__place)."
+        description: "The county, city, or town named in the headline (in the outlet's state), falling back to the outlet's home place (int_ia_local_news_site__place)."
         data_type: text
         constraints: [{type: not_null}]
       - name: site_key
@@ -145,3 +145,70 @@ unit_tests:
     expect:
       rows:
         - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example News", author: "Jane Reporter", story_at_precision: exact}
+
+  - name: place_local_news_reassigns_jurisdiction_from_headline
+    model: place_local_news
+    given:
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select 'c1' as news_item_id, 'ia_local_news' as source, 'tuscaloosathread.com' as outlet_key, 'https://tuscaloosathread.com/greensboro-mayor' as url, 'Greensboro mayor suspends police chief after review' as title, null::text as archive_url, null::text as author, '2026-12-18'::timestamptz as published_at, '2026-12-18'::timestamptz as story_at
+          union all
+          select 'c2', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/walker-county-dc', 'Walker County approves data center off Interstate 22', null, null, '2026-12-10'::timestamptz, '2026-12-10'::timestamptz
+          union all
+          select 'c3', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/county-commission', 'Tuscaloosa County Commission approves budget', null, null, '2026-12-05'::timestamptz, '2026-12-05'::timestamptz
+          union all
+          select 'c4', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/local-budget', 'City Council approves budget', null, null, '2026-12-04'::timestamptz, '2026-12-04'::timestamptz
+      - input: ref('news_item')
+        format: sql
+        rows: |
+          select 'c1' as news_item_id, 'https://tuscaloosathread.com/greensboro-mayor' as url
+          union all select 'c2', 'https://tuscaloosathread.com/walker-county-dc'
+          union all select 'c3', 'https://tuscaloosathread.com/county-commission'
+          union all select 'c4', 'https://tuscaloosathread.com/local-budget'
+      - input: ref('int_ia_local_news_site__place')
+        format: sql
+        rows: |
+          select 'tuscaloosathread.com' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://tuscaloosathread.com' as website_url, 'Tuscaloosa Thread' as outlet_name
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select 'tuscaloosathread.com' as site_key, 'Tuscaloosa Thread' as home_site_name
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'tuscaloosa_0177256' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name, 'Tuscaloosa' as name, 'city' as jurisdiction_type
+          union all select 'tuscaloosa_01125', 'AL', 'Alabama', 'Tuscaloosa County', 'county'
+          union all select 'greensboro_0131720', 'AL', 'Alabama', 'Greensboro', 'city'
+          union all select 'walker_01127', 'AL', 'Alabama', 'Walker County', 'county'
+      - input: ref('news_given_names')
+        format: sql
+        rows: |
+          select 'mary' as name
+      - input: ref('news_given_name_ordinary_words')
+        format: sql
+        rows: |
+          select 'grace' as name
+      - input: ref('news_withhold_terms')
+        format: sql
+        rows: |
+          select 'arrested' as term, false as case_sensitive
+          union all select 'DUI' as term, true as case_sensitive
+      - input: ref('person_government')
+        format: sql
+        rows: |
+          select 'Walt Maddox' as full_name, 'AL' as state_code, true as is_current
+      - input: ref('trending_term_public_figure')
+        format: sql
+        rows: |
+          select 'nobody listed' as term
+    expect:
+      rows:
+        - {news_item_id: c1, jurisdiction_id: greensboro_0131720}
+        - {news_item_id: c2, jurisdiction_id: walker_01127}
+        - {news_item_id: c3, jurisdiction_id: tuscaloosa_01125}
+        - {news_item_id: c4, jurisdiction_id: tuscaloosa_0177256}
