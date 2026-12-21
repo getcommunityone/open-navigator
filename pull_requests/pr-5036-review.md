@@ -5,7 +5,7 @@ title: "feat(town): 2-column hero headers, pagers without scrollbars, and relati
 author: jcbowyer
 reviewed_at: 2026-12-21
 reviewer: github-actions
-head_sha: dd93c3fecec20254d0e33c99a27484478e5fa7ee
+head_sha: 55a7bc5b1d9a8dc2aee650d440de5e2c8657fd0d
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5036 on `feat/5034-town-2col-hero-pagers`. Heuri
 
 ## Scope of Change
 
+- `pull_requests/pr-5036-review.md`
 - `web_app/src/components/place/ArchiveOrgMeetingsList.tsx`
 - `web_app/src/components/place/MeetingHighlights.tsx`
 - `web_app/src/components/place/StoryCard.tsx`
@@ -34,7 +35,7 @@ Automated review (#648) for PR #5036 on `feat/5034-town-2col-hero-pagers`. Heuri
 
 ## CI Status
 
-See the PR checks on `dd93c3fecec2`.
+See the PR checks on `55a7bc5b1d9a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
