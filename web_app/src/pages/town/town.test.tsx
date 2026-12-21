@@ -203,6 +203,37 @@ describe('local news on the front page (#4219)', () => {
     expect(html).toContain('GA news')
     expect(html).toContain('No stories matched Testville directly yet. Recent stories from across GA:')
   })
+
+  it('mixes the lead news card into TopStories above the fold with its own kicker (#5053)', () => {
+    const edition = {
+      jurisdiction_id: town.jurisdiction_id,
+      week_start: '2026-12-07',
+      edition_kind: 'town',
+      is_live: false,
+      sections: {
+        decisions: [],
+        meetings: [
+          { weekly_edition_item_id: 'm1', source_id: 'openpublica:m1', source_kind: 'meeting', section: 'meetings', title: 'Council Meeting 1', occurred_on: '2026-12-08', body_name: 'City Council', rank_in_section: 1 },
+          { weekly_edition_item_id: 'm2', source_id: 'openpublica:m2', source_kind: 'meeting', section: 'meetings', title: 'Council Meeting 2', occurred_on: '2026-12-09', body_name: 'Zoning Board', rank_in_section: 2 },
+          { weekly_edition_item_id: 'm3', source_id: 'openpublica:m3', source_kind: 'meeting', section: 'meetings', title: 'Council Meeting 3', occurred_on: '2026-12-10', body_name: 'Planning Board', rank_in_section: 3 },
+        ],
+      },
+    } as unknown as EditionDetail
+    const html = draw(
+      <TopStories
+        edition={edition}
+        place={town}
+        today="2026-12-21"
+        leadNews={story(99, { title: 'Major transit vote scheduled', publisher: 'Metro Daily' })}
+        newsLabel="GA news"
+      />,
+    )
+    expect(html).toContain('data-testid="top-story-news-card"')
+    expect(html).toContain('GA news')
+    expect(html).toContain('Major transit vote scheduled')
+    expect(html).toContain('href="/news/s99"')
+    expect(html).toContain('From Testville meetings and GA news')
+  })
 })
 
 describe('the dateline (#4326)', () => {

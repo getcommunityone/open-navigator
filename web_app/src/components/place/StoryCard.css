@@ -67,6 +67,9 @@
   height: 3px;
   background: #10b981;
 }
+.story-card__kicker--news::before {
+  background: #f59e0b;
+}
 .story-card__title {
   display: -webkit-box;
   overflow: hidden;
