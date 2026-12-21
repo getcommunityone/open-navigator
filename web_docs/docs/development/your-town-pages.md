@@ -78,7 +78,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
 | Schools | The school districts here with their recorded board meetings, then the public schools A to Z | `GET /api/places/{id}/schools` ([Schools data](./public-schools.md)) | The tab isn't drawn when we hold no schools; the address says so |
-| Public Safety | The fire and EMS stations here, then the police stations, each with its address and directions | `GET /api/places/{id}/public-safety` (`public.public_safety_station`, from the USGS National Structures Dataset, #4220) | The tab isn't drawn when we hold no station; the address says so |
+| Public Safety | The fire and EMS stations here, then the police stations, each with its address and directions; public-safety news headlines (when any pass `news_gate`); upcoming public-safety events (when any match) | `GET /api/places/{id}/public-safety` (`public.public_safety_station`, USGS #4220); `GET /api/news?jurisdiction_id=&topics=` (#5009); `GET /api/places/{id}/events` | The tab isn't drawn when we hold no station; news and events sections are left out when empty |
 | Events | Shows and community events, soonest first | `GET /api/places/{id}/events` ([Local events](./local-events.md)) | The tab isn't drawn when none are coming up; the address says so |
 | Meetings | Latest meetings, Disputed decisions, Minutes compared with our video summary | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Older recordings (`GET /api/places/{id}/recordings`) when none is recent; says so only when the town has no recording at all |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
@@ -169,10 +169,13 @@ A tab is added when we hold records for it, so none opens an empty page.
 |---|---|
 | Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
 
-Public Safety's source (2026-12-18, #4225) is the USGS National Structures Dataset, public domain, which we already load
+Public Safety's station source (2026-12-18, #4225) is the USGS National Structures Dataset, public domain, which we already load
 for the map. It holds buildings only: no officer, call or incident, so nothing on the tab is about a person. USGS files fire
 and EMS stations under one code, so the page lists them together. A city or town lists the stations that stand inside it,
-and a county the stations anywhere in it.
+and a county the stations anywhere in it. Since #5009, the tab also shows "Public safety in the news" (curated topics
+`violent-crime`, `theft-and-break-ins`, `youth-crime`, `police-staffing`, `fire-and-ems`, `guns`, `license-plate-readers`)
+under the existing `news_gate` privacy rules (local government actions only; individual incident reports and headlines
+naming private people are withheld), and "Public safety events" filtered from the town's upcoming events.
 
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
 ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and

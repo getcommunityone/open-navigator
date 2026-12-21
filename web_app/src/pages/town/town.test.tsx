@@ -20,7 +20,13 @@ import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
 import TownLayout, { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
-import { directionsHref, PublicSafetyBody } from './TownPublicSafety'
+import {
+  directionsHref,
+  isPublicSafetyEvent,
+  PublicSafetyBody,
+  PublicSafetyEventsSection,
+  PublicSafetyNewsSection,
+} from './TownPublicSafety'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -595,6 +601,68 @@ describe('public safety (#4225)', () => {
     expect(directionsHref({ lat: null, lon: null, address: '1 Main St', city: 'Testville', zip: null })).toBe(
       'https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Testville',
     )
+  })
+
+  it('shows public safety news and notes privacy filtering, and omits the section when empty (#5009)', () => {
+    expect(draw(<PublicSafetyNewsSection items={[]} place={town} />)).toBe('')
+    const html = draw(
+      <PublicSafetyNewsSection
+        place={town}
+        items={[
+          {
+            news_story_id: 's1',
+            news_item_id: 'n1',
+            topic_slug: 'police-staffing',
+            title: 'City council approves police budget',
+            title_marked: 'City council approves <mark>police budget</mark>',
+            url: 'https://news.example/police-budget',
+            publisher: 'Example Times',
+            story_at: '2026-12-01T12:00:00Z',
+            state_code: 'AL',
+          },
+        ]}
+      />,
+    )
+    expect(html).toContain('Public safety in the news')
+    expect(html).toContain('City council approves police budget')
+    expect(html).toContain('Police staffing')
+    expect(html).toContain('data-story-picture="public-safety"')
+    expect(html).toContain('data-testid="picture-note"')
+    expect(html).toContain('Individual incident reports and headlines naming private people are withheld')
+    expect(html).toContain('/jurisdiction/testville_0100001/news')
+  })
+
+  it('filters and renders public safety events, omitting non-safety events and empty sections (#5009)', () => {
+    const mk = (id: string, title: string, host_name = 'City of Testville') => ({
+      local_event_id: id,
+      host_kind: 'city' as const,
+      host_name,
+      jurisdiction_id: 'testville_0100001',
+      state_code: 'AL',
+      title,
+      event_date: '2099-05-01',
+      event_end_date: null,
+      date_inferred: false,
+      start_time: '10:00',
+      location: 'City Hall',
+      ticket_url: null,
+      source_url: 'https://testville.gov/events/' + id,
+      fetched_at: '2099-04-01T00:00:00Z',
+      more_dates: 0,
+    })
+    const concert = mk('e1', 'Friday Night Jazz')
+    const cop = mk('e2', 'Coffee with a Cop', 'Testville Police Department')
+    const fire = mk('e3', 'Fire Safety Open House')
+    expect(isPublicSafetyEvent(concert)).toBe(false)
+    expect(isPublicSafetyEvent(cop)).toBe(true)
+    expect(isPublicSafetyEvent(fire)).toBe(true)
+    expect(draw(<PublicSafetyEventsSection events={[concert]} place={town} />)).toBe('')
+    const html = draw(<PublicSafetyEventsSection events={[concert, cop, fire]} place={town} />)
+    expect(html).toContain('Public safety events')
+    expect(html).toContain('Coffee with a Cop')
+    expect(html).toContain('Fire Safety Open House')
+    expect(html).not.toContain('Friday Night Jazz')
+    expect(html).toContain('/jurisdiction/testville_0100001/events')
   })
 })
 
