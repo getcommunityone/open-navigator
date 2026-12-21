@@ -46,13 +46,28 @@ and `error` stay unchecked so the place is never silently marked done.
 - Importing `done/<batch>.jsonl` defaults to dry-run; `--apply` calls the existing `stamp_site_checked()` helper
   on the local warehouse (`OPEN_NAVIGATOR_DATABASE_URL`).
 
+## Skipping leased hosts here
+
+`load_missing_county_channels.py --offload-todo <todo.jsonl>` (repeatable) makes local Discover skip every place whose
+website host has a lease that hasn't run out, so the two machines never read one host at the same time. The files are
+read once, when the run starts. Expired leases, places with no website and YouTube URLs stay local. Without the flag,
+Discover runs as before.
+
+A site search that times out or can't connect now ends the site search on that host, instead of trying the other
+guessed search addresses.
+
 ## Local CLI
 
 ```bash
 python -m scrapers.youtube.discover_offload export --input places.json --out todo/batch-001.jsonl
 python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl
 python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl --apply
+python -m scrapers.youtube.discover_offload run --input places.json --workdir /tmp/offload
 ```
+
+`run` exports a todo batch on this machine. `--upload` and `--start-job` call `az` only when the owner has already
+applied the Discover resources. `--run-local` starts local Discover and skips hosts leased in that todo file.
+The old `scripts/run_discover_offload_azure.sh` is gone (#5062).
 
 ## Worker
 
@@ -80,6 +95,14 @@ mean 114 s; 17 no links, 5 found links, 3 `403`, 3 errors, 2 timeouts; 130 MB of
 about 250 places an hour.
 
 ## Compute choice, cost estimate, and owner gate
+
+**State on 2026-12-21 (#5062):** the Terraform in `infra/azure/services/discover_offload.tf` creates nothing while
+`discover_offload_image` is empty, which is the default. `Dockerfile.discover-worker` is gone until the worker can
+read `todo` and write `done` in Blob storage (#4687). Export, upload and import live in
+`python -m scrapers.youtube.discover_offload`. No script applies Terraform; only the owner does, after reading the plan.
+
+Clearing `discover_offload_image` after the resources exist would remove them. The container has `prevent_destroy`, so
+Terraform stops with an error instead: that is on purpose, because the container holds batch files.
 
 No Azure resource, Databricks job, or Terraform change is deployed by this PR. Before any cloud run:
 

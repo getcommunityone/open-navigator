@@ -6,8 +6,9 @@ import { useBoxFlight } from './BoxFlightProvider'
  * long task of seconds on a phone at 4x CPU. The first `step` are drawn at once and the rest follow, `step` per frame, so each
  * commit stays well under 100 ms and the map fills in over a few frames. It only grows: boxes already drawn are never
  * remounted, and a map that gets smaller is clamped. Under reduced motion the cost is the same, so it applies there too.
+ * The default slice is 80 (#1458): 400 boxes in one commit still ran 300 ms long tasks on a production build at 4x.
  */
-export function useProgressiveCount(total: number, step = 400): number {
+export function useProgressiveCount(total: number, step = 80): number {
   const [shown, setShown] = useState(step)
   useEffect(() => {
     if (shown >= total) return
@@ -22,7 +23,7 @@ export function useProgressiveCount(total: number, step = 400): number {
  * mounts immediately, so the flight does not land a sparse cloud (#1511). The home hero no longer flies boxes (#1550); its
  * zoom waits for `data-grid-complete` on the map instead.
  */
-export function useFlightProgressiveCount(total: number, step = 400): number {
+export function useFlightProgressiveCount(total: number, step = 80): number {
   const flying = useBoxFlight().isFlying
   return useProgressiveCount(total, flying && total > 0 ? total : step)
 }

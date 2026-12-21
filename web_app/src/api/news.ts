@@ -5,6 +5,13 @@ export interface NewsItem {
   news_story_id: string
   /** The feed item; null for a story a person pasted (#3199). */
   news_item_id: string | null
+  /** Curated topic slug matched by this story (#5009). */
+  topic_slug?: string | null
+  /** Optional Jev public-safety classification confidence and rationale signals (#5009). */
+  topic_confidence?: number | null
+  is_serious_public_safety_p?: number | null
+  is_policy_or_budget_p?: number | null
+  severity_score?: number | null
   title: string
   /** The headline with the topic word in <mark>; render with highlightSnippet. */
   title_marked: string
@@ -45,6 +52,25 @@ export async function fetchNews(topic: string, stateCode?: string | null, city?:
 /** One government's stories, by its id, newest first (#4219). */
 export async function fetchPlaceNews(jurisdictionId: string): Promise<NewsResponse> {
   const { data } = await api.get<NewsResponse>('/news', { params: { jurisdiction_id: jurisdictionId, limit: 50 } })
+  return data
+}
+
+/** Curated topic slugs shown on the Your town Public Safety tab (#5009). */
+export const PUBLIC_SAFETY_TOPIC_SLUGS = [
+  'violent-crime',
+  'theft-and-break-ins',
+  'youth-crime',
+  'police-staffing',
+  'fire-and-ems',
+  'guns',
+  'license-plate-readers',
+] as const
+
+/** One government's public-safety news stories, newest first (#5009). Still passes the same news_gate privacy rules. */
+export async function fetchPlacePublicSafetyNews(jurisdictionId: string, limit = 10): Promise<NewsResponse> {
+  const { data } = await api.get<NewsResponse>('/news', {
+    params: { jurisdiction_id: jurisdictionId, topics: PUBLIC_SAFETY_TOPIC_SLUGS.join(','), limit },
+  })
   return data
 }
 

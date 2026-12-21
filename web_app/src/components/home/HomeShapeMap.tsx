@@ -232,7 +232,15 @@ export function stateStrokeStyle(code: string, mapState: string | null, countyLe
   return { strokeOpacity: 0.8, strokeWidth: 1, opacity: 1, fillOpacity: fade }
 }
 
-export default function HomeShapeMap(p: Props) {
+export default function HomeShapeMap(pIn: Props) {
+  // #1458: keep the drawn shapes while the next topic's stance is on its way, instead of dropping to a skeleton.
+  const heldShape = useRef(pIn)
+  const drawnShape = useRef(false)
+  if (!pIn.stanceLoading) {
+    heldShape.current = pIn
+    drawnShape.current = true
+  }
+  const p = pIn.stanceLoading && drawnShape.current ? { ...heldShape.current, ...pIn, stance: heldShape.current.stance, stanceLoading: false, byState: pIn.byState ?? heldShape.current.byState } : pIn
   const { topicId, mapState, onMapState, subject, stance, byState, quotes } = p
   const slot = useMapCardSlot(p.cardSlot ?? null)
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)

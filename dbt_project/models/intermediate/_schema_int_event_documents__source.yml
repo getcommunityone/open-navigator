@@ -37,7 +37,9 @@ models:
           Meeting title. The golden event's title when there is one, else the YouTube catalog title, else
           LocalView's (#2507); the platform meeting title or Open Publica title on those legs.
       - name: event_date
-        description: "Meeting date (ISO date). Same precedence as event_title: golden event, YouTube, then LocalView."
+        description: >
+          Meeting date (ISO date). Same precedence as event_title: golden event, YouTube, then LocalView. A platform
+          recording dated after tomorrow is null (#5067).
       - name: jurisdiction_name
         description: >
           Display name of the government that held the meeting. A hand-reviewed attribution override

@@ -67,6 +67,7 @@ installed copies differ from the repo (#4897).
 |---|---|---|---|
 | `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |
 | `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
+| `side-vote-score-nightly` | 12:00 a.m. Pacific | Scores newly captioned 2026 meetings so the free Gemini list keeps refilling (#4931) | `batch-jobs-stage-counts.md`, "The timer" |
 | `gemini-free-daily` | 12:30 a.m. Pacific | Gemini audio pass on the free keys' daily quota, then loads the new turns (#3973) | `batch-jobs-stage-counts.md`, "The timer" |
 | `coverage-report` | 7:30 a.m. Central | Builds the day's coverage snapshot and emails it; with `EMAIL_TRANSPORT` unset it only logs the email (#4445) | `coverage-daily-report.md` |
 | `ntfy-daily-brief` | 7:05 a.m. Central | Sends a low-priority ntfy morning update with a local frontend screenshot (#4904) | `job-alerts.md` |

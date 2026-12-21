@@ -1155,6 +1155,14 @@ class YouTubeChannelDiscovery:
                             )
                         )
                 except Exception as exc:
+                    if isinstance(exc, (httpx.TimeoutException, httpx.TransportError)):
+                        # Stop hammering guessed search URLs on a hanging or unreachable host (#4687).
+                        logger.debug(
+                            "YouTube scrape: {} transport failure ({}); stopping site search on this host",
+                            search_url,
+                            type(exc).__name__,
+                        )
+                        return channels, home_status
                     logger.trace(f"Site search scrape failed for {search_url}: {exc}")
                 if channels:
                     return channels, home_status

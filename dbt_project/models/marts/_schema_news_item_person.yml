@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: news_item_person
+    description: >
+      Public leaders (`person_government`) named by full name in a news headline within the same jurisdiction or
+      state (`news_item_jurisdiction`), one row per news_item_id and person_id (#5009). Public roles only; private
+      residents are never linked.
+    columns:
+      - name: news_item_person_id
+        description: "md5(news_item_id | person_id). Primary key."
+        tests: [unique, not_null]
+      - name: news_item_id
+        description: "FK to news_item."
+        tests: [not_null]
+      - name: person_id
+        description: "FK to person_government."
+        tests: [not_null]
+      - name: master_person_id
+        description: "Canonical master person id when present."
+      - name: full_name
+        description: "Official's full name from person_government."
+      - name: office_title
+        description: "Official title/role from person_government."
+      - name: jurisdiction_id
+        description: "Official's jurisdiction_id."
+      - name: state_code
+        description: "Two-letter state code."
+      - name: match_basis
+        description: "'jurisdiction_and_name' or 'state_and_name'."

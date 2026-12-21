@@ -317,11 +317,13 @@ the `nightly_meetings` build below moves `meeting_browse`, `event_decision` and 
 
 Then the meeting list and the tables under it, by name (#4523). They are tagged `protected_after_drop`, so
 `nightly_safe` skips them, and from late November the live meeting list stopped getting new meetings. The
-`nightly_meetings` selector rebuilds just these eight. Each one carries a check inside its own transaction: the meeting
+`nightly_meetings` selector rebuilds just these eight, and first `int_event_documents__meta`, the list
+`event_documents` finds new transcripts in (#5067). Each of the eight carries a check inside its own transaction: the meeting
 list and the two transcript tables roll back if they would lose any meeting or video they already had, other than
 ones removed for a recorded reason such as a junk channel (`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
 (`guard_no_shrink`). Build it as `nightly_meetings_topic_nightly`, which leaves out three topic tests that dbt pulls in
-and that fail until the topic links step below has scanned the new transcripts (#4582). Record the list's size and
+and that fail until the topic links step below has scanned the new transcripts (#4582), and four
+`assert_recorded_meeting_*` tests, which run when `int_recorded_meeting` is built (#5067). Record the list's size and
 newest date before and after:
 
 ```bash

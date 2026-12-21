@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any, List, Mapping, Optional, Sequence, Tuple
 
 import requests
+from core_lib.http import USER_AGENT
 from loguru import logger
 
 from scripts.discovery.champds_client import (
@@ -197,12 +198,6 @@ def _session_cookies_to_netscape(session: requests.Session, path: Path) -> None:
     jar.save(ignore_discard=True, ignore_expires=True)
 
 
-_BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-)
-
-
 def _download_stream_ytdlp(
     *,
     stream_url: str,
@@ -218,7 +213,7 @@ def _download_stream_ytdlp(
         "--referer",
         referer,
         "--add-header",
-        f"User-Agent:{_BROWSER_UA}",
+        f"User-Agent:{USER_AGENT}",
         "--add-header",
         f"Referer:{referer}",
         "-o",

@@ -1,10 +1,38 @@
-// A town's news stories (#4219, #4984, #4987): clean card layout with the publisher's direct
+// A town's news stories (#4219, #4984, #4987, #5009): clean card layout with the publisher's direct
 // favicon (falling back to a monogram badge on error; never stored or cached on our servers),
-// readable headline linked to the newsroom's page, date + optional author byline, and the
-// Internet Archive's saved copy (#4916).
+// readable headline linked to the newsroom's page, date + optional author byline, the
+// Internet Archive's saved copy (#4916), and optional topic badge (with icon) + AI illustration (#5009).
 import { useState } from 'react'
+import { Camera, Flame, Shield, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { NewsItem } from '../../api/news'
+import { topicPicture } from '../../utils/storyPictures'
+import StoryPicture, { PictureNote } from '../StoryPicture'
 import { newsDate } from '../stance/NewsBlock'
+
+const TOPIC_LABELS: Record<string, string> = {
+  'violent-crime': 'Violent crime',
+  'theft-and-break-ins': 'Theft and break-ins',
+  'youth-crime': 'Youth crime',
+  'police-staffing': 'Police staffing',
+  'fire-and-ems': 'Fire and EMS',
+  guns: 'Guns',
+  'license-plate-readers': 'License plate readers',
+}
+
+const TOPIC_ICONS: Record<string, LucideIcon> = {
+  'violent-crime': ShieldAlert,
+  'theft-and-break-ins': ShieldAlert,
+  'youth-crime': ShieldAlert,
+  'police-staffing': Shield,
+  'fire-and-ems': Flame,
+  guns: ShieldAlert,
+  'license-plate-readers': Camera,
+}
+
+/** Human-readable label for a curated topic slug. */
+export function newsTopicLabel(slug: string): string {
+  return TOPIC_LABELS[slug] ?? slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
+}
 
 function articleHost(item: NewsItem): string {
   try {
@@ -74,62 +102,99 @@ function PublisherBadge({ item, label }: { item: NewsItem; label: string }) {
   )
 }
 
-export default function PlaceNewsList({ items, heading: Heading = 'h2' }: { items: NewsItem[]; heading?: 'h2' | 'h3' }) {
+export default function PlaceNewsList({
+  items,
+  heading: Heading = 'h2',
+  showTopic = false,
+  showPicture = false,
+}: {
+  items: NewsItem[]
+  heading?: 'h2' | 'h3'
+  /** Show the curated topic slug as a labelled badge with an icon (#5009). */
+  showTopic?: boolean
+  /** Show the topic's StoryPicture thumbnail and the required CC0/AI credit (#5009). */
+  showPicture?: boolean
+}) {
   return (
-    <ul className="space-y-3" data-testid="place-news">
-      {items.map((n) => {
-        const pub = publisherLabel(n)
-        const date = newsDate(n.story_at, n.story_at_precision)
-        const author = (n.author || '').trim()
-        const meta = [date, author ? `By ${author}` : null].filter(Boolean).join(' · ')
-        return (
-          <li
-            key={n.news_story_id}
-            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
-          >
-            {pub && (
-              <div className="flex items-center gap-2">
-                <PublisherBadge item={n} label={pub} />
-                <span className="truncate text-sm font-medium text-gray-800">{pub}</span>
+    <div>
+      <ul className="space-y-3" data-testid="place-news">
+        {items.map((n) => {
+          const pub = publisherLabel(n)
+          const date = newsDate(n.story_at, n.story_at_precision)
+          const author = (n.author || '').trim()
+          const meta = [date, author ? `By ${author}` : null].filter(Boolean).join(' · ')
+          const slug = n.topic_slug ?? null
+          const label = slug ? newsTopicLabel(slug) : null
+          const Icon = slug ? (TOPIC_ICONS[slug] ?? Shield) : null
+          const picture = showPicture ? topicPicture({ query_id: slug, name: label ?? n.title }) : null
+          return (
+            <li
+              key={n.news_story_id}
+              className="flex gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+            >
+              {picture && (
+                <div className="w-24 shrink-0 sm:w-28">
+                  <StoryPicture name={picture} sizes="112px" className="w-full rounded-md" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  {showTopic && label && Icon && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-900"
+                      data-testid="news-topic-badge"
+                    >
+                      <Icon aria-hidden="true" size={12} strokeWidth={2.25} />
+                      {label}
+                    </span>
+                  )}
+                  {pub && (
+                    <div className="flex min-w-0 items-center gap-2">
+                      <PublisherBadge item={n} label={pub} />
+                      <span className="truncate text-sm font-medium text-gray-800">{pub}</span>
+                    </div>
+                  )}
+                </div>
+
+                <Heading className="mt-2 text-lg font-semibold leading-snug text-gray-900">
+                  {/* A pasted story can have only a search for its headline (#3199): that is never shown as the story itself. */}
+                  {n.url_kind === 'search' ? (
+                    n.title
+                  ) : (
+                    <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:text-teal-800 hover:underline">
+                      {n.title}
+                    </a>
+                  )}
+                </Heading>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
+                  {meta && <span data-testid="news-meta">{meta}</span>}
+                  {n.url_kind === 'search' && (
+                    <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium text-teal-800 hover:underline">
+                      Search for this story
+                    </a>
+                  )}
+                  {/* A story from the place's own news site (#4916): quiet attribution link to the Internet Archive homepage snapshot. */}
+                  {n.archive_url && (
+                    <a
+                      href={n.archive_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Internet Archive snapshot of the homepage where this headline appeared"
+                      aria-label="Archived homepage snapshot at the Internet Archive"
+                      className="ml-auto text-xs text-gray-500 hover:text-teal-800 hover:underline"
+                      data-testid="news-archive-link"
+                    >
+                      Archived
+                    </a>
+                  )}
+                </div>
               </div>
-            )}
-
-            <Heading className="mt-2 text-lg font-semibold leading-snug text-gray-900">
-              {/* A pasted story can have only a search for its headline (#3199): that is never shown as the story itself. */}
-              {n.url_kind === 'search' ? (
-                n.title
-              ) : (
-                <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:text-teal-800 hover:underline">
-                  {n.title}
-                </a>
-              )}
-            </Heading>
-
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
-              {meta && <span data-testid="news-meta">{meta}</span>}
-              {n.url_kind === 'search' && (
-                <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium text-teal-800 hover:underline">
-                  Search for this story
-                </a>
-              )}
-              {/* A story from the place's own news site (#4916): quiet attribution link to the Internet Archive homepage snapshot. */}
-              {n.archive_url && (
-                <a
-                  href={n.archive_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Internet Archive snapshot of the homepage where this headline appeared"
-                  aria-label="Archived homepage snapshot at the Internet Archive"
-                  className="ml-auto text-xs text-gray-500 hover:text-teal-800 hover:underline"
-                  data-testid="news-archive-link"
-                >
-                  Archived
-                </a>
-              )}
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+            </li>
+          )
+        })}
+      </ul>
+      {showPicture && items.length > 0 && <PictureNote className="mt-2" />}
+    </div>
   )
 }

@@ -2567,6 +2567,12 @@ sources:
           ``llm.typesafe.screen_news_headlines`` (#1803): the probability that the headline reports a local
           government body acting. A classifier's probability only; Jev writes no text. A story is screened once:
           a reworded question does not resend it.
+      - name: bronze_public_safety_news_jev
+        description: >
+          Jev (TypeSafe) public-safety topic classification and structured rationale signals, one row per story
+          (PK news_item_id), landed by ``llm.typesafe.classify_public_safety_news`` (#5009): chosen topic,
+          confidence, per-label probabilities, seriousness probability, policy/budget probability, 0-3 severity
+          score, and optional source tags (e.g. archive.org subjects/collections).
         columns:
           - name: news_item_id
           - name: question_version

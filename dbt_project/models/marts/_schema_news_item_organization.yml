@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: news_item_organization
+    description: >
+      Companies and other organizations extracted from news feeds (`stg_news_item.organizations`) and linked to
+      `mdm_organization` when matched on normalized name (preferring the story's state from
+      `news_item_jurisdiction`), one row per news_item_id and org_name_norm (#5009).
+    columns:
+      - name: news_item_organization_id
+        description: "md5(news_item_id | org_name_norm). Primary key."
+        tests: [unique, not_null]
+      - name: news_item_id
+        description: "FK to news_item."
+        tests: [not_null]
+      - name: org_name_norm
+        description: "Lowercase alphanumeric normalized organization name."
+        tests: [not_null]
+      - name: org_name
+        description: "Matched mdm_organization name, else the raw extracted name."
+      - name: master_org_id
+        description: "FK to mdm_organization when matched."
+      - name: org_type
+        description: "Organization type from mdm_organization when matched (e.g. company, nonprofit, government)."
+      - name: state_code
+        description: "State code of the matched organization when present."
+      - name: matched_in_mdm
+        description: "Whether the extracted name matched a row in mdm_organization."
+        tests: [not_null]

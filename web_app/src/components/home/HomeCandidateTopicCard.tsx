@@ -12,6 +12,7 @@ import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { useHeroMap } from './heroMapHost'
 import { buildTopicMapProps } from './topicMapProps'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
@@ -130,14 +131,46 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const plainTitle = none
     ? `No recorded meeting in ${place} has discussed ${topic.name} in ${yearLabel}.`
     : `${topic.name} came up in ${fmt(topic.meetings_b)} ${topic.meetings_b === 1 ? 'meeting' : 'meetings'} in ${place}, ${yearLabel}.`
+  useHeroMap(
+    stateCounts.isError && (Boolean(mapState) || states.isError) ? (
+      <p className="text-sm text-stone-500">
+        The map could not be loaded right now.{' '}
+        <button
+          type="button"
+          className="underline font-semibold"
+          onClick={() => {
+            void stateCounts.refetch()
+            if (!mapState) void states.refetch()
+          }}
+        >
+          Try again
+        </button>
+      </p>
+    ) : (
+      <HomeStoryMap
+        topicId={topic.topic_id}
+        mapState={mapState}
+        onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+        {...buildTopicMapProps({
+          slug: topic.slug,
+          subject,
+          mapState,
+          highlight: stateCode ?? null,
+          scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
+          byState: stateCounts.data?.states ?? states.data?.states,
+          quotes,
+          cardSlot,
+          kpiSlot,
+          href: where,
+          reads,
+          rows: { city: stateCode && stateCode === mapState ? city ?? null : null },
+        })}
+      />
+    ),
+  )
 
   return (
-    <div
-      className="home-story-card"
-      data-hero-topic={topic.slug}
-      data-hero-kind="meetings"
-      data-scope-level={city ? 'city' : stateCode ? 'state' : 'national'}
-    >
       <HomeStoryCardBody
         textKey={topic.slug}
         head={<>
@@ -166,50 +199,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
-        map={
-      <div className="home-story-map">
-        {stateCounts.isError && (Boolean(mapState) || states.isError) ? (
-          <p className="text-sm text-stone-500">
-            The map could not be loaded right now.{' '}
-            <button
-              type="button"
-              className="underline font-semibold"
-              onClick={() => {
-                void stateCounts.refetch()
-                if (!mapState) void states.refetch()
-              }}
-            >
-              Try again
-            </button>
-          </p>
-        ) : (
-          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
-          <HomeStoryMap
-            topicId={topic.topic_id}
-            mapState={mapState}
-            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
-            {...buildTopicMapProps({
-              slug: topic.slug,
-              subject,
-              mapState,
-              highlight: stateCode ?? null,
-              scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
-              byState: stateCounts.data?.states ?? states.data?.states,
-              quotes,
-              cardSlot,
-              kpiSlot,
-              href: where,
-              // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.
-              reads,
-              rows: { city: stateCode && stateCode === mapState ? city ?? null : null },
-            })}
-          />
-        )}
-      </div>
-        }
+        map={null}
       />
-    </div>
   )
 }
 
