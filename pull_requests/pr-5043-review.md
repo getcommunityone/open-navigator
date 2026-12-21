@@ -30,7 +30,7 @@ This closes the last #3408 Done-when line: a before/after table of payload bytes
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 - Secrets: clean
-- Fabricated data: clean. After figures match the 21 Dec 2026 local API measurements (`/tmp/3408-measure-cold2.json`). Before figures are the 12 Dec 2026 numbers already written on #3408.
+- Fabricated data: clean. After figures match the 21 Dec 2026 local API measurements. Before figures are the 12 Dec 2026 numbers already written on #3408.
 - Personal data: clean
 - Destructive data changes: clean
 
@@ -67,3 +67,4 @@ None.
 
 ## Verdict
 approve. Merge when required CI is green and there is no conflict.
+
