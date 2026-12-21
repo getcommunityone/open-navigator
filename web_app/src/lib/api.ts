@@ -274,6 +274,10 @@ class APIClient {
         statusText: response.statusText,
       }
     } catch (error) {
+      // The caller cancelled it on purpose (the page closed, or a newer request replaced it): not a failure (#4878).
+      if (callerSignal?.aborted && !timeoutController.signal.aborted) {
+        throw { message: 'Request cancelled.', isCancelled: true }
+      }
       if (!statusError) recordFailure(span, error)
       // Normalize an aborted/timed-out request into a clear, finite error so the
       // UI shows "try again" rather than spinning indefinitely.
