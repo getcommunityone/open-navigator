@@ -29,12 +29,10 @@ describe('PlaceNewsList', () => {
     vi.useRealTimers()
   })
 
-  it('renders direct publisher favicon, linked headline, date, author, and archive link', () => {
+  it('uses monogram badge for roughdraftatlanta.com whose favicon is blank', () => {
     const html = renderToStaticMarkup(<PlaceNewsList items={[base]} />)
-    expect(html).toContain('data-testid="news-publisher-favicon"')
-    expect(html).toContain('src="https://roughdraftatlanta.com/favicon.ico"')
-    expect(html).toContain('referrerPolicy="no-referrer"')
-    expect(html).toContain('loading="lazy"')
+    expect(html).toContain('data-testid="news-publisher-badge">RD</span>')
+    expect(html).not.toContain('data-testid="news-publisher-favicon"')
     expect(html).toContain('Rough Draft Atlanta')
     expect(html).toContain(`href="${base.url}"`)
     expect(html).toContain('Dec 10, 2026 · By Jane Reporter')
@@ -42,6 +40,14 @@ describe('PlaceNewsList', () => {
     expect(html).toContain('aria-label="Archived homepage snapshot at the Internet Archive"')
     expect(html).toContain('title="Internet Archive snapshot of the homepage where this headline appeared"')
     expect(html).toContain('>Archived</a>')
+  })
+
+  it('renders direct publisher favicon for outlets with valid icons', () => {
+    const html = renderToStaticMarkup(<PlaceNewsList items={[{ ...base, url: 'https://ajc.com/2026/12/14/story', publisher: 'Atlanta Journal-Constitution' }]} />)
+    expect(html).toContain('data-testid="news-publisher-favicon"')
+    expect(html).toContain('src="https://ajc.com/favicon.ico"')
+    expect(html).toContain('referrerPolicy="no-referrer"')
+    expect(html).toContain('loading="lazy"')
   })
 
   it('shows relative times for stories from the last 7 days', () => {

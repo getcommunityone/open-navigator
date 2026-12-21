@@ -4,7 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
+import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
@@ -53,10 +55,10 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
     !failed && (place.isPending || (Boolean(id) && list.isPending) || (Boolean(lead) && leadEdition.isPending))
   // The same Coming up as the town's front page: posted meetings with their time and room (release review 2026-12-18).
   const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const events = usePlaceEvents(id)
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
   const stateNews = useStateNews(place.data?.state_code ?? town.stateCode, news.isSuccess && !hasNews)
-  const shownNews = hasNews ? news.data : stateNews.data
   const showingStateFallback = !hasNews && (stateNews.data?.items.length ?? 0) > 0
   const upcoming = comingUp.items
   const query = new URLSearchParams({ state: town.stateCode, city: town.name })
@@ -74,6 +76,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           >
             Open {town.name}’s page
           </Link>
+        )}
+        {place.data !== null && (
+          <button
+            type="button"
+            onClick={() => document.getElementById('home-email-signup')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
+            data-testid="home-email-jump"
+          >
+            Get {town.name}’s week by email
+          </button>
         )}
         <button
           type="button"
@@ -112,28 +124,35 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
               today={today}
               weeks={weeks}
               onPick={setPicked}
-              leadNews={shownNews?.items[0] ?? null}
-              newsLabel={showingStateFallback ? `${place.data.state_code} news` : 'Local news'}
+              leadNews={hasNews ? news.data?.items[0] ?? null : null}
+              newsLabel="Local news"
+              eventsBadge={{
+                count: events.data?.total ?? 0,
+                to: townPath(place.data.jurisdiction_id, 'events'),
+                label: 'Upcoming events',
+              }}
             />
           )}
           {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
           <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
         </div>
       )}
-      {place.data && (hasNews || showingStateFallback) && (
+      {place.data && hasNews && (
+        <LatestNews data={news.data} place={place.data} />
+      )}
+      {place.data && <DiscussionBreakdown jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
+      {place.data && showingStateFallback && (
         <LatestNews
-          data={shownNews}
+          data={stateNews.data}
           place={place.data}
-          title={showingStateFallback ? `${place.data.state_code} news` : undefined}
-          subtitle={
-            showingStateFallback
-              ? `No stories matched ${place.data.name} directly yet. Recent stories from across ${place.data.state_code}:`
-              : undefined
-          }
+          title={`${place.data.state_code} news`}
+          subtitle={`No stories matched ${place.data.name} directly yet. Recent stories from across ${place.data.state_code}:`}
         />
       )}
       {place.data && (
-        <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />
+        <div id="home-email-signup">
+          <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />
+        </div>
       )}
     </div>
   )
