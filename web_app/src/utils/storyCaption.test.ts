@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, phraseNote, pickCaption, storyStartLabel, type Caption } from './storyCaption'
+import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, dataCenterTermMatchCount, phraseNote, pickCaption, storyStartLabel, type Caption } from './storyCaption'
 
 // Test stand-ins: shapes of the caption-facts response, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -335,14 +335,14 @@ describe('the title says what the map shows (#1182)', () => {
     const c = pickCaption('data-centers', facts({ meetings: 2, lean_meetings: 2, public_against_meetings: 0, wider: [STATE_RED, NATIONAL_RED] }, tus), tus)
     expect(c.kind).toBe('volume')
     expect(c.widerPlace).toBeUndefined()
-    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
+    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama has 2 meetings whose records mention data centers.')
   })
 
   // #1316 (owner, 27 Nov 2026) supersedes the national fallback here: the step-up chain ends at the state, so a thin state
   // (or a place in it) keeps its own title and never shows "America …".
   it('a thin state too: the place keeps its own title, never America (#1316)', () => {
     const c = pickCaption('data-centers', facts({ meetings: 2, lean_meetings: 2, public_against_meetings: 0, wider: [STATE_THIN, NATIONAL_RED] }, tus), tus)
-    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
+    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama has 2 meetings whose records mention data centers.')
     expect(c.widerPlace).toBeUndefined()
     const s = pickCaption('data-centers', facts({ meetings: 71, lean_meetings: 71, public_against_meetings: 6, wider: [NATIONAL_RED] }, al), al)
     expect(captionText(s, 'data centers')).not.toMatch(/^America/)
@@ -645,5 +645,45 @@ describe('phraseNote and the count captions', () => {
     const c = pickCaption('guns', facts({ phrases: ['gun violence'] }), nat)
     expect(c.kind).not.toBe('volume')
     expect(c.basis).toContain('this phrase: \u201cgun violence\u201d. Counted from local meeting recordings')
+  })
+})
+
+describe('data-center term-match counts (#3012)', () => {
+  const al: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: null }
+
+  it('says the count is meetings whose records mention data centers when caption facts use the wider set', () => {
+    const c = pickCaption(
+      'data-centers',
+      facts({
+        meetings: 109,
+        reading: 'v4',
+        v1_basis: { source: 'meetings whose records mention data centers', meetings: 109, covers: ['speakers'] },
+        lean_meetings: 2,
+        public_against_meetings: 0,
+      }, al),
+      al,
+    )
+    expect(c.kind).toBe('volume')
+    expect(captionText(c, 'data centers')).toBe('Alabama has 109 meetings whose records mention data centers.')
+    expect(c.basis).toContain('whose records mention data centers')
+    expect(c.basis).toContain('server room or a software contract')
+    expect(dataCenterTermMatchCount('data-centers', { meetings: 109 })).toBe(true)
+    expect(dataCenterTermMatchCount('guns', { meetings: 109 })).toBe(false)
+  })
+
+  it('says the same term-match count when caption facts still hold a narrower map figure', () => {
+    const c = pickCaption(
+      'data-centers',
+      facts({
+        meetings: 73,
+        reading: 'v4',
+        v1_basis: { source: 'meetings whose records mention data centers', meetings: 109, covers: ['speakers'] },
+        lean_meetings: 2,
+        public_against_meetings: 0,
+      }, al),
+      al,
+    )
+    expect(c.kind).toBe('volume')
+    expect(captionText(c, 'data centers')).toBe('Alabama has 73 meetings whose records mention data centers.')
   })
 })

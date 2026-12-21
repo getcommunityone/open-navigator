@@ -66,7 +66,11 @@ const enough = (n: number | null | undefined): n is number => n != null && n >= 
  */
 export function resolveStoryScope(c: ScopeCounts): ResolvedScope {
   const r = resolveLevel(c)
-  const heroLine = r.reason && r.level === 'state' && r.meetings != null && r.stateName ? `${r.stateName} had ${plural(r.meetings)} on ${c.topic}.` : null
+  const heroLine = r.reason && r.level === 'state' && r.meetings != null && r.stateName
+    ? (c.topic === 'data centers'
+      ? `${r.stateName} had ${plural(r.meetings)} whose records mention data centers.`
+      : `${r.stateName} had ${plural(r.meetings)} on ${c.topic}.`)
+    : null
   return { ...r, short: r.reason ? shortReason(c, r) : null, heroLine }
 }
 

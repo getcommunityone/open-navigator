@@ -72,7 +72,7 @@ describe('SidesKpiRow (#3179)', () => {
 
   it('keeps the meeting counts above it unchanged', () => {
     const html = renderToStaticMarkup(<MapMeetingKpis kpis={nationalKpis(10, null, null)} subject="data centers" variant="column" />)
-    expect(html).toContain('meetings on data centers nationwide')
+    expect(html).toContain('meetings whose records mention data centers nationwide')
     expect(html).not.toContain('data-sides-kpi')
   })
 

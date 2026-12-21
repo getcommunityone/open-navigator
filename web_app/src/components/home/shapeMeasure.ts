@@ -512,7 +512,7 @@ export function meetingsNoSideKey(subject: string, max: number): LegendItem[] {
 /** The key for the meetings shading: the ramp itself, named with the real range, and the plain base for none. */
 export function meetingsKey(subject: string, max: number): LegendItem[] {
   return [
-    { key: 'meetings-ramp', label: `Meetings on ${subject}: 1 to ${fmt(max)}`, color: MEETINGS_RAMP[MEETINGS_RAMP.length - 1], shape: 'ramp', ramp: MEETINGS_RAMP },
+    { key: 'meetings-ramp', label: subject === 'data centers' || subject === 'a data center' ? `Meetings whose records mention data centers: 1 to ${fmt(max)}` : `Meetings on ${subject}: 1 to ${fmt(max)}`, color: MEETINGS_RAMP[MEETINGS_RAMP.length - 1], shape: 'ramp', ramp: MEETINGS_RAMP },
     { key: 'meetings-none', label: 'No meetings found', color: MEETINGS_NONE, shape: 'box' },
   ]
 }
