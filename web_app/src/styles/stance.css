@@ -2774,6 +2774,10 @@ html.stance-snap {
 svg[data-hero-zoom] {
   overflow: hidden;
 }
+/* #1458: the country squares are painted on canvas; the SVG rects stay as [data-box] hit targets. */
+svg[data-boxes-canvas] rect[data-box] {
+  fill: transparent !important;
+}
 /* #2068: a map mounts its boxes a slice per frame (#1458). A half-mounted grid is a thin band of the top rows (national) or a
    patchwork of grey boxes among coloured ones (a state), so the map stays hidden, at its final size, until every box is
    there, then shows whole in one short fade (none under reduced motion). */

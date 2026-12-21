@@ -38,6 +38,7 @@ for (const v of views) {
     await picker.waitFor({ timeout: 60_000 })
     await page.waitForSelector('.home-story-map [data-box]', { state: 'attached', timeout: 150_000 })
     await page.waitForTimeout(2500)
+    const visibleBoxes = () => page.locator('.home-story-map [data-box]:visible').count()
     if (await page.locator('.home-tbar').count()) fail(`${tag}: the retired topic strip is visible`)
     const options = await picker.locator('option').evaluateAll((items) => items.map((option) => option.value))
     topicLists[tag] = options
@@ -52,7 +53,7 @@ for (const v of views) {
     let prevEmpty = false
     for (const pick of picks) {
       const beforeH = (await page.locator('#home-story-dc').first().textContent())?.trim()
-      const boxesBefore = await page.locator('.home-story-map [data-box]').count()
+      const boxesBefore = await visibleBoxes()
       await page.evaluate(() => {
         window.__f = []; window.__lt = []
         let last = performance.now(); const t0 = last
@@ -68,7 +69,7 @@ for (const v of views) {
       await page.waitForTimeout(1200)
       const { f, lt } = await page.evaluate(() => ({ f: window.__f.slice(1), lt: window.__lt }))
       const afterH = (await page.locator('#home-story-dc').first().textContent())?.trim()
-      const boxesAfter = await page.locator('.home-story-map [data-box]').count()
+      const boxesAfter = await visibleBoxes()
       const emptyMap = /\b0 meetings on record/.test((await page.locator('.home-story-map').first().textContent()) ?? '')
       const kind = await page.locator('[data-hero-kind]').count() ? 'meetings' : 'story'
       const sorted = [...f].sort((a, b) => a - b)
@@ -109,13 +110,14 @@ for (const v of views) {
   await page.goto(`${base}/`, { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForSelector('.home-story-map [data-box]', { state: 'attached', timeout: 150_000 })
   await page.locator('[data-national-grid="ready"]').first().waitFor()
-  const nationalCount = await page.locator('.home-story-map [data-box]').count()
+  const visibleBoxes = () => page.locator('.home-story-map [data-box]:visible').count()
+  const nationalCount = await visibleBoxes()
   await page.waitForTimeout(2500)
   const cdp = await ctx.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate })
   const steps = [['FL', 'Florida'], [null, 'America']]
   for (const [code, word] of steps) {
-    const boxesBefore = await page.locator('.home-story-map [data-box]').count()
+    const boxesBefore = await visibleBoxes()
     const headBefore = (await page.locator('#home-story-dc').first().textContent())?.trim()
     await page.evaluate(() => { window.__canvasFrames = 0; window.__zoomFrames = 0; window.__lt = [] })
     await page.locator('#home-story-dc button.stance-blank').first().click()
@@ -135,7 +137,7 @@ for (const v of views) {
     const frames = await page.evaluate(() => window.__canvasFrames)
     const zoomFrames = await page.evaluate(() => window.__zoomFrames)
     const lt = await page.evaluate(() => window.__lt)
-    const boxesAfter = await page.locator('.home-story-map [data-box]').count()
+    const boxesAfter = await visibleBoxes()
     const maxLong = Math.max(0, ...lt.map((x) => x.d))
     if (boxesBefore === 0) fail(`${tag}->${code ?? 'national'}: no boxes before`)
     if (boxesAfter === 0) fail(`${tag}->${code ?? 'national'}: no boxes after`)
