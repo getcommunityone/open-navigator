@@ -117,7 +117,7 @@ export default function NewsDetail() {
       </button>
 
       <article className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary-700 mb-2">
+        <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-primary-700 mb-2">
           <NewspaperIcon className="h-4 w-4" aria-hidden="true" />
           <span>News item</span>
         </div>

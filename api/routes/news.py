@@ -303,22 +303,22 @@ class NewsDetail(BaseModel):
     """Intermediary detail view for one news story (#5045)."""
 
     news_story_id: str
-    news_item_id: Optional[str] = None
+    news_item_id: str | None = None
     title: str
     url: str
     url_kind: str = "article"
-    archive_url: Optional[str] = None
-    publisher: Optional[str] = None
-    author: Optional[str] = None
-    source: Optional[str] = None
-    story_at: Optional[datetime] = None
-    story_at_precision: Optional[str] = None
-    state_code: Optional[str] = None
-    jurisdiction_id: Optional[str] = None
-    jurisdiction_name: Optional[str] = None
-    topic_slug: Optional[str] = None
-    summary: Optional[str] = None
-    citations: List[NewsCitation] = Field(default_factory=list)
+    archive_url: str | None = None
+    publisher: str | None = None
+    author: str | None = None
+    source: str | None = None
+    story_at: datetime | None = None
+    story_at_precision: str | None = None
+    state_code: str | None = None
+    jurisdiction_id: str | None = None
+    jurisdiction_name: str | None = None
+    topic_slug: str | None = None
+    summary: str | None = None
+    citations: list[NewsCitation] = Field(default_factory=list)
 
 
 _NEWS_DETAIL_FROM_STORY_SQL = """
@@ -379,7 +379,7 @@ async def get_news_detail(news_story_id: str) -> NewsDetail:
     publisher = row["publisher"]
     url = row["url"]
     archive_url = row["archive_url"]
-    citations: List[NewsCitation] = []
+    citations: list[NewsCitation] = []
     if url:
         label = (
             f"Headline search ({publisher})" if url_kind == "search" and publisher
