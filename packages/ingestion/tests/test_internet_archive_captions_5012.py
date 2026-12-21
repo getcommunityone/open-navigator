@@ -75,3 +75,24 @@ def test_fetch_one_saves_raw_and_plain_text(tmp_path):
     assert res.cue_count == 1
     assert res.chars == len("Motion approved.")
     assert (tmp_path / "text" / "test-item.txt").read_text() == "Motion approved."
+
+
+def test_load_rows_builds_bronze_tuples_from_manifest(tmp_path):
+    txt_dir = tmp_path / "text"
+    txt_dir.mkdir()
+    (txt_dir / "item-1.txt").write_text("Motion carried unanimously.", encoding="utf-8")
+    (tmp_path / "manifest.jsonl").write_text(
+        '{"identifier":"item-1","caption_file":"item-1.en.vtt","text_path":"'
+        + str(txt_dir / "item-1.txt")
+        + '","cue_count":5}\n'
+        '{"identifier":"item-2","caption_file":null,"text_path":null,"cue_count":0,"error":"missing"}\n',
+        encoding="utf-8",
+    )
+    rows = cap.load_rows(tmp_path)
+    assert len(rows) == 2
+    by_id = {r[0]: r for r in rows}
+    assert by_id["item-1"][1] == "item-1.en.vtt"
+    assert by_id["item-1"][2] == "Motion carried unanimously."
+    assert by_id["item-1"][4] == 5
+    assert by_id["item-1"][5] == "ok"
+    assert by_id["item-2"][5] == "error"
