@@ -2,10 +2,15 @@
 # Private Blob container for todo/done JSONL batches plus an opt-in Container Apps Job that reads
 # government websites with no database and no YouTube credentials.
 #
-# Guarded by var.discover_offload_image so nothing chargeable is created until the owner sets an image
-# and runs `terraform apply`.
+# Every resource here waits for var.discover_offload_image: with the default (empty) nothing is planned (#5062).
+
+locals {
+  discover_offload_count = var.discover_offload_image == "" ? 0 : 1
+}
 
 resource "azurerm_storage_container" "discover_sites" {
+  count = local.discover_offload_count
+
   name                  = "discover-sites"
   storage_account_id    = azurerm_storage_account.data.id
   container_access_type = "private"
@@ -17,6 +22,8 @@ resource "azurerm_storage_container" "discover_sites" {
 }
 
 resource "azurerm_user_assigned_identity" "discover_sites" {
+  count = local.discover_offload_count
+
   name                = "id-opennav-discover-prod-eastus-001"
   resource_group_name = azurerm_resource_group.services.name
   location            = var.location
@@ -24,23 +31,23 @@ resource "azurerm_user_assigned_identity" "discover_sites" {
 }
 
 resource "azurerm_role_assignment" "discover_sites_blob" {
-  scope                = azurerm_storage_container.discover_sites.resource_manager_id
+  count = local.discover_offload_count
+
+  scope                = azurerm_storage_container.discover_sites[0].resource_manager_id
   role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.discover_sites.principal_id
+  principal_id         = azurerm_user_assigned_identity.discover_sites[0].principal_id
 }
 
 resource "azurerm_role_assignment" "discover_sites_acr_pull" {
+  count = local.discover_offload_count
+
   scope                = azurerm_container_registry.main.id
   role_definition_name = "AcrPull"
-  principal_id         = azurerm_user_assigned_identity.discover_sites.principal_id
-}
-
-locals {
-  discover_offload_job_count = var.discover_offload_image == "" ? 0 : 1
+  principal_id         = azurerm_user_assigned_identity.discover_sites[0].principal_id
 }
 
 resource "azurerm_container_app_job" "discover_sites" {
-  count                        = local.discover_offload_job_count
+  count                        = local.discover_offload_count
   name                         = "caj-opennav-discover-sites-001"
   resource_group_name          = azurerm_resource_group.services.name
   location                     = var.location
@@ -52,12 +59,12 @@ resource "azurerm_container_app_job" "discover_sites" {
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.discover_sites.id]
+    identity_ids = [azurerm_user_assigned_identity.discover_sites[0].id]
   }
 
   registry {
     server   = azurerm_container_registry.main.login_server
-    identity = azurerm_user_assigned_identity.discover_sites.id
+    identity = azurerm_user_assigned_identity.discover_sites[0].id
   }
 
   manual_trigger_config {
@@ -78,11 +85,11 @@ resource "azurerm_container_app_job" "discover_sites" {
       }
       env {
         name  = "AZURE_STORAGE_CONTAINER"
-        value = azurerm_storage_container.discover_sites.name
+        value = azurerm_storage_container.discover_sites[0].name
       }
       env {
         name  = "AZURE_CLIENT_ID"
-        value = azurerm_user_assigned_identity.discover_sites.client_id
+        value = azurerm_user_assigned_identity.discover_sites[0].client_id
       }
       env {
         name  = "SCRAPE_VPN_BYPASS_RETRY"

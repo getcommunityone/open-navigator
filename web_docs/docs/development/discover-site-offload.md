@@ -91,6 +91,14 @@ about 250 places an hour.
 
 ## Compute choice, cost estimate, and owner gate
 
+**State on 2026-12-21 (#5062):** the Terraform in `infra/azure/services/discover_offload.tf` creates nothing while
+`discover_offload_image` is empty, which is the default. `Dockerfile.discover-worker` doesn't work yet: its command lacks
+the worker's `--todo` and `--done`, and the worker doesn't read from or write to Blob storage. No script applies
+Terraform; only the owner does, after reading the plan.
+
+Clearing `discover_offload_image` after the resources exist would remove them. The container has `prevent_destroy`, so
+Terraform stops with an error instead: that is on purpose, because the container holds batch files.
+
 No Azure resource, Databricks job, or Terraform change is deployed by this PR. Before any cloud run:
 
 1. Measure wall time and cost per 10,000 places on a small sample (compare a Databricks job on existing credits vs.
