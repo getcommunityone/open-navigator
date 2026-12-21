@@ -36,6 +36,8 @@ from pydantic import BaseModel, Field
 from api.auth import require_admin
 from core_lib.redact import redact_secrets
 
+from api.batch_jobs.cohorts import COHORT_NAMES, JURISDICTION_COHORTS
+
 router = APIRouter(prefix="/batch-jobs", tags=["batch-jobs"])
 
 
@@ -230,10 +232,10 @@ def _parse_dashboard_cohort(cohort: Optional[str] = None) -> Optional[str]:
     if cohort is None or not str(cohort).strip():
         return None
     c = str(cohort).strip().lower()
-    if c not in ("priority", "data_centers", "all"):
+    if c not in COHORT_NAMES:
         raise HTTPException(
             status_code=400,
-            detail="cohort must be one of priority, data_centers, all",
+            detail=f"cohort must be one of {', '.join(COHORT_NAMES)}",
         )
     return c
 
@@ -307,7 +309,7 @@ async def stream_batch_jobs(
     ),
     cohort: Optional[str] = Query(
         None,
-        description="Launch cohort; data_centers scopes stage_report to DC jurisdictions",
+        description="Launch cohort; data_centers and large_cities scope stage_report to their places",
     ),
 ) -> StreamingResponse:
     """SSE stream of dashboard JSON; pushes when DB revision changes.
@@ -520,7 +522,7 @@ async def list_batch_jobs(
     batch_limit: int = Query(25, ge=1, le=100),
     cohort: Optional[str] = Query(
         None,
-        description="Launch cohort; data_centers scopes stage_report to DC jurisdictions",
+        description="Launch cohort; data_centers and large_cities scope stage_report to their places",
     ),
 ) -> BatchJobsDashboardResponse:
     if detail not in ("summary", "standard", "full"):
@@ -1377,8 +1379,9 @@ def _discover_argv(states: List[str], cohort: str) -> List[str]:
         ",".join(states),
         "--load",
     ]
-    if cohort == "data_centers":
-        argv += ["--cohort", "data_centers"]
+    if cohort in JURISDICTION_COHORTS:
+        # #5051: a place cohort (data centers, cities of 100,000+) limits the run to its places.
+        argv += ["--cohort", cohort]
     return argv
 
 
@@ -1893,17 +1896,17 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
             ),
         )
     cohort = (req.cohort or "priority").strip().lower()
-    if cohort not in ("priority", "data_centers", "all"):
+    if cohort not in COHORT_NAMES:
         raise HTTPException(
             status_code=400,
-            detail="cohort must be one of priority, data_centers, all",
+            detail=f"cohort must be one of {', '.join(COHORT_NAMES)}",
         )
     from api.batch_jobs.batch_job_db import get_db_connection
     from api.batch_jobs.cohorts import resolve_launch_states
 
     conn = None
     try:
-        if cohort == "data_centers":
+        if cohort in JURISDICTION_COHORTS:
             conn = get_db_connection()
         states = resolve_launch_states(cohort, req.states or [], conn=conn)
     except ValueError as exc:
@@ -2081,9 +2084,9 @@ async def launch_preview_route(
     if step not in _LAUNCH_STEPS:
         raise HTTPException(status_code=400, detail=f"step must be one of {list(_LAUNCH_STEPS)}")
     cohort = (cohort or "priority").strip().lower()
-    if cohort not in ("priority", "data_centers", "all"):
+    if cohort not in COHORT_NAMES:
         raise HTTPException(
-            status_code=400, detail="cohort must be one of priority, data_centers, all"
+            status_code=400, detail=f"cohort must be one of {', '.join(COHORT_NAMES)}"
         )
     wanted = [s.strip().upper() for s in (states or "").split(",") if s.strip()]
 
@@ -2418,6 +2421,7 @@ class FailedVideosListResponse(BaseModel):
 
 
 class CohortsResponse(BaseModel):
+    large_cities: list[str] = []
     priority: List[str]
     data_centers: List[str]
     all: List[str]
@@ -2425,7 +2429,7 @@ class CohortsResponse(BaseModel):
 
 @router.get("/cohorts", response_model=CohortsResponse)
 async def list_cohorts() -> CohortsResponse:
-    """State-code lists for priority, data-center, and full-US launch cohorts."""
+    """State-code lists for the cities-of-100,000+, priority, data-center, and full-US launch cohorts."""
     from api.batch_jobs.batch_job_db import get_db_connection
     from api.batch_jobs.cohorts import cohort_state_codes
 
@@ -2433,6 +2437,7 @@ async def list_cohorts() -> CohortsResponse:
         conn = get_db_connection()
         try:
             return CohortsResponse(
+                large_cities=cohort_state_codes("large_cities", conn=conn),
                 priority=cohort_state_codes("priority"),
                 data_centers=cohort_state_codes("data_centers", conn=conn),
                 all=cohort_state_codes("all"),
@@ -2734,7 +2739,7 @@ def _failure_stage(stage: str, *, retry: bool = False) -> str:
 @router.get("/failure-reasons", response_model=FailureReasonsResponse)
 async def list_failure_reasons(
     stage: str = Query("transcripts", description="videos, transcripts, analyses_light, reports_light, analyses_full or reports_full"),
-    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    cohort: Optional[str] = Query(None, description="all | large_cities | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
 ) -> FailureReasonsResponse:
     """Failed videos for a stage, grouped by the reason stored in that stage's error column (#792, #1553).
@@ -2830,7 +2835,7 @@ class FailureGridResponse(BaseModel):
 @router.get("/failure-grid", response_model=FailureGridResponse)
 async def failure_grid_route(
     stage: str = Query("transcripts", description="videos, transcripts, analyses_light, reports_light, analyses_full or reports_full"),
-    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    cohort: Optional[str] = Query(None, description="all | large_cities | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
     q: Optional[str] = Query(None, max_length=200, description="Text search over title, video id, jurisdiction and error"),
     group: Optional[str] = Query(None, description="Reason group key, e.g. rate_limit"),
@@ -2896,7 +2901,7 @@ class DiscoverMissesResponse(BaseModel):
 
 @router.get("/discover-misses", response_model=DiscoverMissesResponse)
 async def discover_misses_route(
-    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    cohort: Optional[str] = Query(None, description="all | large_cities | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
     entity: Optional[str] = Query(None, description="counties or municipalities"),
     status: Optional[str] = Query(

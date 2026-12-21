@@ -7,6 +7,11 @@ started it. What the last check saw is kept in ``data/cache/job_watch/state.json
 Alerts go through ntfy to ``JOB_WATCH_NTFY_TOPIC`` (unset: they are only logged). ntfy is an outside service, so an
 alert says which job and what happened, and the last log line stays in the local log.
 
+Each check also asks the local API for the Batch jobs launch status (``GET /api/batch-jobs/launch``), the call that
+restarts a launch that died. Before #5051 only the open page made that call, so a run that died at night stayed down
+until someone opened the page. ``JOB_WATCH_API_URL`` (default ``http://localhost:8001``) names the API; ``0`` turns
+the call off.
+
 How to install, check and stop it: ``web_docs/docs/development/job-alerts.md``.
 """
 
@@ -298,6 +303,34 @@ def check(
     return news
 
 
+DEFAULT_API_URL = "http://localhost:8001"
+RESUME_TIMEOUT_SECONDS = 120
+
+
+def poke_auto_resume(api_url: str | None = None, *, opener: Callable[..., object] | None = None) -> bool:
+    """Ask the local API for the launch status, which restarts dead launches (#5051). True when it answered.
+
+    The API answers from its own state; nothing is sent outside this machine. A down API is logged, not raised.
+    """
+    base = (api_url if api_url is not None else os.getenv("JOB_WATCH_API_URL", DEFAULT_API_URL)).strip()
+    if not base or base == "0":
+        return False
+    url = base.rstrip("/") + "/api/batch-jobs/launch"
+    try:
+        with (opener or urllib.request.urlopen)(url, timeout=RESUME_TIMEOUT_SECONDS) as resp:  # type: ignore[operator]
+            body = json.loads(resp.read().decode("utf-8") or "{}")
+    except (OSError, ValueError) as exc:
+        logger.warning("launch status not reached ({}); dead launches are not restarted this check", type(exc).__name__)
+        return False
+    resumed = [str(s) for s in (body.get("resumed_steps") or [])]
+    if resumed:
+        logger.info("auto-resumed: {}", ", ".join(resumed))
+    note = str(body.get("auto_resume_note") or "")
+    if note:
+        logger.info("auto-resume: {}", note)
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print what would be sent; send and save nothing")
@@ -312,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             logger.success("test alert sent")
         else:
+            if not args.dry_run:
+                poke_auto_resume()
             check(args.root, dry_run=args.dry_run)
     except OSError as exc:  # its text can quote an address, so only its kind is logged
         logger.error("job watch failed: {}", type(exc).__name__)

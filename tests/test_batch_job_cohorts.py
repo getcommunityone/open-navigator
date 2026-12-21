@@ -81,6 +81,7 @@ def test_cohorts_endpoint_shape(api_app, monkeypatch):
 
     def _fake_cohort(cohort, **kw):
         return {
+            "large_cities": ["AL", "TX"],
             "priority": ["AL", "GA"],
             "data_centers": ["AL", "VA"],
             "all": ["AL", "AK", "DC"],
@@ -98,7 +99,8 @@ def test_cohorts_endpoint_shape(api_app, monkeypatch):
     r = client.get("/api/batch-jobs/cohorts")
     assert r.status_code == 200
     body = r.json()
-    assert set(body.keys()) == {"priority", "data_centers", "all"}
+    assert set(body.keys()) == {"large_cities", "priority", "data_centers", "all"}
+    assert body["large_cities"] == ["AL", "TX"]
     assert body["priority"] == ["AL", "GA"]
     assert body["data_centers"] == ["AL", "VA"]
     assert body["all"] == ["AL", "AK", "DC"]

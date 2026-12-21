@@ -48,8 +48,9 @@ forbid us from rotating proxies ourselves. The owner decided that using this ven
   once, with `discovery_method` `youtube_api+vidnavigator_search`.
 - Statistics and the channel description come from one YouTube `channels.list` call (1 unit, not the search
   allowance) when a key can answer, so the gate can read the description for the place's website.
-- When every Google key is out of searches, VidNavigator keeps searching and places no longer wait. A place where
-  the Google search was skipped and nothing was kept is searched again on a later run, as before.
+- When every Google key is out of searches, VidNavigator keeps searching and places no longer wait. A VidNavigator
+  search that answered counts as a finished search, so the place is stamped searched whether or not a channel was
+  kept (#5051). Only a failed VidNavigator call leaves it to be searched again on a later run.
 - A failed VidNavigator call (HTTP error, 429, no JSON) is logged and counts as "not searched", never as "searched,
   found nothing". A 401, 402 or 403, or 5 failures in a row, stops VidNavigator search for the rest of the run.
 - Each answer is cached for 60 days (the loader's recheck window) in `data/cache/vidnavigator_search_cache/`, keeping

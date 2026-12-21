@@ -4,6 +4,10 @@ The Find channels (Discover) row and its list of places with no channel both use
 soon as its video is loaded, without a dbt build. The sources are the Videos row's own (``_held_videos_by_state``) that
 name a place: YouTube, Open Publica and hand-saved recordings. Meetings read from a platform count only with a video
 link: many of those rows hold an agenda and no recording.
+
+A place with meetings on 2 or more different dates in the last 30 days, from any source we hold (recorded meetings,
+documents, Open Publica, or the Internet Archive's Community Media), counts as found too: for launch, a place whose
+recent meetings we already have doesn't need a YouTube channel (owner, 2026-12-21, #5051).
 """
 
 from __future__ import annotations
@@ -34,14 +38,60 @@ _LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 
 
+RECENT_MEETING_DAYS = 30
+RECENT_MEETING_MIN_DATES = 2
+
+# (tables the leg reads, SELECT jurisdiction_id, meeting_date) for the recent-meetings rule (#5051).
+_RECENT_LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (
+        ("intermediate.int_recorded_meeting",),
+        "SELECT jurisdiction_id, meeting_date FROM intermediate.int_recorded_meeting",
+    ),
+    (
+        ("intermediate.int_internet_archive_meeting",),
+        "SELECT jurisdiction_id, meeting_date FROM intermediate.int_internet_archive_meeting",
+    ),
+)
+
+
+def recent_meetings_sql(present: set[str]) -> str | None:
+    """A SELECT of ``jurisdiction_id`` with meetings on 2+ dates in the last 30 days, over ``present`` tables."""
+    legs = [sql for names, sql in _RECENT_LEGS if set(names) <= present]
+    if not legs:
+        return None
+    union = " UNION ALL ".join(legs)
+    return (
+        f"SELECT jurisdiction_id FROM ({union}) r"
+        f" WHERE jurisdiction_id IS NOT NULL AND meeting_date >= CURRENT_DATE - {RECENT_MEETING_DAYS}"
+        f" AND meeting_date <= CURRENT_DATE"
+        f" GROUP BY jurisdiction_id HAVING COUNT(DISTINCT meeting_date) >= {RECENT_MEETING_MIN_DATES}"
+    )
+
+
 def held_places_sql(conn: Any) -> str:
-    """A SELECT of the distinct ``jurisdiction_id`` values with a meeting video, over the tables that exist."""
-    tables = sorted({t for names, _ in _LEGS for t in names})
+    """Distinct ``jurisdiction_id`` values with a meeting video or recent meetings, over the tables that exist."""
+    tables = sorted({t for names, _ in (*_LEGS, *_RECENT_LEGS) for t in names})
     with conn.cursor() as cur:
         cur.execute("SELECT t FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL", (tables,))
         present = {str(r[0]) for r in cur.fetchall()}
     legs = [sql for names, sql in _LEGS if set(names) <= present]
+    recent = recent_meetings_sql(present)
+    if recent:
+        legs.append(recent)
     if not legs:
         return "SELECT NULL::text AS jurisdiction_id WHERE false"
     union = " UNION ALL ".join(legs)
     return f"SELECT DISTINCT jurisdiction_id FROM ({union}) v WHERE jurisdiction_id IS NOT NULL"
+
+
+def recent_meeting_jurisdiction_ids(conn: Any) -> set[str]:
+    """Places with meetings on 2+ dates in the last 30 days (#5051); empty when no source table exists."""
+    tables = sorted({t for names, _ in _RECENT_LEGS for t in names})
+    with conn.cursor() as cur:
+        cur.execute("SELECT t FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL", (tables,))
+        present = {str(r[0]) for r in cur.fetchall()}
+        sql = recent_meetings_sql(present)
+        if not sql:
+            return set()
+        cur.execute(sql)
+        return {str(r[0]) for r in cur.fetchall() if r and r[0]}

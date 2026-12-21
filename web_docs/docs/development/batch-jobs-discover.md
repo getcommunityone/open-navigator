@@ -1,7 +1,7 @@
 ---
 sidebar_position: 47
 title: Discover step (Batch Job Status)
-description: Which governments a Discover run searches for a YouTube channel (biggest first, special districts last), the order it tries (website first, several sites at once), the 60-day recheck cooldown, batched loads, the 5-video load, its speed, how many websites it reads at once, and why a run resumes instead of restarting (#1591, #1593, #3563, #4557, #4586, #4684).
+description: Which governments a Discover run searches for a YouTube channel (cities of 100,000+ by default, biggest first, special districts last, recent meetings count as found), the order it tries (website first, several sites at once), the 60-day recheck cooldown, batched loads, the 5-video load, its speed, how many websites it reads at once, and why a run resumes instead of restarting (#1591, #1593, #3563, #4557, #4586, #4684).
 ---
 
 # Discover step
@@ -17,6 +17,36 @@ Each `--load` catalogs only the **5 most recent videos from the last 30 days** p
 #3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
 uploads list stops at the first video older than the cutoff. API keys rotate and a spent key is set aside for the
 day: see [YouTube quota and survey links](youtube-discover-quota-and-survey-links.md).
+
+## Cities of 100,000+ first (#5051)
+
+On 2026-12-21 the Find channels bar had sat near 6% for a week (5,223 of 92,144 places). A place counted as searched
+only when its YouTube API search finished, and four keys allow about 400 searches a day: 84,402 places at that pace is
+about 210 days. The owner narrowed the launch goal:
+
+- **The Filter "Cities 100,000+" (`cohort=large_cities`) is the default on `/admin/batch-jobs`.** It holds the
+  governing cities of 100,000 people or more (Tuscaloosa, 105,797, is about the smallest): 295 cities with a council,
+  319 places in all. The Discover row, its ETA and the list of places with no channel count only them. A Filter saved
+  before #5051 is not reused (`batch-launch-scope-v2`), so the page opens on the new default.
+- **Discover launched with that Filter searches only those cities** (`--cohort large_cities`;
+  `api.batch_jobs.cohorts.large_city_jurisdiction_ids`, floor `LARGE_CITY_MIN_POPULATION`).
+- **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 30 days, from any
+  source we hold (`intermediate.int_recorded_meeting`: YouTube, documents, Open Publica; and
+  `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media), is found for launch. The row
+  counts it done (`api.batch_jobs.held_places.recent_meetings_sql`) and Discover never searches it. On 2026-12-21 that
+  rule and the channels we hold covered 226 of the 295 cities.
+- **A VidNavigator search that answered is a finished search.** When every Google key is out of searches and
+  VidNavigator's search answered (a cached answer counts), the place is stamped `channel_checked_at`, kept channel or
+  not. A failed VidNavigator call still leaves it unstamped, so it is searched again
+  ([VidNavigator YouTube search](vidnavigator-youtube-search.md)).
+- **A run that dies is restarted without the page open.** Auto-resume used to run only when someone had the page open
+  (the page's `GET /api/batch-jobs/launch`): nothing ran from 12-20 20:42 to 12-21 13:15. The job-watch timer now makes
+  that call every 15 minutes ([Job alerts](job-alerts.md)). The resume cap (`BATCH_JOBS_AUTO_RESUME_MAX`, default 5)
+  still applies.
+
+Smaller cities, townships, school districts and special districts stay in the Priority and All states Filters, as
+before. Reading websites in Azure as well (#4687) waits until the goal widens past these cities: their websites take
+minutes to read from this machine.
 
 ## Which jurisdictions a run searches
 
