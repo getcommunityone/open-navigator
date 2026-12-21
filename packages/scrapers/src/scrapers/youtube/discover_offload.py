@@ -237,6 +237,39 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def load_active_leased_hosts(
+    todo_paths: Iterable[Path | str],
+    *,
+    now: datetime | None = None,
+) -> frozenset[str]:
+    """Return normalized hosts from ``todo/*.jsonl`` whose ``lease_until`` has not expired yet."""
+    current = _utc_now(now)
+    hosts: set[str] = set()
+    for raw_path in todo_paths:
+        path = Path(raw_path)
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(row, Mapping):
+                continue
+            lease = _parse_iso_utc(row.get("lease_until"))
+            if lease is None or lease <= current:
+                continue
+            host = str(row.get("host") or "").strip().lower()
+            if not host:
+                host = site_host(str(row.get("website_url") or ""))
+            if host and "." in host and not is_youtube_url(str(row.get("website_url") or "")):
+                hosts.add(host)
+    return frozenset(hosts)
+
+
 def _cmd_import(args: argparse.Namespace) -> int:
     on_checked: Callable[[dict[str, Any]], Any] | None = None
     conn = None

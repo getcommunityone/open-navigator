@@ -120,3 +120,69 @@ def test_cli_export_and_import_dry_run(tmp_path: Path, capsys) -> None:
     )
     assert mod.main(["import", "--input", str(done)]) == 0
     assert "imported=1" in capsys.readouterr().out
+
+
+def test_load_active_leased_hosts_skips_expired_and_youtube(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 19, 8, 0, tzinfo=UTC)
+    todo = tmp_path / "batch.jsonl"
+    todo.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "website_url": "https://active.example.gov",
+                        "host": "active.example.gov",
+                        "lease_until": "2026-12-19T09:00:00+00:00",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "website_url": "https://expired.example.gov",
+                        "host": "expired.example.gov",
+                        "lease_until": "2026-12-19T07:00:00+00:00",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "website_url": "https://www.youtube.com/@city",
+                        "host": "youtube.com",
+                        "lease_until": "2026-12-19T09:00:00+00:00",
+                    }
+                ),
+                "not-json",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    assert mod.load_active_leased_hosts([todo, tmp_path / "missing.jsonl"], now=now) == frozenset(
+        {"active.example.gov"}
+    )
+
+
+def test_site_search_stops_on_first_transport_timeout(monkeypatch) -> None:
+    import asyncio
+
+    import httpx
+    from scrapers.youtube import youtube_channel_discovery as ycd
+
+    disc = ycd.YouTubeChannelDiscovery.__new__(ycd.YouTubeChannelDiscovery)
+    disc.client = object()
+    disc._SITE_SEARCH_QUERIES = ("youtube meeting",)
+
+    calls: list[str] = []
+
+    async def fake_fetch_page(_url: str):
+        return "<html><body>Welcome</body></html>", ""
+
+    async def fake_get(_client, url: str):
+        calls.append(url)
+        raise httpx.ConnectTimeout("timed out")
+
+    monkeypatch.setattr(disc, "_fetch_page_html", fake_fetch_page)
+    monkeypatch.setattr(ycd, "async_get_town_site", fake_get)
+
+    channels, err = asyncio.run(disc._read_site_links("https://slowtown.example.gov", set()))
+    assert channels == []
+    assert err == ""
+    assert len(calls) == 1
+
