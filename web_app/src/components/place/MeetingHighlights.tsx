@@ -12,6 +12,7 @@ import { highlightSnippet } from '../../lib/highlight'
 import { cardState, widenedNote } from '../../utils/homeWindow'
 import { lensRuleLine } from '../../utils/lensRule'
 import { WHEN, type LensCard, type MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
+import { formatRelativeDate } from '../../utils/relativeDate'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const TEAL = '#0f766e'
@@ -91,13 +92,7 @@ function WhenSelector({ data }: { data: MeetingHighlightsData }) {
 function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData; placeLabel: string }) {
   const navigate = useNavigate()
   const { recentMeetings } = data
-  const fmtMeetingDate = (iso: string | null): string => {
-    if (!iso) return ''
-    const d = new Date(`${iso}T00:00:00`)
-    return Number.isNaN(d.getTime())
-      ? ''
-      : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  }
+  const fmtMeetingDate = (iso: string | null): string => (iso ? formatRelativeDate(iso) : '')
   return (
     <section style={{ marginTop: 30 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
