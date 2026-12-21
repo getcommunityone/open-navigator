@@ -79,11 +79,12 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
 | Schools | The school districts here with their recorded board meetings, then the public schools A to Z | `GET /api/places/{id}/schools` ([Schools data](./public-schools.md)) | The tab isn't drawn when we hold no schools; the address says so |
 | Public Safety | The fire and EMS stations here, then the police stations, each with its address and directions | `GET /api/places/{id}/public-safety` (`public.public_safety_station`, from the USGS National Structures Dataset, #4220) | The tab isn't drawn when we hold no station; the address says so |
-| Events | Shows and community events, soonest first | `GET /api/places/{id}/events` ([Local events](./local-events.md)) | The tab isn't drawn when none are coming up; the address says so |
+| Events | Shows and community events, soonest first; boat and firearm licenses (when on record) | `GET /api/places/{id}/events` ([Local events](./local-events.md)); `GET /api/money-programs?jurisdiction_id=&section=entertainment` ([Resident money programs](../data-sources/resident-money-programs.md)) | The tab isn't drawn when none are coming up; the address says so |
 | Meetings | Latest meetings, Disputed decisions, Minutes compared with our video summary | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Older recordings (`GET /api/places/{id}/recordings`) when none is recent; says so only when the town has no recording at all |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
 | Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
 | | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
+| | Incentives, deductions and licenses (rebates, public programs, short-term rental fees, boat and firearm licenses) | `GET /api/money-programs?jurisdiction_id=&section=money` ([Resident money programs](../data-sources/resident-money-programs.md)) | Left out when no checked rows are on record |
 
 Places of worship follows [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md). It shows the neutral line, no
 way to give, no worship services and no faith names. Topic events will join it when we hold some; on 17 December 2026 we
