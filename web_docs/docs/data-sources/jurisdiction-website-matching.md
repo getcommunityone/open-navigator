@@ -294,7 +294,10 @@ Exceptions, each with its reason:
 | `ingestion.data_centers.site_address` | the contact email from `OPEN_NAVIGATOR_CONTACT_EMAIL` | The service asks automated clients for an email |
 | `ingestion.manual_recording.facebook` | `OpenNavigatorMeetingSaver/1.0 (open-navigator; …)` | The person-run one-video tool the owner reviewed (#3465) |
 
-The frozen `scripts/` tree is not changed (`scripts/discovery/curated_sources.py` still says `OralHealthPolicyBot`).
+No file in `scripts/` or `api/` may send a browser string or a retired name either (#5064, 2026-12-21). A few there still
+send their own honest name, such as `OpenNavigatorChampDS/1.0`, instead of the shared one. Until then the county crawl, the
+CivicClerk sync, the sitemap reader, the CHAMP download, the curated sources and the API's document proxy sent a browser
+string or the retired name.
 
 ## Wikipedia infoboxes (#2758)
 
