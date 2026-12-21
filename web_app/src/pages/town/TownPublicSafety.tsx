@@ -1,23 +1,39 @@
-// The Public Safety tab of Your town (#4225, #5009): the fire and EMS stations and police stations here from the USGS
-// National Structures Dataset, plus public-safety news (gated to local government actions, no private names) and
-// upcoming public-safety events from the town's own feeds.
+// The Public Safety tab of Your town (#4225, #5009): two-column layout with standard image-overlay StoryCards
+// for public-safety news (including Jev-classified crime and fire items with private names withheld), matching
+// public-safety events, and fire/EMS + police stations from the USGS National Structures Dataset.
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { Camera, Flame, Shield, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { LocalEvent } from '../../api/localEvents'
-import type { NewsItem } from '../../api/news'
-import type { PlacePublicSafety, SafetyStation } from '../../api/placePublicSafety'
+import type { PlacePublicSafety, PublicSafetyNewsItem, SafetyStation } from '../../api/placePublicSafety'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import LocalEventList, { LocalEventSource } from '../../components/place/LocalEventList'
-import PlaceNewsList from '../../components/place/PlaceNewsList'
+import { newsTopicLabel } from '../../components/place/PlaceNewsList'
 import TownFollow from '../../components/place/TownFollow'
+import StoryPicture, { PictureCredit } from '../../components/StoryPicture'
+import '../../components/place/StoryCard.css'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
-import { usePlacePublicSafetyNews } from '../../hooks/usePlaceNews'
-import { usePlacePublicSafety } from '../../hooks/usePlacePublicSafety'
+import { usePlacePublicSafety, usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
+import { topicPicture } from '../../utils/storyPictures'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { townLabel, useTown } from './TownLayout'
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+
+const TOPIC_ICONS: Record<string, LucideIcon> = {
+  'violent-crime': ShieldAlert,
+  'theft-and-break-ins': ShieldAlert,
+  'youth-crime': ShieldAlert,
+  'police-staffing': Shield,
+  'fire-and-ems': Flame,
+  guns: ShieldAlert,
+  'license-plate-readers': Camera,
+}
 
 const PUBLIC_SAFETY_EVENT_RE =
   /\b(police|firefighter|fire department|fire safety|fire station|ems|sheriff|public safety|neighborhood watch|emergency|preparedness|first responder|cpr|smoke alarm|national night out|coffee with a cop|touch[- ]a[- ]truck|rescue|hazmat|active shooter|crime prevention)\b/i
@@ -37,11 +53,11 @@ export function directionsHref(s: Pick<SafetyStation, 'lat' | 'lon' | 'address' 
 function StationRow({ s }: { s: SafetyStation }) {
   const to = directionsHref(s)
   return (
-    <li className="px-4 py-4">
-      <h3 className="font-bold text-gray-900">{s.name}</h3>
-      <p className="text-sm text-gray-700">{[s.address, [s.city, s.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</p>
+    <li className="px-4 py-3">
+      <h3 className="text-sm font-bold text-gray-900">{s.name}</h3>
+      <p className="text-xs text-gray-700">{[s.address, [s.city, s.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</p>
       {to && (
-        <a href={to} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block py-1 text-sm font-semibold text-teal-800 underline">
+        <a href={to} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-semibold text-teal-800 underline">
           Directions
         </a>
       )}
@@ -57,21 +73,21 @@ const GROUPS = [
 export function PublicSafetyBody({ data, place }: { data: PlacePublicSafety; place: { name: string; jurisdiction_type: string } }) {
   if (data.stations.length === 0)
     return (
-      <p className="mt-4 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-stations">
+      <p className="rounded-lg border border-gray-200 bg-white p-5 text-sm text-gray-700" data-testid="no-stations">
         We have no fire, EMS or police stations on file for {place.name}.
       </p>
     )
   return (
-    <>
+    <div className="space-y-6">
       {GROUPS.map((g) => {
         const rows = data.stations.filter((s) => s.kind === g.kind)
         if (rows.length === 0) return null
         return (
-          <section key={g.kind} className="mt-8" aria-labelledby={`stations-${g.kind}`} data-testid={`stations-${g.kind}`}>
-            <h2 id={`stations-${g.kind}`} className="text-2xl font-bold text-gray-900">
+          <section key={g.kind} aria-labelledby={`stations-${g.kind}`} data-testid={`stations-${g.kind}`}>
+            <h2 id={`stations-${g.kind}`} className="text-lg font-bold text-gray-900">
               {count(rows.length, g.one, g.many).replace(/^./, (c) => c.toUpperCase())}
             </h2>
-            <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white sm:grid sm:grid-cols-2 sm:divide-y-0">
+            <ul className="mt-2 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
               {rows.map((s) => (
                 <StationRow key={s.station_id} s={s} />
               ))}
@@ -79,7 +95,7 @@ export function PublicSafetyBody({ data, place }: { data: PlacePublicSafety; pla
           </section>
         )
       })}
-      <p className="mt-4 text-sm text-gray-600" data-testid="stations-source">
+      <p className="text-xs text-gray-600" data-testid="stations-source">
         From the U.S. Geological Survey’s National Structures Dataset (
         <a href={data.source_url} target="_blank" rel="noopener noreferrer" className="underline">
           The National Map
@@ -89,29 +105,71 @@ export function PublicSafetyBody({ data, place }: { data: PlacePublicSafety; pla
           ` Listed by where each station stands, so a station just outside ${place.name} that serves it isn’t shown.`}{' '}
         In an emergency, call 911.
       </p>
-    </>
+    </div>
   )
 }
 
-export function PublicSafetyNewsSection({ items, place }: { items: NewsItem[]; place: { jurisdiction_id: string } }) {
+function PublicSafetyStoryCard({ item, index }: { item: PublicSafetyNewsItem; index: number }) {
+  const label = newsTopicLabel(item.topic_slug)
+  const Icon = TOPIC_ICONS[item.topic_slug] ?? Shield
+  const picture = topicPicture({ query_id: item.topic_slug, name: label })
+  const meta = [
+    item.publisher,
+    item.story_at ? shortDate(item.story_at) : null,
+  ]
+    .filter(Boolean)
+    .join(' • ')
+  return (
+    <article className="story-card" style={{ '--i': index } as CSSProperties}>
+      <StoryPicture name={picture} className="story-card__picture" sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw" />
+      <div className="story-card__scrim" aria-hidden="true" />
+      <div className="story-card__text">
+        <p className="story-card__kicker" data-testid="news-topic-badge">
+          <Icon aria-hidden="true" size={14} strokeWidth={2.25} />
+          {label}
+        </p>
+        <h3 className="story-card__title">
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            {item.title}
+          </a>
+        </h3>
+        {meta && <p className="story-card__meta">{meta}</p>}
+      </div>
+      <p className="story-card__credit" data-testid="story-picture-credit">
+        <PictureCredit />
+      </p>
+    </article>
+  )
+}
+
+export function PublicSafetyNewsSection({
+  items,
+  place,
+}: {
+  items: PublicSafetyNewsItem[]
+  place: { jurisdiction_id: string }
+}) {
   if (items.length === 0) return null
   return (
-    <section className="mt-10" aria-labelledby="public-safety-news" data-testid="public-safety-news">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="public-safety-news" className="text-2xl font-bold text-gray-900">
+    <section aria-labelledby="public-safety-news" data-testid="public-safety-news">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2">
+        <h2 id="public-safety-news" className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>
           Public safety in the news
         </h2>
         <Link to={townPath(place.jurisdiction_id, 'news')} className="text-sm font-semibold text-teal-800 underline">
           See all local news
         </Link>
       </div>
-      <p className="mt-1 text-sm text-gray-600">
-        Headlines about local government actions on police, fire, EMS and crime policy. Individual incident reports and
-        headlines naming private people are withheld.
+      <p className="mt-2 text-sm text-gray-600">
+        Crime, fire, EMS and police-policy coverage for this place. Headlines naming private people are withheld.
       </p>
-      <div className="mt-3">
-        <PlaceNewsList items={items} heading="h3" showTopic showPicture />
-      </div>
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+        {items.map((item, i) => (
+          <li key={`${item.news_item_id}-${item.topic_slug}`}>
+            <PublicSafetyStoryCard item={item} index={i} />
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -121,15 +179,15 @@ export function PublicSafetyEventsSection({ events, place }: { events: LocalEven
   if (safetyEvents.length === 0) return null
   return (
     <section className="mt-10" aria-labelledby="public-safety-events" data-testid="public-safety-events">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="public-safety-events" className="text-2xl font-bold text-gray-900">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2">
+        <h2 id="public-safety-events" className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>
           Public safety events
         </h2>
         <Link to={townPath(place.jurisdiction_id, 'events')} className="text-sm font-semibold text-teal-800 underline">
           See all events
         </Link>
       </div>
-      <div className="mt-3">
+      <div className="mt-4">
         <LocalEventList events={safetyEvents} heading="h3" />
         <LocalEventSource events={safetyEvents} />
       </div>
@@ -145,12 +203,36 @@ export default function TownPublicSafety() {
   useDocumentTitle(`Public safety: ${townLabel(place)}`)
   return (
     <div data-testid="town-public-safety">
-      <h1 className="text-3xl font-bold text-gray-900">Public safety in {place.name}</h1>
-      {isPending && <PanelSkeleton what="stations" minHeight={320} />}
-      {isError && <LoadError what="stations" onRetry={() => void refetch()} />}
-      {data && <PublicSafetyBody data={data} place={place} />}
-      {news.data && <PublicSafetyNewsSection items={news.data.items} place={place} />}
-      {events.data && <PublicSafetyEventsSection events={events.data.events} place={place} />}
+      <header className="border-b border-gray-200 pb-4">
+        <h1 className="text-3xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>
+          Public safety in {place.name}
+        </h1>
+        <p className="mt-1 text-sm text-gray-600">
+          Crime, fire and emergency-services news, upcoming safety events, and local fire, EMS and police stations.
+        </p>
+      </header>
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-8">
+          {news.isPending && <PanelSkeleton what="public safety news" minHeight={260} />}
+          {news.data && news.data.items.length > 0 && (
+            <PublicSafetyNewsSection items={news.data.items} place={place} />
+          )}
+          {news.data && news.data.items.length === 0 && (
+            <p className="rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-public-safety-news">
+              We have no public-safety news stories without private names on file for {place.name} yet.
+            </p>
+          )}
+          {events.data && <PublicSafetyEventsSection events={events.data.events} place={place} />}
+        </div>
+
+        <aside className="min-w-0 lg:col-span-4" aria-label="Local stations">
+          {isPending && <PanelSkeleton what="stations" minHeight={320} />}
+          {isError && <LoadError what="stations" onRetry={() => void refetch()} />}
+          {data && <PublicSafetyBody data={data} place={place} />}
+        </aside>
+      </div>
+
       <TownFollow place={place} kind="follow" />
     </div>
   )

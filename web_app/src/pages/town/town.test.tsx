@@ -603,32 +603,31 @@ describe('public safety (#4225)', () => {
     )
   })
 
-  it('shows public safety news and notes privacy filtering, and omits the section when empty (#5009)', () => {
+  it('shows public safety news as StoryCard overlays with privacy note, and omits the section when empty (#5009)', () => {
     expect(draw(<PublicSafetyNewsSection items={[]} place={town} />)).toBe('')
     const html = draw(
       <PublicSafetyNewsSection
         place={town}
         items={[
           {
-            news_story_id: 's1',
             news_item_id: 'n1',
-            topic_slug: 'police-staffing',
-            title: 'City council approves police budget',
-            title_marked: 'City council approves <mark>police budget</mark>',
-            url: 'https://news.example/police-budget',
+            topic_slug: 'violent-crime',
+            title: 'Suspect arrested in connection to Little Rock homicide',
+            url: 'https://news.example/homicide',
             publisher: 'Example Times',
             story_at: '2026-12-01T12:00:00Z',
-            state_code: 'AL',
+            source_layer: 'jev_classified',
           },
         ]}
       />,
     )
     expect(html).toContain('Public safety in the news')
-    expect(html).toContain('City council approves police budget')
-    expect(html).toContain('Police staffing')
+    expect(html).toContain('Suspect arrested in connection to Little Rock homicide')
+    expect(html).toContain('Violent crime')
+    expect(html).toContain('class="story-card"')
     expect(html).toContain('data-story-picture="public-safety"')
-    expect(html).toContain('data-testid="picture-note"')
-    expect(html).toContain('Individual incident reports and headlines naming private people are withheld')
+    expect(html).toContain('data-testid="story-picture-credit"')
+    expect(html).toContain('Headlines naming private people are withheld')
     expect(html).toContain('/jurisdiction/testville_0100001/news')
   })
 
