@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import type { EditionLine } from '../../api/editions'
+import type { NewsItem } from '../../api/news'
 import { themeLabel } from '../../lib/themeLabel'
 import { storyPicture } from '../../utils/storyPictures'
 import { formatRelativeDate } from '../../utils/relativeDate'
@@ -36,6 +37,35 @@ export default function StoryCard({ line, rollup, index, sizes }: {
         <p className="story-card__meta">{meta.filter(Boolean).join(' • ')}</p>
       </div>
       {/* Bottom right, like a town photo's credit (#4788). It sits over the card's link, when there is one, so both of its links work. */}
+      <p className="story-card__credit" data-testid="story-picture-credit">
+        <PictureCredit />
+      </p>
+    </article>
+  )
+}
+
+/** One news story in the TopStories hero grid, styled like StoryCard with a distinct amber NEWS kicker (#5053). */
+export function NewsStoryCard({ item, kicker = 'News', index, sizes }: {
+  item: NewsItem
+  kicker?: string
+  index: number
+  sizes: string
+}) {
+  const pub = (item.publisher || '').trim() || null
+  const date = item.story_at ? shortDate(item.story_at.slice(0, 10)) : null
+  const meta = [pub, item.author ? `By ${item.author}` : null, date].filter(Boolean).join(' • ')
+  const pic = storyPicture({ title: item.title, source_kind: 'meeting', subject: null })
+  return (
+    <article className="story-card story-card--linked" style={{ '--i': index } as CSSProperties} data-testid="top-story-news-card">
+      <StoryPicture name={pic} className="story-card__picture" sizes={sizes} />
+      <div className="story-card__scrim" aria-hidden="true" />
+      <div className="story-card__text">
+        <p className="story-card__kicker story-card__kicker--news">{kicker}</p>
+        <h3 className="story-card__title">
+          <Link to={`/news/${item.news_story_id}`}>{item.title}</Link>
+        </h3>
+        <p className="story-card__meta">{meta}</p>
+      </div>
       <p className="story-card__credit" data-testid="story-picture-credit">
         <PictureCredit />
       </p>

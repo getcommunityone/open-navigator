@@ -5,11 +5,11 @@ import { CalendarIcon, DocumentTextIcon, MapPinIcon } from '@heroicons/react/24/
 import { fetchEdition, fetchEditionList, type EditionDetail } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
 import type { LocalEvents } from '../../api/localEvents'
-import type { NewsResponse } from '../../api/news'
+import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
-import StoryCard from '../../components/place/StoryCard'
+import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
 import StoryPicture from '../../components/StoryPicture'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
@@ -40,7 +40,7 @@ import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
-export function TopStories({ edition, place, compact = false, today, weeks = [], onPick }: {
+export function TopStories({ edition, place, compact = false, today, weeks = [], onPick, leadNews = null, newsLabel = 'News' }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
   /** On a wide screen, the other stories stand beside the lead instead of under it: home stays short (#4138). */
@@ -50,20 +50,34 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   /** Weeks the reader can switch to, newest first; pills show when there is more than one. */
   weeks?: string[]
   onPick?: (weekStart: string) => void
+  /** Optional lead news story mixed into the top-right slot above the fold (#5053). */
+  leadNews?: NewsItem | null
+  /** Kicker / scope label for leadNews (e.g. 'News' or 'GA news'). */
+  newsLabel?: string
 }) {
   const stories = topStories(edition)
   const pills = weeks.length > 1 && onPick
-  if (stories.length === 0 && !pills) return null
+  if (stories.length === 0 && !leadNews && !pills) return null
   const rollup = edition.edition_kind === 'county_rollup'
   const ago = weekAgo(edition.week_start, today)
   const label = (w: string) => weekAgo(w, today) ?? weekLabel(w)
+  type MixedCard =
+    | { kind: 'meeting'; key: string; line: (typeof stories)[number] }
+    | { kind: 'news'; key: string; item: NewsItem }
+  const cards: MixedCard[] = stories.map((l) => ({ kind: 'meeting', key: l.weekly_edition_item_id, line: l }))
+  if (leadNews) {
+    const insertAt = cards.length > 0 ? 1 : 0
+    cards.splice(insertAt, 0, { kind: 'news', key: `news-${leadNews.news_story_id}`, item: leadNews })
+  }
+  const visibleCards = cards.slice(0, 3)
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
       <h2 id="top-stories" className="text-lg font-bold text-gray-900">
         Top stories
       </h2>
       <p className="mb-3 text-sm text-gray-600" data-testid="top-stories-week">
-        {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`},{' '}
+        {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`}
+        {leadNews ? ` and ${newsLabel}` : ''},{' '}
         {ago ? `${ago.toLowerCase()}${edition.is_live ? ' so far' : ''} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
       </p>
       {pills && (
@@ -84,14 +98,19 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
           ))}
         </div>
       )}
-      {stories.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
-      <ul className={`grid gap-4 sm:grid-cols-2 ${compact && stories.length > 2 ? 'lg:grid-cols-3' : ''}`}>
-        {stories.map((l, i) => {
+      {visibleCards.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
+      <ul className={`grid gap-4 sm:grid-cols-2 ${compact && visibleCards.length > 2 ? 'lg:grid-cols-3' : ''}`}>
+        {visibleCards.map((c, i) => {
           // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
-          const large = i === 0 && stories.length !== 2
+          const large = i === 0 && visibleCards.length !== 2
+          const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
           return (
-            <li key={l.weekly_edition_item_id} className={large ? `sm:col-span-2 ${compact && stories.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
-              <StoryCard line={l} rollup={rollup} index={i} sizes={large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'} />
+            <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
+              {c.kind === 'news' ? (
+                <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} />
+              ) : (
+                <StoryCard line={c.line} rollup={rollup} index={i} sizes={sizes} />
+              )}
             </li>
           )
         })}
@@ -481,7 +500,15 @@ export default function TownFrontPage() {
       {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending || comingUpFailed) && (
         <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending || comingUpFailed) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
-            <TopStories edition={edition} place={place} today={today} weeks={weeks} onPick={setPicked} />
+            <TopStories
+              edition={edition}
+              place={place}
+              today={today}
+              weeks={weeks}
+              onPick={setPicked}
+              leadNews={shownNews?.items[0] ?? null}
+              newsLabel={showingStateFallback ? `${place.state_code} news` : 'Local news'}
+            />
           )}
           <div className="space-y-8">
             {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}

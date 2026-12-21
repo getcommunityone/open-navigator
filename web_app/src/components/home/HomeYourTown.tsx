@@ -105,7 +105,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
       {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending) && (
         <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
-            <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} today={today} weeks={weeks} onPick={setPicked} />
+            <TopStories
+              edition={edition}
+              place={place.data}
+              compact={upcoming.length === 0}
+              today={today}
+              weeks={weeks}
+              onPick={setPicked}
+              leadNews={shownNews?.items[0] ?? null}
+              newsLabel={showingStateFallback ? `${place.data.state_code} news` : 'Local news'}
+            />
           )}
           {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
           <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
