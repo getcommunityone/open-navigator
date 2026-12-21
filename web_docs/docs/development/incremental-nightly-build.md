@@ -106,6 +106,12 @@ it, since the destructive-operation guard keeps agents from starting it. The fir
 roughly 135,000 rows that still carry pre-#1496 `event_document_id` values; check any table that holds
 `event_document_id` first (today only `meeting_digest`, which is empty).
 
+**Build `int_event_documents__meta` in the same run (#5067).** `event_documents` finds new transcripts and refreshes
+places, titles and dates from this table, not from the source view. A selection that names `event_documents` without it
+reads the last build's list: new transcripts don't arrive and a reviewed place stays wrong. `nightly_meetings` left it
+out until 2026-12-21, when 471 transcripts still showed the place a review had moved them away from. By hand, build
+`int_event_documents__meta event_documents`.
+
 ## Quote start times (#2547)
 
 `topic_transcript_link.start_seconds` is the second in the recording where the topic first comes up. It is the start of

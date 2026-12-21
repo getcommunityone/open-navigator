@@ -214,6 +214,7 @@ selectors:
   #   recent_transcribed_meeting: guard_no_shrink (its rows leave on purpose)
   #   bronze_*_from_ai, event_meeting, event_decision: incremental appends that
   #     never delete a meeting (trim_to_best_model keeps each meeting's best rows)
+  #   int_event_documents__meta: a plain table rebuild; event_documents' key guard stops a short one (#5067)
   # Named one by one, no parents: their other inputs are views (never select a
   # view that exists, #1884) or tables left as they are.
   #   dbt build --selector nightly_meetings
@@ -224,6 +225,9 @@ selectors:
       under it, named one by one (#4523). Each one is guarded against losing rows it already had.
     definition:
       union:
+        # The transcript list event_documents finds new rows and refreshes places from. Stale, it hides both (#5067).
+        - method: fqn
+          value: int_event_documents__meta
         - method: fqn
           value: events_text_search
         - method: fqn
