@@ -224,6 +224,11 @@ public meeting, a topic whose phrases changed, or a link no longer in `int_trans
 the 2026-11-30 drop protected against, so being in other selections costs little. They stay out of `nightly_safe`,
 which runs before `event_documents` moves.
 
+**Lag evidence (2026-12-21, #3355):** City of Northport, AL kept loading captioned meetings through 2026-11-16, but
+`topic_transcript_link` for that place still stopped at 2026-05-18 because `int_transcript_keyword_topic` had not scanned
+those transcripts yet. Same pattern on dozens of other Alabama places. Details:
+[Northport meetings after May 2026](northport-meetings-after-may-3355.md).
+
 **What runs:** `topic-nightly.timer` at 5:30 a.m. Central starts `python -m hosting.topic_nightly`
 (`packages/hosting/src/hosting/topic_nightly.py`):
 
