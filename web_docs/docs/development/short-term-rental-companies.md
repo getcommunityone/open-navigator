@@ -84,6 +84,8 @@ nonprofits we already hold.
 - **Jurisdiction:** state scope links to the state, county scope to the county named, local scope to the city named
   (else the org's dominant city). Regional and national bodies have none. The column is null rather than guessed.
 - **Meetings:** `str_meeting_count` and `str_latest_meeting_date` count the recorded meetings on topic 100003
-  (Short-term rentals) attached to that jurisdiction.
+  (Short-term rentals) attached to that jurisdiction. A meeting uses `meeting_video_jurisdiction` when that row
+  exists; otherwise it uses the transcript link's place name and state ([#2228](https://github.com/getcommunityone/open-navigator/issues/2228)).
+  A state-scope alliance counts every short-term-rental meeting in that state.
 
 Gold only; the table is not in the public serving list.
