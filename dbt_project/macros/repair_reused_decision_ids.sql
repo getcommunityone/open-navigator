@@ -16,7 +16,7 @@
     - bronze_question_instance: rows copied from the older decision (same occurred_at);
     - weekly_edition_item: rows with the older decision's headline.
   Scores (int_civic__item_signals, int_civic__item_signal_norms, item_interestingness) and the live week already
-  describe the newer decision and stay.
+  describe the newer decision and stay; the older decision gets its own scores when those tables are next built.
 
   All steps run in one transaction, so an error undoes them all. A second run finds no pair and changes nothing.
 
@@ -86,6 +86,17 @@
         'select count(*) from ' ~ dec ~ ' d join reused_decision_id r on' ~ dec_match,
         'update ' ~ dec ~ ' d set extraction_key = r.new_key, event_decision_id = r.new_id'
         ~ ' from reused_decision_id r where' ~ dec_match) -%}
+
+    {#- The question rows' own key is built from source_id (policy_questions/assign_instances.py). Left on the shared id, the
+        next clustering run would write the newer decision over the moved row. A dry run before the repair counts 0. -#}
+    {%- for rel in [source('pq_bronze', 'bronze_question_instance'), ref('question_instance')] -%}
+        {%- set key = "md5(x.source_type || '|' || x.source_id || '|' || x.question_id)" -%}
+        {%- set key_match = " d.event_decision_id::text = x.source_id and d.extraction_key like '%@%'"
+            ~ " and x.source_type = 'local_decision' and x.instance_id is distinct from " ~ key -%}
+        {%- do _repair_attribution_step(dry_run, rel.identifier ~ ' (row key)',
+            'select count(*) from ' ~ rel ~ ' x join ' ~ dec ~ ' d on' ~ key_match,
+            'update ' ~ rel ~ ' x set instance_id = ' ~ key ~ ' from ' ~ dec ~ ' d where' ~ key_match) -%}
+    {%- endfor -%}
 
     {%- do run_query('rollback' if dry_run else 'commit') -%}
 {% endmacro %}
