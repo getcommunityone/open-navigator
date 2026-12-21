@@ -122,11 +122,14 @@ asked.
     counts too).
   - **If no existing story (or epic) fits:** create the missing epic and/or story in Jira first (under project `SCRUM`),
     so every issue has a real Jira home — do not leave the `Story:` line blank.
-  - **Then, right after opening the issue, file it in Jira:**
+  - **Always run the Jira sync right after opening the issue — before starting work or opening the PR (owner, 2026-12-20):**
 
   ```bash
-  python3 ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
+  ~/projects/agile-navigator/.venv/bin/python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
+
+  (Fall back to `python3` if `.venv` is not present.) Do not defer this to the owner or to the end of the session
+  when `~/projects/agile-navigator` is available.
 
   In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
   Jira key is added by the network proxy, so clone agile-navigator into a temporary folder and run the same command:
