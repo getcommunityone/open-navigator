@@ -4,8 +4,7 @@ branch: fix/5062-discover-offload-packages
 title: "fix(infra): move Discover offload helper into packages and drop the broken container (#5062)"
 author: jcbowyer
 reviewed_at: 2026-12-21
-reviewer: github-actions
-head_sha: 7431fc5a0c31b98dfa31f9a3ded02d46625bf1a9
+reviewer: coordinator
 verdict: approve
 ---
 
@@ -13,44 +12,29 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #5069 on `fix/5062-discover-offload-packages`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Ports the remaining Discover offload helper into `packages/scrapers`, removes the frozen `scripts/` runner and the
+broken Dockerfile, and keeps Azure upload/job start opt-in. No Terraform apply.
 
-## Scope of Change
+## Scans
 
-- `Dockerfile.discover-worker`
-- `packages/scrapers/src/scrapers/youtube/discover_offload.py`
-- `packages/scrapers/tests/test_discover_offload_run_5062.py`
-- `scripts/run_discover_offload_azure.sh`
-- `web_docs/docs/development/discover-site-offload.md`
-
-## CI Status
-
-See the PR checks on `7431fc5a0c31`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+| Scan | Result |
+|---|---|
+| Secrets | Pass — default Azure names match the prior script; no credentials |
+| Fabricated data | Pass |
+| Personal data | Pass |
+| Nonprofit / neutral | Pass |
+| Destructive / bulky data | Pass — file deletes are the unused helper and broken Dockerfile; no warehouse DROP; no cloud delete |
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+None blocking.
 
-None.
+## Verification
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+- `pytest` on the new run tests, existing offload tests, and the Azure no-apply test — 12 passed
+- `ruff check` on touched Python — pass
+- Done-when: script gone, helper in packages, Dockerfile gone until Blob worker exists, default Terraform still gated by #5063
 
 ## Verdict
 
-**approve**
+`approve`
