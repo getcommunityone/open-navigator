@@ -17,6 +17,7 @@ import socket
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from core_lib.http import USER_AGENT
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from loguru import logger
@@ -38,13 +39,6 @@ _MAX_REDIRECTS = 5
 # Anything else (e.g. text/html, image/svg+xml) is forced to attachment + octet-stream
 # to prevent Same-Origin XSS.
 _SAFE_INLINE_CONTENT_TYPES = frozenset({"application/pdf"})
-
-# A browser-like User-Agent. Some government portals (notably SuiteOne/IIS) behave
-# differently for non-browser agents; presenting a real browser UA is the reliable choice.
-_BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
 
 # Granular timeouts. SuiteOne lazily materializes large (1–5 MB) PDFs server-side, so
 # the *read* budget is generous; connect stays short so a dead host fails fast. The old
@@ -190,7 +184,7 @@ async def proxy_document(
         upstream_content_type: str | None = None
         last_status: int | None = None
         last_error: Exception | None = None
-        headers = {"User-Agent": _BROWSER_UA, "Accept": "application/pdf,*/*"}
+        headers = {"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"}
 
         async with httpx.AsyncClient(
             follow_redirects=False, timeout=_TIMEOUT, headers=headers

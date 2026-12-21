@@ -48,6 +48,18 @@ def test_no_fetcher_hard_codes_a_browser_or_unnamed_user_agent():
     assert not offenders, offenders
 
 
+def test_scripts_and_api_never_send_a_browser_or_retired_identity():
+    """The frozen scripts and the API's document proxy reach the same sites (#5064)."""
+    repo = PACKAGES.parent
+    offenders = []
+    for root in (repo / "scripts", repo / "api"):
+        for path in root.rglob("*.py"):
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if ("Mozilla/" in line and "MozillaCookieJar" not in line) or "OralHealthPolicyBot" in line:
+                    offenders.append(f"{path.relative_to(repo).as_posix()}:{n}")
+    assert not offenders, offenders
+
+
 def test_retired_identities_are_gone():
     retired = ("OralHealthPolicyBot", "CommunityOne-Civic-Ingestion-Bot", "CommunityOne/1.0", "Downloader/1.0)")
     found = [

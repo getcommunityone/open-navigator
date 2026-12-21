@@ -21,6 +21,7 @@ from typing import List, Dict, Optional
 from datetime import datetime
 import httpx
 from bs4 import BeautifulSoup
+from core_lib.http import USER_AGENT
 from loguru import logger
 
 
@@ -62,7 +63,7 @@ class ELGLYouTubeDiscovery:
             timeout=15.0,
             follow_redirects=True,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)"
+                "User-Agent": USER_AGENT
             }
         )
     
@@ -228,7 +229,7 @@ class NACoCountyDiscovery:
             timeout=15.0,
             follow_redirects=True,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)"
+                "User-Agent": USER_AGENT
             }
         )
     
