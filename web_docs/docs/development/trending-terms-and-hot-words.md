@@ -35,14 +35,18 @@ give the same list.
 
 ### 1. Meetings (the denominator)
 
-`int_trending_term__meeting` uses the same definition of a recorded meeting as `recorded_meeting_year`, row for row.
-Summed per year, it equals that mart (a test checks this). A meeting is **counted** when it meets all three of these:
+`int_trending_term__meeting` uses the same definition of a recorded meeting as `recorded_meeting_year`, row for row
+([#1752](https://github.com/getcommunityone/open-navigator/issues/1752)): the `int_recorded_meeting` catalog, one
+row per `meeting_source_map` meeting. Summed per year, it equals that mart
+(`tests/test_trending_terms.py` and the dbt test `assert_trending_meeting_base_matches_recorded_year`).
+A meeting is **counted** when it meets all three of these:
 
 - it is dated in the last full year (2025) or in this year to date (2026, through November);
 - it is not a school-board meeting (see Privacy);
 - its transcript has a full-text vector in `event_documents` (about 99% of meetings do).
 
-The counted meetings are 7,066 in 2025 and 15,558 in 2026.
+The counted meetings are however many rows `int_trending_term__meeting` holds with `counted` true in each year.
+That figure moves when the catalog is rebuilt; it is never a stored constant.
 
 ### 2. Candidate terms come from public comment
 
@@ -208,6 +212,19 @@ You can also select by tag: `--select tag:trending_terms`. Always rebuild `int_t
 with a stale `is_sensitive` flag and fails `assert_trending_term_sensitive_matches_candidate` (#1751). Changing a seed
 only needs the candidate and mart steps, because new drops are filtered downstream. Adding a term to the kept set needs
 `int_trending_term__jurisdiction_year` rebuilt.
+
+A rebuild of `int_trending_term__jurisdiction_year` for every state at once spills past Postgres's 5 GB
+`temp_file_limit` (#1752). Rebuild one state at a time, through `hosting.dbt_guard`:
+
+```bash
+# first state: drop the previous catalog
+dbt run --select int_trending_term__jurisdiction_year --vars '{trending_jy_state: AK, trending_jy_keep_others: false}'
+# each later state: keep the states already written
+dbt run --select int_trending_term__jurisdiction_year --vars '{trending_jy_state: AL, trending_jy_keep_others: true}'
+```
+
+After a rebuild, `assert_trending_meeting_base_matches_recorded_year` must pass: summed per year,
+`int_trending_term__meeting` equals `recorded_meeting_year` (#1752). The nightly crawl runs that test before publish.
 
 ## Limits
 

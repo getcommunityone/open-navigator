@@ -16,6 +16,11 @@ links at all, and nothing reported any of it. These checks make staleness visibl
 - **Raw and runtime tables** are checked with `dbt source freshness`, from the timestamp each load writes.
 - **Tables the site and models read** have `dbt_utils.recency` tests tagged `freshness`.
 - **A coverage test** fails when the homepage scrape finds YouTube links on fewer than 5% of city sites.
+- **Yearly totals** (`#1752`): `int_trending_term__meeting` must match `recorded_meeting_year` per year
+  (`assert_trending_meeting_base_matches_recorded_year`). `/api/topics/yoy` must match `topic_meeting_year`
+  (`tests/test_api_topic_yoy.py`). The nightly crawl runs the dbt test before publish.
+  `int_trending_term__jurisdiction_year` is rebuilt one state at a time so the join stays under the 5 GB
+  `temp_file_limit`.
 - The model tests are warnings, so a stale table never stops `dbt build` or blocks unrelated models. The nightly run
   reports them by name (`.claude/commands/nightly-crawl.md`, step 4).
 
