@@ -262,9 +262,8 @@ def load_active_leased_hosts(
             lease = _parse_iso_utc(row.get("lease_until"))
             if lease is None or lease <= current:
                 continue
-            host = str(row.get("host") or "").strip().lower()
-            if not host:
-                host = site_host(str(row.get("website_url") or ""))
+            # From the website, as the local lookup does, so "www." can't make the two disagree.
+            host = site_host(str(row.get("website_url") or ""))
             if host and "." in host and not is_youtube_url(str(row.get("website_url") or "")):
                 hosts.add(host)
     return frozenset(hosts)

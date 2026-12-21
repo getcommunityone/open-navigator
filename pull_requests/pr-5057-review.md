@@ -4,38 +4,14 @@ branch: fix/4687-site-search-stalls
 title: "fix(discover): stop site search on dead hosts and skip hosts leased to another reader"
 author: jcbowyer
 reviewed_at: 2026-12-21
-reviewer: github-actions
-head_sha: 5e606873b4884abdb0e38719811357635c17097e
-verdict: approve
+reviewer: claude-code
+head_sha: ef45c1c6516e2b8961292961a3dc8b380a11c47d
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(discover): stop site search on dead hosts and skip hosts leased to another reader
 
-## Summary
-
-Automated review (#648) for PR #5057 on `fix/4687-site-search-stalls`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `packages/scrapers/src/scrapers/youtube/discover_offload.py`
-- `packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py`
-- `packages/scrapers/src/scrapers/youtube/youtube_channel_discovery.py`
-- `packages/scrapers/tests/test_discover_offload_4687.py`
-- `web_docs/docs/development/discover-site-offload.md`
-
-## CI Status
-
-See the PR checks on `5e606873b488`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Read by an independent reviewer, then each finding was checked against the code.
 
 ## Findings
 
@@ -45,12 +21,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Fixed: a `host` value in a todo row kept its `www.`, so a hand-edited row could miss the local lookup. The host now comes from `website_url` on both sides.
+- A reset connection also ends the site search, and the browser fallback after it is skipped. That is intended for a dead host; a site that resets once is read again on the next run.
 
 ## Verdict
 
-**approve**
+Approve with nits.
