@@ -101,9 +101,14 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
   const [layer, setLayer] = useState<HomeMapLayer>(initialLayer(mapState))
   const [ghost, setGhost] = useState<Ghost | null>(null)
   const [flyIn, setFlyIn] = useState(false)
+  // #1458: once the country squares have been drawn, keep them mounted (parked) through a drill so Back does not remount them.
+  const [keepSquares, setKeepSquares] = useState(!mapState)
   const refocus = useRef(false)
   const live = useRef({ mapState, layer, reduced })
   live.current = { mapState, layer, reduced }
+  useEffect(() => {
+    if (!mapState) setKeepSquares(true)
+  }, [mapState])
 
   const shapeSvg = () => wrapRef.current?.querySelector<SVGSVGElement>('[data-shape-map] svg[data-map]') ?? null
   const squaresSvg = () => wrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]') ?? null
@@ -207,9 +212,10 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
       {/* One continuous map (#2420): the bar's row is always reserved, so drilling never moves the map. */}
       {/* #2451 (owner: "Back button is hidden out of view"): the bar sticks under the site header while the map is in view. */}
       <div ref={barRef} className={`home-map-bar md:min-h-[2.6rem]${mapState ? ' min-h-[2.9rem]' : ''}`} data-sticky-bar={mapState ? '' : undefined}>{mapState && bar}</div>
-      {layer === 'squares' ? (
+      {(layer === 'squares' || keepSquares) && (
         <StoryStatesMap
           {...squares}
+          parked={layer !== 'squares'}
           plainDrill
           phoneTitleHidden
           onMapState={(code) => onMapState(code)}
@@ -219,7 +225,8 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
             squares.onDrillStart?.(code)
           }}
         />
-      ) : (
+      )}
+      {layer !== 'squares' && (
         <HomeShapeMap {...shape} topicId={topicId} mapState={mapState} onMapState={onMapState} flyIn={flyIn} onSettled={toSquares} />
       )}
       {ghost && <GhostView ghost={ghost} onDone={() => setGhost(null)} />}
