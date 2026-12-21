@@ -258,7 +258,120 @@ def query_targets(
         return [(row[0], row[1]) for row in cur.fetchall()]
 
 
+TRANSCRIPT_TABLE = "bronze.bronze_internet_archive_transcript"
+
+DDL = f"""
+    CREATE SCHEMA IF NOT EXISTS bronze;
+    CREATE TABLE IF NOT EXISTS {TRANSCRIPT_TABLE} (
+        identifier      text PRIMARY KEY,
+        caption_file    text,
+        transcript_text text,
+        chars           integer NOT NULL DEFAULT 0,
+        cue_count       integer NOT NULL DEFAULT 0,
+        status          text NOT NULL DEFAULT 'ok',
+        fetched_at      timestamptz NOT NULL DEFAULT now()
+    );
+"""
+
+UPSERT_TRANSCRIPT = f"""
+    INSERT INTO {TRANSCRIPT_TABLE}
+        (identifier, caption_file, transcript_text, chars, cue_count, status)
+    VALUES %s
+    ON CONFLICT (identifier) DO UPDATE SET
+        caption_file    = COALESCE(EXCLUDED.caption_file, {TRANSCRIPT_TABLE}.caption_file),
+        transcript_text = EXCLUDED.transcript_text,
+        chars           = EXCLUDED.chars,
+        cue_count       = EXCLUDED.cue_count,
+        status          = EXCLUDED.status,
+        fetched_at      = now()
+"""
+
+
+def load_rows(folder: Path) -> list[tuple[Any, ...]]:
+    """Build bronze upsert tuples from ``folder/manifest.jsonl`` and ``folder/text/*.txt``."""
+    manifest = folder / "manifest.jsonl"
+    if not manifest.exists():
+        raise FileNotFoundError(f"missing {manifest}")
+    by_id: dict[str, dict[str, Any]] = {}
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        ident = str(rec.get("identifier") or "").strip()
+        if not ident:
+            continue
+        prev = by_id.get(ident)
+        if prev is None or (rec.get("text_path") and not prev.get("caption_file")):
+            merged = {**(prev or {}), **rec}
+            if prev and prev.get("caption_file") and not rec.get("caption_file"):
+                merged["caption_file"] = prev["caption_file"]
+            if prev and prev.get("cue_count") and not rec.get("cue_count"):
+                merged["cue_count"] = prev["cue_count"]
+            by_id[ident] = merged
+    out: list[tuple[Any, ...]] = []
+    for ident, rec in by_id.items():
+        txt_path = Path(rec["text_path"]) if rec.get("text_path") else None
+        if txt_path and not txt_path.exists():
+            txt_path = folder / "text" / txt_path.name
+        if txt_path and txt_path.exists():
+            text = txt_path.read_text(encoding="utf-8")
+            chars = len(text)
+            status = "ok" if chars > 0 else "empty"
+        else:
+            text = None
+            chars = 0
+            status = "error" if rec.get("error") else "missing"
+        out.append(
+            (
+                ident,
+                rec.get("caption_file"),
+                text,
+                chars,
+                int(rec.get("cue_count") or 0),
+                status,
+            )
+        )
+    return out
+
+
+def load_folder(folder: Path, *, dry_run: bool = False) -> int:
+    rows = load_rows(folder)
+    ok = sum(1 for r in rows if r[5] == "ok")
+    logger.info(
+        "Prepared {} archive.org transcripts ({} ok) from {}", len(rows), ok, folder
+    )
+    if dry_run or not rows:
+        return ok
+    from psycopg2.extras import execute_values
+
+    from ingestion.news.store import connect
+
+    conn = connect()
+    with conn.cursor() as cur:
+        cur.execute(DDL)
+        execute_values(cur, UPSERT_TRANSCRIPT, rows, page_size=100)
+    conn.commit()
+    logger.success(
+        "Loaded {} transcripts ({} ok) into {}", len(rows), ok, TRANSCRIPT_TABLE
+    )
+    return ok
+
+
 def main(argv: list[str] | None = None) -> int:
+    import sys
+
+    args_in = list(sys.argv[1:] if argv is None else argv)
+    if args_in and args_in[0] == "load":
+        lp = argparse.ArgumentParser(
+            prog="python -m ingestion.internet_archive.captions load",
+            description="Load fetched archive.org captions into bronze.bronze_internet_archive_transcript.",
+        )
+        lp.add_argument("folder", type=Path)
+        lp.add_argument("--dry-run", action="store_true")
+        largs = lp.parse_args(args_in[1:])
+        load_folder(largs.folder, dry_run=largs.dry_run)
+        return 0
+
     parser = argparse.ArgumentParser(
         prog="python -m ingestion.internet_archive.captions",
         description="Fetch free SRT/VTT captions from archive.org for matched meetings.",
@@ -267,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--jurisdiction-id", action="append", default=[])
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--delay", type=float, default=DEFAULT_DELAY)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(args_in)
 
     targets = query_targets(args.jurisdiction_id, args.limit)
     args.out.mkdir(parents=True, exist_ok=True)
