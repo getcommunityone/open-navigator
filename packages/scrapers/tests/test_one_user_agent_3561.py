@@ -55,7 +55,7 @@ def test_scripts_and_api_never_send_a_browser_or_retired_identity():
     for root in (repo / "scripts", repo / "api"):
         for path in root.rglob("*.py"):
             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if ("Mozilla/" in line and "MozillaCookieJar" not in line) or "OralHealthPolicyBot" in line:
+                if any(s in line for s in ("Mozilla/", "AppleWebKit", "Chrome/", "OralHealthPolicyBot")):
                     offenders.append(f"{path.relative_to(repo).as_posix()}:{n}")
     assert not offenders, offenders
 
