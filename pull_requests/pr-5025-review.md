@@ -5,7 +5,7 @@ title: "feat(money): add resident incentives, STR fees, and boat/firearm license
 author: jcbowyer
 reviewed_at: 2026-12-21
 reviewer: github-actions
-head_sha: acaeec8b3fa4a8f04587f472db964d51e4cc8963
+head_sha: 2a99cf3580ff4910228c60970fa286d3777c5974
 verdict: approve
 ---
 
@@ -25,6 +25,7 @@ Automated review (#648) for PR #5025 on `feat/5022-resident-money-programs`. Heu
 - `dbt_project/models/marts/resident_money_program.sql`
 - `dbt_project/seeds/_schema_resident_money_program_curated.yml`
 - `dbt_project/seeds/resident_money_program_curated.csv`
+- `pull_requests/pr-5025-review.md`
 - `tests/test_api_money_programs.py`
 - `web_app/src/api/moneyPrograms.ts`
 - `web_app/src/components/place/ResidentMoneyPrograms.test.tsx`
@@ -36,7 +37,7 @@ Automated review (#648) for PR #5025 on `feat/5022-resident-money-programs`. Heu
 
 ## CI Status
 
-See the PR checks on `acaeec8b3fa4`.
+See the PR checks on `2a99cf3580ff`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
