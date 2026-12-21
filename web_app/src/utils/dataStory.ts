@@ -49,6 +49,8 @@ export interface StoryScope {
    * Labels only; queries keep `city`.
    */
   cityLabel?: string | null
+  countyGeoid?: string | null
+  county?: string | null
 }
 
 export type StoryData = Partial<Record<ChartKey, ChartData | null | undefined>>
@@ -177,9 +179,10 @@ export function keptScreenIndex(prev: ReadonlyArray<{ id: string }>, next: Reado
 /** Every dataset the story reads. */
 export const STORY_CHARTS: ChartKey[] = DATA_CENTER_STORY.flatMap((s) => (s.chart ? [s.chart] : []))
 
-/** "Tuscaloosa, Alabama" / "Alabama" / "National": exactly what the story shows. */
+/** "Tuscaloosa, Alabama" / "Jefferson County, Alabama" / "Alabama" / "National": exactly what the story shows. */
 export function storyScopeLabel(scope: StoryScope): string {
   if (!scope.stateName) return 'National'
+  if (scope.county) return `${scope.county}, ${scope.stateName}`
   return scope.city ? `${scope.cityLabel || scope.city}, ${scope.stateName}` : scope.stateName
 }
 
@@ -1021,10 +1024,11 @@ export function stopLabel(screen: StoryScreen, text: ScreenText): string {
 // --- links the story offers -------------------------------------------------------------------------------------------
 
 /** "?state=AL&city=Tuscaloosa" (or an empty string): the scope carried to every link. */
-export function scopeQuery(scope: Pick<StoryScope, 'stateCode' | 'city'>): string {
+export function scopeQuery(scope: Pick<StoryScope, 'stateCode' | 'city' | 'countyGeoid'>): string {
   const q = new URLSearchParams()
   if (scope.stateCode) q.set('state', scope.stateCode)
-  if (scope.stateCode && scope.city) q.set('city', scope.city)
+  if (scope.stateCode && scope.countyGeoid) q.set('county', scope.countyGeoid)
+  else if (scope.stateCode && scope.city) q.set('city', scope.city)
   const s = q.toString()
   return s ? `?${s}` : ''
 }

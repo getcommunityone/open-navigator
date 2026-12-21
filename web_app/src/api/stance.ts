@@ -192,11 +192,12 @@ export async function fetchStanceResults(
  * The dataset behind one chart, scoped to a state when one is chosen. The challenge never passes a city; the data stories
  * do, and every endpoint that can narrow to a city does (sites cannot: the source has no city field).
  */
-export async function fetchChartData(key: string, stateCode?: string, city?: string): Promise<ChartData> {
-  const c = stateCode && city ? city : undefined
-  const p = { state: stateCode, city: c }
+export async function fetchChartData(key: string, stateCode?: string, city?: string, countyGeoid?: string): Promise<ChartData> {
+  const c = stateCode && city && !countyGeoid ? city : undefined
+  const county = stateCode && countyGeoid ? countyGeoid : undefined
+  const p = { state: stateCode, city: c, county_geoid: county }
   // The record charts draw one dot per record, up to this many.
-  const many = { state: stateCode, city: c, limit: DOT_CAP }
+  const many = { state: stateCode, city: c, county_geoid: county, limit: DOT_CAP }
   switch (key as ChartKey) {
     case 'positions':
       return fetchDataCenterPositions(p)

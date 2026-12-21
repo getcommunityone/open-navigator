@@ -190,11 +190,11 @@ Owner, 27 Nov 2026: with Tuscaloosa, AL chosen, the Overview said "A data center
 - **The county step, for data centers ([#1321](https://github.com/getcommunityone/open-navigator/issues/1321)).** A thin
   city's county comes from the city's coordinates on record, or the saved location's county when you picked the city by
   ZIP. Its meetings are the county government's plus those of every place inside it. Example: "Homewood has only 3
-  meetings on data centers, too few to call. Jefferson County has 14 meetings, but figures aren't broken out by county
-  yet, so this shows Alabama." Until the endpoints accept a county ([#1323](https://github.com/getcommunityone/open-navigator/issues/1323)),
-  a county level is drawn at its state and the sentence says so. When the county can't be found, it says "Its county
-  isn't on record". Other topics have no county grain and skip the step.
-- **Where the counts come from.** City and state counts come from `GET /api/topics/{topic}/caption-facts` (`meetings` for the city, `states[]` for the state). No topic serves a county grain the story's charts can be narrowed to yet, so the county step is skipped and the line says so. The helper already handles a county count when one is passed.
+  meetings on data centers, too few to call, so this shows Jefferson County (14 meetings)." The data-center endpoints
+  accept `county_geoid` ([#1323](https://github.com/getcommunityone/open-navigator/issues/1323)), and the story label
+  is "Jefferson County, Alabama". When the county can't be found, it says "Its county isn't on record". Other topics
+  have no county grain and skip the step.
+- **Where the counts come from.** City and state counts come from `GET /api/topics/{topic}/caption-facts` (`meetings` for the city, `states[]` for the state). A county scope passes `county_geoid` and reads the county's own `meetings`.
 - **What follows the level.** The hook `useStoryScope` (`web_app/src/hooks/useStoryScope.ts`) applies the rule on the home hero (data centers and topic cards) and on the story pages (`DataStory`, `TopicStory`). The headline, the counts, the quotes and the map then use that level. The URL keeps the reader's choice (`?state=AL&city=Tuscaloosa`). The home subtitle gives the reason. On a story page the reason sits on one line in the sticky bar under the headline.
 - **The home map zooms to the place.** With a state or city in effect, the home map draws only that state, on a finer grid. The asked city is marked at the coordinate its meeting record holds (`latitude`/`longitude` on `GET /api/data-centers/meeting-mentions?state=` place counts). When no coordinate is on record, the map says "No map location on record for `<city>`." and draws no guessed pin. With National in effect it is the full US map again.
 - **One click back to National.** Next to the header's place pill, **× National** resets the scope in the URL, and the label, the map and the data go national together. It shows on a desktop; on a phone the header's place toggle has a National side instead. On a story page it drops `?state=&city=`. On home, where the place is the reader's town, it adds `?scope=national`, and the header then reads "National · Use Tuscaloosa, AL", one click back.

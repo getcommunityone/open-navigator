@@ -115,6 +115,11 @@ outputPorts:
   contractId: open-navigator-public-jurisdiction_county_crosswalk
   type: table
   description: One row per city/town geoid mapping it to the 5-digit FIPS of its containing county (plus the county's name), consumed by the search county-broaden filter (resolve_county_crosswalk, api/routes/search_postgres.py).
+- name: jurisdiction_county
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_county
+  type: table
+  description: One primary county for each local government (#1323).
 - name: jurisdiction_contact
   version: 1.0.0
   contractId: open-navigator-public-jurisdiction_contact
