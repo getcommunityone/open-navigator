@@ -505,6 +505,11 @@ outputPorts:
   contractId: open-navigator-public-public_service_link
   type: table
   description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+- name: resident_money_program
+  version: 1.0.0
+  contractId: open-navigator-public-resident_money_program
+  type: table
+  description: Resident-facing tax incentives, deductions, rebates, public programs, short-term rental licenses/fees (e.g., Airbnb/Vrbo), and boat/gun licenses, one row per (jurisdiction_id, program_key).
 - name: zip_centroid
   version: 1.0.0
   contractId: open-navigator-public-zip_centroid

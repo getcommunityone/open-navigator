@@ -4775,6 +4775,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Money Programs */
+        get: operations["money_programs_api_money_programs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/near-home": {
         parameters: {
             query?: never;
@@ -15710,6 +15727,74 @@ export interface components {
             };
             /** Location Label */
             location_label: string;
+        };
+        /** MoneyProgram */
+        MoneyProgram: {
+            /** Category */
+            category: string;
+            /** Checked Date */
+            checked_date: string;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: string[];
+            /** Eligibility */
+            eligibility?: string | null;
+            /** Fees Text */
+            fees_text?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Portal Url */
+            portal_url?: string | null;
+            /** Program Key */
+            program_key: string;
+            /** Program Name */
+            program_name: string;
+            /** Scope */
+            scope: string;
+            /**
+             * Sections
+             * @default []
+             */
+            sections: string[];
+            /** Source Url */
+            source_url: string;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+            /** Summary */
+            summary?: string | null;
+        };
+        /** MoneyPrograms */
+        MoneyPrograms: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["MoneyProgram"][];
+            /** Note */
+            note?: string | null;
         };
         /**
          * MoneySourceOut
@@ -32587,6 +32672,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyFlowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    money_programs_api_money_programs_get: {
+        parameters: {
+            query: {
+                /** @description A city, town or county jurisdiction_id. */
+                jurisdiction_id: string;
+                /** @description money or entertainment; omit for all. */
+                section?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyPrograms"];
                 };
             };
             /** @description Validation Error */
