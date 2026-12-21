@@ -506,6 +506,55 @@ describe('sections', () => {
     expect(draw(<LocalLaws items={[]} total={0} placeName="Testville" />)).toBe('')
   })
 
+  it('links internal local law pages from the title and keeps external sources as a separate link', () => {
+    const html = draw(
+      <LocalLaws
+        total={2}
+        placeName="Testville"
+        items={[
+          {
+            legislative_item_id: 'i1',
+            item_type: 'ordinance',
+            item_subtype: 'ordinance',
+            level: 'local',
+            identifier: 'Ord. 1',
+            title: 'Noise rules',
+            status: 'passed',
+            introduced_date: '2026-01-01',
+            final_action_date: '2026-02-01',
+            jurisdiction_name: 'Testville',
+            state_code: 'AL',
+            state: 'Alabama',
+            source_url: 'https://city.test/ord1',
+            url: '/ordinances/abc123',
+          },
+          {
+            legislative_item_id: 'i2',
+            item_type: 'resolution',
+            item_subtype: 'resolution',
+            level: 'local',
+            identifier: 'Res. 2',
+            title: 'Park hours',
+            status: 'passed',
+            introduced_date: '2026-01-02',
+            final_action_date: null,
+            jurisdiction_name: 'Testville',
+            state_code: 'AL',
+            state: 'Alabama',
+            source_url: 'https://city.test/res2',
+            url: 'https://city.test/res2',
+          },
+        ]}
+      />,
+    )
+    expect(html).toContain('href="/ordinances/abc123"')
+    expect(html).toContain('Ord. 1: Noise rules</a>')
+    expect(html).toContain('<span class="font-medium text-gray-900">Res. 2: Park hours</span>')
+    expect(html).toContain('href="https://city.test/res2"')
+    expect(html).toContain('View the source')
+    expect(html).not.toContain('Res. 2: Park hours</a>')
+  })
+
   it('offers the town\'s own money lenses, including approved public spending (#4217)', () => {
     const on = { placeholder: false }
     const off = { placeholder: true }
