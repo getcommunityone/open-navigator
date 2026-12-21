@@ -179,3 +179,6 @@ the local frontend quickly:
 .venv/bin/python -m hosting.city_batch_load --batch-size 5 --selector nightly_meetings_topic_nightly
 .venv/bin/python -m hosting.city_batch_load --cities tuscaloosa-al,atlanta-ga --no-dbt
 ```
+
+`nightly_meetings_topic_nightly` leaves out the seven topic and recorded-meeting tests that the topic nightly's second step
+runs (#5067). A city batch has no such step, so they run at the next topic nightly.

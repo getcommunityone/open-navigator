@@ -88,6 +88,31 @@ def test_meetings_selector_leaves_out_the_topic_tests():
     assert "assert_keyword_scan_covers_every_transcript" in excluded
 
 
+def test_meetings_step_leaves_out_checks_on_tables_the_topics_step_builds():
+    """A test reading event_documents and a topics-step table would compare tonight's rows with last night's (#5067)."""
+    import re
+
+    import yaml
+
+    dbt = Path(tn.__file__).resolve().parents[4] / "dbt_project"
+    by_name = {s["name"]: s for s in yaml.safe_load((dbt / "selectors.yml").read_text())["selectors"]}
+    excluded = {
+        e["value"]
+        for u in by_name[tn.MEETINGS_SELECTOR]["definition"]["union"]
+        if "exclude" in u
+        for e in u["exclude"]
+    }
+    early = {
+        path.stem
+        for path in (dbt / "tests").rglob("*.sql")
+        if (refs := set(re.findall(r"ref\('(\w+)'\)", path.read_text())))
+        and "event_documents" in refs
+        and refs & set(tn.NIGHTLY_MODELS)
+    }
+    assert "assert_recorded_meeting_places_same_named_cities_4660" in early
+    assert early <= excluded
+
+
 def test_a_stop_asks_dbt_to_cancel_before_killing(tmp_path, monkeypatch):
     sent = []
 
