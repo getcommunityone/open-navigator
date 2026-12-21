@@ -632,14 +632,26 @@ describe('public safety (#4225)', () => {
     source_url: 'https://www.usgs.gov/national-structures-dataset',
   })
 
-  it('lists fire and EMS stations, then police, with directions and the source', () => {
-    const html = draw(<PublicSafetyBody data={data([station(1, 'fire_ems'), station(2, 'fire_ems'), station(3, 'police')])} place={town} />)
-    expect(html).toContain('2 fire and EMS stations')
-    expect(html).toContain('1 police station')
-    expect(html.indexOf('Station 1')).toBeLessThan(html.indexOf('Station 3'))
-    expect(html).toContain('https://www.google.com/maps/dir/?api=1&amp;destination=33.2,-87.5')
-    expect(html).toContain('National Structures Dataset')
-    expect(html).toContain('call 911')
+  it('shows summary links on the left first, then drills into list and map with directions and source', () => {
+    const sample = data([station(1, 'fire_ems'), station(2, 'fire_ems'), station(3, 'police')])
+    const summaryHtml = draw(<PublicSafetyBody data={sample} place={town} />)
+    expect(summaryHtml).toContain('stations-summary-links')
+    expect(summaryHtml).toContain('2 fire and EMS stations')
+    expect(summaryHtml).toContain('1 police station')
+    expect(summaryHtml).toContain('?kind=fire_ems')
+    expect(summaryHtml).toContain('?kind=police')
+    expect(summaryHtml).not.toContain('Station 1')
+    expect(summaryHtml).toContain('National Structures Dataset')
+    expect(summaryHtml).toContain('call 911')
+
+    const drillHtml = draw(<PublicSafetyBody data={sample} place={town} selectedKind="fire_ems" />)
+    expect(drillHtml).toContain('Station 1')
+    expect(drillHtml).toContain('Station 2')
+    expect(drillHtml).not.toContain('Station 3')
+    expect(drillHtml).toContain('stations-map-fire_ems')
+    expect(drillHtml).toContain('https://www.google.com/maps/dir/?api=1&amp;destination=33.2,-87.5')
+    expect(drillHtml).toContain('National Structures Dataset')
+    expect(drillHtml).toContain('call 911')
   })
 
   it('says so when a place has none, and leaves out directions with no point or address', () => {
