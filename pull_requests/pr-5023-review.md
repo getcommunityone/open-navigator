@@ -5,7 +5,7 @@ title: "feat(discover): stop site-search stalls, add offload lease skipping and 
 author: jcbowyer
 reviewed_at: 2026-12-21
 reviewer: github-actions
-head_sha: 4bc850923b168deed408c37c7edb496261af5157
+head_sha: e9f578c8d78b241c03f9b43426cec6a906c5d075
 verdict: approve
 ---
 
@@ -31,7 +31,7 @@ Automated review (#648) for PR #5023 on `feat/4687-discover-parallel-azure`. Heu
 
 ## CI Status
 
-See the PR checks on `4bc850923b16`.
+See the PR checks on `e9f578c8d78b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
