@@ -80,7 +80,11 @@ A story is shown when all of these hold:
    the animal shelter. The word is kept as `match_text` and marked in the headline. Crime, sports, weather and
    shopping headlines don't name one, so they stay off. Sports, obituary and opinion pages are left out by their
    address.
-3. It passes the same name gate as every other news story: `news_gate` in dbt, and again in the API when it is
+3. Its `jurisdiction_id` is assigned by matching the headline against exact county, city and town names in the
+   outlet's state (#5015): counties match before cities/towns, exact names only (so "Maryland City" never matches
+   "Maryland"), and city names followed by County, Parish or Borough are skipped. If no place in the state is named
+   in the headline, the story falls back to the outlet's home place.
+4. It passes the same name gate as every other news story: `news_gate` in dbt, and again in the API when it is
    served. A headline with a first name, an initial or a withheld word is left out, never shortened.
 
 Patch's newsletter copies ("🌱 Patch AM: …") lose that prefix, so they collapse into the story itself.
