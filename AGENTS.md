@@ -114,11 +114,15 @@ asked.
   line of PR text. A nit (wording, style, small polish, a "nice to have") is not an issue: put it under Nits in the
   PR's `pull_requests/pr-<n>-review.md`. In eight days in December 2026, 825 issues were opened against 688 closed,
   mostly small follow-ups, and the backlog only grew.
-- **Every new issue sits under a Jira story, the moment it is opened (owner, 2026-12-12).** Work that no plan holds
-  gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, find the story it
-  serves: story keys such as `CORE-4.2` or `READ-3.1` are in Jira and on the Stories tab of the current plan workbook
-  (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents). Start the issue body with a `Story:` line naming it
-  (`Story: READ-3.1`); the Attributes table's `User story` row counts too. Then, right after opening the issue, file it:
+- **Every new issue sits under a Jira story, the moment it is opened (owner, 2026-12-12; updated 2026-12-20, #5004).** Work that no plan holds
+  gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, search Jira (project
+  `SCRUM`) and the Stories tab of the current plan workbook (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents)
+  for an existing story and epic that fit the work (story keys look like `CORE-4.2`, `READ-3.1`, or `SRC-5.1`).
+  - **If an existing story fits:** start the issue body with `Story: <KEY>` (the Attributes table's `User story` row
+    counts too).
+  - **If no existing story (or epic) fits:** create the missing epic and/or story in Jira first (under project `SCRUM`),
+    so every issue has a real Jira home — do not leave the `Story:` line blank.
+  - **Then, right after opening the issue, file it in Jira:**
 
   ```bash
   python3 ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
@@ -133,11 +137,9 @@ asked.
   ```
 
   That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
-  `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
-  have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
-  the line out only when no story fits, and say why in the issue. Don't file GitHub sub-issues, or epic and story
-  issues, for the plan: those live in Jira. If you can't run the command (no agile-navigator checkout, or no Jira
-  settings in its `.env`), say so in your final message so the owner can run it.
+  `<!-- jira-sync -->` markers (leave them alone). Don't file GitHub sub-issues, or epic and story issues, for the
+  plan: those live in Jira. Only if you cannot reach Jira at all (no agile-navigator checkout and no `JIRA_*`
+  settings), note that clearly in your final message so the owner can run `tracker_sync.py attach --apply`.
 - **Potential features go in the quarterly plan, not the open issues.** An owner idea or feature request that isn't
   scheduled becomes a parked row on the Stories tab of the current PI plan workbook in the CommunityOne SharePoint
   Shared Documents (today `plan-2027.xlsx`): key `IDEA-<n>`, the

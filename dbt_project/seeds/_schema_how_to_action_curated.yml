@@ -1,0 +1,59 @@
+version: 2
+
+seeds:
+  - name: how_to_action_curated
+    config:
+      column_types:
+        jurisdiction_id: text
+        body_key: text
+        action_key: text
+        label: text
+        channel: text
+        url: text
+        email: text
+        phone: text
+        address: text
+        steps: text
+        source_url: text
+        checked_date: date
+        notes: text
+    description: >
+      Resident "How Do I" actions, directions and electronic submissions, one row per
+      (jurisdiction_id, body_key, action_key) (#4989), read from the government's own site on
+      checked_date. Leave body_key empty for jurisdiction-wide actions; otherwise use the
+      body_key from governing_body (for example governing_body, planning_zoning,
+      board_of_adjustment, committee:finance_committee). steps is " | "-separated and follows
+      the official page's own wording. Contact and submission labels stay neutral and never
+      pre-fill a position. Upkeep: re-check a row within a year.
+    columns:
+      - name: jurisdiction_id
+        tests: [not_null]
+      - name: action_key
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - contact_office
+                  - find_representative
+                  - find_police_zone
+                  - open_records
+                  - electronic_submission
+                  - public_comment
+                  - meeting_directions
+                  - proclamation
+                  - city_hall_tour
+                  - claim_for_damages
+                  - enotification
+      - name: label
+        tests: [not_null]
+      - name: channel
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['portal', 'web_form', 'email', 'phone', 'in_person', 'mail', 'page']
+      - name: source_url
+        tests: [not_null]
+      - name: checked_date
+        tests: [not_null]
