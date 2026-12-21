@@ -1443,8 +1443,8 @@ def _build_launch_argv(
             argv += ["--limit", str(min(backfill_limit, 100000))]
         if states:
             argv += ["--states", ",".join(states)]
-        if cohort == "data_centers":
-            argv += ["--cohort", "data_centers"]
+        if cohort in JURISDICTION_COHORTS:
+            argv += ["--cohort", cohort]
         return argv, env
     script = root / _LAUNCH_SCRIPT
     if not script.is_file():

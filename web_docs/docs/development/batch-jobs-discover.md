@@ -32,13 +32,15 @@ about 210 days. The owner narrowed the launch goal:
   `api.batch_jobs.cohorts.large_city_jurisdiction_ids`, floor `LARGE_CITY_MIN_POPULATION`).
 - **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 30 days, from any
   source we hold (`intermediate.int_recorded_meeting`: YouTube, documents, Open Publica; and
-  `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media), is found for launch. The row
+  `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media, only items a government made or
+  matched to the place's own meeting video), is found for launch. The row
   counts it done (`api.batch_jobs.held_places.recent_meetings_sql`) and Discover never searches it. On 2026-12-21 that
   rule and the channels we hold covered 226 of the 295 cities.
 - **A VidNavigator search that answered is a finished search.** When every Google key is out of searches and
   VidNavigator's search answered (a cached answer counts), the place is stamped `channel_checked_at`, kept channel or
   not. A failed VidNavigator call still leaves it unstamped, so it is searched again
-  ([VidNavigator YouTube search](vidnavigator-youtube-search.md)).
+  ([VidNavigator YouTube search](vidnavigator-youtube-search.md)). A place stamped this way gets its next Google
+  search after the 60-day recheck window, like any searched place.
 - **A run that dies is restarted without the page open.** Auto-resume used to run only when someone had the page open
   (the page's `GET /api/batch-jobs/launch`): nothing ran from 12-20 20:42 to 12-21 13:15. The job-watch timer now makes
   that call every 15 minutes ([Job alerts](job-alerts.md)). The resume cap (`BATCH_JOBS_AUTO_RESUME_MAX`, default 5)

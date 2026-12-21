@@ -1268,7 +1268,7 @@ async def discover_channels(
                 # #5051: a VidNavigator search that answered is a finished search, so a Google quota skip alone no
                 # longer sends the place back to the queue.
                 vidnav_searched = int(getattr(discovery, "vidnav_searches_finished", 0) or 0) > vidnav_before
-                if quota_skipped:
+                if quota_skipped and not vidnav_searched:
                     note_reject(row.get("jurisdiction_id"), "quotaExceeded")
                 if found_batch is not None and out[-1].get("channel_id"):
                     # Stamped once the batch holding it is loaded; a stop before that repeats the place (#4108).

@@ -304,7 +304,7 @@ def check(
 
 
 DEFAULT_API_URL = "http://localhost:8001"
-RESUME_TIMEOUT_SECONDS = 120
+RESUME_TIMEOUT_SECONDS = 30
 
 
 def poke_auto_resume(api_url: str | None = None, *, opener: Callable[..., object] | None = None) -> bool:
@@ -321,6 +321,9 @@ def poke_auto_resume(api_url: str | None = None, *, opener: Callable[..., object
             body = json.loads(resp.read().decode("utf-8") or "{}")
     except (OSError, ValueError) as exc:
         logger.warning("launch status not reached ({}); dead launches are not restarted this check", type(exc).__name__)
+        return False
+    if not isinstance(body, dict):
+        logger.warning("launch status answered with no object; dead launches are not restarted this check")
         return False
     resumed = [str(s) for s in (body.get("resumed_steps") or [])]
     if resumed:
@@ -345,9 +348,10 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             logger.success("test alert sent")
         else:
-            if not args.dry_run:
-                poke_auto_resume()
             check(args.root, dry_run=args.dry_run)
+            if not args.dry_run:
+                # After the alerts, so a slow API never holds them up.
+                poke_auto_resume()
     except OSError as exc:  # its text can quote an address, so only its kind is logged
         logger.error("job watch failed: {}", type(exc).__name__)
         return 1

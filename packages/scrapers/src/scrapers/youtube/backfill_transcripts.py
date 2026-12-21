@@ -494,13 +494,15 @@ def backfill_transcripts(
         ensure_transcript_fetch_attempts_table(conn)
 
         data_center_jids: Optional[frozenset[str]] = None
-        if (cohort or "").strip().lower() == "data_centers":
-            from api.batch_jobs.cohorts import data_center_jurisdiction_ids
+        cohort_key = (cohort or "").strip().lower()
+        if cohort_key in ("data_centers", "large_cities"):
+            # A place cohort limits the backfill to its places: data centers, or cities of 100,000+ (#5051).
+            from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
-            jids = data_center_jurisdiction_ids(conn)
+            jids = cohort_jurisdiction_ids(cohort_key, conn) or set()
             data_center_jids = frozenset(jids)
             if not data_center_jids:
-                logger.warning("data_centers cohort: no jurisdiction ids in warehouse")
+                logger.warning("{} cohort: no jurisdiction ids in warehouse", cohort_key)
                 return
 
         if skip_jev_meta_below is not None and not jev_meta_table_exists(conn):
@@ -800,7 +802,7 @@ def main():
         '--cohort',
         type=str,
         default='',
-        help='Launch cohort (e.g. data_centers restricts to data-center jurisdictions)',
+        help='Launch cohort: data_centers restricts to data-center jurisdictions, large_cities to cities of 100,000+',
     )
 
     parser.add_argument(

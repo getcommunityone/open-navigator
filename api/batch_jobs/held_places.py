@@ -49,7 +49,12 @@ _RECENT_LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
     (
         ("intermediate.int_internet_archive_meeting",),
-        "SELECT jurisdiction_id, meeting_date FROM intermediate.int_internet_archive_meeting",
+        # Only items a government made, or matched to a place's own meeting video (#4740): a station's or a school's
+        # upload is not the place's meeting.
+        (
+            "SELECT jurisdiction_id, meeting_date FROM intermediate.int_internet_archive_meeting"
+            " WHERE is_government_meeting OR in_meeting_video_jurisdiction"
+        ),
     ),
 )
 

@@ -68,6 +68,8 @@ def test_recent_meetings_rule_counts_two_dates_in_thirty_days() -> None:
     assert "int_internet_archive_meeting" in sql and "int_recorded_meeting" in sql
     assert "CURRENT_DATE - 30" in sql
     assert "COUNT(DISTINCT meeting_date) >= 2" in sql
+    # A station's or school's upload isn't the place's meeting (#4740).
+    assert "is_government_meeting OR in_meeting_video_jurisdiction" in sql
     assert held_places.recent_meetings_sql(set()) is None
     only_archive = held_places.recent_meetings_sql({"intermediate.int_internet_archive_meeting"})
     assert only_archive is not None and "int_recorded_meeting" not in only_archive
@@ -86,8 +88,20 @@ def test_discover_launch_passes_the_large_cities_cohort(monkeypatch: pytest.Monk
 
     argv = batch_jobs._discover_argv(["AL", "GA"], "large_cities")
     assert argv[argv.index("--cohort") + 1] == "large_cities"
+    backfill, _env = batch_jobs._build_launch_argv("backfill", states=["AL"], cohort="large_cities", n=5, parallel=1)
+    assert backfill[backfill.index("--cohort") + 1] == "large_cities"
     assert "--cohort" not in batch_jobs._discover_argv(["AL"], "priority")
     assert batch_jobs._parse_dashboard_cohort("large_cities") == "large_cities"
+
+
+def test_stage_report_and_states_scope_to_large_cities(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.batch_jobs import batch_job_db
+
+    monkeypatch.setattr(cohorts, "large_city_jurisdiction_ids", lambda _conn, **_k: {"tuscaloosa_0177256"})
+    jids, states = batch_job_db._stage_report_filters("large_cities", object())
+    assert jids == ["tuscaloosa_0177256"] and states is None
+    cur = _Cursor(set(), rows=[("AL",)])
+    assert cohorts.cohort_state_codes("large_cities", conn=_Conn(cur)) == ["AL"]
 
 
 def test_job_watch_asks_the_api_to_resume() -> None:
@@ -107,3 +121,8 @@ def test_job_watch_asks_the_api_to_resume() -> None:
         raise OSError("connection refused")
 
     assert job_watch.poke_auto_resume("http://localhost:8001", opener=down) is False
+
+    def odd(url: str, timeout: float) -> io.BytesIO:
+        return io.BytesIO(b"null")
+
+    assert job_watch.poke_auto_resume("http://localhost:8001", opener=odd) is False
