@@ -603,7 +603,7 @@ describe('public safety (#4225)', () => {
     )
   })
 
-  it('shows public safety news as StoryCard overlays with privacy note, and omits the section when empty (#5009)', () => {
+  it('shows the major story as a single hero card and remaining stories as smaller tiles underneath (#5009)', () => {
     expect(draw(<PublicSafetyNewsSection items={[]} place={town} />)).toBe('')
     const html = draw(
       <PublicSafetyNewsSection
@@ -618,15 +618,27 @@ describe('public safety (#4225)', () => {
             story_at: '2026-12-01T12:00:00Z',
             source_layer: 'jev_classified',
           },
+          {
+            news_item_id: 'n2',
+            topic_slug: 'fire-and-ems',
+            title: 'City opens new fire station downtown',
+            url: 'https://news.example/fire',
+            publisher: 'Example Times',
+            story_at: '2026-12-02T12:00:00Z',
+            source_layer: 'jev_classified',
+          },
         ]}
       />,
     )
     expect(html).toContain('Public safety in the news')
+    expect(html).toContain('data-testid="public-safety-hero"')
+    expect(html).toContain('data-testid="public-safety-tiles"')
+    expect(html).toContain('data-testid="public-safety-tile"')
     expect(html).toContain('Suspect arrested in connection to Little Rock homicide')
+    expect(html).toContain('City opens new fire station downtown')
     expect(html).toContain('Violent crime')
-    expect(html).toContain('class="story-card"')
-    expect(html).toContain('data-story-picture="public-safety"')
-    expect(html).toContain('data-testid="story-picture-credit"')
+    expect(html).toContain('Fire and EMS')
+    expect(html.match(/data-testid="public-safety-hero"/g)?.length).toBe(1)
     expect(html).toContain('Headlines naming private people are withheld')
     expect(html).toContain('/jurisdiction/testville_0100001/news')
   })

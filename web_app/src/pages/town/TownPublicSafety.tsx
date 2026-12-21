@@ -109,19 +109,14 @@ export function PublicSafetyBody({ data, place }: { data: PlacePublicSafety; pla
   )
 }
 
-function PublicSafetyStoryCard({ item, index }: { item: PublicSafetyNewsItem; index: number }) {
+function PublicSafetyHeroCard({ item }: { item: PublicSafetyNewsItem }) {
   const label = newsTopicLabel(item.topic_slug)
   const Icon = TOPIC_ICONS[item.topic_slug] ?? Shield
   const picture = topicPicture({ query_id: item.topic_slug, name: label })
-  const meta = [
-    item.publisher,
-    item.story_at ? shortDate(item.story_at) : null,
-  ]
-    .filter(Boolean)
-    .join(' • ')
+  const meta = [item.publisher, item.story_at ? shortDate(item.story_at) : null].filter(Boolean).join(' • ')
   return (
-    <article className="story-card" style={{ '--i': index } as CSSProperties}>
-      <StoryPicture name={picture} className="story-card__picture" sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw" />
+    <article className="story-card" style={{ '--i': 0 } as CSSProperties} data-testid="public-safety-hero">
+      <StoryPicture name={picture} className="story-card__picture" sizes="(min-width: 1024px) 760px, 100vw" />
       <div className="story-card__scrim" aria-hidden="true" />
       <div className="story-card__text">
         <p className="story-card__kicker" data-testid="news-topic-badge">
@@ -142,6 +137,35 @@ function PublicSafetyStoryCard({ item, index }: { item: PublicSafetyNewsItem; in
   )
 }
 
+function PublicSafetyTile({ item }: { item: PublicSafetyNewsItem }) {
+  const label = newsTopicLabel(item.topic_slug)
+  const Icon = TOPIC_ICONS[item.topic_slug] ?? Shield
+  const picture = topicPicture({ query_id: item.topic_slug, name: label })
+  const meta = [item.publisher, item.story_at ? shortDate(item.story_at) : null].filter(Boolean).join(' • ')
+  return (
+    <article
+      className="flex h-full gap-3 rounded-lg border border-gray-200 bg-white p-3 transition-shadow hover:shadow-md"
+      data-testid="public-safety-tile"
+    >
+      <div className="w-24 shrink-0 sm:w-28">
+        <StoryPicture name={picture} sizes="112px" className="w-full rounded-md" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800" data-testid="news-topic-badge">
+          <Icon aria-hidden="true" size={12} strokeWidth={2.25} />
+          {label}
+        </p>
+        <h3 className="mt-1 line-clamp-3 text-sm font-bold leading-snug text-gray-900">
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:text-teal-800 hover:underline">
+            {item.title}
+          </a>
+        </h3>
+        {meta && <p className="mt-1.5 text-xs text-gray-600">{meta}</p>}
+      </div>
+    </article>
+  )
+}
+
 export function PublicSafetyNewsSection({
   items,
   place,
@@ -150,6 +174,7 @@ export function PublicSafetyNewsSection({
   place: { jurisdiction_id: string }
 }) {
   if (items.length === 0) return null
+  const [lead, ...rest] = items
   return (
     <section aria-labelledby="public-safety-news" data-testid="public-safety-news">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2">
@@ -163,13 +188,18 @@ export function PublicSafetyNewsSection({
       <p className="mt-2 text-sm text-gray-600">
         Crime, fire, EMS and police-policy coverage for this place. Headlines naming private people are withheld.
       </p>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-        {items.map((item, i) => (
-          <li key={`${item.news_item_id}-${item.topic_slug}`}>
-            <PublicSafetyStoryCard item={item} index={i} />
-          </li>
-        ))}
-      </ul>
+      <div className="mt-4">
+        <PublicSafetyHeroCard item={lead} />
+      </div>
+      {rest.length > 0 && (
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="public-safety-tiles">
+          {rest.map((item) => (
+            <li key={`${item.news_item_id}-${item.topic_slug}`}>
+              <PublicSafetyTile item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
