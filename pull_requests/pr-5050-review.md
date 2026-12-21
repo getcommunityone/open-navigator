@@ -1,7 +1,11 @@
+---
+verdict: approve
+author: jcbowyer
+issue: 5049
+---
+
 # PR #5050 Review
 
-- **verdict:** approve
-- **author:** jcbowyer
 - **issue:** #5049 (Refs #5044)
 - **branch:** `feat/5049-home-town-news`
 
