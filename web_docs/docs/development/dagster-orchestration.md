@@ -8,6 +8,10 @@ Just like `dbt_project/`, `orchestration/dagster/` has its own `pyproject.toml` 
 
 ## Setup and launch
 
+`./start-all.sh` starts the local Dagster UI automatically on port `3100` (logs in `logs/dagster.log`; pass `--no-dagster` to skip it, and stop it with `./stop-all.sh`). On the first run, it installs `orchestration/dagster/.venv` via `uv sync --extra dev`.
+
+To run Dagster by itself:
+
 ```bash
 cd orchestration/dagster
 uv sync --extra dev
