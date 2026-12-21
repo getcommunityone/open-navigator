@@ -1,0 +1,9 @@
+[Unit]
+Description=Score newly captioned meetings at 00:00 Pacific before the 00:30 free Gemini run (#4931)
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 America/Los_Angeles
+Persistent=true
+
+[Install]
+WantedBy=timers.target

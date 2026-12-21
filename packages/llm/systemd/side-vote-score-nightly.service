@@ -1,0 +1,15 @@
+# Free nightly side-or-vote scorer (#4931). Runs before gemini-free-daily.timer so newly captioned
+# meetings are scored and picked up by llm.gemini.free_daily_list. No model call; zero cost.
+[Unit]
+Description=Nightly free side-or-vote scorer for new meetings (#4931)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+ExecStartPre=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
+ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m llm.claude.side_vote_score_nightly --year 2026 --existing data/cache/overnight_20261214/score/*.jsonl data/cache/side_vote_score/*.jsonl --out-dir data/cache/side_vote_score
+StandardOutput=append:%h/projects/open-navigator/data/cache/side_vote_score/nightly.log
+StandardError=inherit
+Nice=10
+TimeoutStartSec=2h
