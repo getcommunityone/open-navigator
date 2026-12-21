@@ -131,7 +131,7 @@ def test_load_active_leased_hosts_skips_expired_and_youtube(tmp_path: Path) -> N
                 json.dumps(
                     {
                         "website_url": "https://active.example.gov",
-                        "host": "active.example.gov",
+                        "host": "www.active.example.gov",
                         "lease_until": "2026-12-19T09:00:00+00:00",
                     }
                 ),

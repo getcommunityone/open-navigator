@@ -46,6 +46,16 @@ and `error` stay unchecked so the place is never silently marked done.
 - Importing `done/<batch>.jsonl` defaults to dry-run; `--apply` calls the existing `stamp_site_checked()` helper
   on the local warehouse (`OPEN_NAVIGATOR_DATABASE_URL`).
 
+## Skipping leased hosts here
+
+`load_missing_county_channels.py --offload-todo <todo.jsonl>` (repeatable) makes local Discover skip every place whose
+website host has a lease that hasn't run out, so the two machines never read one host at the same time. The files are
+read once, when the run starts. Expired leases, places with no website and YouTube URLs stay local. Without the flag,
+Discover runs as before.
+
+A site search that times out or can't connect now ends the site search on that host, instead of trying the other
+guessed search addresses.
+
 ## Local CLI
 
 ```bash
