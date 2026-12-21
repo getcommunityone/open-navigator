@@ -56,6 +56,16 @@ highest referenced ID across `bronze.bronze_events_analysis_ai`, `gold.event_mee
 raises the sequence only when it sits below that floor (never lowers it and never deletes rows). The dbt singular test
 `assert_bronze_analysis_id_seq_above_event_marts` checks the same invariant read-only.
 
+### The 70 pairs that already shared an id
+
+Before the guard, 70 decisions loaded from 2026-12-14 on took the key and `event_decision_id` of a decision from June 2026
+or earlier about a different meeting. On 2026-12-21 the owner approved giving the older decision of each pair its own id;
+nothing was deleted. `dbt run-operation repair_reused_decision_ids` does it in one transaction (a dry run by default):
+
+- the older decision's `extraction_key` becomes `<old key>@<analysis_id>`, and its `event_decision_id` the md5 of that;
+- its places, speakers, topics, causes, policy-question rows and past weekly edition lines move to the new id;
+- a link saved with the shared id now opens the newer decision.
+
 ## Known gap
 
 A child mart only receives rows newer than its incremental watermark. If a better analysis is older than the
