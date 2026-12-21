@@ -151,6 +151,13 @@ asked.
   to SharePoint, give the owner the updated workbook and leave the issue open until the row is saved.
 - **Failures become issues.** When CI, a data load or a run fails for a reason your change doesn't fix, open a
   `bug` issue with the failing command, the error line and where it ran. Then carry on with your own work.
+- **Blockers and owner-approval gates send an ntfy alert (owner, 2026-12-20, #5007).** Whenever an agent stops on a
+  blocker (for example a bot check, missing access, or a rule conflict) or waits for the owner to approve or merge a PR
+  (such as a PR changing `AGENTS.md`), send one ntfy alert through `core_lib.job_watch.send_ntfy` using
+  `JOB_WATCH_NTFY_TOPIC` from `~/.config/open-navigator/job-watch.env` (see `web_docs/docs/development/job-alerts.md`).
+  Include a short title, what is needed, and the GitHub issue/PR URL — never secrets, tokens, or log text. When
+  `JOB_WATCH_NTFY_TOPIC` is unset, note that in your final message. (One-tap approve/merge actions from ntfy are not
+  wired yet; linking the PR URL is the current path.)
 - **Feedback becomes issues.** A reviewer's or user's feedback gets one issue per concrete item (as #137 to #151
   were), each linked to the feedback issue it came from.
 - **Decisions are written down.** A choice and its reason go in a page under `web_docs/docs/development/`, linked
