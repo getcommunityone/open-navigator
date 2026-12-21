@@ -8,12 +8,13 @@ import type { ChartData, ChartKey } from '../../utils/stanceGame'
  * Every dataset a story reads, for one scope. The query keys are the ones `useChartData` uses, so the charts and the
  * headlines share one response per dataset. `keys` narrows it (the hub reads only the datasets behind its counts).
  */
-export function useStoryData(stateCode: string | undefined, city: string | null, keys: ChartKey[] = STORY_CHARTS) {
-  const c = stateCode && city ? city : ''
+export function useStoryData(stateCode: string | undefined, city: string | null, keys: ChartKey[] = STORY_CHARTS, countyGeoid: string | null = null) {
+  const c = stateCode && city && !countyGeoid ? city : ''
+  const county = stateCode && countyGeoid ? countyGeoid : ''
   const queries = useQueries({
     queries: keys.map((key) => ({
-      queryKey: ['stance', 'chart', key, stateCode ?? 'national', c],
-      queryFn: () => fetchChartData(key, stateCode, c || undefined),
+      queryKey: ['stance', 'chart', key, stateCode ?? 'national', c, county],
+      queryFn: () => fetchChartData(key, stateCode, c || undefined, county || undefined),
       staleTime: 5 * 60_000,
       retry: 1,
     })),

@@ -102,7 +102,7 @@ describe('the counts at the top of the left panel (#3107)', () => {
     expect(h).toContain('grid-cols-2')
     expect(values(h)).toEqual(['107', '0'])
     expect(values(h)).toEqual(values(html(k)))
-    expect(h).toContain('meetings on data centers in Alabama')
+    expect(h).toContain('meetings whose records mention data centers in Alabama')
   })
   it('each label holds two lines, so a hover never changes the height and nothing under it moves', () => {
     const h = col(drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'A Very Long Named County Somewhere', countyCount: 3 }))

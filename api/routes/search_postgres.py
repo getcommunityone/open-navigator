@@ -4699,6 +4699,7 @@ async def search_news_pg(
         date_str = story_at.strftime('%Y-%m-%d') if story_at else None
         publisher = r.get("publisher") or ''
         place = r.get("jurisdiction_name") or r.get("state_code") or ''
+        story_id = r.get('news_story_id')
         results.append(SearchResult(
             result_type='news',
             title=re.sub(r"</?mark>", "", r["title"] or "", flags=re.IGNORECASE),
@@ -4707,10 +4708,12 @@ async def search_news_pg(
                 p for p in (publisher, date_str, place, "link searches for the headline" if r.get("url_kind") == "search" else None) if p
             ),
             description=r.get("snippet") or r["title"] or '',
-            url=r["url"],
+            # #5045: open our intermediary news page (source, archive.org when held, summary, citations).
+            url=f"/news/{quote(str(story_id), safe='')}" if story_id else r["url"],
             score=1.0,
             metadata={
-                'news_story_id': r.get('news_story_id'),
+                'news_story_id': story_id,
+                'source_url': r["url"],
                 'source': publisher or None,
                 'date': date_str,
                 'state_code': r.get('state_code'),

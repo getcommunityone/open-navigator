@@ -350,8 +350,27 @@ though the state and county shapes were in the browser a second or two before.
   its counties, #2606), so they load only while the map shows the country. The card's `topics/{id}/states` read asks for
   no passages (`quotes_per_state=0`): the map reads only each state's counts, and that is the entry the hero prefetch
   already warms.
-- **Still open on #3408:** the before/after table of bytes and cold time to first byte for AL and GA (measured on the
-  local site).
+- **Measured on the local site (21 Dec 2026, #3408).** The local API answered `GET` with `Accept-Encoding: gzip`.
+  Cold means the first request after the 60 s response cache had expired. Before figures are the 12 Dec 2026 local
+  measurement on this issue, when a drilled state still downloaded the national payloads.
+
+| Request | Before raw | After raw | After gzip | After cold TTFB | After warm TTFB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `GET /api/data-centers/site-points` | 1.24 MB | 1,446,119 | 203,567 | 0.110 s | 0.047 s |
+| `GET /api/data-centers/site-points?state=AL` | (fetched the national body) | 17,762 | 3,264 | 0.015 s | 0.004 s |
+| `GET /api/data-centers/site-points?state=GA` | (fetched the national body) | 51,554 | 7,890 | 0.005 s | 0.004 s |
+| `GET /api/data-centers/meeting-mentions?quotes_per_state=3` | 315 KB | 343,790 | 56,559 | 0.424 s | 0.009 s |
+| `GET /api/topics/100001/states?quotes_per_state=3` | 189 KB | 196,339 | 30,799 | 0.199 s | 0.005 s |
+| `GET /api/topics/100001/states?quotes_per_state=0` | (card asked for passages) | 4,106 | 976 | 0.002 s | 0.003 s |
+| `GET /api/topics/100001/question-readings` | about 229 KB | 283,305 | 37,129 | 0.010 s | 0.007 s |
+| `GET /api/topics/100001/question-readings?state=AL` | (waited on national too) | 30,004 | 4,242 | 0.081 s | 0.007 s |
+| `GET /api/topics/100001/question-readings?state=GA` | (waited on national too) | 35,304 | 4,843 | 0.004 s | 0.004 s |
+| `GET /api/topics/100001/outcomes?state=AL` | 1.2–2.3 s cold | 3,435 | 1,377 | 0.003 s | 0.003 s |
+| `GET /api/topics/100001/outcomes?state=GA` | 1.2–2.3 s cold | 4,500 | 1,900 | 0.005 s | 0.004 s |
+
+  A drilled Alabama map now asks for 17,762 bytes of sites instead of 1,446,119, and 4,106 bytes of state counts
+  instead of the 3-passage `states` body. Alabama holds 26 site points and Georgia 75, so SQL clustering is still
+  unused. The national `meeting-mentions` and per-state speaker quotes load only while the map shows the country.
 
 ## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
 

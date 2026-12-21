@@ -1,9 +1,15 @@
-"""Batch-job launch cohorts: priority states, data centers, or all US states."""
+"""Batch-job launch cohorts: cities of 100,000+, priority states, data centers, or all US states."""
 from __future__ import annotations
 
 from typing import Any, Literal, Optional, Sequence
 
-CohortName = Literal["priority", "data_centers", "all"]
+CohortName = Literal["large_cities", "priority", "data_centers", "all"]
+COHORT_NAMES: tuple[str, ...] = ("large_cities", "priority", "data_centers", "all")
+# The default Filter for now (owner, 2026-12-21, #5051): cities Tuscaloosa's size (105,797) or larger.
+DEFAULT_COHORT = "large_cities"
+LARGE_CITY_MIN_POPULATION = 100_000
+# Cohorts that are a set of places rather than a set of states.
+JURISDICTION_COHORTS: tuple[str, ...] = ("data_centers", "large_cities")
 PRIORITY_STATE_CODES = ["AL", "GA", "IN", "MA", "MT", "WA", "WI"]
 
 # 50 US states + DC — keep in sync with web_app/src/lib/usStates.ts (STATE_CODES).
@@ -72,6 +78,35 @@ SELECT DISTINCT jurisdiction_id FROM (
 """
 
 
+# Governing cities of 100,000+ people (#5051). funcstat S/I/N are statistical or inactive places with no council (#3905).
+LARGE_CITY_JURISDICTION_IDS_SQL = """
+SELECT j.jurisdiction_id
+FROM public.jurisdictions j
+JOIN intermediate.int_jurisdictions ij ON ij.jurisdiction_id = j.jurisdiction_id
+WHERE j.jurisdiction_type = 'city'
+  AND COALESCE(j.population, 0) >= %(min_pop)s
+  AND COALESCE(ij.funcstat, '') NOT IN ('S', 'I', 'N')
+  AND (COALESCE(j.is_government, false) OR NULLIF(j.website_url, '') IS NOT NULL)
+"""
+
+
+def large_city_jurisdiction_ids(conn: Any, *, min_population: int = LARGE_CITY_MIN_POPULATION) -> set[str]:
+    """Jurisdiction ids of the governing cities of ``min_population`` or more people (#5051)."""
+    with conn.cursor() as cur:
+        cur.execute(LARGE_CITY_JURISDICTION_IDS_SQL, {"min_pop": int(min_population)})
+        return {str(r[0]) for r in cur.fetchall() if r and r[0]}
+
+
+def cohort_jurisdiction_ids(cohort: str | None, conn: Any) -> set[str] | None:
+    """The places a place-cohort covers, or ``None`` for a state cohort (priority, all) (#5051)."""
+    c = (cohort or "").strip().lower()
+    if c == "data_centers":
+        return data_center_jurisdiction_ids(conn)
+    if c == "large_cities":
+        return large_city_jurisdiction_ids(conn)
+    return None
+
+
 def data_center_jurisdiction_ids(conn: Any) -> set[str]:
     with conn.cursor() as cur:
         cur.execute(DATA_CENTER_JURISDICTION_IDS_SQL)
@@ -88,10 +123,10 @@ def cohort_state_codes(
         return list(PRIORITY_STATE_CODES)
     if cohort == "all":
         return list(all_states or ALL_STATE_CODES)
-    if cohort == "data_centers":
+    if cohort in JURISDICTION_COHORTS:
         if conn is None:
-            raise ValueError("data_centers cohort requires a database connection")
-        jids = list(data_center_jurisdiction_ids(conn))
+            raise ValueError(f"{cohort} cohort requires a database connection")
+        jids = list(cohort_jurisdiction_ids(cohort, conn) or ())
         with conn.cursor() as cur:
             cur.execute(
                 """

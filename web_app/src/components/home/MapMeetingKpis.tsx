@@ -64,7 +64,11 @@ export function countyKpiCount(ready: boolean, countyId: string | null, byCounty
  */
 export function topicKpiLabel(subject: string, label: string): string {
   const topic = subject.trim()
-  return topic && /^meetings\b/.test(label) ? label.replace(/^meetings\b/, `meetings on ${topic}`) : label
+  if (!topic || !/^meetings\b/.test(label)) return label
+  // #3012: the home data-center map counts meetings whose records mention the words, including a server room
+  // or a software contract. Say that in the label.
+  if (topic === 'data centers') return label.replace(/^meetings\b/, 'meetings whose records mention data centers')
+  return label.replace(/^meetings\b/, `meetings on ${topic}`)
 }
 
 /**
@@ -87,7 +91,7 @@ export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { k
       </span>
     )
     return (
-      <span className="grid grid-cols-2 gap-x-4" data-map-kpis="column" title={`${kpis.words}, where ${subject} came up`}>
+      <span className="grid grid-cols-2 gap-x-4" data-map-kpis="column" title={`${kpis.words}${subject === 'data centers' ? ', whose records mention data centers' : `, where ${subject} came up`}`}>
         {cell('first', kpis.first.count, topicKpiLabel(subject, kpis.first.label), CalendarDays)}
         {cell('second', kpis.second.count, kpis.second.label, MapPin, kpis.second.hint)}
       </span>
@@ -95,7 +99,7 @@ export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { k
   }
   return (
     // #2706: one row always, so a long county name never pushes the map down; its label shortens instead.
-    <span className="flex flex-nowrap items-end gap-x-8" data-map-kpis="" title={`${kpis.words}, where ${subject} came up`}>
+    <span className="flex flex-nowrap items-end gap-x-8" data-map-kpis="" title={`${kpis.words}${subject === 'data centers' ? ', whose records mention data centers' : `, where ${subject} came up`}`}>
       <span className="inline-flex shrink-0 flex-col" data-kpi="first">
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.first.count)}</span>
         <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{topicKpiLabel(subject, kpis.first.label)}</span>

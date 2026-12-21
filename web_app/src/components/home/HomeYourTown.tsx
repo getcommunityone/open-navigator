@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
-import { ComingUp, TopStories } from '../../pages/town/TownFrontPage'
+import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
 import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
@@ -52,6 +53,11 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
     !failed && (place.isPending || (Boolean(id) && list.isPending) || (Boolean(lead) && leadEdition.isPending))
   // The same Coming up as the town's front page: posted meetings with their time and room (release review 2026-12-18).
   const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const news = usePlaceNews(id)
+  const hasNews = (news.data?.items.length ?? 0) > 0
+  const stateNews = useStateNews(place.data?.state_code ?? town.stateCode, news.isSuccess && !hasNews)
+  const shownNews = hasNews ? news.data : stateNews.data
+  const showingStateFallback = !hasNews && (stateNews.data?.items.length ?? 0) > 0
   const upcoming = comingUp.items
   const query = new URLSearchParams({ state: town.stateCode, city: town.name })
 
@@ -99,11 +105,32 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
       {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending) && (
         <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
-            <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} today={today} weeks={weeks} onPick={setPicked} />
+            <TopStories
+              edition={edition}
+              place={place.data}
+              compact={upcoming.length === 0}
+              today={today}
+              weeks={weeks}
+              onPick={setPicked}
+              leadNews={shownNews?.items[0] ?? null}
+              newsLabel={showingStateFallback ? `${place.data.state_code} news` : 'Local news'}
+            />
           )}
           {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
           <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
         </div>
+      )}
+      {place.data && (hasNews || showingStateFallback) && (
+        <LatestNews
+          data={shownNews}
+          place={place.data}
+          title={showingStateFallback ? `${place.data.state_code} news` : undefined}
+          subtitle={
+            showingStateFallback
+              ? `No stories matched ${place.data.name} directly yet. Recent stories from across ${place.data.state_code}:`
+              : undefined
+          }
+        />
       )}
       {place.data && (
         <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />

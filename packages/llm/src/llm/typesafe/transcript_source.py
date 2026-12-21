@@ -15,9 +15,10 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-SOURCES: tuple[str, ...] = ("youtube", "openpublica")
+SOURCES: tuple[str, ...] = ("youtube", "openpublica", "internet_archive")
 DEFAULT_SOURCE = "youtube"
 OPENPUBLICA_PREFIX = "openpublica:"
+INTERNET_ARCHIVE_PREFIX = "ia:"
 
 # Same split as llm.openpublica.jev_screen.sentences (#2779).
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
@@ -46,8 +47,12 @@ def is_openpublica_key(video_id: str | None) -> bool:
     return bool(video_id) and str(video_id).startswith(OPENPUBLICA_PREFIX)
 
 
+def is_internet_archive_key(video_id: str | None) -> bool:
+    return bool(video_id) and str(video_id).startswith(INTERNET_ARCHIVE_PREFIX)
+
+
 def meeting_id_of(video_id: str) -> str:
-    return video_id[len(OPENPUBLICA_PREFIX):]
+    return video_id[len(OPENPUBLICA_PREFIX) :]
 
 
 def sentences(text: str | None) -> list[str]:
@@ -59,7 +64,10 @@ def load_openpublica_row(conn: Any, video_id: str) -> dict[str, Any] | None:
     from psycopg2.extras import RealDictCursor
 
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute(OPENPUBLICA_TRANSCRIPT_SQL, {"key": video_id, "meeting_id": meeting_id_of(video_id)})
+        cur.execute(
+            OPENPUBLICA_TRANSCRIPT_SQL,
+            {"key": video_id, "meeting_id": meeting_id_of(video_id)},
+        )
         row = cur.fetchone()
     return dict(row) if row else None
 
@@ -73,8 +81,9 @@ def openpublica_seconds(conn: Any, video_id: str) -> float | None:
 
 
 def row_segment_texts(row: dict[str, Any]) -> list[str] | None:
-    """Sentence segments for an Open Publica row; ``None`` for any other row (the caller reads captions)."""
-    if not is_openpublica_key(row.get("video_id")):
+    """Sentence segments for an Open Publica or Internet Archive row; ``None`` for YouTube captions."""
+    vid = row.get("video_id")
+    if not (is_openpublica_key(vid) or is_internet_archive_key(vid)):
         return None
     return sentences(row.get("raw_text"))
 

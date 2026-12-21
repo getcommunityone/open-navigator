@@ -346,9 +346,11 @@ export async function stopPipeline(body: {
   return (await r.json()) as StopResult
 }
 
-export type BatchCohort = 'priority' | 'data_centers' | 'all'
+// #5051: large_cities = cities of 100,000+ people (Tuscaloosa's size or larger), the default Filter for now.
+export type BatchCohort = 'large_cities' | 'priority' | 'data_centers' | 'all'
 
 export type CohortsResponse = {
+  large_cities: string[]
   priority: string[]
   data_centers: string[]
   all: string[]

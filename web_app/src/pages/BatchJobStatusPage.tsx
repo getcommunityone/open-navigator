@@ -945,12 +945,18 @@ function BatchDetailPanel({
 // youtube_run_priority_states_last_n.sh). "All states" uses STATE_CODES (50 + DC).
 const PRIORITY_STATE_CODES = ['AL', 'GA', 'IN', 'MA', 'MT', 'WA', 'WI']
 
+// #5051: the default Filter for now is cities of 100,000+ people (Tuscaloosa's size or larger).
+const DEFAULT_BATCH_COHORT: BatchCohort = 'large_cities'
+// A new key, so a Filter saved before #5051 doesn't hide the new default.
+const SCOPE_STORAGE_KEY = 'batch-launch-scope-v2'
+
 function parseBatchCohort(raw: string | null | undefined): BatchCohort {
-  if (raw === 'priority' || raw === 'data_centers' || raw === 'all') return raw
-  return 'priority'
+  if (raw === 'large_cities' || raw === 'priority' || raw === 'data_centers' || raw === 'all') return raw
+  return DEFAULT_BATCH_COHORT
 }
 
 function cohortLaunchLabel(cohort: BatchCohort): string {
+  if (cohort === 'large_cities') return 'cities of 100,000+'
   if (cohort === 'data_centers') return 'data centers'
   if (cohort === 'all') return 'all 50 + DC'
   return 'priority'
@@ -1022,11 +1028,11 @@ export default function BatchJobStatusPage() {
   // sync races that briefly (or permanently) keep Priority counts while the
   // select already shows Data centers.
   const allScope = parseBatchCohort(
-    searchParams.get('cohort') ?? localStorage.getItem('batch-launch-scope'),
+    searchParams.get('cohort') ?? localStorage.getItem(SCOPE_STORAGE_KEY),
   )
   const setAllScope = useCallback(
     (v: BatchCohort, cohortStates?: string[]) => {
-      localStorage.setItem('batch-launch-scope', v)
+      localStorage.setItem(SCOPE_STORAGE_KEY, v)
       const next = new URLSearchParams(searchParams)
       next.set('cohort', v)
       const st = (searchParams.get('state') ?? '').toUpperCase()
@@ -1036,7 +1042,7 @@ export default function BatchJobStatusPage() {
       }
       setSearchParams(next, { replace: true })
       // Drop cached dashboards so numerator/denominator always refetch for the
-      // newly selected Filter (priority / data_centers / all).
+      // newly selected Filter (large_cities / priority / data_centers / all).
       void queryClient.invalidateQueries({ queryKey: ['batch-jobs-dashboard'] })
     },
     [searchParams, setSearchParams, queryClient],
@@ -1050,7 +1056,7 @@ export default function BatchJobStatusPage() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- seed ?cohort= once
 
   useEffect(() => {
-    localStorage.setItem('batch-launch-scope', allScope)
+    localStorage.setItem(SCOPE_STORAGE_KEY, allScope)
   }, [allScope])
 
   const { data: cohortsData } = useQuery({
@@ -1063,7 +1069,7 @@ export default function BatchJobStatusPage() {
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: batchJobsDashboardQueryKey(allScope),
     queryFn: ({ queryKey }) => {
-      const cohort = (queryKey[1] as BatchCohort) || 'priority'
+      const cohort = (queryKey[1] as BatchCohort) || DEFAULT_BATCH_COHORT
       return fetchBatchJobsDashboard(false, 'summary', cohort)
     },
     staleTime: 0,
@@ -1720,7 +1726,7 @@ export default function BatchJobStatusPage() {
               cohortsData?.[allScope] ??
               (allScope === 'all'
                 ? STATE_CODES
-                : allScope === 'data_centers'
+                : allScope === 'data_centers' || allScope === 'large_cities'
                   ? report.states?.length
                     ? report.states
                     : []
@@ -2224,6 +2230,7 @@ export default function BatchJobStatusPage() {
                           }
                           className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs font-medium text-slate-700"
                         >
+                          <option value="large_cities">Cities 100,000+</option>
                           <option value="priority">Priority states</option>
                           <option value="data_centers">Data centers</option>
                           <option value="all">All states (50 + DC)</option>
@@ -2902,7 +2909,7 @@ export default function BatchJobStatusPage() {
               // #678: these totals and the running batches' own plans are read over every batch and every place; only the
               // stage table above (and its timing) follows the Filter.
               <p className="mt-1 text-xs text-slate-500" data-testid="all-metrics-scope">
-                National: these totals count every batch and every place, not only {allScope === 'data_centers' ? 'data-center places' : 'the priority states'}. The stage table above, with its pace and ETA, follows the Filter.
+                National: these totals count every batch and every place, not only {allScope === 'data_centers' ? 'data-center places' : allScope === 'large_cities' ? 'cities of 100,000+' : 'the priority states'}. The stage table above, with its pace and ETA, follows the Filter.
               </p>
             ) : null}
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">

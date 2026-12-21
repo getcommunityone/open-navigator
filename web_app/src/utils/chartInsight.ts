@@ -146,6 +146,9 @@ function volumeFinding(i: InsightInput): Insight | null {
   const n = i.totalMeetings ?? 0
   if (n <= 0) return null
   const where = i.topPlaces && i.topPlaces.length > 1 ? `, most in ${i.topPlaces.slice(0, 2).join(' and ')}` : ''
+  if (i.subject === 'data centers' || i.subject === 'a data center') {
+    return { kind: 'volume', title: i.place === 'the United States' ? `Records nationwide mention data centers in ${meetingsWord(n)}` : `Records in ${i.place} mention data centers in ${meetingsWord(n)}${where}`, support: null }
+  }
   return { kind: 'volume', title: i.place === 'the United States' ? `${cap(i.subject)} came up in ${meetingsWord(n)} nationwide` : `${cap(i.subject)} came up in ${meetingsWord(n)} in ${i.place}${where}`, support: null }
 }
 

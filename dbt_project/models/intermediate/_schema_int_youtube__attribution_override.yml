@@ -8,7 +8,8 @@ models:
       channel filed under Gordon and Douglas GA; #515 City of Bartow FL filed under
       Bartow County GA). Expands the youtube_channel_attribution_override seed over
       every bronze_event_youtube video on a listed channel; a per-video row wins over
-      the channel-wide row. jurisdiction_id NULL = not attributable to a government.
+      the channel-wide row. When bronze has no channel id, the LocalView video-to-channel
+      map still applies a channel-wide override (#4810). jurisdiction_id NULL = not attributable to a government.
       Wins over int_event_youtube__jurisdiction_resolved and bronze in
       event_youtube_with_jurisdiction, and is written back to the hand-maintained
       and append-only tables by the repair_youtube_channel_attribution run-operation.

@@ -19,6 +19,10 @@ over the channel-wide row (video_id empty). An empty jurisdiction_id means "not
 attributable to any government" and is emitted as a NULL jurisdiction with the
 seed's state, so the video is served without a guessed place.
 
+#4810: some bronze rows have an empty channel_id (LocalView copies of a reviewed
+channel). When intermediate.int_localview_youtube_video_channels names that
+channel, the channel-wide override still applies.
+
 Read by event_youtube_with_jurisdiction (this attribution wins over the resolved
 model and over bronze) and by the repair_youtube_channel_attribution run-operation,
 which writes it back to bronze, the channel catalogs, civic_event and the
@@ -48,12 +52,30 @@ video_override as (
     select * from overrides where video_id is not null
 ),
 
+{%- set lv_channels = adapter.get_relation(
+        database=target.database, schema='intermediate',
+        identifier='int_localview_youtube_video_channels') -%}
+
 videos as (
     select
         b.video_id,
-        nullif(trim(b.channel_id), '') as channel_id
+        coalesce(
+            nullif(trim(b.channel_id), '')
+            {%- if lv_channels is not none %}
+            , nullif(trim(lv.channel_id), '')
+            {%- endif %}
+        ) as channel_id
     from {{ source('bronze', 'bronze_event_youtube') }} b
-    where nullif(trim(b.channel_id), '') in (select channel_id from overrides)
+    {%- if lv_channels is not none %}
+    left join intermediate.int_localview_youtube_video_channels as lv
+        on lv.video_id = b.video_id
+    {%- endif %}
+    where coalesce(
+            nullif(trim(b.channel_id), '')
+            {%- if lv_channels is not none %}
+            , nullif(trim(lv.channel_id), '')
+            {%- endif %}
+          ) in (select channel_id from overrides)
        or b.video_id in (select video_id from video_override)
 ),
 

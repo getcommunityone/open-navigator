@@ -831,7 +831,7 @@ export default function StoryStatesMap({ onDrillStart, byState, totalMeetings, q
   const drillCue = drillCueLabel && shownFeat && !cueInCard ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
-    `Map of the United States drawn as small boxes in each state's shape. ${plural(withMeetings, 'state has', 'states have')} at least one meeting where ${subject} came up.` +
+    `Map of the United States drawn as small boxes in each state's shape. ${plural(withMeetings, 'state has', 'states have')} at least one meeting ${subject === 'a data center' || subject === 'data centers' ? 'whose records mention data centers' : `where ${subject} came up`}.` +
     (hasStance && split.length
       ? ` In ${plural(split.length, 'state', 'states')} the boxes are broken down by ${byMeetings ? `a reading of ${plural(speakersTotal, 'meeting', 'meetings')}` : `${plural(speakersTotal, 'speaker', 'speakers')} on record`}: ` +
         split.map((s) => `${stateName(s.state_code)}, ${lineOf(s)}`).join('; ') +
@@ -1101,7 +1101,7 @@ export default function StoryStatesMap({ onDrillStart, byState, totalMeetings, q
   const countTitle = countKpis ? <MapMeetingKpis subject={subjectPlural} kpis={countKpis} /> : null
   // #3107: with the left panel's slot, the counts show there and the title row above the map is for screen readers only.
   const kpisInColumn = Boolean(countKpis && kpiSlot)
-  const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
+  const title = countTitle ?? (insight.kind === 'none' ? (subject === 'a data center' || subject === 'data centers' ? 'Meetings whose records mention data centers, by state' : `Meetings where ${subject} came up, by state`) : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
   // #4780: when the scope's full meeting count exceeds the sum of state rows, say how many are placed vs unplaced.
@@ -1117,7 +1117,7 @@ export default function StoryStatesMap({ onDrillStart, byState, totalMeetings, q
       ? shareKey(subject, { plain: boxes.some((b) => b.code && (meetings.get(b.code) ?? 0) > 0 && colorOf(b) === MEETINGS_NONE) })
       : [hasStance
         ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
-        : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`)]),
+        : stanceMapKey.meetingsRamp(subject === 'a data center' || subject === 'data centers' ? 'Meetings whose records mention data centers (darker = more meetings)' : `Meetings where ${subject} came up (darker = more meetings)`)]),
     ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
@@ -1383,7 +1383,7 @@ export default function StoryStatesMap({ onDrillStart, byState, totalMeetings, q
           </>
         ) : grid.zoomed && zoom ? (
           <>
-            {`${stateName(zoom.stateCode)}: ${plural(meetings.get(zoom.stateCode) ?? 0, 'meeting', 'meetings')} where ${subject} came up${lineOf(stanceBy.get(zoom.stateCode)) ? `; ${lineOf(stanceBy.get(zoom.stateCode))}` : ''}. `}
+            {`${stateName(zoom.stateCode)}: ${plural(meetings.get(zoom.stateCode) ?? 0, 'meeting', 'meetings')} ${subject === 'a data center' || subject === 'data centers' ? 'whose records mention data centers' : `where ${subject} came up`}${lineOf(stanceBy.get(zoom.stateCode)) ? `; ${lineOf(stanceBy.get(zoom.stateCode))}` : ''}. `}
             {touch ? 'Tap the map to open its story.' : <strong className="font-semibold text-teal-800">Hover to hear what was said · click to open its story →</strong>}
           </>
         ) : null}

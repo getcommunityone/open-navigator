@@ -149,7 +149,7 @@ def test_coverage_counts_and_scope(monkeypatch):
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "FL"})
     assert r.json() == {
         "scope": {"level": "state", "state_code": "FL", "state": "Florida", "city": None, "jurisdiction_id": None,
-                        "jurisdiction_type": None},
+                        "jurisdiction_type": None, "county_geoid": None, "county": None},
         "available": True, "governments": 29, "meetings": 1035, "states": 1, "includes_dc": False,
         "governments_top": [],
     }

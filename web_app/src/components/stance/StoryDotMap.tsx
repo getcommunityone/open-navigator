@@ -282,8 +282,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     totalMeetings: total,
     topPlaces: withMtgs.slice(0, 2).map((r) => stateNameOf(r.state_code)),
   }, { map: true })
-  const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
-  const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
+  const title = insight.kind === 'none' ? 'Meetings whose records mention data centers, by state · National' : insight.title
+  const caption = `Meetings whose records mention data centers, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
   const legend: LegendItem[] = [
     ...(banded ? stanceMapKey.stances() : []),
     max > 0
@@ -403,7 +403,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
         className="stance-map-svg"
         data-map="national"
         data-grid-complete={drawn >= grid.dots.length ? '' : undefined}
-        aria-label={`Dot map of meetings where a data center came up, by state, nationally${scopeStateCode ? `, with ${stateNameOf(scopeStateCode)} highlighted (the story is scoped to ${scopeLabel})` : ''}. ${listed.length} ${listed.length === 1 ? 'state has' : 'states have'} at least one.`}
+        aria-label={`Dot map of meetings whose records mention data centers, by state, nationally${scopeStateCode ? `, with ${stateNameOf(scopeStateCode)} highlighted (the story is scoped to ${scopeLabel})` : ''}. ${listed.length} ${listed.length === 1 ? 'state has' : 'states have'} at least one.`}
         {...keyNav.svgProps}
       >
         {grid.dots.slice(0, drawn).map((d, i) => {

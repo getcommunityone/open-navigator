@@ -65,14 +65,12 @@ export function townTabs(
   {
     weekly = true,
     events = false,
-    news = false,
     schools = false,
     publicSafety = false,
   }: { weekly?: boolean; events?: boolean; news?: boolean; schools?: boolean; publicSafety?: boolean } = {},
 ): TownTab[] {
   const tabs: TownTab[] = [
     { key: 'front', label: 'Front Page', to: townPath(jurisdictionId), end: true },
-    { key: 'news', label: 'Local News', to: townPath(jurisdictionId, 'news') },
     { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
     { key: 'schools', label: 'Schools', to: townPath(jurisdictionId, 'schools') },
     { key: 'public-safety', label: 'Public Safety', to: townPath(jurisdictionId, 'public-safety') },
@@ -86,7 +84,6 @@ export function townTabs(
     (t) =>
       (t.key !== 'weekly' || weekly) &&
       (t.key !== 'events' || events) &&
-      (t.key !== 'news' || news) &&
       (t.key !== 'schools' || schools) &&
       (t.key !== 'public-safety' || publicSafety),
   )

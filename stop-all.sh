@@ -56,6 +56,7 @@ pkill -f "hosting\.docs_launcher" 2>/dev/null || true
 echo -e "${YELLOW}Cleaning up ports...${NC}"
 lsof -ti:8001 | xargs kill -9 2>/dev/null || true
 lsof -ti:3000 | xargs kill -9 2>/dev/null || true
+lsof -ti:3100 | xargs kill -9 2>/dev/null || true
 lsof -ti:5173 | xargs kill -9 2>/dev/null || true
 
 echo ""

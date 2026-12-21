@@ -9,7 +9,7 @@ describe('stateCountsLine (#1691): one wording for the line under the map and th
   const base = { name: 'Testland', meetings: 7, subject: 'a data center', sides: stanceLine(stance), lean: leanLine({ public_against_meetings: 2 } as Parameters<typeof leanLine>[0]) }
 
   it('reads as the line under the map did', () => {
-    expect(stateCountsLine(base)).toBe('Testland: 7 meetings where a data center came up; 3 spoke against · 2 spoke for. The public mostly opposed in 2 meetings.')
+    expect(stateCountsLine(base)).toBe('Testland: 7 meetings whose records mention data centers; 3 spoke against · 2 spoke for. The public mostly opposed in 2 meetings.')
   })
   it('gives the same string to the card and to the line under the map (they call it with the same inputs)', () => {
     const forCard = stateCountsLine({ ...base })
@@ -24,7 +24,7 @@ describe('stateCountsLine (#1691): one wording for the line under the map and th
   })
   it('says there are no meetings rather than 0, and says why there are no sides', () => {
     expect(stateCountsLine({ name: 'Emptyland', meetings: 0, subject: 'a data center' })).toBe('Emptyland: no meetings found.')
-    expect(stateCountsLine({ name: 'Testland', meetings: 1, subject: 'a data center', missing: 'no side known' })).toBe('Testland: 1 meeting where a data center came up; no side known.')
+    expect(stateCountsLine({ name: 'Testland', meetings: 1, subject: 'a data center', missing: 'no side known' })).toBe('Testland: 1 meeting whose records mention data centers; no side known.')
   })
   // Two different measures: speakers counted by hand, and a reading of the meeting. "no side known. The public
   // mostly opposed in 1 meeting." reads as a contradiction, and the card now opens with it.
@@ -32,7 +32,7 @@ describe('stateCountsLine (#1691): one wording for the line under the map and th
     const lean = leanLine({ public_against_meetings: 1 } as Parameters<typeof leanLine>[0])
     const line = stateCountsLine({ name: 'Testland', meetings: 3, subject: 'a data center', missing: 'no side known', lean })
     expect(line).not.toContain('no side known')
-    expect(line).toBe(`Testland: 3 meetings where a data center came up. ${lean}`)
+    expect(line).toBe(`Testland: 3 meetings whose records mention data centers. ${lean}`)
   })
   it('joins a sides line that starts a sentence without a capital after the semicolon', () => {
     const line = stateCountsLine({ name: 'Testland', meetings: 3, subject: 'gun control', sides: 'In 3 meetings where the public spoke: 2 against · 1 for' })
