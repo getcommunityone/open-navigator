@@ -190,6 +190,19 @@ describe('local news on the front page (#4219)', () => {
     expect(draw(<LatestNews data={page([])} place={town} />)).toBe('')
     expect(draw(<LatestNews data={undefined} place={town} />)).toBe('')
   })
+
+  it('shows a custom heading and subtitle when falling back to state news', () => {
+    const html = draw(
+      <LatestNews
+        data={page([story(1)])}
+        place={town}
+        title="GA news"
+        subtitle="No stories matched Testville directly yet. Recent stories from across GA:"
+      />,
+    )
+    expect(html).toContain('GA news')
+    expect(html).toContain('No stories matched Testville directly yet. Recent stories from across GA:')
+  })
 })
 
 describe('the dateline (#4326)', () => {
