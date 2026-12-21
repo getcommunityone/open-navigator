@@ -1,0 +1,20 @@
+# Local Dagster instance configuration.
+# Uses SQLite and local filesystem under $DAGSTER_HOME so no extra database service is required.
+# Set DAGSTER_HOME to orchestration/dagster/.dagster_home when launching `dagster dev`.
+
+telemetry:
+  enabled: false
+
+compute_logs:
+  module: dagster.core.storage.local_compute_log_manager
+  class: LocalComputeLogManager
+  config:
+    base_dir:
+      env: DAGSTER_HOME
+
+local_artifact_storage:
+  module: dagster.core.storage.root
+  class: LocalArtifactStorage
+  config:
+    base_dir:
+      env: DAGSTER_HOME
