@@ -62,7 +62,12 @@ guessed search addresses.
 python -m scrapers.youtube.discover_offload export --input places.json --out todo/batch-001.jsonl
 python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl
 python -m scrapers.youtube.discover_offload import --input done/batch-001.jsonl --apply
+python -m scrapers.youtube.discover_offload run --input places.json --workdir /tmp/offload
 ```
+
+`run` exports a todo batch on this machine. `--upload` and `--start-job` call `az` only when the owner has already
+applied the Discover resources. `--run-local` starts local Discover and skips hosts leased in that todo file.
+The old `scripts/run_discover_offload_azure.sh` is gone (#5062).
 
 ## Worker
 
@@ -92,9 +97,9 @@ about 250 places an hour.
 ## Compute choice, cost estimate, and owner gate
 
 **State on 2026-12-21 (#5062):** the Terraform in `infra/azure/services/discover_offload.tf` creates nothing while
-`discover_offload_image` is empty, which is the default. `Dockerfile.discover-worker` doesn't work yet: its command lacks
-the worker's `--todo` and `--done`, and the worker doesn't read from or write to Blob storage. No script applies
-Terraform; only the owner does, after reading the plan.
+`discover_offload_image` is empty, which is the default. `Dockerfile.discover-worker` is gone until the worker can
+read `todo` and write `done` in Blob storage (#4687). Export, upload and import live in
+`python -m scrapers.youtube.discover_offload`. No script applies Terraform; only the owner does, after reading the plan.
 
 Clearing `discover_offload_image` after the resources exist would remove them. The container has `prevent_destroy`, so
 Terraform stops with an error instead: that is on purpose, because the container holds batch files.

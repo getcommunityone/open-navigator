@@ -186,8 +186,9 @@ refuses any night that would drop a meeting already listed. The other two option
 list incremental needs new code in a model the site depends on, and untagging the models would also open them to every
 other selection.
 
-**What runs:** `/nightly-crawl` step 4 builds `--selector nightly_meetings` after `nightly_safe`. The selector names eight
-models one by one, with no parents:
+**What runs:** `/nightly-crawl` step 4 builds `--selector nightly_meetings` after `nightly_safe`. The selector names
+`int_event_documents__meta` (the list `event_documents` finds new transcripts in, #5067) and these eight models one by one,
+with no parents:
 
 | Model | Check |
 | --- | --- |
@@ -236,8 +237,9 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
 2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
    down), the run fails before building anything.
 3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
-   transcripts are in `event_documents`. The selector is `nightly_meetings` without three topic tests that dbt's eager
-   test selection pulls in; they check the scan against the transcripts, so the next step runs them.
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without seven tests that dbt's eager
+   test selection pulls in: three check the scan against the transcripts, and four check `int_recorded_meeting` (#5067).
+   The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,
    `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
