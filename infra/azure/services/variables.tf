@@ -45,3 +45,15 @@ variable "agilenav_public" {
   type        = bool
   default     = false
 }
+
+variable "discover_offload_image" {
+  description = "Container image in ACR for the Discover website-read worker, as repository:tag. Empty creates no Container Apps Job (#4687)."
+  type        = string
+  default     = ""
+}
+
+variable "discover_offload_parallelism" {
+  description = "Parallel replicas per manual Discover offload job execution (#4687)."
+  type        = number
+  default     = 4
+}

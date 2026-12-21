@@ -1428,6 +1428,7 @@ def discover_one_state(
     load_batch_size: int = DEFAULT_LOAD_BATCH_ROWS,
     load_batch_seconds: float = DEFAULT_LOAD_BATCH_SECONDS,
     timer: DiscoverTimer | None = None,
+    offload_leased_hosts: frozenset[str] | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1457,6 +1458,25 @@ def discover_one_state(
         logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
         missing.extend(entity_rows)
     missing = best_first(missing)
+    if offload_leased_hosts:
+        from scrapers.youtube.discover_offload import is_youtube_url, site_host
+
+        kept: list[dict[str, Any]] = []
+        skipped_leased = 0
+        for row in missing:
+            url = str(row.get("website_url") or "").strip()
+            host = site_host(url) if url and not is_youtube_url(url) else ""
+            if host and host in offload_leased_hosts:
+                skipped_leased += 1
+                continue
+            kept.append(row)
+        if skipped_leased:
+            logger.info(
+                "Skipped {} place(s) in {}: host currently leased to Azure offload (#4687)",
+                skipped_leased,
+                state_code,
+            )
+        missing = kept
     if not missing:
         logger.success("No missing jurisdiction mappings for {}", state_code)
         return 0
@@ -1695,6 +1715,15 @@ def main() -> int:
             f"(default: {DEFAULT_LOAD_BATCH_SECONDS:.0f}; #4586)"
         ),
     )
+    p.add_argument(
+        "--offload-todo",
+        action="append",
+        default=[],
+        help=(
+            "Path(s) to active Azure offload todo/<batch>.jsonl file(s) (#4687). "
+            "Places whose website host has an unexpired lease are skipped locally so both machines never read the same host."
+        ),
+    )
     args = p.parse_args()
 
     try:
@@ -1730,6 +1759,17 @@ def main() -> int:
     else:
         states = [args.state.strip().upper()]
 
+    offload_leased_hosts: frozenset[str] = frozenset()
+    if args.offload_todo:
+        from scrapers.youtube.discover_offload import load_active_leased_hosts
+
+        offload_leased_hosts = load_active_leased_hosts(args.offload_todo)
+        logger.info(
+            "Loaded {} active Azure offload host lease(s) from {} batch file(s) (#4687)",
+            len(offload_leased_hosts),
+            len(args.offload_todo),
+        )
+
     multi = len(states) > 1
     issues = DiscoverIssueStats()
     action_dir = _REPO_ROOT / "data" / "cache" / "batch_jobs"
@@ -1763,6 +1803,7 @@ def main() -> int:
                 load_batch_size=int(args.load_batch_size),
                 load_batch_seconds=float(args.load_batch_seconds),
                 timer=timer,
+                offload_leased_hosts=offload_leased_hosts or None,
             )
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
