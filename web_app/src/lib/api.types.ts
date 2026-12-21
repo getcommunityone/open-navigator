@@ -1018,7 +1018,7 @@ export interface paths {
         };
         /**
          * List Cohorts
-         * @description State-code lists for priority, data-center, and full-US launch cohorts.
+         * @description State-code lists for the cities-of-100,000+, priority, data-center, and full-US launch cohorts.
          */
         get: operations["list_cohorts_api_batch_jobs_cohorts_get"];
         put?: never;
@@ -4812,6 +4812,26 @@ export interface paths {
          *         GET /api/news?topic=data-centers&state=AL&limit=5
          */
         get: operations["news_api_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/{news_story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News Detail
+         * @description Return source, archive.org link (when held), summary (when held), and citations for one news story (#5045).
+         */
+        get: operations["get_news_detail_api_news__news_story_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9430,6 +9450,11 @@ export interface components {
             all: string[];
             /** Data Centers */
             data_centers: string[];
+            /**
+             * Large Cities
+             * @default []
+             */
+            large_cities: string[];
             /** Priority */
             priority: string[];
         };
@@ -15898,6 +15923,64 @@ export interface components {
          * @enum {string}
          */
         NeutralMode: "exclude" | "include";
+        /**
+         * NewsCitation
+         * @description One verifiable source link held for a news story (#5045).
+         */
+        NewsCitation: {
+            /**
+             * Kind
+             * @description 'source' (publisher or search link) or 'archive' (archive.org snapshot).
+             */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * NewsDetail
+         * @description Intermediary detail view for one news story (#5045).
+         */
+        NewsDetail: {
+            /** Archive Url */
+            archive_url?: string | null;
+            /** Author */
+            author?: string | null;
+            /** Citations */
+            citations?: components["schemas"]["NewsCitation"][];
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** News Item Id */
+            news_item_id?: string | null;
+            /** News Story Id */
+            news_story_id: string;
+            /** Publisher */
+            publisher?: string | null;
+            /** Source */
+            source?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Story At */
+            story_at?: string | null;
+            /** Story At Precision */
+            story_at_precision?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Slug */
+            topic_slug?: string | null;
+            /** Url */
+            url: string;
+            /**
+             * Url Kind
+             * @default article
+             */
+            url_kind: string;
+        };
         /** NewsItem */
         NewsItem: {
             /**
@@ -26440,7 +26523,7 @@ export interface operations {
                 /** @description summary = aggregates + batch list (default); standard/full load jurisdiction payloads (slow) */
                 detail?: string;
                 batch_limit?: number;
-                /** @description Launch cohort; data_centers scopes stage_report to DC jurisdictions */
+                /** @description Launch cohort; data_centers and large_cities scope stage_report to their places */
                 cohort?: string | null;
             };
             header?: never;
@@ -26492,7 +26575,7 @@ export interface operations {
     discover_misses_route_api_batch_jobs_discover_misses_get: {
         parameters: {
             query?: {
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -26573,7 +26656,7 @@ export interface operations {
             query?: {
                 /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -26618,7 +26701,7 @@ export interface operations {
             query?: {
                 /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -26985,7 +27068,7 @@ export interface operations {
                 refresh_files?: boolean;
                 /** @description When true, refresh transcript counts from bronze each tick (heavier) */
                 enrich_bronze?: boolean;
-                /** @description Launch cohort; data_centers scopes stage_report to DC jurisdictions */
+                /** @description Launch cohort; data_centers and large_cities scope stage_report to their places */
                 cohort?: string | null;
             };
             header?: never;
@@ -32576,6 +32659,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_detail_api_news__news_story_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                news_story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsDetail"];
                 };
             };
             /** @description Validation Error */
