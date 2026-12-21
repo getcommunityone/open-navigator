@@ -20,6 +20,7 @@ import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
 import PastRecordings from '../../components/place/PastRecordings'
 import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
+import { ResidentMoneyPrograms } from '../../components/place/ResidentMoneyPrograms'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
@@ -316,6 +317,7 @@ export function TownMoney() {
             </h2>
             <FollowTheMoney embedded jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           </section>
+          <ResidentMoneyPrograms jurisdictionId={place.jurisdiction_id} placeName={place.name} mode="money" />
         </div>
         <aside className="min-w-0 space-y-6">
           <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-700">

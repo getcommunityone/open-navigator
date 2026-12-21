@@ -33,3 +33,11 @@ output "agilenav_auth_client_id" {
   description = "The Entra app to make the admin app's client secret for (#3634); null until agilenav_image is set."
   value       = local.agilenav_count == 1 ? azuread_application.agilenav_auth[0].client_id : null
 }
+output "discover_sites_container_name" {
+  description = "Private Blob container for Discover offload todo/done JSONL batches (#4687)."
+  value       = azurerm_storage_container.discover_sites.name
+}
+output "discover_sites_identity_client_id" {
+  description = "Client id of the managed identity used by the Discover offload Container Apps Job (#4687)."
+  value       = azurerm_user_assigned_identity.discover_sites.client_id
+}

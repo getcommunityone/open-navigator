@@ -213,8 +213,11 @@ the unread 2026 YouTube meetings: no Pass 1 transcript, no read in `bronze.bronz
 order `free_daily` reads them in. For a data-center meeting both come from the data-centers topic; for any other, from
 its best-scoring topic. It reads only the local warehouse and refuses any other database. If the rebuild fails or keeps nothing, the old list stays. On 2026-12-20
 the list held 6,256 unread 2026 meetings (545 on data centers, 2,897 with public comment; about 12,600 hours of
-video), about three weeks of free quota at the 35 hours of video an hour the free run reads. Meetings captioned after 2026-12-14 have no
-score until `side_vote_score score` runs again with `--out data/cache/side_vote_score/<name>.jsonl`.
+video), about three weeks of free quota at the 35 hours of video an hour the free run reads. Meetings captioned after 2026-12-14 stay current via `side-vote-score-nightly.timer` (`00:00` Pacific, 30 minutes
+before `gemini-free-daily.timer`), which runs `python -m llm.claude.side_vote_score_nightly` to score only new
+`(video_id, topic_slug)` pairs not already in `data/cache/overnight_20261214/score/*.jsonl` or
+`data/cache/side_vote_score/*.jsonl` and writes `data/cache/side_vote_score/<YYYY-MM-DD>.jsonl` (#4931). It makes no
+model call. Install both timers with `python -m core_lib.systemd_units install`.
 
 | Step | Command |
 |---|---|

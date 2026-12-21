@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import LocalEventList, { LocalEventSource } from '../../components/place/LocalEventList'
+import { ResidentMoneyPrograms } from '../../components/place/ResidentMoneyPrograms'
 import TownFollow from '../../components/place/TownFollow'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { townPath } from '../../utils/townPaths'
@@ -51,6 +52,7 @@ export default function TownEvents() {
               <LocalEventList events={data.events} filters />
             )}
           </div>
+          <ResidentMoneyPrograms jurisdictionId={place.jurisdiction_id} placeName={place.name} mode="entertainment" />
         </div>
         <aside className="min-w-0 space-y-4">
           <div className="rounded-xl border border-gray-200 bg-white p-5">
