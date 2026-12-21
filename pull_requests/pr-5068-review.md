@@ -4,38 +4,18 @@ branch: fix/5067-topic-nightly-stale-meta
 title: "fix(dbt): build the transcript list in the topic nightly and drop impossible platform dates"
 author: jcbowyer
 reviewed_at: 2026-12-21
-reviewer: github-actions
-head_sha: 8cecb2400fb85a3e420ae9a8dec13915e72b2877
-verdict: approve
+reviewer: claude-code
+head_sha: b82454f8a935c29a26416c0862590405ba0c4835
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(dbt): build the transcript list in the topic nightly and drop impossible platform dates
 
-## Summary
+Read by an independent reviewer, then each finding was checked against the code. Replaces the automatic review.
 
-Automated review (#648) for PR #5068 on `fix/5067-topic-nightly-stale-meta`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
 
-## Scope of Change
-
-- `dbt_project/models/intermediate/_schema_int_event_documents__source.yml`
-- `dbt_project/models/intermediate/int_event_documents__source.sql`
-- `dbt_project/selectors.yml`
-- `packages/hosting/tests/test_nightly_meetings_4523.py`
-- `web_docs/docs/development/incremental-nightly-build.md`
-
-## CI Status
-
-See the PR checks on `8cecb2400fb8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated data, personal data, privacy, neutrality, destructive changes: nothing found.
 
 ## Findings
 
@@ -45,12 +25,17 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+- Fixed here: `hosting.city_batch_load` uses the same selector and has no topics step, so the four moved tests don't run in a city batch. The three topic tests already worked that way. `job-alerts.md` now says so.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Fixed here: stale counts in `nightly-rebuild-guard.md` and `nightly-crawl.md`, and an unclear comment in `int_event_documents__source.sql`.
+- `guard_no_lost_keys` stops a short `int_event_documents__meta`, not one that is wrong in another way.
+
+## Known failures this PR doesn't fix
+
+- `unique_event_decision_extraction_key` (#4841) and `assert_recorded_meeting_places_same_named_cities_4660` (#5070). The topic nightly keeps failing until both are fixed.
 
 ## Verdict
 
-**approve**
+Approve with nits.

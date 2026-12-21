@@ -151,7 +151,7 @@ joined AS (
         c.fetched_at::timestamp                             AS created_at,
         m.title                                             AS event_title,
         -- A recording can't be from after tomorrow: such a date is a mistake on the platform's page, so none is
-        -- served (#5067), as for YouTube (#564). Upcoming platform meetings keep theirs: they have no transcript.
+        -- served (#5067), as for YouTube (#564). platform_meeting and upcoming_meeting keep the platform's own date.
         CASE WHEN m.meeting_date <= current_date + 1 THEN m.meeting_date END AS event_date,
         j.name::text                                        AS jurisdiction_name,
         j.jurisdiction_type                                 AS jurisdiction_type,
