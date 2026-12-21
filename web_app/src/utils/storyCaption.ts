@@ -82,6 +82,26 @@ export function leanPasses(c: Pick<PositionCounts, 'meetings' | 'read'>, v: { ki
   if (c.meetings == null || c.meetings <= 0 || c.read <= 0) return false
   return c.read / c.meetings >= LEAN_MIN_READ_SHARE && v.count / v.of >= LEAN_MIN_SHARE
 }
+
+/**
+ * #3012: data-center meeting counts on the story and the home map come from meetings whose records
+ * mention data centers (`data_center_meeting_mention` / `topic_meeting_year`), not from a reading that
+ * confirms a data center facility. A city's own server room or a software contract can still count.
+ * Say so until every counted meeting has an `on_topic` reading.
+ */
+export function dataCenterTermMatchCount(
+  topicKey: string,
+  facts?: Pick<TopicCaptionFacts, 'meetings'> | null,
+): boolean {
+  if (topicKey !== 'data-centers') return false
+  if (facts == null) return true
+  return (facts.meetings ?? 0) > 0
+}
+
+/** Plain words for a data-center meeting count that is a term match (#3012). */
+export const DATA_CENTER_TERM_MATCH_NOTE =
+  "A meeting counts when its records mention data centers, including a city's own server room or a software contract."
+
 /** (b) Meetings where officials were for it and most public speakers against (AI reading) before "[Place] is divided on [topic]." leads. */
 export const DISAGREEMENT_MIN_MEETINGS = 10
 /** (b) Counted speakers on each side before a for/against split reads as divided. */
@@ -621,11 +641,14 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   // (d) Plain volume.
   const m = facts.meetings ?? 0
   if (m > 0) {
+    const termMatch = dataCenterTermMatchCount(topicKey, facts)
     return {
       kind: 'volume',
-      template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(m)}.`],
+      template: termMatch
+        ? [P, ` has ${meetingsWord(m)} whose records mention `, T, '.']
+        : [P, ` ${copy.verb} `, T, ` in ${meetingsWord(m)}.`],
       place,
-      basis: volumeBasis(copy, facts, scope, where, m),
+      basis: volumeBasis(copy, facts, scope, where, m, termMatch),
       ai: false,
     }
   }
@@ -766,10 +789,13 @@ function positionClaim(copy: CaptionCopy, words: TopicPositions, v: Verdict, nam
 }
 
 /** The place's own meeting count, leading its facts when the title is a broader scope's (#1222). */
-function placeCount(copy: CaptionCopy, label: string, m: number | null | undefined): string {
+function placeCount(copy: CaptionCopy, label: string, m: number | null | undefined, termMatch = false): string {
   // An unknown count (null) says nothing: never a made-up zero.
   if (m == null) return ''
-  return m > 0 ? `${label} ${copy.verb} ${copy.topic} in ${meetingsWord(m)}.` : `${label} has no meetings on ${copy.topic} on record yet.`
+  if (m <= 0) return `${label} has no meetings on ${copy.topic} on record yet.`
+  return termMatch
+    ? `${label} has ${meetingsWord(m)} whose records mention ${copy.topic}.`
+    : `${label} ${copy.verb} ${copy.topic} in ${meetingsWord(m)}.`
 }
 
 /**
@@ -879,7 +905,7 @@ function widerPosition(
     const votes = sideOf(e)
     const claim = v.kind === 'majority' ? v.side : null
     const divided = hasVotes && votes != null && claim != null && votes !== claim
-    const basis = [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name, who), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic, who)]
+    const basis = [placeCount(copy, label, m, copy.topic === 'data centers' && dataCenterTermMatchCount('data-centers', facts)), ownLine, positionClaim(copy, words, v, name, who), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic, who)]
     if (divided) basis.push(voteSideClause(e, copy.topic, sideOf))
     return {
       kind: 'wider_position',
@@ -908,9 +934,11 @@ export const SHARE_MIN_TOPIC = 3
  * record with the share (nation or state only, and only past the CLAUDE.md floors; a city's figures would be its
  * state's), and that the count is a floor. Every number comes from the caption facts.
  */
-function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number): string {
+function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number, termMatch = false): string {
   const phrases = phraseNote(facts)
-  const parts = phrases
+  const parts = termMatch
+    ? [`${meetingsWord(m)} ${where} whose records mention ${copy.topic}. ${DATA_CENTER_TERM_MATCH_NOTE}`]
+    : phrases
     ? [`${meetingsWord(m)} ${where} where ${copy.topic} came up.`, phrases]
     : [`${meetingsWord(m)} ${where} where ${copy.topic} came up, counted from local meeting recordings and transcripts that name it.`]
   if (!scope.city) {
@@ -1182,8 +1210,17 @@ export function withTopicBlank(template: StoryTitlePart[], topic: string): Story
 export function withoutHeadlineCount(caption: Caption): Caption {
   if (caption.kind !== 'volume') return caption
   const last = caption.template[caption.template.length - 1]
-  if (typeof last !== 'string' || !/ in [\d,]+ meetings?\.$/.test(last)) return caption
-  return { ...caption, template: [...caption.template.slice(0, -1), last.replace(/ in [\d,]+ meetings?\.$/, '.')] }
+  if (typeof last === 'string' && / in [\d,]+ meetings?\.$/.test(last)) {
+    return { ...caption, template: [...caption.template.slice(0, -1), last.replace(/ in [\d,]+ meetings?\.$/, '.')] }
+  }
+  // #3012: "Alabama has 109 meetings whose records mention data centers." → drop the number, keep the term-match words.
+  const counted = caption.template.findIndex((p) => typeof p === 'string' && /^ has [\d,]+ meetings? whose records mention $/.test(p))
+  if (counted >= 0) {
+    const next = [...caption.template]
+    next[counted] = ' has meetings whose records mention '
+    return { ...caption, template: next }
+  }
+  return caption
 }
 
 /**

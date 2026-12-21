@@ -2,14 +2,16 @@
 
 # Start All Services for CommunityOne Navigator (#787)
 #
-#   ./start-all.sh            clear ports 3000/5173/8001, start API + web app, check they answer.
+#   ./start-all.sh            clear ports 3000/3100/5173/8001, start API + web app + Dagster UI, check they answer.
 #                             The docs site stays off (#4382): port 3000 shows a page with a Start docs button
 #   ./start-all.sh --attach   same, then attach to the tmux session (interactive)
 #   ./start-all.sh --with-docs  start the docs site (Docusaurus, several GB of memory) straight away
 #   ./start-all.sh --no-docs  leave port 3000 empty: no docs and no button page
+#   ./start-all.sh --no-dagster  leave port 3100 empty: do not start the local Dagster UI
 #
 # It never asks a question, so it can run from a script or a phone session. It exits 0 only when
-# the API (8001) and the web app (5173) both answer; docs (3000) is reported but never fails the run.
+# the API (8001) and the web app (5173) both answer; docs (3000) and Dagster (3100) are reported
+# but never fail the run.
 # Set START_ALL_NO_TMUX=1 to use plain background processes instead of tmux.
 # Stop everything with ./stop-all.sh.
 
@@ -20,21 +22,27 @@ cd "$SCRIPT_DIR"
 
 ATTACH=0
 WITH_DOCS=1      # something answers on the docs port
+WITH_DAGSTER=1   # local Dagster (dagster-dbt) UI on port 3100 (#5037)
 DOCS_NOW=""      # --start-now: the docs themselves, not the button page
 for arg in "$@"; do
     case "$arg" in
         --attach)  ATTACH=1 ;;
         --no-docs) WITH_DOCS=0 ;;
         --with-docs) DOCS_NOW="--start-now" ;;
-        -h|--help) sed -n '3,14p' "$0"; exit 0 ;;
+        --no-dagster) WITH_DAGSTER=0 ;;
+        -h|--help) sed -n '3,16p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg (try --help)" >&2; exit 2 ;;
     esac
 done
 
-# Ports are overridable only so tests can use free ones; the app itself is fixed to 8001/5173/3000.
+# Ports are overridable only so tests can use free ones; the app itself is fixed to 8001/5173/3000/3100.
 API_PORT="${START_ALL_API_PORT:-8001}"
 WEB_PORT="${START_ALL_WEB_PORT:-5173}"
 DOCS_PORT="${START_ALL_DOCS_PORT:-3000}"
+DAGSTER_PORT="${START_ALL_DAGSTER_PORT:-3100}"
+DAGSTER_DIR="$SCRIPT_DIR/orchestration/dagster"
+DAGSTER_HOME_DIR="$DAGSTER_DIR/.dagster_home"
+DAGSTER_ENABLED=0
 # The tmux session name is overridable for the same reason: this script ends an old session of that name
 # before it starts (even with START_ALL_NO_TMUX=1), so a test that kept the real name ended the developer's
 # running session (#1753).
@@ -68,6 +76,21 @@ fi
 if [ ! -d "web_app/node_modules" ]; then
     echo -e "${YELLOW}Installing web_app dependencies...${NC}"
     (cd web_app && npm install) || { echo -e "${RED}npm install failed in web_app${NC}"; exit 1; }
+fi
+
+if [ "$WITH_DAGSTER" = "1" ] && [ -f "$DAGSTER_DIR/pyproject.toml" ]; then
+    if [ ! -x "$DAGSTER_DIR/.venv/bin/dagster" ]; then
+        if command -v uv >/dev/null 2>&1; then
+            echo -e "${YELLOW}Installing Dagster dependencies (first run)...${NC}"
+            (cd "$DAGSTER_DIR" && uv sync --extra dev) || echo -e "${YELLOW}⚠️  Dagster uv sync failed; skipping Dagster UI${NC}"
+        else
+            echo -e "${YELLOW}⚠️  uv not found; skipping Dagster UI (install uv or pass --no-dagster)${NC}"
+        fi
+    fi
+    if [ -x "$DAGSTER_DIR/.venv/bin/dagster" ]; then
+        mkdir -p "$DAGSTER_HOME_DIR"
+        DAGSTER_ENABLED=1
+    fi
 fi
 
 echo -e "${GREEN}✅ Dependencies OK${NC}"
@@ -116,7 +139,7 @@ free_port() {
 # during startup never binds 5173, so freeing ports alone would miss it. Only processes whose working
 # directory is inside this repository are touched, and never this script.
 stop_stale_processes() {
-    local pattern="vite|npm run dev|npm start|main\\.py serve|uvicorn api\\.main|hosting\\.docs_launcher|docusaurus"
+    local pattern="vite|npm run dev|npm start|main\\.py serve|uvicorn api\\.main|hosting\\.docs_launcher|docusaurus|dagster dev"
     local pid cwd victims=""
     for pid in $(pgrep -f "$pattern" 2>/dev/null); do
         [ "$pid" = "$$" ] && continue
@@ -153,7 +176,7 @@ kill_port_processes() {
     stop_stale_processes
 
     local failed=0 port
-    for port in "$DOCS_PORT" "$WEB_PORT" "$API_PORT"; do
+    for port in "$DOCS_PORT" "$WEB_PORT" "$API_PORT" "$DAGSTER_PORT"; do
         free_port "$port" || failed=1
     done
     if [ "$failed" = "1" ]; then
@@ -201,6 +224,9 @@ verify_services() {
     if [ "$WITH_DOCS" = "1" ]; then
         check_service "Docs      " "http://localhost:$DOCS_PORT/" "logs/docs.log" 0
     fi
+    if [ "$DAGSTER_ENABLED" = "1" ]; then
+        check_service "Dagster   " "http://localhost:$DAGSTER_PORT/" "logs/dagster.log" 0
+    fi
     echo ""
     if [ "$bad" = "1" ]; then
         echo -e "${RED}❌ Not everything came up. Fix the log lines above, then run ./start-all.sh again.${NC}"
@@ -215,8 +241,11 @@ verify_services() {
     elif [ "$WITH_DOCS" = "1" ]; then
         echo "  • 📚 Documentation:  off. Open http://localhost:$DOCS_PORT and press Start docs"
     fi
+    if [ "$DAGSTER_ENABLED" = "1" ]; then
+        echo "  • 🧩 Dagster UI:     http://localhost:$DAGSTER_PORT"
+    fi
     echo ""
-    echo "  Logs:      tail -f logs/api.log logs/dashboard.log"
+    echo "  Logs:      tail -f logs/api.log logs/dashboard.log logs/dagster.log"
     echo "  Stop all:  ./stop-all.sh"
     return 0
 }
@@ -224,7 +253,7 @@ verify_services() {
 # Preferred: one detached tmux session, one window per service, output also saved to logs/.
 start_with_tmux() {
     echo -e "${BLUE}Starting services in tmux session: $SESSION${NC}"
-    : > logs/api.log; : > logs/dashboard.log; : > logs/docs.log
+    : > logs/api.log; : > logs/dashboard.log; : > logs/docs.log; : > logs/dagster.log
 
     tmux new-session -d -s "$SESSION" -n "API" "cd '$SCRIPT_DIR' && source .venv/bin/activate && echo '🔥 Starting API Backend...' && python main.py serve 2>&1 | tee -a '$SCRIPT_DIR/logs/api.log'; read"
 
@@ -232,6 +261,10 @@ start_with_tmux() {
 
     if [ "$WITH_DOCS" = "1" ]; then
         tmux new-window -t "$SESSION" -n "Docs" "cd '$SCRIPT_DIR' && source .venv/bin/activate && PYTHONPATH='$PYTHONPATH' $DOCS_COMMAND 2>&1 | tee -a '$SCRIPT_DIR/logs/docs.log'; read"
+    fi
+
+    if [ "$DAGSTER_ENABLED" = "1" ]; then
+        tmux new-window -t "$SESSION" -n "Dagster" "cd '$DAGSTER_DIR' && export DAGSTER_HOME='$DAGSTER_HOME_DIR' && echo '🧩 Starting Dagster UI...' && .venv/bin/dagster dev -h 127.0.0.1 -p $DAGSTER_PORT 2>&1 | tee -a '$SCRIPT_DIR/logs/dagster.log'; read"
     fi
 
     tmux new-window -t "$SESSION" -n "Shell" "cd '$SCRIPT_DIR' && source .venv/bin/activate && bash"
@@ -257,6 +290,11 @@ start_without_tmux() {
         # shellcheck disable=SC2086
         $launcher $DOCS_COMMAND > logs/docs.log 2>&1 < /dev/null &
         echo $! > logs/docs.pid
+    fi
+
+    if [ "$DAGSTER_ENABLED" = "1" ]; then
+        (cd "$DAGSTER_DIR" && DAGSTER_HOME="$DAGSTER_HOME_DIR" exec $launcher .venv/bin/dagster dev -h 127.0.0.1 -p "$DAGSTER_PORT" > "$SCRIPT_DIR/logs/dagster.log" 2>&1 < /dev/null) &
+        echo $! > logs/dagster.pid
     fi
     echo -e "${GREEN}✅ Services launched${NC}"
 }

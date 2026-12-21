@@ -290,10 +290,10 @@ def fetch_batch_plan_jurisdictions(
         with psycopg2.connect(url) as conn, conn.cursor(
             cursor_factory=RealDictCursor
         ) as cur:
-            if cohort_norm == "data_centers":
-                from api.batch_jobs.cohorts import data_center_jurisdiction_ids
+            if cohort_norm in ("data_centers", "large_cities"):
+                from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
-                dc_ids = data_center_jurisdiction_ids(conn)
+                dc_ids = cohort_jurisdiction_ids(cohort_norm, conn)
                 if not dc_ids:
                     return []
                 dc_filter = list(dc_ids)
@@ -386,10 +386,10 @@ def fetch_batch_plan_jurisdictions(
                 cursor_factory=RealDictCursor
             ) as cur:
                 fallback_dc = dc_filter
-                if cohort_norm == "data_centers" and fallback_dc is None:
-                    from api.batch_jobs.cohorts import data_center_jurisdiction_ids
+                if cohort_norm in ("data_centers", "large_cities") and fallback_dc is None:
+                    from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
-                    dc_ids = data_center_jurisdiction_ids(conn)
+                    dc_ids = cohort_jurisdiction_ids(cohort_norm, conn)
                     if not dc_ids:
                         return []
                     fallback_dc = list(dc_ids)

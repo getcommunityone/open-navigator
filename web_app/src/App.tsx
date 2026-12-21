@@ -18,6 +18,7 @@ import Efile990Viewer from './pages/Efile990Viewer'
 import Settings from './pages/Settings'
 import PeopleFinder from './pages/PeopleFinder'
 import PersonDetail from './pages/PersonDetail'
+import NewsDetail from './pages/NewsDetail'
 import KeepQueryRedirect from './components/KeepQueryRedirect'
 import { OLD_PAGE_REDIRECTS } from './data/oldPageRedirects'
 import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
@@ -408,6 +409,7 @@ function App() {
         <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
+        <Route path="news/:newsStoryId" element={<NewsDetail />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="your-town" element={<LazyRouteBoundary name="Your town"><YourTown /></LazyRouteBoundary>} />

@@ -21,8 +21,11 @@
     jurisdiction, so theirs is null (never guessed).
 
     STR MEETINGS: str_meeting_count and str_latest_meeting_date count the distinct recorded meetings in
-    topic_transcript_link for topic 100003 (Short-term rentals) attached to that jurisdiction
-    (meeting_video_jurisdiction). Null jurisdiction -> 0 and null date.
+    topic_transcript_link for topic 100003 (Short-term rentals) attached to that jurisdiction.
+    A meeting uses meeting_video_jurisdiction when that row exists; otherwise it uses the link's
+    jurisdiction_name and state_code (#2228: OpenPublica meetings and many YouTube links have no
+    meeting_video_jurisdiction row). A state-scope alliance counts every STR meeting in that state.
+    Null jurisdiction -> 0 and null date.
 
     PK : master_org_id
     FK : master_org_id -> mdm_organization, jurisdiction_id -> jurisdictions
@@ -119,15 +122,66 @@ linked as (
     left join city_match   as ci on ci.master_org_id = s.master_org_id
 ),
 
+-- #2228: attach each STR meeting to a government. Prefer meeting_video_jurisdiction; when that
+-- row is missing, match the link's place name in the same state (city first, then town, then county).
+str_links as (
+    select
+        l.video_id,
+        l.event_date,
+        nullif(trim(l.state_code), '') as state_code,
+        nullif(trim(l.jurisdiction_name), '') as jurisdiction_name,
+        v.jurisdiction_id as mvj_id
+    from {{ ref('topic_transcript_link') }} as l
+    left join {{ ref('meeting_video_jurisdiction') }} as v on v.video_id = l.video_id
+    where l.topic_id = 100003
+),
+
+name_match as (
+    select distinct on (s.video_id)
+        s.video_id,
+        j.jurisdiction_id
+    from str_links as s
+    join {{ ref('jurisdictions') }} as j
+      on j.state_code = s.state_code
+     and lower(j.name) = lower(s.jurisdiction_name)
+     and j.jurisdiction_type in ('city', 'town', 'county')
+    where s.mvj_id is null
+      and s.jurisdiction_name is not null
+      and s.state_code is not null
+    order by
+        s.video_id,
+        case j.jurisdiction_type when 'city' then 1 when 'town' then 2 else 3 end,
+        j.population desc nulls last
+),
+
+attached as (
+    select
+        s.video_id,
+        s.event_date,
+        s.state_code,
+        coalesce(s.mvj_id, n.jurisdiction_id) as jurisdiction_id
+    from str_links as s
+    left join name_match as n on n.video_id = s.video_id
+),
+
 meetings as (
     select
-        v.jurisdiction_id,
-        count(distinct l.video_id)::integer as n_meetings,
-        max(l.event_date)                   as latest_date
-    from {{ ref('topic_transcript_link') }} as l
-    join {{ ref('meeting_video_jurisdiction') }} as v on v.video_id = l.video_id
-    where l.topic_id = 100003
-    group by v.jurisdiction_id
+        a.jurisdiction_id,
+        count(distinct a.video_id)::integer as n_meetings,
+        max(a.event_date)                   as latest_date
+    from attached as a
+    where a.jurisdiction_id is not null
+    group by a.jurisdiction_id
+),
+
+state_meetings as (
+    select
+        s.state_code,
+        count(distinct s.video_id)::integer as n_meetings,
+        max(s.event_date)                   as latest_date
+    from str_links as s
+    where s.state_code is not null
+    group by s.state_code
 )
 
 select
@@ -140,8 +194,9 @@ select
     st.state::text                                as state,
     l.website_url::text                           as website_url,
     l.jurisdiction_id::text                       as jurisdiction_id,
-    coalesce(m.n_meetings, 0)::integer            as str_meeting_count,
-    m.latest_date::date                           as str_latest_meeting_date
+    coalesce(case when l.scope = 'state' then sm.n_meetings else m.n_meetings end, 0)::integer as str_meeting_count,
+    (case when l.scope = 'state' then sm.latest_date else m.latest_date end)::date as str_latest_meeting_date
 from linked as l
 left join state    as st on st.state_code = l.state_code
 left join meetings as m  on m.jurisdiction_id = l.jurisdiction_id
+left join state_meetings as sm on l.scope = 'state' and sm.state_code = l.state_code

@@ -110,7 +110,8 @@ export default function DataStory() {
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const asked = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity)
+  const askedCounty = askedState ? (sp.get('county') ?? '').trim() || null : null
+  const asked = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity, true, askedCounty)
   // #1564: the story's data is fetched for the level it speaks for, so it waits until that level is known. Starting at the
   // place asked and then stepping up fetched every screen twice (a town with few meetings, then its state), seconds of a
   // blank map. The home map warms this check while its drill zooms, so it is usually ready on arrival. Once the story is
@@ -161,18 +162,21 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const askedQuery = scopeQuery({ stateCode: askedState, city: askedCity })
+  const askedCounty = askedState ? (sp.get('county') ?? '').trim() || null : null
+  const askedQuery = scopeQuery({ stateCode: askedState, city: askedCity, countyGeoid: askedCounty })
   const stateCode = placeScope.effective.stateCode
   const stateName = placeScope.effective.stateName
   const city = placeScope.effective.city
+  const countyGeoid = placeScope.effective.countyGeoid
+  const county = placeScope.effective.county
   // The label names the API's canonical city once the timeline answers (#2175); queries keep the city asked.
   const cityLabel = useScopeCityLabel(storyId, stateCode, city)
-  const scope: StoryScope = useMemo(() => ({ stateCode, stateName, city, cityLabel }), [stateCode, stateName, city, cityLabel])
-  const scopeKey = `${stateCode ?? ''}|${city ?? ''}`
+  const scope: StoryScope = useMemo(() => ({ stateCode, stateName, city, cityLabel, countyGeoid, county }), [stateCode, stateName, city, cityLabel, countyGeoid, county])
+  const scopeKey = `${stateCode ?? ''}|${city ?? ''}|${countyGeoid ?? ''}`
   const screenParam = sp.get('screen') ?? ''
 
   const allScreens = useMemo(() => story?.screens ?? [], [story])
-  const { data, status, refetch, retryFailed } = useStoryData(stateCode, city)
+  const { data, status, refetch, retryFailed } = useStoryData(stateCode, city, undefined, countyGeoid)
   // #1694: two or more failed datasets get one notice at the top with one "Try again"; the screens' own buttons step back.
   const failedCharts = failedParts(status)
   const quietFailure = showFailureNotice(failedCharts)
@@ -184,8 +188,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const chosenWords = useMemo(() => (reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null), [reading.chosenQuestion, storyId])
   // The caption's facts (#1125), keyed on the scope and the side the map reads, so the label and the numbers move together.
   const captionQ = useQuery({
-    queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
-    queryFn: () => fetchTopicCaptionFacts(storyId, stateCode, city, { side: reading.side, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
+    queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? '', countyGeoid ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(storyId, stateCode, city, { side: reading.side, countyGeoid, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
     enabled: Boolean(story),
     staleTime: 5 * 60_000,
     retry: 1,

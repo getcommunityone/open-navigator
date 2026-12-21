@@ -624,7 +624,7 @@ export default function HomeShapeMap(p: Props) {
         rank: rankOf(countySided, h.id),
         among: 'counties',
         unit: v4 ? 'meetings' : 'speakers',
-        line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
+        line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? (subject === 'data centers' ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} whose records mention data centers.` : `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.`) : null),
       })
       // #2468: the card says a grey county has no reading of its own.
       const shareSays = countyShareLine(h.id)
@@ -644,7 +644,7 @@ export default function HomeShapeMap(p: Props) {
       rank: rankOf(stateSidedBy, code),
       among: 'states',
       unit: 'meetings',
-      line: st?.readingNote ?? ((meetings.get(code) ?? 0) > 0 ? `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : 'No meetings found.'),
+      line: st?.readingNote ?? ((meetings.get(code) ?? 0) > 0 ? (subject === 'data centers' ? `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} whose records mention data centers.` : `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} where ${subject} came up.`) : 'No meetings found.'),
     })
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
@@ -1074,7 +1074,7 @@ export default function HomeShapeMap(p: Props) {
             data-grid-complete=""
             data-zoom={mapState ?? undefined}
             data-mode={mapState ? mode : undefined}
-            aria-label={mapState ? `Map of ${stateName(mapState)}, drilled in from the United States map. Counties are coloured by the same reading as the states.` : `Map of the United States by state. Each state is coloured by the reading of meetings where ${subject} came up. Click a state to fly into its counties.`}
+            aria-label={mapState ? `Map of ${stateName(mapState)}, drilled in from the United States map. Counties are coloured by the same reading as the states.` : `Map of the United States by state. Each state is coloured by the reading of meetings ${subject === 'data centers' ? 'whose records mention data centers' : `where ${subject} came up`}. Click a state to fly into its counties.`}
             {...keyNav.svgProps}
           >
             <NotCheckedPattern />

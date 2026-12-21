@@ -43,7 +43,7 @@ export function countyOfPlace<P extends CountyPlace>(a: {
 }
 
 /** A county's meetings: its own government's plus every place whose coordinates fall inside it. */
-export function countyMeetings<P extends CountyPlace>(county: Feat, byPlace: P[], feats: Feat[], project: Project<P>): { name: string; meetings: number } {
+export function countyMeetings<P extends CountyPlace>(county: Feat, byPlace: P[], feats: Feat[], project: Project<P>): { name: string; meetings: number; geoid: string } {
   let meetings = 0
   for (const p of byPlace) {
     if (p.jurisdiction_type === 'county') {
@@ -53,5 +53,5 @@ export function countyMeetings<P extends CountyPlace>(county: Feat, byPlace: P[]
     const pt = project(p)
     if (pt && featAt(pt[0], pt[1], feats)?.id === county.id) meetings += Math.max(0, p.meetings || 0)
   }
-  return { name: countyLabel(county.name, county.id.slice(0, 2)), meetings }
+  return { name: countyLabel(county.name, county.id.slice(0, 2)), meetings, geoid: county.id }
 }

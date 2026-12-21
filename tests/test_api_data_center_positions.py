@@ -124,6 +124,8 @@ def test_city_scope_totals_quotes_and_bound_params(get) -> None:
     assert body["scope"] == {
         "level": "city", "state_code": "AL", "state": "Alabama", "city": "Testville", "jurisdiction_id": None,
         "jurisdiction_type": "city",
+        "county_geoid": None,
+        "county": None,
     }
     assert body["available"] is True
     assert body["totals"] == {

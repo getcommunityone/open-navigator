@@ -23,7 +23,10 @@ function formatClock(sec: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
 }
 
+const TRANSCRIPT_PAGE_SIZE = 15
+
 function TranscriptPanel({ identifier, youtubeUrl }: { identifier: string; youtubeUrl: string | null }) {
+  const [page, setPage] = useState(0)
   const t = useQuery({
     queryKey: ['internet-archive-transcript', identifier],
     queryFn: () => fetchArchiveOrgTranscript(identifier),
@@ -32,16 +35,29 @@ function TranscriptPanel({ identifier, youtubeUrl }: { identifier: string; youtu
   })
   if (t.isLoading) return <p className="mt-3 text-xs text-stone-600">Loading transcript…</p>
   if (t.isError || !t.data) return <p className="mt-3 text-xs text-stone-600">Could not load transcript right now.</p>
+
+  const totalPages = Math.max(1, Math.ceil(t.data.segments.length / TRANSCRIPT_PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages - 1)
+  const start = currentPage * TRANSCRIPT_PAGE_SIZE
+  const visible = t.data.segments.slice(start, start + TRANSCRIPT_PAGE_SIZE)
+
   return (
     <div
-      className="mt-3 max-h-80 overflow-y-auto rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs text-stone-800"
+      className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs text-stone-800"
       data-testid="archive-org-transcript"
     >
-      <p className="mb-2 font-medium text-stone-600">
-        {t.data.segment_count.toLocaleString('en-US')} segments · source: {t.data.source}
-      </p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium text-stone-600">
+          {t.data.segment_count.toLocaleString('en-US')} segments · source: {t.data.source}
+        </p>
+        {totalPages > 1 && (
+          <span className="text-stone-600">
+            Showing {start + 1}–{start + visible.length}
+          </span>
+        )}
+      </div>
       <ul className="space-y-1.5">
-        {t.data.segments.map((seg, i) => {
+        {visible.map((seg, i) => {
           const ts = formatClock(seg.start)
           const href = youtubeUrl ? `${youtubeUrl}&t=${Math.floor(seg.start)}s` : null
           return (
@@ -63,6 +79,29 @@ function TranscriptPanel({ identifier, youtubeUrl }: { identifier: string; youtu
           )
         })}
       </ul>
+      {totalPages > 1 && (
+        <nav className="mt-3 flex items-center justify-between gap-2 border-t border-stone-200 pt-2" aria-label="Transcript pages">
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={currentPage === 0}
+            className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 font-semibold text-stone-800 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Prev
+          </button>
+          <span className="text-stone-600">
+            Page {currentPage + 1} of {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={currentPage >= totalPages - 1}
+            className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 font-semibold text-stone-800 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </nav>
+      )}
     </div>
   )
 }

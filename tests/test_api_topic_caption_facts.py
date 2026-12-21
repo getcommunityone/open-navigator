@@ -128,7 +128,7 @@ def test_national_topic_counts_and_ratio(get):
 def test_state_scope_reads_the_state_from_the_national_list(get):
     r = get(topic_conn(), "short-term-rentals", {"state": "fl"})
     d = r.json()
-    assert d["scope"] == {"level": "state", "state_code": "FL", "state": "Florida", "city": None}
+    assert d["scope"] == {"level": "state", "state_code": "FL", "state": "Florida", "city": None, "county_geoid": None, "county": None}
     assert d["meetings"] == 40
     # The state list is never narrowed: the state can be ranked.
     assert len(d["states"]) == 3

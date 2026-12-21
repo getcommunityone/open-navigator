@@ -19,7 +19,7 @@ schema:
   name: place_local_news
   physicalName: public.place_local_news
   logicalType: object
-  description: The local government stories from each place's own local news site (#4916), served on its Local News tab. One row per story and place. A story is here when it came from an Internet Archive local news site that serves one city or town (#4896), its headline names a local government body or action (match_text), and it passes news_gate. Sports, obituaries and opinion paths are left out. Headlines only.
+  description: The local government stories from each place's own local news site (#4916), served on its Local News tab. One row per story and place. A story is here when it came from an Internet Archive local news site that serves one city or town (#4896), Jev's headline screen says a local government body acted (#5024), and it passes news_gate. Sports, obituaries and opinion paths are left out. Headlines only.
   dataGranularityDescription: One row per story and place.
   properties:
   - id: place_local_news_id
@@ -71,14 +71,7 @@ schema:
     name: match_text
     logicalType: string
     physicalType: text
-    description: The local government word the headline names (council, mayor, zoning, budget, vote…), as printed.
-    required: true
-    quality:
-    - type: library
-      metric: nullValues
-      mustBe: 0
-      dimension: completeness
-      severity: error
+    description: The first local government word the headline names (council, mayor, zoning, budget, vote…), as printed, when present; null when Jev approved the headline without a keyword match.
   - id: url
     name: url
     logicalType: string
