@@ -4,39 +4,14 @@ branch: fix/5062-discover-offload-safe
 title: "fix(infra): plan no Discover offload resource by default, and drop the script's automatic approval"
 author: jcbowyer
 reviewed_at: 2026-12-21
-reviewer: github-actions
-head_sha: b2b916ea1535de43353b4e1d4d88eeb41d99c672
-verdict: approve
+reviewer: claude-code
+head_sha: 6c8c853101927f39e429b2b03d6d43ecaa262188
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(infra): plan no Discover offload resource by default, and drop the script's automatic approval
 
-## Summary
-
-Automated review (#648) for PR #5063 on `fix/5062-discover-offload-safe`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `infra/azure/services/discover_offload.tf`
-- `infra/azure/services/outputs.tf`
-- `infra/azure/services/variables.tf`
-- `scripts/run_discover_offload_azure.sh`
-- `tests/test_azure_workflow_no_apply_on_merge_3699.py`
-- `web_docs/docs/development/discover-site-offload.md`
-
-## CI Status
-
-See the PR checks on `b2b916ea1535`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Read by an independent reviewer, then each finding was checked against the code.
 
 ## Findings
 
@@ -46,12 +21,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+Fixed here: the docs now say what happens when the image is cleared after the resources exist.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The test counts five resources, so a sixth needs the number updated.
+- `--run` uploads its file before it finds that the Azure job doesn't exist, and `--parallelism` has no effect. Both stay with #5062, which replaces the script.
 
 ## Verdict
 
-**approve**
+Approve with nits.
