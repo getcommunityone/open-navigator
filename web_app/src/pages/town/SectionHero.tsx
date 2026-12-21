@@ -23,14 +23,12 @@ export default function SectionHero({
   actionLabel?: string
   testId?: string
 }) {
+  // Titles always open our own page, never an external source site (#4912).
+  // When no internal page exists yet, externalHref renders only as a separate link below.
   const titleNode = to ? (
     <Link to={to} className="hover:underline focus:outline-none focus-visible:underline">
       {title}
     </Link>
-  ) : externalHref ? (
-    <a href={externalHref} target="_blank" rel="noopener noreferrer" className="hover:underline focus:outline-none focus-visible:underline">
-      {title}
-    </a>
   ) : (
     title
   )
@@ -47,7 +45,7 @@ export default function SectionHero({
       />
       <div className="absolute inset-0 flex flex-col justify-between p-5 sm:p-6">
         <div className="max-w-2xl">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
+          <p className="flex items-center gap-2 text-xs font-bold tracking-wider text-emerald-300">
             <span aria-hidden="true" className="inline-block h-0.5 w-4 rounded-full bg-emerald-400" />
             {kicker}
           </p>
