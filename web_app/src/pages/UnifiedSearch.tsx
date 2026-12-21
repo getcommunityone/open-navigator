@@ -1581,6 +1581,32 @@ function UnifiedSearchInner() {
               escapes every segment (no dangerouslySetInnerHTML); it's a no-op for
               descriptions without markers, so all other result types are unchanged. */}
           <p className="text-sm text-gray-500 line-clamp-3 mb-2">{renderSnippet(result.description || '')}</p>
+
+          {/* Neutral quick links for officials (#5018): meetings where they spoke & news stories mentioning them. */}
+          {resultType === 'leader' && result.title && (() => {
+            const base = new URLSearchParams({ q: result.title })
+            if (result.metadata?.state_code) base.set('state', String(result.metadata.state_code))
+            const meetingsHref = `/search?${new URLSearchParams({ ...Object.fromEntries(base), types: 'meetings' }).toString()}`
+            const newsHref = `/search?${new URLSearchParams({ ...Object.fromEntries(base), types: 'news' }).toString()}`
+            return (
+              <div className="flex flex-wrap items-center gap-3 mb-2 text-xs">
+                <Link
+                  to={meetingsHref}
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-medium text-primary-700 hover:text-primary-800 hover:underline"
+                >
+                  Meetings
+                </Link>
+                <Link
+                  to={newsHref}
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-medium text-primary-700 hover:text-primary-800 hover:underline"
+                >
+                  News
+                </Link>
+              </div>
+            )
+          })()}
           
           {/* Mission statement for organizations */}
           {result.type === 'organization' && result.metadata?.mission && (
@@ -2132,7 +2158,25 @@ function UnifiedSearchInner() {
                           activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
                         }`}
                       >
-                        <UserIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
+                        {result.metadata?.photo_url ? (
+                          <img
+                            src={result.metadata.photo_url}
+                            alt={result.title}
+                            className="h-8 w-8 rounded-full object-cover flex-shrink-0 bg-gray-100 border border-gray-200"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none'
+                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
+                              if (fallback) fallback.style.display = 'flex'
+                            }}
+                          />
+                        ) : null}
+                        <span
+                          className="h-8 w-8 rounded-full flex-shrink-0 items-center justify-center bg-gray-100 text-gray-600"
+                          style={{ display: result.metadata?.photo_url ? 'none' : 'flex' }}
+                          aria-hidden="true"
+                        >
+                          <UserIcon className="h-4 w-4" />
+                        </span>
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-gray-900 truncate">{result.title}</div>
                           <div className="text-sm text-gray-600 truncate">
@@ -2168,7 +2212,25 @@ function UnifiedSearchInner() {
                         onClick={() => openResult(result.url)}
                         className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
                       >
-                        <UserIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
+                        {result.metadata?.photo_url ? (
+                          <img
+                            src={result.metadata.photo_url}
+                            alt={result.title}
+                            className="h-8 w-8 rounded-full object-cover flex-shrink-0 bg-gray-100 border border-gray-200"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none'
+                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
+                              if (fallback) fallback.style.display = 'flex'
+                            }}
+                          />
+                        ) : null}
+                        <span
+                          className="h-8 w-8 rounded-full flex-shrink-0 items-center justify-center bg-gray-100 text-gray-600"
+                          style={{ display: result.metadata?.photo_url ? 'none' : 'flex' }}
+                          aria-hidden="true"
+                        >
+                          <UserIcon className="h-4 w-4" />
+                        </span>
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-gray-900 truncate">{result.title}</div>
                           <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
