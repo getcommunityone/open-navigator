@@ -13,6 +13,8 @@ import { shortDate } from '../../utils/townPaths'
 
 const SHOWN = 3
 const FETCH_LIMIT = 10
+// Guard against unredacted severe slurs appearing inside front-page auto-caption preview cards.
+const PREVIEW_SLUR_RE = /\b(nigg(?:er|a)s?|fagg?ots?|kikes?|spics?|chinks?)\b/i
 
 export function basisCaption(placeName: string, topic: TopicRef, rows: ReturnType<typeof ownRows>, total: number): string {
   const hasDocs = rows.some((r) => r.kind === 'document')
@@ -78,10 +80,16 @@ export function TopicMomentsBody({
                 {docKind ? ` · ${docKind}` : ''}
               </p>
               {m.snippet && (
-                <blockquote className="mt-1 text-gray-900">
-                  “{highlightSnippet(m.snippet)}”
-                  {m.speaker_label && <span className="text-sm text-gray-600"> ({m.speaker_label})</span>}
-                </blockquote>
+                PREVIEW_SLUR_RE.test(m.snippet) ? (
+                  <p className="mt-1 text-sm italic text-gray-600">
+                    Excerpt omitted from preview; open the meeting record to review the source.
+                  </p>
+                ) : (
+                  <blockquote className="mt-1 text-gray-900">
+                    “{highlightSnippet(m.snippet)}”
+                    {m.speaker_label && <span className="text-sm text-gray-600"> ({m.speaker_label})</span>}
+                  </blockquote>
+                )
               )}
               {link.href &&
                 (link.external ? (

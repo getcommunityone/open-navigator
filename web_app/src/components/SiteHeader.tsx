@@ -223,7 +223,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // Stories only, so every chip opens a story; education is left for a section of its own.
   const trendPills = useMemo(() => storyRow(allTopicPills(storyList, nationalYoy)), [storyList, nationalYoy])
   const storyRoute = useMatch('/stories/:storyId/:stateSlug?')
-  const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
+  const currentTopic = homeTopics ? (askedStory(searchParams) ?? undefined) : storyRoute?.params.storyId
   const rowPills = useMemo(() => headerRowPills(trendPills, DEFAULT_STORY, currentTopic), [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
   const trendTrack = useRef<HTMLDivElement>(null)
@@ -558,7 +558,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
 
       {hasTrendPills && (
         <div className="sh-trend" aria-label="Trending topics">
-          <span className="sh-trend-icon" aria-hidden="true" title="Trending">↗</span>
           <div className="sh-trend-scroll" ref={trendScroll}>
             <div className="sh-trend-track" ref={trendTrack}>
               {rowPills.map((pill) => {

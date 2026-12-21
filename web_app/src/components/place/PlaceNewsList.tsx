@@ -29,10 +29,13 @@ function publisherMonogram(label: string): string {
   return (words[0][0] + words[1][0]).toUpperCase()
 }
 
+// Hosts whose /favicon.ico returns HTTP 200 with a blank/transparent 16x16 icon.
+const BLANK_FAVICON_HOSTS = new Set(['roughdraftatlanta.com'])
+
 function faviconUrl(item: NewsItem): string | null {
   if (item.url_kind === 'search') return null
   const host = articleHost(item)
-  if (!host) return null
+  if (!host || BLANK_FAVICON_HOSTS.has(host)) return null
   return `https://${host}/favicon.ico`
 }
 

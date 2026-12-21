@@ -11,6 +11,7 @@ import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
 import StoryPicture from '../../components/StoryPicture'
+import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
@@ -40,7 +41,7 @@ import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
-export function TopStories({ edition, place, compact = false, today, weeks = [], onPick, leadNews = null, newsLabel = 'News' }: {
+export function TopStories({ edition, place, compact = false, today, weeks = [], onPick, leadNews = null, newsLabel = 'News', eventsBadge = null }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
   /** On a wide screen, the other stories stand beside the lead instead of under it: home stays short (#4138). */
@@ -54,6 +55,8 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   leadNews?: NewsItem | null
   /** Kicker / scope label for leadNews (e.g. 'News' or 'GA news'). */
   newsLabel?: string
+  /** Optional top-right upcoming events count badge that drills down to Events without listing them inline. */
+  eventsBadge?: { count: number; to: string; label?: string } | null
 }) {
   const stories = topStories(edition)
   const pills = weeks.length > 1 && onPick
@@ -72,9 +75,24 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   const visibleCards = cards.slice(0, 3)
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
-      <h2 id="top-stories" className="text-lg font-bold text-gray-900">
-        Top stories
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="top-stories" className="text-lg font-bold text-gray-900">
+          Top stories
+        </h2>
+        {eventsBadge && (
+          <Link
+            to={eventsBadge.to}
+            data-testid="upcoming-events-badge"
+            className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+          >
+            <CalendarIcon className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+            <span>{eventsBadge.label ?? 'Upcoming events'}</span>
+            <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#0f766e] px-1.5 py-0.5 text-[11px] font-bold text-white">
+              {eventsBadge.count.toLocaleString()}
+            </span>
+          </Link>
+        )}
+      </div>
       <p className="mb-3 text-sm text-gray-600" data-testid="top-stories-week">
         {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`}
         {leadNews ? ` and ${newsLabel}` : ''},{' '}
@@ -454,7 +472,6 @@ export default function TownFrontPage() {
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
   const stateNews = useStateNews(place.state_code, news.isSuccess && !hasNews)
-  const shownNews = hasNews ? news.data : stateNews.data
   const showingStateFallback = !hasNews && (stateNews.data?.items.length ?? 0) > 0
 
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
@@ -506,8 +523,13 @@ export default function TownFrontPage() {
               today={today}
               weeks={weeks}
               onPick={setPicked}
-              leadNews={shownNews?.items[0] ?? null}
-              newsLabel={showingStateFallback ? `${place.state_code} news` : 'Local news'}
+              leadNews={hasNews ? news.data?.items[0] ?? null : null}
+              newsLabel="Local news"
+              eventsBadge={{
+                count: events.data?.total ?? 0,
+                to: townPath(id, 'events'),
+                label: 'Upcoming events',
+              }}
             />
           )}
           <div className="space-y-8">
@@ -525,16 +547,14 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      {(hasNews || showingStateFallback) && (
+      {hasNews && <LatestNews data={news.data} place={place} />}
+      <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
+      {showingStateFallback && (
         <LatestNews
-          data={shownNews}
+          data={stateNews.data}
           place={place}
-          title={showingStateFallback ? `${place.state_code} news` : undefined}
-          subtitle={
-            showingStateFallback
-              ? `No stories matched ${place.name} directly yet. Recent stories from across ${place.state_code}:`
-              : undefined
-          }
+          title={`${place.state_code} news`}
+          subtitle={`No stories matched ${place.name} directly yet. Recent stories from across ${place.state_code}:`}
         />
       )}
       {meetings.isPending && !meetingsFailed && (
@@ -563,7 +583,6 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      <NextEvents data={events.data} place={place} />
       <TownTopicMoments place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
