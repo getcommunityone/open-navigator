@@ -98,3 +98,9 @@ Its channel-wide line in `youtube_channel_attribution_override` now has an empty
 title starts with one government's name and one of its boards has its own line. School boards, state bodies, news clips and
 names shared by several New Jersey governments (Franklin, Monroe) get no place. New videos on the channel get none either, until
 a line is added.
+
+## Large cities filed under a same-named place (#526)
+
+On 2026-12-21 a review of the cities of 100,000+ people found three city channels filed under another place with the same
+name: Lewisville TX under Lewisville AR, Murfreesboro TN under Murfreesboro AR, and Dearborn MI under Dearborn County IN.
+Each has a channel-wide line in `youtube_channel_attribution_override`, with the channel's own words as evidence.
