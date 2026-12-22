@@ -4,7 +4,7 @@
 # Core ML Libraries
 torch>=2.13.0
 intel-extension-for-pytorch>=2.1.0
-transformers>=5.10.2
+transformers>=5.25.0
 accelerate>=0.24.0
 optimum[openvino]>=1.14.0
 sentence-transformers>=6.3.0
