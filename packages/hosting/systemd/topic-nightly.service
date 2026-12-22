@@ -11,10 +11,9 @@ EnvironmentFile=%h/projects/open-navigator/.env
 # The job-alert topic (JOB_WATCH_NTFY_TOPIC) lives outside the repo; the run still works without it.
 EnvironmentFile=-%h/.config/open-navigator/job-watch.env
 # wait-minutes 0 inside: when another dbt build holds the lock, the night is skipped (exit 0), never queued.
-# The jobs run from their own checkout at origin/main (#4933). The update runs first and needs no other job
-# running; a dirty checkout or failed checkout stops the run.
-ExecStartPre=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
-ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m hosting.topic_nightly
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.topic_nightly
 Nice=10
 TimeoutStartSec=4h
 # A stop sends SIGINT: dbt cancels its queries (a killed dbt leaves them running with their locks), and the run writes

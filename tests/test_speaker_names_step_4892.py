@@ -44,7 +44,7 @@ def test_all_chain_names_after_captions_before_light_analysis():
 def test_nightly_pull_names_new_transcripts_without_failing_the_pull():
     unit = (ROOT / "packages/ingestion/systemd/openpublica-nightly.service").read_text()
     assert (
-        "ExecStartPost=-/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock "
-        "%h/projects/open-navigator-jobs/.venv/bin/python -m ingestion.openpublica.speaker_names"
+        "ExecStartPost=-%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n "
+        "--even-if-stale -- -m ingestion.openpublica.speaker_names"
         in unit
     )

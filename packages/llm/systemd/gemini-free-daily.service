@@ -12,14 +12,13 @@ WorkingDirectory=%h/projects/open-navigator-jobs
 EnvironmentFile=%h/projects/open-navigator/.env
 # Rebuilds the list from the free side-or-vote scores first. The leading '-' keeps the night going on the old list if
 # the rebuild fails (the list module also leaves the old file in place then).
-# The jobs run from their own checkout at origin/main (#4933). The update runs first and needs no other job
-# running; a dirty checkout or failed checkout stops the run.
-ExecStartPre=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
-ExecStartPre=-/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m llm.gemini.free_daily_list --scores data/cache/overnight_20261214/score/*.jsonl data/cache/side_vote_score/*.jsonl --out data/cache/gemini_free_daily/meetings.json
-ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m llm.gemini.free_daily --meetings data/cache/gemini_free_daily/meetings.json
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStartPre=-%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m llm.gemini.free_daily_list --scores data/cache/overnight_20261214/score/*.jsonl data/cache/side_vote_score/*.jsonl --out data/cache/gemini_free_daily/meetings.json
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m llm.gemini.free_daily --meetings data/cache/gemini_free_daily/meetings.json
 # Runs whether or not the pass ended cleanly, so every transcript finished today reaches the count. The leading
 # '-' keeps a load problem (logged in free_daily.log) from marking the day's Gemini pass failed.
-ExecStopPost=-/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m llm.claude.load_pass2 --pass1-unread
+ExecStopPost=-%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n --even-if-stale -- -m llm.claude.load_pass2 --pass1-unread
 # A .log under data/cache is what the job alerts (#4344) watch.
 StandardOutput=append:%h/projects/open-navigator/data/cache/gemini_free_daily/free_daily.log
 StandardError=inherit

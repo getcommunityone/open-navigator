@@ -16,14 +16,19 @@ The jobs now run from a second checkout, ``~/projects/open-navigator-jobs`` (``O
   installed twice.
 
     python -m core_lib.jobs_checkout setup     # once: worktree, links, venv
-    python -m core_lib.jobs_checkout update    # each unit's ExecStartPre
+    python -m core_lib.jobs_checkout run --job <unit> -- -m <module> [args]   # each unit's ExecStart
+    python -m core_lib.jobs_checkout update    # by hand: move the first checkout to origin/main
     python -m core_lib.jobs_checkout status
 
-``update`` moves the checkout to ``origin/main`` only when no job is running: each unit runs its job under
-``flock --shared`` on :data:`LOCK_PATH`, and ``update`` asks for the lock exclusively without waiting. A job that is
-running keeps the code it started with (the ``main`` the last update brought, never a branch); the next one updates.
+A running job's files never change under it, and a job that starts while another runs still gets the current ``main``
+(#5077). ``run`` fetches ``origin/main`` and takes the first checkout it can use: one no job is running from (it moves
+that one to ``origin/main``), or one already there. When a day-long job holds the first checkout on older code, the next
+job uses ``open-navigator-jobs-2``, then ``-3``, made the first time they are needed. Each checkout has its own lock,
+held shared by every job running from it; ``run`` replaces itself with the job, so the lock ends with the job. If all of
+them are held on older code, the job runs on the least old one and a warning says how many commits behind it is.
+
 A missing or dirty checkout, a failed fetch or a failed checkout stops the run (exit 1) and sends a job alert, at most
-once a day for the same job and reason (:func:`alert`).
+once a day for the same job and reason (:func:`alert`). ``--even-if-stale`` runs on the code already there instead.
 """
 
 from __future__ import annotations
@@ -35,16 +40,22 @@ import os
 import subprocess
 import sys
 import venv
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import IO
 
 from loguru import logger
 
 JOBS_DIR_ENV = "OPEN_NAVIGATOR_JOBS_DIR"
 MAIN_DIR_ENV = "OPEN_NAVIGATOR_MAIN_DIR"
 LOCK_PATH = Path.home() / ".cache" / "open-navigator" / "jobs-checkout.lock"
+#: Checkouts at most, the first included. Each is about 220 MB of files; git history is shared.
+MAX_CHECKOUTS = 3
+#: A hung git command would hold up every other job's start.
+GIT_TIMEOUT_S = 300
 ALERTS_SENT = LOCK_PATH.with_name("jobs-checkout-alerts.json")
 #: Most units don't load it, so the alert reads the topic from it itself (``job-alerts.md``).
 JOB_WATCH_ENV = Path.home() / ".config" / "open-navigator" / "job-watch.env"
@@ -65,7 +76,17 @@ Runner = Callable[[Sequence[str]], tuple[int, str]]
 
 
 def run(cmd: Sequence[str]) -> tuple[int, str]:
-    proc = subprocess.run(list(cmd), capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run(
+            list(cmd),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=GIT_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        logger.warning("{}: no answer in {} s", " ".join(cmd[:4]), GIT_TIMEOUT_S)
+        return 124, ""
     if proc.returncode != 0 and proc.stderr.strip():
         logger.debug("{}: {}", " ".join(cmd[:4]), proc.stderr.strip().splitlines()[-1])
     return proc.returncode, proc.stdout.strip()
@@ -95,6 +116,21 @@ class Paths:
     @property
     def jobs_venv(self) -> Path:
         return self.jobs / ".venv"
+
+
+def checkout_paths(paths: Paths, n: int) -> Paths:
+    """The nth checkout: the first is ``paths.jobs`` itself, the others sit beside it as ``<name>-<n>``."""
+    if n == 1:
+        return paths
+    return Paths(main=paths.main, jobs=paths.jobs.with_name(f"{paths.jobs.name}-{n}"))
+
+
+def checkout_lock(lock_path: Path, n: int) -> Path:
+    return (
+        lock_path
+        if n == 1
+        else lock_path.with_name(f"{lock_path.stem}-{n}{lock_path.suffix}")
+    )
 
 
 def site_packages(venv_dir: Path) -> Path:
@@ -319,21 +355,28 @@ def update(
     notify: Callable[[str, str], object] | None = None,
 ) -> int:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(lock_path, "a") as fh:
+    with picking(lock_path), open(lock_path, "a") as fh:
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            logger.info(
-                "A job is running from the jobs checkout; staying on {}",
+            logger.warning(
+                "A job is running from {}; staying on {}, {} commits behind origin/main",
+                paths.jobs,
                 head(paths, runner),
+                behind(paths, runner),
             )
             return 0
         try:
             problem = _update_locked(paths, runner)
         finally:
             fcntl.flock(fh, fcntl.LOCK_UN)
-    if problem is None:
-        return 0
+    return 0 if problem is None else stop(job, problem, notify)
+
+
+def stop(
+    job: str, problem: str, notify: Callable[[str, str], object] | None = None
+) -> int:
+    """Log why the job doesn't run, alert the owner about a named job, and give the exit code."""
     logger.error("{}; not running", problem)
     if job:
         try:
@@ -346,19 +389,40 @@ def update(
     return 1
 
 
+@contextmanager
+def picking(lock_path: Path) -> Iterator[None]:
+    """One job at a time fetches and picks a checkout, so no two move the same one."""
+    with open(
+        lock_path.with_name(f"{lock_path.stem}-pick{lock_path.suffix}"), "a"
+    ) as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        yield
+
+
 def _update_locked(paths: Paths, runner: Runner) -> str | None:
     """Bring the checkout to ``origin/main``; return what went wrong, or None."""
     if not (paths.jobs / ".git").exists():
-        return (
-            f"no jobs checkout at {paths.jobs} (python -m core_lib.jobs_checkout setup)"
-        )
+        return missing(paths)
+    return fetch(paths, runner) or move(paths, runner)
+
+
+def missing(paths: Paths) -> str:
+    return f"no jobs checkout at {paths.jobs} (python -m core_lib.jobs_checkout setup)"
+
+
+def fetch(paths: Paths, runner: Runner) -> str | None:
+    rc, _ = runner(["git", "-C", str(paths.jobs), "fetch", "-q", "origin", "main"])
+    if rc != 0:
+        return f"git fetch of origin main failed (still at {head(paths, runner)})"
+    return None
+
+
+def move(paths: Paths, runner: Runner) -> str | None:
+    """Check out the ``origin/main`` last fetched. Only for a checkout whose lock is held exclusively."""
     keep_cache_out(paths, runner)
     if not is_clean(paths, runner):
         return f"the jobs checkout {paths.jobs} has changes"
     before = head(paths, runner)
-    rc, _ = runner(["git", "-C", str(paths.jobs), "fetch", "-q", "origin", "main"])
-    if rc != 0:
-        return f"git fetch of origin main failed (still at {before})"
     rc, _ = runner(
         ["git", "-C", str(paths.jobs), "checkout", "-q", "--detach", "origin/main"]
     )
@@ -368,9 +432,111 @@ def _update_locked(paths: Paths, runner: Runner) -> str | None:
     ensure_venv(paths)
     after = head(paths, runner)
     logger.info(
-        "Jobs checkout at {}{}", after, "" if after == before else f" (was {before})"
+        "Jobs checkout {} at {}{}",
+        paths.jobs,
+        after,
+        "" if after == before else f" (was {before})",
     )
     return None
+
+
+def behind(paths: Paths, runner: Runner = run) -> int | None:
+    """Commits on ``origin/main`` (as last fetched) that this checkout doesn't have; None when git can't say."""
+    rc, out = runner(
+        ["git", "-C", str(paths.jobs), "rev-list", "--count", "HEAD..origin/main"]
+    )
+    return int(out) if rc == 0 and out.isdigit() else None
+
+
+@dataclass
+class Claim:
+    """A checkout a job may run from, and the open file whose shared lock keeps it from moving."""
+
+    paths: Paths
+    lock: IO[str]
+
+
+def claim(
+    paths: Paths,
+    runner: Runner = run,
+    lock_path: Path = LOCK_PATH,
+    make: Callable[[Paths, Runner], int] = setup,
+) -> Claim | str:
+    """A checkout at the current ``origin/main``, locked for one job; or what went wrong."""
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with picking(lock_path):
+        if not (paths.jobs / ".git").exists():
+            return missing(paths)
+        problem = fetch(paths, runner)
+        if problem:
+            return problem
+        problems: list[str] = []
+        held: list[tuple[int, int]] = []
+        for n in range(1, MAX_CHECKOUTS + 1):
+            one = checkout_paths(paths, n)
+            fh = open(checkout_lock(lock_path, n), "a")
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                late = behind(one, runner)
+                if late == 0:
+                    fcntl.flock(fh, fcntl.LOCK_SH)
+                    return Claim(one, fh)
+                fh.close()
+                if late is not None:
+                    held.append((late, n))
+                continue
+            if not (one.jobs / ".git").exists() and make(one, runner) != 0:
+                problem = f"could not make the jobs checkout {one.jobs}"
+            else:
+                problem = move(one, runner)
+            if problem is None:
+                fcntl.flock(fh, fcntl.LOCK_SH)
+                return Claim(one, fh)
+            fh.close()
+            logger.warning("{}; trying the next checkout", problem)
+            problems.append(problem)
+        if not held:
+            return "; ".join(problems)
+        late, n = min(held)
+        one = checkout_paths(paths, n)
+        logger.warning(
+            "No jobs checkout is free; running from {} at {}, {} commits behind origin/main",
+            one.jobs,
+            head(one, runner),
+            late,
+        )
+        fh = open(checkout_lock(lock_path, n), "a")
+        fcntl.flock(fh, fcntl.LOCK_SH)
+        return Claim(one, fh)
+
+
+def run_job(
+    paths: Paths,
+    args: Sequence[str],
+    runner: Runner = run,
+    lock_path: Path = LOCK_PATH,
+    job: str = "",
+    even_if_stale: bool = False,
+    notify: Callable[[str, str], object] | None = None,
+    execve: Callable[[str, list[str], dict[str, str]], object] = os.execve,
+) -> int:
+    """Replace this process with ``python <args>`` in a checkout at ``origin/main``."""
+    got = claim(paths, runner, lock_path)
+    if isinstance(got, str):
+        if not even_if_stale or not (paths.jobs / ".git").exists():
+            return stop(job, got, notify)
+        logger.warning(
+            "{}; running from {} at {} anyway", got, paths.jobs, head(paths, runner)
+        )
+        fh = open(lock_path, "a")
+        fcntl.flock(fh, fcntl.LOCK_SH)
+        got = Claim(paths, fh)
+    os.set_inheritable(got.lock.fileno(), True)
+    os.chdir(got.paths.jobs)
+    python = str(got.paths.jobs_venv / "bin" / "python")
+    execve(python, [python, *args], {**os.environ, "PWD": str(got.paths.jobs)})
+    return 0
 
 
 def head(paths: Paths, runner: Runner = run) -> str:
@@ -381,34 +547,54 @@ def head(paths: Paths, runner: Runner = run) -> str:
 def status_line(paths: Paths, runner: Runner = run) -> str:
     if not (paths.jobs / ".git").exists():
         return f"Jobs run from {paths.jobs}: not set up (python -m core_lib.jobs_checkout setup)"
-    rc, behind = runner(
-        ["git", "-C", str(paths.jobs), "rev-list", "--count", "HEAD..origin/main"]
-    )
-    lag = (
-        f", {behind} behind origin/main" if rc == 0 and behind not in ("", "0") else ""
-    )
+    late = behind(paths, runner)
+    lag = f", {late} behind origin/main" if late else ""
     keep_cache_out(paths, runner)
     dirty = "" if is_clean(paths, runner) else ", HAS CHANGES"
     return f"Jobs run from {paths.jobs} at {head(paths, runner)}{lag}{dirty}"
 
 
+def status_lines(paths: Paths, runner: Runner = run) -> list[str]:
+    """The first checkout, set up or not, then each extra one that exists."""
+    all_of_them = [checkout_paths(paths, n) for n in range(1, MAX_CHECKOUTS + 1)]
+    return [
+        status_line(one, runner)
+        for one in all_of_them
+        if one == paths or (one.jobs / ".git").exists()
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    job_args: list[str] = []
+    if "--" in argv:
+        cut = argv.index("--")
+        argv, job_args = argv[:cut], argv[cut + 1 :]
     p = argparse.ArgumentParser(
         description="The checkout the scheduled jobs run from (#4933)"
     )
-    p.add_argument("command", choices=("setup", "update", "status"))
+    p.add_argument("command", choices=("setup", "run", "update", "status"))
     p.add_argument(
         "--job",
         default="",
         help="the unit this update runs for (%%n); a failed update alerts the owner about it",
     )
+    p.add_argument(
+        "--even-if-stale",
+        action="store_true",
+        help="run: when the update fails, run on the code already there",
+    )
     args = p.parse_args(argv)
+    if (args.command == "run") != bool(job_args):
+        p.error("run, and only run, takes the job's Python arguments after --")
     paths = Paths(main=main_dir(), jobs=jobs_dir())
     if args.command == "setup":
         return setup(paths)
     if args.command == "update":
         return update(paths, job=args.job)
-    print(status_line(paths))
+    if args.command == "run":
+        return run_job(paths, job_args, job=args.job, even_if_stale=args.even_if_stale)
+    print("\n".join(status_lines(paths)))
     return 0
 
 
