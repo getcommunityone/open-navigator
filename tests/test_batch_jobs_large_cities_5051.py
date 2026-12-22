@@ -126,3 +126,31 @@ def test_job_watch_asks_the_api_to_resume() -> None:
         return io.BytesIO(b"null")
 
     assert job_watch.poke_auto_resume("http://localhost:8001", opener=odd) is False
+
+
+def test_large_cities_need_recent_meetings_not_just_a_channel() -> None:
+    from api.batch_jobs import discover_misses
+
+    assert held_places.recent_only_cohort("large_cities") is True
+    assert not any(held_places.recent_only_cohort(c) for c in ("all", "priority", "data_centers", None))
+    present = {"bronze.bronze_event_youtube", "bronze.bronze_manual_recording"}
+    strict = held_places.held_places_sql(_Conn(_Cursor(present)), recent_only=True)
+    assert "bronze_manual_recording" not in strict
+    assert "published_at::date" in strict and "COUNT(DISTINCT meeting_date) >= 2" in strict
+    cols = {
+        "bronze_jurisdictions_counties_scraped": {"youtube_channel_id", "youtube_channel_url"},
+        "bronze_jurisdictions_municipalities_scraped": {"youtube_channel_id", "youtube_channel_url"},
+    }
+    assert "AND NOT (h.jurisdiction_id IS NOT NULL)" in discover_misses.build_jurisdictions_sql(
+        cols, "SELECT 1", recent_only=True
+    )
+    assert "AND NOT (COALESCE(s.has_ch, false)" in discover_misses.build_jurisdictions_sql(cols, "SELECT 1")
+
+
+def test_dates_are_counted_within_one_source() -> None:
+    sql = held_places.recent_meetings_sql(
+        {"intermediate.int_recorded_meeting", "bronze.bronze_event_youtube"}
+    )
+    assert sql is not None
+    assert sql.count("HAVING COUNT(DISTINCT meeting_date) >= 2") == 2
+    assert "UNION ALL" not in sql

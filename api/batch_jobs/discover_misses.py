@@ -23,7 +23,7 @@ from typing import Any
 from loguru import logger
 
 from api.batch_jobs.discover_places import governments_sql
-from api.batch_jobs.held_places import held_places_sql
+from api.batch_jobs.held_places import held_places_sql, recent_only_cohort
 
 ENTITIES = ("counties", "cities", "townships", "school_districts", "special_districts")
 
@@ -189,7 +189,9 @@ classified AS (
 """
 
 
-def build_jurisdictions_sql(scraped_cols: dict[str, set[str]], held_sql: str, govs_sql: str | None = None) -> str:
+def build_jurisdictions_sql(
+    scraped_cols: dict[str, set[str]], held_sql: str, govs_sql: str | None = None, *, recent_only: bool = False
+) -> str:
     """The #3072 denominator: governments of five types, less those with a channel.
 
     ``govs_sql`` is ``governments_sql`` (``public.jurisdictions`` plus special districts, #4557); without it the
@@ -199,7 +201,11 @@ def build_jurisdictions_sql(scraped_cols: dict[str, set[str]], held_sql: str, go
     unknown (NULL); a township or school district table without both channel columns is left out, exactly as
     ``pipeline_stage_report`` leaves it out, so the two counts agree. The join to the scraped rows is the
     report's own (``jtype``, ``usps``, ``geoid``) so ``total`` equals the badge. ``held_sql`` is ``held_places_sql``.
+    With ``recent_only`` a channel on file doesn't make a place found; ``held_sql`` alone does (#5079).
     """
+    found = "h.jurisdiction_id IS NOT NULL"
+    if not recent_only:
+        found = f"COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL OR {found}"
     legs = []
     for jtype, table, required in _SCRAPED_TABLES:
         cols = scraped_cols.get(table, set())
@@ -260,8 +266,9 @@ base AS (
     LEFT JOIN held h ON h.jurisdiction_id = j.jurisdiction_id
     WHERE j.jurisdiction_type IN ({types})
       AND COALESCE(j.state_code, '') <> ''
-      AND (COALESCE(j.is_government, false) OR NULLIF(j.website_url, '') IS NOT NULL)
-      AND NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL OR h.jurisdiction_id IS NOT NULL)
+      AND (COALESCE(j.is_government, false) OR NULLIF(j.website_url, '') IS NOT NULL
+           OR COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL OR h.jurisdiction_id IS NOT NULL)
+      AND NOT ({found})
       AND (%(jids)s::text[] IS NULL OR j.jurisdiction_id = ANY(%(jids)s))
       AND (%(states)s::text[] IS NULL OR j.state_code = ANY(%(states)s))
       AND (%(state)s::text IS NULL OR j.state_code = %(state)s)
@@ -423,7 +430,15 @@ def discover_misses(
         _fill(legacy)
         return payload
     try:
-        _fill(build_jurisdictions_sql(_scraped_columns(conn), held_places_sql(conn), governments_sql(conn)))
+        recent_only = recent_only_cohort(cohort)
+        _fill(
+            build_jurisdictions_sql(
+                _scraped_columns(conn),
+                held_places_sql(conn, recent_only=recent_only),
+                governments_sql(conn),
+                recent_only=recent_only,
+            )
+        )
     except Exception as exc:  # noqa: BLE001 - mirror pipeline_stage_report: any failure means the older schema
         # The report falls back to the two scraped tables when its public.jurisdictions query fails (a missing
         # column, say), so the drilldown does the same and the two counts still agree.
