@@ -44,9 +44,10 @@ def test_only_places_with_an_edition_are_asked(tmp_path):
     assert [p.wikidata_id for p in pn.iter_cached_places(cache, None)] == ["Q1", "Q2"]
 
 
-def test_the_query_asks_for_english_nicknames_and_skips_deprecated_ones():
+def test_the_query_asks_for_english_nicknames_and_aliases_and_skips_deprecated_ones():
     q = urllib.parse.parse_qs(urllib.parse.urlparse(pn.query_url(["Q1", "Q2"])).query)["query"][0]
     assert "wd:Q1 wd:Q2" in q and "P1449" in q and "DeprecatedRank" in q and "LANG(?nick) = 'en'" in q
+    assert "skos:altLabel" in q and "BIND('alias' AS ?kind)" in q and "BIND('nickname' AS ?kind)" in q  # #4496
     with pytest.raises(ValueError):
         pn.query_url(["Q1", "x"])
     with pytest.raises(ValueError):
@@ -64,7 +65,22 @@ def test_the_answer_is_grouped_trimmed_and_deduplicated():
             ]
         }
     }
-    assert pn.parse_bindings(payload) == {"Q1": ["T-Town", "River City"]}
+    assert pn.parse_bindings(payload) == {"Q1": [("T-Town", "nickname"), ("River City", "nickname")]}
+
+
+def test_an_alias_that_is_also_a_nickname_stays_a_nickname():  # #4496
+    item = {"value": "http://www.wikidata.org/entity/Q1"}
+    payload = {
+        "results": {
+            "bindings": [
+                {"item": item, "nick": {"value": "T-Town"}, "kind": {"value": "alias"}},
+                {"item": item, "nick": {"value": "T-Town"}, "kind": {"value": "nickname"}},
+                {"item": item, "nick": {"value": "Druid City"}, "kind": {"value": "alias"}},
+                {"item": item, "nick": {"value": "Odd"}, "kind": {"value": "other"}},
+            ]
+        }
+    }
+    assert pn.parse_bindings(payload) == {"Q1": [("T-Town", "nickname"), ("Druid City", "alias")]}
 
 
 def test_batches_wait_between_queries_and_a_429_without_a_time_stops():
@@ -116,11 +132,12 @@ def test_every_asked_place_gets_its_answer_recorded_and_nothing_else_runs():
     conn = _Conn()
     at = datetime(2026, 12, 17, tzinfo=UTC)
     batch = [pn.Place("Q1", "Testville", "AL", "city", "0100001"), pn.Place("Q2", "Other", "AL", "city", "0100002")]
-    assert pn.save(conn, batch, {"Q1": ["T-Town"]}, fetched_at=at) == 1
+    assert pn.save(conn, batch, {"Q1": [("T-Town", "alias")]}, fetched_at=at) == 1
     checks = [p for s, p in conn.cur.sql if s == pn.CHECK_SQL]
     nicks = [p for s, p in conn.cur.sql if s == pn.NICK_SQL]
     assert [(c[0], c[-2]) for c in checks] == [("Q1", 1), ("Q2", 0)]
-    assert nicks == [("Q1", "T-Town", "Testville", "AL", "city", "0100001", at)]
+    assert nicks == [("Q1", "T-Town", "alias", "Testville", "AL", "city", "0100001", at)]
+    assert "asked_aliases = true" in pn.CHECK_SQL  # places answered before #4496 are asked again
     # Only the table set-up and the two upserts: a nickname removed from Wikidata is never removed here.
     assert {s for s, _ in conn.cur.sql} == {pn.DDL, pn.CHECK_SQL, pn.NICK_SQL}
     assert conn.committed

@@ -284,7 +284,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-place_nickname
   type: table
-  description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425).'
+  description: 'A place''s names from Wikidata, one row per jurisdiction (#4212, #4425, #4496): nicknames (P1449) and English "also known as" names that read as nicknames.'
 - name: place_loc_name
   version: 1.0.0
   contractId: open-navigator-public-place_loc_name

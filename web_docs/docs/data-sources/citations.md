@@ -4862,7 +4862,7 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
 
 ### Wikidata place nicknames (#4212)
 
-- **Wikidata**: https://www.wikidata.org/ , the nickname property P1449, read through the Wikidata Query Service
+- **Wikidata**: https://www.wikidata.org/ , the nickname property P1449 and English aliases (#4496), read through the Wikidata Query Service
   https://query.wikidata.org/sparql . Wikidata is CC0. Every nickname shows unless a person hid it, and it links to
   its Wikidata item (#4425). Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
   [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.

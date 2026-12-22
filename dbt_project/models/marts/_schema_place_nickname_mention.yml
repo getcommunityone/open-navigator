@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: place_nickname_mention
+    description: >
+      How often a place's own meetings say each of its Wikidata names (#4496), so place_nickname shows the most used
+      one first. One row per (jurisdiction_id, nickname), only for places with two or more names. Counts transcripts
+      among the place's latest 100 in event_documents that hold the name as a phrase. Gold only, not served.
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'place_nickname']
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id, nickname]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, nickname]
+    columns:
+      - name: jurisdiction_id
+        description: "The place. Part of the primary key; FK -> jurisdictions.jurisdiction_id."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: nickname
+        description: "The name, as Wikidata gives it in English. Part of the primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: transcripts_read
+        description: "How many of the place's transcripts were read (its latest 100, or fewer when it has fewer)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: mention_count
+        description: "How many of those transcripts hold the name as a phrase (hyphens read as spaces). A count of transcripts, not of times said."
+        data_type: integer
+        constraints:
+          - type: not_null
