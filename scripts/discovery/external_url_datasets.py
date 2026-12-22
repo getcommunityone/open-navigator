@@ -121,7 +121,7 @@ CDP_DEPLOYMENTS = [
         "jurisdiction_name": "Atlanta",
         "state_code": "GA",
         "cdp_url": "https://councildataproject.org/atlanta",
-        "source_url": "https://www.atlantaga.gov/government/city-council",
+        "source_url": "https://citycouncil.atlantaga.gov/home",
         "has_transcripts": True,
         "has_videos": True,
         "data_quality": "excellent"

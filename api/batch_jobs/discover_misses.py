@@ -22,15 +22,22 @@ from typing import Any
 
 from loguru import logger
 
+from api.batch_jobs.discover_places import governments_sql
 from api.batch_jobs.held_places import held_places_sql
 
-ENTITIES = ("counties", "cities", "townships", "school_districts")
+ENTITIES = ("counties", "cities", "townships", "school_districts", "special_districts")
 
 # Older links and the legacy scraped table name municipalities; they are the cities type (#3947).
 ENTITY_ALIASES = {"municipalities": "cities"}
 
 # public.jurisdictions.jurisdiction_type -> entity, as pipeline_stage_report maps them (#3072).
-_JTYPE_ENTITY = {"county": "counties", "city": "cities", "town": "townships", "school_district": "school_districts"}
+_JTYPE_ENTITY = {
+    "county": "counties",
+    "city": "cities",
+    "town": "townships",
+    "school_district": "school_districts",
+    "special_district": "special_districts",
+}
 
 # Scraped bronze table per jurisdiction_type. Counties and cities are required (the report fails over to the
 # legacy query without them); townships and school districts join only when their table has channel columns.
@@ -39,6 +46,7 @@ _SCRAPED_TABLES = (
     ("city", "bronze_jurisdictions_municipalities_scraped", True),
     ("town", "bronze_jurisdictions_townships_scraped", False),
     ("school_district", "bronze_jurisdictions_school_districts_scraped", False),
+    ("special_district", "bronze_jurisdictions_special_districts_scraped", False),
 )
 
 STATUSES = (
@@ -181,8 +189,11 @@ classified AS (
 """
 
 
-def build_jurisdictions_sql(scraped_cols: dict[str, set[str]], held_sql: str) -> str:
-    """The #3072 denominator: ``public.jurisdictions`` governments of four types, less those with a channel.
+def build_jurisdictions_sql(scraped_cols: dict[str, set[str]], held_sql: str, govs_sql: str | None = None) -> str:
+    """The #3072 denominator: governments of five types, less those with a channel.
+
+    ``govs_sql`` is ``governments_sql`` (``public.jurisdictions`` plus special districts, #4557); without it the
+    list reads ``public.jurisdictions`` alone.
 
     ``scraped_cols`` maps each scraped bronze table name to the columns it has. A column a table lacks reads as
     unknown (NULL); a township or school district table without both channel columns is left out, exactly as
@@ -224,6 +235,9 @@ known_ch AS (
 held AS (
     {held_sql}
 ),
+govs AS (
+    {govs_sql or "SELECT * FROM public.jurisdictions"}
+),
 base AS (
     SELECT
         j.state_code,
@@ -240,7 +254,7 @@ base AS (
              THEN jsonb_array_length(s.payload->'youtube_channel_checks') ELSE 0 END AS checks_count,
         COALESCE(NULLIF(BTRIM(s.payload->>'homepage_rescan_error'), ''),
                  NULLIF(BTRIM(s.payload->>'error'), ''), '') AS last_error
-    FROM public.jurisdictions j
+    FROM govs j
     LEFT JOIN scraped s ON s.jtype = j.jurisdiction_type AND s.usps = j.state_code AND s.geoid = j.geoid
     LEFT JOIN known_ch c ON c.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN held h ON h.jurisdiction_id = j.jurisdiction_id
@@ -409,7 +423,7 @@ def discover_misses(
         _fill(legacy)
         return payload
     try:
-        _fill(build_jurisdictions_sql(_scraped_columns(conn), held_places_sql(conn)))
+        _fill(build_jurisdictions_sql(_scraped_columns(conn), held_places_sql(conn), governments_sql(conn)))
     except Exception as exc:  # noqa: BLE001 - mirror pipeline_stage_report: any failure means the older schema
         # The report falls back to the two scraped tables when its public.jurisdictions query fails (a missing
         # column, say), so the drilldown does the same and the two counts still agree.

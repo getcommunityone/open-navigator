@@ -174,8 +174,9 @@ paused. Other topics use advanced, blocked or tabled.
 
 ## Dumbbell
 
-Hollow circle = earlier year, filled dot = later year, line violet for a rise and vermilion for a fall, ±pp at the right
-(true minus sign). Sort by later, by change or by earlier (`sortDumbbell`); rows slide to their new rank. The first 12
+Hollow circle = earlier year, filled dot = later year, line violet for a rise and vermilion for a fall, the change in
+plain words at the right ("up 5.1 points", "down 1.0 points", "no change"; was "+5.1 pp" until #4566). The change column
+widens to fit its longest label. Sort by later, by change or by earlier (`sortDumbbell`); rows slide to their new rank. The first 12
 rows are drawn, with "Show all". Each row is focusable with a full spoken label; **Show data table** lists every row.
 
 The drawing is `web_app/src/components/stance/DumbbellRows.tsx` (presentational: rows of `{key, label, a, b, right,

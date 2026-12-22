@@ -10,6 +10,7 @@ import {
   type AdminApplicationLink,
 } from '../api/applicationLinks'
 import { formatIsoDate, verifiedLabel } from '../lib/dataCenterJobs'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 /**
  * /admin/application-links — admins keep the job-application links for data
@@ -192,7 +193,7 @@ export default function ApplicationLinksAdminPage() {
         </div>
 
         {isLoading ? (
-          <p role="status" className="text-sm text-slate-500">Loading…</p>
+          <PanelSkeleton what="the application links" minHeight={120} />
         ) : isError ? (
           <p role="alert" className="text-sm text-red-700">Couldn&apos;t load links: {errorText(error)}</p>
         ) : items.length === 0 ? (

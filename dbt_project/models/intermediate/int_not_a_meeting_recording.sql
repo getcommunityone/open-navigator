@@ -30,6 +30,12 @@
       recap_title     the title is a recap of a meeting ("City Council recap for April 6", "Council Highlights:
                       March 3 Edition", "Mayor's Minutes", "The Mayor's Take"), whatever the screen said (it called
                       some of these government_meeting).
+      event_title     the title names a school or community event (a concert, recital, choir, band or music assembly, a
+                      graduation, ceremony, parade, banquet, awards, celebration, tree lighting, students or graders) and
+                      no meeting word (meeting, council, commission, board, committee, session, hearing, workshop,
+                      trustees, selectboard, aldermen, supervisors, legislature, agenda, budget, planning, zoning, town
+                      hall, forum, caucus), whatever the screen said (#4565: "WEMS Winter Concert Assembly" was served
+                      as a recent meeting). A title with a meeting word stays a meeting: precision first.
 */
 
 with youtube as (
@@ -64,6 +70,9 @@ judged as (
                 then 'other_no_body'
             when coalesce(r.title, '') ~* '(\mrecap\M|\mhighlights?\M.*\medition|mayor''?s minutes|mayor''?s take)'
                 then 'recap_title'
+            when coalesce(r.title, '') ~* '{{ event_title_regex() }}'
+             and coalesce(r.title, '') !~* '{{ event_title_meeting_word_regex() }}'
+                then 'event_title'
         end as matched_by
     from recordings as r
 )

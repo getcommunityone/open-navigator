@@ -19,6 +19,7 @@ import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { useHeroMap } from './heroMapHost'
 import { buildTopicMapProps } from './topicMapProps'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
@@ -60,8 +61,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const [kpiSlot, setKpiSlot] = useState<HTMLDivElement | null>(null)
+  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
+  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode
   // #2960: the counts that colour the map come alone (no passages, about 0.1 s) and the map draws from them; the hover
   // quotes follow in their own request (1 to 10 s) and never hold the map back.
+  // #3479: like HomeDataStories (#3408), per-state quotes feed only the national map's hover cards (a drilled map quotes
+  // its counties, #2606), so skip downloading them while drilled into a state.
   const stateCounts = useQuery({
     queryKey: ['topic-story', def.topicId, 'states', 0],
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 0 }),
@@ -71,6 +78,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const states = useQuery({
     queryKey: ['topic-story', def.topicId, 'states', 3],
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 3 }),
+    enabled: !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -97,11 +105,12 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         // #3077: no "where the public stood" line: that was Jev's reading of the meeting (#3044).
         url: m.video_url ?? null,
         videoId: m.youtube_id ?? m.video_id ?? null,
+        audioUrl: m.audio_url ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
         startSeconds: m.start_seconds ?? null,
-        // Named only where the speaker introduced themselves on the record (#1231).
+        // Named only where the speaker introduced themselves on the record (#1231); keep role when known without a name (#3064).
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
       }
       const list = out.get(m.state_code)
       if (!list) out.set(m.state_code, [q])
@@ -121,31 +130,57 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const href = storyStartHref(def.slug, query)
   const qc = useQueryClient()
   const positions = topicPositions(def.slug)
-  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
-  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
-  const mapDrill = useMapDrill()
-  const mapState = mapDrill.state ?? scope.stateCode
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
   const reads = useQuestionReads({ topic: def.slug, subject: topicNoun.toLowerCase(), mapState: mapState ?? null, sp, setSp })
   const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
+  useHeroMap(
+    stateCounts.isError && (Boolean(mapState) || states.isError) ? (
+      <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
+    ) : (
+      <HomeStoryMap
+        topicId={def.topicId}
+        mapState={mapState ?? null}
+        onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
+        {...buildTopicMapProps({
+          slug: def.slug,
+          subject: topicNoun.toLowerCase(),
+          mapState: mapState ?? null,
+          highlight: scope.stateCode ?? null,
+          scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
+          byState: stateCounts.data?.states ?? states.data?.states,
+          quotes,
+          cardSlot,
+          kpiSlot,
+          href: (code) => storyHref(def.slug, code, 'screen=overview'),
+          reads,
+          positions,
+          insightExtras: { years: natYears, ...natHeatConcern },
+          officialsTotal: facts.data?.disagreement_meetings ?? null,
+          onDrillStart: (code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId),
+        })}
+      />
+    ),
+  )
 
   return (
-    <div className="home-story-card" data-scope-level={scope.city ? 'city' : scope.stateCode ? 'state' : 'national'}>
-      {/* Keyed text only: the map keeps its boxes and recolours in place when the topic changes (#1416). */}
       <HomeStoryCardBody
         textKey={def.slug}
         head={<>
         <StepUpScopeLine resolved={placeScope.resolved} />
-        <h2
+        <HomeStoryTitle
           id="home-story-dc"
           className="font-display home-story-headline"
-          aria-busy={facts.isPending || undefined}
+          ariaBusy={facts.isPending || undefined}
           style={heroTitleStyle(facts.isPending)}
-        >
-          <HomeStoryTitle caption={shown} topic={topicNoun} scope={scope} onPlaceApply={onPlaceApply} topicControl={topicControl} />
-        </h2>
+          caption={shown}
+          topic={topicNoun}
+          scope={scope}
+          onPlaceApply={onPlaceApply}
+          topicControl={topicControl}
+        />
         </>}
         rest={<>
         {/* A broader scope's title (#1222): the line under it names the place in scope (as its control); else the lede. */}
@@ -175,41 +210,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         {!phone && whatNext}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
-        map={
-      <div className="home-story-map">
-        {stateCounts.isError && states.isError ? (
-          <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-        ) : (
-          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
-          <HomeStoryMap
-            topicId={def.topicId}
-            mapState={mapState ?? null}
-            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
-            {...buildTopicMapProps({
-              slug: def.slug,
-              subject: topicNoun.toLowerCase(),
-              mapState: mapState ?? null,
-              highlight: scope.stateCode ?? null,
-              scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
-              byState: stateCounts.data?.states ?? states.data?.states,
-              quotes,
-              cardSlot,
-              kpiSlot,
-              href: (code) => storyHref(def.slug, code, 'screen=overview'),
-              reads,
-              positions,
-              insightExtras: { years: natYears, ...natHeatConcern },
-              // The count for the scope in effect, the one the card's paragraph prints (#1760).
-              officialsTotal: facts.data?.disagreement_meetings ?? null,
-              onDrillStart: (code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId),
-            })}
-          />
-        )}
-      </div>
-        }
+        map={null}
       />
-    </div>
   )
 }
 

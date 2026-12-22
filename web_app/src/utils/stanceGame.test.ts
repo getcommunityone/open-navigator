@@ -192,6 +192,23 @@ describe('chartSpec', () => {
     expect(spec.note).toBe('Showing the most recent 3 of 9.')
     expect(spec.drawn).toBe(3)
   })
+  it('meeting mentions keep speaker_role when speaker_display_name is absent (#3064)', () => {
+    const spec = chartSpec('meeting-mentions', {
+      counts: { passages: 3 },
+      items: [
+        { data_center_meeting_mention_id: 'role-only', meeting_date: '2025-05-01', speaker_display_name: null, speaker_role: 'Resident' },
+        { data_center_meeting_mention_id: 'named', meeting_date: '2025-04-01', speaker_display_name: 'Amy N.', speaker_role: 'Resident' },
+        { data_center_meeting_mention_id: 'none', meeting_date: '2025-03-01', speaker_display_name: null, speaker_role: null },
+      ],
+    } as never)!
+    expect(spec.kind).toBe('dots')
+    if (spec.kind !== 'dots') return
+    expect(spec.groups[0]!.dots).toEqual([
+      expect.objectContaining({ id: 'role-only', speakerName: null, role: 'Resident' }),
+      expect.objectContaining({ id: 'named', speakerName: 'Amy N.', role: 'Resident' }),
+      expect.objectContaining({ id: 'none', speakerName: null, role: null }),
+    ])
+  })
   it('agenda items split upcoming and past; a dot without a document has no link', () => {
     const spec = chartSpec('agenda-items', {
       counts: { upcoming: 1, past: 1 },
@@ -309,7 +326,7 @@ describe('dots drawn from a count', () => {
     const spec = chartSpec('meeting-mentions', { counts: { passages: 6323, meetings: 1859, site_specific: 0 }, items: [] } as never, null, 'meetings')!
     expect(spec.perDot).toBe(10)
     expect(spec.drawn).toBe(186)
-    expect(spec.groups[0]!.heading).toBe('Meetings where a data center came up · 1,859 meetings')
+    expect(spec.groups[0]!.heading).toBe('Meetings whose records mention data centers · 1,859 meetings')
     expect(spec.groups[0]!.dots.reduce((a, d) => a + (d.weight ?? 1), 0)).toBe(1859)
     expect(spec.drawn).toBeLessThanOrEqual(COUNT_DOT_CAP)
     const big = chartSpec('concerns', { items: [], national: [{ concern: 'noise', mention_count: 700 }, { concern: 'water', mention_count: 501 }] } as never)!

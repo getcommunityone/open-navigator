@@ -1,4 +1,5 @@
 // Your town pages (#4204). Names, figures and contacts here are test fixtures, not records.
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
@@ -7,15 +8,25 @@ import type { EditionDetail, EditionLine } from '../../api/editions'
 import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import { placeTabs } from '../../components/FollowTheMoney'
+import { RecordingList } from '../../components/place/PastRecordings'
 import { MoneyAndTalkChart, moneyTalkTitle } from '../../components/place/PlaceMoneyAndTalk'
 import type { PlaceMoneyTalk } from '../../api/moneyTalk'
 import TownFollow from '../../components/place/TownFollow'
-import { cardTitle, comingUp, frontWeeks, storyLink, topStories, storyWeeks, weekAgo } from '../../utils/townFront'
-import { townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
+import { cardTitle, comingUp, frontWeeks, linesComingUp, meetingsComingUp, storyLink, topStories, storyWeeks, TIME_NOT_POSTED, weekAgo } from '../../utils/townFront'
+import type { UpcomingMeeting } from '../../api/townUpcomingMeetings'
+import { shortDate, townCrumbs, townDateline, townPath, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
-import { ComingUp, LatestNews, TopStories } from './TownFrontPage'
-import { isFrontPage, TownMasthead } from './TownLayout'
+import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
+import TownLayout, { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
+import { DistrictCard, SchoolsBody } from './TownSchools'
+import {
+  directionsHref,
+  isPublicSafetyEvent,
+  PublicSafetyBody,
+  PublicSafetyEventsSection,
+  PublicSafetyNewsSection,
+} from './TownPublicSafety'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -80,9 +91,20 @@ describe('addresses and tabs', () => {
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
     expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
-    // #4219: Local News comes right after the Front Page, and only when we hold a story about the town.
+    // Local News lives on the Front Page ("in the news"), not as its own tab.
     expect(tabs.map((t) => t.label)).not.toContain('Local News')
-    expect(townTabs('testville_0100001', { news: true }).map((t) => t.label).slice(0, 3)).toEqual(['Front Page', 'Local News', 'Government'])
+    expect(townTabs('testville_0100001', { news: true }).map((t) => t.label)).not.toContain('Local News')
+    // #4221: and the Schools tab only when it has public schools on file.
+    expect(tabs.map((t) => t.label)).not.toContain('Schools')
+    expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
+    // #4225: and the Public Safety tab only when it has a fire, EMS or police station on file.
+    expect(tabs.map((t) => t.label)).not.toContain('Public Safety')
+    expect(townTabs('testville_0100001', { schools: true, publicSafety: true }).map((t) => t.label).slice(1, 5)).toEqual([
+      'Government',
+      'Schools',
+      'Public Safety',
+      'Community',
+    ])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -151,13 +173,17 @@ describe('local news on the front page (#4219)', () => {
     ({ news_story_id: `s${n}`, title: `Council story ${n}`, title_marked: '', url: `https://news.example/${n}`, url_kind: 'article', publisher: 'Example Times', story_at: '2026-12-01T12:00:00Z', ...over }) as NewsItem
   const page = (items: NewsItem[]) => ({ items, total: items.length, checked_through: null, topic_tracked: null }) as unknown as NewsResponse
 
-  it('shows the newest three with the newsroom named, and links to the rest', () => {
+  it('shows three stories with a clean pager and no inner scrollbar', () => {
     const html = draw(<LatestNews data={page([1, 2, 3, 4].map((n) => story(n)))} place={town} />)
     expect(html).toContain('Testville in the news')
+    expect(html).not.toContain('overflow-y-auto')
+    expect(html).toContain('data-testid="latest-news-pager"')
+    expect(html).toContain('Showing 1–3 of 4')
+    expect(html).toContain('Page 1 of 2')
     expect(html).toContain('href="https://news.example/1"')
     expect(html).toContain('Example Times')
     expect(html).not.toContain('Council story 4')
-    expect(html).toContain('href="/jurisdiction/testville_0100001/news"')
+    expect(html).not.toContain('href="/jurisdiction/testville_0100001/news"')
   })
 
   it('never shows a search as the story itself', () => {
@@ -169,6 +195,50 @@ describe('local news on the front page (#4219)', () => {
   it('draws nothing when there is no story', () => {
     expect(draw(<LatestNews data={page([])} place={town} />)).toBe('')
     expect(draw(<LatestNews data={undefined} place={town} />)).toBe('')
+  })
+
+  it('shows a custom heading and subtitle when falling back to state news', () => {
+    const html = draw(
+      <LatestNews
+        data={page([story(1)])}
+        place={town}
+        title="GA news"
+        subtitle="No stories matched Testville directly yet. Recent stories from across GA:"
+      />,
+    )
+    expect(html).toContain('GA news')
+    expect(html).toContain('No stories matched Testville directly yet. Recent stories from across GA:')
+  })
+
+  it('mixes the lead news card into TopStories above the fold with its own kicker (#5053)', () => {
+    const edition = {
+      jurisdiction_id: town.jurisdiction_id,
+      week_start: '2026-12-07',
+      edition_kind: 'town',
+      is_live: false,
+      sections: {
+        decisions: [],
+        meetings: [
+          { weekly_edition_item_id: 'm1', source_id: 'openpublica:m1', source_kind: 'meeting', section: 'meetings', title: 'Council Meeting 1', occurred_on: '2026-12-08', body_name: 'City Council', rank_in_section: 1 },
+          { weekly_edition_item_id: 'm2', source_id: 'openpublica:m2', source_kind: 'meeting', section: 'meetings', title: 'Council Meeting 2', occurred_on: '2026-12-09', body_name: 'Zoning Board', rank_in_section: 2 },
+          { weekly_edition_item_id: 'm3', source_id: 'openpublica:m3', source_kind: 'meeting', section: 'meetings', title: 'Council Meeting 3', occurred_on: '2026-12-10', body_name: 'Planning Board', rank_in_section: 3 },
+        ],
+      },
+    } as unknown as EditionDetail
+    const html = draw(
+      <TopStories
+        edition={edition}
+        place={town}
+        today="2026-12-21"
+        leadNews={story(99, { title: 'Major transit vote scheduled', publisher: 'Metro Daily' })}
+        newsLabel="GA news"
+      />,
+    )
+    expect(html).toContain('data-testid="top-story-news-card"')
+    expect(html).toContain('GA news')
+    expect(html).toContain('Major transit vote scheduled')
+    expect(html).toContain('href="/news/s99"')
+    expect(html).toContain('From Testville meetings and GA news')
   })
 })
 
@@ -184,14 +254,16 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the date, the name as the heading, a link per tab, alerts and follow', () => {
+  it('has the date, the name as the heading, a link per tab, and one subscribe action (release review 2026-12-18)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
-    expect(html).toContain('Get alerts')
-    expect(html).toContain('aria-label="Follow Testville"')
+    expect(html.match(/Get Our Town Weekly/g)).toHaveLength(1)
+    // Follow and topic alerts are in the box Get Our Town Weekly opens (TownFollow), not beside it.
+    expect(html).not.toContain('aria-label="Follow Testville"')
+    expect(html).not.toContain('Get alerts')
   })
 
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
@@ -206,7 +278,7 @@ describe('the masthead', () => {
   it('links to no weekly edition when the town has none', () => {
     const html = draw(<TownMasthead place={town} photo={null} front weekly={false} today={at} />, '/jurisdiction/testville_0100001')
     expect(html).not.toContain('/this-week/')
-    expect(html).toContain('Get alerts')
+    expect(html).toContain('Get Our Town Weekly')
   })
 
   it('draws no photo when there is none, and leaves the heading to a section page', () => {
@@ -242,9 +314,36 @@ describe('the front page', () => {
     expect(html).toContain('href="/meetings/video/abcdefghijk"')
     expect(html).toContain('>Zoning and land use<')
     expect(html).toContain('>Public meeting<')
-    expect(html).toContain('Approved • Dec 8, 2026')
+    expect(html).toMatch(/Approved • (?:Dec 8, 2026|\d+ days ago)/)
     expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
-    expect(html).toContain('not photos of real places')
+    expect(html).not.toContain('not photos of real places') // the line under the cards is gone (#4788)
+  })
+
+  it('credits each card picture in its corner: AI, CC0, with links to how it is made and the licence (#4788)', () => {
+    const e = edition({ decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_id: 'd1' })] })
+    const html = draw(<TopStories edition={e} place={town} today="2026-12-17" />)
+    const credit = html.match(/<p class="story-card__credit"[^>]*>(.*?)<\/p>/)?.[1] ?? ''
+    expect(credit.replace(/<[^>]+>/g, '')).toBe('AI illustration, CC0, via Google Gemini')
+    expect(credit).toContain('/development/story-pictures#where-the-pictures-come-from')
+    expect(credit).toContain('href="https://creativecommons.org/publicdomain/zero/1.0/"')
+    expect(credit.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2)
+    // It sits above the card's own link (the headline's ::after fills the card from the words' layer, z-index 1), and
+    // nothing clips its links' focus ring.
+    const css = readFileSync(new URL('../../components/place/StoryCard.css', import.meta.url), 'utf8')
+    const rule = css.match(/\.story-card__credit \{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('position: absolute')
+    expect(rule).toContain('z-index: 2')
+    expect(rule).not.toContain('overflow')
+    expect(css).toMatch(/\.story-card__text \{[^}]*z-index: 1/)
+  })
+
+  it('leads with this week so far when the week is still going (#4584)', () => {
+    const sections = { meetings: [line({ title: 'City Council', occurred_on: '2026-12-15', source_url: video })] }
+    const live = draw(<TopStories edition={edition(sections, { week_start: '2026-12-14', is_live: true })} place={town} today="2026-12-18" />)
+    expect(live).toContain('this week so far (')
+    const done = draw(<TopStories edition={edition(sections, { week_start: '2026-12-07' })} place={town} today="2026-12-18" />)
+    expect(done).toContain('last week (')
+    expect(done).not.toContain('so far')
   })
 
   it('says how long ago the week was, and offers pills for the other weeks (#4395)', () => {
@@ -286,18 +385,82 @@ describe('the front page', () => {
     expect(html).toContain('Testville, Alabama')
   })
 
-  it('opens our own page for a decision or a recording, and the record for anything else', () => {
-    expect(storyLink(line({ source_kind: 'decision', source_id: 'd1' }))).toEqual({ to: '/decisions/d1', internal: true })
-    expect(storyLink(line({ source_url: video }))).toEqual({ to: '/meetings/video/abcdefghijk', internal: true })
-    expect(storyLink(line({})).internal).toBe(false)
+  it('opens our own page for a decision or a meeting, and never an off-site page (#4890)', () => {
+    expect(storyLink(line({ source_kind: 'decision', source_id: 'd1' }))).toBe('/decisions/d1')
+    expect(storyLink(line({ source_url: video }))).toBe('/meetings/video/abcdefghijk')
+    const op = line({ source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' })
+    expect(storyLink(op)).toBe('/meetings/openpublica/6a8e5d4821c997fc88e9f3c9')
+    expect(storyLink(line({ source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' }))).toBeNull()
+    expect(storyLink(line({}))).toBeNull()
+    const topic = (over: Partial<EditionLine>) => line({ source_kind: 'topic', source_id: 'md5', start_seconds: 95, ...over })
+    expect(storyLink(topic({ source_url: video }))).toBe('/meetings/video/abcdefghijk?t=95')
+    expect(storyLink(topic({ source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' }))).toBe('/meetings/openpublica/6a8e5d4821c997fc88e9f3c9?t=95')
+    expect(storyLink(topic({}))).toBeNull()
+    expect(storyLink(topic({ source_url: 'https://www.openpublica.com/meetings/abc123', start_seconds: 95.6 }))).toBe('/meetings/openpublica/abc123?t=95')
+    expect(storyLink(line({ source_kind: 'upcoming', source_url: video }))).toBeNull()
+  })
+
+  it('draws a tile that opens our meeting page in the same tab, or no link at all (#4890)', () => {
+    const op = line({ title: 'Council meeting', source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9' })
+    const title = (html: string) => html.match(/<h3 class="story-card__title">(.*?)<\/h3>/)?.[1] ?? ''
+    const linked = draw(<TopStories edition={edition({ meetings: [op] })} place={town} today="2026-12-17" />)
+    expect(title(linked)).toContain('href="/meetings/openpublica/6a8e5d4821c997fc88e9f3c9"')
+    expect(title(linked)).not.toContain('_blank')
+    expect(linked).not.toContain('openpublica.com')
+    expect(linked).toContain('story-card--linked')
+    const clip = line({ title: 'Board clip', source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' })
+    const plain = draw(<TopStories edition={edition({ meetings: [clip] })} place={town} today="2026-12-17" />)
+    expect(title(plain)).not.toContain('<a')
+    expect(title(plain)).toContain('Board clip')
+    expect(plain).not.toContain('story-card--linked')
+    expect(plain).not.toContain('granicus.com')
   })
 
   it('lists only what is today or later, and nothing when there is none', () => {
     const e = edition({ next_week: [line({ title: 'Past', occurred_on: '2026-01-01' }), line({ title: 'Later', occurred_on: '2026-01-09' }), line({ title: 'Now', occurred_on: '2026-01-06' })] })
     const up = comingUp(e, '2026-01-06')
     expect(up.map((l) => l.title)).toEqual(['Now', 'Later'])
-    expect(draw(<ComingUp lines={up} today="2026-01-06" place={town} rollup={false} />)).toContain('Today')
-    expect(draw(<ComingUp lines={[]} today="2026-01-06" place={town} rollup={false} />)).toBe('')
+    expect(draw(<ComingUp items={linesComingUp(up)} today="2026-01-06" place={town} />)).toContain('Today')
+    expect(draw(<ComingUp items={[]} today="2026-01-06" place={town} />)).toBe('')
+  })
+
+  // Release review 2026-12-18: a place's Coming up is its posted meetings, with the time (or that none is posted) and room.
+  const meeting = (over: Partial<UpcomingMeeting> = {}): UpcomingMeeting => ({
+    upcoming_meeting_id: 'm1', date: '2026-12-22', time: null, body_name: 'City Council', title: 'City Council Meeting',
+    location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
+  }) // prettier-ignore
+
+  it('lists posted meetings with their time, or "Time not posted", and their room', () => {
+    const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
+    const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
+    expect(html).toContain('22 December 2026 · Time not posted')
+    expect(html).toContain('Council Chamber')
+    expect(html).toContain('29 December 2026 · 5:30 PM')
+    expect(html).toContain('href="https://example.gov/notice"')
+    expect(TIME_NOT_POSTED).toBe('Time not posted')
+  })
+
+  it('shows a coming meeting\'s title as plain words, with its source as a link of its own (#4912)', () => {
+    const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', agenda_url: 'https://example.gov/agenda.pdf' })], '2026-12-18')
+    const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
+    expect(html).toContain('>City Council Meeting</h3>')
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/notice" target="_blank" rel="noopener noreferrer"[^>]*>.*View the meeting notice.*<\/a>/)
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>.*View the agenda.*<\/a>/)
+    expect(html).not.toMatch(/>City Council Meeting<\/a>/)
+    const rollup = linesComingUp([line({ title: 'Board', source_kind: 'upcoming', source_url: 'https://example.gov/x' })])
+    expect(rollup[0]).toMatchObject({ href: 'https://example.gov/x', hrefLabel: 'View the source' })
+  })
+
+  it('drops a meeting before today, and marks a canceled one', () => {
+    const items = meetingsComingUp([meeting({ date: '2026-12-15', title: 'Past' }), meeting({ upcoming_meeting_id: 'm3', canceled: true })], '2026-12-18')
+    expect(items.map((m) => m.title)).toEqual(['City Council Meeting'])
+    expect(draw(<ComingUp items={items} today="2026-12-18" place={town} />)).toContain('Canceled')
+    expect(meetingsComingUp(undefined, '2026-12-18')).toEqual([])
+  })
+
+  it('a county edition keeps its agenda items, each naming its place', () => {
+    const items = linesComingUp([line({ title: 'Board', occurred_on: '2026-12-22', from_name: 'Testville, Alabama' })])
+    expect(draw(<ComingUp items={items} today="2026-12-18" place={town} />)).toContain('22 December 2026 · Testville, Alabama')
   })
 
   it('leads with the newest week that had meetings', () => {
@@ -309,6 +472,8 @@ describe('the front page', () => {
 describe('what each tab ends in', () => {
   it('Front Page: the weekly email, with links to the editions', () => {
     const html = draw(<TownFollow place={town} kind="weekly" />)
+    expect(html).toContain('Set up alerts') // moved here from the masthead (release review 2026-12-18)
+    expect(html).toContain('href="/settings?section=account&amp;tab=following"')
     expect(html).toContain('What&#x27;s happening in Testville?')
     expect(html).toContain('every Monday')
     expect(html).toContain('href="/this-week/testville_0100001/archive"')
@@ -395,6 +560,55 @@ describe('sections', () => {
     expect(draw(<LocalLaws items={[]} total={0} placeName="Testville" />)).toBe('')
   })
 
+  it('links internal local law pages from the title and keeps external sources as a separate link', () => {
+    const html = draw(
+      <LocalLaws
+        total={2}
+        placeName="Testville"
+        items={[
+          {
+            legislative_item_id: 'i1',
+            item_type: 'ordinance',
+            item_subtype: 'ordinance',
+            level: 'local',
+            identifier: 'Ord. 1',
+            title: 'Noise rules',
+            status: 'passed',
+            introduced_date: '2026-01-01',
+            final_action_date: '2026-02-01',
+            jurisdiction_name: 'Testville',
+            state_code: 'AL',
+            state: 'Alabama',
+            source_url: 'https://city.test/ord1',
+            url: '/ordinances/abc123',
+          },
+          {
+            legislative_item_id: 'i2',
+            item_type: 'resolution',
+            item_subtype: 'resolution',
+            level: 'local',
+            identifier: 'Res. 2',
+            title: 'Park hours',
+            status: 'passed',
+            introduced_date: '2026-01-02',
+            final_action_date: null,
+            jurisdiction_name: 'Testville',
+            state_code: 'AL',
+            state: 'Alabama',
+            source_url: 'https://city.test/res2',
+            url: 'https://city.test/res2',
+          },
+        ]}
+      />,
+    )
+    expect(html).toContain('href="/ordinances/abc123"')
+    expect(html).toContain('Ord. 1: Noise rules</a>')
+    expect(html).toContain('<span class="font-medium text-gray-900">Res. 2: Park hours</span>')
+    expect(html).toContain('href="https://city.test/res2"')
+    expect(html).toContain('View the source')
+    expect(html).not.toContain('Res. 2: Park hours</a>')
+  })
+
   it('offers the town\'s own money lenses, including approved public spending (#4217)', () => {
     const on = { placeholder: false }
     const off = { placeholder: true }
@@ -405,5 +619,209 @@ describe('sections', () => {
     ])
     expect(placeTabs({ government: off, spending: on, grants: off, economy: off }).map((t) => t.key)).toEqual(['spending'])
     expect(placeTabs({ government: off, spending: off, grants: off, economy: off })).toEqual([])
+  })
+})
+
+describe('schools and older recordings (#4221)', () => {
+  const district = { jurisdiction_id: 'test_school_district_0100009', name: 'Test School District', website_url: null, schools: 2, meetings: 16, last_meeting_date: '2026-01-13' }
+  const school = (n: number) => ({ ncessch: String(n), name: `Test School ${n}`, school_type: null, is_charter: false, district_name: 'Testville City', school_district_jurisdiction_id: district.jurisdiction_id, address: null, city: 'Testville', zip: null, phone: null, website_url: null })
+
+  it('lists the districts with their recorded meetings, then the schools and the source', () => {
+    const html = draw(<SchoolsBody data={{ total: 2, districts: [district], schools: [school(1), school(2)], school_year: '2024-2025' }} place={town} />)
+    expect(html).toContain('/jurisdiction/test_school_district_0100009/meetings')
+    expect(html).toContain('16 recorded board meetings')
+    // The district's own name, not the federal list's "Testville City", which reads as the city's government.
+    expect(html).toContain('Run by Test School District')
+    expect(html).toContain('January 13, 2026')
+    expect(html).toContain('Test School 2')
+    expect(html).toContain('2024-2025 school year')
+    expect(html).not.toContain('Show all')
+  })
+
+  it('shows 30 schools first and offers the rest', () => {
+    const schools = Array.from({ length: 31 }, (_, i) => school(i + 100))
+    const html = draw(<SchoolsBody data={{ total: 31, districts: [], schools, school_year: null }} place={town} />)
+    expect(html).toContain('Show all 31')
+    expect(html).not.toContain('Test School 130')
+  })
+
+  it('says so when a place has no schools, or a district has no recording', () => {
+    expect(draw(<SchoolsBody data={{ total: 0, districts: [], schools: [], school_year: null }} place={town} />)).toContain('no public schools on file')
+    expect(draw(<DistrictCard d={{ ...district, meetings: 0, last_meeting_date: null }} own={false} />)).toContain('no recorded board meetings')
+  })
+
+  it('lists older recordings by date, and how many there are', () => {
+    const data = { total: 16, recordings: [{ video_id: 'abcdefghijk', title: 'School board meeting', meeting_date: '2026-01-13' }] }
+    const at = (today: string) => draw(<RecordingList placeName="Test School District" data={data} today={new Date(today)} />)
+    const html = at('2026-12-17T12:00:00')
+    expect(html).toContain('We have 16 recordings for Test School District, and none from the last few months.')
+    expect(at('2026-01-20T12:00:00')).toContain('We have 16 recordings for Test School District.')
+    expect(html).toContain('/meetings/video/abcdefghijk')
+    expect(shortDate('2026-01-13')).toBe('January 13, 2026')
+  })
+})
+
+describe('public safety (#4225)', () => {
+  const station = (n: number, kind: string, extra = {}) => ({
+    station_id: `s${n}`,
+    kind,
+    name: `Station ${n}`,
+    address: `${n} Main St`,
+    city: 'Testville',
+    zip: '35401',
+    lat: 33.2,
+    lon: -87.5,
+    ...extra,
+  })
+  const data = (stations: ReturnType<typeof station>[]) => ({
+    total: stations.length,
+    fire_ems: stations.filter((s) => s.kind === 'fire_ems').length,
+    police: stations.filter((s) => s.kind === 'police').length,
+    stations,
+    attribution: 'USGS National Structures Dataset',
+    source_url: 'https://www.usgs.gov/national-structures-dataset',
+  })
+
+  it('shows summary links on the left first, then drills into list and map with directions and source', () => {
+    const sample = data([station(1, 'fire_ems'), station(2, 'fire_ems'), station(3, 'police')])
+    const summaryHtml = draw(<PublicSafetyBody data={sample} place={town} />)
+    expect(summaryHtml).toContain('stations-summary-links')
+    expect(summaryHtml).toContain('2 fire and EMS stations')
+    expect(summaryHtml).toContain('1 police station')
+    expect(summaryHtml).toContain('?kind=fire_ems')
+    expect(summaryHtml).toContain('?kind=police')
+    expect(summaryHtml).not.toContain('Station 1')
+    expect(summaryHtml).toContain('National Structures Dataset')
+    expect(summaryHtml).toContain('call 911')
+
+    const drillHtml = draw(<PublicSafetyBody data={sample} place={town} selectedKind="fire_ems" />)
+    expect(drillHtml).toContain('Station 1')
+    expect(drillHtml).toContain('Station 2')
+    expect(drillHtml).not.toContain('Station 3')
+    expect(drillHtml).toContain('stations-map-fire_ems')
+    expect(drillHtml).toContain('https://www.google.com/maps/dir/?api=1&amp;destination=33.2,-87.5')
+    expect(drillHtml).toContain('National Structures Dataset')
+    expect(drillHtml).toContain('call 911')
+  })
+
+  it('says so when a place has none, and leaves out directions with no point or address', () => {
+    expect(draw(<PublicSafetyBody data={data([])} place={town} />)).toContain('no fire, EMS or police stations on file')
+    expect(directionsHref({ lat: null, lon: null, address: null, city: null, zip: null })).toBeNull()
+    expect(directionsHref({ lat: null, lon: null, address: '1 Main St', city: 'Testville', zip: null })).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Testville',
+    )
+  })
+
+  it('shows the major story as a single hero card and remaining stories as smaller tiles underneath (#5009)', () => {
+    expect(draw(<PublicSafetyNewsSection items={[]} place={town} />)).toBe('')
+    const html = draw(
+      <PublicSafetyNewsSection
+        place={town}
+        items={[
+          {
+            news_item_id: 'n1',
+            topic_slug: 'violent-crime',
+            title: 'Suspect arrested in connection to Little Rock homicide',
+            url: 'https://news.example/homicide',
+            publisher: 'Example Times',
+            story_at: '2026-12-01T12:00:00Z',
+            source_layer: 'jev_classified',
+          },
+          {
+            news_item_id: 'n2',
+            topic_slug: 'fire-and-ems',
+            title: 'City opens new fire station downtown',
+            url: 'https://news.example/fire',
+            publisher: 'Example Times',
+            story_at: '2026-12-02T12:00:00Z',
+            source_layer: 'jev_classified',
+          },
+        ]}
+      />,
+    )
+    expect(html).toContain('Public safety in the news')
+    expect(html).toContain('data-testid="public-safety-hero"')
+    expect(html).toContain('data-testid="public-safety-tiles"')
+    expect(html).toContain('data-testid="public-safety-tile"')
+    expect(html).toContain('Suspect arrested in connection to Little Rock homicide')
+    expect(html).toContain('City opens new fire station downtown')
+    expect(html).toContain('Violent crime')
+    expect(html).toContain('Fire and EMS')
+    expect(html.match(/data-testid="public-safety-hero"/g)?.length).toBe(1)
+    expect(html).toContain('Headlines naming private people are withheld')
+    expect(html).toContain('/jurisdiction/testville_0100001/news')
+  })
+
+  it('filters and renders public safety events, omitting non-safety events and empty sections (#5009)', () => {
+    const mk = (id: string, title: string, host_name = 'City of Testville') => ({
+      local_event_id: id,
+      host_kind: 'city' as const,
+      host_name,
+      jurisdiction_id: 'testville_0100001',
+      state_code: 'AL',
+      title,
+      event_date: '2099-05-01',
+      event_end_date: null,
+      date_inferred: false,
+      start_time: '10:00',
+      location: 'City Hall',
+      ticket_url: null,
+      source_url: 'https://testville.gov/events/' + id,
+      fetched_at: '2099-04-01T00:00:00Z',
+      more_dates: 0,
+    })
+    const concert = mk('e1', 'Friday Night Jazz')
+    const cop = mk('e2', 'Coffee with a Cop', 'Testville Police Department')
+    const fire = mk('e3', 'Fire Safety Open House')
+    expect(isPublicSafetyEvent(concert)).toBe(false)
+    expect(isPublicSafetyEvent(cop)).toBe(true)
+    expect(isPublicSafetyEvent(fire)).toBe(true)
+    expect(draw(<PublicSafetyEventsSection events={[concert]} place={town} />)).toBe('')
+    const html = draw(<PublicSafetyEventsSection events={[concert, cop, fire]} place={town} />)
+    expect(html).toContain('Public safety events')
+    expect(html).toContain('Coffee with a Cop')
+    expect(html).toContain('Fire Safety Open House')
+    expect(html).not.toContain('Friday Night Jazz')
+    expect(html).toContain('/jurisdiction/testville_0100001/events')
+  })
+})
+
+describe('NextEvents credits Ticketmaster (#4556)', () => {
+  const show = (id: string, host_kind: string) => ({
+    local_event_id: id, host_kind, host_name: 'Test Amphitheater', master_org_id: null, jurisdiction_id: 'testville_0100001',
+    state_code: 'AL', state: 'Alabama', title: 'A Test Band', event_date: '2099-04-01', end_date: null, date_inferred: false,
+    start_time: null, location_text: 'Test Amphitheater', ticket_url: 'https://www.ticketmaster.com/event/TEST1',
+    source_url: 'https://www.ticketmaster.com/event/TEST1', fetched_at: '2099-03-01T00:00:00Z', more_dates: [],
+  })
+  const place = { jurisdiction_id: 'testville_0100001', name: 'Testville' }
+  const html = (kind: string) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <NextEvents data={{ events: [show('a', kind)], total: 1 } as never} place={place} />
+      </MemoryRouter>,
+    )
+  it('only when a Ticketmaster show is listed', () => {
+    expect(html('ticketmaster')).toContain('listed from Ticketmaster')
+    expect(html('venue')).not.toContain('Ticketmaster')
+  })
+})
+
+describe('town loading states (#4772)', () => {
+  it('derives a readable heading from jurisdictionId while loading', () => {
+    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Our Town: Tuscaloosa')
+    expect(townPlaceholderTitle('testville_0100001')).toBe('Our Town: Testville')
+    expect(townPlaceholderTitle('01001')).toBe('Our Town')
+    expect(townPlaceholderTitle('')).toBe('Our Town')
+  })
+
+  it('shows a visible h1 heading while TownLayout is pending', () => {
+    const html = draw(
+      <Routes>
+        <Route path="/jurisdiction/:jurisdictionId" element={<TownLayout />} />
+      </Routes>,
+      '/jurisdiction/tuscaloosa_al_01125',
+    )
+    expect(html).toContain('<h1 class="ld-page-title">Our Town: Tuscaloosa</h1>')
+    expect(html).toContain('aria-busy="true"')
   })
 })

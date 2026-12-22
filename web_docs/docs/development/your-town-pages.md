@@ -15,7 +15,7 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 
 | Address | Page |
 |---|---|
-| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" opens the header's place picker. |
+| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" shows the home page's ZIP or city box. A place we have no page for comes back here, says so and keeps the box. |
 | `/jurisdiction/:id` | Front Page |
 | `/jurisdiction/:id/government` | Government |
 | `/jurisdiction/:id/community` | Community |
@@ -33,8 +33,15 @@ governs an address. A link opens Meetings only when its words say meetings or do
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
-photo with its credit, the date, the name, the tabs, then Our Town Weekly, Get alerts, Save and Follow. It looks the place up
+photo with its credit, the date, the name, the tabs, then Get Our Town Weekly and Save. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.
+
+- **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): "Get Our Town Weekly" opens the box at the end of
+  the page. Follow is offered there (signed in, the button reads "Get Our Town Weekly"; signed out while the server can't
+  send email it stays "Follow", since no email can be promised), with "Alerts on a topic instead? Set up alerts" under
+  it. Save is a bookmark, not a subscription, and stays in the masthead.
+- **The header names the town** on its pages and on its weekly edition (`/jurisdiction/:id`, `/this-week/:id`), from the
+  same place lookup, never the reader's saved town or "Find your town" over it.
 
 - **The masthead is on the photo** ([#4326](https://github.com/getcommunityone/open-navigator/issues/4326)): "Our Town", the
   town's name and the date with the county at the bottom left, the photo credit at the bottom right (below the date on a
@@ -57,9 +64,10 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 |---|---|---|---|
 | Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
-| | Coming up | Agenda items of the newest edition, dated today or later | None are left |
+| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place. A failed load says the meetings coming up could not be loaded, with Try again; it is not shown as none left (#4620) | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
+| | Animal shelter in the town's meetings: the newest three meetings of this government whose captions or meeting minutes and agendas use the topic's words, each with the quote and a "Watch at m:ss" link to that second ("Open the meeting" when we hold no time, or "Open the minutes" / "Open the agenda" for a document with no "Watch at"), linked to the topic's story (#4632, #4636). When a meeting has both minutes and an agenda on the same day, the minutes are shown. The ⓘ says these are phrase matches in automatic captions or printed documents; residents show as "First L." and home addresses are removed | `GET /api/topics/100017/meetings-by-place?jurisdiction_ids=&include_documents=true`, from `topic_transcript_link` and `topic_document_link` | None of the town's own meetings or documents match |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
 | | Money, Government and Community teasers, data stories | Links | Never |
 | Local News | Headlines, newest first, each naming its newsroom and opening the newsroom's page. A story we hold only as a headline says "Search for this story" instead | `GET /api/news?jurisdiction_id=` | The tab isn't drawn when we hold no story; the address says so |
@@ -69,11 +77,14 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
-| Events | Shows and community events, soonest first | `GET /api/places/{id}/events` ([Local events](./local-events.md)) | The tab isn't drawn when none are coming up; the address says so |
-| Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
+| Schools | The school districts here with their recorded board meetings, then the public schools A to Z | `GET /api/places/{id}/schools` ([Schools data](./public-schools.md)) | The tab isn't drawn when we hold no schools; the address says so |
+| Public Safety | The fire and EMS stations here, then the police stations, each with its address and directions (drill-down list and map via `?kind=fire_ems|police`); public-safety news headlines (when any pass `news_gate`); upcoming public-safety events (when any match) | `GET /api/places/{id}/public-safety` (`public.public_safety_station`, USGS #4220); `GET /api/news?jurisdiction_id=&topics=` (#5009); `GET /api/places/{id}/events` | The tab isn't drawn when we hold no station; news and events sections are left out when empty |
+| Events | Shows and community events, soonest first; boat and firearm licenses (when on record) | `GET /api/places/{id}/events` ([Local events](./local-events.md)); `GET /api/money-programs?jurisdiction_id=&section=entertainment` ([Resident money programs](../data-sources/resident-money-programs.md)) | The tab isn't drawn when none are coming up; the address says so |
+| Meetings | Latest meetings, Disputed decisions, Minutes compared with our video summary | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Older recordings (`GET /api/places/{id}/recordings`) when none is recent; says so only when the town has no recording at all |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
 | Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
 | | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
+| | Incentives, deductions and licenses (rebates, public programs, short-term rental fees, boat and firearm licenses) | `GET /api/money-programs?jurisdiction_id=&section=money` ([Resident money programs](../data-sources/resident-money-programs.md)) | Left out when no checked rows are on record |
 
 Places of worship follows [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md). It shows the neutral line, no
 way to give, no worship services and no faith names. Topic events will join it when we hold some; on 17 December 2026 we
@@ -119,6 +130,20 @@ Government spending follows the same rule:
 - **Public spending** shows only approved public money: denied, withdrawn, only-presented and only-discussed
   decisions are left out, private developer costs are left out, and two instruments for the same project count once
   ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)). The lens is empty when none remain.
+  Since [#4485](https://github.com/getcommunityone/open-navigator/issues/4485):
+  - Each decision counts the largest of its own public money items (`event_financial_item`, government money going
+    out), never the decision's `net_dollar_impact`, which can mix in a private project.
+  - Revenue (fees, fines, taxes, levies), a company's own investment in a tax abatement, and items described as
+    proposals, scenarios, estimates, requests or hyperbole are not spending.
+  - An outcome is approved only when nothing in it negates or refuses the approval ("disapproved", "not accepted",
+    "failed", "tabled", "no formal vote").
+    Since [#4522](https://github.com/getcommunityone/open-navigator/issues/4522) the dbt macro `civic_outcome_polarity`,
+    which gives each decision's outcome a sign for the interestingness score's reversal check, reads outcomes the same
+    way: a negated approval is -1, and an outcome naming both an approval and a refusal, or an approval word with no
+    vote, is 0. It changed 68 of 12,532 decisions on 2026-12-18.
+  - Contract lines found by a search are no longer added: they carry no approval or funding check.
+  - The headline has an ⓘ that says what is added up and what is left out, and that the amounts come from AI readings
+    of meetings.
 
 ## What each page ends in
 
@@ -131,6 +156,8 @@ event it already sends ([Analytics events](./analytics-events.md)).
 | Local News | Open the newsroom's story, or follow the town |
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
 | Community | Call a shelter, food pantry or health center, or open its page. No ask for money: the reader may need help now (#4288) |
+| Schools | Open a school's website, call its office, or follow the town |
+| Public Safety | Get directions to a station, or follow the town. The page says to call 911 in an emergency |
 | Events | Open the host's page or the ticket link, or follow the town |
 | Meetings | Follow the town |
 | Where your taxes go | Follow the town, then the $1 a year ask ([Donations](./donations.md)) |
@@ -141,9 +168,19 @@ A tab is added when we hold records for it, so none opens an empty page.
 
 | Tab | Waiting on |
 |---|---|
-| Schools | A link from a town to the school districts that serve it ([#4221](https://github.com/getcommunityone/open-navigator/issues/4221)) |
-| Public Safety, Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
+| Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
+
+Public Safety's station source (2026-12-18, #4225) is the USGS National Structures Dataset, public domain, which we already load
+for the map. It holds buildings only: no officer, call or incident, so nothing on the tab is about a person. USGS files fire
+and EMS stations under one code, so the page lists them together. A city or town lists the stations that stand inside it,
+and a county the stations anywhere in it. Since #5009, the tab also shows "Public safety in the news" (curated topics
+`violent-crime`, `theft-and-break-ins`, `youth-crime`, `police-staffing`, `fire-and-ems`, `guns`, `license-plate-readers`)
+under the existing `news_gate` privacy rules (local government actions only; individual incident reports and headlines
+naming private people are withheld), and "Public safety events" filtered from the town's upcoming events.
 
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
-([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
+([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and
+it says what the tab shows (each subject's share of the town's spending beside its share of the decisions in its
+meetings), not the generic "Pick your town"; the links into it use the same words and never promise a "Budget Watch" or a
+check of "rhetoric" ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

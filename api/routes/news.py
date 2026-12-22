@@ -38,15 +38,28 @@ _MARK_TAG_RE = re.compile(r"</?mark>", re.IGNORECASE)
 class NewsItem(BaseModel):
     news_story_id: str
     news_item_id: str | None = Field(None, description="The feed item; null for a story a person pasted (#3199).")
+    topic_slug: str | None = Field(None, description="Curated topic slug matched by this story (#5009).")
+    topic_confidence: float | None = Field(None, description="Jev confidence for the classified public-safety topic (#5009).")
+    is_serious_public_safety_p: float | None = Field(None, description="Jev probability (0-1) that the item is a serious public-safety matter (#5009).")
+    is_policy_or_budget_p: float | None = Field(None, description="Jev probability (0-1) that the item is about policy, budget, or staffing (#5009).")
+    severity_score: float | None = Field(None, description="Jev 0-3 severity rubric score (#5009).")
     title: str
     title_marked: str = Field(..., description="The headline with the topic word in <mark>; render with highlightSnippet.")
     url: str = Field(..., description="The publisher's link, or a search for the headline when url_kind is 'search'.")
     url_kind: str = Field("article", description="'article' (the publisher's page) or 'search' (a search for the headline; not the article).")
     source: str | None = Field(None, description="Where the story came from: 'paste' (a person pasted it) or the feed's name.")
     publisher: str | None = None
+    author: str | None = Field(None, description="Journalist byline when available (#4991).")
     story_at: datetime | None = None
     story_at_precision: str | None = Field(None, description="'exact', 'day' or 'about' (counted back from a relative age).")
     state_code: str | None = None
+    archive_url: str | None = Field(
+        None,
+        description=(
+            "The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's "
+            "own news site (source 'ia_local_news', #4916), else null."
+        ),
+    )
 
 
 class NewsResponse(BaseModel):
@@ -127,6 +140,25 @@ def passes_name_gate(title: str, state_code: str | None, jurisdiction: str | Non
     return redact_text(title, state_code, jurisdiction) == title
 
 
+#: Optional Jev public-safety rationale lookup (#5009); skipped gracefully if the staging view is absent.
+JEV_RATIONALE_SQL = (
+    "SELECT news_item_id, topic_confidence, is_serious_public_safety_p, is_policy_or_budget_p, severity_score "
+    "FROM stg_jev__public_safety_news WHERE news_item_id = ANY($1::text[])"
+)
+
+
+async def fetch_jev_rationale(conn: Any, news_item_ids: Iterable[str | None]) -> dict[str, dict[str, Any]]:
+    """Fetch optional Jev public-safety rationale signals for the returned feed items."""
+    ids = sorted({nid for nid in news_item_ids if nid})
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(JEV_RATIONALE_SQL, ids)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+        return {}
+    return {r["news_item_id"]: dict(r) for r in rows}
+
+
 def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
     """Name gate and de-duplication over candidate rows (newest first). Returns (kept, withheld_by_name_gate).
     Two rows with one headline (the same story under two URLs, or one story under two topics) keep the first."""
@@ -149,15 +181,23 @@ def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
 
 
 def build_news_query(
-    topic: str | None, state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+    topic: str | None,
+    state_code: str | None,
+    city: str | None,
+    jurisdiction_id: str | None = None,
+    topics: list[str] | None = None,
 ) -> tuple[str, list]:
     """SQL and params: candidate stories in scope, newest first, capped. The place name comes from ``jurisdictions``.
-    ``jurisdiction_id`` is one government exactly (#4219), where ``city`` matches any place of that name."""
+    ``jurisdiction_id`` is one government exactly (#4219), where ``city`` matches any place of that name.
+    ``topics`` narrows to any of the given curated topic slugs (#5009)."""
     params: list = [topic, state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP]
-    exact = ""
+    extra = ""
     if jurisdiction_id:
         params.append(jurisdiction_id)
-        exact = "      AND s.jurisdiction_id = $5::text\n"
+        extra += f"      AND s.jurisdiction_id = ${len(params)}::text\n"
+    if topics:
+        params.append(topics)
+        extra += f"      AND s.topic_slug = ANY(${len(params)}::text[])\n"
     sql = """
     SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.match_text, s.url, s.url_kind, s.source,
            s.publisher, s.story_at, s.story_at_precision, s.state_code, j.name AS jurisdiction_name
@@ -166,26 +206,72 @@ def build_news_query(
     WHERE ($1::text IS NULL OR s.topic_slug = $1::text)
       AND ($2::text IS NULL OR s.state_code = $2::text)
       AND ($3::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$3::text") + """))
-""" + exact + """    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
+""" + extra + """    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
     LIMIT $4::int
     """
     return sql, params
 
 
+#: How far back a place's own news-site stories are served (#4916): the last four weeks.
+LOCAL_NEWS_DAYS = 28
+
+
+def build_local_news_query(
+    state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+) -> tuple[str, list] | None:
+    """SQL and params for the local government stories from a place's own news site (``place_local_news``, #4916),
+    from the last ``LOCAL_NEWS_DAYS`` days, newest first, capped. None for a national request: these stories are
+    only ever shown for the place they serve. Rows have the same columns as ``build_news_query``'s, plus
+    ``archive_url``."""
+    if not (state_code or city or jurisdiction_id):
+        return None
+    params: list = [state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP, LOCAL_NEWS_DAYS]
+    exact = ""
+    if jurisdiction_id:
+        params.append(jurisdiction_id)
+        exact = "      AND l.jurisdiction_id = $5::text\n"
+    sql = """
+    SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug, l.title, l.match_text,
+           l.url, 'article' AS url_kind, 'ia_local_news' AS source, l.publisher, l.author, l.story_at, l.story_at_precision,
+           l.state_code, j.name AS jurisdiction_name, l.archive_url
+    FROM place_local_news l
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
+    WHERE ($1::text IS NULL OR l.state_code = $1::text)
+      AND ($2::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$2::text") + """))
+      AND l.story_at >= now() - make_interval(days => $4::int)
+""" + exact + """    ORDER BY l.story_at DESC NULLS LAST, l.place_local_news_id
+    LIMIT $3::int
+    """
+    return sql, params
+
+
+def newest_first(rows: Iterable[Any]) -> list[Any]:
+    """Rows from both queries in one list, newest first; a row with no date goes last."""
+    return sorted(rows, key=lambda r: (r["story_at"] is not None, r["story_at"] or datetime.min), reverse=True)
+
+
 @router.get("", response_model=NewsResponse)
 async def news(
     topic: str | None = Query(None, description="Curated topic slug (curated_topics.query_id)."),
+    topics: str | None = Query(None, description="Optional comma-separated curated topic slugs (#5009)."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
     city: str | None = Query(None, description="Optional city; case-insensitive match on the place name."),
     jurisdiction_id: str | None = Query(None, description="One government exactly, by its id (#4219)."),
     limit: int = Query(10, ge=1, le=50),
 ) -> NewsResponse:
-    """Local-government news headlines for a topic and place, newest first, each with the topic word marked.
+    """Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
+    topic and a place, the place's own local news sites' local government stories from the last four weeks come too
+    (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
 
     Example:
         GET /api/news?topic=data-centers&state=AL&limit=5
     """
     topic_clean = topic.strip().lower() if topic and topic.strip() else None
+    topics_list = (
+        sorted({t.strip().lower() for t in topics.split(",") if t.strip()})
+        if topics and topics.strip()
+        else None
+    )
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() else None
     try:
@@ -193,15 +279,25 @@ async def news(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     with tracer.start_as_current_span("news.list") as span:
-        span.set_attribute("news.topic", topic_clean or "")
+        span.set_attribute("news.topic", topic_clean or (",".join(topics_list) if topics_list else ""))
         span.set_attribute("news.scope_level", "place" if place_id else "city" if city_clean else ("state" if state_code else "national"))
-        sql, params = build_news_query(topic_clean, state_code, city_clean, place_id)
+        sql, params = build_news_query(topic_clean, state_code, city_clean, place_id, topics_list)
+        rationale: dict[str, dict[str, Any]] = {}
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
+                local = build_local_news_query(state_code, city_clean, place_id) if not topic_clean else None
+                if local:
+                    try:
+                        local_rows = await conn.fetch(local[0], *local[1])
+                    except asyncpg.exceptions.UndefinedTableError:
+                        local_rows = []  # not published here yet (#4916): the other stories still serve
+                    rows = newest_first([*rows, *local_rows])
+                    span.set_attribute("news.local_site_candidates", len(local_rows))
                 latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
                 tracked = bool(await conn.fetchval(TOPIC_TRACKED_SQL, topic_clean)) if topic_clean else None
+                rationale = await fetch_jev_rationale(conn, (r.get("news_item_id") for r in rows))
                 await ensure_place_names(conn, [state_code, *(r["state_code"] for r in rows)])
             await ensure_officials()
         except asyncpg.exceptions.UndefinedTableError:
@@ -218,16 +314,143 @@ async def news(
             NewsItem(
                 news_story_id=r["news_story_id"],
                 news_item_id=r["news_item_id"],
+                topic_slug=r.get("topic_slug"),
+                topic_confidence=(rationale.get(r["news_item_id"] or "", {}).get("topic_confidence")),
+                is_serious_public_safety_p=(rationale.get(r["news_item_id"] or "", {}).get("is_serious_public_safety_p")),
+                is_policy_or_budget_p=(rationale.get(r["news_item_id"] or "", {}).get("is_policy_or_budget_p")),
+                severity_score=(rationale.get(r["news_item_id"] or "", {}).get("severity_score")),
                 title=_MARK_TAG_RE.sub("", r["title"]),
                 title_marked=mark_title(r["title"], r["match_text"]),
                 url=r["url"],
                 url_kind=r.get("url_kind") or "article",
                 source=r.get("source"),
                 publisher=r["publisher"],
+                author=r.get("author"),
                 story_at=r["story_at"],
                 story_at_precision=r.get("story_at_precision"),
                 state_code=r["state_code"],
+                archive_url=r.get("archive_url"),
             )
             for r in kept[:limit]
         ]
         return NewsResponse(items=items, total=len(kept), checked_through=latest, topic_tracked=tracked)
+
+
+class NewsCitation(BaseModel):
+    """One verifiable source link held for a news story (#5045)."""
+
+    label: str
+    url: str
+    kind: str = Field(..., description="'source' (publisher or search link) or 'archive' (archive.org snapshot).")
+
+
+class NewsDetail(BaseModel):
+    """Intermediary detail view for one news story (#5045)."""
+
+    news_story_id: str
+    news_item_id: str | None = None
+    title: str
+    url: str
+    url_kind: str = "article"
+    archive_url: str | None = None
+    publisher: str | None = None
+    author: str | None = None
+    source: str | None = None
+    story_at: datetime | None = None
+    story_at_precision: str | None = None
+    state_code: str | None = None
+    jurisdiction_id: str | None = None
+    jurisdiction_name: str | None = None
+    topic_slug: str | None = None
+    summary: str | None = None
+    citations: list[NewsCitation] = Field(default_factory=list)
+
+
+_NEWS_DETAIL_FROM_STORY_SQL = """
+    SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.url, s.url_kind,
+           s.source, s.publisher, s.story_at, s.story_at_precision, s.state_code,
+           s.jurisdiction_id, j.name AS jurisdiction_name,
+           l.archive_url, l.author
+    FROM news_story s
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
+    LEFT JOIN LATERAL (
+        SELECT p.archive_url, p.author
+        FROM place_local_news p
+        WHERE p.news_item_id = s.news_item_id OR p.url = s.url
+        ORDER BY (p.archive_url IS NOT NULL AND p.archive_url <> '') DESC
+        LIMIT 1
+    ) l ON TRUE
+    WHERE s.news_story_id = $1::text
+    LIMIT 1
+"""
+
+_NEWS_DETAIL_FROM_LOCAL_SQL = """
+    SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug,
+           l.title, l.url, 'article' AS url_kind,
+           l.site_key AS source, l.publisher, l.story_at, l.story_at_precision, l.state_code,
+           l.jurisdiction_id, j.name AS jurisdiction_name,
+           l.archive_url, l.author
+    FROM place_local_news l
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
+    WHERE l.place_local_news_id = $1::text
+    LIMIT 1
+"""
+
+
+@router.get("/{news_story_id}", response_model=NewsDetail)
+async def get_news_detail(news_story_id: str) -> NewsDetail:
+    """Return source, archive.org link (when held), summary (when held), and citations for one news story (#5045)."""
+    pool = await get_db_pool()
+    row = None
+    try:
+        async with pool.acquire() as conn:
+            try:
+                row = await conn.fetchrow(_NEWS_DETAIL_FROM_STORY_SQL, news_story_id)
+            except asyncpg.exceptions.UndefinedTableError:
+                row = None
+            if row is None:
+                try:
+                    row = await conn.fetchrow(_NEWS_DETAIL_FROM_LOCAL_SQL, news_story_id)
+                except asyncpg.exceptions.UndefinedTableError:
+                    row = None
+    except Exception as exc:
+        logger.exception("news detail failed")
+        raise HTTPException(status_code=503, detail="News is unavailable right now.") from exc
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="News story not found.")
+
+    url_kind = row["url_kind"] or "article"
+    publisher = row["publisher"]
+    url = row["url"]
+    archive_url = row["archive_url"]
+    citations: list[NewsCitation] = []
+    if url:
+        label = (
+            f"Headline search ({publisher})" if url_kind == "search" and publisher
+            else "Headline search" if url_kind == "search"
+            else publisher or "Original source"
+        )
+        citations.append(NewsCitation(label=label, url=url, kind="source"))
+    if archive_url:
+        citations.append(NewsCitation(label="Internet Archive (archive.org) snapshot", url=archive_url, kind="archive"))
+
+    return NewsDetail(
+        news_story_id=row["news_story_id"],
+        news_item_id=row["news_item_id"],
+        title=_MARK_TAG_RE.sub("", row["title"] or ""),
+        url=url,
+        url_kind=url_kind,
+        archive_url=archive_url,
+        publisher=publisher,
+        author=row["author"],
+        source=row["source"],
+        story_at=row["story_at"],
+        story_at_precision=row["story_at_precision"],
+        state_code=row["state_code"],
+        jurisdiction_id=row["jurisdiction_id"],
+        jurisdiction_name=row["jurisdiction_name"],
+        topic_slug=row["topic_slug"],
+        summary=None,
+        citations=citations,
+    )

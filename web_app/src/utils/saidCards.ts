@@ -50,10 +50,10 @@ export function positionChips(slug: string, m: Pick<TopicMeeting, 'public_stance
   return out
 }
 
-/** "Amy N. · Resident", the name as served; null when the record names nobody (the card then says so). */
+/** "Amy N. · Resident", or the role alone when the name is absent; null when the record has neither (the card then says so). */
 export function speakerLine(m: Pick<TopicMeeting, 'speaker_display_name' | 'speaker_role'>): string | null {
-  if (!m.speaker_display_name) return null
-  return [m.speaker_display_name, m.speaker_role].filter(Boolean).join(' · ')
+  const parts = [m.speaker_display_name?.trim(), m.speaker_role?.trim()].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 /** "Also spoke on it: Tracy B., Lee K. and 2 more"; null with no named commenter. */
@@ -101,7 +101,7 @@ export function saidSummary(slug: string, total: number, c: TopicSaidCounts | nu
   return line
 }
 
-/** "2 decisions on gun control; 7 more mention guns in passing." from the endpoint's real totals. */
+/** "2 decisions on firearms; 7 more mention guns in passing." from the endpoint's real totals. */
 export function decisionsSummary(onTotal: number, passingTotal: number, topicWord: string, mentionWord: string): string {
   const dec = (n: number) => `${fmt(n)} ${n === 1 ? 'decision' : 'decisions'}`
   const on = onTotal > 0 ? `${dec(onTotal)} on ${topicWord}` : `No decision on ${topicWord} itself`

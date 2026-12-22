@@ -106,6 +106,62 @@ GRANT_COUNT_CAP = 5000
 # True to restore full people search once storage allows.
 PERSONS_SEARCH_ENABLED = False
 
+# Search types backed by tables that may be absent from a serving database
+# (for example NON_SERVING on Lakebase / Neon, #4330). Checked via one cached
+# to_regclass catalog lookup before dispatching sub-searches so missing tables
+# report unserved_types instead of silently returning 0 results.
+TYPE_REQUIRED_TABLES: Dict[str, tuple[str, ...]] = {
+    'organizations': ('public.mdm_organization', 'public.mdm_organization_nonprofit'),
+    'grants': ('public."grant"',),
+}
+TABLE_PRESENCE_TTL_S = 60.0
+_table_presence_cache: Dict[str, tuple[datetime, bool]] = {}
+
+
+async def _find_unserved_types(requested_types: List[str]) -> set[str]:
+    """Return requested types whose required serving tables are missing (#4330).
+
+    Uses a single ``to_regclass`` query with a short TTL cache so a newly
+    published table is picked up within a minute. Fails open (returns no
+    unserved types and skips caching) if the database pool cannot be reached.
+    """
+    needed_types = [t for t in requested_types if t in TYPE_REQUIRED_TABLES]
+    if not needed_types:
+        return set()
+
+    needed_tables = sorted({tbl for t in needed_types for tbl in TYPE_REQUIRED_TABLES[t]})
+    now = datetime.now()
+    presence: Dict[str, bool] = {}
+    to_check: List[str] = []
+    for tbl in needed_tables:
+        cached = _table_presence_cache.get(tbl)
+        if cached and (now - cached[0]).total_seconds() < TABLE_PRESENCE_TTL_S:
+            presence[tbl] = cached[1]
+        else:
+            to_check.append(tbl)
+
+    if to_check:
+        try:
+            pool = await search_postgres.get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT t, to_regclass(t) IS NOT NULL FROM unnest($1::text[]) AS t",
+                    to_check,
+                )
+            for row in rows:
+                exists = bool(row[1])
+                presence[row[0]] = exists
+                _table_presence_cache[row[0]] = (now, exists)
+        except Exception as e:
+            logger.warning(f"Skipping unserved-type table check: {_format_exc(e)}")
+            return set()
+
+    return {
+        t
+        for t in needed_types
+        if any(presence.get(tbl) is False for tbl in TYPE_REQUIRED_TABLES[t])
+    }
+
 # Every.org API config (fallback only)
 EVERYORG_API_KEY = os.getenv('EVERYORG_API_KEY', '')
 EVERYORG_API_BASE = "https://partners.every.org/v0.2"
@@ -417,7 +473,7 @@ async def _org_filter_where(
     if query and query.strip():
         where_clauses.append(
             "to_tsvector('english', m.org_name) @@ "
-            f"plainto_tsquery('english', ${param_idx})"
+            f"{search_postgres.text_tsquery(query, param_idx)}"
         )
         params.append(query)
         param_idx += 1
@@ -676,13 +732,16 @@ async def count_leaders(
                 idx += 1
 
             if has_query:
+                # Whole-word matching (#4634) mirrors search_officials_pg so
+                # "oral health" never counts "Behavioral Health" officials.
                 where_clauses.append(
-                    f"(full_name ILIKE ${idx} "
-                    f"OR title ILIKE ${idx} "
-                    f"OR jurisdiction ILIKE ${idx})"
+                    f"((full_name ILIKE ${idx} AND full_name ~* ${idx + 1}) "
+                    f"OR (title ILIKE ${idx} AND title ~* ${idx + 1}) "
+                    f"OR (jurisdiction ILIKE ${idx} AND jurisdiction ~* ${idx + 1}))"
                 )
-                params.append(f"%{q}%")
-                idx += 1
+                params.append(search_postgres.like_pattern(q))
+                params.append(search_postgres.word_pattern(q))
+                idx += 2
 
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             sql = f"SELECT count(*) FROM contact_official WHERE {where_sql}"
@@ -989,7 +1048,7 @@ async def count_events(
 
     1. ANALYZED — public.event_meeting: the same state_code filter, the same
        exact-name city scope (jurisdiction_name OR city), and the same
-       body/jurisdiction/summary/city ILIKE (+ child-decision FTS) for a query.
+       body/jurisdiction/summary/city whole-word match (word_pattern, + child-decision FTS) for a query.
     2. UNANALYZED — DISTINCT video_id from public.event_documents where
        event_id IS NULL, same state/city scope, query = a match in the
        title or the text (search_postgres.transcript_rows_sql), EXCLUDING video_ids
@@ -1025,12 +1084,14 @@ async def count_events(
             # $n, so each value is registered once and its index reused.
             params: List[Any] = []
 
-            q_like_idx = q_fts_idx = None
+            q_like_idx = q_fts_idx = q_word_idx = None
             if has_query:
-                params.append(f"%{q}%")
+                params.append(search_postgres.like_pattern(q))
                 q_like_idx = len(params)
-                params.append(q)
+                params.append(search_postgres.expand_phrase_spellings(q))
                 q_fts_idx = len(params)
+                params.append(search_postgres.word_pattern(q))
+                q_word_idx = len(params)
 
             state_idx = None
             if norm_state:
@@ -1072,11 +1133,11 @@ async def count_events(
                 # matches OR when a child decision (linked by c1_event_id) matches
                 # the same English-FTS used by count_decisions.
                 em_where.append(
-                    f"(em.body_name ILIKE ${q_like_idx} OR em.jurisdiction_name ILIKE ${q_like_idx} "
-                    f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
+                    f"(em.body_name ~* ${q_word_idx} OR em.jurisdiction_name ~* ${q_word_idx} "
+                    f"OR em.meeting_summary ~* ${q_word_idx} OR em.city ~* ${q_word_idx} "
                     f"OR EXISTS (SELECT 1 FROM event_decision d "
                     f"WHERE d.c1_event_id = em.c1_event_id "
-                    f"AND d.search_tsv @@ plainto_tsquery('english', ${q_fts_idx})))"
+                    f"AND d.search_tsv @@ {search_postgres.text_tsquery(q, q_fts_idx)}))"
                 )
             if state_idx:
                 em_where.append(f"em.state_code = ${state_idx}")
@@ -1147,7 +1208,7 @@ async def count_events(
             # #1007: meetings found only through a verbatim meeting passage (data_center_meeting_mention),
             # the same third leg search_events_pg returns, so the tab total matches the list.
             if has_query:
-                _match = f"plainto_tsquery('english', ${q_fts_idx})"
+                _match = search_postgres.text_tsquery(q, q_fts_idx)
             elif topic_idx:
                 _match = f"to_tsquery('english', ${topic_idx})"
             else:
@@ -1178,7 +1239,7 @@ async def count_events(
                 SELECT
                     (SELECT count(*) FROM event_meeting em WHERE {em_where_sql})
                   + (SELECT count(DISTINCT {ed_key})
-                       FROM {search_postgres.transcript_rows_sql(q_like_idx, q_fts_idx)} WHERE {ed_where_k})
+                       FROM {search_postgres.transcript_rows_sql(q_like_idx, q_fts_idx, search_postgres.is_phrase_query(q))} WHERE {ed_where_k})
                   {dm_count_sql}
             """
 
@@ -1276,7 +1337,7 @@ async def count_decisions(
                 # replacement for the old ad-hoc to_tsvector, matching
                 # search_decisions_pg.
                 where_clauses.append(
-                    f"(d.search_tsv @@ plainto_tsquery('english', ${idx}))"
+                    f"(d.search_tsv @@ {search_postgres.text_tsquery(q, idx)})"
                 )
                 params.append(q)
                 idx += 1
@@ -1371,11 +1432,11 @@ async def count_bills(
             if has_query:
                 where_clauses.append(
                     f"(to_tsvector('english', COALESCE(title, '')) "
-                    f"@@ plainto_tsquery('english', ${idx}) "
+                    f"@@ {search_postgres.text_tsquery(q, idx)} "
                     f"OR LOWER(official_number) LIKE LOWER(${idx + 1}))"
                 )
                 params.append(q)
-                params.append(f"%{q}%")
+                params.append(search_postgres.like_pattern(q))
                 idx += 2
 
             where_clauses.extend(search_postgres.decision_date_exists(dates, params, "event_bill.c1_event_id"))
@@ -1492,9 +1553,9 @@ async def count_documents(
 
             if has_query:
                 where_clauses.append(
-                    f"to_tsvector('english', content) @@ plainto_tsquery('english', ${idx})"
+                    f"to_tsvector('english', content) @@ {search_postgres.text_tsquery(q, idx)}"
                 )
-                params.append(q)
+                params.append(search_postgres.expand_phrase_spellings(q))
                 idx += 1
 
             where_clauses.extend(search_postgres.date_range_where(search_postgres.text_day("event_date", has_query), dates, params))
@@ -1582,9 +1643,9 @@ async def count_meeting_documents(
                 where_clauses.append(
                     "to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
                     "|| ' ' || coalesce(body_name, '')) "
-                    f"@@ plainto_tsquery('english', ${idx})"
+                    f"@@ {search_postgres.text_tsquery(q, idx)}"
                 )
-                params.append(q)
+                params.append(search_postgres.expand_phrase_spellings(q))
                 idx += 1
 
             where_clauses.extend(search_postgres.date_range_where(search_postgres.text_day("doc_date", has_query), dates, params))
@@ -1873,11 +1934,13 @@ async def count_grants(
 
             if has_query:
                 where_clauses.append(
-                    f"(grantor_name ILIKE ${idx} OR grantee_name ILIKE ${idx} "
-                    f"OR purpose ILIKE ${idx})"
+                    f"((grantor_name ILIKE ${idx} AND grantor_name ~* ${idx + 1}) "
+                    f"OR (grantee_name ILIKE ${idx} AND grantee_name ~* ${idx + 1}) "
+                    f"OR (purpose ILIKE ${idx} AND purpose ~* ${idx + 1}))"
                 )
-                params.append(f"%{q}%")
-                idx += 1
+                params.append(search_postgres.like_pattern(q))
+                params.append(search_postgres.word_pattern(q))
+                idx += 2
 
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             # Cap the work: stop counting once GRANT_COUNT_CAP matches are seen.
@@ -2132,6 +2195,7 @@ async def unified_search(
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
     counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
+    per_type: bool = Query(False, description="When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories."),
     date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
     date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from."),
     sort: str = Query('relevance', description="Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc")
@@ -2200,7 +2264,10 @@ async def unified_search(
         # neither search_persons_pg nor count_persons runs, so the heavy mdm_person
         # graph is never touched. 'people'/'person' aliases already normalized to
         # 'persons' above, so they're covered too. See PERSONS_SEARCH_ENABLED.
+        unserved_types: set[str] = set()
         if not PERSONS_SEARCH_ENABLED:
+            if types and 'persons' in requested_types:
+                unserved_types.add('persons')
             requested_types = [t for t in requested_types if t != 'persons']
 
         # #4268: a type with no date can't answer "since June", so it is left out rather than shown whole.
@@ -2274,18 +2341,28 @@ async def unified_search(
         if jurisdiction_levels:
             jurisdiction_levels_list = [level.strip() for level in jurisdiction_levels.split(',')]
         
+        unserved_types.update(await _find_unserved_types(requested_types))
+        active_types = [t for t in requested_types if t not in unserved_types]
+        if unserved_types:
+            logger.info(f"ℹ️ Unserved types skipped: {sorted(unserved_types)}")
+
         logger.info(f"📋 Requested types: {requested_types}, calculated offset: {offset}")
         
         all_results = []
         
         # Optimize for single-type browse mode (no query)
         # Let database handle pagination for efficiency
-        use_db_pagination = not q and len(requested_types) == 1
+        use_db_pagination = not q and len(active_types) == 1
         
         if use_db_pagination:
             # Single-type browse: pass offset to DB for efficient pagination
             search_limit = limit
             search_offset = offset
+        elif per_type:
+            # Typeahead preview mode only displays `limit` items per type —
+            # never over-fetch +100 rows per category.
+            search_limit = limit
+            search_offset = 0
         else:
             # Multi-type or search mode: fetch extra for mixing/sorting
             search_limit = offset + limit + 100
@@ -2306,25 +2383,25 @@ async def unified_search(
         # A parallel data change is folding homeowners/residents into mdm_person, so
         # this category will include residents automatically — no API change needed.
         if 'persons' in requested_types:
-            search_tasks.append(('persons', search_postgres.search_persons_pg(q, state, city=city, jurisdiction_id=jurisdiction_id, limit=search_limit)))
+            search_tasks.append(('persons', search_postgres.search_persons_pg(q, state, city=city, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset)))
 
         # "leaders" — elected/appointed government officials (contact_official),
         # title-aware so a query like "Mayor" returns officials (result_type='leader').
         # This is now its OWN category, distinct from "persons". (Aliases
         # 'contacts'/'officials' already normalized to 'leaders' above.)
         if 'leaders' in requested_types:
-            search_tasks.append(('leaders', search_postgres.search_officials_pg(q, state, city=city, limit=search_limit, county_fips=county_fips)))
+            search_tasks.append(('leaders', search_postgres.search_officials_pg(q, state, city=city, limit=search_limit, offset=search_offset, county_fips=county_fips)))
 
         if 'meetings' in requested_types:
             search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort, body_type=body_type, dates=dates)))
 
-        if 'organizations' in requested_types:
+        if 'organizations' in active_types:
             search_tasks.append(('organizations', search_postgres.search_organizations_pg(q, state, city, ntee_code, ein, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset, sort=sort, county_fips=county_fips, org_types=org_types)))
 
         if 'bills' in requested_types:
             search_tasks.append(('bills', search_postgres.search_bills_pg(q, state, session, city=city, limit=search_limit, offset=search_offset, dates=dates)))
 
-        if 'grants' in requested_types:
+        if 'grants' in active_types:
             # Nonprofit grants (public.grant) — ILIKE over grantor/grantee/purpose,
             # ordered by amount DESC. Location filter is by GRANTOR geography
             # (jurisdiction_id via the org bridge, else state/city direct).
@@ -2394,7 +2471,7 @@ async def unified_search(
         org_type_totals: Optional[Dict[str, int]] = None
         organizations_total: Optional[int] = None
 
-        if not q and len(requested_types) == 1 and 'organizations' in requested_types and not want_org_type_facets:
+        if not q and len(active_types) == 1 and 'organizations' in active_types and not want_org_type_facets:
             # Single-type org browse without facets: accurate count (when
             # want_org_type_facets is True, count_organization_types already
             # computes the exact selected total, avoiding a duplicate scan of
@@ -2408,7 +2485,7 @@ async def unified_search(
         # for this query/place scope, plus the exact org total for the selected
         # sub-types (replaces the capped fetched-length estimate). Time-boxed inside
         # count_organization_types; None (timeout) omits the facet.
-        if want_org_type_facets and 'organizations' in requested_types:
+        if want_org_type_facets and 'organizations' in active_types:
             count_tasks.append(('__org_type_facets', count_organization_types(
                 state=state, ntee_code=ntee_code, query=q, city=city,
                 county_fips=county_fips, jurisdiction_id=jurisdiction_id, org_types=org_types,
@@ -2472,7 +2549,7 @@ async def unified_search(
 
         # Grants: public.grant is ~6.7M rows with NO full-text index, so an
         # UNSCOPED count is a ~10s seq-scan. Only run when location-scoped.
-        if 'grants' in requested_types and (state or city or jurisdiction_id):
+        if 'grants' in active_types and (state or city or jurisdiction_id):
             count_tasks.append(('grants', count_grants(
                 query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
             )))
@@ -2483,6 +2560,12 @@ async def unified_search(
             for _, coro in search_tasks:
                 coro.close()
             search_tasks = []
+        if per_type and not counts_only:
+            # Typeahead previews do not display total counts; skipping count_*
+            # queries avoids competing for DB pool slots and cuts preview latency.
+            for _, coro in count_tasks:
+                coro.close()
+            count_tasks = []
         labels = [label for label, _ in search_tasks]
         count_keys = [key for key, _ in count_tasks]
 
@@ -2552,6 +2635,16 @@ async def unified_search(
         if use_db_pagination:
             # DB already paginated - use all results
             paginated_results = all_results
+        elif per_type:
+            # Balanced preview mode: keep up to `limit` results per result_type
+            # so a single high-scoring category never crowds out others.
+            per_type_counts: Dict[str, int] = {}
+            paginated_results = []
+            for r in all_results:
+                seen = per_type_counts.get(r.result_type, 0)
+                if seen < limit:
+                    paginated_results.append(r)
+                    per_type_counts[r.result_type] = seen + 1
         else:
             # Paginate in-memory from combined results
             paginated_results = all_results[offset:offset + limit]
@@ -2639,6 +2732,14 @@ async def unified_search(
         for label in failed_searches:
             if label not in counted_ok:
                 type_totals.pop(label, None)
+        # #4330: a type not served on this site (missing table or disabled) is
+        # omitted from type_totals so callers never read it as 0 results.
+        for label in unserved_types:
+            type_totals.pop(label, None)
+        # Never report the over-fetched buffer length (limit + 100) as a real grants count
+        # when no count_grants query ran (no place filter).
+        if 'grants' in type_totals and 'grants' not in counted_ok and not use_db_pagination:
+            type_totals.pop('grants', None)
         # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
         if failed_searches or any(isinstance(o, Exception) for o in counted):
             search_cache.mark_degraded()
@@ -2678,6 +2779,7 @@ async def unified_search(
             q and q.strip()
             and offset == 0
             and not _SPELL_RETRY.get()
+            and active_types
             and not failed_searches
             and not failed_counts
             and _as_typed_total(type_totals, all_results) == 0
@@ -2712,6 +2814,8 @@ async def unified_search(
             "type_totals": type_totals,  # Add per-type totals
             # #4162: types asked for whose list timed out (their rows are missing, not zero). Empty when none did.
             "timed_out_types": sorted(timed_out_types),
+            # #4330: requested types not served on this site yet (missing table or disabled); never 0.
+            "unserved_types": sorted(unserved_types),
             "results": grouped_results,
             "pagination": {
                 "page": page if offset == 0 or offset == (page - 1) * limit else (offset // limit) + 1,
@@ -2760,6 +2864,24 @@ async def unified_search(
         if org_type_totals is not None:
             response_data["org_type_totals"] = org_type_totals
             response_data["organizations_total"] = organizations_total
+
+        # #4366: when a quoted exact-name search finds no mentions in meetings/transcripts,
+        # tell the reader how many meetings (transcripts) were searched (1-hour cached count).
+        if (
+            search_postgres.is_phrase_query(q)
+            and total_results == 0
+            and not timed_out_types
+            and ("meetings" in requested_types or "documents" in requested_types)
+        ):
+            try:
+                searched_n = await asyncio.wait_for(
+                    count_documents(query=None, state=state, city=city, county_fips=county_fips, dates=dates),
+                    timeout=SUBSEARCH_TIMEOUT_S,
+                )
+                if isinstance(searched_n, int) and searched_n > 0:
+                    response_data["meetings_searched"] = searched_n
+            except Exception as exc:  # noqa: BLE001 — optional zero-result context
+                logger.warning(f"meetings_searched count skipped: {_format_exc(exc, timeout_s=SUBSEARCH_TIMEOUT_S)}")
 
         logger.info(f"✅ Search complete - returning {total_results} total results, {len(paginated_results)} on this page")
         return response_data
@@ -2852,3 +2974,106 @@ async def search_suggestions(
             status_code=500,
             content=error_detail.model_dump()
         )
+
+
+# --- Datamuse cached query completions & related terms ----------------------
+# Uses Datamuse API (free tier up to 100k req/day; API key required starting
+# 2027-02-01 — see web_docs/docs/data-sources/citations.md).
+_DATAMUSE_CACHE: Dict[str, tuple[datetime, Dict[str, Any]]] = {}
+_DATAMUSE_TTL_S = 24 * 3600
+_DATAMUSE_NEG_TTL_S = 300
+_DATAMUSE_API_KEY = os.getenv("DATAMUSE_API_KEY", "").strip()
+
+
+def _clean_datamuse_terms(items: Any, q_lower: str, max_items: int) -> List[str]:
+    """Filter Datamuse word entries to short, clean, non-duplicate phrases."""
+    out: List[str] = []
+    seen = {q_lower}
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        word = (item.get("word") if isinstance(item, dict) else "") or ""
+        w = word.strip().lower()
+        if not w or w in seen:
+            continue
+        # Drop overly long encyclopedia-style titles (e.g. "affordable housing in canada")
+        if len(w.split()) > 4 or " in " in w:
+            continue
+        seen.add(w)
+        out.append(w)
+        if len(out) >= max_items:
+            break
+    return out
+
+
+def _fetch_datamuse_sync(q: str, max_items: int) -> Dict[str, Any]:
+    """Blocking Datamuse HTTP fetch running /sug and /words concurrently with tight timeout."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    base_params: Dict[str, Any] = {}
+    if _DATAMUSE_API_KEY:
+        base_params["k"] = _DATAMUSE_API_KEY
+    headers = {"User-Agent": "open-navigator (CommunityOne)"}
+
+    def _get(url: str, params: Dict[str, Any]) -> Any:
+        resp = requests.get(url, params=params, headers=headers, timeout=1.5)
+        resp.raise_for_status()
+        return resp.json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        sug_fut = pool.submit(
+            _get,
+            "https://api.datamuse.com/sug",
+            {**base_params, "s": q, "max": max_items + 3},
+        )
+        ml_fut = pool.submit(
+            _get,
+            "https://api.datamuse.com/words",
+            {**base_params, "ml": q, "max": max_items + 6},
+        )
+        sug_json = sug_fut.result()
+        ml_json = ml_fut.result()
+    q_lower = q.lower()
+    suggestions = _clean_datamuse_terms(sug_json, q_lower, max_items)
+    related = _clean_datamuse_terms(ml_json, q_lower, max_items)
+    # Remove any term already shown in suggestions
+    sug_set = set(suggestions)
+    related = [w for w in related if w not in sug_set][:max_items]
+    return {
+        "query": q,
+        "suggestions": suggestions,
+        "related": related,
+        "source": "datamuse",
+    }
+
+
+@router.get("/search/related")
+async def search_related_terms(
+    q: str = Query(..., min_length=2, max_length=120, description="Query to complete or expand with related terms"),
+    max: int = Query(5, ge=1, le=8, description="Maximum terms per list"),
+):
+    """Cached completions and related-term chips powered by Datamuse API.
+
+    Fails open to empty lists with ``source: "unavailable"`` on timeout or network error
+    so search UI is never blocked. Credit: Powered by Datamuse API (see citations.md).
+    """
+    cleaned = q.replace('"', "").strip()
+    if len(cleaned) < 2:
+        return {"query": cleaned, "suggestions": [], "related": [], "source": "unavailable"}
+    cache_key = f"{cleaned.lower()}|{max}"
+    now = datetime.now()
+    cached = _DATAMUSE_CACHE.get(cache_key)
+    if cached is not None:
+        ts, payload = cached
+        ttl = _DATAMUSE_TTL_S if payload.get("source") == "datamuse" else _DATAMUSE_NEG_TTL_S
+        if (now - ts).total_seconds() < ttl:
+            return payload
+    try:
+        payload = await asyncio.to_thread(_fetch_datamuse_sync, cleaned, max)
+    except Exception as exc:
+        logger.debug(f"Datamuse related lookup unavailable for {cleaned!r}: {_format_exc(exc)}")
+        payload = {"query": cleaned, "suggestions": [], "related": [], "source": "unavailable"}
+    if len(_DATAMUSE_CACHE) > 2000:
+        _DATAMUSE_CACHE.clear()
+    _DATAMUSE_CACHE[cache_key] = (now, payload)
+    return payload

@@ -136,6 +136,10 @@ strip) now draw two groups, "So far" first, directly under the meeting counts, t
   counted); News; Data center sites or Cameras.
 - A count the API doesn't serve (no bill status, no ballot counts) shows "—", never a guess. Rows link where they linked
   before. Helpers: `pastBills`, `pastMeasures`, `upcomingMeasures` in `web_app/src/utils/homeOutcomes.ts`.
+- On the national map the two ballot rows have no figure, because the measures are by state: they read "Ballot measures
+  ahead: pick a state" and "Past ballot measures: pick a state", with no "—" (release review v1.0.0-rc.1, 2026-12-18).
+  A state whose ballot measures aren't published yet reads "No ballot measures ahead tracked yet". Loading and a failed
+  load keep their own states.
 
 ## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
 
@@ -280,8 +284,12 @@ capture a thumbnail from each video and intelligently indicate if there is a pla
   one frame per recording, once, as `open-navigator`, one recording at a time with a pause between, stopping the run on a
   403, 429, login wall or bot check. YouTube links and web pages (players, not media files) are skipped. Frames go to
   `data/cache/meeting_thumbnails/<meeting_id>.jpg` and `bronze.bronze_meeting_thumbnail` (meeting_id primary key,
-  source_url, frame_path, captured_at). The dbt column `thumbnail_url` on the served meeting row and the popup's use of it
-  are the next slices of #3500.
+  source_url, frame_path, captured_at). The popup's still for a non-YouTube meeting is `thumbnail_url` from
+  `meeting_openpublica` (Open Publica's own thumbnail, https only), carried by `GET /api/topics/{id}/states` on each
+  `newest` row and passed to the card as `thumbnailUrl` by `StoryStatesMap.tsx`; a YouTube recording keeps its id-built
+  still, and a meeting with neither shows no image box. Still open on #3500: serving the captured frames
+  (`bronze.bronze_meeting_thumbnail`) as a dbt column on the served meeting rows (a dbt rebuild PR), choosing which
+  recordings to feed the command, and the first run on a real host.
 - **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
   (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
   drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it
@@ -342,8 +350,27 @@ though the state and county shapes were in the browser a second or two before.
   its counties, #2606), so they load only while the map shows the country. The card's `topics/{id}/states` read asks for
   no passages (`quotes_per_state=0`): the map reads only each state's counts, and that is the entry the hero prefetch
   already warms.
-- **Still open on #3408:** the before/after table of bytes and cold time to first byte for AL and GA (measured on the
-  local site).
+- **Measured on the local site (21 Dec 2026, #3408).** The local API answered `GET` with `Accept-Encoding: gzip`.
+  Cold means the first request after the 60 s response cache had expired. Before figures are the 12 Dec 2026 local
+  measurement on this issue, when a drilled state still downloaded the national payloads.
+
+| Request | Before raw | After raw | After gzip | After cold TTFB | After warm TTFB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `GET /api/data-centers/site-points` | 1.24 MB | 1,446,119 | 203,567 | 0.110 s | 0.047 s |
+| `GET /api/data-centers/site-points?state=AL` | (fetched the national body) | 17,762 | 3,264 | 0.015 s | 0.004 s |
+| `GET /api/data-centers/site-points?state=GA` | (fetched the national body) | 51,554 | 7,890 | 0.005 s | 0.004 s |
+| `GET /api/data-centers/meeting-mentions?quotes_per_state=3` | 315 KB | 343,790 | 56,559 | 0.424 s | 0.009 s |
+| `GET /api/topics/100001/states?quotes_per_state=3` | 189 KB | 196,339 | 30,799 | 0.199 s | 0.005 s |
+| `GET /api/topics/100001/states?quotes_per_state=0` | (card asked for passages) | 4,106 | 976 | 0.002 s | 0.003 s |
+| `GET /api/topics/100001/question-readings` | about 229 KB | 283,305 | 37,129 | 0.010 s | 0.007 s |
+| `GET /api/topics/100001/question-readings?state=AL` | (waited on national too) | 30,004 | 4,242 | 0.081 s | 0.007 s |
+| `GET /api/topics/100001/question-readings?state=GA` | (waited on national too) | 35,304 | 4,843 | 0.004 s | 0.004 s |
+| `GET /api/topics/100001/outcomes?state=AL` | 1.2–2.3 s cold | 3,435 | 1,377 | 0.003 s | 0.003 s |
+| `GET /api/topics/100001/outcomes?state=GA` | 1.2–2.3 s cold | 4,500 | 1,900 | 0.005 s | 0.004 s |
+
+  A drilled Alabama map now asks for 17,762 bytes of sites instead of 1,446,119, and 4,106 bytes of state counts
+  instead of the 3-passage `states` body. Alabama holds 26 site points and Georgia 75, so SQL clustering is still
+  unused. The national `meeting-mentions` and per-state speaker quotes load only while the map shows the country.
 
 ## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
 
@@ -384,7 +411,7 @@ Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
   the screen edge.
 - **One solid button.** The drill bar and the Summary and Transcript buttons are outlined; Watch video is the one solid
   button, so the quote leads the card.
-- **The reading sentence agrees.** "The 5 states we read were divided …", and the sides' key labels read lower case and
+- **The reading sentence agrees.** "In the 40 meetings we read in 5 states, residents who spoke were divided …" (#4566; was "The 5 states we read were divided …"), and the sides' key labels read lower case and
   plural after a count ("7 meetings against the project, 2 want the project").
 
 ## Decision (14 Dec 2026, #3521): on a phone the Question picker has its own row
@@ -428,3 +455,25 @@ one spoke against the question, and the whole national map drew empty.
 - Its left links are for readers: **Docs, Citizens, Policy, Data**. The Developers and Operations pages are for our own
   team. They are linked from the footer, at the same addresses, until they move to the private agile-navigator repository
   (its issue #41).
+
+## Decision (18 Dec 2026, #4568): Close, Next and sideways strips never hide what they sit over
+
+From the release review of v1.0.0-rc.1:
+
+- **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a sub-page
+  (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`, `/where-towns-stand`, `/decision-stance`).
+  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, and the pages reached from the site menu or the
+  footer (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`, `/your-town`, `/alerts`,
+  `/policy-questions`, `/decisions-map`, `/how-it-works`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
+  `/explore`, `/developers`, `/data-explorer`). Those hubs have no Close. The header menu links only `/search`,
+  `/chat` and the stories; `/browse-topics`, `/jurisdictions` and `/nonprofits` are footer links. A story keeps its
+  own Close (`showsPageClose`).
+- **Close never covers the footer.** On a page with Close, the footer ends with 72 px of room (a rule in `index.css`), so
+  at the end of the page Close sits over blank space, never over the footer's words (the EIN line). Close is not hidden
+  there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
+- **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
+  for the fixed Next, with or without reduced motion (#1678).
+- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts and a
+  town's tabs scroll sideways on a phone with no scrollbar. The edge where more is hidden fades
+  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
+  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.

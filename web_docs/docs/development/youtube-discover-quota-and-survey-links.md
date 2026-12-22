@@ -6,6 +6,9 @@ description: How YouTube Discover and the catalog loaders rotate API keys and se
 
 # YouTube quota and survey links
 
+VidNavigator's YouTube search now runs alongside the API search, so a spent quota no longer stops the search: see
+[VidNavigator YouTube search in channel discovery](vidnavigator-youtube-search.md) (#4887).
+
 YouTube Discover was the slowest part of the launch discovery plan (December 2026). It read one API key, the daily
 quota ran out 27 minutes after the reset, and after that every API search came back empty without a warning (1,237
 of them in one run). Meanwhile the website survey had already found YouTube links on 8,611 government sites that never

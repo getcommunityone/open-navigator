@@ -18,6 +18,7 @@ import Efile990Viewer from './pages/Efile990Viewer'
 import Settings from './pages/Settings'
 import PeopleFinder from './pages/PeopleFinder'
 import PersonDetail from './pages/PersonDetail'
+import NewsDetail from './pages/NewsDetail'
 import KeepQueryRedirect from './components/KeepQueryRedirect'
 import { OLD_PAGE_REDIRECTS } from './data/oldPageRedirects'
 import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
@@ -61,6 +62,9 @@ import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRou
 import BillDetail from './pages/BillDetail'
 import OrdinanceDetail from './pages/OrdinanceDetail'
 const ObituarySubmitPage = lazy(() => import('./pages/ObituarySubmitPage'))
+const ObituaryDirectoryPage = lazy(() => import('./pages/ObituaryDirectoryPage'))
+const ObituaryNoticePage = lazy(() => import('./pages/ObituaryNoticePage'))
+const ObituaryOpenDataPage = lazy(() => import('./pages/ObituaryOpenDataPage'))
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
@@ -77,12 +81,20 @@ const TownGovernment = lazy(() => import('./pages/town/TownSections').then((m) =
 const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMoney })))
 const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
 const AlertsPage = lazy(() => import('./pages/AlertsPage'))
+const TownSchools = lazy(() => import('./pages/town/TownSchools')) // #4221
+const TownPublicSafety = lazy(() => import('./pages/town/TownPublicSafety')) // #4225
 const TownNews = lazy(() => import('./pages/town/TownNews')) // #4219
 const TownEvents = lazy(() => import('./pages/town/TownEvents')) // #4223
 const YourTown = lazy(() => import('./pages/town/YourTown'))
+/** What `/money-and-talk` says while it waits for a town: what the town's Government tab shows (#4565). */
+const MONEY_AND_TALK_ASK = {
+  title: 'Money and talk',
+  line: "Pick your town to see each subject's share of its spending next to its share of the decisions made in its meetings.",
+}
 // How it works (#4239): the guides, each at its own address.
 const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
 const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
+const PartnersPage = lazy(() => import('./pages/PartnersPage'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
 import NewsletterConfirm from './pages/NewsletterConfirm'
@@ -228,7 +240,7 @@ function StoryRoute() {
   const [params] = useStorySearchParams()
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
-  // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
+  // The same title the server sends in the page's HTML (#1430): "Firearms in Alabama — Data story".
   useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
@@ -326,7 +338,7 @@ function App() {
           }
         />
         {/* #4226: Money and Talk is on each town's Government tab now; old links open it there. */}
-        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" /></LazyRouteBoundary>} />
+        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" ask={MONEY_AND_TALK_ASK} /></LazyRouteBoundary>} />
         <Route path="census-map/county/:vintage/:metric" element={<CensusCountyAliasRedirect />} />
         <Route path="census-map/*" element={<LegacyCensusMapRedirect />} />
         <Route path="data-explorer" element={<DataExplorerLayout />}>
@@ -384,6 +396,10 @@ function App() {
             </LazyRouteBoundary>
           }
         />
+        {/* The public obituary directory, notice page and open-data page (#3244). */}
+        <Route path="obituaries" element={<LazyRouteBoundary name="Obituaries"><ObituaryDirectoryPage /></LazyRouteBoundary>} />
+        <Route path="obituaries/open-data" element={<LazyRouteBoundary name="Obituaries open data"><ObituaryOpenDataPage /></LazyRouteBoundary>} />
+        <Route path="obituaries/:slug" element={<LazyRouteBoundary name="Obituary"><ObituaryNoticePage /></LazyRouteBoundary>} />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
@@ -393,6 +409,7 @@ function App() {
         <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
+        <Route path="news/:newsStoryId" element={<NewsDetail />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="your-town" element={<LazyRouteBoundary name="Your town"><YourTown /></LazyRouteBoundary>} />
@@ -404,6 +421,8 @@ function App() {
           <Route path="community" element={<TownCommunity />} />
           <Route path="news" element={<TownNews />} />
           <Route path="events" element={<TownEvents />} />
+          <Route path="schools" element={<TownSchools />} />
+          <Route path="public-safety" element={<TownPublicSafety />} />
         </Route>
         {/* Our Town Weekly, the weekly edition (#3514, #4213): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />
@@ -434,6 +453,7 @@ function App() {
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
         <Route path="corrections" element={<Corrections />} />
+        <Route path="partners" element={<LazyRouteBoundary name="Partners"><PartnersPage /></LazyRouteBoundary>} />
         {/* What text alerts are and how to sign up, readable without an account: the carriers review it (#4290). */}
         <Route path="text-alerts" element={<TextAlerts />} />
         <Route path="how-it-works" element={<LazyRouteBoundary name="How it works"><HowItWorks /></LazyRouteBoundary>} />

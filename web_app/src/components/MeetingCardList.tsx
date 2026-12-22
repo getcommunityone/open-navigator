@@ -8,6 +8,7 @@ import {
   MapPinIcon,
 } from '@heroicons/react/24/outline'
 import { fetchMeetings, type MeetingSort, type MeetingCard } from '../api/meetings'
+import CardsSkeleton from './loading/CardsSkeleton'
 import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import DecisionCardList from './DecisionCardList'
 import MeetingThumbnail from './MeetingThumbnail'
@@ -269,11 +270,7 @@ export default function MeetingCardList({
 
       {/* Body — honest loading / error / empty / list states */}
       {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-lg border border-gray-200 bg-gray-100" />
-          ))}
-        </div>
+        <CardsSkeleton what="the meetings" count={6} height={96} gridClass="space-y-3" />
       ) : isError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">
           Couldn&apos;t load meetings. Please try again.
@@ -286,7 +283,7 @@ export default function MeetingCardList({
         <>
           <div className={`space-y-3 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
             {meetings.map((m) => (
-              <MeetingRow key={m.meeting_id ?? m.openpublica_meeting_id ?? `video-${m.video_id}`} meeting={m} />
+              <MeetingRow key={m.meeting_id ?? m.openpublica_meeting_id ?? m.platform_meeting_id ?? `video-${m.video_id}`} meeting={m} />
             ))}
           </div>
 

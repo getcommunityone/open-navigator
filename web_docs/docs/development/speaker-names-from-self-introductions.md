@@ -37,11 +37,12 @@ must never be shown as a first name. The rules and their tests are in
 
 ## Pipeline
 
-1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--openpublica] [--video-id X]`
+1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--openpublica | --openpublica-only] [--video-id X]`
    reads `bronze.bronze_event_youtube_transcript.raw_text`. That text is `event_documents.content`, and for timed rows
    it is exactly the `segments` joined by spaces. With `--openpublica`, or whenever `--story-passages` is set (#3064),
    it also reads `bronze.bronze_openpublica_transcript` and stores rows under
    `video_id = 'openpublica:' || meeting_id`, matching home and data-center quote cards that already use that key.
+   `--openpublica-only` skips YouTube captions so Open Publica can be backfilled on its own.
    The extractor writes `bronze.bronze_meeting_speaker_intro`, one row
    per introduction, PK `(video_id, char_offset, pattern_id)`, with:
    - the character offset of the introduction;
@@ -62,8 +63,8 @@ must never be shown as a first name. The rules and their tests are in
    |---|---|---|
    | `suppressed` | The speaker said they are a student, in a grade or a school, or under 18 (`student_or_minor`); or a resident speaking at a school board meeting (`jurisdiction_type = school_district`; a jurisdiction named for a school, ISD, USD or board of education; or a title naming a school(s) board, school district, school committee, board of ed, BOE, USD/ISD or students: `school_board_meeting`) | Nothing |
    | `unrecognized` | The first word heard is not a known given name: one carried by at least 4 people in the person master (`mdm_person.given_name_norm`, an aggregate of first names only), or an official's first name. Captions are lower-case, so this is what keeps "my name is spelled wrong" from becoming "Spelled W." | Nothing |
-   | `official` | A "my name is" or "I'm … I live" introduction (never a greeting or a chair call, which can name someone else) whose first and last name equal exactly **one** current official of the meeting's own government in `person_government` (office `government`, same state, jurisdiction "*Name* Government") | Full name and title, from our officials data |
-   | `resident` | Everyone else | "First L." from the words heard (two words give "Jane D."; one or three words give the first name only, so a middle name is never shown as a surname). Role "Resident" only when they said they live here; otherwise no role |
+   | `official` | A "my name is", "I'm … I live" or "Hi, I'm …" introduction (never a greeting or a chair call, which can name someone else) whose first and last name equal exactly **one** current official of the meeting's own government in `person_government` (office `government` or `county`, same state, normalized jurisdiction name — "*Name* Government", "County of *Name*", "Parish of *Name*") | Full name and title, from our officials data |
+   | `resident` | Everyone else | "First L." from the words heard (two words give "Jane D."; one or three words give the first name only, so a middle name is never shown as a surname). Role "Resident" when they said they live here, or an explicit civic/public-role title (`Mayor`, `Councilmember`, `Commissioner`, `Chief`, `Sergeant`, etc. — never courtesy honorifics or religious titles) from the speaker's own introduction; otherwise no role |
 
    The mart has no column with a private person's full name. The raw tokens stay in bronze and staging, in the
    private warehouse.
@@ -78,12 +79,69 @@ must never be shown as a first name. The rules and their tests are in
    The nearest introduction is found in one ordered pass per recording (a running count of introductions), not by a
    scan per passage.
    FKs: `meeting_speaker_intro_id`, `topic_transcript_link_id`, `data_center_meeting_mention_id`.
-5. **API.** `GET /api/topics/{id}/states` `newest[]` gains `speaker_display_name` and `speaker_role`.
-   `GET /api/data-centers/meeting-mentions` uses this as a fallback when no hand-counted comment names the passage.
-   Both shorten any resident name to "First L." again. Officials keep their name and title. A database without
-   `meeting_passage_speaker` leaves the fields null.
-6. **UI.** `HomeTopicStoryCard` and `TopicStory` pass the fields to the `StoryStatesMap` quote card as
-   `speakerName` / `role`, as the data-center cards already did.
+5. **API.** `GET /api/topics/{id}/states` `newest[]` gains `speaker_display_name`, `speaker_role`, and nullable
+   `audio_url` (an `https://archive.org/` media recording URL from `meeting_openpublica.video_url` when an Open Publica
+   meeting has one, keeping `video_url` as the citation page; #3064).
+   `GET /api/data-centers/meeting-mentions` uses `meeting_passage_speaker` as a fallback when no hand-counted comment
+   names the passage, sets `jump_url` to the matching YouTube recording from `meeting_openpublica` when an Open Publica
+   meeting has one (#3064; `video_url` stays the Open Publica citation), and sets nullable `audio_url` to the
+   `https://archive.org/` media URL when available (from `video_url` or `meeting_openpublica.video_url`).
+   Both shorten any resident name to "First L." again, keep `speaker_role` when a role is known without a name (never
+   for suppressed speakers), and keep officials' name and title. `_SAID_CTE_TMPL` on `GET /api/topics/{id}/meetings`
+   also filters `speaker_kind IS DISTINCT FROM 'suppressed'` as defense in depth. A database without
+   `meeting_passage_speaker` leaves the speaker fields null.
+6. **UI.** `HomeTopicStoryCard`, `HomeCandidateTopicCard`, `HomeShapeMap`, `TopicStory` (including county map
+   passages), `stanceGame`, `saidCards` / `TopicRecordCards`, and `CitationLink` pass and display `speaker_role` even
+   when `speaker_display_name` is absent (`speakerName` / `role`, or role alone), matching `QuoteCard`.
+   When there is no YouTube recording (and not in still-only popup mode), `QuoteCard` plays a strictly validated
+   `https://archive.org/` `audio_url` via native HTML5 `<video controls>` (or `<audio controls>` for audio-only files)
+   with `#t=<seconds>` seeking (#3064), and hides `"No video"` when playable media is present.
+
+## Open Publica speaker numbers (#4892)
+
+Open Publica labels each transcript segment with a speaker number and, for some meetings, sends a `speaker_names` map
+from number to name. On 2026-12-20 the local warehouse held 18,849 diarized Open Publica meetings, and about 11,700 of
+them came with no names, so their speakers stayed `op:S<n>` in the full meeting read (`llm.openpublica.turns`, #3410).
+The introductions above can't name those numbers: they are placed by character offset, and none of the Open Publica
+introductions had a time.
+
+`python -m ingestion.openpublica.speaker_names` names them turn by turn instead, with rules only (no model, no
+network):
+
+| `name_source` | Rule |
+|---|---|
+| `openpublica` | Open Publica's own `speaker_names` entry. It always wins. |
+| `self_intro` | A self-introduction (the patterns above) inside the speaker's own turn. The loose "Hi, I'm …" form needs a first and last name. |
+| `chair_call` | "Next speaker is …", "Jane Doe, you have three minutes": names the first different speaker who then says at least 6 words, within 120 seconds of the end of the calling turn. Short interjections ("Thank you, madam chair") are skipped, and the student check reads the called person's own words. |
+| `roll_call` | A short turn (8 words or fewer, or one that says "roll") ending with a title and surname ("Councilmember Smith?"), then a short answer from a different speaker (here, present, aye, yes, no). Not after "motion by", "seconded by" or "thank you". Stored as title and surname. |
+| `conflict` | Two different names for one number. Open Publica often gives the podium microphone one number for every resident, so that number stays unnamed. |
+| `suppressed` | The speaker said they are a student or a minor. Never named. |
+| `none` | No evidence. |
+
+It writes `bronze.bronze_openpublica_speaker_name`, one row per meeting and speaker number, PK
+`(meeting_id, speaker_number)`, private warehouse only. A run does only the meetings not yet done at the current
+`extractor_version`, newest meeting first; `--all` redoes every meeting.
+
+**Where the names are used.** `llm.openpublica.turns` reads the table and fills only the numbers Open Publica left
+unnamed, before roles are set (so a name can match the officials roster). An official keeps a name from their own
+introduction or the roll call, never from a chair call, so a resident's name can't land on an official. Anyone else is
+"First L."; a derived name of a non-official is dropped at a school board meeting (jurisdiction type
+`school_district`, a school word in the government, body or meeting title, or a meeting we can't place), and a
+roll-call name (a title and surname only) is kept only for an official.
+
+**When it runs.** It is free, so it runs in the light part of every schedule, and always before a full read:
+
+- after the 3:00 a.m. Open Publica pull, on the night's new transcripts (`openpublica-nightly.service`);
+- as the `speaker-names` step of the batch launcher (`youtube_run_priority_states_last_n.sh`), which Run all starts
+  with the other light steps;
+- at the start of `analyze-full`, before the full analysis.
+
+**Speed (2026-12-20, owner's warehouse).** The rules name about 520 meetings a minute (100 meetings in 11.6 s,
+profiled). Picking the meetings to do is one query that took 19 to 86 seconds, depending on how busy the warehouse
+was. The whole backlog of 18,849 diarized meetings takes about 40 minutes, and a night's new transcripts take seconds.
+In a dry run on the newest 500 meetings, Open Publica had named 466 of 9,718 speaker numbers. The step named 1,632
+more (1,251 from self-introductions, 168 from chair calls, 213 from roll call), left 283 unnamed as conflicts and
+suppressed 76.
 
 ## Privacy
 
@@ -95,7 +153,7 @@ This follows [Privacy and data ethics](privacy-and-data-ethics.md) and
 - Residents are "First L." in served data, at most.
 - No name is served for a speaker who says they are a student or under 18. No resident is named at a school board
   meeting. The minor check is conservative: "a senior at", "high school" and "my daughter's elementary" all suppress.
-- No sensitive trait is attached to a name. The role is "Resident", an official's title, or nothing.
+- No sensitive trait is attached to a name. The role is "Resident", an official's title, an explicit civic/public-role title from their own introduction, or nothing.
 - A hide or remove on this name ([#1281](https://github.com/getcommunityone/open-navigator/issues/1281)) clears
   `speaker_display_name` and `speaker_role`. The request is a `speaker_claim` row whose `comment_source` is
   `passage_speaker` and whose `public_comment_id` is the `meeting_passage_speaker_id` or the
@@ -141,14 +199,42 @@ introductions in 10,660 recordings: 42,986 "my name is", 4,881 chair calls, 2,03
 Only 5 introductions matched an official, and none of them is next to a story quote. The officials data has about
 550 local officials.
 
+### Open Publica & role coverage update (2026-12-19, #3064)
+
+Scanning the 136 distinct Open Publica transcripts behind `quotes_per_state=3` (`--openpublica-only`, 23.0s; 121/136 had
+introductions, 1,213 rows, 53 flagged minor), adding `office = 'county'` official matching (`"County of X"` /
+`"Parish of X"` normalized), preserving explicit civic/public-role `title_token` values on self-introductions (no
+courtesy or religious titles), and exposing nullable `audio_url` (`https://archive.org/` media URLs):
+
+| Endpoint (`dev`, uncached, `quotes_per_state=3`) | Metric | Before | After |
+|---|---|---:|---:|
+| `GET /api/data-centers/meeting-mentions` | Quotes (`openpublica:`) | 153 (132) | 153 (132) |
+| | `speaker_display_name` (OP) | 6 (3) | 40 (37) |
+| | `speaker_role` (OP) | 0 (0) | 1 (1) |
+| | YouTube `jump_url` (OP) | 47 (28) | 47 (28) |
+| | `audio_url` (`https://archive.org/`) | 0 | 123/132 OP (99/104 without YouTube) |
+| | Playable media (YouTube or `audio_url`) | 47/153 (28/132 OP) | 148/153 (127/132 OP) |
+| `GET /api/topics/100001/states` | Quotes (`openpublica:`) | 153 (10) | 153 (10) |
+| | `speaker_display_name` / `speaker_role` | 16 / 0 | 16 / 0 |
+| | `youtube_id` (OP) | 3/10 | 3/10 |
+| | `audio_url` (`https://archive.org/`) | 0 | 10/10 OP (7/7 without YouTube) |
+| | Playable media (YouTube or `audio_url`) | 146/153 (3/10 OP) | 153/153 (10/10 OP) |
+
+Warehouse totals after `dbt build --select meeting_speaker_intro int_meeting_passage_speaker_input meeting_passage_speaker`:
+- `gold.meeting_speaker_intro`: `official` 76 → 108; `resident` with `speaker_role` 18,041 → 19,089; 0 `suppressed`/`unrecognized` leaks.
+- `public.meeting_passage_speaker`: 107,599 rows (`openpublica:` 182 → 739: 643 named `"First L."`, 22 with `speaker_role`, 67 unrecognized, 29 suppressed; 0 leaks).
+
 ## Known limits
 
 - **Attribution is by position, not by voice.** A council member who replies within three minutes of a resident's
   introduction, without introducing themselves, would be attributed to that resident. The 2,500-character window
   and the two-fragment rule keep this rare, but it is not diarization. WhisperX diarization (GPU, on hold) would
   replace the window with real speaker turns.
-- **Officials data is thin.** Only about 550 local officials (`office = government`) are in `person_government`, so
-  most officials who introduce themselves show as "First L." with no role.
+- **Officials data coverage (2026-12-19, #3064).** `person_government` now holds 41,625 current `office = 'government'`
+  officials across 3,573 governments (plus 5,716 `office = 'county'` rows, 5,454 formatted `"County of X"` — now
+  normalized to match `event_documents.jurisdiction_name`). Earlier notes saying ~550 officials are from 2026-11-27.
+  Still, most speakers in recordings do not match a named official row, so explicit civic/public-role titles from the
+  speaker's own introduction fill `speaker_role` while keeping residents `"First L."`.
 - **Caption spelling.** Names are as the captions heard them ("Mccclure"), so only the first name and an initial are
   shown for residents.
 - **Coverage.** Only topic passages and data-center passages whose recording has an introduction nearby can be named.

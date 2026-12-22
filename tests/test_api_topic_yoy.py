@@ -120,6 +120,13 @@ def test_rows_years_as_strings_thresholds_and_partial_year(monkeypatch) -> None:
     assert all(isinstance(t["year_a"], str) for t in body["topics"])
 
 
+def test_yoy_sql_checks_has_story_via_exists_not_distinct_scan() -> None:
+    """#3479: avoid a full parallel seq scan of topic_transcript_link just to compute has_story."""
+    sql, _ = ty.yoy_sql(build_scope(None, None), 2025, 2026)
+    assert "EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)" in sql
+    assert "SELECT DISTINCT topic_id FROM topic_transcript_link" not in sql
+
+
 def test_scope_params_reach_every_leg(monkeypatch) -> None:
     conn = _Conn([_row(100001, "data-centers", 31, 65, 794, 790)])
 
@@ -345,3 +352,69 @@ def test_merged_and_retired_themes_never_appear(monkeypatch) -> None:
     r = _get(monkeypatch, pool)
     assert r.status_code == 200
     assert [t["slug"] for t in r.json()["topics"]] == ["parks-funding"]
+
+
+# --- mentions per meeting (#2559): the share's minimums, "not comparable" otherwise ------------------------------------
+
+
+def _with_mentions(row: dict, ta: int | None, ca: int, tb: int | None, cb: int) -> dict:
+    return {**row, "mentions_total_a": ta, "counted_a": ca, "mentions_total_b": tb, "counted_b": cb}
+
+
+def test_mentions_per_meeting_is_total_over_counted_meetings() -> None:
+    row = _with_mentions(_row(100002, "guns", 40, 60, 1000, 1200), 100, 40, 270, 60)
+    t = ty.shape([row], build_scope(None, None), 2025, 2026).topics[0]
+    assert t.comparable is True
+    assert t.mentions_per_meeting_a == 2.5 and t.mentions_per_meeting_b == 4.5
+
+
+def test_mentions_per_meeting_is_null_where_the_share_is_not_comparable() -> None:
+    # 12 recorded meetings: under the 20 minimum, so neither the share nor the average is shown.
+    row = _with_mentions(_row(100005, "guns", 6, 7, 12, 15), 30, 6, 40, 7)
+    t = ty.shape([row], build_scope(None, None), 2025, 2026).topics[0]
+    assert t.comparable is False
+    assert t.mentions_per_meeting_a is None and t.mentions_per_meeting_b is None
+
+
+def test_mentions_per_meeting_needs_three_counted_meetings_and_never_reads_a_backlog_as_zero() -> None:
+    row = _with_mentions(_row(100002, "guns", 40, 60, 1000, 1200), 5, 2, None, 0)
+    t = ty.shape([row], build_scope(None, None), 2025, 2026).topics[0]
+    assert t.comparable is True
+    assert t.mentions_per_meeting_a is None  # 2 counted meetings: noise
+    assert t.mentions_per_meeting_b is None  # none counted yet: not zero
+
+
+def test_mentions_per_meeting_helper_minimums() -> None:
+    from api.routes.topic_timeline import mentions_per_meeting as mpm
+
+    assert mpm(90, 30, 30, 100) == 3.0
+    assert mpm(90, 30, 30, 19) is None  # fewer than 20 recorded meetings
+    assert mpm(6, 2, 2, 100) is None  # fewer than 3 topic meetings
+    assert mpm(9, 3, 3, 100) == 3.0
+    assert mpm(0, 5, 5, 100) == 0.0  # counted, none found: a real zero, not a missing value
+    assert mpm(90, 30, 30, None) is None
+    assert mpm(90, 31, 30, 100) is None  # counted above topic meetings: broken join
+    assert mpm(None, 3, 3, 100) is None
+
+
+def test_missing_mentions_columns_degrade_to_null_not_503(monkeypatch) -> None:
+    """#2559: the API may deploy before topic_meeting_year is rebuilt: retry the old SQL, mentions null."""
+
+    class _OldMartConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            self.calls.append((sql, params))
+            if "mentions_total" in sql:
+                raise asyncpg.exceptions.UndefinedColumnError('column "mentions_total" does not exist')
+            return self.rows
+
+    conn = _OldMartConn([_row(100002, "guns", 40, 60, 1000, 1200)])
+
+    async def pool():
+        return _Pool(conn)
+
+    r = _get(monkeypatch, pool)
+    assert r.status_code == 200
+    t = r.json()["topics"][0]
+    assert t["comparable"] is True and t["share_b"] == round(60 / 1200, 6)
+    assert t["mentions_per_meeting_a"] is None and t["mentions_per_meeting_b"] is None
+    assert "mentions_total" not in ty.yoy_sql(build_scope(None, None), 2025, 2026, None, with_mentions=False)[0]

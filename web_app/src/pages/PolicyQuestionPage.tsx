@@ -13,6 +13,7 @@ import { NEUTRAL_LINE } from '../utils/neutralLine'
 import StoryPicture, { PictureNote } from '../components/StoryPicture'
 import { questionPicture } from '../utils/storyPictures'
 import { curatedTopicOf } from '../components/actions/recordActionPlan'
+import PageSkeleton from '../components/loading/PageSkeleton'
 
 const OUTCOME_COLORS: Record<string, string> = {
   approved: 'bg-green-700',
@@ -122,8 +123,8 @@ export default function PolicyQuestionPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen page-bg flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
+      <div className="min-h-screen page-bg">
+        <PageSkeleton what="this question" />
       </div>
     )
   }

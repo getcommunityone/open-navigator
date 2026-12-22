@@ -15,6 +15,7 @@ import {
   filterTopics,
   parseTopicFilter,
   parseYoySort,
+  browseTopicRowAriaLabel,
   heatColumnLabel,
   scopeQuery,
   splitTopics,
@@ -120,7 +121,18 @@ export default function BrowseAllTopics() {
       b,
       right: sort === 'heat' ? heat : ch,
       negative: b < a,
-      ariaLabel: `${t.name} (${t.has_story ? 'live story' : 'not a story yet'}): ${yA} ${format(a)}, ${yB} ${format(b)}, ${ch.replace('−', 'minus ')} change; ${heatAria}. ${counts}. ${t.has_story ? 'Opens the story.' : 'Opens meetings in Browse Topics.'}`,
+      ariaLabel: browseTopicRowAriaLabel({
+        name: t.name,
+        hasStory: t.has_story,
+        yearA: yA,
+        yearB: yB,
+        aText: format(a),
+        bText: format(b),
+        changeText: ch,
+        rightText: sort === 'heat' ? heat : ch,
+        heatAria,
+        counts,
+      }),
       tip: {
         cat: t.name,
         val: sort === 'heat' ? `${heat} (${fmt(t.heat_rated ?? 0)} rated speakers)` : `${format(a)} → ${format(b)} (${ch})`,
@@ -299,10 +311,10 @@ export default function BrowseAllTopics() {
                 {rankedTopicsShown.map((t) => {
                   const lean =
                     t.places_leaning_against > t.places_leaning_for
-                      ? `${t.places_leaning_against} of ${t.places_ranked} ranked places leaned against`
+                      ? `In ${t.places_leaning_against} of ${t.places_ranked} ranked places, most speakers spoke against it`
                       : t.places_leaning_for > t.places_leaning_against
-                        ? `${t.places_leaning_for} of ${t.places_ranked} ranked places leaned for`
-                        : `${t.places_ranked} ranked places were split`
+                        ? `In ${t.places_leaning_for} of ${t.places_ranked} ranked places, most speakers spoke for it`
+                        : `Of ${t.places_ranked} ranked places, as many had most speakers against it as for it`
                   return (
                     <li key={t.slug} style={{ padding: '2px 0' }}>
                       <Link to={`/where-towns-stand?${new URLSearchParams({ topic: t.slug, ...(stateParam ? { state: stateParam } : {}) })}`}>

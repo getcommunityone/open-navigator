@@ -31,7 +31,9 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
 | `scrapers.platforms.municode` | a Municode Meetings portal (`<place>-<st>.municodemeetings.com`): every page of its meeting table, with the agenda, packet and minutes files (#4433) |
 | `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.own_site` | a government's own agendas page (#4572): the dated agenda and minutes files linked on it |
 | `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
+| `scrapers.platforms.google_drive` | a government's public Google Drive folder (#4573): dated agenda and minutes files via Drive API v3 with an API key (no sign-in); awaiting the 20-folder live quota measurement |
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
@@ -110,6 +112,34 @@ changed is skipped, and its event items are not fetched again.
   whose `video_id` is `'<platform>:<meeting_uid>'`.
 - `platform_meeting` (gold): one row per meeting, FK `jurisdiction_id` to `jurisdictions`.
 - `stg_platform_meeting__whisper_queue`: videos without captions (`queued_whisper`).
+
+### Topic, question, and cause links for platform documents (#545, #4636)
+
+Platform meetings such as Legistar serve agenda and minutes text instead of video transcripts, so the
+transcript- and meeting-grained link models do not see them. Rather than changing the grain of those
+downstream models (which power `video_id`-keyed browse counts and `event_meeting_id`-keyed AI views),
+agenda and minutes text in `event_meeting_document` (`document_type in ('agenda', 'minutes')`,
+`word_count > 0`, `state_code is not null`) is matched by three sibling document link marts — with **no**
+YouTube junk-channel gate (`event_youtube_with_jurisdiction` continues to apply only to YouTube
+transcripts):
+
+| Model | Scope | Key / FK | Notes |
+|---|---|---|---|
+| `topic_document_link` (#4636, #4655) | Curated topics only (`int_topic_phrase`, `curated_topic_link_rule.min_phrase_hits`) | PK `md5(topic_id \|\| '\|' \|\| event_meeting_document_id)`; FKs to `civicsearch_topic`, `event_meeting_document`, nullable `jurisdictions` | Verbatim `<mark>` `evidence_passage` + `screen_first_person_status` (#1135); GIN head + `int_meeting_document_tail_chunk`. Served via `publish_public_serving` and `GET /api/topics/{topic}/meetings-by-place?include_documents=true`. |
+| `question_document_link` (#545) | Curated policy questions (`curated_policy_questions` aliases, 1 phrase hit) | PK `md5(question_id \|\| '\|' \|\| event_meeting_document_id)`; FKs to `policy_question`, `event_meeting_document`, nullable `jurisdictions` | Verbatim `<mark>` `evidence_passage`; first-person status screen on the immigration question (#1135); GIN head + `int_meeting_document_tail_chunk`. Built in the warehouse; serving/API wiring is a separate follow-up. |
+| `cause_document_link` (#545) | EveryOrg causes (`int_cause_phrase`, >= 2 distinct keywords) | PK `md5(cause_id \|\| '\|' \|\| event_meeting_document_id)`; FK to `event_meeting_document` and nullable `jurisdictions`; dbt `relationships` test to `stg_everyorg__cause` (view) | Link counts and metadata only (no verbatim quote); GIN head + `int_meeting_document_tail_chunk`. Built in the warehouse; serving/API wiring is a separate follow-up. |
+
+**Why existing models keep their grains:**
+
+- `int_transcript_keyword_topic` (and `topic_document_link` stays curated-only): `int_transcript_keyword_topic`
+  is `video_id`-grained and feeds `int_browse_entity_transcripts`, `topic_meeting`, and
+  `topic_place_meeting`. Non-curated CivicSearch keyword vocabulary is generic and noisier than curated
+  phrases, so `topic_document_link` stays scoped to curated topics.
+- `int_question_transcript_link__match` / `question_transcript_link`: strictly `(question_id, video_id)`
+  for transcribed recordings (with caption jump times) and gated by `event_youtube_with_jurisdiction`.
+- `int_transcript_keyword_cause`: strictly `(video_id, cause_id)` for `int_browse_entity_transcripts`.
+- `int_meeting_cause` / `meeting_cause_link`: strictly `(event_meeting_id, cause_id)` for AI-analyzed
+  meetings (almost no Legistar documents join to `event_meeting`).
 
 ## Decisions
 
@@ -209,6 +239,12 @@ encodes another state (a `-al.` portal never maps to Missouri), and
 `python -m scrapers.discovery.repair_madison_al_municode --apply` re-keys the bronze meeting-source row and any
 meetings already loaded from `madison-al.municodemeetings.com` onto Madison, Alabama.
 
+**A retired portal, and a portal that refuses us (#4506).** The home page is read without following redirects. A
+retired portal redirects to the government's own site (Sandpoint, Idaho: `sandpointidaho.gov/meetings`). It is
+reported as retired, with the target in the report, and the target is never fetched. On 2026-12-17 that site's 403
+was read as Municode refusing us, and the first national run stopped after 4,000 places. A portal that answers 403,
+429 or a bot check stops only that portal, and its place stays unchecked. Three portals in a row stop the run.
+
 **When the network fails.** A name the server turns down (a certificate error) means no portal. A timeout or a
 refused or reset connection means we couldn't tell: that place is not recorded as checked, and 10 places in a row
 like that stop the sweep, since a refusal means stop. A dry run records nothing either, so a later `--apply` run
@@ -222,7 +258,13 @@ meetings: Kingsport 310 (302 with an agenda, 175 with minutes), Bedford County 1
 python -m scrapers.discovery.municode_sweep --limit 50        # dry run: check 50 places, write nothing
 python -m scrapers.discovery.municode_sweep --state TN --apply
 python -m scrapers.discovery.municode_sweep --apply           # everything, resumable
+python -m scrapers.discovery.municode_sweep --apply --include-other-vendors   # and places on other vendors (#4492)
 ```
+
+**Places on another meeting vendor (#4492).** By default the sweep skips a government that already has Legistar,
+Granicus, CivicClerk or another meeting vendor on record. Such a place can still keep a board, or its newer meetings,
+on Municode Meetings (owner, 2026-12-17), so `--include-other-vendors` checks them too, after the rest. On
+2026-12-17 that added 3,261 places and 9,703 guesses, about an hour and a half.
 
 ## PowerDMS (#538)
 
@@ -254,6 +296,305 @@ python -m scrapers.platforms.doctext --platform powerdms --min-interval 2
 expressly permitted by the content owner or by applicable law". The owner decided that agendas and minutes of public
 meetings, posted without a login, are plainly public records, and approved this read. Written approval is tracked in #4374.
 Any answer is recorded here.
+
+## A government's own agendas page (#4572)
+
+The survey saved, for 3,781 governments with no meeting platform, the page on their own website that holds agendas and
+minutes (`bronze.bronze_jurisdiction_page_link`, kind `agenda_page`, #4379; 8,074 pages in all, some governments have
+several). Agendas are usually posted days ahead, so these pages are a source of upcoming meetings where there is no video.
+
+```bash
+# dry run: the 100 most populous pages, nothing written
+python -m scrapers.platforms.own_site --limit 100
+# a state or a kind of government, written to bronze_platform_meeting
+python -m scrapers.platforms.own_site --states AL --types county --apply
+# files back to a given day (default: a year ago)
+python -m scrapers.platforms.own_site --since 2026-01-01 --apply
+# then the words
+python -m scrapers.platforms.doctext --platform own_website
+```
+
+- **What it reads.** Only the agendas page itself, one request per page. Two governments on one host fetch in turn, so a 403, 429 or bot check stops the host before
+  the next request. The files are read later by `doctext` (`own_website` is one of
+  its platforms). Which links are agenda or minutes files is `scrapers.discovery.page_links.agenda_file`, the rule the survey
+  used to save the page: menu links, forms, templates, calendars, news stories, pictures and "in 10 minutes" are left out. A
+  file with no date in its text or file name, or with a range of dates, is left out too.
+- **One meeting per body and date.** `bronze_platform_meeting` has `platform = 'own_website'`, `portal` = the agendas page,
+  `meeting_uid` = `<host>:<jurisdiction_id>:<YYYY-MM-DD>:<body-slug>` (host without `www.`; the government is in the id
+  because a county's site can carry its towns' pages), the agenda and minutes on the same row, and
+  `detail_url` = the page the file was listed on. A second paper of the same kind that day for the same body adds `:<n>`
+  (an amended or revised paper is always the later one). The id does not depend on the order of the links. Two pages of one
+  host are read together, so an agendas page and a minutes page fill one meeting.
+- **Body.** From the link text, then the file name, then the page heading (`City Council`, `Planning Commission`, `Board of
+  Commissioners`). A paper that names none has an empty body and the slug `meeting`. It never takes another paper's body:
+  that would change its id once a second body's paper is posted, and the store keeps rows it has written.
+- **Best first.** Governments are read by population, most people first. `--since` defaults to a year ago; a date more than 400
+  days ahead is treated as a misread.
+- **Rules.** The page is fetched by the survey's `Fetcher` (AGENTS.md, Scraping): `open-navigator` user agent, one request at a
+  time per host and at least 2 seconds apart (more for a Crawl-delay), a government's own host skips robots Disallow, other hosts
+  honour it, the one home-line retry over the VPN, no login, no bot-check bypass. A 403, 429 or bot check stops that host for
+  the rest of the run. No browser is started unless `--browser` is given.
+- **Rerun.** An upsert on `(platform, meeting_uid)`: new files are added, nothing is duplicated, so it can run weekly.
+
+### Timed sample (2026-12-18, dry run, 16 governments at once)
+
+100 pages of the 55 most populous governments: 86 read, 14 failed (4 read errors, 3 connect timeouts, 3 server
+disconnects, 4 connect errors; none blocked), 33 governments gave meetings, 19 had no file dated in the last year, 4 errored.
+1,018 meetings: 558 with an agenda file, 619 with a minutes file, 5 dated today or later. Elapsed 411 s, 4.1 s a page and 7.5 s
+a government. At that speed all 8,074 pages take about 9.2 hours (3,781 governments, about 7.9 hours). Log:
+`rebuild_logs/own-site-4572/`.
+
+## Finding meeting pages on unread government websites (#4446)
+
+About 19,000 cities, towns and counties have a `website_url` in `public.jurisdictions` but no row yet in
+`public.jurisdiction_meeting_source`. `scrapers.meeting_pages.find` walks those websites, biggest population first
+(nulls last), looking for agendas, minutes, meeting calendars, iCal feeds, and known meeting platform links.
+
+```bash
+# dry run: 100 most populous unread websites, prints structured JSON report (writes nothing)
+python -m scrapers.meeting_pages.find --limit 100
+# filter by state(s), 8 different hosts at once
+python -m scrapers.meeting_pages.find --states AL TN --hosts-at-once 8
+# write discovered rows to bronze.bronze_meeting_page_found
+python -m scrapers.meeting_pages.find --limit 100 --apply
+```
+
+- **How it walks a site.** Starts at `website_url` and follows same-host links whose anchor text or URL mentions
+  `agenda`, `minutes`, `meeting`, `calendar`, `council`, `commission`, `board`, `hearing`, or `ical`/`.ics` (at most
+  `--max-pages 25` pages per site, prioritizing stronger keywords first). Duration phrases like "in 10 minutes" and
+  binary assets are skipped.
+- **What it records (`bronze.bronze_meeting_page_found`).** Primary key `(jurisdiction_id, url)` with columns `kind`
+  (`platform` | `agenda_list` | `minutes_list` | `calendar` | `ical`), `platform`, `found_on`, and `found_at`.
+  Precedence on a single URL is `platform` > `ical` > `agenda_list` > `minutes_list` > `calendar`.
+  Known platform links come from `scrapers.discovery.meeting_source_fingerprints.classify_url`,
+  `scrapers.discovery.platform_detector.detect_platform` (excluding loose generic same-host paths), plus PowerDMS and
+  Town Hall Streams.
+- **Politeness (`AGENTS.md`, Scraping).** Sends the shared `open-navigator` `User-Agent` from `core_lib.http`.
+  Keeps one request at a time per host, at least `--min-interval 2.0` seconds apart, across up to
+  `--hosts-at-once 8` hosts concurrently. Reads `robots.txt` once per origin: larger `Crawl-delay` values are honoured
+  everywhere; `Disallow` rules are respected on non-government hosts and do not block `.gov`, `.mil`, or state/local
+  `.us` sites. Stops immediately for a host on HTTP `403`, HTTP `429`, a bot-check page, or a login wall. Never logs
+  in and never bypasses bot checks.
+- **Report.** Emits structured JSON to stdout with `sites_read`, `sites_with_meeting_page`, `counts_by_kind`,
+  `counts_by_platform`, `hosts_skipped` (by reason), `elapsed_seconds`, `sites_per_hour`, `remaining_sites`, and
+  `projected_days_left` for the remaining total. dbt staging/mart wiring waits for the timed 100-site sample.
+
+## Public Google Drive folders (#4573)
+
+The #4379 re-read (2026-12-18) found 474 governments across 40 states that link agendas or minutes to a Google Drive
+folder or file (`bronze.bronze_jurisdiction_page_link`, kind `meeting_documents`, host `drive.google.com`). A Drive
+folder page is rendered in the browser, so the HTML survey cannot list its files.
+
+```bash
+# dry run: read 20 linked public folders, write nothing to bronze
+python -m scrapers.platforms.google_drive --limit 20
+# write meetings to bronze.bronze_platform_meeting
+python -m scrapers.platforms.google_drive --limit 20 --apply
+# keep only files dated on or after a given day
+python -m scrapers.platforms.google_drive --limit 20 --since 2026-01-01 --apply
+```
+
+- **Auth and read-only scope.** Uses `GOOGLE_DRIVE_API_KEY` from the environment or `.env` (never hardcoded, never
+  committed, never logged, sent via the `X-Goog-Api-Key` header and redacted from any error detail). No sign-in is used.
+  This reader is strictly read-only against governments' public folders and never writes to Google Drive.
+- **Source folders.** Reads only folders from `bronze.bronze_jurisdiction_page_link` where `kind = 'meeting_documents'`
+  and the host is `drive.google.com` (`/drive/folders/<id>`, `/drive/u/0/folders/<id>`, `/drive/mobile/folders/<id>`,
+  `/open?id=<id>`, `/folderview?id=<id>`, `/embeddedfolderview?id=<id>`). Single-file links (`/file/d/<id>`) are skipped
+  and counted. Folder IDs are never guessed.
+- **What is kept.** Calls Drive API v3 `files.list` (paginated, one request at a time, default 1.0 s spacing, `open-navigator`
+  user agent). Subfolders are skipped and counted rather than recursed into. A file is kept only when its name mentions
+  `agenda` or `minutes` (case-insensitive; time expressions like "10 minutes" are ignored) and carries a single parseable
+  meeting date (`YYYY-MM-DD`, `MM-DD-YYYY`, `MM.DD.YYYY`, `Month D, YYYY`, and compact 8-digit stamps). Date ranges,
+  undated files, and dates more than 400 days ahead are dropped.
+- **Bronze rows.** Compatible with `scrapers.platforms.store` (`bronze.bronze_platform_meeting` and
+  `bronze.bronze_platform_portal`): `platform = 'google_drive'`, `portal = 'drive.google.com/drive/folders/<folder_id>'`,
+  `meeting_uid = '<folder_id>:<YYYY-MM-DD>:<body-slug>'` (adding `:<file_id>` only when a second file of the same kind
+  shares the same body and date), `detail_url` = the folder URL, and `agenda_url` / `minutes_url` = the file's
+  `webViewLink` (or canonical `/file/d/<id>/view` link).
+- **Access denials and rate limits.** A folder returning HTTP 401, 403 (folder access denied), or 404, or an HTML sign-in
+  wall, is skipped and counted (`access_denied` or `not_found`). HTTP 429 or a quota/API-key error (`rateLimitExceeded`,
+  `userRateLimitExceeded`, `dailyLimitExceeded`, `quotaExceeded`, `keyInvalid`, `accessNotConfigured`, `ipRefererBlocked`)
+  stops the run cleanly without retrying harder (`AGENTS.md`, Scraping).
+
+**Status / pending live measurement.** The reader and offline unit tests are implemented, but the 20-folder live quota
+and cost measurement (and checking whether nested year subfolders are common across real folders) still awaits
+`GOOGLE_DRIVE_API_KEY`. Wiring `google_drive` into `scrapers.platforms.doctext.PLATFORMS` and downstream dbt staging/mart
+models follows once that live sample confirms quota, access rates, and direct download/export behavior.
+
+## ParentSquare (#4574)
+
+The #4379 re-read (2026-12-18) found 274 governments, nearly all school districts, in 29 states that link board agendas
+or minutes to ParentSquare (`parentsquare.com`). ParentSquare is a K–12 school messaging and communication platform, not
+a dedicated public meeting vendor.
+
+**Decision (recommended, 2026-12-18): link-only.** Fetch nothing from `parentsquare.com` and build no ParentSquare
+reader. Show the district's agendas page link from `bronze.bronze_jurisdiction_page_link` on its place page (no new
+table). Any change to read public board agenda/minutes files automatically requires explicit owner approval first (and
+an `AGENTS.md` exception, plus confirmation that only public no-sign-in agendas/minutes are read and never messages,
+posts, directories, or anything naming a student).
+
+**Owner decision (2026-12-18, #4681): read the public files.** The owner chose to read, in place of link-only. `AGENTS.md`
+now has a ParentSquare exception: only the agenda and minutes files of a school board's public meetings on
+`files.smartsites.parentsquare.com` (2,346 linked files for 274 places on 2026-12-18), opened from a link on the
+district's own public page, with no sign-in, one request at a time and identified as `open-navigator`. Nothing else on
+ParentSquare is fetched: no messages, posts, feeds, groups or directories. That file host's robots.txt (checked
+2026-12-18) has `User-agent: *` / `Disallow: /` and admits only `Googlebot-Image`; as with Granicus, that does not stop
+this read, and a 403 or 429 still does. A student named in a file is never named, quoted or tagged in served data. A no
+from the district or ParentSquare stops the read. The link-only recommendation and the checks behind it stay below as
+the record of what was weighed.
+
+### Implementation (`scrapers.platforms.parentsquare`, #4574, 2026-12-19)
+
+- CLI: `python -m scrapers.platforms.parentsquare [--limit N] [--since 2025-01-01] [--apply]` (dry-run by default).
+- Reads already-discovered links from `bronze.bronze_jurisdiction_page_link` (`kind = 'meeting_documents'` only; never
+  crawls `www.parentsquare.com` or `parentsquare.com`), enforces exact host `files.smartsites.parentsquare.com`,
+  `https://` only, PDF extension only, no query string, explicit `agenda` or `minutes` filename (rejecting student,
+  directory, roster, handbook, photo, newsletter, menu, feed, message, and ambiguous files), and exactly one
+  unambiguous meeting date.
+- Groups files by `(jurisdiction_id, site_id, meeting_date)` into `bronze.bronze_platform_meeting` with
+  `platform = 'parentsquare'`, registered in `doctext.PLATFORMS`, `stg_platform_meetings` / `event_meeting_document`
+  `accepted_values`, `event_meeting_document.odcs.yaml`, and `place_platform_meeting.sql`.
+- Dry-run on local warehouse (`--since 2025-01-01`, 2026-12-19): `2,345` candidate rows -> **`122` districts, `542`
+  meetings, `564` files kept** (`skipped_date: 761`, `skipped_filename_kind: 489`, `skipped_before_since: 410`,
+  `skipped_url: 121`).
+
+### What was checked (2026-12-18)
+
+Fetched politely with the `open-navigator/1.0 (https://github.com/getcommunityone/open-navigator)` user agent, single
+sequential requests, no login and no bypass:
+
+| URL | Status / date | Notes |
+|---|---|---|
+| `https://www.parentsquare.com/robots.txt` | HTTP 200 (`Last-Modified: Fri, 18 Dec 2026 18:35:48 GMT`) | Disallows `User-agent: *` from `/feeds/`, `/schools/`, `/groups/`, and other core paths; no `Crawl-delay` |
+| `https://www.parentsquare.com/terms/` | HTTP 200 (`Last Updated: March 26, 2026`) | Terms of Use restrict copying/sharing public or private pages without consent and prohibit harvesting info about others |
+| `https://www.parentsquare.com/privacy/` | HTTP 200 | Confirms FERPA/COPPA scope, student/school IDs, grades, attendance, directories, and message contents |
+| `https://www.parentsquare.com/agreement/` | HTTP 200 (`Last Updated: March 26, 2026`) | Confirms District retains ownership of District Data; Section 2.8 covers COPPA/FERPA; Section 2.9 restricts copying Subscription Services |
+| `https://www.parentsquare.com/terms/smart-sites/` | HTTP 200 (`Last Updated: February 10, 2025`) | No automated-access exception for public websites |
+
+### `robots.txt` (checked 2026-12-18)
+
+Source: `https://www.parentsquare.com/robots.txt`
+
+```text
+ User-agent: *
+ Disallow: /feeds/
+ Disallow: /schools/
+ Disallow: /groups/
+ Disallow: /polls/
+ Disallow: /links/
+ Disallow: /pledges/
+ Disallow: /sections/
+ Disallow: /grades/
+ Disallow: /polls/
+ Disallow: /users/
+ Disallow: /comments/
+ Disallow: /wish_list_items/
+```
+
+The file also adds `User-agent: facebookexternalhit` with `Allow: /feeds/` (noting in a comment that this is for
+Facebook post-sharing previews) while keeping the same `Disallow` list for all other paths listed above. No
+`Crawl-delay` is set.
+
+### Relevant clauses, quoted verbatim (checked 2026-12-18)
+
+**Terms of Use** (`https://www.parentsquare.com/terms/`, Last Updated: March 26, 2026). The Terms do not contain the
+literal words "scrape", "crawler", "bot", or "automated access", and their introductory paragraph frames the Terms as
+"part of a legal agreement between ParentSquare, Inc. (“ParentSquare”) and your school, district, or other organization
+(your “District”)". Under **Use of ParentSquare Services**, they state that users may not:
+
+> "Copy, reproduce, or otherwise share any text, photos, videos, images, contacts, or any other information on a public or password-protected ParentSquare page, without prior express written consent of the owner and in any way that violates anybody’s rights."
+
+> "Harvest or otherwise collect information about others, including email addresses, without their consent."
+
+> "Download any file posted by another user of the Subscription Services that you know, or reasonably should know, cannot be legally distributed in such manner."
+
+Also under **Use of ParentSquare Services**:
+
+> "Materials uploaded to the Subscription Services may be subject to posted limitations on usage, reproduction, and/or dissemination. You are responsible for adhering to such limitations if you download the materials."
+
+Under **No Unlawful or Prohibited Use**:
+
+> "As a condition of your use of the Subscription Services, you warrant to ParentSquare that you will not use the Subscription Services for any purpose that is unlawful or prohibited by these Terms of Use. You may not use the Subscription Services in any manner which could damage, disable, overburden, or impair our services or systems, or interfere with any other party’s use and enjoyment of the Subscription Services."
+
+Under **Materials Provided to ParentSquare or Posted on Any ParentSquare Website**:
+
+> "ParentSquare does not claim ownership of the materials you provide to ParentSquare (including feedback and suggestions) or post, upload, input, or submit to any of the Subscription Services (collectively, “Submissions”). You retain ownership of your Submissions."
+
+**Privacy Policy** (`https://www.parentsquare.com/privacy/`):
+
+Under **4. How We Use Your Information**:
+
+> "We use your data to provide the services and follow the rules set by FERPA (the Family Educational Rights and Privacy Act)."
+
+Under **7. Children’s Privacy (COPPA)**:
+
+> "ParentSquare follows COPPA (the Children’s Online Privacy Protection Act)."
+
+Under **8. Visibility & Security**:
+
+> "Directories: Your name and contact info may be visible to other parents in a school directory, depending on your District’s settings."
+
+> "Social Media: If your District shares posts to social media or a District website, those photos/posts become public and are no longer covered by this Privacy Policy."
+
+Under **2. Information We Collect**, Subscription Services collect: `Identifiers` ("student and school IDs"),
+`Education Info` ("Grades, courses, attendance, teachers, group memberships, and extracurricular activities"), and
+`Sensitive Info` ("Health information, account logins and the content of certain messages sent via the Subscription
+Services").
+
+**School Agreement** (`https://www.parentsquare.com/agreement/`, Last Updated: March 26, 2026):
+
+Section **2.8 Compliance with Applicable Laws** confirms districts warrant compliance with COPPA and FERPA. Section
+**2.9 Other Restrictions** states:
+
+> "District may not ... (c) attempt to gain unauthorized access to the Subscription Services or their related systems or networks, (d) permit direct or indirect access to or use of the Subscription Services in a way that circumvents a contractual usage limit, or bypass or breach any security device or protection included in the Subscription Services, (e) copy the Subscription Services or any part, feature, function, or user interface thereof"
+
+Section **4.1 Ownership** states:
+
+> "(a) District retains all right, title, and interest, including all related intellectual property rights, in and to District Data"
+
+**Service-Specific Terms for Smart Sites** (`https://www.parentsquare.com/terms/smart-sites/`, Last Updated: February 10,
+2025), Section **3. Ownership**:
+
+> "As between the parties, (a) District retains all right, title and interest, including all related intellectual property rights, in and to District Data, including District’s name, logo and brand features, and (b) ParentSquare retains all right, title and interest, including all related intellectual property rights, in and to Smart Sites and the Website, excluding any District Data included therein."
+
+### Why link-only
+
+1. **`robots.txt` blocks core paths.** `User-agent: *` is disallowed from `/feeds/`, `/schools/`, `/groups/`, `/links/`,
+   and other school/district paths (`facebookexternalhit` alone is allowed under `/feeds/`).
+2. **Terms are restrictive and ambiguous for third-party automated access.** Even though "scraping" is not named
+   explicitly and districts own their Submissions/District Data, the Terms restrict copying, reproducing, or sharing any
+   information on a **"public or password-protected ParentSquare page, without prior express written consent of the owner
+   and in any way that violates anybody’s rights"**, and prohibit harvesting information about others. Per `AGENTS.md`
+   (Scraping), where terms restrict or are unclear about automated collection, we cite or link instead of scraping.
+3. **Not on the `AGENTS.md` public meeting platform exception list.** Unlike Granicus, Legistar, BoardDocs, or PowerDMS
+   (#538), ParentSquare is not covered by the vendor `robots.txt` exception.
+4. **FERPA/COPPA and minor-privacy risk (`AGENTS.md`, Minors and students).** ParentSquare is a K–12 messaging service
+   holding student records, directories, and classroom communications. We never name, quote, or tag a child or student.
+   Linking out avoids accidentally pulling adjacent posts or files containing student information.
+
+## BoardBook and eBoard (#4575)
+
+The #4379 re-read found school districts posting board agendas on BoardBook (`meetings.boardbook.org`, 119
+governments) and eBoard (`eboardsolutions.com`, 50). The owner added both to the `AGENTS.md` public meeting platforms
+on 2026-12-18 (#4681).
+
+- **BoardBook (`scrapers.platforms.boardbook`, `platform = 'boardbook'`):** reads the public HTML table at
+  `https://meetings.boardbook.org/Public/Organization/<org_id>` (one request per district). Strictly respects
+  `robots.txt`: links only `/Public/Agenda/<org>?meeting=<id>`, `/Public/Minutes/<org>?meeting=<id>`, and
+  `/Public/PublicNotice/<org>?meeting=<id>`, and never emits or requests disallowed paths (`/Public/DownloadAgenda/`,
+  `/Public/DownloadMinutes/`, `/Public/FileViewer/`, `/Documents/`, `/Public/Book/`, `/Public/Projector/`, `/Search/`).
+  Manual run: `python -m scrapers.platforms.run --boardbook-org <org_id> --apply` or `--known-sources --platform boardbook`.
+- **eBoard / Simbli (`scrapers.platforms.eboard`, `platform = 'eboard'`):** reads the public HTML table at
+  `https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=<site_id>` (one request per district). Keeps
+  only published public meetings (`ViewMeeting` status `"1"`), linking `ViewMeeting.aspx?S=<site_id>&MID=<meeting_id>`
+  as the agenda/detail URL and appending `&T=1` for `minutes_url` only when `ViewMinutes` reports `PUBLISHED`.
+  Manual run: `python -m scrapers.platforms.run --eboard-site <site_id> --apply` or `--known-sources --platform eboard`.
+- Both platforms are registered in `doctext.PLATFORMS`, `discover.load_survey_rows` (`bronze_jurisdiction_page_link`
+  where `kind = 'meeting_documents'`, excluding eBoard `/SB_ePolicy/` and `/Policy/` paths), `run.py`,
+  `stg_platform_meetings` / `event_meeting_document` `accepted_values`, and `place_platform_meeting` labels.
+- **Privacy:** collects public board meeting metadata and public agenda/minutes/notice URLs only — never closed-session
+  files, student directories, or minor/student names. Requests run politely through `PoliteClient` (one request at a
+  time per host, honest user agent, immediate stop on 403/429/bot check).
 
 ## Governments that post meetings only on Facebook (#538)
 

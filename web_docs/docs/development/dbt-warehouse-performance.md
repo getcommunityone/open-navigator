@@ -64,6 +64,7 @@ Each SQL fix is its own pull request. It must produce identical output, checked 
 | Precomputed name join, materialized base CTEs | `int_jurisdiction_websites` | 4–9 min to 1–2 |
 | Split names into words only for names that already match (#4056) | `int_jurisdiction_websites` | query alone: 4.6 min to about 35 s; it took 20 min in the 2026-12-16 rebuild, beside other work |
 | Materialized filter CTEs | `meeting_reading_side`, `meeting_reading_turn` | 2–9 min to under 1 |
+| Anchor-token hash join + `set local enable_mergejoin = off` (#4724) | `int_topic_bill_match` | 41+ min (cancelled) / 5 GB temp hit to `635.41s` (`173,215` rows across `1,556,774` bills) |
 | Cut transcripts into words on parallel workers; join one phrase table, not two (#4055) | `int_transcript_keyword_topic_mentions` | 180 s to 90 s for 5,000 meetings, measured |
 | Reuse `grant_id`; drop duplicate PK indexes | `grant`, `int_grants__line`, `weekly_edition*` | small |
 
@@ -113,26 +114,43 @@ A cancelled model is a sign to read its plan, not to raise the limit.
    PGOPTIONS="-c session_preload_libraries=auto_explain -c auto_explain.log_min_duration=5min" dbt build --select <model>
    ```
 
-## Postgres settings for this machine (waiting on the owner)
+## Postgres settings for this machine (live audit 2026-12-19)
 
-Change only cluster `16 navigator` (port 5433), never `16 main` (port 5432).
+Change only cluster `16 navigator` (port 5433), never `16 main` (port 5432). Run the read-only checker before and after
+any change:
 
-**Reload only** (no restart, takes effect for new sessions):
+```bash
+python scripts/maintenance/check_postgres_tuning.py --emit-sql
+```
+
+### Live status on 2026-12-19 (read-only audit)
+
+- **Host:** 23 GiB RAM (`14 GiB` available, `Swap: 6.2 / 8.0 GiB` used), 8 cores, `395 GB` free on `/dev/sdd`. Two
+  Postgres 16 clusters run (`16/navigator` on port 5433, `16/main` on port 5432).
+- **Databases:** `open_navigator` **`247 GB`**, `openstates` **`16 GB`**.
+- **Cache & IO:** buffer hit ratio **`53.94%`** (`1,178,185,994` disk reads vs `1,379,938,404` hits; was `75.8%` on
+  2026-12-14). `pg_stat_bgwriter` (since `2026-12-17 23:47`): `130` timed checkpoints vs **`1` forced** (down from
+  `823 / 5,218` = 15.8%), but **`11,004,735` backend buffer writes vs `67,733` checkpoint writes (99.4% backend writes)**
+  because `shared_buffers` is still **`128 MB`** (0.05% of the database).
+- **Temp spills:** `53 GB` across `1,548,612` temp files since stats reset (vs `4,699 GB` across `254,521` files on
+  2026-12-14).
+
+### Applied reload-only settings (verified live in `postgresql.auto.conf`)
+
+All 13 reload-only settings plus the `temp_file_limit = 5GB` guard are **already live** in
+`/var/lib/postgresql/16/navigator/postgresql.auto.conf`:
+`max_wal_size = 4GB`, `min_wal_size = 1GB`, `checkpoint_timeout = 15min`, `wal_compression = lz4`, `work_mem = 32MB`,
+`maintenance_work_mem = 256MB`, `autovacuum_work_mem = 256MB`, `effective_cache_size = 8GB`,
+`effective_io_concurrency = 200`, `maintenance_io_concurrency = 100`, `log_temp_files = 100MB`, `track_io_timing = on`,
+`log_autovacuum_min_duration = 5min`, `temp_file_limit = 5GB`.
+
+### Still pending (waiting on the owner)
+
+**Additional reload-only settings (no restart):**
 
 ```sql
-ALTER SYSTEM SET max_wal_size = '4GB';
-ALTER SYSTEM SET min_wal_size = '1GB';
-ALTER SYSTEM SET checkpoint_timeout = '15min';
-ALTER SYSTEM SET wal_compression = 'lz4';
-ALTER SYSTEM SET work_mem = '32MB';
-ALTER SYSTEM SET maintenance_work_mem = '256MB';
-ALTER SYSTEM SET autovacuum_work_mem = '256MB';
-ALTER SYSTEM SET effective_cache_size = '8GB';
-ALTER SYSTEM SET effective_io_concurrency = 200;
-ALTER SYSTEM SET maintenance_io_concurrency = 100;
-ALTER SYSTEM SET log_temp_files = '100MB';
-ALTER SYSTEM SET track_io_timing = on;
-ALTER SYSTEM SET log_autovacuum_min_duration = '5min';
+ALTER SYSTEM SET random_page_cost = 1.1;  -- still HDD factory default 4 on SSD/NVMe
+ALTER SYSTEM SET jit = off;               -- dbt models and API pool already override per query/connection
 SELECT pg_reload_conf();
 ```
 
@@ -140,8 +158,9 @@ Per process:
 - **dbt:** `PGOPTIONS='-c work_mem=64MB -c maintenance_work_mem=512MB -c jit=off'`.
 - **The crawler:** `PGOPTIONS='-c synchronous_commit=off'`.
 
-**Restart required.** First free memory on the host by closing unused IDE servers and dev servers, and make sure no dbt
-build is running:
+**Restart required (still factory default on 2026-12-19: `shared_buffers = 128MB`, `wal_buffers = 4MB`,
+`shared_preload_libraries = ''`, `track_activity_query_size = 1024B`).** First free memory on the host (swap was
+`6.2 / 8.0 GiB` used on 2026-12-19) by closing unused IDE/dev servers, and make sure no dbt build holds `dbt_guard`:
 
 ```sql
 ALTER SYSTEM SET shared_buffers = '2GB';
@@ -154,12 +173,13 @@ ALTER SYSTEM SET track_activity_query_size = 8192;
 sudo pg_ctlcluster 16 navigator restart
 ```
 
-Then run `CREATE EXTENSION pg_stat_statements;` in `open_navigator`. `SELECT name FROM pg_settings WHERE pending_restart;`
+Then run `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;` in `open_navigator`, and verify with
+`python scripts/maintenance/check_postgres_tuning.py --check`. `SELECT name FROM pg_settings WHERE pending_restart;`
 should return no rows.
 
 **Undo:**
-- Run `ALTER SYSTEM RESET <name>;` for each setting, then `SELECT pg_reload_conf();`. The four restart settings need
-  another restart.
+- Print safe per-setting reset SQL with `python scripts/maintenance/check_postgres_tuning.py --emit-undo`.
+- The four restart settings need another restart after `ALTER SYSTEM RESET <name>;`.
 - Never run `ALTER SYSTEM RESET ALL`. It would also remove the `temp_file_limit = 5GB` guard that protects the C: drive.
 
 Disk note: WAL can grow to about `max_wal_size` (4 GB) on the C: drive, which had 56 GB free on 2026-12-14.
@@ -247,6 +267,14 @@ PostgreSQL's `tsvector` caps lexeme positions at 16,383 (roughly 2 hours of spee
 **Cost and measured lift (2026-12-15, local warehouse, AL 2026 transcripts, 2.9 s for 3 curated topics):**
 - **Disk:** 0 extra tables, 0 extra indexes (+3 small columns on the ~1,000-row `int_topic_phrase`).
 - **Recall on long transcripts (≥90,000 chars, n = 131):** Data centers (`100001`) rose from 17/131 (12.98%) to 29/131 (22.14%, +12 meetings including `weQsRvG1wrA`, `Z2AUbYjFEcc`, `mAeYclXKwO8`); Short-term rentals (`100003`) from 26/131 (19.85%) to 29/131 (22.14%, +3); Flock and license plate readers (`100004`) from 8/131 (6.11%) to 14/131 (10.69%, +6).
+
+## Long-document phrase matching in `topic_document_link` (#4655)
+
+Unlike transcripts, only `474` of `535,333` rows in `event_meeting_document` have `word_count >= 12,000`, though individual PDFs reach `3.1 MB`. Combining `q_plain` with `content ~* kw_regex` and un-materialized `regexp_instr` / `ts_headline` expressions took `1,542.90s` (~25.7 min) on the initial `#4636` build.
+
+**Choice:** materialize a tiny tail-chunk table `intermediate.int_meeting_document_tail_chunk` (`2,376` rows, overlapping 60,000-char `tsvector` chunks with 500-char overlap starting at char 30,000, GIN-indexed on `content_tsv`, built in `33.37s`). `topic_document_link` then runs two GIN-backed `phraseto_tsquery` legs (`word_count > 0` on the head table plus the tail-chunk table for multi-word phrases), materializes `doc_pos`, `doc_win`, and `passage` so Postgres never inlines `regexp_instr`/`ts_headline` into the `Join Filter`, and caps the full-document `ts_headline` fallback at `length(content) <= 200,000` chars.
+
+**Measured result (2026-12-18, `dev`):** `topic_document_link` dropped from **`1,542.90s` to `247.39s` (6.2× faster)**, preserving `31,037` of `31,214` rows (`99.4%` parity; `165` of `183` dropped are `> 200,000`-char PDFs where `window_hl` returned no `<mark>`). All `9` Tuscaloosa County Commission `#4333` shelter minutes documents remain linked (`44` rows for topic `100017`).
 
 ## Later (owner decisions)
 

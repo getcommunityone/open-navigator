@@ -30,6 +30,8 @@ DATA_CENTER_SERVING = {
     "data_center_community_event",
     "data_center_community_event_source",
     "data_center_community_event_recording",
+    # #552: the words said in a company meeting's own recording
+    "data_center_community_event_passage",
 }
 
 

@@ -6,12 +6,13 @@ import MeetingThumbnail from '../MeetingThumbnail'
 import PanelSkeleton from '../loading/PanelSkeleton'
 import { inferThumbnailKind } from '../../lib/youtubeThumbnail'
 import { type MeetingCard } from '../../api/meetings'
-import { NOT_ANALYZED, meetingHref, meetingToCard } from '../../utils/whatsNewCard'
+import { NOT_ANALYZED, isPlatformMeeting, meetingHref, meetingToCard, platformSourceNote } from '../../utils/whatsNewCard'
 import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 import { highlightSnippet } from '../../lib/highlight'
 import { cardState, widenedNote } from '../../utils/homeWindow'
 import { lensRuleLine } from '../../utils/lensRule'
 import { WHEN, type LensCard, type MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
+import { formatRelativeDate } from '../../utils/relativeDate'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const TEAL = '#0f766e'
@@ -32,9 +33,9 @@ const SIGNAL_META: Record<
   string,
   { name: string; icon: string; color: string; bg: string; desc: string }
 > = {
-  contested: { name: PLAIN_NAMES.disputed, icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and heated debate among officials or residents' },
+  contested: { name: PLAIN_NAMES.disputed, icon: '⚖️', color: '#334155', bg: '#f1f5f9', desc: 'Split votes and differing views raised by officials or residents' },
   money: { name: PLAIN_NAMES.spending, icon: '💵', color: '#047857', bg: '#ecfdf5', desc: 'Contracts, grants, and budget changes pulled from the record' },
-  flags: { name: PLAIN_NAMES.closerLook, icon: '🔎', color: '#7c3aed', bg: '#f5f3ff', desc: "Meetings where the official minutes and the recording don't match. A difference in the record, not a finding of wrongdoing." },
+  flags: { name: PLAIN_NAMES.closerLook, icon: '🔎', color: '#7c3aed', bg: '#f5f3ff', desc: 'Where the official minutes and our AI summary of the recording record different details.' },
   soon: { name: 'Moving Fast', icon: '⚡', color: '#b45309', bg: '#fffbeb', desc: 'Items moving quicker than the usual process' },
   next: { name: 'Watch Next', icon: '👀', color: '#1d4ed8', bg: '#eff6ff', desc: 'Upcoming votes worth keeping on your radar' },
 }
@@ -91,13 +92,7 @@ function WhenSelector({ data }: { data: MeetingHighlightsData }) {
 function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData; placeLabel: string }) {
   const navigate = useNavigate()
   const { recentMeetings } = data
-  const fmtMeetingDate = (iso: string | null): string => {
-    if (!iso) return ''
-    const d = new Date(`${iso}T00:00:00`)
-    return Number.isNaN(d.getTime())
-      ? ''
-      : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  }
+  const fmtMeetingDate = (iso: string | null): string => (iso ? formatRelativeDate(iso) : '')
   return (
     <section style={{ marginTop: 30 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -118,8 +113,10 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
           const place = [m.city || m.jurisdiction || '', m.state_code].filter(Boolean).join(', ')
           const date = fmtMeetingDate(m.date)
           const analyzed = m.analyzed !== false
+          // #4605: a meeting read from a meeting platform says which records it links to, never "not yet analyzed".
+          const platform = isPlatformMeeting(m)
           // #2095: a light AI summary fills in where there is no full analysis.
-          const light = analyzed ? null : pickHeadline(false, m)
+          const light = analyzed || platform ? null : pickHeadline(false, m)
           const href = meetingHref(m)
           const open = () => {
             if (!href) return
@@ -128,7 +125,7 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
           }
           return (
             <button
-              key={m.meeting_id ?? `video-${m.video_id}`}
+              key={m.meeting_id ?? (m.platform_meeting_id ? `platform-${m.platform_meeting_id}` : `video-${m.video_id}`)}
               onClick={open}
               style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 0, overflow: 'hidden', cursor: 'pointer', fontFamily: 'inherit' }}
             >
@@ -144,12 +141,15 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
               <div style={{ padding: '14px 16px' }}>
                 {!analyzed && (
                   <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
-                    {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
+                    {platform ? m.record_label || 'Meeting records' : light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
                   </span>
                 )}
                 <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
-                  {light ? light.title : m.title || 'Untitled meeting'}
+                  {light ? light.title : m.title || (platform && m.record_label) || 'Untitled meeting'}
                 </div>
+                {platform && platformSourceNote(m) && (
+                  <div style={{ marginTop: 6, fontSize: 12.5, color: '#57534e' }}>{platformSourceNote(m)}</div>
+                )}
                 {light && (
                   <div className="clamp3" style={{ marginTop: 6, fontSize: 13, color: '#44403c', lineHeight: 1.4 }}>
                     {light.summary}
@@ -187,7 +187,7 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
   )
 }
 
-/** One lens (Contested or Minutes that differ) with its loading, error and empty states. */
+/** One lens (Disputed decisions, or Minutes compared with our video summary) with its loading, error and empty states. */
 function LensSection({ id, data, placeLabel, national, withSelector }: {
   id: 'contested' | 'flags'
   data: MeetingHighlightsData
@@ -235,7 +235,7 @@ function LensSection({ id, data, placeLabel, national, withSelector }: {
               padding: '5px 10px',
             }}
           >
-            A difference in the record, not a finding of wrongdoing
+            A difference between the minutes and our AI summary, not a finding about anyone.
           </div>
         )}
         {cards.length > 0 ? (

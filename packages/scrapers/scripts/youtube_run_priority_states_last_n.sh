@@ -7,6 +7,9 @@
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh catalog
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh captions
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh analyze
+#   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh speaker-names
+#     — free, rules only: names Open Publica speaker numbers from introductions, chair calls and roll call (#4892);
+#       analyze-full runs it first, so names are in place before the full read
 #   DAYS=7 ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh all
 #   ./packages/scrapers/src/scrapers/youtube/run_priority_states_last_n.sh each
 #     — round-robin jurisdictions: captions then analyze per place, then next
@@ -42,6 +45,7 @@
 #   ROUND_ROBIN=0      — process state-by-state (default: interleave states for diversity)
 #   COHORT=            — priority|data_centers|all (default unset = all jurisdictions in STATES)
 #   VPN_WAIT_POLL_SECONDS=30  — on child exit 5, poll vpn_guard this often until up, then retry (#644)
+#   YOUTUBE_LOCK_PATH=~/.cache/open-navigator/youtube.lock — shared advisory flock across YouTube crawlers (#4444)
 #   DATABASE_URL=...   — override .env
 
 set -euo pipefail
@@ -50,8 +54,30 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 
-# Keep the caller’s limit before loading repository defaults.
+STEP="${1:-all}"
+
+usage() {
+  echo "Usage: $0 [catalog|captions|speaker-names|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list]" >&2
+  echo "  each — round-robin: per jurisdiction, captions then light analyze/report" >&2
+  echo "  all  — catalog → captions → speaker-names → analyze-light → reports-light (#755, #4892)" >&2
+}
+
+case "$STEP" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  catalog|captions|speaker-names|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list)
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac
+
+# Keep the caller’s limit and lock override before loading repository defaults.
 requested_pipeline_n="${N-}"
+requested_youtube_lock_path="${YOUTUBE_LOCK_PATH-}"
 if [[ -f "$ROOT/.env" ]]; then
   # #3966: a pasted value with no NAME= in front ran as a command, which ended the job and printed the value in the
   # log. Skip such a line and name only its number. Every value in .env must fit on one line.
@@ -77,11 +103,11 @@ fi
 PYTHON="${PYTHON:-$ROOT/.venv/bin/python}"
 STATES="${STATES:-AL,FL,GA,IN,MA,MT,WA,WI}"
 N="${requested_pipeline_n:-${N:-10}}"
+YOUTUBE_LOCK_PATH="${requested_youtube_lock_path:-${YOUTUBE_LOCK_PATH:-}}"
 MAX_VIDEOS="${MAX_VIDEOS:-${CATALOG_N:-$N}}"
 DAYS="${DAYS:-}"
 COOKIES="${COOKIES:-youtube_cookies.txt}"
 DELAY="${DELAY:-10}"
-STEP="${1:-all}"
 MAX_JURISDICTIONS="${MAX_JURISDICTIONS:-}"
 PARALLEL="${PARALLEL:-1}"
 if ! [[ "$PARALLEL" =~ ^[0-9]+$ ]] || (( PARALLEL < 1 )); then
@@ -93,6 +119,47 @@ PROXY_ARG="${PROXY:-${YOUTUBE_TRANSCRIPT_PROXY:-}}"
 # the name carries this run's PID, so two stages running at once do not stop each other.
 ANALYZE_BILLING_STOP_FILE="${RUN_DIR:+$RUN_DIR/analyze_billing_stop}"
 ANALYZE_BILLING_STOP_FILE="${ANALYZE_BILLING_STOP_FILE:-${TMPDIR:-/tmp}/analyze_billing_stop.$$}"
+
+# Shared advisory lock across YouTube crawlers (#4444), matching
+# scrapers.youtube.continuous's default path (~/.cache/open-navigator/youtube.lock).
+# Never unlink the lock file: unlinking breaks flock mutual exclusion.
+acquire_youtube_lock() {
+  case "$STEP" in
+    catalog|captions|each|all) ;;
+    *) return 0 ;;
+  esac
+  local lock_path="${YOUTUBE_LOCK_PATH:-}"
+  if [[ -z "$lock_path" ]]; then
+    if [[ -z "${HOME:-}" ]]; then
+      if [[ -n "${DRY_RUN:-}" ]]; then
+        return 0
+      fi
+      echo "ERROR: HOME is unset and YOUTUBE_LOCK_PATH is not set; cannot determine youtube.lock path." >&2
+      exit 1
+    fi
+    lock_path="$HOME/.cache/open-navigator/youtube.lock"
+  fi
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "WARN: flock not found; proceeding without shared YouTube lock ($lock_path)." >&2
+    return 0
+  fi
+  mkdir -p "$(dirname "$lock_path")"
+  # Open in append mode (never `>`) so a contending run does not truncate the
+  # active holder's metadata before flock -n 9 fails.
+  exec 9>>"$lock_path"
+  if ! flock -n 9; then
+    echo "ERROR: YouTube lock $lock_path is already held by another YouTube crawler; exiting (75)." >&2
+    exit 75
+  fi
+  # Refresh holder metadata now that we hold the lock (matches continuous.py).
+  if [[ -w "$lock_path" ]]; then
+    : > "$lock_path" 2>/dev/null || true
+    printf '{"pid":%d,"since":"%s","argv":"youtube_run_priority_states_last_n.sh %s"}\n' \
+      "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" >&9 2>/dev/null || true
+  fi
+}
+
+acquire_youtube_lock
 
 if [[ ! -x "$PYTHON" ]]; then
   echo "Missing $PYTHON — create .venv first." >&2
@@ -583,7 +650,18 @@ run_reports_light() {
   ANALYZE_TIER=light PART2_ONLY=1 run_analyze
 }
 
+# #4892: names for Open Publica speaker numbers, from what was said (rules only, no model, local warehouse only).
+# Only meetings not yet done at the current extractor version. A failure never stops the analysis that follows.
+run_speaker_names() {
+  echo "=== Speaker names (Open Publica, rules only) ==="
+  local -a sn_args=()
+  [[ -n "${DRY_RUN:-}" ]] && sn_args+=(--dry-run)
+  "$PYTHON" -m ingestion.openpublica.speaker_names "${sn_args[@]}" || echo "WARNING: speaker-names step failed; continuing" >&2
+}
+
 run_analyze_full() {
+  # Names first, so the full read has them (#4892).
+  run_speaker_names
   ANALYZE_TIER=full PART2_ONLY= run_analyze
 }
 
@@ -690,16 +768,18 @@ run_each_jurisdiction() {
 case "$STEP" in
   catalog) run_catalog ;;
   captions) run_captions ;;
+  speaker-names) run_speaker_names ;;
   analyze|analyze-light) run_analyze_light ;;
   reports-light) run_reports_light ;;
   analyze-full) run_analyze_full ;;
   reports-full) run_reports_full ;;
   each) run_each_jurisdiction ;;
   all)
-    # Stages 2–5 of Run all (#755): catalog → captions → analyze-light → reports-light.
+    # Stages 2–5 of Run all (#755): catalog → captions → speaker-names (#4892) → analyze-light → reports-light.
     # Discover is chained by the API before this shell step.
     [[ -z "${SKIP_CATALOG:-}" ]] && run_catalog
     run_captions
+    run_speaker_names
     run_analyze_light
     run_reports_light
     ;;
@@ -708,9 +788,7 @@ case "$STEP" in
     list_jurisdictions
     ;;
   *)
-    echo "Usage: $0 [catalog|captions|analyze|analyze-light|reports-light|analyze-full|reports-full|each|all|list]" >&2
-    echo "  each — round-robin: per jurisdiction, captions then light analyze/report" >&2
-    echo "  all  — catalog → captions → analyze-light → reports-light (#755)" >&2
+    usage
     exit 1
     ;;
 esac

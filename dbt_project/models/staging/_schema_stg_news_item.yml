@@ -9,6 +9,10 @@ models:
       - name: news_item_id
         description: "md5(source | url). Primary key."
         tests: [unique, not_null]
+      - name: archive_url
+        description: "The Internet Archive's saved copy of the homepage that listed the story; ia_local_news only (#4916)."
+      - name: author
+        description: "Journalist byline from embedded page data when available; ia_local_news only (#4991)."
       - name: url
         description: "Link to the story or episode as the feed gave it."
         tests: [not_null]

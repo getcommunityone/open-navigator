@@ -11,6 +11,8 @@ import {
   CalendarIcon,
 } from '@heroicons/react/24/outline'
 import { formatDateOnly } from '../lib/dates'
+import PageSkeleton from '../components/loading/PageSkeleton'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface BillReferenceDetail {
   event_bill_id: string
@@ -55,14 +57,7 @@ export default function EventBillDetail() {
   if (isLoading) {
     return (
       <div className="min-h-screen page-bg py-8">
-        <div className="max-w-4xl mx-auto px-4">
-          <div className="flex justify-center items-center h-96">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading the record...</p>
-            </div>
-          </div>
-        </div>
+        <PageSkeleton what="the record" />
       </div>
     )
   }
@@ -133,6 +128,7 @@ export default function EventBillDetail() {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             {bill.title || 'Untitled record'}
           </h1>
+          <NeutralLineNote />
           {location && (
             <div className="flex items-center gap-1 text-sm text-gray-600">
               <MapPinIcon className="h-4 w-4" />

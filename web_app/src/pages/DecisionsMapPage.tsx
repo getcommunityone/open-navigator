@@ -1,8 +1,8 @@
 import ChartFrame from '../components/chart/ChartFrame'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
-import { MAP_POPUP_OPTIONS } from '../lib/mapPopup'
+import { DECISION_POPUP_OPTIONS, decisionMeetingsHref } from '../lib/decisionPopup'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
@@ -14,9 +14,10 @@ import 'leaflet/dist/leaflet.css'
  * A single geocoded civic-decision pin from `GET /api/decision/map`.
  *
  * NOTE: this maps the `event_decision` mart, NOT `event_policy_decision`. The
- * `/decisions/{id}` detail route resolves against a *different* mart, so the
- * popup here is intentionally display-only — do not deep-link `event_decision_id`
- * to that page (it will 404).
+ * `/decisions/{id}` detail route resolves against a *different* mart, so do not
+ * deep-link `event_decision_id` to that page (it will 404). When `geoid` is
+ * present (exact source match from `event_meeting_jurisdiction`, #1158), the
+ * popup links to `/jurisdiction/{geoid}/meetings`.
  */
 interface DecisionPin {
   event_decision_id: number | string
@@ -30,6 +31,7 @@ interface DecisionPin {
   vote_tally: string | null
   jurisdiction_name: string | null
   state_code: string | null
+  geoid?: string | null
   /** Wire calendar values can arrive as ISO date strings; treat as display text. */
   event_date: string | null
   normalized_address: string | null
@@ -163,10 +165,11 @@ export default function DecisionsMapPage() {
       {/* Filters */}
       <div className="card flex flex-col gap-4 sm:flex-row">
         <div className="flex-1">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
+          <label htmlFor="decisions-map-state" className="mb-2 block text-sm font-medium text-gray-700">
             Filter by State
           </label>
           <select
+            id="decisions-map-state"
             className="block w-full rounded-md border-gray-300 text-gray-900 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             value={selectedState}
             onChange={(e) => onStateChange(e.target.value)}
@@ -181,10 +184,11 @@ export default function DecisionsMapPage() {
         </div>
 
         <div className="flex-1">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
+          <label htmlFor="decisions-map-theme" className="mb-2 block text-sm font-medium text-gray-700">
             Filter by Theme
           </label>
           <select
+            id="decisions-map-theme"
             className="block w-full rounded-md border-gray-300 text-gray-900 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             value={selectedTheme}
             onChange={(e) => onThemeChange(e.target.value)}
@@ -228,9 +232,11 @@ export default function DecisionsMapPage() {
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            {geocoded.map((p) => (
+            {geocoded.map((p, idx) => {
+              const meetingsHref = decisionMeetingsHref(p.geoid)
+              return (
               <CircleMarker
-                key={String(p.event_decision_id)}
+                key={`${p.event_decision_id}-${p.geoid ?? ''}-${p.latitude}-${p.longitude}-${idx}`}
                 center={[p.latitude, p.longitude]}
                 radius={p.is_primary ? 9 : 7}
                 pathOptions={{
@@ -240,7 +246,7 @@ export default function DecisionsMapPage() {
                   weight: 2,
                 }}
               >
-                <Popup {...MAP_POPUP_OPTIONS}>
+                <Popup {...DECISION_POPUP_OPTIONS}>
                   <div className="min-w-[260px] p-1">
                     <h4 className="font-bold text-gray-900">
                       {p.headline || 'Untitled decision'}
@@ -274,10 +280,19 @@ export default function DecisionsMapPage() {
                     {p.normalized_address && (
                       <p className="mt-1 text-xs text-gray-500">{p.normalized_address}</p>
                     )}
+                    {meetingsHref && (
+                      <Link
+                        to={meetingsHref}
+                        className="mt-2.5 block rounded-md bg-teal-600 px-3 py-2 text-center text-sm font-semibold text-white no-underline hover:bg-teal-700"
+                      >
+                        Open meetings →
+                      </Link>
+                    )}
                   </div>
                 </Popup>
               </CircleMarker>
-            ))}
+              )
+            })}
           </MapContainer>
 
           {/* Overlay states — non-blocking, sit above the map chrome */}
@@ -303,7 +318,7 @@ export default function DecisionsMapPage() {
 
       {/* Summary */}
       <div className="card">
-        <h3 className="mb-2 text-lg font-semibold">Summary</h3>
+        <h2 className="mb-2 text-lg font-semibold">Summary</h2>
         <p className="text-gray-600">
           Showing <strong>{geocoded.length}</strong> geocoded decision
           {geocoded.length === 1 ? '' : 's'}

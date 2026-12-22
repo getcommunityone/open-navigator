@@ -577,3 +577,54 @@ def test_places_reads_run_at_once_not_in_a_row_2539(monkeypatch):
 
     assert asyncio.run(go()).status_code == 200
     assert live["peak"] >= 2
+
+
+def test_topic_places_reports_youtube_and_openpublica_comment_counts_2982(get):
+    conn = _Conn(total=12, rows=ROWS)
+    conn.comments = [
+        {
+            "jurisdiction_id": ROWS[0]["jurisdiction_id"],
+            "meetings_with_public_comment": 3,
+            "comments": 5,
+            "youtube_comments": 2,
+            "openpublica_comments": 3,
+            "comments_for": 2,
+            "comments_against": 1,
+            "comments_question": 1,
+            "comments_neutral": 1,
+        }
+    ]
+    r = get(conn, 100, {"state": "AL"})
+    assert r.status_code == 200
+    place = next(p for p in r.json()["by_place"] if p["jurisdiction_id"] == ROWS[0]["jurisdiction_id"])
+    assert place["comments"] == 5
+    assert place["youtube_comments"] == 2
+    assert place["openpublica_comments"] == 3
+    assert place["comments_question"] == 1
+
+
+def test_topic_places_falls_back_when_source_split_columns_missing_2982(get):
+    class _LegacyCommentConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "youtube_comments" in sql:
+                raise asyncpg.exceptions.UndefinedColumnError('column "youtube_comments" does not exist')
+            return await super().fetch(sql, *params)
+
+    conn = _LegacyCommentConn(total=12, rows=ROWS)
+    conn.comments = [
+        {
+            "jurisdiction_id": ROWS[0]["jurisdiction_id"],
+            "meetings_with_public_comment": 1,
+            "comments": 2,
+            "comments_for": 1,
+            "comments_against": 1,
+            "comments_question": 0,
+            "comments_neutral": 0,
+        }
+    ]
+    r = get(conn, 100, {"state": "AL"})
+    assert r.status_code == 200
+    place = next(p for p in r.json()["by_place"] if p["jurisdiction_id"] == ROWS[0]["jurisdiction_id"])
+    assert place["comments"] == 2
+    assert place["youtube_comments"] == 0
+    assert place["openpublica_comments"] == 0

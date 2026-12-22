@@ -3,6 +3,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchPlace } from '../api/places'
 import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
@@ -12,7 +14,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -99,10 +101,10 @@ const HEADER_CSS = `
 .site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; scroll-snap-type: x proximity; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
 .site-header .sh-trend-track { display: flex; align-items: center; gap: 8px; width: max-content; }
-.site-header .sh-trend-arrows { display: flex; align-items: center; gap: 2px; flex: none; }
-.site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: ${TEAL_DARK}; cursor: pointer; }
-.site-header .sh-trend-arrow:hover { background: ${TEAL_TINT}; }
-.site-header .sh-trend-arrow:disabled { visibility: hidden; }
+.site-header .sh-trend-arrows { display: flex; align-items: center; gap: 4px; flex: none; padding-left: 4px; }
+.site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; cursor: pointer; }
+.site-header .sh-trend-arrow:hover:not(:disabled) { background: ${TEAL_TINT}; }
+.site-header .sh-trend-arrow:disabled { opacity: 0.35; cursor: default; }
 .site-header .sh-pill[data-clipped] { visibility: hidden; }
 .site-header .sh-pill { scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
@@ -130,12 +132,12 @@ const HEADER_CSS = `
   .site-header .sh-nav { gap: 14px; }
   .site-header .sh-place-slot { order: 10; flex: 1 0 100%; max-width: none; padding-bottom: 2px; }
 }
-/* A story on a phone (#1764): while the story's own bar is in the page (ScopeBar marks itself data-story-bar when it
-   carries the place and topic controls), the row of topic chips is not drawn. The two bars took 158px before a screen of
-   the story started. The rule follows the bar, not the address: a story's address with no story (still loading, failed,
-   or mistyped) has no bar, and keeps the chips. 767px is where the story's phone layout starts. */
+/* A story with its own bar (#1764, #4774): while ScopeBar marks itself data-story-bar (it carries the place and topic
+   controls), the site header leaves out its row of topic chips on both phone and desktop so the two bars don't double up.
+   The rule follows the bar, not the address: a story's address with no story (still loading, failed, or mistyped) has no
+   bar, and keeps the chips. */
+body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 @media (max-width: 767px) {
-  body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   /* #4138: on a phone's home page the row showed one chip; the map's own title has the topic menu. */
   body:has(#data-stories) .site-header .sh-trend { display: none; }
 }
@@ -194,7 +196,20 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // The place the header names (#1191): the URL's ?state=&city=, else the saved location. Never a hard-coded place.
   // On a scope-aware page it names the page's actual scope (#1205): the URL's place, or National (offering the saved town
   // in one click). On home and other pages it names the reader's town.
-  const placeState = headerPlaceState(location.pathname, searchParams, savedLocation)
+  // A town page and its weekly edition name their town by id: the header names that town (release review 2026-12-18).
+  // Same query key as TownLayout, so on a town page this is the place it already loaded.
+  const townMatch = useMatch('/jurisdiction/:jurisdictionId/*')
+  const weekMatch = useMatch('/this-week/:jurisdictionId/*')
+  const pageJurisdictionId = townMatch?.params.jurisdictionId ?? weekMatch?.params.jurisdictionId
+  const pagePlaceQuery = useQuery({
+    queryKey: ['place', pageJurisdictionId],
+    queryFn: () => fetchPlace({ jurisdictionId: pageJurisdictionId! }),
+    enabled: Boolean(pageJurisdictionId),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  const pagePlace = pageJurisdictionId ? pagePlaceOf(pagePlaceQuery.data) : null
+  const placeState = headerPlaceState(location.pathname, searchParams, savedLocation, pagePlace)
   const placeLabel = headerPlaceLabel(
     placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null,
   )
@@ -208,7 +223,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // Stories only, so every chip opens a story; education is left for a section of its own.
   const trendPills = useMemo(() => storyRow(allTopicPills(storyList, nationalYoy)), [storyList, nationalYoy])
   const storyRoute = useMatch('/stories/:storyId/:stateSlug?')
-  const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
+  const currentTopic = homeTopics ? (askedStory(searchParams) ?? undefined) : storyRoute?.params.storyId
   const rowPills = useMemo(() => headerRowPills(trendPills, DEFAULT_STORY, currentTopic), [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
   const trendTrack = useRef<HTMLDivElement>(null)
@@ -441,12 +456,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
-          </div>
+          </div>{' '}
           <div className="sh-brand-text">
             {/* Owner, #4244: one name on two lines, "CommunityOne Navigator". Never "Open Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
               CommunityOne
-            </div>
+            </div>{' '}
             <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
               Navigator
             </div>
@@ -454,7 +469,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </Link>
 
         <div className="sh-place-slot">
-          <HeaderPlaceScope onPickPlace={openPicker} />
+          <HeaderPlaceScope onPickPlace={openPicker} pagePlace={pagePlace} />
         </div>
 
         <nav className="sh-nav" aria-label="Main">
@@ -543,7 +558,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
 
       {hasTrendPills && (
         <div className="sh-trend" aria-label="Trending topics">
-          <span className="sh-trend-icon" aria-hidden="true" title="Trending">↗</span>
           <div className="sh-trend-scroll" ref={trendScroll}>
             <div className="sh-trend-track" ref={trendTrack}>
               {rowPills.map((pill) => {

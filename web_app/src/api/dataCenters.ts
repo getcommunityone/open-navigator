@@ -90,6 +90,7 @@ export interface DataCenterPositionsResponse {
 export async function fetchDataCenterPositions(params: {
   state?: string
   city?: string
+  county_geoid?: string
   limit?: number
   /** Up to this many quotes per state and side instead of `limit` per side (the home map, named speakers first). */
   perState?: number
@@ -98,8 +99,9 @@ export async function fetchDataCenterPositions(params: {
   if (params.limit) q.limit = String(params.limit)
   if (params.perState) q.per_state = String(params.perState)
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.positions.load',
     async (span) => {
@@ -201,17 +203,23 @@ export async function fetchDataCenterHearings(params: {
   )
 }
 
-/** Decisions on data center items for the scope, newest first, with whole-scope counts (#933). */
+/** Decisions on data center items for the scope, newest first, with whole-scope counts (#933, #4751). */
 export async function fetchDataCenterDecisions(params: {
   state?: string
   city?: string
+  county_geoid?: string
+  year?: number
+  relevance?: 'on_topic' | 'in_passing'
   limit?: number
 }): Promise<DataCenterDecisionsResponse> {
   const q: Record<string, string> = {}
   if (params.limit) q.limit = String(params.limit)
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
+  if (params.year) q.year = String(params.year)
+  if (params.relevance) q.relevance = params.relevance
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.decisions.load',
     async (span) => {
@@ -261,13 +269,15 @@ export type DataCenterProjectsResponse = Schemas['DataCenterProjectsResponse']
 export async function fetchJobClaims(params: {
   state?: string
   city?: string
+  county_geoid?: string
   limit?: number
 }): Promise<JobClaimsResponse> {
   const q: Record<string, string> = {}
   if (params.limit) q.limit = String(params.limit)
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   // Low-cardinality attributes only (scope level, not the place name).
   return withSpan(
     'data-centers.job-claims.load',
@@ -306,13 +316,15 @@ export async function fetchDataCenterSites(params: { state?: string; limit?: num
 export async function fetchDataCenterAgendaItems(params: {
   state?: string
   city?: string
+  county_geoid?: string
   limit?: number
 }): Promise<DataCenterAgendaItemsResponse> {
   const q: Record<string, string> = {}
   if (params.limit) q.limit = String(params.limit)
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.agenda-items.load',
     async (span) => {
@@ -325,10 +337,11 @@ export async function fetchDataCenterAgendaItems(params: {
 }
 
 /** What residents object to in their meetings (DC-4.3, #251), for the area and nationally. */
-export async function fetchAreaConcerns(params: { state?: string; city?: string }): Promise<AreaConcernsResponse> {
+export async function fetchAreaConcerns(params: { state?: string; city?: string; county_geoid?: string }): Promise<AreaConcernsResponse> {
   const q: Record<string, string> = {}
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
   const res = await api.get<AreaConcernsResponse>('/data-centers/concerns', { params: q })
   return res.data
 }
@@ -337,6 +350,7 @@ export async function fetchAreaConcerns(params: { state?: string; city?: string 
 export async function fetchDataCenterMeetingMentions(params: {
   state?: string
   city?: string
+  county_geoid?: string
   limit?: number
   /** For the story map cards (#1230): up to this many passages per state, real meetings only, meetings where the
    *  public mostly opposed first, newest first (instead of the newest `limit`). Counts are unchanged. */
@@ -346,8 +360,9 @@ export async function fetchDataCenterMeetingMentions(params: {
   if (params.limit) q.limit = String(params.limit)
   if (params.quotesPerState) q.quotes_per_state = String(params.quotesPerState)
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.meeting-mentions.load',
     async (span) => {
@@ -363,15 +378,17 @@ export async function fetchDataCenterMeetingMentions(params: {
 export async function fetchCommunityEvents(params: {
   state?: string
   city?: string
+  county_geoid?: string
   projectId?: string
   limit?: number
 }): Promise<CommunityEventsResponse> {
   const q: Record<string, string> = {}
   if (params.limit) q.limit = String(params.limit)
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
   if (params.projectId) q.project_id = params.projectId
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.community-events.load',
     async (span) => {
@@ -387,13 +404,15 @@ export async function fetchCommunityEvents(params: {
 export async function fetchDataCenterProjects(params: {
   state?: string
   city?: string
+  county_geoid?: string
   source?: 'curated' | 'epoch'
 }): Promise<DataCenterProjectsResponse> {
   const q: Record<string, string> = {}
   if (params.state) q.state = params.state
-  if (params.city) q.city = params.city
+  if (params.county_geoid) q.county_geoid = params.county_geoid
+  else if (params.city) q.city = params.city
   if (params.source) q.source = params.source
-  const scopeLevel = params.city ? 'city' : params.state ? 'state' : 'national'
+  const scopeLevel = params.county_geoid ? 'county' : params.city ? 'city' : params.state ? 'state' : 'national'
   return withSpan(
     'data-centers.projects.load',
     async (span) => {

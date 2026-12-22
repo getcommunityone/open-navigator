@@ -321,10 +321,11 @@ unit_tests:
         format: sql
         rows: |
           select null::text as video_id, null::integer as passage_index, null::text as passage_text where false
-      - input: source('bronze', 'bronze_events_analysis_ai')
+      - input: ref('stg_decision_media_anchor')
         format: sql
         rows: |
-          select null::integer as id, null::jsonb as structured_analysis where false
+          select null::integer as analysis_id, null::text as decision_id,
+                 null::numeric as window_start_seconds, null::numeric as window_end_seconds where false
       # Text matches do not need a meeting. These stay empty so the new refs resolve (#2695).
       - input: ref('int_event_meeting_key')
         format: sql
@@ -388,16 +389,16 @@ unit_tests:
           union all select 3
           union all select 4
           union all select 5
-      - input: source('bronze', 'bronze_events_analysis_ai')
+      # #559: the window comes from stg_decision_media_anchor (both bounds set, or both null).
+      # v5 lists D001 twice in its analysis; the staging model has already merged them to 100-1000.
+      - input: ref('stg_decision_media_anchor')
         format: sql
         rows: |
-          select 2 as id, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 100, "timestamp_end_seconds": 200}}]}'::jsonb as structured_analysis
-          union all
-          select 4, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 100, "timestamp_end_seconds": 200}}]}'::jsonb
-          union all
-          select 1, '{"decisions": [{"decision_id": "D001", "media_anchor": null}, {"decision_id": "D002"}]}'::jsonb
-          union all
-          select 5, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 100, "timestamp_end_seconds": 200}}, {"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 900, "timestamp_end_seconds": 1000}}]}'::jsonb
+          select 2::integer as analysis_id, 'D001'::text as decision_id, 100::numeric as window_start_seconds, 200::numeric as window_end_seconds
+          union all select 4, 'D001', 100, 200
+          union all select 1, 'D001', null, null
+          union all select 1, 'D002', null, null
+          union all select 5, 'D001', 100, 1000
       - input: ref('data_center_meeting_mention')
         format: sql
         rows: |
@@ -468,12 +469,10 @@ unit_tests:
         format: sql
         rows: |
           select 9000::integer as analysis_id
-      - input: source('bronze', 'bronze_events_analysis_ai')
+      - input: ref('stg_decision_media_anchor')
         format: sql
         rows: |
-          select 9000 as id, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 0, "timestamp_end_seconds": 200}}]}'::jsonb as structured_analysis
-          union all
-          select 50, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 10000, "timestamp_end_seconds": 20000}}]}'::jsonb
+          select 50::integer as analysis_id, 'D001'::text as decision_id, 0::numeric as window_start_seconds, 200::numeric as window_end_seconds
       - input: ref('data_center_meeting_mention')
         format: sql
         rows: |

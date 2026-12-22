@@ -43,7 +43,13 @@ class EditionSummary(BaseModel):
         ..., description="Topics that came up that week, all of them; the edition lists only the 10 most-discussed (#3518)."
     )
     is_quiet: bool = Field(..., description="True when no meeting was recorded that week.")
-    published_at: str = Field(..., description="When the edition was published, ISO timestamp.")
+    published_at: str = Field(
+        ..., description="When the edition was published, ISO timestamp; for the live week, when it was last built."
+    )
+    is_live: bool = Field(
+        False,
+        description="True for the week in progress (#4584): its lines so far, rebuilt every run, never in the newsletter.",
+    )
 
 
 class EditionListResponse(BaseModel):
@@ -72,6 +78,8 @@ class EditionLine(BaseModel):
     votes_no: int | None = None
     decision_count: int | None = Field(None, description="Meeting lines: decisions found; null while still being analysed.")
     meeting_count: int | None = Field(None, description="Topic lines: meetings that week it came up in.")
+    start_time: str | None = Field(None, description="Upcoming lines: the posted start time; null when none was posted.")
+    location: str | None = Field(None, description="Upcoming lines: the posted room or place; null when none was posted.")
     subject: str | None = Field(
         None, description="Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing."
     )
@@ -119,6 +127,7 @@ def summary_from_row(row: Any) -> EditionSummary:
         topic_count=row["topic_count"],
         is_quiet=row["is_quiet"],
         published_at=row["published_at"].isoformat(),
+        is_live=bool(row.get("is_live", False)),
     )
 
 
@@ -167,11 +176,66 @@ LINES_SQL = (
     "SELECT i.weekly_edition_item_id, i.section, i.rank_in_section, i.from_jurisdiction_id, "
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, i.title, i.summary, i.source_kind, "
     "i.source_id, i.source_url, i.start_seconds, i.occurred_on, i.body_name, i.outcome, i.votes_yes, i.votes_no, "
-    "i.decision_count, i.meeting_count, d.primary_theme AS subject "
+    "i.decision_count, i.meeting_count, i.start_time, i.location, d.primary_theme AS subject "
     "FROM weekly_edition_item i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
     "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
     "WHERE i.jurisdiction_id = $1 AND i.week_start = $2 ORDER BY i.section, i.rank_in_section"
 )
+
+LIVE_SUMMARY_SQL = (
+    "WITH last AS (SELECT max(week_start) AS week_start, (array_agg(edition_kind ORDER BY week_start DESC))[1] AS "
+    "edition_kind, (array_agg(display_name ORDER BY week_start DESC))[1] AS display_name FROM weekly_edition "
+    "WHERE jurisdiction_id = $1) "
+    "SELECT i.week_start, last.edition_kind, last.display_name, "
+    "count(*) FILTER (WHERE i.section = 'meetings')::int AS meeting_count, "
+    "count(*) FILTER (WHERE i.section = 'decisions')::int AS decision_count, "
+    "count(*) FILTER (WHERE i.section = 'meetings' AND i.decision_count IS NULL)::int AS pending_analysis_count, "
+    "count(*) FILTER (WHERE i.section = 'next_week')::int AS upcoming_count, "
+    "count(*) FILTER (WHERE i.section = 'topics')::int AS topic_count, "
+    "(count(*) FILTER (WHERE i.section = 'meetings') = 0) AS is_quiet, max(i.built_at) AS published_at, "
+    "last.week_start AS previous_week_start, TRUE AS is_live "
+    "FROM weekly_edition_live_item i CROSS JOIN last "
+    "WHERE i.jurisdiction_id = $1 AND i.week_start > last.week_start AND ($2::date IS NULL OR i.week_start = $2) "
+    "GROUP BY i.week_start, last.edition_kind, last.display_name, last.week_start ORDER BY i.week_start DESC"
+)
+"""The week in progress (#4584), counted from its lines so far: only weeks after the place's last published edition.
+Its counts are of the lines listed (decisions at most 10 per government, topics at most 10), not of every record."""
+
+LIVE_LINES_SQL = LINES_SQL.replace("i.weekly_edition_item_id,", "i.weekly_edition_live_item_id AS weekly_edition_item_id,").replace(
+    "FROM weekly_edition_item i", "FROM weekly_edition_live_item i"
+)
+
+# Fallback when weekly_edition_item / weekly_edition_live_item lacks start_time/location columns (#4765).
+LINES_LEGACY_SQL = LINES_SQL.replace("i.start_time, i.location,", "NULL::text AS start_time, NULL::text AS location,")
+LIVE_LINES_LEGACY_SQL = LIVE_LINES_SQL.replace(
+    "i.start_time, i.location,", "NULL::text AS start_time, NULL::text AS location,"
+)
+
+
+async def fetch_edition_lines(
+    conn: Any,
+    jurisdiction_id: str,
+    week_start: date,
+    *,
+    live: bool = False,
+) -> list[Any]:
+    """Read an edition's lines, falling back when start_time/location aren't published yet (#4765)."""
+    primary = LIVE_LINES_SQL if live else LINES_SQL
+    fallback = LIVE_LINES_LEGACY_SQL if live else LINES_LEGACY_SQL
+    try:
+        return list(await conn.fetch(primary, jurisdiction_id, week_start))
+    except asyncpg.exceptions.UndefinedColumnError as e:
+        logger.warning("editions: retrying without start_time/location ({})", e)
+        return list(await conn.fetch(fallback, jurisdiction_id, week_start))
+
+
+async def live_summaries(conn: Any, jurisdiction_id: str, week_start: date | None = None) -> list[Any]:
+    """The live week's summary rows; none when the live table isn't built yet."""
+    try:
+        return list(await conn.fetch(LIVE_SUMMARY_SQL, jurisdiction_id, week_start))
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("editions: weekly_edition_live_item isn't here yet ({})", e)
+        return []
 
 
 async def resolve_place(conn: Any, place_id: str) -> tuple[str, str | None]:
@@ -198,6 +262,11 @@ async def list_editions(
     jurisdiction_id: str | None = Query(None, description="The place's jurisdiction_id, or its census geoid."),
     state: str | None = Query(None, description="2-letter state code, with city, when jurisdiction_id is not known."),
     city: str | None = Query(None, description="Place name within the state (the header's saved place)."),
+    include_live: bool = Query(
+        False,
+        description="Also list the week in progress first, with is_live true (#4584). The website asks for it; the "
+        "weekly email doesn't, so the newsletter only ever has published editions.",
+    ),
 ) -> EditionListResponse:
     """
     A place's weekly editions, newest first, with each week's counts. No editions: 200, an empty list and a reason.
@@ -223,6 +292,7 @@ async def list_editions(
                         return EditionListResponse(editions=[], reason=NO_PLACE_REASON)
                 span.set_attribute("editions.jurisdiction_id", jid)
                 rows = await conn.fetch(LIST_SQL, jid)
+                live = await live_summaries(conn, jid) if include_live and rows else []
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("editions: weekly_edition isn't here yet ({})", e)
             return EditionListResponse(
@@ -240,7 +310,7 @@ async def list_editions(
         jurisdiction_id=jid,
         display_name=rows[0]["display_name"],
         edition_kind=rows[0]["edition_kind"],
-        editions=[summary_from_row(r) for r in rows],
+        editions=[summary_from_row(r) for r in [*live, *rows]],
     )
 
 
@@ -264,7 +334,12 @@ async def get_edition(
                 jurisdiction_id, _ = await resolve_place(conn, jurisdiction_id)
                 span.set_attribute("editions.jurisdiction_id", jurisdiction_id)
                 row = await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
-                lines = await conn.fetch(LINES_SQL, jurisdiction_id, week_start) if row else []
+                lines = await fetch_edition_lines(conn, jurisdiction_id, week_start) if row else []
+                if row is None:
+                    # #4584: the week in progress, from its lines so far.
+                    live = await live_summaries(conn, jurisdiction_id, week_start)
+                    row = live[0] if live else None
+                    lines = await fetch_edition_lines(conn, jurisdiction_id, week_start, live=True) if row else []
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("editions: weekly_edition isn't here yet ({})", e)
             raise HTTPException(status_code=404, detail="No edition for this place and week")
@@ -281,7 +356,7 @@ async def get_edition(
         display_name=row["display_name"],
         edition_kind=row["edition_kind"],
         previous_week_start=_iso(row["previous_week_start"]),
-        next_week_start=_iso(row["next_week_start"]),
-        last_meeting_week_start=_iso(row["last_meeting_week_start"]) if row["is_quiet"] else None,
+        next_week_start=_iso(row.get("next_week_start")),
+        last_meeting_week_start=_iso(row.get("last_meeting_week_start")) if row["is_quiet"] else None,
         sections=sections_from_rows(lines),
     )

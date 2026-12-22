@@ -1,0 +1,59 @@
+version: 2
+models:
+- name: survey_zcta_estimate
+  description: "One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map's county drill-in. Each ZCTA takes the county holding most of its homes in the HUD ZIP-county crosswalk; a ZCTA the crosswalk doesn't list is not served. value_pct is the crude prevalence in percent, ci_low and ci_high the publisher's 95% interval. Modelled estimates; ZCTAs approximate ZIP codes. Nothing is filled in: a ZCTA with no published estimate has no row."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns:
+    - measure_id
+    - zcta
+  - type: foreign_key
+    columns:
+    - measure_id
+    to: ref('survey_measure')
+    to_columns:
+    - measure_id
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - measure_id
+        - zcta
+  columns:
+  - name: measure_id
+    data_type: text
+    description: "The measure (FK to survey_measure). Part of the primary key."
+    constraints:
+    - type: not_null
+  - name: zcta
+    data_type: text
+    description: "5-digit ZIP Code Tabulation Area. Part of the primary key."
+    constraints:
+    - type: not_null
+  - name: county_fips
+    data_type: text
+    description: "5-digit FIPS of the county holding most of the ZCTA's homes (HUD ZIP-county crosswalk)."
+    constraints:
+    - type: not_null
+  - name: state_code
+    data_type: text
+    description: "Two-letter state code of that county."
+    constraints:
+    - type: not_null
+  - name: state
+    data_type: text
+    description: "Full state name."
+  - name: value_pct
+    data_type: numeric(5,2)
+    description: "The estimate, in percent."
+    constraints:
+    - type: not_null
+  - name: ci_low
+    data_type: numeric(5,2)
+    description: "Lower bound of the publisher's 95% confidence interval; null when not published."
+  - name: ci_high
+    data_type: numeric(5,2)
+    description: "Upper bound of the publisher's 95% confidence interval; null when not published."

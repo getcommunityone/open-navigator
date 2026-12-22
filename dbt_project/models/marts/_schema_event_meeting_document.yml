@@ -131,7 +131,7 @@ models:
               arguments:
                 values: ['suiteone', 'scraped_meetings', 'legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'escribe',
                          'swagit', 'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo',
-                         'powerdms']
+                         'powerdms', 'boardbook', 'eboard', 'parentsquare', 'own_website']
       - name: created_at
         description: "When the document row was landed in bronze."
         data_type: timestamp

@@ -8,6 +8,7 @@ import {
   type DiscoverMissRow,
 } from '../api/batchJobs'
 import { formatAgoCompact } from '../utils/dateTime'
+import TableSkeleton from '../components/loading/TableSkeleton'
 
 // #1592: the page behind the red failed count on the Discover row of Batch Job Status: every jurisdiction
 // still missing a YouTube channel in the chosen Filter (cohort) and Scope (state). Both ride in the URL and
@@ -24,6 +25,7 @@ const ENTITY_LABEL: Record<string, string> = {
   cities: 'City',
   townships: 'Town or township',
   school_districts: 'School district',
+  special_districts: 'Special district',
 }
 
 const ENTITY_CHIP: Record<string, string> = {
@@ -31,6 +33,7 @@ const ENTITY_CHIP: Record<string, string> = {
   cities: 'Cities',
   townships: 'Towns and townships',
   school_districts: 'School districts',
+  special_districts: 'Special districts',
 }
 
 const ENTITY_SEARCH_KIND: Record<string, string> = {
@@ -38,6 +41,8 @@ const ENTITY_SEARCH_KIND: Record<string, string> = {
   cities: 'City',
   townships: 'Township',
   school_districts: 'School District',
+  // A special district's name already says what it is (water, fire, housing authority), so nothing is added.
+  special_districts: '',
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -66,7 +71,8 @@ const COLUMNS: { key: SortKey | null; label: string; title?: string }[] = [
 
 function youtubeSearchUrl(r: DiscoverMissRow): string {
   const kind = ENTITY_SEARCH_KIND[r.entity] ?? 'City'
-  const name = /county|city|town|village|borough|school|district/i.test(r.name) ? r.name : `${r.name} ${kind}`
+  const name =
+    !kind || /county|city|town|village|borough|school|district/i.test(r.name) ? r.name : `${r.name} ${kind}`
   return `https://www.youtube.com/results?search_type=channel&search_query=${encodeURIComponent(
     `${name} ${r.state_code} government meetings`,
   )}`
@@ -210,7 +216,15 @@ export default function BatchDiscoverMissesPage() {
         </div>
       ) : null}
 
-      {isLoading ? <p className="text-sm text-slate-500">Loading…</p> : null}
+      {isLoading ? (
+        <TableSkeleton
+          what="the discover misses"
+          columns={COLUMNS.map((c) => ({ head: c.label }))}
+          rows={8}
+          gridClass="grid grid-cols-[4rem_2fr_1fr_1.2fr_1fr_0.8fr_0.8fr_2fr] items-center gap-3"
+          rowHeight={44}
+        />
+      ) : null}
 
       {data && data.total === 0 ? (
         <div className="rounded-md border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-600">

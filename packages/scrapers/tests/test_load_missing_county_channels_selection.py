@@ -22,7 +22,8 @@ def test_done_filter_does_not_depend_on_jurisdiction_id_prefix() -> None:
 def test_cooldown_and_resume_order() -> None:
     sql = mod.missing_counties_sql(with_cohort=False, recheck_after_days=7)
     assert "s.channel_checked_at < NOW() - make_interval(days => %(recheck_days)s)" in sql
-    assert "ORDER BY s.channel_checked_at ASC NULLS FIRST, j.name" in sql
+    # Best first (#4586): never-checked first, then the most people, then the oldest check.
+    assert "ORDER BY (s.channel_checked_at IS NOT NULL), p.population DESC NULLS LAST, s.channel_checked_at ASC NULLS FIRST, j.name" in sql
     # A recorded website check does not drop the place from the YouTube queue (#3693).
     assert "s.site_checked_at" in sql
     where = sql.split("WHERE", 1)[1]
@@ -55,7 +56,7 @@ class _Cur:
         self.sink["sql"], self.sink["params"] = sql, params
 
     def fetchall(self) -> list[tuple[Any, ...]]:
-        return [("coffee_01031", "01031", "Coffee County", "", [], None, None, None)]
+        return [("coffee_01031", "01031", "Coffee County", "", [], None, None, None, 15_000, None)]
 
 
 class _Conn:
@@ -89,11 +90,12 @@ def test_fetch_passes_params(monkeypatch: pytest.MonkeyPatch, days: int, expecte
     assert rows[0]["entity"] == "counties"
     assert rows[0]["jurisdiction_type"] == "county"
     assert rows[0]["site_checked_at"] is None
+    assert rows[0]["population"] == 15_000 and rows[0]["channel_checked_at"] is None
 
 
 def test_parse_entities_defaults_dedupes_and_rejects_unknown() -> None:
-    """#1593, #3072: --entities defaults to counties, cities, townships, and school_districts."""
-    assert mod.parse_entities(None) == ("counties", "cities", "townships", "school_districts")
+    """#1593, #3072, #4557: --entities defaults to the four types, then special_districts."""
+    assert mod.parse_entities(None) == ("counties", "cities", "townships", "school_districts", "special_districts")
     assert mod.parse_entities("counties,municipalities") == ("counties", "municipalities")
     assert mod.parse_entities("municipalities, counties, municipalities") == ("municipalities", "counties")
     assert mod.parse_entities("municipalities") == ("municipalities",)
@@ -128,7 +130,7 @@ def test_municipality_selection_sql_uses_municipalities_table_and_same_rules() -
     assert "c.jurisdiction_id = j.jurisdiction_id" in sql
     assert "s.channel_checked_at < NOW() - make_interval(days => %(recheck_days)s)" in sql
     assert "j.jurisdiction_id = ANY(%(jids)s)" in sql
-    assert "ORDER BY s.channel_checked_at ASC NULLS FIRST, j.name" in sql
+    assert "ORDER BY (s.channel_checked_at IS NOT NULL), p.population DESC NULLS LAST, s.channel_checked_at ASC NULLS FIRST, j.name" in sql
 
 
 def test_discover_channels_uses_city_name_for_municipalities_and_county_name_for_counties(
@@ -176,6 +178,8 @@ def test_discover_channels_uses_city_name_for_municipalities_and_county_name_for
         },
     ]
     out = asyncio.run(mod.discover_channels(rows, "AL", skip_homepage_scrape=True))
+    # Every call also gets the pool's website read (none here) and the own-channel check (#4586).
+    assert all(c.pop("site") is None and callable(c.pop("is_own_channel")) for c in seen_calls)
     assert seen_calls == [
         {
             "city_name": None,
@@ -293,7 +297,8 @@ def test_discover_one_state_stamps_entity_and_catalog_load_uses_per_row_type(
     assert found == 2
     assert fetched_entities == ["counties", "municipalities"]
     assert stamped == [("AL", "01031", "counties"), ("AL", "0177256", "municipalities")]
-    assert len(load_calls) == 2, "each channel is loaded as it is found (#4108)"
+    # Found channels load in one batch, by one loader process that reports the ids it loaded (#4586).
+    assert len(load_calls) == 1 and load_calls[0]["results_path"] is not None
 
     # Verify CSV carries jurisdiction_type and load_channel_candidates_to_catalog passes it per row.
     with out_csv.open("r", encoding="utf-8") as f:

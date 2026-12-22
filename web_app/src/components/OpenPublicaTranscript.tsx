@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchOpenPublicaTranscript, type OpenPublicaTranscriptSegment } from '../api/openpublica'
 import { fmtClock, youtubeAt } from '../lib/openpublicaFormat'
 import ReportMistake from './ReportMistake'
+import PanelSkeleton from './loading/PanelSkeleton'
 
 /**
  * An Open Publica machine transcript (#2191), fetched when this component mounts (only after the reader asks).
@@ -26,7 +27,7 @@ export default function OpenPublicaTranscript({ meetingId, videoId }: { meetingI
   const shown = all ? segments : segments.slice(0, SEGMENTS_SHOWN)
 
   if (isLoading) {
-    return <div className="h-32 animate-pulse rounded-lg bg-gray-100" aria-label="Loading transcript" />
+    return <PanelSkeleton what="the transcript" minHeight={128} />
   }
   if (isError) {
     return <p className="text-sm text-gray-500">The transcript isn’t available right now.</p>

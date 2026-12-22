@@ -15,6 +15,8 @@ import {
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
 import DocumentViewer from '../components/DocumentViewer'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import { busyProps } from '../components/loading/words'
 
 /**
  * MeetingCompare — read a meeting's AI summary side-by-side with the OFFICIAL
@@ -382,12 +384,7 @@ export default function MeetingCompare() {
         </div>
 
         {/* Loading */}
-        {isLoading && (
-          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
-            <div className="mx-auto mb-4 inline-block h-10 w-10 animate-spin rounded-full border-b-2 border-[#1d6b5f]" />
-            <p className="text-gray-600">Loading comparison…</p>
-          </div>
-        )}
+        {isLoading && <PanelSkeleton what="the comparison" minHeight={160} />}
 
         {/* Error */}
         {isError && (
@@ -522,13 +519,13 @@ export default function MeetingCompare() {
                   <button
                     type="button"
                     onClick={() => mutation.mutate(activeUrl)}
-                    disabled={mutation.isPending}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1d6b5f] hover:text-[#155448] disabled:opacity-50"
+                    {...busyProps(
+                      mutation.isPending,
+                      'inline-flex items-center gap-1.5 text-sm font-medium text-[#1d6b5f] hover:text-[#155448]',
+                    )}
                   >
-                    <ArrowPathIcon
-                      className={`h-4 w-4 ${mutation.isPending ? 'animate-spin' : ''}`}
-                    />
-                    {mutation.isPending ? 'Analyzing…' : 'Re-analyze'}
+                    <ArrowPathIcon className="h-4 w-4" aria-hidden="true" />
+                    Re-analyze
                   </button>
                 ) : null}
               </div>
@@ -547,13 +544,12 @@ export default function MeetingCompare() {
                   <button
                     type="button"
                     onClick={() => mutation.mutate(activeUrl)}
-                    disabled={mutation.isPending}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#1d6b5f] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#155448] disabled:opacity-50"
-                  >
-                    {mutation.isPending && (
-                      <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-white" />
+                    {...busyProps(
+                      mutation.isPending,
+                      'inline-flex items-center gap-2 rounded-lg bg-[#1d6b5f] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#155448]',
                     )}
-                    {mutation.isPending ? 'Analyzing…' : 'Reconcile with the official record'}
+                  >
+                    Reconcile with the official record
                   </button>
                   <p className="mt-2 text-xs text-gray-500">
                     Runs an AI pass that fixes factual errors, enriches each decision

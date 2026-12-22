@@ -13,7 +13,7 @@ const draw = (found: typeof place | null, editions: object[]) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['newsletter', 'status'], { available: true })
   qc.setQueryData(['place', 'by-name', 'AL', 'Testville'], found)
-  qc.setQueryData(['editions', 'list', 't_1'], { editions })
+  qc.setQueryData(['editions', 'list', 't_1', 'live'], { editions })
   return renderToStaticMarkup(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
@@ -32,7 +32,9 @@ describe('Our Town Weekly on home (#4278)', () => {
     expect(html).toContain('href="/this-week/t_1"')
   })
   it('no edition, or no page for the town: no box', () => {
+    expect(draw(place, [])).toContain('home-follow')
     expect(draw(place, [])).not.toContain('home-weekly')
     expect(draw(null, [edition])).not.toContain('home-weekly')
+    expect(draw(null, [edition])).not.toContain('home-follow')
   })
 })

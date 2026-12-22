@@ -36,9 +36,10 @@ from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 
 
-# #4440: the threshold flags compare every contract with one default $50,000 limit (dbt var civic_approval_limit), not
-# each government's own limit, so they are not served. #4442 brings them back with each town's real limit and source.
-SERVE_THRESHOLD_FLAGS = False
+# #4442: threshold flags are served only when backed by a government's own sourced limit in
+# jurisdiction_approval_limit (evidence must carry approval_limit and non-empty source_url).
+# Legacy $50,000-default rows without source_url are filtered out in SQL below.
+SERVE_THRESHOLD_FLAGS = True
 
 router = APIRouter(prefix="/api/lenses", tags=["lenses"])
 
@@ -117,6 +118,30 @@ _WINDOW_DAYS: Dict[str, Optional[int]] = {
 # scheduled). Used by the `next` lens and the activity strip; kept in one place so
 # the WHERE clause and the count stay in sync.
 _COMING_BACK_RE = "(table|defer|postpon|continu|schedul)"
+
+
+def contested_where(alias: str = "") -> str:
+    """
+    SQL predicate for a disputed decision (#4567, #4618).
+
+    A disputed decision is from the past two years (``occurred_at >= current_date - 730``)
+    with a split vote (yes and no both recorded), or, with no vote on record, at least two
+    differing views raised. A 5-0 vote (or 4-0 with an abstention) is never listed or
+    counted as disputed.
+
+    PUBLIC so decision_browse.py and lenses.py share one rule. ``alias`` is the table name
+    or alias the outer query references ``item_interestingness`` by (e.g. ``"ii"``), or
+    ``""`` when unqualified.
+    """
+    p = f"{alias}." if alias else ""
+    return (
+        f"{p}occurred_at >= current_date - 730 AND ("
+        f"(COALESCE({p}total_votes, 0) > 0 AND COALESCE({p}votes_yes, 0) > 0 AND COALESCE({p}votes_no, 0) > 0) "
+        f"OR (COALESCE({p}total_votes, 0) = 0 AND {p}competing_views_count >= 2))"
+    )
+
+
+_CONTESTED_WHERE = contested_where()
 
 # Columns every lens query selects (superset needed to build any card/stat).
 _CARD_COLS = """
@@ -299,9 +324,9 @@ def stats_contested(row: Any) -> List[LensStat]:
     if (row["total_votes"] or 0) > 0:
         stats.append(LensStat(value=f"{row['votes_yes']}–{row['votes_no']}", label="Vote"))
     if (row["competing_views_count"] or 0) > 0:
-        stats.append(LensStat(value=str(row["competing_views_count"]), label="Opposing views", tone="amber"))
+        stats.append(LensStat(value=str(row["competing_views_count"]), label="Views raised", tone="amber"))
     if row["net_dollar_impact"]:  # skip None and exact 0 (no "$0" noise)
-        stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Impact", tone="green"))
+        stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Dollar amount", tone="green"))
     return stats[:3]
 
 
@@ -331,15 +356,16 @@ def _stats_next(row: Any) -> List[LensStat]:
 
 def _speaker_slugs(row: Any) -> List[str]:
     """
-    Parse a row's `speaker_ids` (jsonb -> text via asyncpg) into a list of slug
-    strings. Defaults to [] when the column is missing (flag/gap cards never
-    select it), null (decision has no testimony), or not a list. Slugs are
-    emitted RAW — the frontend humanizes them via parseSpeaker().
+    Parse a row's `speaker_ids` (jsonb -> text via asyncpg) into a list of
+    privacy-redacted speaker slugs (#4744). Defaults to [] when missing, null,
+    or not a list.
     """
     raw = _parse_json(row.get("speaker_ids"))
     if not isinstance(raw, list):
         return []
-    return [s for s in raw if isinstance(s, str)]
+    from api.routes.decision_people import redact_speaker_slugs
+
+    return redact_speaker_slugs(s for s in raw if isinstance(s, str))
 
 
 def _build_card(row: Any, label: str, stats: List[LensStat]) -> LensCard:
@@ -377,23 +403,37 @@ iso_date = _iso_date
 
 def _build_flag_card(row: Any) -> LensCard:
     """
-    Build a Raised-Eyebrows card from an item_flags row joined to its financial
-    item. No `url`: the flag's source_record_url is /meetings/{id}, which has no
-    frontend route yet, so we leave it unlinked (a 404 is worse than no link).
+    Build a review-prompt card from an item_flags row joined to its financial
+    item (#4442). Always names the town's own sourced limit and source_url.
     """
     evidence = _parse_json(row["evidence"]) or {}
     pct = evidence.get("pct_below_limit")
-    # Exact amount (not money_fmt) — rounding $49,991 to "$50.0K" would hide the
-    # very "just under the limit" signal this lens is about.
+    limit_val = evidence.get("approval_limit")
+    limit_kind = str(evidence.get("limit_kind") or "").strip().lower()
+    source_url = str(evidence.get("source_url") or "").strip()
+    as_of = str(evidence.get("as_of") or "").strip()
+    kind_label = {
+        "formal_bid": "formal bid limit",
+        "council_approval": "council approval limit",
+    }.get(limit_kind, "approval limit")
+    # Exact amount (not money_fmt) — rounding would hide how close the item sits to the limit.
     try:
         amount_str = f"${float(row['amount']):,.0f}"
     except (TypeError, ValueError):
         amount_str = money_fmt(row["amount"])
+    try:
+        limit_str = f"${float(limit_val):,.0f}" if limit_val is not None else None
+    except (TypeError, ValueError):
+        limit_str = None
     stats: List[LensStat] = [LensStat(value=amount_str, label="Amount", tone="red")]
     if row["amount_type"]:
         stats.append(LensStat(value=str(row["amount_type"])[:18], label="Type", tone="amber"))
     if pct is not None:
-        stats.append(LensStat(value=f"{pct}% under", label="Approval limit", tone="blue"))
+        stats.append(LensStat(value=f"{pct}% under", label=limit_str or "Limit", tone="blue"))
+    badge = f"Near {limit_str} {kind_label}" if limit_str else "Near recorded limit"
+    desc_parts: List[str] = []
+    if source_url:
+        desc_parts.append(f"Limit source: {source_url}" + (f" (as of {as_of})" if as_of else ""))
     # Drill down to the flagged item's real meeting record. analysis_id is the
     # event_meeting_id; ?item highlights this specific line on the page.
     meeting_id = row["analysis_id"]
@@ -409,19 +449,30 @@ def _build_flag_card(row: Any) -> LensCard:
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=None,
-        badge="Near a $50,000 amount",
+        badge=badge,
         url=url,
         state_code=row["state_code"],
         state=row["state"],
+        description=" · ".join(desc_parts) if desc_parts else None,
     )
 
 
-def _build_gap_flag_card(row: Any) -> LensCard:
+def _first_detail(items: List[Any]) -> Optional[str]:
+    """The first non-empty `detail` text in a gap list, stripped, or None."""
+    for item in items:
+        if isinstance(item, dict):
+            detail = str(item.get("detail") or "").strip()
+            if detail:
+                return detail
+    return None
+
+
+def _build_gap_flag_card(row: Any) -> Optional[LensCard]:
     """
-    Build a Raised-Eyebrows card from a cached minutes-vs-AI-summary gap analysis
-    (public.meeting_document_gap_cache). Surfaces where the OFFICIAL agenda/minutes
-    don't line up with the AI recap — an "unverified anomaly, look closer" signal,
-    exactly the framing of this lens. Links to the side-by-side compare page.
+    Build a closer-look card from a cached comparison of the official agenda/minutes with OUR AI summary of the
+    recording (public.meeting_document_gap_cache). It is a difference between two records, one of them ours, never a
+    finding about anyone (#4440, #4567). The card carries the first detail as its evidence; a row with no detail builds
+    no card (None). Links to the side-by-side compare page, which already serves the same details.
     """
     gap = _parse_json(row["gap_json"]) or {}
     # What the video recap holds that the official minutes don't, and corrections to our summary (#4440: a difference
@@ -431,11 +482,15 @@ def _build_gap_flag_card(row: Any) -> LensCard:
     doc_type = (row["document_type"] or "document").lower()
     body = row["body_name"] or row["jurisdiction_name"] or "Meeting"
 
+    detail = _first_detail(omissions) or _first_detail(corrections)
+    if not detail:
+        return None
+
     stats: List[LensStat] = []
     if omissions:
-        stats.append(LensStat(value=str(len(omissions)), label="In the recording, not the minutes", tone="amber"))
+        stats.append(LensStat(value=str(len(omissions)), label="In our video summary, not the minutes", tone="amber"))
     if corrections:
-        stats.append(LensStat(value=str(len(corrections)), label="Corrections to our summary", tone="blue"))
+        stats.append(LensStat(value=str(len(corrections)), label="Fixes to our summary", tone="blue"))
 
     # Drill down to the side-by-side compare view for this meeting + document.
     # jurisdictionId in that route is the Census geoid (how the page is reached
@@ -450,11 +505,13 @@ def _build_gap_flag_card(row: Any) -> LensCard:
         url = None
 
     return LensCard(
-        headline=f"Where the {doc_type} and the video differ — {body}",
+        headline=f"The {doc_type} compared with our video summary — {body}",
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=_iso_date(row["doc_date"] or row["meeting_date"]),
-        badge="Minutes and video differ",
+        badge="Minutes compared",
+        # Plain text; the frontend renders it React-escaped (highlightSnippet).
+        description=f"Our AI comparison: {detail}",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -467,7 +524,7 @@ def _build_gap_flag_card(row: Any) -> LensCard:
 # this list.
 _LENS_QUERY_DEFS = [
     ("contested", "Disputed decisions",
-     "conflict > 0",
+     _CONTESTED_WHERE,
      "conflict DESC, interestingness_score DESC"),
     ("money", "Government spending",
      "(money > 0 OR net_dollar_impact > 0)",
@@ -717,7 +774,7 @@ async def get_lenses(
                     # cleanly even when no filters are set.
                     activity_sql = f"""
                         SELECT
-                            COUNT(*) FILTER (WHERE conflict > 0) AS contested_count,
+                            COUNT(*) FILTER (WHERE {_CONTESTED_WHERE}) AS contested_count,
                             COALESCE(
                                 SUM(net_dollar_impact) FILTER (WHERE money > 0), 0
                             ) AS tracked_spending,
@@ -775,6 +832,11 @@ async def get_lenses(
                         JOIN event_financial_item fi
                           ON fi.event_financial_item_id = f.subject_ref
                         WHERE TRUE{flag_where}
+                          AND (f.flag_type <> 'threshold_structuring' OR (
+                            f.evidence ? 'source_url'
+                            AND nullif(btrim(f.evidence->>'source_url'), '') IS NOT NULL
+                            AND f.evidence ? 'approval_limit'
+                          ))
                         ORDER BY f.anomaly_score DESC NULLS LAST
                         LIMIT ${fidx}
                     """
@@ -855,10 +917,10 @@ async def get_lenses(
                         gap_rows = []
 
                     flag_cards = [_build_flag_card(r) for r in flag_rows]
-                    flag_cards += [_build_gap_flag_card(r) for r in gap_rows]
+                    flag_cards += [c for c in (_build_gap_flag_card(r) for r in gap_rows) if c is not None]
                     flags_lens = Lens(
                         id="flags",
-                        label="Minutes that differ from the video",
+                        label="Minutes compared with our video summary",
                         placeholder=len(flag_cards) == 0,
                         cards=flag_cards,
                     )

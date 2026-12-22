@@ -1,0 +1,107 @@
+version: 2
+
+# public.topic_document_link — curated topic <-> meeting agenda/minutes links with a
+# stored, highlighted, verbatim evidence passage (#4636).
+
+models:
+  - name: topic_document_link
+    description: >
+      public.topic_document_link — one row per (topic_id, event_meeting_document_id):
+      a curated topic (civicsearch_topic.source = 'curated') whose keyword phrase(s)
+      matched an agenda or minutes document's extracted body text, with a verbatim
+      ts_headline passage marking the matched words. Complements topic_transcript_link
+      for governments that post minutes or agendas without video recordings. Keyword
+      signal only; NO LLM.
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'civic', 'meeting-browse', 'topic', 'documents']
+      contract:
+        enforced: true
+    columns:
+      - name: topic_document_link_id
+        description: "Primary key — md5(topic_id || '|' || event_meeting_document_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id (enforced). Curated topics only (>= 100000)."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: event_meeting_document_id
+        description: "FK -> event_meeting_document.event_meeting_document_id (enforced)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('event_meeting_document')
+            to_columns: [event_meeting_document_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting_document')
+                field: event_meeting_document_id
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (enforced); null when the document carries a legacy slug not in jurisdictions."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code (passthrough from event_meeting_document). Never null."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state
+        description: "Full state name (event_meeting_document.state, else jurisdictions.state_name)."
+        data_type: text
+      - name: document_date
+        description: "Meeting date the document is for (event_meeting_document.doc_date)."
+        data_type: date
+      - name: document_type
+        description: "Document kind — 'agenda' or 'minutes'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['agenda', 'minutes']
+      - name: document_url
+        description: "URL of the agenda or minutes document."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: evidence_passage
+        description: >
+          Verbatim excerpt from the document text (ts_headline, up to 2 fragments joined
+          by ' … ') with the matched keyword words wrapped in <mark>…</mark>. Rendered via
+          highlightSnippet (React-escaped). Null when screened for first-person status on
+          sensitive topics (#1135).
+        data_type: text

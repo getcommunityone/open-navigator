@@ -418,7 +418,7 @@ export const CHART_SEARCHED: Record<ChartKey, { items: string; searched: string 
 }
 
 /** The overview's figure: the meetings count, drawn as dots. */
-export const MEETINGS_TITLE = 'Local meetings where a data center came up'
+export const MEETINGS_TITLE = 'Local meetings whose records mention data centers'
 
 export function chartTitle(key: string): string {
   return CHART_TITLES[key as ChartKey] ?? 'Chart'
@@ -556,7 +556,7 @@ export function chartSpec(
   }
   if (view === 'meetings') {
     return countChart(MEETINGS_TITLE, 'CommunityOne Navigator, local meeting recordings and transcripts', ['meeting', 'meetings'], [
-      { key: 'meetings', label: 'Meetings where a data center came up', count: (data as DataCenterMeetingMentionsResponse).counts?.meetings },
+      { key: 'meetings', label: 'Meetings whose records mention data centers', count: (data as DataCenterMeetingMentionsResponse).counts?.meetings },
     ])
   }
   switch (key as ChartKey) {
@@ -665,7 +665,7 @@ export function chartSpec(
               ...meetingVideo(m.video_url, m.start_seconds),
               quote: m.evidence ?? null,
               speakerName: m.speaker_display_name ?? null,
-              role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+              role: m.speaker_role ?? null,
               stanceNote: dataCenterQuoteNote(m.ai_public_lean, m.ai_official_action),
               facets: {
                 year: yearOf(m.meeting_date) ?? null,

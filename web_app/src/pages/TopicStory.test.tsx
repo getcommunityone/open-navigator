@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import TopicStory from './TopicStory'
 
-vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), useSavedLocation: () => null }))
 // The Overview's topic follow button (#3578) reads the sign-in; signed out, it shows Follow and asks for no follow data.
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../hooks/useTopicStories', () => ({
@@ -80,7 +80,7 @@ it('honors ?city= when the city has enough meetings: label, queries, and onward 
   )
 
   const text = html.replace(/<[^>]+>/g, '')
-  expect(text).toContain('Where gun control came up in Tuscaloosa, Alabama.')
+  expect(text).toContain('Where firearms came up in Tuscaloosa, Alabama.')
   expect(html).toContain('state=AL&amp;city=Tuscaloosa')
   expect(html).toContain('/browse-topics?state=AL&amp;city=Tuscaloosa')
   expect(html).not.toContain('isn’t available yet')
@@ -112,7 +112,7 @@ it('steps up to the state and explains why when a city has too few meetings (#11
   )
 
   const text = html.replace(/<[^>]+>/g, '')
-  expect(text).toContain('Where gun control came up in Alabama.')
+  expect(text).toContain('Where firearms came up in Alabama.')
   expect(text).toContain('Showing Alabama · Why?')
   expect(html).toContain('/browse-topics?state=AL"')
   expect(client.getQueryCache().find({ queryKey: ['topic-story', 2, 'meetings', 'AL', '', 'people', 'public', ''] })).toBeDefined()

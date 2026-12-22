@@ -1,29 +1,38 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchEdition, fetchEditionList, type EditionDetail, type EditionLine } from '../../api/editions'
+import { CalendarIcon, DocumentTextIcon, MapPinIcon } from '@heroicons/react/24/outline'
+import { fetchEdition, fetchEditionList, type EditionDetail } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
 import type { LocalEvents } from '../../api/localEvents'
-import type { NewsResponse } from '../../api/news'
+import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
-import { PictureNote } from '../../components/StoryPicture'
-import StoryCard from '../../components/place/StoryCard'
+import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
+import StoryPicture from '../../components/StoryPicture'
+import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
+import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
-import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
+import { usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
+import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
+import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyHref } from '../../utils/storyPath'
-import { comingUp, frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo } from '../../utils/townFront'
+import { storyPicture } from '../../utils/storyPictures'
+import { frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
+import { newsTopicLabel } from '../../components/place/PlaceNewsList'
+import { PublicSafetyNewsSection } from './TownPublicSafety'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 
 /**
@@ -34,7 +43,7 @@ import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
-export function TopStories({ edition, place, compact = false, today, weeks = [], onPick }: {
+export function TopStories({ edition, place, compact = false, today, weeks = [], onPick, leadNews = null, newsLabel = 'News', eventsBadge = null }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
   /** On a wide screen, the other stories stand beside the lead instead of under it: home stays short (#4138). */
@@ -44,21 +53,52 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   /** Weeks the reader can switch to, newest first; pills show when there is more than one. */
   weeks?: string[]
   onPick?: (weekStart: string) => void
+  /** Optional lead news story mixed into the top-right slot above the fold (#5053). */
+  leadNews?: NewsItem | null
+  /** Kicker / scope label for leadNews (e.g. 'News' or 'GA news'). */
+  newsLabel?: string
+  /** Optional top-right upcoming events count badge that drills down to Events without listing them inline. */
+  eventsBadge?: { count: number; to: string; label?: string } | null
 }) {
   const stories = topStories(edition)
   const pills = weeks.length > 1 && onPick
-  if (stories.length === 0 && !pills) return null
+  if (stories.length === 0 && !leadNews && !pills) return null
   const rollup = edition.edition_kind === 'county_rollup'
   const ago = weekAgo(edition.week_start, today)
   const label = (w: string) => weekAgo(w, today) ?? weekLabel(w)
+  type MixedCard =
+    | { kind: 'meeting'; key: string; line: (typeof stories)[number] }
+    | { kind: 'news'; key: string; item: NewsItem }
+  const cards: MixedCard[] = stories.map((l) => ({ kind: 'meeting', key: l.weekly_edition_item_id, line: l }))
+  if (leadNews) {
+    const insertAt = cards.length > 0 ? 1 : 0
+    cards.splice(insertAt, 0, { kind: 'news', key: `news-${leadNews.news_story_id}`, item: leadNews })
+  }
+  const visibleCards = cards.slice(0, 3)
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
-      <h2 id="top-stories" className="text-lg font-bold text-gray-900">
-        Top stories
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="top-stories" className="text-lg font-bold text-gray-900">
+          Top stories
+        </h2>
+        {eventsBadge && (
+          <Link
+            to={eventsBadge.to}
+            data-testid="upcoming-events-badge"
+            className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+          >
+            <CalendarIcon className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+            <span>{eventsBadge.label ?? 'Upcoming events'}</span>
+            <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#0f766e] px-1.5 py-0.5 text-[11px] font-bold text-white">
+              {eventsBadge.count.toLocaleString()}
+            </span>
+          </Link>
+        )}
+      </div>
       <p className="mb-3 text-sm text-gray-600" data-testid="top-stories-week">
-        {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`},{' '}
-        {ago ? `${ago.toLowerCase()} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
+        {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`}
+        {leadNews ? ` and ${newsLabel}` : ''},{' '}
+        {ago ? `${ago.toLowerCase()}${edition.is_live ? ' so far' : ''} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
       </p>
       {pills && (
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Choose the week">
@@ -78,42 +118,152 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
           ))}
         </div>
       )}
-      {stories.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
-      <ul className={`grid gap-4 sm:grid-cols-2 ${compact && stories.length > 2 ? 'lg:grid-cols-3' : ''}`}>
-        {stories.map((l, i) => {
+      {visibleCards.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
+      <ul className={`grid gap-4 sm:grid-cols-2 ${compact && visibleCards.length > 2 ? 'lg:grid-cols-3' : ''}`}>
+        {visibleCards.map((c, i) => {
           // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
-          const large = i === 0 && stories.length !== 2
+          const large = i === 0 && visibleCards.length !== 2
+          const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
           return (
-            <li key={l.weekly_edition_item_id} className={large ? `sm:col-span-2 ${compact && stories.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
-              <StoryCard line={l} rollup={rollup} index={i} sizes={large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'} />
+            <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
+              {c.kind === 'news' ? (
+                <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} />
+              ) : (
+                <StoryCard line={c.line} rollup={rollup} index={i} sizes={sizes} />
+              )}
             </li>
           )
         })}
       </ul>
-      <PictureNote className="mt-2" />
     </section>
   )
 }
 
-export function ComingUp({ lines, today, place, rollup }: { lines: EditionLine[]; today: string; place: Pick<PlaceIdentity, 'name'>; rollup: boolean }) {
-  if (lines.length === 0) return null
+function comingUpBadge(iso: string, today: string): string {
+  if (iso === today) return 'Today'
+  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number)
+  const [iy, im, id] = iso.slice(0, 10).split('-').map(Number)
+  if (ty && tm && td && iy && im && id) {
+    const diffDays = Math.round((Date.UTC(iy, im - 1, id) - Date.UTC(ty, tm - 1, td)) / 86_400_000)
+    if (diffDays === 1) return 'Tomorrow'
+    return new Date(Date.UTC(iy, im - 1, id)).toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    })
+  }
+  return dayLabel(iso) ?? iso
+}
+
+const COMING_UP_PAGE_SIZE = 3
+
+export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today: string; place: Pick<PlaceIdentity, 'name'> }) {
+  const [page, setPage] = useState(0)
+  if (items.length === 0) return null
+
+  const totalPages = Math.ceil(items.length / COMING_UP_PAGE_SIZE)
+  const currentPage = Math.min(page, totalPages - 1)
+  const start = currentPage * COMING_UP_PAGE_SIZE
+  const visible = items.slice(start, start + COMING_UP_PAGE_SIZE)
+
   return (
     <section aria-labelledby="coming-up" data-testid="coming-up">
-      <h2 id="coming-up" className="text-lg font-bold text-gray-900">
-        Coming up in {place.name}
-      </h2>
-      <ul className="mt-2 divide-y divide-gray-200">
-        {lines.slice(0, 6).map((l) => (
-          <li key={l.weekly_edition_item_id} className="py-3">
-            <a href={l.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-              {l.title}
-            </a>
-            <p className="text-sm text-gray-600">
-              {[l.occurred_on === today ? 'Today' : dayLabel(l.occurred_on), rollup ? l.from_name : null].filter(Boolean).join(' · ')}
-            </p>
-          </li>
-        ))}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="coming-up" className="text-lg font-bold text-gray-900">
+          Coming up in {place.name}
+        </h2>
+        {items.length > COMING_UP_PAGE_SIZE && (
+          <span className="text-xs font-medium text-gray-600" data-testid="coming-up-count">
+            {start + 1}–{start + visible.length} of {items.length.toLocaleString()}
+          </span>
+        )}
+      </div>
+      <ul className="mt-3 space-y-3">
+        {visible.map((m) => {
+          const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
+          const badge = comingUpBadge(m.date, today)
+          const dateLabel = m.date === today ? 'Today' : dayLabel(m.date)
+          const timeText = m.details[0] ?? ''
+          const locationText = m.details.slice(1).join(' · ')
+          const metaLine = [dateLabel, timeText, locationText].filter(Boolean).join(' · ')
+          return (
+            <li
+              key={m.key}
+              className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-gray-900 text-white shadow-sm transition-shadow hover:shadow-md"
+              data-testid="coming-up-card"
+            >
+              <StoryPicture name={pic} className="h-full w-full object-cover" sizes="(min-width: 1024px) 360px, 100vw" />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-gray-950/95 via-gray-950/55 to-gray-950/20"
+              />
+              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-2.5">
+                <span className="rounded-full bg-gray-950/80 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
+                  {badge}
+                </span>
+                {m.canceled && (
+                  <span className="rounded-full bg-gray-950/85 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    Canceled
+                  </span>
+                )}
+              </div>
+              <div className="absolute inset-x-0 bottom-0 p-3">
+                <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white">{m.title}</h3>
+                {metaLine && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-200">
+                    {locationText ? (
+                      <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-gray-300" aria-hidden="true" />
+                    ) : (
+                      <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-gray-300" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{metaLine}</span>
+                  </p>
+                )}
+                {/* We hold no page for a coming meeting, so its source is a link of its own, named as the source (#4912). */}
+                {m.href && (
+                  <a
+                    href={m.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 underline underline-offset-2 hover:text-white"
+                  >
+                    <DocumentTextIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{m.hrefLabel}</span>
+                  </a>
+                )}
+              </div>
+            </li>
+          )
+        })}
       </ul>
+      {totalPages > 1 && (
+        <nav
+          aria-label={`Upcoming meetings in ${place.name}`}
+          data-testid="coming-up-pager"
+          className="mt-3 flex items-center justify-between gap-2 border-t border-gray-200 pt-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={currentPage === 0}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Prev
+          </button>
+          <span className="text-xs font-medium text-gray-600">
+            Page {currentPage + 1} of {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={currentPage >= totalPages - 1}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </nav>
+      )}
     </section>
   )
 }
@@ -132,26 +282,82 @@ export function NextEvents({ data, place }: { data: LocalEvents | undefined; pla
         </Link>
       </div>
       <LocalEventList events={data.events.slice(0, 4)} heading="h3" />
+      {/* #4556: Ticketmaster is credited wherever its shows appear. */}
+      {data.events.slice(0, 4).some((e) => e.host_kind === 'ticketmaster') && (
+        <p className="mt-2 text-sm text-gray-600" data-testid="town-events-ticketmaster">
+          Some shows at public venues are listed from Ticketmaster.
+        </p>
+      )}
     </section>
   )
 }
 
-/** The newest few headlines about the town (#4219), beside the top stories when there are some. */
-export function LatestNews({ data, place }: { data: NewsResponse | undefined; place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+const NEWS_PAGE_SIZE = 3
+
+/** The town's news headlines (#4219), shown prominently with a clean pager (no inner scrollbar). */
+export function LatestNews({
+  data,
+  place,
+  title,
+  subtitle,
+}: {
+  data: NewsResponse | undefined
+  place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  title?: string
+  subtitle?: string
+}) {
+  const [page, setPage] = useState(0)
   if (!data || data.items.length === 0) return null
+
+  const totalPages = Math.ceil(data.items.length / NEWS_PAGE_SIZE)
+  const currentPage = Math.min(page, totalPages - 1)
+  const start = currentPage * NEWS_PAGE_SIZE
+  const visible = data.items.slice(start, start + NEWS_PAGE_SIZE)
+  const end = start + visible.length
+
   return (
-    <section aria-labelledby="town-news" data-testid="latest-news">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="town-news" className="text-lg font-bold text-gray-900">
-          {place.name} in the news
-        </h2>
-        {data.total > 3 && (
-          <Link to={townPath(place.jurisdiction_id, 'news')} className="text-sm font-semibold text-teal-800 hover:underline">
-            All {data.total.toLocaleString()} →
-          </Link>
-        )}
+    <section className={rule} aria-labelledby="town-news" data-testid="latest-news">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 id="town-news" className="text-xl font-bold text-gray-900">
+            {title ?? `${place.name} in the news`}
+          </h2>
+          {subtitle && <p className="mt-1 text-sm text-gray-600">{subtitle}</p>}
+        </div>
+        <span className="text-xs font-medium text-gray-600" data-testid="latest-news-count">
+          {data.items.length > NEWS_PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${data.items.length.toLocaleString()}`
+            : `${data.items.length.toLocaleString()} ${data.items.length === 1 ? 'story' : 'stories'}`}
+        </span>
       </div>
-      <PlaceNewsList items={data.items.slice(0, 3)} heading="h3" />
+      <PlaceNewsList items={visible} heading="h3" />
+      {totalPages > 1 && (
+        <nav
+          aria-label={`${place.name} news pages`}
+          data-testid="latest-news-pager"
+          className="mt-3 flex items-center justify-between gap-2 border-t border-gray-200 pt-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={currentPage === 0}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Newer
+          </button>
+          <span className="text-xs font-medium text-gray-600">
+            Page {currentPage + 1} of {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            disabled={currentPage >= totalPages - 1}
+            className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Older →
+          </button>
+        </nav>
+      )}
     </section>
   )
 }
@@ -191,7 +397,7 @@ export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdic
           <li key={t.title}>
             <h2 className="text-xl font-bold text-gray-900">
               <Link to={t.to} className="hover:underline">
-                {t.title} →
+                {t.title} <span aria-hidden="true">→</span>
               </Link>
             </h2>
             <p className="mt-1 text-gray-700">{t.line}</p>
@@ -235,13 +441,100 @@ function DataStories({ place }: { place: PlaceIdentity }) {
   )
 }
 
+/**
+ * Multi-topic news overview on a town's front page (#5044): replaces the single hardcoded animal shelter block with
+ * topic filter pills and a 2-column StoryCard overlay grid spanning multiple topics (round-robin under "All topics").
+ */
+function TownTopicsOverview({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  const { data } = usePlacePublicSafetyNews(place.jurisdiction_id)
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
+  const items = data?.items ?? []
+  if (items.length === 0) return null
+
+  const counts = new Map<string, number>()
+  for (const item of items) counts.set(item.topic_slug, (counts.get(item.topic_slug) ?? 0) + 1)
+  const topics = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
+
+  let shown = items
+  if (selectedTopic && counts.has(selectedTopic)) {
+    shown = items.filter((item) => item.topic_slug === selectedTopic).slice(0, 4)
+  } else {
+    // Round-robin across topics so multiple topics are visible at once instead of one topic filling all 4 cards.
+    const buckets = topics.map(([slug]) => items.filter((i) => i.topic_slug === slug))
+    const picked: typeof items = []
+    let round = 0
+    while (picked.length < 4) {
+      let added = false
+      for (const b of buckets) {
+        if (round < b.length && picked.length < 4) {
+          picked.push(b[round])
+          added = true
+        }
+      }
+      if (!added) break
+      round += 1
+    }
+    shown = picked
+  }
+
+  return (
+    <section className={rule} aria-labelledby="topics-in-town" data-testid="town-topics-overview">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="topics-in-town" className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>
+          Topics in {place.name}
+        </h2>
+        <div className="flex flex-wrap gap-4 text-sm font-semibold">
+          <Link to={townPath(place.jurisdiction_id, 'public-safety')} className="text-teal-800 underline">
+            See public safety
+          </Link>
+          <Link to={townPath(place.jurisdiction_id, 'news')} className="text-teal-800 underline">
+            See all local news
+          </Link>
+        </div>
+      </div>
+
+      {topics.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter stories by topic">
+          <button
+            type="button"
+            onClick={() => setSelectedTopic(null)}
+            aria-pressed={selectedTopic === null}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              selectedTopic === null ? 'bg-teal-800 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
+            }`}
+          >
+            All topics ({items.length})
+          </button>
+          {topics.map(([slug, n]) => (
+            <button
+              key={slug}
+              type="button"
+              onClick={() => setSelectedTopic(slug)}
+              aria-pressed={selectedTopic === slug}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                selectedTopic === slug ? 'bg-teal-800 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
+              }`}
+            >
+              {newsTopicLabel(slug)} ({n})
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-4">
+        <PublicSafetyNewsSection items={shown} place={place} />
+      </div>
+    </section>
+  )
+}
+
 export default function TownFrontPage() {
   const place = useTown()
   const id = place.jurisdiction_id
   useDocumentTitle(`Our Town: ${townLabel(place)}`)
   const today = localIsoDate(new Date())
 
-  const list = useQuery({ queryKey: ['editions', 'list', id], queryFn: () => fetchEditionList({ jurisdictionId: id }) })
+  const list = useQuery({ queryKey: ['editions', 'list', id, 'live'], queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }) })
   const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])
   const weeks = storyWeeks(list.data?.editions ?? [])
   const [picked, setPicked] = useState<string | null>(null)
@@ -267,41 +560,106 @@ export default function TownFrontPage() {
   const events = usePlaceEvents(id)
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
+  const stateNews = useStateNews(place.state_code, news.isSuccess && !hasNews)
+  const showingStateFallback = !hasNews && (stateNews.data?.items.length ?? 0) > 0
 
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
   const failed = list.isError || leadEdition.isError
   const edition = leadEdition.data ?? null
-  const upcoming = comingUp(newest === lead ? edition : newestEdition.data, today)
   const rollup = (edition ?? newestEdition.data)?.edition_kind === 'county_rollup'
+  // A place's posted meetings with their time and room; a county edition's agenda items (release review 2026-12-18).
+  const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const storiesTimeout = useLoadTimeout(loading)
+  const comingUpTimeout = useLoadTimeout(comingUp.isPending)
+  const meetingsTimeout = useLoadTimeout(meetings.isPending)
+  const storiesFailed = failed || (loading && storiesTimeout.timedOut)
+  const comingUpFailed = comingUp.isError || (comingUp.isPending && comingUpTimeout.timedOut)
+  const meetingsFailed = meetings.isError || (meetings.isPending && meetingsTimeout.timedOut)
+  const upcoming = comingUp.items
   const stories = topStories(edition)
-  const nothing = !loading && !failed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
+  const nothing = !loading && !storiesFailed && !comingUp.isPending && !comingUpFailed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 
   return (
     <div data-testid="town-front">
-      {loading && <PanelSkeleton what="the top stories" minHeight={320} />}
-      {failed && <LoadError what="the top stories" onRetry={() => { void list.refetch(); if (lead) void leadEdition.refetch() }} />}
-      {nothing && (
-        <p className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-700" data-testid="town-empty">
-          No meetings recorded for {place.name} yet.
-        </p>
+      {loading && !storiesFailed && <PanelSkeleton what="the top stories" minHeight={320} />}
+      {storiesFailed && (
+        <LoadError
+          what="the top stories"
+          onRetry={() => {
+            storiesTimeout.reset()
+            void list.refetch()
+            if (lead) void leadEdition.refetch()
+          }}
+        />
       )}
-      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || hasNews) && (
-        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || hasNews) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+      {nothing && (
+        <PastRecordings
+          jurisdictionId={id}
+          placeName={place.name}
+          fallback={
+            <p className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-700" data-testid="town-empty">
+              No meetings recorded for {place.name} yet.
+            </p>
+          }
+        />
+      )}
+      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending || comingUpFailed) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending || comingUpFailed) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
-            <TopStories edition={edition} place={place} today={today} weeks={weeks} onPick={setPicked} />
+            <TopStories
+              edition={edition}
+              place={place}
+              today={today}
+              weeks={weeks}
+              onPick={setPicked}
+              leadNews={hasNews ? news.data?.items[0] ?? null : null}
+              newsLabel="Local news"
+              eventsBadge={{
+                count: events.data?.total ?? 0,
+                to: townPath(id, 'events'),
+                label: 'Upcoming events',
+              }}
+            />
           )}
           <div className="space-y-8">
-            <ComingUp lines={upcoming} today={today} place={place} rollup={rollup} />
-            <LatestNews data={news.data} place={place} />
+            {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
+            {comingUpFailed && (
+              <LoadError
+                what="the meetings coming up"
+                onRetry={() => {
+                  comingUpTimeout.reset()
+                  comingUp.refetch()
+                }}
+              />
+            )}
+            <ComingUp items={upcoming} today={today} place={place} />
           </div>
         </div>
       )}
-      {meetings.isPending && (
+      {hasNews && <LatestNews data={news.data} place={place} />}
+      <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
+      {showingStateFallback && (
+        <LatestNews
+          data={stateNews.data}
+          place={place}
+          title={`${place.state_code} news`}
+          subtitle={`No stories matched ${place.name} directly yet. Recent stories from across ${place.state_code}:`}
+        />
+      )}
+      {meetings.isPending && !meetingsFailed && (
         <div className={rule}>
           <PanelSkeleton what="the latest meetings" minHeight={420} />
         </div>
       )}
-      {meetings.isError && <LoadError what="the latest meetings" onRetry={() => void meetings.refetch()} />}
+      {meetingsFailed && (
+        <LoadError
+          what="the latest meetings"
+          onRetry={() => {
+            meetingsTimeout.reset()
+            void meetings.refetch()
+          }}
+        />
+      )}
       {meetings.data && meetings.data.length > 0 && (
         <div className={rule}>
           <div className="-mt-[30px]">
@@ -314,7 +672,7 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      <NextEvents data={events.data} place={place} />
+      <TownTopicsOverview place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />

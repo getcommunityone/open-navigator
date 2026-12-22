@@ -96,7 +96,7 @@ def test_state_scope_counts_and_credit(get) -> None:
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["scope"] == {"level": "state", "state_code": "TX", "state": "Texas", "city": None, "jurisdiction_id": None,
-                        "jurisdiction_type": None}
+                        "jurisdiction_type": None, "county_geoid": None, "county": None}
     assert body["city_applied"] is False
     assert body["counts"] == {"planned": 1, "under_construction": 0, "operating": 0, "cancelled": 0,
                               "no_longer_listed": 1, "status_not_published": 2}

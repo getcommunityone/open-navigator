@@ -14,11 +14,16 @@
     is dropped, the one with more people. An area naming several places ("Chandler, Tempe, and
     Mesa") stays null: it is not one place.
 
-    description is null until the groups' own pages are read (#2237); nothing is filled in here.
+    description (#2237): the group's own website's description (stg_deflock__group_site), null when its site wasn't
+    read or says nothing; nothing is made up.
 */
 
 with grp as (
     select * from {{ ref('stg_deflock__group') }}
+),
+
+site as (
+    select group_key, description from {{ ref('stg_deflock__group_site') }}
 ),
 
 us_states as (
@@ -42,12 +47,15 @@ g as (
         grp.*,
         s.state_code,
         s.jurisdiction_id as state_jurisdiction_id,
+        site.description  as site_description,
         -- one place only: no list separators
         case when grp.area is not null and grp.area !~* '(,|;|/| and | & )' then grp.area end as one_area
     from grp
     left join us_states s
         on grp.country = 'US'
        and s.state_key = lower(grp.state)
+    left join site
+        on site.group_key = grp.group_key
 ),
 
 keyed as (
@@ -96,7 +104,7 @@ select
     k.country::text                                            as country,
     k.link_url::text                                           as website_url,
     k.link_kind::text                                          as link_kind,
-    null::text                                                 as description,
+    k.site_description::text                                   as description,
     -- A city named exactly as the area first. Otherwise, when the area could be a city met only once a Census suffix
     -- was dropped or a county of that name, the place with more people: "Polk" (Florida) is Polk County, not the town
     -- of Polk City; "Boise" is Boise City, not Boise County. An area that says "County" never takes a city.

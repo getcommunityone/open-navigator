@@ -76,8 +76,12 @@ hold:
 2. **Inside the discussion window, when there is one.** The analysis can give each decision a `media_anchor` with start
    and end seconds. When both are clean numbers and in order, the passage's window (`passage_index * 180` to `+180`)
    must overlap them, and an untimed passage never passes. When the analysis gave no window, the whole meeting is used.
-   **No decision in the warehouse has a window today** (the extraction leaves `media_anchor` empty on every data center
-   decision), so today this is meeting-level: [#559](https://github.com/getcommunityone/open-navigator/issues/559).
+   The window is read from the staging model `stg_decision_media_anchor` (one row per `(analysis_id, decision_id)`,
+   `window_start_seconds` and `window_end_seconds` both set or both null), not from the bronze JSON.
+   **Why most data center decisions have no window (#559):** the lite prompt (`policy_analysis_lite.md`, used for the
+   Haiku, deepseek and some flash-lite reads) did not ask for `media_anchor` on `decisions[]`, so those analyses cannot
+   hold one, and the older `policy_analysis_part_1` runs (before its timing section) left it null. The lite prompt now
+   asks for it, from real timestamps only. A meeting gets a window only when it is read again.
 3. **The passage says the company is the applicant or developer, next to the name.** The cues are `on behalf of X`,
    `teamed up with X`, `the applicant is X` / `the applicant, X`, `the developer is X` / `the developer, X`, and
    `X is a ... developer` (or `operator`, `owner`, up to 40 characters between, none of them a sentence end). They live

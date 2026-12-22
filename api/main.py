@@ -494,6 +494,7 @@ from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import council_districts as council_districts_routes
 from api.routes import community_sites as community_sites_routes
 from api.routes import community_site_claims as community_site_claims_routes
+from api.routes import partners as partners_routes
 from api.routes import event_bills as event_bills_routes
 from api.routes import event_topics as event_topics_routes
 from api.routes import meetings as meetings_routes
@@ -599,6 +600,8 @@ app.include_router(governing_bodies_routes.router, prefix="/api")
 app.include_router(council_districts_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
 app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
+app.include_router(partners_routes.router, prefix="/api")  # #4768
+app.include_router(partners_routes.admin_router, prefix="/api")  # #4770
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
 app.include_router(event_topics_routes.router, prefix="/api")  # #4282
@@ -705,6 +708,10 @@ from api.routes import data_center_sites_timeline as data_center_sites_timeline_
 from api.routes import recorded_coverage as recorded_coverage_routes
 from api.routes import places as places_routes  # Your town pages (#4204)
 from api.routes import local_events as local_events_routes  # the Events tab and /events (#4223)
+from api.routes import place_schools as place_schools_routes  # a town's schools and older recordings (#4221)
+from api.routes import place_public_safety as place_public_safety_routes  # a town's stations (#4225)
+from api.routes import place_decisions as place_decisions_routes  # decided items on a place page (#3354)
+from api.routes import internet_archive_meetings as internet_archive_meetings_routes  # archive.org meetings (#4889)
 from api.routes import town_upcoming_meetings as town_upcoming_meetings_routes  # a town's next meetings (#4400)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
@@ -734,6 +741,10 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# State senate, state house and U.S. House district for a point; the point is used once and never kept (#4404)
+from api.routes import legislative_districts as legislative_districts_routes
+
+app.include_router(legislative_districts_routes.router, prefix="/api")
 # What our records hold within a mile of a home; the address is used once and never kept (#4216)
 from api.routes import near_home as near_home_routes
 
@@ -782,6 +793,10 @@ app.include_router(funding_grants_routes.router, prefix="/api")
 from api.routes import public_services as public_services_routes
 
 app.include_router(public_services_routes.router, prefix="/api")
+# Resident-facing money programs, incentives, STR fees, and boat/gun licenses.
+from api.routes import money_programs as money_programs_routes
+
+app.include_router(money_programs_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Which release is running (#3594): GET /api/version.
 from api.routes import version as version_routes
@@ -789,6 +804,10 @@ from api.routes import version as version_routes
 app.include_router(version_routes.router, prefix="/api")
 app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(local_events_routes.router, prefix="/api")  # #4223
+app.include_router(place_schools_routes.router, prefix="/api")  # #4221
+app.include_router(place_public_safety_routes.router, prefix="/api")  # #4225
+app.include_router(place_decisions_routes.router, prefix="/api")  # #3354
+app.include_router(internet_archive_meetings_routes.router, prefix="/api")  # #4889
 app.include_router(town_upcoming_meetings_routes.router, prefix="/api")  # #4400
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.

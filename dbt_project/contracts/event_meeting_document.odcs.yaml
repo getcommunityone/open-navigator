@@ -163,6 +163,10 @@ schema:
         - cablecast
         - vimeo
         - powerdms
+        - boardbook
+        - eboard
+        - parentsquare
+        - own_website
       mustBe: 0
       dimension: conformity
       severity: error

@@ -1,0 +1,84 @@
+# Reads local news from the Internet Archive's "Local News – U.S." collection through the Wayback Machine
+# (#4896). The owner's machine can't reach web.archive.org (the VPN blocks it), so the reading runs here and the
+# results come back as a run artifact. Load them with:
+#   gh run download <run-id> -D data/cache/ia_local_news/<run-id>
+#   python -m ingestion.internet_archive.local_news load data/cache/ia_local_news/<run-id>
+# No database, no secrets. One shard runs at a time (max-parallel 1), making one request at a time at least 2.5 s apart
+# (24 a minute: the Wayback Machine's CDX API refuses an IP above roughly that, #4943), naming open-navigator.
+# Patch town pages go first. 16 shards of about 386 sites each stay under the 350-minute job limit; at about 30–50 s
+# a site, all 6,171 sites take about 2–3 days, and each shard's artifact can be loaded as soon as it finishes.
+# A 403, a second 429, or a second run of 3 refused/timed-out connections stops a shard and keeps what it read.
+# Docs: web_docs/docs/data-sources/internet-archive-local-news.md.
+name: Internet Archive local news
+
+on:
+  workflow_dispatch:
+    inputs:
+      since_days:
+        description: Read articles captured in the last N days
+        default: '28'
+      limit:
+        description: Read at most N sites per shard (0 = all)
+        default: '0'
+      sites:
+        description: Comma-separated site keys to read only these (empty = all 16 shards)
+        default: ''
+  pull_request:
+    paths:
+      - packages/ingestion/src/ingestion/internet_archive/local_news.py
+      - .github/workflows/ia-local-news-wayback.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ia-local-news-wayback-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Read shard ${{ matrix.shard }} of 16
+    if: github.repository == 'getcommunityone/open-navigator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        shard: ${{ (github.event_name == 'pull_request' || inputs.sites != '') && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the two libraries the job uses
+        run: pip install httpx loguru
+      - name: Read the sites' captures from the Wayback Machine
+        env:
+          PYTHONPATH: packages/ingestion/src
+          SINCE_DAYS: ${{ inputs.since_days || '28' }}
+          LIMIT: ${{ inputs.limit || '0' }}
+          SITES: ${{ inputs.sites || '' }}
+          # A pull request reads only these non-competitor archive.org sites, to check the Wayback Machine answers and how fast.
+          PR_SITES: tuscaloosanews.com,ajc.com,roughdraftatlanta.com,seattletimes.com
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$PR_SITES"
+          elif [ -n "$SITES" ]; then
+            python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$SITES"
+          else
+            python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" \
+              --limit "$LIMIT" --shard "${{ matrix.shard }}/16"
+          fi
+      - name: Show what the shard read
+        if: always()
+        run: |
+          echo "sites: $(wc -l < out/sites.jsonl 2>/dev/null || echo 0)  articles: $(wc -l < out/articles.jsonl 2>/dev/null || echo 0)"
+          head -c 4000 out/sites.jsonl 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ia-local-news-shard-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14

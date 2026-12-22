@@ -8,7 +8,8 @@ vi.mock('./useChartWidth', () => ({ useChartWidth: () => ({ ref: () => {}, width
 // Test-only rows: nothing here is served by the app.
 const row = (key: string, label: string): DumbbellRow => ({ key, label, a: 10, b: 20, right: '+100%', ariaLabel: label, tip: { cat: label, val: '' } })
 
-const labels = (html: string) => [...html.matchAll(/<text class="sc-label"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])
+const labels = (html: string) =>
+  [...html.matchAll(/<text class="sc-label"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!.trim())
 
 describe('DumbbellRows wide labels (#1596)', () => {
   it('wraps a long name inside the label column when values sit over the dots', () => {

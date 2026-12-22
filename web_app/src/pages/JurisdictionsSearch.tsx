@@ -16,6 +16,8 @@ import PlaceClusterMap from '../components/PlaceClusterMap'
 import StateSelect from '../components/StateSelect'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import { PLAIN_NAMES } from '../utils/plainNames'
 import {
   MIN_POPULATIONS,
   NO_PLACES_FILTERS,
@@ -110,7 +112,7 @@ const NO_POPULATION_NOTE = 'Towns and special districts have no population on re
 
 export default function JurisdictionsSearch() {
   const [searchParams, setSearchParams] = useSearchParams()
-  useDocumentTitle('Places')
+  useDocumentTitle(PLAIN_NAMES.allPlaces)
   const navigate = useNavigate()
 
   // "Find a state" filter for the browse chip list (client-side only).
@@ -351,7 +353,7 @@ export default function JurisdictionsSearch() {
 
         {/* Header card — title + search, matching Browse Topics/Causes style. */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Places</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{PLAIN_NAMES.allPlaces}</h1>
 
           {/* Search Bar + single Filters button on one row (matches the main
               Search page). All filter controls — levels, state, and the advanced
@@ -691,12 +693,7 @@ export default function JurisdictionsSearch() {
               )}
             </div>
 
-            {isBrowseLoading && (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-primary-500"></div>
-                <p className="mt-4 text-gray-600">Loading places…</p>
-              </div>
-            )}
+            {isBrowseLoading && <PanelSkeleton what="the places" minHeight={160} />}
 
             {!isBrowseLoading && visibleGroups.length === 0 && (
               <p className="text-center py-12 text-gray-500">
@@ -732,12 +729,7 @@ export default function JurisdictionsSearch() {
         {/* Search Results */}
         {(activeQuery || selectedState || selectedLevels.length > 0 || searchResults) && (
           <div>
-            {isSearching && (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-                <p className="mt-4 text-gray-600">Searching...</p>
-              </div>
-            )}
+            {isSearching && <PanelSkeleton what="the search results" minHeight={160} />}
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">

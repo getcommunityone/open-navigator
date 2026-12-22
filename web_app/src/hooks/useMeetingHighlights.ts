@@ -35,7 +35,7 @@ export interface LensCard {
   date?: string
   url?: string
   // The same /api/lenses cards also carry per-card stat chips ("5–4 Vote",
-  // "1 Opposing views") and a state code — rendered by the LensCarousel.
+  // "1 Views raised") and a state code — rendered by the LensCarousel.
   stats: { value: string; label: string; tone?: 'plain' | 'green' | 'amber' | 'red' | 'blue' | 'purple' }[]
   badge?: string
   state_code?: string

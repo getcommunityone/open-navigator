@@ -68,7 +68,7 @@ CREATE TEMP TABLE tmp_int_weekly_edition__source (
     source_kind text, source_id text, jurisdiction_id text, week_start date, meeting_key text, title text,
     source_url text, decision_count integer, decision_rank integer, sort_score double precision,
     summary text, start_seconds integer, occurred_on date, body_name text, outcome text, votes_yes integer,
-    votes_no integer, meeting_count integer, weekly_edition_source_id text
+    votes_no integer, meeting_count integer, weekly_edition_source_id text, start_time text, location text
 )
 """
 
@@ -369,5 +369,61 @@ def test_weekly_edition_launch_week_and_topic_cap(seeded_db: str) -> None:
             # The late meeting of a published week lands in the newest edition, not in the back-dated one.
             assert [r[1] for r in _items(cur, TOWN, "2026-12-14", "analysed_since")] == ["m-nr-1130"]
             assert [r[1] for r in _items(cur, TOWN, "2026-12-14", "meetings")] == ["m-nr-1214"]
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_weekly_edition_item_keeps_upcoming_start_time_and_room(seeded_db: str) -> None:
+    """#4577: an upcoming line copies the agenda's posted start time and room; other kinds stay null."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TEMP TABLE tmp_jurisdictions (jurisdiction_id text, name text, display_name text);
+                INSERT INTO tmp_jurisdictions VALUES
+                    ('north_reading_2501748955', 'North Reading', 'North Reading');
+                CREATE TEMP TABLE tmp_int_weekly_edition__member (edition_jurisdiction_id text, member_jurisdiction_id text);
+                INSERT INTO tmp_int_weekly_edition__member VALUES
+                    ('north_reading_2501748955', 'north_reading_2501748955');
+                CREATE TEMP TABLE tmp_int_weekly_edition__spine (
+                    jurisdiction_id text, week_start date, edition_kind text, display_name text);
+                INSERT INTO tmp_int_weekly_edition__spine VALUES
+                    ('north_reading_2501748955', '2026-11-16', 'place', 'North Reading, Massachusetts');
+                """
+            )
+            cur.execute(SOURCE_DDL)
+            _insert_sources(cur, [
+                _source("meeting", "m-held", TOWN, W1, key="m-held", decision_count=0),
+            ])
+            cur.execute(
+                """
+                INSERT INTO tmp_int_weekly_edition__source (
+                    source_kind, source_id, jurisdiction_id, week_start, meeting_key, title, source_url,
+                    occurred_on, body_name, start_time, location)
+                VALUES (
+                    'upcoming', 'u-council', %s, %s::date, 'u-council', 'Town Council', %s,
+                    '2026-11-18'::date, 'Town Council', '5:30 PM', 'Council Chamber')
+                """,
+                (TOWN, W1, URL),
+            )
+            cur.execute(
+                "CREATE TEMP TABLE tmp_weekly_edition AS "
+                + _render(EDITION_SQL, incremental=False, started="2026-11-30T12:00:00+00:00", this="tmp_weekly_edition")
+            )
+            cur.execute(
+                "CREATE TEMP TABLE tmp_weekly_edition_item AS "
+                + _render(ITEM_SQL, incremental=False, started="2026-11-30T12:00:00+00:00", this="tmp_weekly_edition_item")
+            )
+            cur.execute(
+                "SELECT source_kind, start_time, location FROM tmp_weekly_edition_item"
+                " WHERE jurisdiction_id = %s AND week_start = %s ORDER BY source_kind, source_id",
+                (TOWN, W1),
+            )
+            assert cur.fetchall() == [
+                ("meeting", None, None),
+                ("upcoming", "5:30 PM", "Council Chamber"),
+            ]
     finally:
         conn.close()

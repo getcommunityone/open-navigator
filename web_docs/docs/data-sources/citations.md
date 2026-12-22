@@ -39,7 +39,7 @@ This page documents all data sources, standards, and research contributions used
  </a>
  <a href="#proprietary-competitors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #E91E63'}}>
  <strong> Proprietary competitors</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally, Citizen Portal, Aware Lens, OpenPublica</span>
  </a>
  <a href="#data-center-hearing-trackers-and-facility-inventories" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #795548'}}>
  <strong> Data center trackers &amp; inventories</strong><br/>
@@ -47,7 +47,7 @@ This page documents all data sources, standards, and research contributions used
  </a>
  <a href="#meeting-agenda-and-video-platforms" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #009688'}}>
  <strong> Meeting agenda &amp; video platforms</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams, Municode</span>
  </a>
  <a href="#help-tools-helplines-and-places-to-get-help" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00796B'}}>
  <strong> Help tools: helplines &amp; places to get help</strong><br/>
@@ -464,6 +464,7 @@ For bulk data access, API integration, or civic tech collaborations, reach out t
 - Yes **Link to Datamuse:** Required (or strongly requested) for free tier users
 - Yes **Credit in documentation:** Mention "Powered by Datamuse API"
 - Example: `<a href="https://www.datamuse.com/">Powered by Datamuse API</a>`
+- Used in search via the cached backend endpoint `GET /api/search/related` (related-term chips on `/search`, credited inline with "via Datamuse"). An API key (`DATAMUSE_API_KEY`) will be required starting 2027-02-01.
 
 **Restrictions:**
 - No **No scraping of web interfaces** - Use official API, not web scraping
@@ -767,6 +768,10 @@ These are U.S. government sources, free to use. Each result the tools return wil
   health. Public domain.
 - **988 Suicide & Crisis Lifeline**: https://988lifeline.org/ . Call or text 988. Any answer about mental health or
   addiction shows it.
+- **CMS Care Compare, Hospital General Information** (loaded, #2623): https://data.cms.gov/provider-data/dataset/xubh-q36u .
+  Every Medicare-certified hospital with its CMS certification number, address, county, phone, type, ownership and
+  whether it has emergency services. Public domain, refreshed quarterly. Feeds the `hospital` mart; see
+  [Hospitals from CMS](../development/hospitals-cms.md).
 - **CMS Medicare Coverage Database**: https://www.cms.gov/medicare-coverage-database/ . National and Local Coverage
   Determinations. For the planned "appeal a denial" letter (#2297), if the owner approves it. Public domain.
 
@@ -1378,7 +1383,7 @@ One public back issue from each, so you can see what a subscriber gets. "Email c
 
 - **Website:** https://patch.com/ (community list: https://patch.com/map)
 - **Coverage:** Patch gives two figures. Its home page says "30,000 U.S. communities"; its community list says it is "currently in 17249 communities."
-- **Can we use the content?** No. The [terms](https://patch.com/terms) forbid "spiders, robots, data mining techniques" and using the content to train AI. Link and credit only: our news lists can show a Patch headline and link that the [GDELT](https://www.gdeltproject.org/) news index names, but we don't fetch or copy its articles.
+- **Can we use the content?** No. The [terms](https://patch.com/terms) forbid "spiders, robots, data mining techniques" and using the content to train AI. Treated as a **proprietary competitor** (owner, 2026-12-20, #4962): host blocked in `community_events.py` (`BLOCKED_HOSTS`) and excluded from the Internet Archive local news pipeline (`EXCLUDED_COMPETITOR_HOSTS`, `int_ia_local_news_site__place`, `place_local_news`). We do not fetch, copy, or link to Patch stories.
 
 **BibTeX:**
 ```bibtex
@@ -1424,6 +1429,9 @@ One public back issue from each, so you can see what a subscriber gets. "Email c
 - [CivicTally / CivicMeeting](#civictally--civicmeeting)
 - [Citizen Portal](#citizen-portal)
 - [MyTownView](#mytownview)
+- [Aware Lens](#aware-lens)
+- [Patch](#patch) (full entry above; also in `BLOCKED_HOSTS` and excluded from Internet Archive local news, #4962)
+- [OpenPublica](#openpublica) (full entry under [Public meeting search and transcript services](#public-meeting-search-and-transcript-services), because we also load its meetings)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category CommunityOne Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
@@ -1576,6 +1584,25 @@ These are **commercial peers** in local government data, meeting intelligence, l
  title = {MyTownView},
  url = {https://mytownview.com/},
  note = {Local civic information peer; friendly reference-only. Not fetched by CommunityOne Navigator.}
+}
+```
+
+### Aware Lens
+
+**Organization:** AwareNow, Inc.
+**What they do:** Commercial **public meeting platform** (aware-lens.com) sold to towns, cities, counties, school districts and state agencies. It turns each recorded government meeting into a plain-language summary, a podcast and an accessible page in ten languages, with an optional clerk suite (agenda, livestream, vote capture, minutes drafting, public comment). Its optional "Atlas" add-on searches meeting records of 3,800+ towns and cities in five countries (self-reported).
+
+- **Website:** https://www.aware-lens.com/
+- **How we reference them:** As a commercial peer in meeting summaries and resident-facing meeting pages.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI.
+
+**BibTeX:**
+```bibtex
+@misc{aware_lens,
+ author = {{AwareNow, Inc.}},
+ title = {Aware Lens},
+ url = {https://www.aware-lens.com/},
+ note = {Public meeting summary peer; friendly reference-only.}
 }
 ```
 
@@ -2132,6 +2159,7 @@ industrial, government and others), floor area, height and address. Checked for 
 - [Granicus](#granicus)
 - [CivicPlus / CivicClerk](#civicplus--civicclerk)
 - [Town Hall Streams](#town-hall-streams)
+- [Municode (CivicPlus)](#municode-civicplus)
 
 Municipalities and school boards often publish **official agendas, packets, and meeting video** through commercial agenda/streaming platforms. We cite these vendors as **friendly reference** for where public meeting video commonly lives. Public agenda and minutes content remains government records; follow each vendor's and jurisdiction's terms when linking or fetching. Discovery tips below help operators find the official player for a city or county.
 
@@ -2193,6 +2221,36 @@ Municipalities and school boards often publish **official agendas, packets, and 
  title = {Town Hall Streams},
  url = {https://www.townhallstreams.com/},
  note = {Meeting streams for smaller towns and school districts; reference for discovery.}
+}
+```
+
+### Municode (CivicPlus)
+
+**Organization:** Municode, part of CivicPlus
+**What they do:** Two products local governments use. **Municode Meetings** publishes a government's agendas, agenda
+packets, minutes and meeting video, one portal per government. **Municode Library** publishes the codified municipal and
+county codes of thousands of U.S. local governments.
+
+- **Website:** https://www.municode.com/
+- **Municode Meetings:** each government's portal is at `<place>-<st>.municodemeetings.com` (for example
+  https://kingsport-tn.municodemeetings.com/). We read the portal's meeting table and its agenda, packet and minutes
+  files with `scrapers.platforms.municode`, and find portals with `scrapers.discovery.municode_sweep`
+  ([Meeting platform readers](../development/meeting-platform-readers.md#municode-meetings-4433)).
+- **Municode Library:** https://library.municode.com/. We link to a code section there. We don't read it automatically:
+  every page answers with a bot check, so we ask the publisher for access instead
+  ([Code publishers and zoning sources](../development/code-publishers-and-zoning-sources.md)).
+- **License / use:** Vendor platform. A government's agendas, minutes and video are its public record, and the text of
+  its laws can't be copyrighted (`AGENTS.md`, Public meeting platforms and Public laws). We identify as open-navigator
+  and keep to each portal's robots.txt Crawl-delay. A bot check, 403 or 429 stops that host. We take the law's text,
+  not Municode's own annotations, and never use it to train a model.
+
+**BibTeX:**
+```bibtex
+@misc{municode,
+ author = {{Municode (CivicPlus)}},
+ title = {Municode Meetings and Municode Library},
+ url = {https://www.municode.com/},
+ note = {Public meeting portals (municodemeetings.com) read for agendas, packets and minutes; Municode Library code sections linked.}
 }
 ```
 
@@ -4808,3 +4866,18 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   https://query.wikidata.org/sparql . Wikidata is CC0. Every nickname shows unless a person hid it, and it links to
   its Wikidata item (#4425). Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
   [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.
+
+### Internet Archive local news (#4896)
+
+- **Internet Archive, Local News – U.S. collection**: https://archive.org/details/local-news-us , read through the
+  Wayback Machine CDX API (https://web.archive.org/cdx/search/cdx) and saved homepages. We keep each story's headline,
+  date and link, and link to the saved copy; no article text. Loader: `python -m ingestion.internet_archive.local_news`.
+  Page: [Internet Archive local news](./internet-archive-local-news.md). Date reviewed: 20 Dec 2026.
+
+### Library of Congress place names (#4756)
+
+- **Library of Congress Name Authority File**: https://id.loc.gov/authorities/names.html , each record read as
+  `https://id.loc.gov/authorities/names/<id>.madsrdf.json`. A U.S. government work with no copyright restriction. The
+  ID comes from Wikidata (P244, CC0). Every heading links to its record. Loader:
+  `python -m ingestion.wikidata.place_loc_names`. Page:
+  [Library of Congress place names](./library-of-congress-place-names.md). Date reviewed: 19 Dec 2026.

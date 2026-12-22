@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: jurisdiction_county
+    description: >
+      One primary county for each local government (#1323). A county government maps to
+      its own 5-digit geoid. A city, town or school district maps to the place_county
+      county with the largest land share. One row per jurisdiction_id. Read by the
+      data-center story endpoints when `county_geoid` is set.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'jurisdictions', 'api']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key. FK -> jurisdictions.jurisdiction_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: county_geoid
+        description: "5-digit county FIPS / GEOID."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: county
+        description: "County name as jurisdictions holds it."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null

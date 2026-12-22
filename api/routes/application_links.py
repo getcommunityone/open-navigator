@@ -38,7 +38,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.auth import require_admin
-from api.database import get_db
+from api.database import get_admin_db, get_db
 from api.models import JobApplicationLink, User
 from api.routes.data_centers import JobClaimScope, build_scope
 
@@ -241,7 +241,7 @@ def list_application_links(
 @admin_router.get("", response_model=AdminApplicationLinksResponse)
 def admin_list(
     stale: bool = Query(False, description="Only links not verified in the last 30 days."),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
 ) -> AdminApplicationLinksResponse:
     rows = (
         db.query(JobApplicationLink)
@@ -260,7 +260,7 @@ def admin_list(
 @admin_router.post("", response_model=AdminApplicationLink, status_code=201)
 def admin_create(
     body: ApplicationLinkIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_admin_db),
     user: User = Depends(require_admin),
 ) -> AdminApplicationLink:
     state_code, state_name = _place(body.state_code)
@@ -283,7 +283,7 @@ def admin_create(
 
 @admin_router.patch("/{link_id}", response_model=AdminApplicationLink)
 def admin_update(
-    link_id: int, body: ApplicationLinkPatch, db: Session = Depends(get_db)
+    link_id: int, body: ApplicationLinkPatch, db: Session = Depends(get_admin_db)
 ) -> AdminApplicationLink:
     link = _get_or_404(db, link_id)
     changes = body.model_dump(exclude_unset=True)
@@ -305,7 +305,7 @@ def admin_update(
 
 
 @admin_router.delete("/{link_id}", status_code=204)
-def admin_delete(link_id: int, db: Session = Depends(get_db)) -> Response:
+def admin_delete(link_id: int, db: Session = Depends(get_admin_db)) -> Response:
     link = _get_or_404(db, link_id)
     db.delete(link)
     db.commit()
@@ -313,7 +313,7 @@ def admin_delete(link_id: int, db: Session = Depends(get_db)) -> Response:
 
 
 @admin_router.post("/{link_id}/check", response_model=AdminApplicationLink)
-def admin_check(link_id: int, db: Session = Depends(get_db)) -> AdminApplicationLink:
+def admin_check(link_id: int, db: Session = Depends(get_admin_db)) -> AdminApplicationLink:
     """Request the page now; a live answer counts as verifying it."""
     link = _get_or_404(db, link_id)
     with tracer.start_as_current_span("admin.application-links.check") as span:
@@ -330,7 +330,7 @@ def admin_check(link_id: int, db: Session = Depends(get_db)) -> AdminApplication
 
 
 @admin_router.post("/{link_id}/verify", response_model=AdminApplicationLink)
-def admin_verify(link_id: int, db: Session = Depends(get_db)) -> AdminApplicationLink:
+def admin_verify(link_id: int, db: Session = Depends(get_admin_db)) -> AdminApplicationLink:
     """An admin opened the page and confirmed the posting is open."""
     link = _get_or_404(db, link_id)
     link.last_verified_at = datetime.now(timezone.utc)

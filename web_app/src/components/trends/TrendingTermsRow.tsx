@@ -111,20 +111,20 @@ export default function TrendingTermsRow({ stateCode, city, sort, onSortChange }
                   onClick={() => toggle(t)}
                   aria-expanded={active}
                   aria-controls="trending-term-evidence"
-                  aria-label={chipAriaLabel(t, sort, d.year_a ?? '', d.year_b ?? '')}
-                  className={`rounded-full border px-3 py-1 text-sm whitespace-nowrap ${
+                  className={`relative rounded-full border px-3 py-1 text-sm whitespace-nowrap ${
                     active ? 'border-teal-700 bg-teal-50 font-semibold' : 'border-gray-300 bg-white hover:border-teal-600'
                   }`}
                 >
                   <span aria-hidden="true" style={{ color: sort === 'hot' ? '#b45309' : '#0f766e', marginRight: 4 }}>
                     {sort === 'hot' ? '🔥' : '↑'}
-                  </span>
-                  {t.term}
+                  </span>{' '}
+                  {t.term}{' '}
                   {sort === 'rising' && rl && (
                     <span aria-hidden="true" className="ml-1 text-xs text-gray-600">
                       {rl}
                     </span>
                   )}
+                  <span className="sr-only"> — {chipAriaLabel(t, sort, d.year_a ?? '', d.year_b ?? '')}</span>
                 </button>
               </li>
             )

@@ -21,8 +21,8 @@ The bundle, ``<out>/<export_date>/`` (default ``data/cache/colab_gemma_export/<d
     references/<video_id>.json       --pilot: the existing Gemini analysis
     references/<video_id>.meta.json  --pilot: its run meta (which model made it)
 
-Copy the bundle to the Drive folder ``MyDrive/open-navigator/crawl/policy_export/<export_date>/`` or to the landing
-volume ``/Volumes/open_navigator/open_navigator_landing/crawl/policy_export/<export_date>/``.
+Copy the bundle to the Drive folder ``MyDrive/CommunityOne/open-navigator/crawl/policy_export/<export_date>/`` or to
+the landing volume ``/Volumes/open_navigator/open_navigator_landing/crawl/policy_export/<export_date>/``.
 
 The database is ``--database-url``, else ``OPEN_NAVIGATOR_DATABASE_URL``, else the local warehouse on
 localhost:5433. Neon URLs in the environment are never used. Credentials are never logged.

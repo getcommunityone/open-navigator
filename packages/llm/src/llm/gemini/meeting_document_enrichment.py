@@ -601,15 +601,15 @@ def _merge_into_analysis(meeting: "AnalyzedMeeting", hits: list["DocCandidate"],
 
 
 # ---------------------------------------------------------------------------
-# Stage 5 — LOAD the merged meeting_documents blocks into a public serving table
-# (public.meeting_document), so the API can attach agenda/minutes to a decision.
+# Stage 5 — LOAD the merged meeting_documents blocks into bronze (#619).
+# The contracted dbt mart meeting_document reads bronze.bronze_meeting_document
+# and publish_public_serving serves it as public.meeting_document.
 # Keyed by (jurisdiction_jid, meeting_date, doc_kind) — the API joins it to a
-# decision via event_meeting (jurisdiction + date). Direct-to-public load follows
-# the hosting.neon.migrate precedent for derived serving tables (no clean FK to
-# event_meeting since the join is a composite jurisdiction+date heuristic).
+# decision via event_meeting (jurisdiction + date).
 # ---------------------------------------------------------------------------
 _MEETING_DOC_DDL = """
-CREATE TABLE IF NOT EXISTS public.meeting_document (
+CREATE SCHEMA IF NOT EXISTS bronze;
+CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_document (
     jurisdiction_jid    TEXT NOT NULL,
     meeting_date        DATE NOT NULL,
     doc_kind            TEXT NOT NULL,           -- 'agenda' | 'minutes'
@@ -621,16 +621,16 @@ CREATE TABLE IF NOT EXISTS public.meeting_document (
     legislation_numbers JSONB,
     cases               JSONB,         -- land-use cases & petitions (board minutes)
     source_urls         JSONB,
-    event_meeting_id    BIGINT,        -- = decision.analysis_id; clean join key
+    event_meeting_id    BIGINT,        -- matched event_meeting.event_meeting_id
     updated_at          TIMESTAMP DEFAULT now(),
     PRIMARY KEY (jurisdiction_jid, meeting_date, doc_kind)
 );
-ALTER TABLE public.meeting_document ADD COLUMN IF NOT EXISTS event_meeting_id BIGINT;
-ALTER TABLE public.meeting_document ADD COLUMN IF NOT EXISTS cases JSONB;
-CREATE INDEX IF NOT EXISTS meeting_document_juris_date_idx
-    ON public.meeting_document (jurisdiction_jid, meeting_date);
-CREATE INDEX IF NOT EXISTS meeting_document_event_meeting_idx
-    ON public.meeting_document (event_meeting_id);
+ALTER TABLE bronze.bronze_meeting_document ADD COLUMN IF NOT EXISTS event_meeting_id BIGINT;
+ALTER TABLE bronze.bronze_meeting_document ADD COLUMN IF NOT EXISTS cases JSONB;
+CREATE INDEX IF NOT EXISTS bronze_meeting_document_juris_date_idx
+    ON bronze.bronze_meeting_document (jurisdiction_jid, meeting_date);
+CREATE INDEX IF NOT EXISTS bronze_meeting_document_event_meeting_idx
+    ON bronze.bronze_meeting_document (event_meeting_id);
 """
 
 _MEETING_ID_RE = re.compile(r"^(?P<jid>.+)_(?P<date>\d{4}-\d{2}-\d{2})$")
@@ -653,7 +653,7 @@ def _local_dsn() -> str:
 
 
 def load_to_warehouse(jurisdiction: Optional[str] = None) -> int:
-    """Upsert merged meeting_documents blocks → public.meeting_document. Returns rows."""
+    """Upsert merged meeting_documents blocks → bronze.bronze_meeting_document. Returns rows."""
     import json as _json
 
     import psycopg2
@@ -711,7 +711,7 @@ def load_to_warehouse(jurisdiction: Optional[str] = None) -> int:
             emid = {(j, d): e for j, d, e in cur.fetchall()}
             values = [row + (emid.get((row[0], row[1])),) for row in rows.values()]
             execute_values(cur, """
-                INSERT INTO public.meeting_document
+                INSERT INTO bronze.bronze_meeting_document
                   (jurisdiction_jid, meeting_date, doc_kind, meeting_body, agenda_items,
                    motions, recorded_votes, continuances, legislation_numbers, cases,
                    source_urls, event_meeting_id)
@@ -726,7 +726,7 @@ def load_to_warehouse(jurisdiction: Optional[str] = None) -> int:
         conn.commit()
     finally:
         conn.close()
-    logger.success("Loaded {} meeting_document rows into public.meeting_document", len(rows))
+    logger.success("Loaded {} meeting_document rows into bronze.bronze_meeting_document", len(rows))
     return len(rows)
 
 
@@ -831,7 +831,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--jurisdiction", help="Limit to a jurisdiction substring (e.g. baldwin_01003)")
     parser.add_argument("--match", action="store_true", help="Also link docs to analyzed meetings and report coverage (free)")
-    parser.add_argument("--load", action="store_true", help="Load merged meeting_documents into public.meeting_document (free)")
+    parser.add_argument("--load", action="store_true", help="Load merged meeting_documents into bronze.bronze_meeting_document (free)")
     parser.add_argument("--extract", action="store_true", help="(BILLED, opt-in) run Gemini extraction — requires --jurisdiction + --limit")
     parser.add_argument("--limit", type=int, default=0, help="Max meetings to extract in one run (extraction only)")
     parser.add_argument("--window-days", type=int, default=0, help="Doc<->meeting date match window in days for extraction (default 0 = exact date)")

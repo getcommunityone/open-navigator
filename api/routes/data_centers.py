@@ -62,7 +62,7 @@ _STATE_CODE_TO_NAME: dict[str, str] = {
     code: name for name, code in STATE_NAME_TO_CODE.items()
 }
 
-ScopeLevel = Literal["national", "state", "city", "jurisdiction"]
+ScopeLevel = Literal["national", "state", "county", "city", "jurisdiction"]
 
 
 class JobClaimScope(BaseModel):
@@ -80,6 +80,12 @@ class JobClaimScope(BaseModel):
     )
     jurisdiction_id: str | None = Field(
         None, description="Exact jurisdiction_id filter."
+    )
+    county_geoid: str | None = Field(
+        None, description="5-digit county GEOID (#1323). Narrows to governments mapped to that county."
+    )
+    county: str | None = Field(
+        None, description="County name for county_geoid, when the mapping has one."
     )
     jurisdiction_type: Literal["city", "county"] | None = Field(
         None,
@@ -210,6 +216,35 @@ def place_sql(column: str, n: int) -> str:
     return place_name_sql(column, f"${n}")
 
 
+def clean_county_geoid(value: str | None) -> str | None:
+    """A 5-digit county GEOID, or None. Anything else is treated as absent."""
+    cleaned = _clean(value)
+    if cleaned and re.fullmatch(r"\d{5}", cleaned):
+        return cleaned
+    return None
+
+
+def county_id_match(column: str, county_geoid: str, params: list[Any]) -> str:
+    """Rows whose jurisdiction_id maps to this county (#1323)."""
+    params.append(county_geoid)
+    return (
+        f"{column} IN (SELECT jurisdiction_id FROM jurisdiction_county "
+        f"WHERE county_geoid = ${len(params)})"
+    )
+
+
+def county_name_match(name_column: str, state_column: str, county_geoid: str, params: list[Any]) -> str:
+    """Rows whose place name is a government mapped to this county (#1323)."""
+    params.append(county_geoid)
+    n = len(params)
+    return (
+        f"EXISTS (SELECT 1 FROM jurisdiction_county jc "
+        f"JOIN jurisdictions j ON j.jurisdiction_id = jc.jurisdiction_id "
+        f"WHERE jc.county_geoid = ${n} AND j.state_code = {state_column} "
+        f"AND (lower({name_column}) = lower(j.name) OR lower({name_column}) = lower(j.display_name)))"
+    )
+
+
 def place_match(columns: str | tuple[str, ...], city: str, params: list[Any]) -> str:
     """The SQL for a city scope (#946), replacing a substring match, which made "Jefferson" match "Jefferson
     County". Each column is compared whole, after normalizing, to the normalized city. Appends the one bound value to
@@ -237,16 +272,22 @@ def _clean(value: str | None) -> str | None:
 
 
 def build_scope(
-    state: str | None, city: str | None, jurisdiction_id: str | None
+    state: str | None,
+    city: str | None,
+    jurisdiction_id: str | None,
+    county_geoid: str | None = None,
 ) -> JobClaimScope:
     """Normalize the raw query params into the scope that the query applies."""
     state_code = normalize_state_input(_clean(state))
     city_clean = _clean(city)
     jurisdiction_clean = _clean(jurisdiction_id)
+    county_clean = clean_county_geoid(county_geoid)
 
     level: ScopeLevel = "national"
     if jurisdiction_clean:
         level = "jurisdiction"
+    elif county_clean:
+        level = "county"
     elif city_clean:
         level = "city"
     elif state_code:
@@ -256,8 +297,9 @@ def build_scope(
         level=level,
         state_code=state_code,
         state=_STATE_CODE_TO_NAME.get(state_code) if state_code else None,
-        city=city_clean,
+        city=None if county_clean else city_clean,
         jurisdiction_id=jurisdiction_clean,
+        county_geoid=county_clean,
     )
 
 
@@ -270,7 +312,9 @@ def _scope_where(scope: JobClaimScope) -> tuple[list[str], list[Any]]:
     if scope.state_code:
         params.append(scope.state_code)
         clauses.append(f"state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        clauses.append(county_id_match("jurisdiction_id", scope.county_geoid, params))
+    elif scope.city:
         clauses.append(place_match(("city", "jurisdiction_name"), scope.city, params))
     if scope.jurisdiction_id:
         params.append(scope.jurisdiction_id)
@@ -371,6 +415,7 @@ async def list_job_claims(
         description="City name; the place by its whole name (city or jurisdiction_name), not a longer name containing it.",
     ),
     jurisdiction_id: str | None = Query(None, description="Exact jurisdiction_id."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
     limit: int = Query(
         DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="Max rows (1..500)."
     ),
@@ -382,7 +427,7 @@ async def list_job_claims(
     Example:
         GET /api/data-centers/job-claims?state=AL&city=Tuscaloosa&limit=100
     """
-    scope = build_scope(state, city, jurisdiction_id)
+    scope = build_scope(state, city, jurisdiction_id, county_geoid)
     sql, params = build_job_claims_query(scope, limit, offset)
     totals_sql, totals_params = build_job_claims_totals_query(scope)
 
@@ -672,7 +717,9 @@ def build_agenda_queries(
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"a.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_id_match("a.jurisdiction_id", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("a.jurisdiction_name", scope.city, params))
     counts_where = " AND ".join(where) or "TRUE"
     counts_params = list(params)
@@ -732,6 +779,7 @@ def agenda_total(counts_row: dict[str, Any], when: str) -> int:
 async def list_data_center_agenda_items(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
     when: AgendaWhen = Query("all", description="upcoming (today or later), past, or all."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
@@ -743,13 +791,8 @@ async def list_data_center_agenda_items(
     Example:
         GET /api/data-centers/agenda-items?state=AL&city=Tuscaloosa&when=upcoming
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
     items_sql, params, counts_sql, counts_params = build_agenda_queries(applied, when, limit, offset)
     with tracer.start_as_current_span("data-centers.agenda-items") as span:
         span.set_attribute("agenda_items.scope_level", applied.level)
@@ -791,6 +834,7 @@ class AreaConcern(BaseModel):
     concern_rank: int
     is_dominant: bool
     jurisdiction_name: str | None = None
+    first_meeting_on: date | None = Field(None, description="Earliest meeting with this concern in scope (#4566).")
     last_meeting_on: date | None = None
     jurisdictions: list[str] = Field(
         ...,
@@ -819,28 +863,31 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
     """
     national_sql = (
         "SELECT concern, mention_count, objection_count, share, concern_rank, is_dominant, "
-        "jurisdiction_name, last_meeting_on, ARRAY[]::text[] AS jurisdictions "
+        "jurisdiction_name, first_meeting_on, last_meeting_on, ARRAY[]::text[] AS jurisdictions "
         "FROM area_concern WHERE area_level = 'national' "
         "ORDER BY concern_rank, concern"
     )
-    if not scope.state_code and not scope.city:
+    if not scope.state_code and not scope.city and not scope.county_geoid:
         return None, [], national_sql
     where = ["area_level = 'jurisdiction'"]
     params: list[Any] = []
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_name_match("jurisdiction_name", "state_code", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("jurisdiction_name", scope.city, params))
     area_sql = (
         "WITH scoped AS ("
-        "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, last_meeting_on"
+        "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, first_meeting_on, last_meeting_on"
         f"  FROM area_concern WHERE {' AND '.join(where)}"
         "), scope_objections AS ("
         "  SELECT coalesce(sum(objection_count), 0)::int AS n"
         "  FROM (SELECT DISTINCT state_code, jurisdiction_name, objection_count FROM scoped) AS towns"
         "), by_concern AS ("
-        "  SELECT concern, sum(mention_count)::int AS mention_count, max(last_meeting_on) AS last_meeting_on,"
+        "  SELECT concern, sum(mention_count)::int AS mention_count, min(first_meeting_on) AS first_meeting_on,"
+        "    max(last_meeting_on) AS last_meeting_on,"
         "    coalesce(array_agg(DISTINCT jurisdiction_name ORDER BY jurisdiction_name)"
         "      FILTER (WHERE jurisdiction_name IS NOT NULL), ARRAY[]::text[]) AS jurisdictions"
         "  FROM scoped GROUP BY concern"
@@ -853,7 +900,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
         "SELECT concern, mention_count, objection_count, share, concern_rank, "
         "(concern_rank = 1 AND mention_count >= 3) AS is_dominant, "
         "CASE WHEN cardinality(jurisdictions) = 1 THEN jurisdictions[1] END AS jurisdiction_name, "
-        "last_meeting_on, jurisdictions "
+        "first_meeting_on, last_meeting_on, jurisdictions "
         "FROM ranked ORDER BY concern_rank, concern"
     )
     return area_sql, params, national_sql
@@ -863,6 +910,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
 async def list_area_concerns(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
 ) -> AreaConcernsResponse:
     """
     What residents object to in their own meetings, by concern, for the area and nationally.
@@ -870,13 +918,8 @@ async def list_area_concerns(
     Example:
         GET /api/data-centers/concerns?state=AL&city=Tuscaloosa
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
     area_sql, params, national_sql = build_concerns_queries(applied)
     with tracer.start_as_current_span("data-centers.concerns") as span:
         span.set_attribute("concerns.scope_level", applied.level)
@@ -914,7 +957,14 @@ class DataCenterMeetingMention(BaseModel):
     video_id: str
     video_url: str
     jump_url: str | None = Field(
-        None, description="video_url at start_seconds (YouTube t=); null when the transcript has no timing."
+        None,
+        description="video_url at start_seconds (YouTube t=); for Open Publica rows whose meeting also has a YouTube "
+        "recording in meeting_openpublica, links to that YouTube URL (with t= when timed, #3064). Null otherwise.",
+    )
+    audio_url: str | None = Field(
+        None,
+        description="Direct playable https://archive.org/ media URL for Open Publica meetings (from video_url or "
+        "meeting_openpublica.video_url, #3064). Null otherwise.",
     )
     meeting_title: str | None = None
     meeting_date: date | None = None
@@ -1108,6 +1158,7 @@ def _mention_where(
     site_id: str | None,
     strength: str | None,
     exclude_no_item: bool = False,
+    county_geoid: str | None = None,
 ) -> tuple[str, list[Any]]:
     """The WHERE clause (and its bound params, $1…) shared by the mention queries. With ``exclude_no_item``, meetings
     the lean mart marks as having no data center item leave every list and count (#1136)."""
@@ -1116,7 +1167,9 @@ def _mention_where(
     if state_code:
         params.append(state_code)
         where.append(f"m.state_code = ${len(params)}")
-    if city:
+    if county_geoid:
+        where.append(county_id_match("m.jurisdiction_id", county_geoid, params))
+    elif city:
         where.append(place_match("m.jurisdiction_name", city, params))
     if site_id:
         params.append(site_id)
@@ -1144,7 +1197,7 @@ def build_mention_queries(
 
     ``group="meeting"`` (#1292) gives one row per meeting, its first passage, so a drill-down list of the "meetings"
     tile has as many rows as ``counts.meetings``. ``offset`` pages either list; it is bound only when non-zero."""
-    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item)
+    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item, scope.county_geoid)
     counts_params = list(params)
     params.append(limit)
     page = f"LIMIT ${len(params)}"
@@ -1194,7 +1247,7 @@ def build_mention_state_quotes_query(
     meetings Jev read as the public mostly opposed (``data_center_meeting_lean.public_against``, P >= 0.7, the only
     lean the maps serve), newest first; then screened meetings; then the rest, newest first.
     """
-    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item)
+    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item, scope.county_geoid)
     params.append(per_state)
     sql = (
         "WITH first_passage AS ("
@@ -1452,11 +1505,27 @@ MENTION_INTRO_SPEAKER_SQL = (
     "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role, "
     "s.meeting_passage_speaker_id, s.meeting_speaker_intro_id "
     "FROM meeting_passage_speaker s "
-    "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL "
+    "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) "
+    "AND s.speaker_kind IS DISTINCT FROM 'suppressed' "
+    "AND (s.speaker_display_name IS NOT NULL OR s.speaker_role IS NOT NULL) "
     f"{TIER_FILTER}"
 )
-"""Who said the passage from their self-introduction in the recording (#1231): the nearest preceding "my name is ..."
+"""Who said the passage from their self-introduction in the recording (#1231, #3064): the nearest preceding "my name is ..."
 within the same meeting (meeting_passage_speaker). Used only where the hand-counted public comments name nobody."""
+
+_OPENPUBLICA_PREFIX = "openpublica:"
+_YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_OPENPUBLICA_RECORDING_SQL = (
+    "SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_id AS youtube_id, o.video_url AS media_url "
+    "FROM meeting_openpublica o "
+    "WHERE o.meeting_id = ANY($1::text[]) AND (o.video_id IS NOT NULL OR o.video_url IS NOT NULL)"
+)
+
+
+def _archive_media_url(url: str | None) -> str | None:
+    """Only accept https://archive.org/ media URLs for Open Publica fallback playback (#3064)."""
+    u = str(url or "").strip()
+    return u if u.startswith("https://archive.org/") else None
 
 _FIRST_L = re.compile(r"^\S+( \S\.)?$")
 
@@ -1526,20 +1595,53 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
                 intro_speakers[str(r["data_center_meeting_mention_id"])] = r
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("data-centers: meeting_passage_speaker unavailable for mention cards ({}); speakers null", e)
+    openpublica_yt: dict[str, str] = {}
+    openpublica_media: dict[str, str] = {}
+    op_ids = [v[len(_OPENPUBLICA_PREFIX) :] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)]
+    if op_ids:
+        try:
+            for r in await conn.fetch(_OPENPUBLICA_RECORDING_SQL, op_ids):
+                rd = dict(r)
+                vid_key = str(rd["video_id"])
+                yt = str(rd.get("youtube_id") or "")
+                if _YOUTUBE_ID.fullmatch(yt):
+                    openpublica_yt[vid_key] = yt
+                media = _archive_media_url(rd.get("media_url"))
+                if media:
+                    openpublica_media[vid_key] = media
+        except asyncpg.exceptions.PostgresError as e:
+            logger.warning("data-centers: meeting_openpublica unavailable for mention cards ({}); no YouTube links", e)
     for r in rows:
-        meeting = meetings.get(str(r.get("video_id")))
+        vid = str(r.get("video_id") or "")
+        meeting = meetings.get(vid)
         if meeting:
             r["meeting_summary"] = meeting.get("meeting_summary") or None
             emid = meeting.get("event_meeting_id")
             r["meeting_url"] = f"/meetings/{emid}" if emid is not None else None
+        # #3064: link Open Publica passages to their matching YouTube recording via jump_url so the hover card plays
+        # video while keeping video_url as the Open Publica citation. Also expose archive.org media via audio_url.
+        yt_id = openpublica_yt.get(vid)
+        if yt_id and "youtu" not in str(r.get("jump_url") or "").lower():
+            secs = r.get("start_seconds")
+            r["jump_url"] = (
+                f"https://www.youtube.com/watch?v={yt_id}&t={int(secs)}s"
+                if secs is not None and secs >= 0
+                else f"https://www.youtube.com/watch?v={yt_id}"
+            )
+        if vid.startswith(_OPENPUBLICA_PREFIX):
+            r["audio_url"] = _archive_media_url(r.get("video_url")) or openpublica_media.get(vid)
         sp = speakers.get(str(r["data_center_meeting_mention_id"]))
         if sp:
             r["speaker_display_name"] = first_l(sp.get("speaker_display_name"))
-            r["speaker_role"] = (sp.get("speaker_role") or None) if r["speaker_display_name"] else None
+            r["speaker_role"] = " ".join(str(sp.get("speaker_role") or "").split()) or None
             r["speaker_stance"], r["stance_evidence"] = speaker_stance_fields(sp)
             continue
         intro = intro_speakers.get(str(r["data_center_meeting_mention_id"]))
         if intro:
+            if intro.get("speaker_kind") == "suppressed":
+                r["speaker_display_name"] = None
+                r["speaker_role"] = None
+                continue
             raw = intro.get("speaker_display_name")
             # Officials (matched to our officials data) keep their name; everyone else is "First L." at most.
             if intro.get("speaker_kind") == "official":
@@ -1547,7 +1649,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
             else:
                 name = first_l(raw)
             r["speaker_display_name"] = name
-            r["speaker_role"] = (intro.get("speaker_role") or None) if name else None
+            r["speaker_role"] = " ".join(str(intro.get("speaker_role") or "").split()) or None
 
 
 MENTION_LEAN_SQL = (
@@ -1594,6 +1696,7 @@ def jump_url(video_url: str, start_seconds: float | None) -> str | None:
 async def list_data_center_meeting_mentions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
     site_id: str | None = Query(None, description="Only passages linked to this data_center_site_id."),
     strength: MentionStrength | None = Query(
         None, description="site_specific (names a tracked site/owner) or data_center."
@@ -1622,13 +1725,8 @@ async def list_data_center_meeting_mentions(
     Example:
         GET /api/data-centers/meeting-mentions?state=NC&city=Charlotte
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
     site_clean = _clean(site_id)
     with tracer.start_as_current_span("data-centers.meeting-mentions") as span:
         span.set_attribute("meeting_mentions.scope_level", applied.level)
@@ -1710,7 +1808,7 @@ async def list_data_center_meeting_mentions(
                         conn,
                         DATA_CENTER_TOPIC_ID,
                         [(r.get("video_id"), r.get("state_code"), r.get("meeting_date")) for r in item_rows],
-                        title_stance="against",  # "America hates data centers."
+                        title_stance="against",  # a title that says residents spoke against data centers
                     )
                     for r in item_rows:
                         r["related_bills"] = bills.get(str(r.get("video_id")), [])
@@ -1748,7 +1846,7 @@ async def list_data_center_meeting_mentions(
         ]
         items = []
         for row in item_rows:
-            row["jump_url"] = jump_url(row["video_url"], row.get("start_seconds"))
+            row["jump_url"] = row.get("jump_url") or jump_url(row["video_url"], row.get("start_seconds"))
             items.append(DataCenterMeetingMention(**row))
         span.set_attribute("meeting_mentions.count", len(items))
         span.set_attribute("meeting_mentions.with_summary", sum(1 for i in items if i.meeting_summary))
@@ -1824,7 +1922,9 @@ def build_community_event_queries(
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"e.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_id_match("e.jurisdiction_id", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match(("e.city", "j.name"), scope.city, params))
     if project_id:
         params.append(project_id)
@@ -1874,6 +1974,7 @@ async def _fetch_optional(conn: Any, sql: str, *params: Any) -> list[Any]:
 async def list_community_events(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name (city or government), not a longer name containing it."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
     project_id: str | None = Query(None, description="Only events about this data_center_project."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
 ) -> CommunityEventsResponse:
@@ -1886,13 +1987,8 @@ async def list_community_events(
     Example:
         GET /api/data-centers/community-events?state=AL&city=Brookwood
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
     project_clean = _clean(project_id)
     events_sql, params, unconfirmed_sql, count_params = build_community_event_queries(
         applied, project_clean, limit
@@ -2018,7 +2114,16 @@ def build_project_queries(
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"p.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        params.append(scope.county_geoid)
+        n = len(params)
+        where.append(
+            f"(p.jurisdiction_id IN (SELECT jurisdiction_id FROM jurisdiction_county WHERE county_geoid = ${n}) "
+            f"OR EXISTS (SELECT 1 FROM data_center_project_jurisdiction pj "
+            f"JOIN jurisdiction_county jc ON jc.jurisdiction_id = pj.jurisdiction_id "
+            f"WHERE pj.project_id = p.project_id AND jc.county_geoid = ${n}))"
+        )
+    elif scope.city:
         params.append(normalize_place_name(scope.city))
         where.append(
             f"({place_sql('p.city', len(params))} OR EXISTS (SELECT 1 FROM data_center_project_jurisdiction pj "
@@ -2162,6 +2267,7 @@ def build_timeline(project: dict[str, Any], events: list[dict], mentions: list[d
 async def list_data_center_projects(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the project's city or one of its governments."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
     project_id: str | None = Query(None, description="One data_center_project."),
     source: Literal["curated", "epoch"] | None = Query(None, description="curated (announcements/news) or epoch."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
@@ -2175,13 +2281,8 @@ async def list_data_center_projects(
     Example:
         GET /api/data-centers/projects?state=AL
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
     project_clean = _clean(project_id)
     sql, params, count_sql, count_params = build_project_queries(applied, project_clean, source, limit, offset)
     with tracer.start_as_current_span("data-centers.projects") as span:
@@ -2448,7 +2549,9 @@ def build_position_queries(
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"p.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_name_match("p.jurisdiction_name", "p.state_code", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("p.jurisdiction_name", scope.city, params))
     where_sql = " AND ".join(where) or "TRUE"
     totals_sql = (
@@ -2505,7 +2608,9 @@ def build_caption_shape_queries(
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"c.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_id_match("c.jurisdiction_id", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("c.jurisdiction_name", scope.city, params))
     where_sql = " AND ".join(where)
     totals_sql = (
@@ -2675,7 +2780,9 @@ def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"l.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_id_match("l.jurisdiction_id", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("l.jurisdiction_name", scope.city, params))
     if not where:
         return LEAN_TOTALS_SQL, []
@@ -2786,6 +2893,7 @@ def pick_position_places(
 async def data_center_positions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
     limit: int = Query(
         POSITION_QUOTES_DEFAULT, ge=1, le=POSITION_QUOTES_MAX, description="Quotes per side."
     ),
@@ -2808,13 +2916,8 @@ async def data_center_positions(
     Example:
         GET /api/data-centers/positions?state=AL&city=Tuscaloosa
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
     totals_sql, params, quotes_sql, quote_params = build_position_queries(applied, limit, per_state)
     cap_totals_sql, cap_params, cap_quotes_sql, cap_quote_params = build_caption_shape_queries(
         applied, limit, per_state
@@ -3017,7 +3120,11 @@ class DataCenterDecisionsResponse(BaseModel):
     items: list[DataCenterDecision] = Field(default_factory=list)
 
 
-def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[Any], str, list[Any]]:
+def build_decision_queries(
+    scope: JobClaimScope,
+    limit: int,
+    year: int | None = None,
+) -> tuple[str, list[Any], str, list[Any]]:
     """(counts SQL, params, items SQL, params) over ``data_center_decision``. Which decisions are
     about a data center is decided in dbt; this only counts and lists them, newest first."""
     where: list[str] = []
@@ -3025,8 +3132,13 @@ def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"d.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_name_match("d.jurisdiction_name", "d.state_code", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("d.jurisdiction_name", scope.city, params))
+    if year is not None:
+        params.append(year)
+        where.append(f"EXTRACT(YEAR FROM d.meeting_date)::int = ${len(params)}")
     where_sql = " AND ".join(where) or "TRUE"
     counts_sql = (
         "SELECT count(*) FILTER (WHERE d.contested)::int AS contested, "
@@ -3046,15 +3158,20 @@ def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[
     return counts_sql, params, items_sql, item_params
 
 
-def decision_headlines_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
+def decision_headlines_sql(scope: JobClaimScope, year: int | None = None) -> tuple[str, list[Any]]:
     """Every decision headline in scope, for the on-topic / in-passing counts (#1293)."""
     where: list[str] = []
     params: list[Any] = []
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"d.state_code = ${len(params)}")
-    if scope.city:
+    if scope.county_geoid:
+        where.append(county_name_match("d.jurisdiction_name", "d.state_code", scope.county_geoid, params))
+    elif scope.city:
         where.append(place_match("d.jurisdiction_name", scope.city, params))
+    if year is not None:
+        params.append(year)
+        where.append(f"EXTRACT(YEAR FROM d.meeting_date)::int = ${len(params)}")
     return f"SELECT d.headline FROM data_center_decision d WHERE {' AND '.join(where) or 'TRUE'}", params
 
 
@@ -3106,6 +3223,9 @@ def mark_decision_relevance(counts: "DataCenterDecisionCounts", items: list["Dat
 async def data_center_decisions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
+    county_geoid: str | None = Query(None, description="5-digit county GEOID (#1323)."),
+    year: int | None = Query(None, ge=1990, le=2100, description="Filter decisions to a single calendar year (#4751)."),
+    relevance: Literal["on_topic", "in_passing"] | None = Query(None, description="Filter decisions by relevance classification (#4751)."),
     limit: int = Query(DECISIONS_DEFAULT, ge=1, le=DECISIONS_MAX, description="Decisions to list, newest first."),
 ) -> DataCenterDecisionsResponse:
     """
@@ -3117,20 +3237,19 @@ async def data_center_decisions(
     ``available`` is false and every count null when the mart isn't loaded.
 
     Example:
-        GET /api/data-centers/decisions?state=GA
+        GET /api/data-centers/decisions?state=GA&year=2025&relevance=on_topic
     """
-    scope = build_scope(state, city, None)
-    applied = JobClaimScope(
-        level="city" if scope.city else ("state" if scope.state_code else "national"),
-        state_code=scope.state_code,
-        state=scope.state,
-        city=scope.city,
-    )
-    counts_sql, params, items_sql, item_params = build_decision_queries(applied, limit)
+    scope = build_scope(state, city, None, county_geoid)
+    applied = scope
+    # When filtering by relevance, fetch the full capped window so `limit` applies after filtering.
+    fetch_limit = DECISIONS_MAX if relevance is not None else limit
+    counts_sql, params, items_sql, item_params = build_decision_queries(applied, fetch_limit, year=year)
     with tracer.start_as_current_span("data-centers.decisions") as span:
         span.set_attribute("decisions.scope_level", applied.level)
         span.set_attribute("decisions.state_code", applied.state_code or "")
         span.set_attribute("decisions.city", applied.city or "")
+        span.set_attribute("decisions.year", year or 0)
+        span.set_attribute("decisions.relevance", relevance or "")
         span.set_attribute("decisions.limit", limit)
         try:
             pool = await get_db_pool()
@@ -3138,7 +3257,7 @@ async def data_center_decisions(
                 with tracer.start_as_current_span("data-centers.decisions.query"):
                     count_rows = await conn.fetch(counts_sql, *params)
                     item_rows = await conn.fetch(items_sql, *item_params)
-                    head_sql, head_params = decision_headlines_sql(applied)
+                    head_sql, head_params = decision_headlines_sql(applied, year=year)
                     headlines = [r["headline"] for r in await conn.fetch(head_sql, *head_params)]
         except asyncpg.exceptions.UndefinedTableError as e:
             span.set_attribute("decisions.relation_missing", True)
@@ -3151,6 +3270,8 @@ async def data_center_decisions(
         counts = DataCenterDecisionCounts(**dict(count_rows[0])) if count_rows else DataCenterDecisionCounts()
         items = [DataCenterDecision(**dict(r)) for r in item_rows]
         mark_decision_relevance(counts, items, headlines)
+        if relevance is not None:
+            items = [it for it in items if it.relevance == relevance][:limit]
         await _decision_people(items)
         span.set_attribute("decisions.items", len(items))
         span.set_attribute("decisions.on_topic", counts.on_topic or 0)

@@ -86,6 +86,28 @@ meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-t
 **Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
 because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
 
+## Speaker stills from archive.org (#4241)
+
+Archive.org generates one JPEG thumbnail per minute for each video it holds (`<item>.thumbs/<file>_004320.jpg`, where the
+trailing digits give the second in the recording). `ingestion.openpublica.speaker_stills` implements the selector for
+`gold.openpublica_speaker_still` (one row per `(meeting_id, speaker_number)`):
+
+- **How the still is chosen:** only thumbnails within `[turn_start_seconds + 2, turn_end_seconds - 2]` qualify
+  (at least 2 seconds inside the turn, avoiding speaker-transition frames). For each eligible speaker, it keeps the
+  longest turn with an interior thumbnail and chooses the thumbnail nearest that turn's midpoint. Duplicate timestamps
+  keep the first entry seen.
+- **URL allowlist:** accepts and emits only `https://archive.org/` URLs, linking back to `https://archive.org/details/<item>`.
+- **Privacy (AGENTS.md):** officials and staff only (`role` in `official`, `staff`). Residents' stills wait for the
+  owner's decision. Any speaker flagged `mentions_minor` and any school board meeting are excluded. Religious titles
+  (`reverend`, `pastor`, `father`, `sister`, `brother`) are never classified as government roles.
+- **Fetcher CLI:** `python -m ingestion.openpublica.fetch_archive_stills --limit 20` fetches
+  `https://archive.org/metadata/<item>` politely (default 1.0s between requests, `core_lib.http.USER_AGENT`, stops on
+  403, honours 429 `Retry-After`) and writes JSONL to `data/cache/openpublica_speaker_stills.jsonl` (`--apply` upserts
+  into local `bronze.bronze_openpublica_speaker_still`).
+- **dbt mart:** `gold.openpublica_speaker_still` (PK `(meeting_id, speaker_number)`, FK `meeting_id -> meeting_openpublica`)
+  enforces `https://archive.org/`, `still_seconds` inside the turn, and `NOT EXISTS` against
+  `int_school_board_recording`. It has no `serving` tag and stays local until the 30-card eye check on #4241.
+
 ## The nightly pull (#4206)
 
 Open Publica adds roughly 130 meetings a day, and since October 2026 most of its transcripts carry speaker numbers. A
@@ -103,14 +125,58 @@ since" filter and posts a meeting days after it happened, so each night looks ba
 
 | To | Run |
 |---|---|
-| Install | `cp packages/ingestion/systemd/openpublica-nightly.* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
+| Install | `cp packages/ingestion/systemd/openpublica-nightly.* packages/ingestion/systemd/openpublica-nightly-dbt.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
 | See when it runs next | `systemctl --user list-timers openpublica-nightly.timer` |
 | See how last night went | `journalctl --user -u openpublica-nightly.service -n 20` |
-| See whether it failed | `systemctl --user --failed` |
+| See whether the pull or rebuild failed | `systemctl --user --failed` |
 | Stop it | `systemctl --user disable --now openpublica-nightly.timer` |
 
-The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back. The pull fills
-bronze only; the served tables pick the meetings up at their next dbt build.
+The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back.
+
+### Naming the night's speakers (#4892)
+
+After the pull, the same unit runs `python -m ingestion.openpublica.speaker_names` (`ExecStartPost=-`, so a failure
+never fails the pull). It names the speaker numbers in the new transcripts from what was said: self-introductions,
+the chair calling the next speaker, and roll call. Rules only, no model. How it decides, and where the names are used:
+[Speaker names from self-introductions](../development/speaker-names-from-self-introductions.md#open-publica-speaker-numbers-4892).
+
+### Serving the night's meetings (#4231)
+
+When the pull unit succeeds, systemd starts `openpublica-nightly-dbt.service` (`OnSuccess=`). That runs
+`python -m hosting.openpublica_nightly_build`: seed `openpublica_government_override`, then
+`dbt run --select` of these **named** models only (no `+` walk), through `hosting.dbt_guard` with
+`--wait-minutes 0`:
+
+- `stg_openpublica__governments`
+- `stg_openpublica__meetings`
+- `openpublica_jurisdiction_crosswalk`
+- `int_openpublica_meeting__spoken_date` (upstream of `meeting_openpublica`)
+- `meeting_openpublica`
+- `int_openpublica_summary__bullet`
+- `openpublica_meeting_vote`
+- `int_openpublica_comment__speaker`
+- `int_openpublica_comment__vote_candidate`
+- `openpublica_meeting_comment`
+- `openpublica_youtube_mirror`
+- `int_meeting_copy__overlap` (upstream of `meeting_source_map`)
+- `meeting_source_map`
+
+If another dbt build holds the lock, the rebuild **skips** (exit 0) instead of queuing for hours; the pull still
+counts as done. A real dbt failure exits non-zero so `systemctl --user --failed` lists
+`openpublica-nightly-dbt.service` without failing the pull unit.
+
+| To | Run |
+|---|---|
+| Run the rebuild by hand | `.venv/bin/python -m hosting.openpublica_nightly_build` |
+| See whether the rebuild failed | `journalctl --user -u openpublica-nightly-dbt.service -n 40` |
+
+**Measured time (2026-12-18, owner's warehouse).** Building every Open Publica model through the lock (22 models:
+the `*openpublica*` models, their staging and intermediates, plus `meeting_source_map`,
+`int_meeting_copy__overlap` and `topic_summary_link`; none protected) took **15 min 41 s** (PASS=39). Under 30
+minutes, so no incremental step is needed. Slowest: `int_data_center_openpublica__passage` 5.4 min,
+`int_openpublica_summary__topic` 4.2, `int_openpublica_meeting__spoken_date` 3.5, `int_meeting_copy__overlap` 3.1,
+`meeting_source_map` 2.3. The nightly named list above is a subset of that lock set (it leaves out data-center
+passage/topic and `topic_summary_link`); expect a night at or under that wall time.
 
 ## On the site (#2191)
 

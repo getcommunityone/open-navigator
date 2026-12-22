@@ -166,8 +166,9 @@ export default function TopicCountyMap({
   // (`/data-centers/positions` → `by_place`, and `by_state` for the state-wide split). The map draws without them if they fail.
   const isDc = topicSlug === DATA_CENTERS_SLUG
   const dcPositions = useQuery({
-    queryKey: ['data-centers', 'positions', 'by-place', stateCode],
-    queryFn: () => fetchDataCenterPositions({ state: stateCode, limit: 1 }),
+    // Share the exact cache key and params with useStoryData so state data stories never fetch /positions twice (#4955).
+    queryKey: ['stance', 'chart', 'positions', stateCode, ''],
+    queryFn: () => fetchDataCenterPositions({ state: stateCode }),
     enabled: isDc,
     staleTime: 5 * 60_000,
     retry: 1,

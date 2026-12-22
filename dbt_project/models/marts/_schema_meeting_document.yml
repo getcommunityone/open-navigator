@@ -1,0 +1,88 @@
+version: 2
+
+# public.meeting_document — parsed agenda/minutes content (#619). One row per
+# (jurisdiction_jid, meeting_date, doc_kind). Distinct from event_meeting_document.
+
+models:
+  - name: meeting_document
+    description: >
+      public.meeting_document — parsed official agenda and minutes content from
+      llm.gemini.meeting_document_enrichment, so the API can attach the meeting
+      record to a decision. One row per (jurisdiction_jid, meeting_date, doc_kind).
+      Distinct from event_meeting_document (scraped PDF links). event_meeting_id
+      is the matched analysed meeting when the loader resolved one; otherwise null.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'documents']
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_jid, meeting_date, doc_kind]
+    columns:
+      - name: jurisdiction_jid
+        description: "Jurisdiction id from the analysis meeting_id. Part of the composite primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: meeting_date
+        description: "Meeting date. Part of the composite primary key."
+        data_type: date
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: doc_kind
+        description: "'agenda' or 'minutes'. Part of the composite primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['agenda', 'minutes']
+      - name: meeting_body
+        description: "Meeting body name from the parsed document, or null."
+        data_type: text
+      - name: agenda_items
+        description: "Parsed agenda items as JSON, or null."
+        data_type: jsonb
+      - name: motions
+        description: "Parsed motions as JSON, or null."
+        data_type: jsonb
+      - name: recorded_votes
+        description: "Parsed recorded votes as JSON, or null."
+        data_type: jsonb
+      - name: continuances
+        description: "Parsed continuances as JSON, or null."
+        data_type: jsonb
+      - name: legislation_numbers
+        description: "Ordinance and resolution numbers as JSON, or null."
+        data_type: jsonb
+      - name: source_urls
+        description: "Source document URLs as JSON, or null."
+        data_type: jsonb
+      - name: updated_at
+        description: "When the loader last wrote this row."
+        data_type: timestamp
+      - name: event_meeting_id
+        description: >
+          FK -> event_meeting.event_meeting_id when the loader matched the meeting.
+          Null when no analysed meeting resolved. Enforced FK; event_meeting has a
+          single-column primary key.
+        data_type: integer
+        constraints:
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+              config:
+                severity: warn

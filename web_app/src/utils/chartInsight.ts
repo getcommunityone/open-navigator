@@ -28,7 +28,7 @@ export interface InsightInput {
   years?: InsightYear[]
   /** Average comment heat (1-5) per year over rated speakers (classifier / ai_meeting_analysis). */
   heatByYear?: { year: string; mean: number; rated: number }[]
-  /** Meetings where officials sided against the public, of the meetings read (read may be unknown). */
+  /** Meetings where officials were for it and most public speakers against, of the meetings read (read may be unknown). */
   officials?: { meetings: number; read?: number | null }
   /** The public's lean: counts of speakers or of meetings read. */
   lean?: { unit: 'speakers' | 'meetings'; against: number; for: number; other: number }
@@ -94,9 +94,9 @@ function officialsFinding(i: InsightInput): Insight | null {
   // The nation's place is "the United States", which does not start this sentence: "U.S. officials" does (#1760).
   const who = i.place === 'the United States' ? 'U.S. officials' : `${i.place} officials`
   const title = read
-    ? `${who} sided against the public in ${fmt(o.meetings)} of ${fmt(read)} ${i.subject} meetings`
-    : `${who} sided against the public in ${meetingsWord(o.meetings)} on ${i.subject}`
-  return { kind: 'officials', title, support: `${meetingsWord(o.meetings)} where officials sided against the public${read ? `, of ${fmt(read)} read` : ''}.` }
+    ? `In ${fmt(o.meetings)} of ${fmt(read)} ${i.subject} meetings, ${who} were for it and most public speakers against`
+    : `In ${meetingsWord(o.meetings)} on ${i.subject}, ${who} were for it and most public speakers against`
+  return { kind: 'officials', title, support: `${meetingsWord(o.meetings)} where officials were for it and most public speakers against${read ? `, of ${fmt(read)} read` : ''}.` }
 }
 
 function attentionFinding(i: InsightInput): Insight | null {
@@ -146,6 +146,9 @@ function volumeFinding(i: InsightInput): Insight | null {
   const n = i.totalMeetings ?? 0
   if (n <= 0) return null
   const where = i.topPlaces && i.topPlaces.length > 1 ? `, most in ${i.topPlaces.slice(0, 2).join(' and ')}` : ''
+  if (i.subject === 'data centers' || i.subject === 'a data center') {
+    return { kind: 'volume', title: i.place === 'the United States' ? `Records nationwide mention data centers in ${meetingsWord(n)}` : `Records in ${i.place} mention data centers in ${meetingsWord(n)}${where}`, support: null }
+  }
   return { kind: 'volume', title: i.place === 'the United States' ? `${cap(i.subject)} came up in ${meetingsWord(n)} nationwide` : `${cap(i.subject)} came up in ${meetingsWord(n)} in ${i.place}${where}`, support: null }
 }
 

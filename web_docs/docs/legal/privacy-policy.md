@@ -315,8 +315,8 @@ We store that metadata in our systems together with canonical YouTube URLs so we
 
 ### 9.3 Deletion and retention (YouTube-related data)
 
-- **User account data** (email, preferences, saved items): delete via account settings or email **johnbowyer@communityone.com**. See [Data Deletion Request](./data-deletion.md). We process email deletion requests as soon as practicable and within **30 days**.
-- **Public YouTube metadata** we indexed (video/channel IDs, titles, descriptions, URLs): this is public record–style content from YouTube, not your private account data. We refresh or remove stale entries in the ordinary course of operating the catalog. If you believe a listing should be removed from CommunityOne, email **johnbowyer@communityone.com** with the video or page URL.
+- **User account data** (email, preferences, saved items): delete via account settings or email **support@communityone.com**. See [Data Deletion Request](./data-deletion.md). We process email deletion requests as soon as practicable and within **30 days**.
+- **Public YouTube metadata** we indexed (video/channel IDs, titles, descriptions, URLs): this is public record–style content from YouTube, not your private account data. We refresh or remove stale entries in the ordinary course of operating the catalog. If you believe a listing should be removed from CommunityOne, email **support@communityone.com** with the video or page URL.
 - **OAuth / Authorized Data:** We do **not** request YouTube OAuth access today. If that changes, this policy will be updated, users will be able to revoke access at [Google security permissions](https://security.google.com/settings/security/permissions), and we will delete Authorized Data tied to that consent within the timeframes required by YouTube’s developer policies (as soon as possible, and within 7 days after revocation through our product or within 30 days after revocation via Google’s settings).
 
 ## 10. Your Privacy Rights
@@ -328,7 +328,7 @@ You have the right to:
 - Request correction of inaccurate information
 - Download a copy of your data (data portability)
 
-**How to exercise:** Email johnbowyer@communityone.com with your request.
+**How to exercise:** Email support@communityone.com with your request.
 
 ### 10.2 Deletion
 
@@ -339,7 +339,7 @@ You have the right to request deletion of:
 
 **How to exercise:**
 1. Delete your account yourself in Settings → My account → Profile, or
-2. Email us at johnbowyer@communityone.com
+2. Email us at support@communityone.com
 3. See detailed instructions at [Data Deletion Request](./data-deletion.md)
 
 **Processing time:** Self-service deletion is immediate. Email requests processed within 30 days.
@@ -365,7 +365,7 @@ If you are a California resident, you have additional rights:
 - **Right to Opt-Out:** Opt out of sale of personal information (we do NOT sell data)
 - **Right to Non-Discrimination:** Equal service regardless of privacy choices
 
-**To exercise CCPA rights:** Email johnbowyer@communityone.com with "CCPA Request" in subject line.
+**To exercise CCPA rights:** Email support@communityone.com with "CCPA Request" in subject line.
 
 ### 10.5 European Privacy Rights (GDPR)
 
@@ -384,7 +384,7 @@ If you are in the European Economic Area (EEA), you have rights under GDPR:
 - **Legitimate Interests:** Providing civic engagement tools
 - **Consent:** For optional features like account creation
 
-**To exercise GDPR rights:** Email johnbowyer@communityone.com with "GDPR Request" in subject line.
+**To exercise GDPR rights:** Email support@communityone.com with "GDPR Request" in subject line.
 
 **Data Protection Officer:** [DPO contact if applicable]
 
@@ -395,7 +395,7 @@ If you are in the European Economic Area (EEA), you have rights under GDPR:
 The Service is **not directed to children under 13 years of age**. We do not knowingly collect personal information from children under 13.
 
 If you believe we have collected information from a child under 13:
-- Email us immediately at johnbowyer@communityone.com
+- Email us immediately at support@communityone.com
 - We will promptly investigate and delete such information
 
 **Parents/Guardians:** If you become aware your child has provided us with information, please contact us.
@@ -472,7 +472,7 @@ We may update this Privacy Policy from time to time. Changes will be posted on t
 
 For questions about this Privacy Policy or privacy practices:
 
-**Email:** johnbowyer@communityone.com
+**Email:** support@communityone.com
 **GitHub Issues:** [Privacy-related issues](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 **Mail:** 5617 Lakeridge Court, Tuscaloosa, AL 35406
 
@@ -507,7 +507,7 @@ For questions about this Privacy Policy or privacy practices:
 - Yes Respect user rights
 - Yes Industry-standard security
 
-**Questions?** Contact us at johnbowyer@communityone.com
+**Questions?** Contact us at support@communityone.com
 
 **Need to delete your data?** See [Data Deletion Request](./data-deletion.md)
 

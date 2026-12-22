@@ -31,6 +31,14 @@ const plural = (n: number | null | undefined, one: string, many: string) => (n =
 /** #2633: a card whose source was never built for the topic says so; it never prints 0, which would read as a fact. */
 export const NOT_TRACKED = 'Not tracked for this topic yet.'
 
+/** Statewide ballot measures have no national figure: the row asks for a state instead of showing "—" (release review 2026-12-18). */
+export const BALLOT_NEEDS_STATE = 'Statewide measures are by state. Pick a state to see them.'
+
+/** A ballot row on the national map, with no figure because the measures are by state. */
+export function ballotNeedsState(c: Pick<OutcomeCard, 'key' | 'value' | 'line'>): boolean {
+  return (c.key === 'ballot' || c.key === 'ballot-past') && c.value == null && c.line === BALLOT_NEEDS_STATE
+}
+
 /** #3497: the words a row reads when the topic has no source for it ("No votes tracked yet"), never a bare "—". */
 const NOT_TRACKED_ROW: Record<string, string> = {
   upcoming: 'No upcoming meetings tracked yet',
@@ -49,6 +57,7 @@ const NOT_TRACKED_ROW: Record<string, string> = {
 export function kpiRowReading(c: OutcomeCard): { num: string; label: string } {
   // #3497: a row the topic has no source for says so in words, with no number ("No votes tracked yet").
   if (c.line === NOT_TRACKED && c.value == null) return { num: '', label: NOT_TRACKED_ROW[c.key] ?? `No ${c.eyebrow.toLowerCase()} tracked yet` }
+  if (ballotNeedsState(c)) return { num: '', label: c.key === 'ballot' ? 'Ballot measures ahead: pick a state' : 'Past ballot measures: pick a state' }
   const n = c.value
   const num = n == null ? '\u2014' : n.toLocaleString('en-US')
   switch (c.key) {

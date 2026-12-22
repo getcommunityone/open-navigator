@@ -48,4 +48,6 @@ def test_stats_contested_still_omits_none_amount() -> None:
         "net_dollar_impact": None,
     }
     labels = [s.label for s in stats_contested(row)]
-    assert "Impact" not in labels
+    assert "Dollar amount" not in labels
+    # #4567: neutral words for the views count.
+    assert "Views raised" in labels and "Opposing views" not in labels

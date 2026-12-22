@@ -57,6 +57,80 @@ on this machine only and ignores a press sent by another website.
 own session name and a stand-in `tmux`. Before that, running the root tests ended the developer's real session and
 with it the API, the web app and the docs (#1753).
 
+## Nightly timers
+
+Jobs that run on this machine on their own, as systemd user timers. None of them publishes to Neon or Lakebase. Their
+unit files live in the repo (`packages/*/systemd/`); `python -m core_lib.systemd_units` installs them and says which
+installed copies differ from the repo (#4897).
+
+| Timer | When | What it does | Docs |
+|---|---|---|---|
+| `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |
+| `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
+| `side-vote-score-nightly` | 12:00 a.m. Pacific | Scores newly captioned 2026 meetings so the free Gemini list keeps refilling (#4931) | `batch-jobs-stage-counts.md`, "The timer" |
+| `gemini-free-daily` | 12:30 a.m. Pacific | Gemini audio pass on the free keys' daily quota, then loads the new turns (#3973) | `batch-jobs-stage-counts.md`, "The timer" |
+| `coverage-report` | 7:30 a.m. Central | Builds the day's coverage snapshot and emails it; with `EMAIL_TRANSPORT` unset it only logs the email (#4445) | `coverage-daily-report.md` |
+| `ntfy-daily-brief` | 7:05 a.m. Central | Sends a low-priority ntfy morning update with a local frontend screenshot (#4904) | `job-alerts.md` |
+| `job-watch` | every 15 minutes | Sends a phone alert when a long job ends or stalls | `job-alerts.md` |
+
+Check every timer against the repo, and install what is missing or changed:
+
+```bash
+python -m core_lib.systemd_units status            # installed or not, same or different, enabled, next run
+python -m core_lib.systemd_units install --dry-run # what it would change
+python -m core_lib.systemd_units install           # copies, reloads systemd, enables new timers
+```
+
+`install` keeps a dated copy of each installed file it replaces in `~/.config/systemd/user/.open-navigator-backup/`;
+to undo, copy it back and run `systemctl --user daemon-reload`. A timer that is already installed keeps its state, so a
+timer you turned off stays off. The continuous YouTube crawler (`youtube-continuous.service`) runs all the time, so it
+is installed only by name and never started by this command (`youtube-continuous-crawl.md`).
+
+### The jobs run from their own checkout of `main`
+
+The timers don't run from `~/projects/open-navigator`. That checkout is where people and agents work, so it may be on
+any branch, and a job started from it ran whatever code that branch held (#4933). Each job runs instead from
+`~/projects/open-navigator-jobs`, a locked, detached worktree that nobody edits:
+
+- Before each run, `python -m core_lib.jobs_checkout update --job <unit>` moves it to the latest `origin/main`. If the
+  checkout is missing or has edits, or the fetch or checkout fails, the job doesn't run and a job alert names the job
+  and the problem (once a day for the same one; the topic comes from `~/.config/open-navigator/job-watch.env`, as in
+  `job-alerts.md`). Edits are never overwritten. Two steps still run after a failed update, on the `main` the
+  checkout already has: `job-watch`, and `gemini-free-daily`'s closing `load_pass2` (systemd runs `ExecStopPost` even
+  when the start fails), which only loads turns already written.
+- Each job holds a shared lock (`~/.cache/open-navigator/jobs-checkout.lock`) while it runs. An update that finds the
+  lock held leaves the code as it is, so a long job never has its code changed under it.
+- Its `.venv` uses the main checkout's installed libraries, with the jobs checkout's own `packages/*/src` first, and
+  `.env`, `data/cache`, the dbt profile and packages, and the YouTube cookies file are links back to the main checkout.
+  Logs still go to `~/projects/open-navigator/data/cache/`.
+- `youtube-continuous.service` still runs from the main checkout: it never stops, so it would hold the lock forever.
+
+Set it up once, then check it:
+
+```bash
+python -m core_lib.jobs_checkout setup    # worktree, links and .venv
+python -m core_lib.jobs_checkout status   # where it is, its commit, how far behind origin/main
+python -m core_lib.systemd_units status   # ends with the same line
+```
+
+Install the units from a clean checkout of `origin/main`, never from a branch:
+`python -m core_lib.systemd_units --repo-root <that checkout> install`. To go back to running from the main checkout,
+restore the backed-up unit files as described in the paragraph before this section.
+
+Install the topic timer, see when it runs next, read its last run, run it once now, and turn it off:
+
+```bash
+make topic-nightly-install
+systemctl --user list-timers topic-nightly.timer
+journalctl --user -u topic-nightly.service -n 50
+tail -n 1 data/cache/topic_nightly/runs.jsonl
+make topic-nightly
+systemctl --user disable --now topic-nightly.timer
+```
+
+When another dbt build holds the lock at 5:30, that morning is skipped and the next one catches up. A failure sends a
+job alert (set `JOB_WATCH_NTFY_TOPIC` in `~/.config/open-navigator/job-watch.env`, as in `job-alerts.md`).
+
 ## Stop it
 
 ```bash

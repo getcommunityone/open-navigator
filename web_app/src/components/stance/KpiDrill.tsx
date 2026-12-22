@@ -27,6 +27,7 @@ import { useIsMobile } from '../../hooks/useMediaQuery'
 import { StanceShapeChip } from './StanceShapeChip'
 import { SpeakerName } from './SpeakerName'
 import { HeatFlames } from './HeatFlames'
+import { busyProps } from '../loading/words'
 import './KpiDrill.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -189,7 +190,7 @@ function CommentRow({ c }: { c: DrillCaptionComment }) {
 const leanWord = (l: string | null | undefined) =>
   !l ? null : l.replace(/^mostly_/, 'mostly ').replace(/_/g, ' ').replace('supportive', 'for').replace('supported', 'for').replace('opposed', 'against')
 
-/** A meeting where officials sided against the public (#1330): the two readings, the outcome and the recording. */
+/** A meeting where officials were for it and most public speakers against (#1330): the two readings, the outcome and the recording. */
 function DisagreementRow({ m }: { m: DrillDisagreementMeeting }) {
   return (
     <li className="kpi-drill-row">
@@ -522,8 +523,8 @@ export function KpiDrillSheet({
               {rowsOf(pages)}
             </ol>
             {q.hasNextPage ? (
-              <button type="button" className="kpi-drill-more" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>
-                {q.isFetchingNextPage ? 'Loading…' : `Show more (${fmt(loaded)} of ${fmt(total ?? 0)})`}
+              <button type="button" onClick={() => q.fetchNextPage()} {...busyProps(q.isFetchingNextPage, 'kpi-drill-more')}>
+                Show more ({fmt(loaded)} of {fmt(total ?? 0)})
               </button>
             ) : (
               total != null &&

@@ -1,0 +1,10 @@
+[Unit]
+Description=Gemini free-key audio pass at 00:30 Pacific, after the free quota resets (#3973)
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 America/Los_Angeles
+# If the machine was off or WSL was down at 00:30, the run starts when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

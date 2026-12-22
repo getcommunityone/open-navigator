@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { UserGroupIcon, UserPlusIcon } from '@heroicons/react/24/outline'
 import { Link } from 'react-router-dom'
+import InlineSkeleton from './loading/InlineSkeleton'
 
 interface SocialStatsProps {
   userId?: number
@@ -34,9 +35,9 @@ export default function SocialStats({
 
   if (isLoading) {
     return (
-      <div className="animate-pulse flex gap-6">
-        <div className="h-5 w-20 bg-gray-200 rounded"></div>
-        <div className="h-5 w-20 bg-gray-200 rounded"></div>
+      <div className="flex gap-6">
+        <InlineSkeleton width="8ch" />
+        <InlineSkeleton width="8ch" />
       </div>
     )
   }

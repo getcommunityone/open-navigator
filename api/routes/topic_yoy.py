@@ -39,6 +39,7 @@ from api.routes.search_postgres import get_db_pool
 from api.routes.topic_timeline import (
     DATA_CENTERS,
     MIN_RECORDED_MEETINGS,
+    mentions_per_meeting,
     TimelineScope,
     _where,
     build_scope,
@@ -74,6 +75,12 @@ class YoyTopic(BaseModel):
     recorded_b: int
     share_a: float | None = Field(None, description="meetings_a / recorded_a (0–1); null when recorded_a is 0.")
     share_b: float | None = None
+    mentions_per_meeting_a: float | None = Field(
+        None,
+        description="#2559: average mentions of the topic per counted topic meeting in year_a. Null unless the share's "
+        "minimums hold in that year (20 recorded meetings, 3 topic meetings, 3 of them counted).",
+    )
+    mentions_per_meeting_b: float | None = None
     comparable: bool = Field(..., description="False when either year has too few topic or recorded meetings.")
     heat_rated: int = Field(
         0, description="#1407: public speakers in scope whose heat (1-5) a classifier rated on this topic, all years."
@@ -102,10 +109,12 @@ def _and(w: list[str]) -> str:
     return "".join(f" AND {x}" for x in w)
 
 
-def yoy_sql(scope: TimelineScope, ya: int, yb: int, source: str | None = None) -> tuple[str, list[Any]]:
+def yoy_sql(
+    scope: TimelineScope, ya: int, yb: int, source: str | None = None, with_mentions: bool = True
+) -> tuple[str, list[Any]]:
     """Per topic in civicsearch_topic: meetings in each year from ``topic_meeting_year``, the scope's recorded
     meetings in each year from ``recorded_meeting_year``, shares, ``has_story``, and the latest dated meeting in
-    year_b."""
+    year_b. ``with_mentions=False`` is the old SQL for a serving copy that lacks the #2559 mentions columns."""
     params: list[Any] = [ya, yb]
     mw = _where(scope, "m.state_code", ("m.jurisdiction_name",), params)
     rw = _where(scope, "r.state_code", ("r.jurisdiction_name",), params)
@@ -115,19 +124,29 @@ def yoy_sql(scope: TimelineScope, ya: int, yb: int, source: str | None = None) -
     if source is not None:
         params.append(source)
         source_where = f"WHERE c.source = ${len(params)}"
+    mt_cols = ", m.mentions_total, m.mentions_counted_meetings" if with_mentions else ""
+    t_cols = (
+        """,
+           sum(mentions_total) FILTER (WHERE meeting_year = $1)::bigint AS mentions_total_a,
+           sum(mentions_total) FILTER (WHERE meeting_year = $2)::bigint AS mentions_total_b,
+           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $1), 0)::int AS counted_a,
+           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $2), 0)::int AS counted_b"""
+        if with_mentions else ""
+    )
+    sel_cols = (
+        "\n       t.mentions_total_a, t.mentions_total_b, coalesce(t.counted_a, 0) AS counted_a, "
+        "coalesce(t.counted_b, 0) AS counted_b,"
+        if with_mentions else ""
+    )
     sql = f"""
-WITH live_ids AS (
-    SELECT DISTINCT topic_id FROM topic_transcript_link
-    UNION
-    SELECT topic_id FROM civicsearch_topic WHERE query_id = {dc_slug}
-), m_scoped AS (
-    SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date
+WITH m_scoped AS (
+    SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date{mt_cols}
     FROM topic_meeting_year m
     WHERE m.meeting_year IN ($1, $2){_and(mw)}
 ), t AS (
     SELECT topic_id,
            coalesce(sum(meetings) FILTER (WHERE meeting_year = $1), 0)::int AS meetings_a,
-           coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS meetings_b
+           coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS meetings_b{t_cols}
     FROM m_scoped
     GROUP BY topic_id
 ), r AS (
@@ -140,16 +159,19 @@ WITH live_ids AS (
     FROM m_scoped
 )
 SELECT c.topic_id, c.query_id AS slug, c.name, c.source,
-       (c.source = 'curated' AND live_ids.topic_id IS NOT NULL) AS has_story,
+       (c.source = 'curated' AND (
+           c.query_id = {dc_slug}
+           OR EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)
+       )) AS has_story,
        coalesce(t.meetings_a, 0) AS meetings_a, coalesce(t.meetings_b, 0) AS meetings_b,
        r.recorded_a, r.recorded_b,
+{sel_cols}
        CASE WHEN r.recorded_a > 0 THEN round(coalesce(t.meetings_a, 0)::numeric / r.recorded_a, 6)::float8 END AS share_a,
        CASE WHEN r.recorded_b > 0 THEN round(coalesce(t.meetings_b, 0)::numeric / r.recorded_b, 6)::float8 END AS share_b,
        thru.through
 FROM civicsearch_topic c
 CROSS JOIN r CROSS JOIN thru
 LEFT JOIN t ON t.topic_id = c.topic_id
-LEFT JOIN live_ids ON live_ids.topic_id = c.topic_id
 {source_where}
 ORDER BY c.topic_id
 """
@@ -214,6 +236,13 @@ def shape(rows: list[dict[str, Any]], scope: TimelineScope, ya: int, yb: int) ->
                 year_a=str(ya), year_b=str(yb),
                 meetings_a=ma, meetings_b=mb, recorded_a=ra, recorded_b=rb,
                 share_a=r["share_a"], share_b=r["share_b"], comparable=ok,
+                # #2559: shown only where the share is comparable, so it never draws a change the share can't.
+                mentions_per_meeting_a=(
+                    mentions_per_meeting(r.get("mentions_total_a"), r.get("counted_a"), ma, ra) if ok else None
+                ),
+                mentions_per_meeting_b=(
+                    mentions_per_meeting(r.get("mentions_total_b"), r.get("counted_b"), mb, rb) if ok else None
+                ),
             )
         )
     thru = through.isoformat() if isinstance(through, date) else (str(through) if through else None)
@@ -250,7 +279,15 @@ async def topics_yoy(
             async with pool.acquire() as conn:
                 scope = await resolve_canonical_city(conn, scope)
                 sql, p = yoy_sql(scope, ya, yb, norm_source)
-                rows = [dict(r) for r in await conn.fetch(sql, *p)]
+                try:
+                    rows = [dict(r) for r in await conn.fetch(sql, *p)]
+                except asyncpg.exceptions.UndefinedColumnError as e:
+                    # #2559: the API deployed before topic_meeting_year was rebuilt and republished with the mentions
+                    # columns. The page still answers, with no mentions per meeting.
+                    logger.warning("topics yoy: mentions per meeting unavailable ({})", e)
+                    span.set_attribute("mentions.unavailable", True)
+                    sql, p = yoy_sql(scope, ya, yb, norm_source, with_mentions=False)
+                    rows = [dict(r) for r in await conn.fetch(sql, *p)]
                 heat_rows: list[dict[str, Any]] | None = None
                 try:
                     h_sql, h_p = heat_sql(scope)

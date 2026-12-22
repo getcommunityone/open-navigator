@@ -7,7 +7,10 @@ import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } fr
 import { highlightSnippet } from '../lib/highlight'
 import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { townPath } from '../utils/townPaths'
+import { storyLink } from '../utils/townFront'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import PageSkeleton from '../components/loading/PageSkeleton'
 
 /**
  * Our Town Weekly, "Our Town Weekly · <place>" (#4213; #3514, design: web_docs/docs/development/weekly-edition-design.md).
@@ -37,13 +40,36 @@ function parseIsoDate(iso: string): Date {
 
 /** "7–13 December 2026"; "30 November – 6 December 2026"; "29 December 2025 – 4 January 2026". */
 export function weekLabel(weekStart: string): string {
-  const a = parseIsoDate(weekStart)
-  const b = new Date(a.getTime() + 6 * 86400000)
+  return rangeLabel(weekStart, isoDay(new Date(parseIsoDate(weekStart).getTime() + 6 * 86400000)))
+}
+
+/** "18–20 December 2026"; "30 November – 6 December 2026": a range of days, written the way weekLabel writes a week. */
+export function rangeLabel(from: string, to: string): string {
+  const a = parseIsoDate(from)
+  const b = parseIsoDate(to)
   const [ad, am, ay] = [a.getUTCDate(), a.getUTCMonth(), a.getUTCFullYear()]
   const [bd, bm, by] = [b.getUTCDate(), b.getUTCMonth(), b.getUTCFullYear()]
   if (ay !== by) return `${ad} ${MONTHS[am]} ${ay} – ${bd} ${MONTHS[bm]} ${by}`
   if (am !== bm) return `${ad} ${MONTHS[am]} – ${bd} ${MONTHS[bm]} ${by}`
+  if (ad === bd) return `${ad} ${MONTHS[am]} ${ay}`
   return `${ad}–${bd} ${MONTHS[am]} ${ay}`
+}
+
+function isoDay(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * The title of an edition's Coming up section (#4441, release review 2026-12-18): the week after the edition's week,
+ * starting from the reader's today when part of it has passed ("Coming up 18–20 December 2026"). Once the whole week
+ * has passed only undated lines can be left, so it reads plain "Coming up".
+ */
+export function comingUpTitle(weekStart: string, today: string): string {
+  const start = new Date(parseIsoDate(weekStart).getTime() + 7 * 86400000)
+  const end = new Date(start.getTime() + 6 * 86400000)
+  const from = today > isoDay(start) ? today : isoDay(start)
+  if (from > isoDay(end)) return 'Coming up'
+  return `Coming up ${rangeLabel(from, isoDay(end))}`
 }
 
 /** "3 December 2026" */
@@ -67,14 +93,6 @@ function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`
 }
 
-/** The record's link, at the moment in the recording when we have it (YouTube links take ?t=). */
-export function lineHref(line: Pick<EditionLine, 'source_url' | 'start_seconds'>): string {
-  const t = line.start_seconds
-  if (t == null || t <= 0) return line.source_url
-  if (!/youtube\.com\/watch|youtu\.be\//.test(line.source_url)) return line.source_url
-  return `${line.source_url}${line.source_url.includes('?') ? '&' : '?'}t=${t}`
-}
-
 /** Lines in display order, grouped by the government each came from (a county roll-up names each one). */
 export function groupByGovernment(lines: EditionLine[]): { id: string; name: string; lines: EditionLine[] }[] {
   const groups: { id: string; name: string; lines: EditionLine[] }[] = []
@@ -91,14 +109,25 @@ export function groupByGovernment(lines: EditionLine[]): { id: string; name: str
   return groups
 }
 
+/** A line's headline: our own page when we hold one, else plain words; never the source site (#4893). */
+function Headline({ line, fallback }: { line: EditionLine; fallback: string }) {
+  const to = storyLink(line)
+  const text = line.title ?? fallback
+  return to ? (
+    <Link to={to} className="font-semibold text-gray-900 hover:underline">
+      {text}
+    </Link>
+  ) : (
+    <span className="font-semibold text-gray-900">{text}</span>
+  )
+}
+
 function DecisionLine({ line }: { line: EditionLine }) {
   const votes =
     line.votes_yes != null || line.votes_no != null ? `Yes ${line.votes_yes ?? '—'} · No ${line.votes_no ?? '—'}` : null
   return (
     <li className="py-3">
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-        {line.title ?? 'Decision'}
-      </a>
+      <Headline line={line} fallback="Decision" />
       {line.summary && <p className="mt-1 text-sm text-gray-700">{line.summary}</p>}
       <p className="mt-1 text-xs text-gray-500">
         {[line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')}
@@ -112,24 +141,25 @@ function MeetingLine({ line }: { line: EditionLine }) {
     line.decision_count == null ? 'Still being analysed' : plural(line.decision_count, 'decision')
   return (
     <li className="py-3">
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-        {line.title ?? 'Meeting recording'}
-      </a>
+      <Headline line={line} fallback="Meeting recording" />
       <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), 'Recording', decisions].filter(Boolean).join(' · ')}</p>
     </li>
   )
 }
 
 function TopicLine({ line }: { line: EditionLine }) {
+  const to = storyLink(line)
   return (
     <li className="py-3">
       <p className="text-gray-900">
         <span className="font-semibold">{line.title}</span> came up in {plural(line.meeting_count ?? 1, 'meeting')}
       </p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
-        Hear it in the meeting
-      </a>
+      {to && (
+        <Link to={to} className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
+          Hear it in the meeting
+        </Link>
+      )}
     </li>
   )
 }
@@ -137,11 +167,16 @@ function TopicLine({ line }: { line: EditionLine }) {
 function UpcomingLine({ line }: { line: EditionLine }) {
   return (
     <li className="py-3">
-      <a href={line.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
-        {line.title ?? 'Agenda item'}
-      </a>
+      <p className="font-semibold text-gray-900">{line.title ?? 'Agenda item'}</p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name].filter(Boolean).join(' · ')}</p>
+      {/* We hold no page for an upcoming item, so its source is a link of its own, named as the source (#4893). It may be an
+          agenda or a meeting notice, so it says only that it is the source. */}
+      {line.source_url && (
+        <a href={line.source_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
+          View the source
+        </a>
+      )}
     </li>
   )
 }
@@ -263,6 +298,7 @@ function Message({ children, testId }: { children: React.ReactNode; testId?: str
   return (
     <Shell>
       <div className="rounded-lg border border-gray-200 bg-white p-10 text-center text-gray-600" data-testid={testId}>
+        <h1 className="mb-2 text-2xl font-bold text-gray-900">{NEWSLETTER_NAME}</h1>
         {children}
       </div>
     </Shell>
@@ -298,8 +334,18 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
   const readerToday = today ?? localToday()
   const nextWeekAll = section('next_week')
   const nextWeekLines = nextWeekAll.filter((l) => !l.occurred_on || l.occurred_on >= readerToday)
-  const nextWeekTitle = `Coming up ${weekLabel(new Date(parseIsoDate(edition.week_start).getTime() + 7 * 86400000).toISOString().slice(0, 10))}`
-  const nextWeekEmpty = nextWeekAll.length > 0 ? 'These meetings have now been held.' : 'No agenda posted yet.'
+  const nextWeekTitle = comingUpTitle(edition.week_start, readerToday)
+  // Every line has passed: point to the town's Meetings tab, which lists the meetings ahead, instead of an empty section.
+  const allPassed = nextWeekAll.length > 0 && nextWeekLines.length === 0
+  const comingUp = allPassed ? (
+    <p className="mb-6 text-sm" data-testid="next_week-later">
+      <Link to={townPath(id, 'meetings')} className="text-[#1d6b5f] hover:underline">
+        See the next meetings in {shortPlace}
+      </Link>
+    </p>
+  ) : (
+    <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+  )
   const topicLines = section('topics').length
   const topicNote =
     edition.topic_count > topicLines
@@ -347,7 +393,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
 
       {edition.is_quiet ? (
         <>
-          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
+          {comingUp}
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
           {edition.last_meeting_week_start && (
             <p className="mb-6 text-sm" data-testid="last-meeting-week">
@@ -361,8 +407,9 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
         <>
           <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
-          <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
-          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
+          {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
+          <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />
+          {comingUp}
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
         </>
       )}
@@ -396,7 +443,7 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
   const place = list.data?.display_name
   useDocumentTitle(place ? `Past newsletters · ${place}` : 'Past newsletters')
   if (list.isError) return <Message>We couldn't load the past newsletters. Please try again.</Message>
-  if (!list.data) return <Message>Loading…</Message>
+  if (!list.data) return <Shell><PageSkeleton what="the past newsletters" /></Shell>
   if (list.data.editions.length === 0) {
     return (
       <Message testId="empty">
@@ -442,7 +489,7 @@ function ResolveSavedPlace() {
       </Message>
     )
   }
-  if (isLoading) return <Message>Loading…</Message>
+  if (isLoading) return <Shell><PageSkeleton what="this week's newsletter" /></Shell>
   if (isError) return <Message>We couldn't load this place's editions. Please try again.</Message>
   if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}${archive ? '/archive' : ''}`} replace />
   return (
@@ -474,7 +521,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
   )
 
   if (list.isError || edition.isError) return <Message>We couldn't load this edition. Please try again.</Message>
-  if (list.isLoading || (week && edition.isLoading)) return <Message>Loading…</Message>
+  if (list.isLoading || (week && edition.isLoading)) return <Shell><PageSkeleton what="this week's edition" /></Shell>
   if (list.data && list.data.editions.length === 0) {
     return (
       <Message testId="empty">
@@ -492,7 +539,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
       </Message>
     )
   }
-  if (!edition.data) return <Message>Loading…</Message>
+  if (!edition.data) return <Shell><PageSkeleton what="this week's edition" /></Shell>
   return <EditionView edition={edition.data} archive={list.data?.editions ?? []} />
 }
 

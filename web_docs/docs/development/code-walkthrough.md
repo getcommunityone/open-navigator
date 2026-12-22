@@ -139,7 +139,9 @@ Moving Fast, Watch Next) are views over that score.
 
 - Code: [intermediate/int_civic__item_signals.sql](https://github.com/getcommunityone/open-navigator/blob/main/dbt_project/models/intermediate/int_civic__item_signals.sql)
   → [marts/item_interestingness.sql](https://github.com/getcommunityone/open-navigator/blob/main/dbt_project/models/marts/item_interestingness.sql);
-  unusual-pattern flags in [marts/item_flags.sql](https://github.com/getcommunityone/open-navigator/blob/main/dbt_project/models/marts/item_flags.sql).
+  unusual-pattern flags in [marts/item_flags.sql](https://github.com/getcommunityone/open-navigator/blob/main/dbt_project/models/marts/item_flags.sql)
+  (contract-threshold flags join `jurisdiction_approval_limit` only and flag nothing without a verified `source_url`
+  and `as_of`, never a default `$50,000`, #4442).
 - Serves: `/api/lenses` ([lenses.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/lenses.py)), which only reads the
   table: no scoring in the API.
 - **Money plausibility gate ([#1622](https://github.com/getcommunityone/open-navigator/issues/1622)):**

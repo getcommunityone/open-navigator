@@ -44,7 +44,16 @@ The private operations records (keys, balances, data requests, donations) alread
 ## The tables, by who may touch them
 
 The runtime tables are created by `Base.metadata.create_all` (`api/models.py`) and the Neon migrations. Step 1
-confirms this list against the live database before anything moves.
+([#4169](https://github.com/getcommunityone/open-navigator/issues/4169)) confirmed this list against the local
+`open_navigator` on 2026-12-19: all 25 tables named in the groups below exist in `public`, and no `ops` schema or
+`api_public`, `api_admin` or `agile_reviewer` role existed yet. `api/models.py` also defines three tables the first
+draft left out. Where each goes is settled in step 2 (#4170); the proposal is:
+
+| Table | Proposed group | Why |
+|---|---|---|
+| `user_neighborhood` | A reader's own account and settings (stay in `public`) | the block group a reader follows; own rows only |
+| `newsletter_signup` | Requests a person files (`ops`) | email addresses waiting for their confirmation link; public routes insert only |
+| `community_site_statement` | Submissions published after review (`ops`) | a government's own links and text, written under a verified claim (`community_site_claim`) |
 
 | Group | Tables | Public routes (`api_public`) | Admin routes (`api_admin`) | Moves to |
 |---|---|---|---|---|
@@ -125,12 +134,23 @@ run on the local warehouse; step 5, and the Azure side of step 3, are the owner'
 
 1. **Inventory and migration 126** ([#4169](https://github.com/getcommunityone/open-navigator/issues/4169)): confirm the table list above against the live database; create the `ops` schema,
    the roles (no logins) and the grants. Idempotent, run as the table owner.
+   **Done in #4169:** `126_create_ops_schema_and_api_roles.sql` (the file number 126 is also used by
+   `126_speaker_claim_passage_speaker.sql`; the two are independent and the files are named apart). `api_public` and
+   `agile_reviewer` join `public_reader`; `api_admin` joins `api_public` and holds select, insert, update and delete
+   on every table in `ops`, now and later. `api_public` gets `USAGE` on the schema and nothing on any table, for the
+   views step 2 adds. `PUBLIC` and `public_reader` get nothing. `tests/db/test_ops_schema_and_api_roles_4169.py`
+   runs it twice on a throwaway Postgres and checks the grants. Not applied to Neon: that is step 5, the owner's.
 2. **Move the tables, migration 127** ([#4170](https://github.com/getcommunityone/open-navigator/issues/4170)): `ALTER TABLE ... SET SCHEMA ops` for the request, admin-kept, published and
    send-log groups; update `api/models.py` (`__table_args__ = {"schema": "ops"}`), the raw SQL that names them, the
    Neon sync's runtime-table list, and the approved-action views.
 3. **A separate admin API** ([#4171](https://github.com/getcommunityone/open-navigator/issues/4171)): the app factory
    flag that mounts only the admin routers or only the public ones, the test that keeps them apart, and the admin API's
    deployment next to the agile-navigator app (#3634).
+   **Done in #4171:** `api/database.py` has a second engine and the `get_admin_db` dependency, and
+   `api/routes/search_postgres.py` has `get_admin_db_pool`, both from `NEON_DATABASE_URL_ADMIN`. When that variable is
+   unset (always, on a local machine, until the roles exist) they use the main URL. The admin routes of speaker claims,
+   obituaries, obituary partners and application links use them, and `tests/test_admin_db_dependency_4171.py` fails if a
+   route depends on either without `require_admin`.
 4. **Row-level security, migration 128** ([#4172](https://github.com/getcommunityone/open-navigator/issues/4172)): the policies and `SET LOCAL app.user_id`, with tests on a throwaway Postgres
    (the `db` test marker) that a reader can't read another reader's rows and that a missing id reads nothing.
 5. **Neon and production rollout, owner** ([#4173](https://github.com/getcommunityone/open-navigator/issues/4173)): create the logins, store their URLs as secrets, run 126 to 128 on Neon dev,

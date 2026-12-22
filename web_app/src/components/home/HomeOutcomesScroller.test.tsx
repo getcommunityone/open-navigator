@@ -75,10 +75,17 @@ describe('Ballot measures card', () => {
     expect(strip({ ...AL, seed: { ballot: FAIL } })['Ballot measures ahead'].line).toBe(LOAD_ERR)
     expect(strip({ ...AL })['Ballot measures ahead']).toMatchObject({ num: '', line: '' })
   })
-  it('at national scope says measures are by state', () => {
-    const c = strip({ topic: 'data-centers', stateCode: null, label: 'National' })['Ballot measures ahead']
-    expect(c.num).toBe('—')
-    expect(c.line).toMatch(/^Statewide measures are by state/)
+  it('at national scope says measures are by state, with no dash (release review 2026-12-18)', () => {
+    const s = strip({ topic: 'data-centers', stateCode: null, label: 'National' })
+    for (const k of ['Ballot measures ahead', 'Past ballot measures']) {
+      expect(s[k].num).toBe('')
+      expect(s[k].line).toMatch(/^Statewide measures are by state/)
+    }
+  })
+  it('a state where ballot measures are not published yet says they are not tracked', () => {
+    const s = strip({ ...AL, seed: { ballot: { available: false, total: 0, state: 'Alabama', states_with_measures: 0, measures: [] } } })
+    expect(s['Ballot measures ahead'].line).toBe('Not tracked for this topic yet.')
+    expect(s['Past ballot measures'].line).toBe('Not tracked for this topic yet.')
   })
 })
 
@@ -190,9 +197,11 @@ describe('HomeKpiRows (the drilled map card)', () => {
     expect(num('News')?.[1]).toContain('data-ld-inline')
     expect(num('News')?.[1]).toContain('aria-busy="true"')
     expect(num('News')?.[2]).toBe('')
-    // National ballot measures are by state: there is nothing on its way.
+    // National ballot measures are by state: there is nothing on its way, and the row asks for a state (no dash).
     expect(num('Ballot measures ahead')?.[1]).not.toContain('data-ld-inline')
-    expect(num('Ballot measures ahead')?.[2]).toBe('—')
+    expect(num('Ballot measures ahead')?.[2]).toBe('')
+    expect(html).toContain('Ballot measures ahead: pick a state')
+    expect(html).toContain('Past ballot measures: pick a state')
   })
 
   it('the home text column draws every row as a grid; the drilled card keeps plain rows (#3089, #2630)', () => {

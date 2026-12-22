@@ -1,10 +1,11 @@
 """
 A town's next public meetings (#4400): ``GET /api/places/{jurisdiction_id}/upcoming-meetings``.
 
-Reads ``public.topic_upcoming``, which already lists every posted meeting and hearing of a place once per topic it
-touches. Here each meeting is listed once, soonest first, with the ``topic_upcoming_id`` that
-``GET /api/meetings/{id}/calendar.ics`` turns into a calendar entry. Two sources that post the same body's meeting on
-the same day (a Legistar calendar and an agenda page) count as one. A meeting whose title says it was canceled is kept
+Reads ``public.upcoming_meeting`` (#4571): every posted future meeting we hold for the place, whatever its topic, from
+a meeting platform's calendar, a posted agenda or a scheduled livestream, once per place, date and body. Each comes with
+the ``upcoming_meeting_id`` that ``GET /api/meetings/{id}/calendar.ics`` turns into a calendar entry, and its agenda link
+once one is posted. Where ``upcoming_meeting`` isn't published yet, the list falls back to ``public.topic_upcoming``
+(only meetings tied to a topic), as before #4571. A meeting whose title says it was canceled is kept
 and marked, so a reader who planned to go learns it is off. An empty list means we hold none, not that none are planned.
 """
 
@@ -14,6 +15,7 @@ import re
 from datetime import date
 from typing import Any
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -30,7 +32,7 @@ _CANCELED = re.compile(r"\bcancel+ed\b", re.IGNORECASE)
 
 
 class UpcomingMeeting(BaseModel):
-    topic_upcoming_id: str = Field(
+    upcoming_meeting_id: str = Field(
         ...,
         description="Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.",
     )
@@ -43,7 +45,11 @@ class UpcomingMeeting(BaseModel):
     title: str
     location: str | None = None
     source_url: str | None = Field(
-        None, description="The notice or calendar page the meeting was read from."
+        None,
+        description="The agenda, meeting page or livestream the meeting was read from.",
+    )
+    agenda_url: str | None = Field(
+        None, description="The posted agenda; null until one is posted."
     )
     tentative: bool = Field(
         False, description="The date is expected but not yet posted."
@@ -53,23 +59,65 @@ class UpcomingMeeting(BaseModel):
     )
 
 
+class MeetingParticipation(BaseModel):
+    meetings_page_url: str | None = None
+    meeting_notice_url: str | None = None
+    in_person_instructions: str | None = None
+    venue_address: str | None = None
+    parking_instructions: str | None = None
+    written_comment_accepted: bool | None = None
+    written_comment_email: str | None = None
+    written_comment_url: str | None = None
+    written_comment_instructions: str | None = None
+    supplemental_info_instructions: str | None = None
+    public_comment_rules: str | None = None
+    broadcast_info: str | None = None
+    facebook_url: str | None = None
+    youtube_url: str | None = None
+    source_url: str
+    checked_date: str
+
+
+class MeetingParticipationResponse(BaseModel):
+    available: bool = False
+    jurisdiction_id: str
+    participation: MeetingParticipation | None = None
+    note: str | None = None
+
+
 class UpcomingMeetings(BaseModel):
     jurisdiction_id: str
     items: list[UpcomingMeeting] = []
     total: int = Field(
         0, description="Upcoming meetings on record for the place, before the limit."
     )
+    participation: MeetingParticipation | None = Field(
+        None,
+        description="Official instructions for attending in person or submitting written comments, when on record.",
+    )
 
 
 # The date suffix some calendars add to a title ("Board of Appeals Hearing - 12/17/2026") doesn't make it a new meeting.
 _SAME = r"lower(regexp_replace(coalesce(nullif(body_name, ''), title), '\s*-\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', ''))"
 
+# $1 jurisdiction_id, $2 limit. upcoming_meeting already holds each meeting once per place, date and body (#4571).
+UPCOMING_SQL = """
+    SELECT upcoming_meeting_id, meeting_date AS item_date, meeting_time AS item_time, body_name, title, location,
+           source_url, agenda_url, false AS tentative, count(*) OVER ()::int AS total
+    FROM upcoming_meeting
+    WHERE jurisdiction_id = $1::text
+      AND meeting_date >= current_date
+    ORDER BY meeting_date, meeting_time NULLS LAST, body_name, title, upcoming_meeting_id
+    LIMIT $2
+"""
+
+# Before upcoming_meeting is published: topic_upcoming, which lists a place's meeting once per topic it touches.
 # $1 jurisdiction_id, $2 limit.
-UPCOMING_SQL = f"""
+TOPIC_UPCOMING_SQL = f"""
     WITH one AS (
         SELECT DISTINCT ON (u.item_key)
                u.topic_upcoming_id, u.item_date, u.item_time, u.body_name, u.title, u.location, u.source_url,
-               coalesce(u.tentative, false) AS tentative
+               u.source_label, coalesce(u.tentative, false) AS tentative
         FROM topic_upcoming u
         WHERE u.jurisdiction_id = $1::text
           AND u.kind IN ('meeting', 'hearing')
@@ -80,7 +128,8 @@ UPCOMING_SQL = f"""
         FROM one
         ORDER BY item_date, {_SAME}, (body_name IS NULL OR body_name = ''), item_time NULLS LAST, topic_upcoming_id
     )
-    SELECT topic_upcoming_id, item_date, item_time, body_name, title, location, source_url, tentative,
+    SELECT topic_upcoming_id AS upcoming_meeting_id, item_date, item_time, body_name, title, location, source_url,
+           CASE WHEN source_label = 'Agenda' THEN source_url END AS agenda_url, tentative,
            count(*) OVER ()::int AS total
     FROM same
     ORDER BY item_date, item_time NULLS LAST, body_name, title, topic_upcoming_id
@@ -105,18 +154,120 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
         title = (r["title"] or "").strip() or (r["body_name"] or "Meeting")
         out.append(
             UpcomingMeeting(
-                topic_upcoming_id=r["topic_upcoming_id"],
+                upcoming_meeting_id=r["upcoming_meeting_id"],
                 date=day.isoformat() if isinstance(day, date) else str(day),
                 time=(str(r["item_time"]).strip() or None) if r["item_time"] else None,
                 body_name=(r["body_name"] or "").strip() or None,
                 title=title,
                 location=clean_location(r["location"]),
                 source_url=r["source_url"] or None,
+                agenda_url=r["agenda_url"] or None,
                 tentative=bool(r["tentative"]),
                 canceled=bool(_CANCELED.search(title)),
             )
         )
     return out
+
+
+PARTICIPATION_SQL = """
+    SELECT meetings_page_url, meeting_notice_url, in_person_instructions, venue_address,
+           parking_instructions, written_comment_accepted, written_comment_email,
+           written_comment_url, written_comment_instructions, supplemental_info_instructions,
+           public_comment_rules, broadcast_info, facebook_url, youtube_url, source_url, checked_date
+    FROM meeting_participation
+    WHERE jurisdiction_id = $1::text
+    LIMIT 1
+"""
+
+
+def shape_participation(row: Any) -> MeetingParticipation | None:
+    if row is None:
+        return None
+    checked = row["checked_date"]
+    return MeetingParticipation(
+        meetings_page_url=row["meetings_page_url"] or None,
+        meeting_notice_url=row["meeting_notice_url"] or None,
+        in_person_instructions=row["in_person_instructions"] or None,
+        venue_address=row["venue_address"] or None,
+        parking_instructions=row["parking_instructions"] or None,
+        written_comment_accepted=row["written_comment_accepted"],
+        written_comment_email=row["written_comment_email"] or None,
+        written_comment_url=row["written_comment_url"] or None,
+        written_comment_instructions=row["written_comment_instructions"] or None,
+        supplemental_info_instructions=row["supplemental_info_instructions"] or None,
+        public_comment_rules=row["public_comment_rules"] or None,
+        broadcast_info=row["broadcast_info"] or None,
+        facebook_url=row["facebook_url"] or None,
+        youtube_url=row["youtube_url"] or None,
+        source_url=row["source_url"],
+        checked_date=checked.isoformat() if isinstance(checked, date) else str(checked),
+    )
+
+
+async def fetch_participation(conn: Any, jurisdiction_id: str) -> tuple[bool, MeetingParticipation | None]:
+    """Return (available, participation). available is False when meeting_participation isn't published yet."""
+    try:
+        row = await conn.fetchrow(PARTICIPATION_SQL, jurisdiction_id)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+        return False, None
+    return True, shape_participation(row)
+
+
+async def fetch_upcoming(conn: Any, jurisdiction_id: str, limit: int) -> list[Any]:
+    """The place's posted meetings, or its topic-tied ones where ``upcoming_meeting`` isn't published yet."""
+    try:
+        return await conn.fetch(UPCOMING_SQL, jurisdiction_id, limit)
+    except asyncpg.exceptions.UndefinedTableError:
+        logger.warning("upcoming_meeting not published; using topic_upcoming")
+        return await conn.fetch(TOPIC_UPCOMING_SQL, jurisdiction_id, limit)
+
+
+@router.get(
+    "/places/{jurisdiction_id}/meeting-participation",
+    response_model=MeetingParticipationResponse,
+)
+async def place_meeting_participation(
+    jurisdiction_id: str = Path(
+        ..., description="A jurisdiction_id, or a census geoid."
+    ),
+) -> MeetingParticipationResponse:
+    """
+    Official in-person attendance, parking, and advance written-comment instructions for a place's public meetings.
+    """
+    try:
+        jid = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    with tracer.start_as_current_span("meeting_participation") as span:
+        span.set_attribute("meeting_participation.jurisdiction_id", jid or "")
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                place = await place_by_id(conn, jid)
+                if place is None:
+                    raise HTTPException(status_code=404, detail="No place matches")
+                available, participation = await fetch_participation(
+                    conn, place["jurisdiction_id"]
+                )
+        except HTTPException:
+            raise
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("meeting_participation failed: {}", type(e).__name__)
+            raise HTTPException(
+                status_code=500, detail="Failed to load meeting participation instructions"
+            ) from None
+        note = None
+        if not available:
+            note = "Meeting participation instructions are not published yet."
+        elif participation is None:
+            note = "No checked meeting participation instructions are on record for this place yet."
+        return MeetingParticipationResponse(
+            available=available,
+            jurisdiction_id=place["jurisdiction_id"],
+            participation=participation,
+            note=note,
+        )
 
 
 @router.get(
@@ -146,7 +297,8 @@ async def place_upcoming_meetings(
                 place = await place_by_id(conn, jid)
                 if place is None:
                     raise HTTPException(status_code=404, detail="No place matches")
-                rows = await conn.fetch(UPCOMING_SQL, place["jurisdiction_id"], limit)
+                rows = await fetch_upcoming(conn, place["jurisdiction_id"], limit)
+                _, participation = await fetch_participation(conn, place["jurisdiction_id"])
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001
@@ -160,4 +312,5 @@ async def place_upcoming_meetings(
             jurisdiction_id=place["jurisdiction_id"],
             items=shape(rows),
             total=rows[0]["total"] if rows else 0,
+            participation=participation,
         )

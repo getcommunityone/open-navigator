@@ -31,7 +31,7 @@ def test_the_chair_calling_a_resident_with_their_address():
 
 def test_the_sign_up_sheet_form():
     assert red("Mike Dunleavy, 96 Maple Street. Uh, I am here about the noise") == (
-        f"Mike D., {ADDRESS_MASK} Uh, I am here about the noise"
+        f"Mike D., {ADDRESS_MASK}. Uh, I am here about the noise"
     )
 
 
@@ -236,5 +236,110 @@ def test_home_address_is_removed_even_near_a_business_word():
         assert ADDRESS_MASK in out, out
 
 
+# Release review v1.0.0-rc.1 (2026-12-18): a meeting notice keeps its public meeting place, and a speaker introduced as
+# "Name of/from <address>" never keeps theirs, even when a public place is named in the same sentence.
+def test_meeting_place_in_a_notice_is_kept():
+    for text in (
+        "The regular meeting will be held at City Hall Council Chambers, 2201 University Blvd.",
+        "The meeting will be held at 2201 University Blvd.",
+        "Public hearing at the Municipal Building, 100 Main Street. Residents are invited to attend.",
+        "Meeting location: Annex Building, 714 Greensboro Avenue.",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK not in out, out
+
+
+def test_speaker_address_is_removed_even_beside_a_public_place():
+    for text in (
+        "I live at 45 Elm Street",
+        "Mike Smith, 96 Maple Street",
+        "At City Hall, Mike Smith, 96 Maple Street, spoke.",
+        "At City Hall, Mike Smith of 45 Elm Street spoke against it.",
+        "At the library board meeting, Jane Doe from 12 Oak Avenue asked for longer hours.",
+        "At the public hearing, Mike Smith of 45 Elm Street spoke.",
+        "rezoning 12 Main St from residential to commercial",
+        "The meeting will be held at my house at 45 Elm Street.",
+        # Review of PR #4602: "at", "on" or no word after a speaker's name, and the next sentence's home words.
+        "In the council chambers tonight, Jane Doe at 12 Oak Avenue spoke against the rezoning.",
+        "Jane Doe at 12 Oak Avenue near the community center spoke.",
+        "At the community center meeting, Mike Smith 45 Elm Street spoke against it.",
+        "Speaking at the school board, John Smith at 45 Elm Street. My kids go to school here.",
+        "The store traffic is bad says John Smith at 45 Elm Street. We live there.",
+        # "Annex" alone is a surname, not a meeting place.
+        "John Annex, 45 Elm Street",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK in out, out
+        assert "Elm Street" not in out and "Maple Street" not in out and "Oak Avenue" not in out, out
+
+
 def test_address_with_no_context_stays_removed():
     assert ADDRESS_MASK in redact_person_names("The item is 412 N. Oak Street.")
+
+
+# #4621: the mask ends at the street address. Words and punctuation after it stay in the quote.
+def test_address_mask_keeps_the_words_after_the_street():
+    assert redact_person_names("Mike Smith of 45 Elm Street said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK} said the road floods."
+    )
+    assert redact_person_names("Mike Smith of 45 Elm Street. He said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK}. He said the road floods."
+    )
+    assert redact_person_names("I live at 412 Elm and the bills doubled.") == (
+        f"I live at {ADDRESS_MASK} and the bills doubled."
+    )
+    assert redact_person_names("Mike Smith of 45 Elm Street, said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK}, said the road floods."
+    )
+    assert redact_person_names("Mike Smith of 1200 Oak Ridge Drive said the road floods.") == (
+        f"Mike S. of {ADDRESS_MASK} said the road floods."
+    )
+
+
+# #4616: a speaker whose surname is also a business or place word ("Church", "Plant") still loses their home address,
+# while a real church, plant, or business keeps its address.
+def test_speaker_with_place_word_surname_loses_address():
+    for text in (
+        "Mike Church of 45 Elm Street spoke.",
+        "Robert Plant, 45 Elm Street, spoke.",
+        "Mike Plant at 45 Elm Street spoke.",
+        "Mike Church at 45 Elm Street spoke.",
+        "Mike Church from 45 Elm Street spoke.",
+        "Mike Church on 45 Elm Street spoke.",
+        "Mike Church 45 Elm Street spoke.",
+        "At City Hall, Mike Church of 45 Elm Street spoke.",
+        "Mike Church, 45 Elm Street, spoke about the plant.",
+        "Robert Plant, 45 Elm Street, spoke about the church.",
+        "Mike A. Church, 45 Elm Street, spoke.",
+        "Robert A. Plant of 45 Elm Street spoke.",
+        "Mr. Church of 45 Elm Street spoke.",
+        "Mrs. Plant, 45 Elm Street, spoke.",
+        "Sarah Bank, 22 Pine Road, spoke.",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK in out, out
+        assert "Elm Street" not in out and "Pine Road" not in out, out
+
+
+def test_real_place_with_church_plant_or_business_word_keeps_address():
+    for text in (
+        "Main Street Grill, 45 Broad Street",
+        "the First Baptist Church at 45 Elm Street",
+        "First Baptist Church, 100 Main Street, was approved.",
+        "The First Baptist Church, 100 Main Street, was approved.",
+        "Acme Paving LLC of 300 Industrial Parkway.",
+        "St. Mary Church, 100 Main Street, was approved.",
+        "St. Paul Church at 45 Elm Street",
+        "St. Mary's Church, 100 Main Street",
+        "Mt. Zion Church, 100 Main Street",
+        "Grace Church, 100 Main Street",
+        "Power Plant, 500 Industrial Blvd.",
+        "the Power Plant at 500 Industrial Blvd.",
+        "Water Plant, 50 River Road, needs repair.",
+        "Joe's Grill, 45 Broad Street",
+        "City Bank, 100 Main Street",
+        "Chase Bank, 100 Main Street",
+    ):
+        out = redact_person_names(text)
+        assert ADDRESS_MASK not in out, out
+

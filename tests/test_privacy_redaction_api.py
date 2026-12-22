@@ -339,6 +339,22 @@ def test_search_results_quote_meeting_text_redacted(tuscaloosa_officials) -> Non
     assert person.title == "Kip Tyner"
 
 
+def test_address_mask_keeps_the_words_after_the_street() -> None:
+    """#4621: masking a speaker's address leaves the rest of the quote, including the sentence's full stop."""
+    assert pr.redact_text("Mike Smith of 45 Elm Street said the road floods.") == (
+        "Mike S. of (address removed) said the road floods."
+    )
+    assert pr.redact_text("Mike Smith of 45 Elm Street. He said the road floods.") == (
+        "Mike S. of (address removed). He said the road floods."
+    )
+    assert pr.redact_text("I live at 412 Elm and the bills doubled.") == (
+        "I live at (address removed) and the bills doubled."
+    )
+    assert pr.redact_text("Mike Smith of 45 Elm Street, said the road floods.") == (
+        "Mike S. of (address removed), said the road floods."
+    )
+
+
 def test_officials_index_from_served_rows() -> None:
     by_place, by_state = pr.build_official_index(
         [{"state_code": "AL", "jurisdiction": "Tuscaloosa Government", "full_name": "Kip Tyner", "office": "government"},

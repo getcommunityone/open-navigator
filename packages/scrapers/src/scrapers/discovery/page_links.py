@@ -16,6 +16,8 @@ Kinds:
   an eComment portal (#2278). Only the government's own link is recorded; nothing is inferred when none is published.
 * ``meeting_documents`` agendas, minutes or packets on an outside host that is not a known meeting platform (#4371),
   for example PowerDMS. The link is kept so the host can be counted; the host itself is never fetched.
+* ``agenda_page``  a page on the government's own site that holds its agenda or minutes files (#4379). The page we just
+  read is what is saved, not the files on it.
 
 Links that are really news, jobs, forms, bill payment, agendas and minutes (already meeting
 sources), calendars or social media match nothing.
@@ -26,14 +28,16 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
 from scrapers.discovery.meeting_source_fingerprints import classify_url, same_site
+from scrapers.platforms.dates import find_date, url_date
 from scrapers.state_directories.crawl import is_government_host
 
-KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment", "meeting_documents")
+KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment", "meeting_documents", "agenda_page")
 MAX_PER_KIND = 10
 MAX_TEXT = 200
 
@@ -98,6 +102,11 @@ _NOT_A_DOCUMENT_HOST = (
 _NOT_A_DOCUMENT_PATH = re.compile(r"/(?:security|login|signin|sign-in|share|sharer|sharing|intent|submit)(?:[/.?]|$)", re.IGNORECASE)
 _IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".svg", ".mp3", ".mp4", ".ics")
 _NEWS_PATH = re.compile(r"/(?:19|20)\d\d/\d\d/(?:\d\d/)?[^/.]+(?:\.html?)?/?$|/news/|/article[s_]?/", re.IGNORECASE)
+_CALENDAR_PATH = re.compile(r"/(?:calendar|events?)(?:/|\.|$)", re.IGNORECASE)
+# An agenda link that is a template, a plan or a slogan rather than a meeting's record.
+_NOT_A_RECORD = re.compile(r"\b(?:templates?|samples?|for success|strategic|action plan)\b", re.IGNORECASE)
+_NEWS_PATH_OWN = re.compile(r"/news/|/article[s_]?/", re.IGNORECASE)
+_DOCUMENT_EXTENSIONS = (".pdf", ".doc", ".docx", ".rtf", ".odt")
 _NEWS_HOSTS = ("patch.com", "al.com", "substack.com", "newsbreak.com", "msn.com")
 _FORM_TEXT = re.compile(r"\b(?:forms?|apply|applications?|register|registration|submit|polic(?:y|ies)|survey)\b", re.IGNORECASE)
 
@@ -233,9 +242,65 @@ def is_outside_meeting_document(url: str, text: str, page_url: str, site_url: st
     return _MEETING_DOCUMENT.search(_slug(page_url)) is not None
 
 
+@dataclass(frozen=True)
+class AgendaFile:
+    """One link that is an agenda or minutes file (or a dated link to one) on a government's own site (#4379, #4572)."""
+
+    url: str
+    text: str
+    when: date | None  # the date written in the link text or its address, if any
+    is_file: bool
+
+
+def agenda_file(url: str, text: str, page_url: str, site_url: str) -> AgendaFile | None:
+    """``url`` (with link ``text``) as an agenda or minutes file on the government's own site, or None.
+
+    A link counts when it is a file, or has a date, and its words, its address or the page's own address say agenda or
+    minutes. A menu link to "Agendas" is neither, and neither are a calendar, a news story, a form or a template.
+    """
+    if not same_site(url, site_url) and not same_site(url, page_url):
+        return None
+    page_says = _MEETING_DOCUMENT.search(_slug(page_url)) is not None
+    path = urlsplit(url).path.lower()
+    if (path.endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH_OWN.search(path) or _CALENDAR_PATH.search(path)
+            or classify_url(url) or _FORM_TEXT.search(text) or _NOT_A_RECORD.search(text)):
+        return None
+    is_file = path.endswith(_DOCUMENT_EXTENSIONS) or "/documentcenter/view/" in path
+    when = find_date(text) or url_date(url)
+    named = (_MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", text))
+             or _MEETING_DOCUMENT.search(_MINUTES_AS_TIME.sub(" ", _slug(url))))
+    if not ((is_file and named) or (when and (named or page_says) and (is_file or named))):
+        return None
+    return AgendaFile(url, text, when, is_file)
+
+
+def agenda_page(nodes: Iterable[tuple[str, str]], page_url: str, site_url: str) -> PageLink | None:
+    """The page itself, when its ``(url, text)`` links include agenda or minutes files on the government's own site (#4379).
+
+    One such link is enough only on a page whose address says agendas or minutes; any other page needs two, so a home
+    page that links one agenda isn't taken for the agendas page. The saved text is the newest dated file's, so a stale
+    page shows.
+    """
+    page_says = _MEETING_DOCUMENT.search(_slug(page_url)) is not None
+    best: tuple[date, str] | None = None
+    hits: set[str] = set()
+    for url, text in nodes:
+        link = agenda_file(url, text, page_url, site_url)
+        if link is None:
+            continue
+        hits.add(url)
+        found = (link.when or date.min, text)
+        if best is None or found[0] > best[0]:
+            best = found
+    if best is None or len(hits) < (1 if page_says else 2):
+        return None
+    return PageLink("agenda_page", page_url.split("#", 1)[0], best[1][:MAX_TEXT], page_url, True)
+
+
 def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink]:
     """Every classifiable link on one page (not yet ranked or capped)."""
     found: dict[tuple[str, str], PageLink] = {}
+    nodes: list[tuple[str, str]] = []
     for node in BeautifulSoup(html, "html.parser").find_all("a"):
         href = node.get("href")
         if not isinstance(href, str) or not href.strip() or href.startswith(("mailto:", "tel:", "javascript:", "#")):
@@ -246,6 +311,7 @@ def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink
         text = " ".join(node.get_text(" ", strip=True).split())
         if not text:
             text = " ".join(str(node.get("title") or node.get("aria-label") or "").split())
+        nodes.append((url, text))
         kind = classify_link(url, text)
         if kind is None and is_outside_meeting_document(url, text, page_url, site_url):
             kind = "meeting_documents"
@@ -255,6 +321,9 @@ def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink
         existing = found.get(key)
         if existing is None or (not existing.link_text and text):
             found[key] = PageLink(kind, url, text[:MAX_TEXT], page_url, same_site(url, site_url))
+    page = agenda_page(nodes, page_url, site_url)
+    if page is not None:
+        found[(page.kind, page.url)] = page
     return list(found.values())
 
 

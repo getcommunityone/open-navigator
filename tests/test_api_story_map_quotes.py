@@ -400,3 +400,30 @@ def test_curated_topics_do_not_query_the_browse_mart(monkeypatch) -> None:
     r = _call(monkeypatch, topics, conn, "/api/topics/100005/states")
     assert r.status_code == 200
     assert not any("browse_entity_state_transcript_count" in c for c in conn.calls)
+
+
+class _OpConn(_TopicConn):
+    """An Open Publica meeting on the page: one with no YouTube recording but a thumbnail, one without either (#3500)."""
+
+    async def fetch(self, sql: str, *params: Any):
+        if "FROM meeting_openpublica" in sql and "thumbnail_url" in sql:
+            self.calls.append(sql)
+            return [{"video_id": "openpublica:m1", "thumbnail_url": "https://op.example/m1.jpg"},
+                    {"video_id": "openpublica:m3", "thumbnail_url": "http://op.example/insecure.jpg"}]
+        if "FROM meeting_openpublica" in sql:
+            self.calls.append(sql)
+            return []
+        rows = await super().fetch(sql, *params)
+        if "DISTINCT ON (l.state_code, l.video_id)" in sql:
+            return [_topic_row(video_id=v) for v in ("openpublica:m1", "openpublica:m2", "openpublica:m3", "v1")][: int(params[2])]
+        return rows
+
+
+def test_topic_states_carries_open_publica_thumbnail_only_when_https(monkeypatch) -> None:
+    conn = _OpConn()
+    r = _call(monkeypatch, topics, conn, "/api/topics/100005/states", {"quotes_per_state": 4})
+    assert r.status_code == 200
+    by = {m["video_id"]: m["thumbnail_url"] for m in r.json()["newest"]}
+    assert by == {"openpublica:m1": "https://op.example/m1.jpg", "openpublica:m2": None, "openpublica:m3": None, "v1": None}
+    sql = next(c for c in conn.calls if "thumbnail_url" in c)
+    assert "o.video_id IS NULL" in sql  # a YouTube recording builds its still from the id

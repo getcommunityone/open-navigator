@@ -1,11 +1,3 @@
-import { cap, roundWord } from './stanceGame'
-
-/** How many screens are left, in words: "Three to go", "One to go", then "Last one". Never a bare number. */
-export function toGoLabel(left: number): string {
-  if (left <= 0) return 'Last one'
-  return `${cap(roundWord(left))} to go`
-}
-
 // The floating "next" bar (#915) repeats a control that is already in the page. Its label is that control's own visible text,
 // so the two can never say different things.
 

@@ -4,7 +4,7 @@
 // Rules, in order; each needs its own real counts and otherwise falls through to the next (CLAUDE.md, No Fabricated Data).
 // Thresholds and the reasons for them: web_docs/docs/development/story-captions.md.
 //   p. position (#1200): the place's conclusion from the AI reading (Jev) of its meetings, in the topic's own words
-//      (utils/topicPositions): "In most meetings we've read in [Ohio], residents who spoke favored gun control.", else
+//      (utils/topicPositions): "In most meetings we've read in [Ohio], residents who spoke on firearms favored gun limits.", else
 //      "In meetings we've read in [Place], residents who spoke were divided on [topic]." (#4419, owner 2026-12-17: no "hates",
 //      no "mostly wants", and a lean title only past the read-share and lean-share gates below). Since #1234 (owner, 26 Nov 2026) the title is the conclusion only: no
 //      count, no "(AI reading)", nothing appended; the count opens the basis line ("The public was against data centers
@@ -17,7 +17,7 @@
 //      the map colours (its state, then the country) passes (a) or (p). The title is that broader conclusion as the same
 //      same sentence and the same gates ("In most meetings we've read in America, …", #4419); the place's own facts open the basis ("Tuscaloosa,
 //      Alabama talked about data centers in 2 meetings. …") and the subhead starts with the place.
-//   b. disagreement ("[Place]\u2019s public and officials are divided on [topic]." #2135): officials sided against the public at volume, or
+//   b. disagreement ("[Place]\u2019s public and officials are divided on [topic]." #2135): officials were for it and most public speakers against at volume, or
 //      counted speakers split for and against ("The public in [Place] is divided on [topic].").
 //   r. state_rising (#2464): where the topic is rising, as a share of recorded meetings (the topicsYoy rule), from both
 //      years' real counts: nationally the fastest-rising state with a clear lead ("In the last year [America]'s
@@ -82,7 +82,27 @@ export function leanPasses(c: Pick<PositionCounts, 'meetings' | 'read'>, v: { ki
   if (c.meetings == null || c.meetings <= 0 || c.read <= 0) return false
   return c.read / c.meetings >= LEAN_MIN_READ_SHARE && v.count / v.of >= LEAN_MIN_SHARE
 }
-/** (b) Meetings where officials sided against the public (AI reading) before "[Place] is divided on [topic]." leads. */
+
+/**
+ * #3012: data-center meeting counts on the story and the home map come from meetings whose records
+ * mention data centers (`data_center_meeting_mention` / `topic_meeting_year`), not from a reading that
+ * confirms a data center facility. A city's own server room or a software contract can still count.
+ * Say so until every counted meeting has an `on_topic` reading.
+ */
+export function dataCenterTermMatchCount(
+  topicKey: string,
+  facts?: Pick<TopicCaptionFacts, 'meetings'> | null,
+): boolean {
+  if (topicKey !== 'data-centers') return false
+  if (facts == null) return true
+  return (facts.meetings ?? 0) > 0
+}
+
+/** Plain words for a data-center meeting count that is a term match (#3012). */
+export const DATA_CENTER_TERM_MATCH_NOTE =
+  "A meeting counts when its records mention data centers, including a city's own server room or a software contract."
+
+/** (b) Meetings where officials were for it and most public speakers against (AI reading) before "[Place] is divided on [topic]." leads. */
 export const DISAGREEMENT_MIN_MEETINGS = 10
 /** (b) Counted speakers on each side before a for/against split reads as divided. */
 export const SPLIT_MIN_SPEAKERS_PER_SIDE = 10
@@ -122,11 +142,11 @@ export interface CaptionCopy {
   /** The pronoun for the topic in a clause after the title ("brought [them] up"). */
   pronoun: 'them' | 'it'
   /**
-   * What "the public mostly opposed" takes in the legacy (a) basis lines, usually the topic ([T]); for gun control, where
-   * opposing could mean opposing guns or opposing gun limits (#1126, #1237), "local gun-control measures". Absent: the topic.
+   * What "the public mostly opposed" takes in the legacy (a) basis lines, usually the topic ([T]); for firearms, where
+   * opposing could mean opposing guns or opposing gun limits (#1126, #1237), "local limits on firearms". Absent: the topic.
    */
   opposed?: StoryTitlePart[]
-  /** (b) basis wording after "officials", when officials sided against the public, around the topic. */
+  /** (b) basis wording after "officials", when officials were for it and most public speakers against, around the topic. */
   officials: { before: string; after: string }
   /** The question (e), with the place and topic blanks. */
   question: StoryTitlePart[]
@@ -135,7 +155,8 @@ export interface CaptionCopy {
 const P = { blank: 'place' } as const
 const T = { blank: 'topic' } as const
 const askMeetings: StoryTitlePart[] = ['What did local meetings in ', P, ' say about ', T, '?']
-const sidedAgainst = { before: 'sided against the public on ', after: '' }
+// #4566: plain words that name the direction (the flag is officials mostly for, the public mostly against).
+const sidedAgainst = { before: 'were mostly for ', after: ' while most public speakers were against' }
 
 export const CAPTION_COPY: Record<string, CaptionCopy> = {
   'data-centers': {
@@ -144,7 +165,7 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     pronoun: 'them',
     facts: 'data-centers',
     verb: 'talked about',
-    officials: { before: 'backed ', after: ' while the public pushed back' },
+    officials: sidedAgainst,
     question: askMeetings,
   },
   'short-term-rentals': {
@@ -158,8 +179,8 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     question: ['Who gets to rent out a home in ', P, '? What meetings said about ', T, '.'],
   },
   flock: {
-    topic: 'Flock and license plate readers',
-    story: 'Flock and license plate readers',
+    topic: 'license plate cameras',
+    story: 'license plate cameras',
     pronoun: 'them',
     facts: 'flock',
     verb: 'weighed',
@@ -167,23 +188,24 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     question: ['Who is watching the roads in ', P, '? What meetings said about ', T, '.'],
   },
   'license-plate-readers': {
-    topic: 'Flock and license plate readers',
-    story: 'Flock and license plate readers',
+    topic: 'license plate cameras',
+    story: 'license plate cameras',
     pronoun: 'them',
     facts: 'license-plate-readers',
     verb: 'weighed',
     officials: sidedAgainst,
     question: askMeetings,
   },
-  // Shown as "gun control" (#1237): the gun-control question is what the AI reading asks; the slug stays `guns`.
+  // Shown as "firearms" (#1237, renamed for neutrality in #4567: "gun control" is one side's term); the slug stays `guns`.
   guns: {
-    topic: 'gun control',
-    story: 'gun control',
-    pronoun: 'it',
-    opposed: ['local gun-control measures'],
+    topic: 'firearms',
+    story: 'firearms',
+    pronoun: 'them',
+    opposed: ['local limits on firearms'],
     facts: 'guns',
     verb: 'took up',
-    officials: sidedAgainst,
+    // "For" here is the "Favor gun limits" side (topicPositions.ts), so the sentence names the limits, not firearms.
+    officials: { before: 'were mostly for local limits on ', after: ' while most public speakers were against them' },
     question: askMeetings,
   },
   pickleball: {
@@ -619,11 +641,14 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   // (d) Plain volume.
   const m = facts.meetings ?? 0
   if (m > 0) {
+    const termMatch = dataCenterTermMatchCount(topicKey, facts)
     return {
       kind: 'volume',
-      template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(m)}.`],
+      template: termMatch
+        ? [P, ` has ${meetingsWord(m)} whose records mention `, T, '.']
+        : [P, ` ${copy.verb} `, T, ` in ${meetingsWord(m)}.`],
       place,
-      basis: volumeBasis(copy, facts, scope, where, m),
+      basis: volumeBasis(copy, facts, scope, where, m, termMatch),
       ai: false,
     }
   }
@@ -764,10 +789,13 @@ function positionClaim(copy: CaptionCopy, words: TopicPositions, v: Verdict, nam
 }
 
 /** The place's own meeting count, leading its facts when the title is a broader scope's (#1222). */
-function placeCount(copy: CaptionCopy, label: string, m: number | null | undefined): string {
+function placeCount(copy: CaptionCopy, label: string, m: number | null | undefined, termMatch = false): string {
   // An unknown count (null) says nothing: never a made-up zero.
   if (m == null) return ''
-  return m > 0 ? `${label} ${copy.verb} ${copy.topic} in ${meetingsWord(m)}.` : `${label} has no meetings on ${copy.topic} on record yet.`
+  if (m <= 0) return `${label} has no meetings on ${copy.topic} on record yet.`
+  return termMatch
+    ? `${label} has ${meetingsWord(m)} whose records mention ${copy.topic}.`
+    : `${label} ${copy.verb} ${copy.topic} in ${meetingsWord(m)}.`
 }
 
 /**
@@ -805,7 +833,7 @@ function positionBasis(c: PositionCounts, words: TopicPositions, where: string, 
   if (lean > c.read) parts.push(`${meetingsWord(lean - c.read)} more have a reading this page can't show yet.`)
   const unread = c.meetings != null ? c.meetings - lean : 0
   if (unread > 0) parts.push(`${fmt(unread)} of ${fmt(c.meetings!)} aren't read yet.`)
-  if (disagreement > 0) parts.push(`Officials sided against the public in ${fmt(disagreement)}.`)
+  if (disagreement > 0) parts.push(`In ${meetingsWord(disagreement)}, officials were for it and most public speakers against.`)
   return parts.join(' ')
 }
 
@@ -877,7 +905,7 @@ function widerPosition(
     const votes = sideOf(e)
     const claim = v.kind === 'majority' ? v.side : null
     const divided = hasVotes && votes != null && claim != null && votes !== claim
-    const basis = [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name, who), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic, who)]
+    const basis = [placeCount(copy, label, m, copy.topic === 'data centers' && dataCenterTermMatchCount('data-centers', facts)), ownLine, positionClaim(copy, words, v, name, who), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic, who)]
     if (divided) basis.push(voteSideClause(e, copy.topic, sideOf))
     return {
       kind: 'wider_position',
@@ -906,9 +934,11 @@ export const SHARE_MIN_TOPIC = 3
  * record with the share (nation or state only, and only past the CLAUDE.md floors; a city's figures would be its
  * state's), and that the count is a floor. Every number comes from the caption facts.
  */
-function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number): string {
+function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number, termMatch = false): string {
   const phrases = phraseNote(facts)
-  const parts = phrases
+  const parts = termMatch
+    ? [`${meetingsWord(m)} ${where} whose records mention ${copy.topic}. ${DATA_CENTER_TERM_MATCH_NOTE}`]
+    : phrases
     ? [`${meetingsWord(m)} ${where} where ${copy.topic} came up.`, phrases]
     : [`${meetingsWord(m)} ${where} where ${copy.topic} came up, counted from local meeting recordings and transcripts that name it.`]
   if (!scope.city) {
@@ -1155,7 +1185,7 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
 /**
  * The title with the topic as its control (#1224, owner 2026-11-27: "should be able to change data centers"). A title whose
  * topic is written into its words ("Alabama mostly opposes data centers.") gets the blank on that phrase; one whose words
- * don't name it leads with it ("On [gun control]: …"); never in brackets (#1290).
+ * don't name it leads with it ("On [firearms]: …"); never in brackets (#1290).
  */
 export function withTopicBlank(template: StoryTitlePart[], topic: string): StoryTitlePart[] {
   if (template.some((p) => typeof p !== 'string' && p.blank === 'topic')) return template
@@ -1180,8 +1210,17 @@ export function withTopicBlank(template: StoryTitlePart[], topic: string): Story
 export function withoutHeadlineCount(caption: Caption): Caption {
   if (caption.kind !== 'volume') return caption
   const last = caption.template[caption.template.length - 1]
-  if (typeof last !== 'string' || !/ in [\d,]+ meetings?\.$/.test(last)) return caption
-  return { ...caption, template: [...caption.template.slice(0, -1), last.replace(/ in [\d,]+ meetings?\.$/, '.')] }
+  if (typeof last === 'string' && / in [\d,]+ meetings?\.$/.test(last)) {
+    return { ...caption, template: [...caption.template.slice(0, -1), last.replace(/ in [\d,]+ meetings?\.$/, '.')] }
+  }
+  // #3012: "Alabama has 109 meetings whose records mention data centers." → drop the number, keep the term-match words.
+  const counted = caption.template.findIndex((p) => typeof p === 'string' && /^ has [\d,]+ meetings? whose records mention $/.test(p))
+  if (counted >= 0) {
+    const next = [...caption.template]
+    next[counted] = ' has meetings whose records mention '
+    return { ...caption, template: next }
+  }
+  return caption
 }
 
 /**

@@ -11,6 +11,7 @@ import { useScrollToHash } from '../hooks/useScrollToHash'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import api from '../lib/api'
 import HeadlineSummary, { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
+import PageSkeleton from '../components/loading/PageSkeleton'
 
 /**
  * GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none.
@@ -93,9 +94,7 @@ export default function MeetingByVideo() {
   if (pageLoading) {
     return (
       <div className="min-h-screen page-bg py-8" data-testid="meeting-by-video-loading">
-        <div className="mx-auto max-w-4xl px-4">
-          <div className="h-40 animate-pulse rounded-lg bg-white shadow-sm" />
-        </div>
+        <PageSkeleton what="the meeting" />
       </div>
     )
   }

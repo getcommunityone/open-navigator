@@ -29,6 +29,8 @@ function line(kind: EditionLine['source_kind'], rank: number, over: Partial<Edit
     votes_no: null,
     decision_count: null,
     meeting_count: null,
+    start_time: null,
+    location: null,
     ...over,
   }
 }
@@ -46,6 +48,7 @@ function edition(over: Partial<EditionDetail> = {}): EditionDetail {
     upcoming_count: 0,
     topic_count: 0,
     is_quiet: false,
+    is_live: false,
     published_at: '2026-12-14T12:00:00+00:00',
     previous_week_start: null,
     next_week_start: null,
@@ -69,6 +72,7 @@ function list(editions: EditionDetail[], over: Partial<EditionList> = {}): Editi
       upcoming_count: e.upcoming_count,
       topic_count: e.topic_count,
       is_quiet: e.is_quiet,
+      is_live: e.is_live,
       published_at: e.published_at,
     })),
     reason: editions.length ? null : 'no editions yet for this place',
@@ -115,7 +119,10 @@ describe('place paper (#3555)', () => {
     expect(html).toContain('City Council 3')
     expect(html).not.toContain('City Council 4')
     expect(html).toContain('City Council Regular Meeting')
-    expect(html).toContain('https://example.gov/a.pdf')
+    // Lines open our own pages, never the source site; an agenda item we hold no page for is plain words (#4893).
+    expect(html).not.toContain('https://example.gov/a.pdf')
+    expect(html).not.toContain('target="_blank"')
+    expect(html).toContain('href="/meetings/video/abcdefghijk"')
     // Passed agenda items aren't "coming up"; topics and summaries aren't on the paper.
     expect(html).not.toContain('Planning Commission')
     expect(html).not.toContain('Housing')

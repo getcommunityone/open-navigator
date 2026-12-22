@@ -15,10 +15,10 @@ CommunityOne, with the reason. It goes through our own Zeffy form. Every.org ref
 and Zeffy suggested a 17 cent tip for itself, which the reader can change. Zeffy says it charges nonprofits no fee. Gifts to
 another nonprofit stay on Every.org.
 
-**Only in states where we may ask (owner, 17 December 2026, #4339).** Our own ask shows only on pages about Alabama, Missouri,
-South Dakota or Texas. A reader whose saved town is in any other state never sees it, and a page with no state never shows it.
-The Donate card on the About page shows only to a reader whose saved town is in one of the four. The list is `ASK_STATES` in
-`web_app/src/utils/givingStates.ts`. Why these four, and how to add one:
+**Only in states where we may ask (owner, 17 December 2026, #4339).** Our own ask shows only on pages about Alabama, Idaho, Iowa,
+Missouri, Nebraska, South Dakota or Texas. A reader whose saved town is in any other state never sees it, and a page with no state never shows it.
+The Donate card on the About page shows only to a reader whose saved town is in one of them. The list is `ASK_STATES` in
+`web_app/src/utils/givingStates.ts`. Why these states, and how to add one:
 [Where we may ask for gifts](./nonprofit-law-and-neutrality.md#where-we-may-ask-for-gifts).
 
 ## What the reader sees
@@ -40,11 +40,15 @@ completed gift is also counted server-side as `donation_completed`. The card giv
 others gave. Code: `DollarAsk.tsx`; the form's address is `ZEFFY_FORM_URL` there, and the PayPal button's is
 `PAYPAL_DONATE_URL`.
 
-**PayPal is the second choice, not the first.** It is our hosted donate button, and the owner confirmed it takes $1. PayPal's
-published charity rate was 1.99% plus 49 cents a gift, so about half of a $1 gift would be lost.
+**PayPal is the second choice, not the first.** Since 18 December 2026 (#4622) it opens CommunityOne's
+[PayPal Giving Fund page](https://www.paypal.com/us/fundraiser/charity/5964215), not our own hosted Donate button. The gift is
+made to PayPal Giving Fund, a charity of its own, which passes it to us, typically within 15 to 45 days. The page offers $25,
+$50, $100 and $200, and Other takes $1: the owner chose Other, entered $1 and reached payment on 18 December 2026,
+stopping before paying (#4625).
 
-A completed Zeffy or PayPal gift is reported as `donation_completed` with `method` `zeffy` or `paypal` (#4234), once per
-gift, through the same Measurement Protocol path as Every.org. Opening the form is still `donate_start`.
+A completed Zeffy gift is reported as `donation_completed` with `method` `zeffy` (#4234), once per gift, through the same
+Measurement Protocol path as Every.org. A Giving Fund gift is paid to PayPal Giving Fund, not to our PayPal account, so our
+PayPal webhook (below) never sees it and it isn't counted. Opening the form is still `donate_start`.
 
 "Give to &lt;organization&gt;" (#2364) joins the card when the action's organization has an Every.org slug or a verified
 9-digit EIN: "You can also **give to River Trust ↗** through Every.org, which handles the payment."
@@ -87,6 +91,18 @@ secret only we and Every.org know. A request without it gets 401, and every requ
 `ON CONFLICT (donation_action_id) DO NOTHING` dedupe. Zeffy rows use `zeffy:<payment id>` as the primary key; PayPal
 rows use `paypal:<capture id>`. Neither route reads or stores donor name, email or address. GA `method` is `zeffy` or
 `paypal`.
+
+**What each route proves before it counts a gift (#4484):**
+
+| Route | Who sent it | Counted only when | Ignored (200, nothing stored or reported) |
+| --- | --- | --- | --- |
+| PayPal | The URL secret, then PayPal's own signature, checked by PayPal's verify-webhook-signature API. 503 until `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID` are set; 401 when PayPal says it didn't send the event; 502 when PayPal can't be asked. | The event is `PAYMENT.CAPTURE.COMPLETED` (resource `status` `COMPLETED`) or `PAYMENT.SALE.COMPLETED` (resource `state` `completed`). | Any other event: pending, denied, refunded or reversed. |
+| Zeffy | The URL secret only: we have no signature to check on Zeffy's notifications. | The body has no status, or a completed one (`succeeded`, `completed`, `paid`, `captured`). | A body whose status is anything else (refunded, pending, failed), or whose `type` or `event` names a refund, dispute or chargeback. |
+| Every.org | The URL secret only. | Every.org sends one call per completed donation. | — |
+
+A Zeffy or PayPal gift must be in US dollars, a finite amount above zero and at most $10,000 (`MAX_GIFT_USD`); anything
+else gets 422. An Every.org amount must be a finite number above zero. A refund doesn't remove a gift already counted:
+the refund event is ignored, so a refunded gift stays in `donation_action` and in GA until someone removes it by hand.
 
 Each completed donation becomes one row in `public.donation_action`:
 
@@ -133,4 +149,8 @@ See [Analytics events and conversions](./analytics-events.md) and
 4. Point Zeffy's and PayPal's completed-payment webhooks at
    `https://www.communityone.com/api/donations/zeffy-webhook?secret=…` and
    `…/paypal-webhook?secret=…`, and set `ZEFFY_WEBHOOK_SECRET` / `PAYPAL_WEBHOOK_SECRET` to those values (#4234).
+   For PayPal, also create a REST app in the PayPal developer dashboard, subscribe its webhook to
+   `PAYMENT.CAPTURE.COMPLETED` and `PAYMENT.SALE.COMPLETED`, and set `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and
+   `PAYPAL_WEBHOOK_ID` (the webhook's id) where the API runs (#4484). For PayPal's sandbox, also set
+   `PAYPAL_API_BASE=https://api-m.sandbox.paypal.com`. Until those are set, PayPal's calls get 503 and no PayPal gift is counted.
 5. Test with `staging.every.org` links and Every.org's test card before going live.

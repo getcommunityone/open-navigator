@@ -41,7 +41,9 @@ table bronze.bronze_jurisdictions was never created here, only the shards.
 
 One row per jurisdiction (per geoid). Enrichment joins are deduped so they do
 not fan out the grain:
-  - population  <- public.jurisdiction_acs.total_population (on geoid)
+  - population  <- public.jurisdiction_acs.total_population (on geoid); for a town or township, which the ACS table
+                   does not hold, the Census population estimate of its county subdivision
+                   (bronze_census_subcounty_population, summary level 061, newest vintage; #4468)
   - website_url <- intermediate.int_jurisdiction_websites (best 1 per
                    jurisdiction_id, ranked by source quality)
 
@@ -109,6 +111,40 @@ best_website AS (
     WHERE rn = 1
 ),
 
+-- #2577: a consolidated city-town (Census FUNCSTAT C township) inherits the same-named
+-- municipality's website when it has none of its own (CT Bridgeport / Hartford town rows).
+consolidated_town_website_ranked AS (
+    SELECT
+        t.jurisdiction_id,
+        mw.website_url,
+        row_number() OVER (
+            PARTITION BY t.jurisdiction_id
+            ORDER BY m.jurisdiction_id
+        ) AS rn
+    FROM {{ ref('int_jurisdictions') }} AS t
+    INNER JOIN {{ ref('int_jurisdictions') }} AS m
+        ON m.state_code = t.state_code
+       AND m.jurisdiction_type = 'municipality'
+       AND m.funcstat IN ('A', 'B', 'C')
+       AND {{ normalize_jurisdiction_label_for_match('m.name') }}
+           = {{ normalize_jurisdiction_label_for_match('t.name') }}
+    INNER JOIN best_website AS mw
+        ON mw.jurisdiction_id = m.jurisdiction_id
+    WHERE t.jurisdiction_type = 'township'
+      AND t.funcstat = 'C'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM best_website AS tw
+          WHERE tw.jurisdiction_id = t.jurisdiction_id
+      )
+),
+
+consolidated_town_website AS (
+    SELECT jurisdiction_id, website_url
+    FROM consolidated_town_website_ranked
+    WHERE rn = 1
+),
+
 -- Population: ACS has multiple rows per geoid (geography_type place vs sduni,
 -- multiple vintages). Dedupe to one row per geoid, latest vintage first.
 acs_ranked AS (
@@ -123,6 +159,15 @@ acs_ranked AS (
         ) AS rn
     FROM {{ source('gold_runtime', 'jurisdiction_acs') }}
     WHERE geoid IS NOT NULL
+),
+
+-- #4468: towns and townships (county subdivisions, 10-digit geoid) are not in the ACS table; their population is the
+-- Census Population Estimates Program figure for the newest vintage loaded.
+town_population AS (
+    SELECT p.geoid, p.population AS total_population
+    FROM {{ source('bronze', 'bronze_census_subcounty_population') }} AS p
+    WHERE p.sumlev = '061'
+      AND p.vintage = (SELECT max(vintage) FROM {{ source('bronze', 'bronze_census_subcounty_population') }})
 ),
 
 acs AS (
@@ -233,7 +278,7 @@ api_ready AS (
         END AS county_name,
 
         -- Demographics
-        a.total_population::bigint AS population,
+        coalesce(a.total_population, tp.total_population)::bigint AS population,
         j.area_sq_miles,
 
         -- Location
@@ -241,7 +286,12 @@ api_ready AS (
         j.longitude,
 
         -- Links
-        w.website_url,
+        -- #2577: never serve a census-designated / statistical place URL (funcstat S). Consolidated
+        -- city-towns (funcstat C townships) inherit the same-named city's site when they have none.
+        CASE
+            WHEN j.funcstat = 'S' THEN NULL
+            ELSE coalesce(w.website_url, ctw.website_url)
+        END AS website_url,
 
         -- #2577: a real government (Census FUNCSTAT A active, B/C consolidated). Census-designated
         -- places and statistical county subdivisions (S) have no government and no website, so
@@ -299,6 +349,7 @@ api_ready AS (
         CURRENT_TIMESTAMP AS published_at
     FROM quality_filtered_keyed j
     LEFT JOIN best_website w ON j.jurisdiction_id = w.jurisdiction_id
+    LEFT JOIN consolidated_town_website ctw ON ctw.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN {{ ref('int_jurisdiction_governing_body') }} gb ON gb.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN quality_filtered gq ON gq.jurisdiction_id = gb.governing_jurisdiction_id
     LEFT JOIN {{ ref('jurisdiction_display_name_override') }} dn ON dn.jurisdiction_id = j.jurisdiction_id
@@ -321,6 +372,7 @@ api_ready AS (
        AND csd.name_key = j.sd_name_key
        AND j.sd_name_key <> ''
     LEFT JOIN acs a ON j.geoid = a.geoid
+    LEFT JOIN town_population tp ON tp.geoid = j.geoid AND length(j.geoid) = 10
 )
 
 SELECT * FROM api_ready

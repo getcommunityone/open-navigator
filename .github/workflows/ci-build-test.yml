@@ -25,10 +25,72 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Detect which areas changed on PRs so unrelated jobs are skipped (#4748).
+  # Pushes to main/develop/release/** and workflow_call always run every job.
+  changes:
+    name: Detect Docker-relevant changes
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      docs: ${{ steps.filter.outputs.docs }}
+      backend: ${{ steps.filter.outputs.backend }}
+      api_types: ${{ steps.filter.outputs.api_types }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'web_app/**'
+              - '.github/workflows/ci-build-test.yml'
+            docs:
+              - 'web_docs/**'
+              - '.github/workflows/ci-build-test.yml'
+            backend:
+              - 'api/**'
+              - 'packages/**'
+              - 'tests/**'
+              - 'dbt_project/**'
+              - 'prompts/**'
+              - 'sql/**'
+              - 'templates/**'
+              - 'main.py'
+              - 'setup.py'
+              - 'pyproject.toml'
+              - 'pytest.ini'
+              - 'conftest.py'
+              - 'requirements*.txt'
+              - 'dbt_project.yml'
+              - 'package-lock.yml'
+              - 'packages.yml'
+              - 'AGENTS.md'
+              - 'CLAUDE.md'
+              - 'web_docs/docs/development/data-contracts.md'
+              - '.github/workflows/ci-build-test.yml'
+            api_types:
+              - 'api/**'
+              - 'packages/**'
+              - 'web_app/**'
+              - 'main.py'
+              - 'requirements*.txt'
+              - '.github/workflows/ci-build-test.yml'
+            docker:
+              - 'Dockerfile.huggingface'
+              - 'requirements.txt'
+              - 'web_app/package*.json'
+              - 'web_docs/package*.json'
+              - '.huggingface/**'
+              - '.github/workflows/ci-build-test.yml'
+
   # Test 1: Frontend TypeScript Build
   frontend-build:
     name: Frontend Build (TypeScript + Vite)
     runs-on: ubuntu-latest
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
     
     steps:
       - name: Checkout code
@@ -74,6 +136,8 @@ jobs:
   docs-build:
     name: Documentation Build (Docusaurus)
     runs-on: ubuntu-latest
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.docs == 'true'
     
     steps:
       - name: Checkout code
@@ -111,6 +175,8 @@ jobs:
   backend-test:
     name: Backend Tests (Python)
     runs-on: ubuntu-latest
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     
     steps:
       - name: Checkout code
@@ -183,6 +249,8 @@ jobs:
   api-types:
     name: API Types (OpenAPI -> TypeScript)
     runs-on: ubuntu-latest
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.api_types == 'true'
 
     steps:
       - name: Checkout code
@@ -236,31 +304,13 @@ jobs:
   # docs content) can't affect the image and the dedicated frontend/docs/backend
   # jobs already cover source build breakage. Pushes to the deploy branches always
   # build (the `if` on docker-build short-circuits the filter for push events).
-  changes:
-    name: Detect Docker-relevant changes
-    runs-on: ubuntu-latest
-    outputs:
-      docker: ${{ steps.filter.outputs.docker }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            docker:
-              - 'Dockerfile.huggingface'
-              - 'requirements.txt'
-              - 'web_app/package*.json'
-              - 'web_docs/package*.json'
-              - '.huggingface/**'
-              - '.github/workflows/ci-build-test.yml'
-
   docker-build:
     name: Docker Build Test (Full Stack)
     runs-on: ubuntu-latest
     needs: [frontend-build, docs-build, backend-test, changes]
-    if: github.event_name != 'pull_request' || needs.changes.outputs.docker == 'true'
+    if: >-
+      !failure() && !cancelled() &&
+      (github.event_name != 'pull_request' || needs.changes.outputs.docker == 'true')
 
     steps:
       - name: Checkout code

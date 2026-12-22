@@ -118,6 +118,46 @@ We use the LocalView dataset of municipal meeting videos and automated transcrip
 
 ---
 
+### **Internet Archive (archive.org)**
+
+We read public meeting recordings, and their details, from the Internet Archive, the nonprofit digital library at
+archive.org.
+
+**Organization:** Internet Archive, a 501(c)(3) nonprofit
+
+**BibTeX:**
+```bibtex
+@misc{internet_archive,
+  author = {{Internet Archive}},
+  title = {Internet Archive: Digital Library of Free \& Borrowable Books, Movies, Music \& Wayback Machine},
+  howpublished = {\url{https://archive.org}},
+  note = {Community Media and Open Publica collections}
+}
+```
+
+**Resources:**
+- Website: https://archive.org
+- Community Media collection (public, educational and government access channels): https://archive.org/details/community_media
+- Open Publica collection: https://archive.org/details/open-publica
+- Search API: https://archive.org/advancedsearch.php
+- Metadata API: https://archive.org/developers/md-read.html
+- Terms of use: https://archive.org/about/terms.php
+
+**What we use:**
+- Open Publica's recordings of local government meetings: their audio for transcripts, one still a minute to show who
+  is speaking, and playback when a meeting has no YouTube video
+- The Community Media collection's meeting recordings, with their dates, the government that made them (`creator`),
+  subject tags and audio files (being added, #4740)
+- Used for: finding meetings, transcripts and summaries of meetings with no other recording, and playback
+
+**How we read it:** through archive.org's public APIs, identified as `open-navigator`, one request at a time. A 403 or
+429 means we stop. Each recording links back to its archive.org page.
+
+**License:** Items carry their uploaders' terms; most government meeting recordings in these collections have no
+license field. We use them as public records of public meetings, for information and research only.
+
+---
+
 ### **Datamuse API (Word-Finding Engine)**
 
 We use the Datamuse API for natural-language tooling — word associations, semantic search, and text analysis over meeting transcripts and policy documents.
@@ -186,6 +226,7 @@ Peers in local government data, meeting intelligence, legislative AI, and civic 
 - **GroundVue** — [https://groundvue.org/](https://groundvue.org/) — local government data platform for policy analysis
 - **USLege** — [https://app.uslege.ai/](https://app.uslege.ai/) — legislative AI app
 - **Hamlet** — [https://hamlet.com/](https://hamlet.com/) — local government / civic AI
+- **Patch** — [https://patch.com/](https://patch.com/) — town-level local news competitor; terms forbid scraping/AI training; excluded from local news links and fetches (`BLOCKED_HOSTS`, `EXCLUDED_COMPETITOR_HOSTS`, #4962)
 
 ### **Meeting agenda and video platforms** (friendly reference)
 Where many agencies publish official agendas and meeting video. Full section: [web_docs/docs/data-sources/citations.md](web_docs/docs/data-sources/citations.md#meeting-agenda-and-video-platforms).

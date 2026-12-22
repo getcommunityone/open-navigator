@@ -7,14 +7,28 @@ from urllib.parse import quote
 from loguru import logger
 import asyncio
 import asyncpg
+import csv
+from functools import lru_cache
 import json
 import os
+from pathlib import Path
 import re
 from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
 from api.database import create_serving_pool
-from api.topic_readings import youtube_watch_url
+
+
+def _internal_meeting_url(video_id: Optional[str], video_url: Optional[str] = None) -> str:
+    """Return our in-app meeting detail page URL instead of sending readers off-site (#4948)."""
+    vid = str(video_id).strip() if video_id else ''
+    if vid.startswith('openpublica:'):
+        op_id = vid[len('openpublica:'):]
+        if op_id:
+            return f"/meetings/openpublica/{quote(op_id, safe='')}"
+    if vid:
+        return f"/meetings/video/{quote(vid, safe=':')}"
+    return video_url or ''
 
 # Database configuration
 # Priority: NEON_DATABASE_URL_DEV (local) > NEON_DATABASE_URL (production)
@@ -169,8 +183,8 @@ def _parse_speaker_slugs(value: Any) -> List[str]:
     """
     Parse a decision's `speaker_ids` (a jsonb array of person_id slugs from
     public.decision_speakers; the pool has no jsonb codec so it arrives as text)
-    into a list of slug strings. Defaults to [] when null/missing/not-a-list.
-    Slugs are emitted RAW — the frontend humanizes them via parseSpeaker().
+    into a list of privacy-redacted speaker slugs (#4744). Defaults to [] when
+    null/missing/not-a-list.
     """
     if isinstance(value, str):
         try:
@@ -179,7 +193,9 @@ def _parse_speaker_slugs(value: Any) -> List[str]:
             return []
     if not isinstance(value, list):
         return []
-    return [s for s in value if isinstance(s, str)]
+    from api.routes.decision_people import redact_speaker_slugs
+
+    return redact_speaker_slugs(s for s in value if isinstance(s, str))
 
 # State name to code mapping for input normalization
 STATE_NAME_TO_CODE = {
@@ -380,6 +396,30 @@ async def get_db_pool():
                 init=db_activity.init_connection,
             )
     return _db_pool
+
+
+_admin_db_pool = None  # Admin-login pool (#4171); the main pool when NEON_DATABASE_URL_ADMIN is unset
+_admin_db_pool_lock = None
+
+
+async def get_admin_db_pool():
+    """Pool on the admin login (``NEON_DATABASE_URL_ADMIN``, else the main URL).
+
+    Only for routes that also depend on ``require_admin``; a test enforces it.
+    """
+    global _admin_db_pool, _admin_db_pool_lock
+    admin_url = os.getenv("NEON_DATABASE_URL_ADMIN")
+    if not admin_url or admin_url == DATABASE_URL:
+        return await get_db_pool()
+    if _admin_db_pool is not None:
+        return _admin_db_pool
+    if _admin_db_pool_lock is None:
+        _admin_db_pool_lock = asyncio.Lock()
+    async with _admin_db_pool_lock:
+        if _admin_db_pool is None:
+            logger.info("🗄️  Creating admin connection pool")
+            _admin_db_pool = await create_serving_pool(admin_url, min_size=1, max_size=5)
+    return _admin_db_pool
 
 
 # In-process cache for the county -> (city names, county name) crosswalk lookup.
@@ -806,7 +846,8 @@ async def search_persons_pg(
     state: Optional[str] = None,
     city: Optional[str] = None,
     jurisdiction_id: Optional[str] = None,
-    limit: int = 10
+    limit: int = 10,
+    offset: int = 0,
 ) -> List[SearchResult]:
     """
     Search people using PostgreSQL, backed by the MDM person master (mdm_person).
@@ -921,9 +962,11 @@ async def search_persons_pg(
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
-        # limit param is shared by both branches
+        # limit/offset params are shared by both branches (#5018)
         limit_idx = idx
         params.append(limit)
+        offset_idx = idx + 1
+        params.append(max(offset, 0))
 
         base_select = f"""
             p.master_person_id,
@@ -978,7 +1021,7 @@ async def search_persons_pg(
                         ORDER BY {inner_order}
                     ) dd
                     ORDER BY {outer_order}
-                    LIMIT ${limit_idx}
+                    LIMIT ${limit_idx} OFFSET ${offset_idx}
                 ) d
                 {lateral}
                 ORDER BY {outer_order}
@@ -1009,7 +1052,7 @@ async def search_persons_pg(
                         LIMIT {PERSON_CANDIDATE_CAP}
                     ) p
                     ORDER BY p.master_person_id
-                    LIMIT ${limit_idx}
+                    LIMIT ${limit_idx} OFFSET ${offset_idx}
                 ) d
                 {lateral}
                 ORDER BY {outer_order}
@@ -1097,6 +1140,7 @@ async def search_officials_pg(
     state: Optional[str] = None,
     city: Optional[str] = None,
     limit: int = 10,
+    offset: int = 0,
     county_fips: Optional[str] = None,
 ) -> List[SearchResult]:
     """
@@ -1187,23 +1231,28 @@ async def search_officials_pg(
             idx += 1
 
         if has_query:
-            # One %q% pattern (drives both full_name and title ILIKE, both
-            # trgm-indexed) plus the raw term for similarity()/prefix scoring.
-            params.append(f"%{q}%")
+            # Whole-word matching (#4634) prevents "oral health" from matching
+            # inside "Behavioral Health". Keep like_pattern(q) as a pg_trgm GIN
+            # prefilter and strip quotes so quoted searches work cleanly.
+            q_clean = q.replace(chr(34), '').strip()
+            params.append(like_pattern(q))
             like_idx = idx
             idx += 1
-            params.append(q)
+            params.append(q_clean)
             term_idx = idx
             idx += 1
-            params.append(f"{q}%")
+            params.append(f"{q_clean}%")
             prefix_idx = idx
             idx += 1
+            params.append(word_pattern(q))
+            word_idx = idx
+            idx += 1
 
-            # Match if the term hits the name, the title, OR the jurisdiction.
+            # Match if the term hits the name, the title, OR the jurisdiction as whole words.
             where_clauses.append(
-                f"(full_name ILIKE ${like_idx} "
-                f"OR title ILIKE ${like_idx} "
-                f"OR jurisdiction ILIKE ${like_idx})"
+                f"((full_name ILIKE ${like_idx} AND full_name ~* ${word_idx}) "
+                f"OR (title ILIKE ${like_idx} AND title ~* ${word_idx}) "
+                f"OR (jurisdiction ILIKE ${like_idx} AND jurisdiction ~* ${word_idx}))"
             )
 
             # Composite relevance score. Name match dominates, then title, then
@@ -1212,16 +1261,16 @@ async def search_officials_pg(
                 CASE
                     WHEN LOWER(full_name) = LOWER(${term_idx}) THEN 5.0
                     WHEN full_name ILIKE ${prefix_idx} THEN 4.0
-                    WHEN full_name ILIKE ${like_idx} THEN 3.0
+                    WHEN full_name ~* ${word_idx} THEN 3.0
                     ELSE 0.0
                 END
                 + CASE
                     WHEN LOWER(title) = LOWER(${term_idx}) THEN 2.5
                     WHEN title ILIKE ${prefix_idx} THEN 2.0
-                    WHEN title ILIKE ${like_idx} THEN 1.5
+                    WHEN title ~* ${word_idx} THEN 1.5
                     ELSE 0.0
                 END
-                + CASE WHEN jurisdiction ILIKE ${like_idx} THEN 1.0 ELSE 0.0 END
+                + CASE WHEN jurisdiction ~* ${word_idx} THEN 1.0 ELSE 0.0 END
                 + similarity(full_name, ${term_idx})
             ) AS score"""
             # is_current first, then composite score, then name.
@@ -1244,12 +1293,14 @@ async def search_officials_pg(
 
         limit_idx = idx
         params.append(limit)
+        offset_idx = idx + 1
+        params.append(max(offset, 0))
 
         cols = """id, full_name, title, jurisdiction, state_code, state,
                   party, district, office, email, phone, photo_url, is_current"""
 
         # Inner query caps the candidate scan (trgm GIN fills it fast); the outer
-        # select ranks + orders only the capped set, then trims to `limit`.
+        # select ranks + orders only the capped set, then trims to `limit`/`offset` (#5018).
         sql = f"""
             SELECT {cols}, score
             FROM (
@@ -1259,7 +1310,7 @@ async def search_officials_pg(
                 LIMIT {OFFICIAL_CANDIDATE_CAP}
             ) cand
             ORDER BY {order_by}
-            LIMIT ${limit_idx}
+            LIMIT ${limit_idx} OFFSET ${offset_idx}
         """
 
         async with pool.acquire() as conn:
@@ -1464,8 +1515,10 @@ async def search_organizations_pg(
             param_idx += 1
         
         # Text search (if no EIN specified)
+        q_idx = None
         if query and query.strip() and not ein:
-            where_clauses.append(f"to_tsvector('english', name) @@ plainto_tsquery('english', ${param_idx})")
+            q_idx = param_idx
+            where_clauses.append(f"to_tsvector('english', name) @@ {text_tsquery(query, q_idx)}")
             params.append(query)
             param_idx += 1
         
@@ -1475,6 +1528,14 @@ async def search_organizations_pg(
         logger.info(f"🔍 Organizations search - WHERE: {where_sql} | PARAMS: {params} | city={city}")
         
         has_text_query = bool(query and query.strip() and not ein)
+
+        if has_text_query and q_idx is not None:
+            _org_tsq = text_tsquery(query, q_idx)
+            _org_phrase = phrase_boost_sql("to_tsvector('english', name)", query, q_idx)
+            _org_rank = f"ts_rank(to_tsvector('english', name), {_org_tsq})"
+            relevance_score_sql = f"(CASE WHEN {_org_phrase} = 1 THEN 1.0 ELSE 0.6 END + LEAST({_org_rank}, 0.5)) AS relevance_score"
+        else:
+            relevance_score_sql = "1.0::float AS relevance_score"
 
         # Name sorts order by org_name_norm (btree-indexed) rather than org_name so
         # browse is an index scan instead of a 3.6M-row sort. They sort identically
@@ -1491,11 +1552,15 @@ async def search_organizations_pg(
             order_by = "assets ASC NULLS LAST"
         elif sort == 'assets-desc':
             order_by = "assets DESC NULLS LAST"
-        elif has_text_query:
-            # Relevance ranking for text search — now applied only to the capped
-            # candidate set (see ORG_CANDIDATE_CAP), so recomputing to_tsvector here
-            # is bounded instead of running over a 530k-row match set.
-            order_by = f"ts_rank(to_tsvector('english', name), plainto_tsquery('english', ${param_idx - 1})) DESC, org_name_norm ASC"
+        elif has_text_query and q_idx is not None:
+            # Exact phrase matches rank above loose ANDed word matches, then ts_rank.
+            # Applied only to the capped candidate set (ORG_CANDIDATE_CAP).
+            _org_tsv = "to_tsvector('english', name)"
+            order_by = (
+                f"{phrase_boost_order_sql(_org_tsv, query, q_idx)}"
+                f"ts_rank({_org_tsv}, {text_tsquery(query, q_idx)}) DESC, "
+                "org_name_norm ASC"
+            )
         else:
             order_by = "org_name_norm ASC"
 
@@ -1529,7 +1594,8 @@ async def search_organizations_pg(
                 org_type, org_subtype,
                 ntee_code, ntee_description, revenue, assets, income, tax_period,
                 gt990_tax_year, gt990_total_revenue, gt990_total_expenses,
-                gt990_total_assets, gt990_mission, has_gt990_data
+                gt990_total_assets, gt990_mission, has_gt990_data,
+                {relevance_score_sql}
             FROM (
                 -- `base` does cheap column renames so the WHERE/cap can reference
                 -- the builder alias names (name, city, ...); it has no LIMIT so
@@ -1616,7 +1682,11 @@ async def search_organizations_pg(
                         if row['master_org_id']
                         else f"/search?types=organizations&state={row['state_code']}&ein={row['ein']}"
                     ),
-                    score=1.0,
+                    score=(
+                        float(row['relevance_score'])
+                        if 'relevance_score' in row and row['relevance_score'] is not None
+                        else 1.0
+                    ),
                     metadata={
                         'master_org_id': row['master_org_id'],
                         'ein': row['ein'],
@@ -1856,7 +1926,101 @@ async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[st
     return {r["video_id"]: {"body_type": r["body_type"], "body_type_label": r["body_type_label"]} for r in rows}
 
 
-def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int]) -> str:
+_ORG_SPELLING_SEED = Path(__file__).resolve().parents[2] / "dbt_project" / "seeds" / "organization_spelling.csv"
+_SINGLE_QUOTED_PHRASE_RE = re.compile(r'^"([^"]+)"$')
+
+
+def _normalize_phrase(text: str) -> str:
+    return " ".join(text.replace('"', "").lower().split())
+
+
+@lru_cache(maxsize=1)
+def _organization_spelling_groups() -> dict[str, tuple[str, ...]]:
+    """Load hand-curated organization spellings from dbt_project/seeds/organization_spelling.csv (#4366).
+
+    Every canonical key and each of its verified alternate spellings maps to the
+    same ordered tuple of phrases, so searching any known spelling finds them all.
+    Never guesses spellings at search time.
+    """
+    if not _ORG_SPELLING_SEED.exists():
+        return {}
+    by_key: dict[str, list[str]] = {}
+    with _ORG_SPELLING_SEED.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            key = _normalize_phrase(row.get("organization_key") or "")
+            spelling = _normalize_phrase(row.get("spelling") or "")
+            evidence = (row.get("evidence_url") or "").strip()
+            if not (key and spelling and evidence):
+                continue
+            terms = by_key.setdefault(key, [key])
+            if spelling not in terms:
+                terms.append(spelling)
+    lookup: dict[str, tuple[str, ...]] = {}
+    for key, terms in by_key.items():
+        group = tuple(terms)
+        for term in group:
+            lookup[term] = group
+    return lookup
+
+
+def expand_phrase_spellings(q: str) -> str:
+    """Expand a single quoted organization name to its curated seed spellings for ``websearch_to_tsquery`` (#4366).
+
+    Unquoted queries, multi-part queries, and names absent from ``organization_spelling.csv`` are returned unchanged.
+    """
+    m = _SINGLE_QUOTED_PHRASE_RE.match(q.strip())
+    if not m:
+        return q
+    group = _organization_spelling_groups().get(_normalize_phrase(m.group(1)))
+    if not group or len(group) < 2:
+        return q
+    return " or ".join(f'"{term}"' for term in group)
+
+
+def is_phrase_query(q: str | None) -> bool:
+    """A search with words in double quotes (#4366): those words must appear together, in order."""
+    return bool(q) and '"' in q
+
+
+def text_tsquery(q: str | None, idx: int) -> str:
+    """The tsquery for the reader's words at ``$idx`` (#4366).
+
+    Words in double quotes (``"delta dental"``) are a phrase: ``websearch_to_tsquery`` matches them whole and in order,
+    so "CareJourney" doesn't match "care journey". Without quotes nothing changes: ``plainto_tsquery``, every word, any
+    order (and "or" or a leading "-" keep no special meaning).
+    """
+    fn = "websearch_to_tsquery" if is_phrase_query(q) else "plainto_tsquery"
+    return f"{fn}('english', ${idx})"
+
+
+def phrase_boost_sql(tsv_expr: str, q: str | None, idx: int) -> str:
+    """1 when ``tsv_expr`` contains the query words as an exact adjacent phrase, else 0.
+
+    Returns ``0`` for single-word queries so there is no extra work when phrase order
+    cannot distinguish results. For multi-word queries (quoted or unquoted), callers put
+    this ahead of ``ts_rank`` so exact phrase matches rank above loose ANDed words.
+    """
+    if not q or len(q.replace(chr(34), " ").split()) < 2:
+        return "0"
+    return f"(CASE WHEN {tsv_expr} @@ phraseto_tsquery('english', ${idx}) THEN 1 ELSE 0 END)"
+
+
+def phrase_boost_order_sql(tsv_expr: str, q: str | None, idx: int) -> str:
+    """ORDER BY prefix boosting exact phrases for multi-word queries; '' for single-word.
+
+    Never emit bare ``0 DESC`` in PostgreSQL ORDER BY (Postgres parses bare integers
+    as column positions and raises ``ORDER BY position 0 is not in select list``).
+    """
+    boost = phrase_boost_sql(tsv_expr, q, idx)
+    return "" if boost == "0" else f"{boost} DESC, "
+
+
+def like_pattern(q: str) -> str:
+    """``%q%`` for the ILIKE legs, without the quote marks, which no title holds (#4366)."""
+    return f"%{q.replace(chr(34), '').strip()}%"
+
+
+def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int], phrase: bool = False) -> str:
     """FROM item ``ed``: the transcripts that match the query in their title or their text (#4140).
 
     The two conditions are looked up apart, never written as one ``OR``. The title's trigram index only narrows to
@@ -1870,7 +2034,8 @@ def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int]) -> str:
         f"(SELECT * FROM event_documents t WHERE t.event_title ILIKE ${like_idx} "
         "UNION ALL "
         "SELECT * FROM event_documents b "
-        f"WHERE to_tsvector('english', b.content) @@ plainto_tsquery('english', ${fts_idx})) ed"
+        f"WHERE to_tsvector('english', b.content) @@ "
+        f"{'websearch_to_tsquery' if phrase else 'plainto_tsquery'}('english', ${fts_idx})) ed"
     )
 
 
@@ -1909,6 +2074,58 @@ def meeting_passage_where(
     where.append("NOT EXISTS (SELECT 1 FROM event_meeting em3 WHERE em3.video_id = dm.video_id)")
     where.append("NOT EXISTS (SELECT 1 FROM event_documents ed3 WHERE ed3.video_id = dm.video_id)")
     return " AND ".join(where)
+
+
+def word_pattern(q: str) -> str:
+    """The whole query as whole words, for a case-blind ``~*`` match (#4634): "oral health" matches "Oral Health
+    Coalition" but not "Behavioral Health". Quote marks are dropped and any run of spaces matches any run."""
+    words = [re.sub(r"([\\.^$*+?()\[\]{}|])", r"\\\1", w) for w in q.replace(chr(34), " ").split()]
+    body = r"\s+".join(words)
+    if not body:
+        return "$^"
+    start = r"\m" if re.match(r"\w", words[0]) else ""
+    end = r"\M" if re.search(r"\w$", words[-1]) else ""
+    return f"{start}{body}{end}"
+
+
+def meeting_relevance_sql(
+    alias: str, word_idx: int | None, *, summary: bool, decision_match: str | None = None
+) -> str:
+    """An analyzed meeting's relevance to the query (#4634), from the ``word_pattern`` parameter at ``word_idx``.
+
+    3 when its title (body name) holds the whole query as whole words, 2 when its AI summary does, 1 when a decision
+    taken at it matches (``decision_match``, the tsquery) or the place's name holds the query, else 0: a meeting that
+    matched only on part of a word ("oral health" inside "behavioral health") ranks with the transcripts. 0 with no
+    query.
+    """
+    if not word_idx:
+        return "0"
+    summary_leg = f"WHEN {alias}.meeting_summary ~* ${word_idx} THEN 2 " if summary else ""
+    place_leg = f"{alias}.jurisdiction_name ~* ${word_idx} OR {alias}.city ~* ${word_idx}"
+    decision_leg = (
+        f" OR EXISTS (SELECT 1 FROM event_decision d WHERE d.c1_event_id = {alias}.c1_event_id "
+        f"AND d.search_tsv @@ {decision_match})"
+        if decision_match
+        else ""
+    )
+    return f"(CASE WHEN {alias}.body_name ~* ${word_idx} THEN 3 {summary_leg}WHEN {place_leg}{decision_leg} THEN 1 ELSE 0 END)"
+
+
+def meeting_order_sql(date_dir: str | None) -> str:
+    """The Meetings order (#1009, #4634): a date sort by date alone; Relevance by ``rel``, analyzed first, newest."""
+    if date_dir:
+        return f"iso_date {date_dir} NULLS LAST, row_id {date_dir}"
+    return "rel DESC, is_analyzed DESC, iso_date DESC NULLS LAST, row_id DESC"
+
+
+def transcript_pool_order_sql(date_dir: str | None, word_idx: int | None) -> str:
+    """How the bounded transcript pool is chosen (#4634). A date sort takes the newest (or oldest) matches. Relevance
+    takes the transcripts named for the query first, from any date, then the newest, so an older meeting titled
+    "Oral Health Coalition" isn't cut by the pool before it is ordered."""
+    by_date = f"ed.event_date {date_dir or 'DESC'} NULLS LAST, ed.event_document_id {date_dir or 'DESC'}"
+    if date_dir or not word_idx:
+        return by_date
+    return f"(ed.event_title ~* ${word_idx}) DESC, {by_date}"
 
 
 async def search_events_pg(
@@ -1977,12 +2194,14 @@ async def search_events_pg(
         # so we register each value once and reuse its index across both legs.
         params: List[Any] = []
 
-        q_like_idx = q_fts_idx = None
+        q_like_idx = q_fts_idx = q_word_idx = None
         if has_query:
-            params.append(f"%{q}%")
-            q_like_idx = len(params)   # %q% for ILIKE (both legs)
-            params.append(q)
-            q_fts_idx = len(params)    # raw q for plainto_tsquery (both legs)
+            params.append(like_pattern(q))
+            q_like_idx = len(params)   # %q% for transcript title ILIKE (ed leg)
+            params.append(expand_phrase_spellings(q))
+            q_fts_idx = len(params)    # raw q (or curated phrase spellings, #4366) for tsquery (both legs)
+            params.append(word_pattern(q))
+            q_word_idx = len(params)   # the whole query as whole words, for analyzed leg and relevance (#4634, #4638)
 
         state_idx = None
         if state:
@@ -2030,11 +2249,11 @@ async def search_events_pg(
             # event_decision linked by c1_event_id, using the SAME English-FTS
             # predicate as search_decisions_pg / count_decisions.
             em_where.append(
-                f"(em.body_name ILIKE ${q_like_idx} OR em.jurisdiction_name ILIKE ${q_like_idx} "
-                f"OR em.meeting_summary ILIKE ${q_like_idx} OR em.city ILIKE ${q_like_idx} "
+                f"(em.body_name ~* ${q_word_idx} OR em.jurisdiction_name ~* ${q_word_idx} "
+                f"OR em.meeting_summary ~* ${q_word_idx} OR em.city ~* ${q_word_idx} "
                 f"OR EXISTS (SELECT 1 FROM event_decision d "
                 f"WHERE d.c1_event_id = em.c1_event_id "
-                f"AND d.search_tsv @@ plainto_tsquery('english', ${q_fts_idx})))"
+                f"AND d.search_tsv @@ {text_tsquery(q, q_fts_idx)}))"
             )
         if state_idx:
             em_where.append(f"em.state_code = ${state_idx}")
@@ -2137,7 +2356,7 @@ async def search_events_pg(
         # the whole match set. Inlined as an int literal (never user input).
         # Doubled for a query: a transcript matching in title and text is in the pool twice.
         meeting_pool_size = max(MEETING_CANDIDATE_POOL, safe_offset + capped_limit) * (2 if has_query else 1)
-        ed_rows = transcript_rows_sql(q_like_idx, q_fts_idx)
+        ed_rows = transcript_rows_sql(q_like_idx, q_fts_idx, is_phrase_query(q))
 
         # Aligned projection across both legs. `is_analyzed` drives the primary
         # sort; `row_id` is the per-leg stable tiebreaker. Snippet/detoast is
@@ -2151,7 +2370,7 @@ async def search_events_pg(
         # else the named-topic OR-tsquery. None for a plain (unfiltered) browse.
         _match_q = None
         if has_query:
-            _match_q = f"plainto_tsquery('english', ${q_fts_idx})"
+            _match_q = text_tsquery(q, q_fts_idx)
         elif topic_idx:
             _match_q = f"to_tsquery('english', ${topic_idx})"
 
@@ -2218,13 +2437,17 @@ async def search_events_pg(
         else:
             em_snippet = "LEFT(COALESCE(meeting_summary, agenda_summary, ''), 200)"
 
-        # Default: analyzed meetings first, then newest. A date sort (#1009) orders every leg by date alone.
+        # A date sort (#1009) orders every leg by date alone. Relevance (#4634): `rel` first (meeting_relevance_sql),
+        # then analyzed meetings, then newest. Without a query every rel is 0, so a browse keeps analyzed-then-newest.
         _dir = date_sort_direction(sort)
-        meeting_order_by = (
-            f"iso_date {_dir} NULLS LAST, row_id {_dir}"
-            if _dir
-            else "is_analyzed DESC, iso_date DESC NULLS LAST, row_id DESC"
+        meeting_order_by = meeting_order_sql(_dir)
+        em_rel = meeting_relevance_sql(
+            "em", q_word_idx, summary=True, decision_match=text_tsquery(q, q_fts_idx) if q_fts_idx else None
         )
+        ed_rel = "(CASE WHEN ed.title_hit THEN 3 ELSE 0 END)" if q_word_idx else "0"
+        # The transcript pool keeps title matches first, from any date, under Relevance (#4634).
+        ed_pool_order = transcript_pool_order_sql(_dir, q_word_idx)
+        ed_title_hit = f"(ed.event_title ~* ${q_word_idx})" if q_word_idx else "FALSE"
 
         dm_leg_sql = (
             f"""
@@ -2248,7 +2471,8 @@ async def search_events_pg(
                         NULL::text                    AS agenda_summary,
                         dm.video_id,
                         dm.video_url,
-                        NULL::varchar                 AS c1_event_id
+                        NULL::varchar                 AS c1_event_id,
+                        0                             AS rel
                     FROM data_center_meeting_mention dm
                     WHERE {dm_where_sql}
                     ORDER BY dm.video_id, dm.passage_index
@@ -2284,7 +2508,8 @@ async def search_events_pg(
                     em.agenda_summary,
                     em.video_id,
                     NULL::text                    AS video_url,
-                    em.c1_event_id
+                    em.c1_event_id,
+                    {em_rel}                      AS rel
                 FROM event_meeting em
                 WHERE {em_where_sql}
 
@@ -2308,7 +2533,8 @@ async def search_events_pg(
                         NULL::text                    AS agenda_summary,
                         ed.video_id,
                         ed.video_url,
-                        NULL::varchar                 AS c1_event_id
+                        NULL::varchar                 AS c1_event_id,
+                        {ed_rel}                      AS rel
                     FROM (
                         -- Bounded pool of the most-RECENT matching transcripts, so
                         -- DISTINCT ON never sorts the full ~72k-row match set of a
@@ -2318,13 +2544,14 @@ async def search_events_pg(
                             ed.event_document_id, ed.event_title, ed.jurisdiction_name,
                             ed.jurisdiction_type, ed.state_code, ed.state, ed.city,
                             ed.event_date, ed.video_id, ed.video_url,
-                            {ed_key} AS meeting_key
+                            {ed_key} AS meeting_key,
+                            {ed_title_hit} AS title_hit
                         FROM {ed_rows}
                         WHERE {ed_where_k}
-                        ORDER BY ed.event_date DESC NULLS LAST, ed.event_document_id DESC
+                        ORDER BY {ed_pool_order}
                         LIMIT {meeting_pool_size}
                     ) ed
-                    ORDER BY ed.meeting_key, (ed.video_id = ed.meeting_key) DESC,
+                    ORDER BY ed.meeting_key, (ed.video_id = ed.meeting_key) DESC, ed.title_hit DESC,
                         ed.event_date DESC NULLS LAST, ed.event_document_id DESC
                 ) ed_distinct
                 {dm_leg_sql}
@@ -2403,16 +2630,10 @@ async def search_events_pg(
                         }
                     ))
                 else:
-                    # Unanalyzed transcript: no /meetings/{id} drilldown exists, so
-                    # link to the source video. Most orphan transcripts carry only
-                    # a YouTube video_id (video_url null), so synthesize the watch
-                    # URL from it. analysis_pending=True is the frontend contract
-                    # for the "Analysis pending" badge.
-                    if row['video_url']:
-                        url = row['video_url']
-                    else:
-                        # #2943: None for an 'openpublica:<id>' key, which has no YouTube page.
-                        url = youtube_watch_url(row['video_id']) or ''
+                    # #4948: always open our in-app meeting detail page (embedded video + source info)
+                    # rather than sending readers off-site to YouTube. analysis_pending=True is the
+                    # frontend contract for the "Analysis pending" badge.
+                    url = _internal_meeting_url(row['video_id'], row['video_url'])
                     results.append(SearchResult(
                         result_type='meeting',
                         title=title,
@@ -2534,6 +2755,79 @@ async def suggest_corrected_query(raw: str | None) -> str | None:
         return None
 
 
+DC_PASSAGE_RESULT_CAP = 3
+
+
+async def search_data_center_meeting_passages_pg(
+    conn,
+    query: str,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    limit: int = DC_PASSAGE_RESULT_CAP,
+) -> List[SearchResult]:
+    """Passages from the recordings of company-hosted data center meetings (#552).
+
+    Reads public.data_center_community_event_passage: ~3-minute windows of a confirmed event's own
+    recording (never a news channel's coverage), with the matching words in <mark>. Each result links
+    to the video at the window's first second and says the host is a company, not a government.
+    Returns [] when the table is not published yet.
+    """
+    where = [f"to_tsvector('english', passage_text) @@ {text_tsquery(query, 1)}"]
+    params: list = [expand_phrase_spellings(query)]
+    if state:
+        params.append(state.upper())
+        where.append(f"state_code = ${len(params)}")
+    if city and city.strip():
+        params.append(city.strip())
+        where.append(f"lower(city) = lower(${len(params)})")
+    params.append(max(1, limit))
+    sql = f"""
+        SELECT community_event_passage_id, community_event_id, video_id, watch_url, start_seconds,
+               event_title, event_date, host_name, project_name, city, state_code, state,
+               ts_headline('english', passage_text, {text_tsquery(query, 1)},
+                           'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>') AS snippet
+        FROM data_center_community_event_passage
+        WHERE {" AND ".join(where)}
+        ORDER BY ts_rank(to_tsvector('english', passage_text), {text_tsquery(query, 1)}) DESC,
+                 event_date DESC NULLS LAST, community_event_passage_id
+        LIMIT ${len(params)}
+    """
+    try:
+        rows = await conn.fetch(sql, *params)
+    except asyncpg.exceptions.UndefinedTableError:
+        return []
+    results: List[SearchResult] = []
+    for row in rows:
+        date_str = row['event_date'].strftime('%Y-%m-%d') if row['event_date'] else ''
+        place = ", ".join(p for p in (row['city'], row['state']) if p)
+        host = f"Hosted by {row['host_name']}" if row['host_name'] else "Hosted by a company"
+        results.append(SearchResult(
+            result_type='document',
+            title=row['event_title'] or 'Company-hosted community meeting',
+            subtitle=" - ".join(p for p in (host + " (company meeting, not a government meeting)", place, date_str) if p),
+            description=row['snippet'] or '',
+            url=row['watch_url'],
+            score=1.0,
+            metadata={
+                'document_id': row['community_event_passage_id'],
+                'document_type': 'transcript',
+                'document_source': 'data_center_community_event',
+                'community_event_id': row['community_event_id'],
+                'video_id': row['video_id'],
+                'video_url': row['watch_url'],
+                'start_seconds': float(row['start_seconds']) if row['start_seconds'] is not None else None,
+                'host_name': row['host_name'],
+                'project_name': row['project_name'],
+                'state': row['state'],
+                'state_code': row['state_code'],
+                'city': row['city'],
+                'date': date_str,
+            },
+        ))
+    return results
+
+
+
 async def search_documents_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -2611,19 +2905,20 @@ async def search_documents_pg(
         # match set. ts_headline reads raw `content` for the LIMIT window only.
         if query and query.strip():
             where_clauses.append(
-                f"to_tsvector('english', content) @@ plainto_tsquery('english', ${param_idx})"
+                f"to_tsvector('english', content) @@ {text_tsquery(query, param_idx)}"
             )
-            params.append(query)
+            params.append(expand_phrase_spellings(query))
             q_idx = param_idx
             param_idx += 1
 
             order_by = (
+                f"{phrase_boost_order_sql('__RANK_TSV__', query, q_idx)}"
                 f"ts_rank(__RANK_TSV__, "
-                f"plainto_tsquery('english', ${q_idx})) DESC, event_date DESC NULLS LAST"
+                f"{text_tsquery(query, q_idx)}) DESC, event_date DESC NULLS LAST"
             )
             # Highlighted snippet around the matching passage
             snippet_sql = (
-                f"ts_headline('english', content, plainto_tsquery('english', ${q_idx}), "
+                f"ts_headline('english', content, {text_tsquery(query, q_idx)}, "
                 f"'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>')"
             )
         else:
@@ -2758,19 +3053,9 @@ async def search_documents_pg(
                 title = row['event_title'] or 'Meeting transcript'
                 subtitle = f"{location} - {date_str}".strip(' -')
 
-                # event_id is nullable (orphan transcripts have no golden event);
-                # deep-link to the meeting when one exists, else fall back to the
-                # source video. Most orphan transcripts carry only a YouTube
-                # video_id (video_url is null), so synthesize the watch URL from
-                # it — otherwise the card has nothing to link to.
-                if row['event_id'] is not None and row['video_id']:
-                    # #4211: the old /documents page is gone; this page holds the video, summary and transcript.
-                    url = f"/meetings/video/{quote(str(row['video_id']), safe=':')}"
-                elif row['video_url']:
-                    url = row['video_url']
-                else:
-                    # #2943: None for an 'openpublica:<id>' key, which has no YouTube page.
-                    url = youtube_watch_url(row['video_id']) or ''
+                # #4948 / #4211: open our in-app meeting detail page (video, summary, transcript, source info)
+                # for every transcript passage, including orphan rows with event_id IS NULL.
+                url = _internal_meeting_url(row['video_id'], row['video_url'])
 
                 results.append(SearchResult(
                     result_type='document',
@@ -2800,6 +3085,13 @@ async def search_documents_pg(
                         'corrected_query': corrected_query,
                     }
                 ))
+
+            # #552: a few passages from company-hosted meeting recordings, on the first page of a text search.
+            if query and query.strip() and offset == 0 and not (county_fips and county_fips.strip()):
+                try:
+                    results.extend(await search_data_center_meeting_passages_pg(conn, query, state, city))
+                except Exception as dc_err:  # never let the extra leg break document search
+                    logger.warning("data center meeting passages skipped: {}", dc_err)
 
             logger.info(f"📄 PostgreSQL documents search: {len(results)} results")
             return results
@@ -2890,18 +3182,19 @@ async def search_meeting_documents_pg(
 
         if query and query.strip():
             where_clauses.append(
-                f"{_MEETING_DOC_TSV} @@ plainto_tsquery('english', ${param_idx})"
+                f"{_MEETING_DOC_TSV} @@ {text_tsquery(query, param_idx)}"
             )
-            params.append(query)
+            params.append(expand_phrase_spellings(query))
             q_idx = param_idx
             param_idx += 1
 
             order_by = (
-                f"ts_rank({_MEETING_DOC_RANK_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
+                f"{phrase_boost_order_sql(_MEETING_DOC_RANK_TSV, query, q_idx)}"
+                f"ts_rank({_MEETING_DOC_RANK_TSV}, {text_tsquery(query, q_idx)}) DESC, "
                 "doc_date DESC NULLS LAST"
             )
             _opening = f"left(coalesce(content, meeting_title, ''), {MEETING_DOC_SNIPPET_CHARS})"
-            _tsq = f"plainto_tsquery('english', ${q_idx})"
+            _tsq = text_tsquery(query, q_idx)
             _hl = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
             # Some documents run to 3 million characters: highlight the opening when the match is in it.
             snippet_sql = (
@@ -3063,17 +3356,20 @@ async def search_bills_pg(
 
         # Text search across title + official number (the only text event_bill carries)
         if query and query.strip():
+            _bill_q_idx = param_idx
             where_clauses.append(f"""(
-                to_tsvector('english', COALESCE(title, '')) @@ plainto_tsquery('english', ${param_idx})
+                to_tsvector('english', COALESCE(title, '')) @@ {text_tsquery(query, _bill_q_idx)}
                 OR LOWER(official_number) LIKE LOWER(${param_idx + 1})
             )""")
             params.append(query)
-            params.append(f"%{query}%")
+            params.append(like_pattern(query))
             param_idx += 2
 
+            _bill_tsv = "to_tsvector('english', COALESCE(title, ''))"
             order_by = (
-                f"ts_rank(to_tsvector('english', COALESCE(title, '')), "
-                f"plainto_tsquery('english', ${param_idx - 2})) DESC, extracted_at DESC"
+                f"{phrase_boost_order_sql(_bill_tsv, query, _bill_q_idx)}"
+                f"ts_rank({_bill_tsv}, "
+                f"{text_tsquery(query, _bill_q_idx)}) DESC, extracted_at DESC"
             )
         else:
             order_by = "extracted_at DESC"
@@ -3494,7 +3790,7 @@ async def search_decisions_pg(
             # event_decision mart) — same expression the column was generated
             # from, so this is a drop-in for the old ad-hoc to_tsvector and uses
             # the index instead of recomputing per row.
-            where_conditions.append(f"(d.search_tsv @@ plainto_tsquery('english', ${param_idx}))")
+            where_conditions.append(f"(d.search_tsv @@ {text_tsquery(query, param_idx)})")
             params.append(query.strip())
             rank_idx = param_idx
             param_idx += 1
@@ -3553,10 +3849,11 @@ async def search_decisions_pg(
         elif s == 'outcome':
             order_by = "d.outcome ASC NULLS LAST, d.extracted_at DESC"
         elif has_query:
-            # relevance (default when there's a text query)
+            # relevance (default when there's a text query): exact phrase matches first
             order_by = (
+                f"{phrase_boost_order_sql('d.search_tsv', query, rank_idx)}"
                 f"ts_rank(d.search_tsv, "
-                f"plainto_tsquery('english', ${rank_idx})) DESC, {meeting_date_expr} DESC NULLS LAST"
+                f"{text_tsquery(query, rank_idx)}) DESC, {meeting_date_expr} DESC NULLS LAST"
             )
         else:
             # relevance with no query -> newest meeting first
@@ -4026,18 +4323,19 @@ async def search_grants_pg(
                 params.append(city.strip())
                 param_idx += 1
 
-        # No tsvector column on public.grant — ILIKE the one %q% pattern across the
-        # three text columns the grant carries.
+        # No tsvector column on public.grant — ILIKE prefilter + whole-word ~*
+        # match (#4634) so "oral health" never returns "Behavioral Health" grants.
         has_query = bool(query and query.strip())
         if has_query:
             q = query.strip()
             where_clauses.append(f"""(
-                grantor_name ILIKE ${param_idx}
-                OR grantee_name ILIKE ${param_idx}
-                OR purpose ILIKE ${param_idx}
+                (grantor_name ILIKE ${param_idx} AND grantor_name ~* ${param_idx + 1})
+                OR (grantee_name ILIKE ${param_idx} AND grantee_name ~* ${param_idx + 1})
+                OR (purpose ILIKE ${param_idx} AND purpose ~* ${param_idx + 1})
             )""")
-            params.append(f"%{q}%")
-            param_idx += 1
+            params.append(like_pattern(q))
+            params.append(word_pattern(q))
+            param_idx += 2
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
@@ -4401,6 +4699,7 @@ async def search_news_pg(
         date_str = story_at.strftime('%Y-%m-%d') if story_at else None
         publisher = r.get("publisher") or ''
         place = r.get("jurisdiction_name") or r.get("state_code") or ''
+        story_id = r.get('news_story_id')
         results.append(SearchResult(
             result_type='news',
             title=re.sub(r"</?mark>", "", r["title"] or "", flags=re.IGNORECASE),
@@ -4409,10 +4708,12 @@ async def search_news_pg(
                 p for p in (publisher, date_str, place, "link searches for the headline" if r.get("url_kind") == "search" else None) if p
             ),
             description=r.get("snippet") or r["title"] or '',
-            url=r["url"],
+            # #5045: open our intermediary news page (source, archive.org when held, summary, citations).
+            url=f"/news/{quote(str(story_id), safe='')}" if story_id else r["url"],
             score=1.0,
             metadata={
-                'news_story_id': r.get('news_story_id'),
+                'news_story_id': story_id,
+                'source_url': r["url"],
                 'source': publisher or None,
                 'date': date_str,
                 'state_code': r.get('state_code'),
@@ -4474,10 +4775,11 @@ def newsletter_matches_sql(
             *scope,
         ]
         if count_only:
+            join_j = "JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id" if scope else ""
             return f"""
                 SELECT count(*) AS n FROM (
                     SELECT 1 FROM weekly_edition_item i
-                    JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
+                    {join_j}
                     WHERE {" AND ".join(where)}
                     GROUP BY i.jurisdiction_id, i.week_start
                 ) x
@@ -4511,9 +4813,10 @@ def newsletter_matches_sql(
     else:
         where = ["NOT e.is_quiet", *date_range_where("e.week_start", dates, params), *scope]
         if count_only:
+            join_j = "JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id" if scope else ""
             return f"""
                 SELECT count(*) AS n FROM weekly_edition e
-                JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
+                {join_j}
                 WHERE {" AND ".join(where)}
             """, params
         cap_p = _p(max(int(cap), 1))

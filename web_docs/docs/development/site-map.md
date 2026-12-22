@@ -68,6 +68,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 Explore the issues shaping communities.
 
 - ✅ **All data stories** `/stories`: one card per topic, for the chosen place
+  - ✅ All topics `/browse-topics`, linked at the foot of the page for the same place. Topics fold into Data stories: the footer and the site menus name only Data stories (owner, 2026-12-18, #4588)
 - 🟡 **Topics**: 3 on staging; all 8 are active in the local database
   - ✅ Data centers
   - ✅ Short-term rentals
@@ -183,7 +184,7 @@ Local news, government and community.
   - ✅ Local laws `/ordinances/…` *(added)*: the Government tab lists the newest, each with its own page
   - ✅ Money and talk *(added)*: what the town spends on each subject beside how often its meetings decide on it, where both are on record (#4226)
   - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
-- 🟡 **Schools**: school districts have place pages and weekly editions, but no section
+- ✅ **Schools** `/jurisdiction/…/schools` *(added)*: the districts with their recorded board meetings, and the public schools; shown only when we hold schools (#4221)
 - ⬜ **Public safety**
 - 🟡 **Community**
   - ✅ Find local help *(added)*: shelter, food, health care, women, pets allowed
@@ -273,13 +274,13 @@ Search and browse the records.
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
 - ✅ **Browse**
-  - ✅ Topics `/browse-topics`
+  - ✅ All topics `/browse-topics`, reached from Data stories (#4588)
   - ✅ All topics, this year against last `/browse-topics/all` *(added)*
   - ✅ Compare communities `/where-towns-stand` *(added)*
   - ✅ Causes `/browse-causes`
   - ✅ Questions `/policy-questions`
   - ✅ Places `/jurisdictions`
-  - ✅ Decisions map `/decisions-map` *(added)*
+  - ✅ Decisions map `/decisions-map` *(added)*: popups link to `/jurisdiction/{geoid}/meetings` when an exact source key matches in `event_meeting_jurisdiction` (#1158)
   - ✅ Public comment by decision `/decision-stance` *(added)*
   - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353). A result we hold links to its page here, where its record and any give button are; others keep only their website (#4409)
   - ✅ People `/people` *(added)*: officials only, each with the government they serve (#4353)
@@ -413,7 +414,7 @@ On every page, and the front door.
   - ✅ Phone menu *(added)*
   - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
-  - ✅ Find my town: a ZIP, or a city or county (#4306)
+  - ✅ Find your town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town
   - ✅ Three doors: Your Town, Data Stories, Search
   - ✅ Data stories
@@ -426,9 +427,9 @@ On every page, and the front door.
   - ✅ Government spending *(added)*
   - ✅ How we know *(added)*: links to How it works and the sources
 - ✅ **Footer** *(added)*
-  - ✅ Explore links *(added)*
+  - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works
-  - ✅ Chat, About, Corrections, Our impact *(added)*
+  - ✅ Chat, About, Corrections, Partners, Our impact *(added)*
   - ✅ Privacy, terms and data provider terms *(added)*
   - ✅ Social links *(added)*
 
@@ -532,6 +533,7 @@ Explain, earn trust and invite people in.
 - ✅ **Editorial standards** `/how-it-works/editorial-standards`
 - ✅ **Data coverage and limitations** `/how-it-works/coverage`
 - ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
+- ✅ **Partners** `/partners`: footer only, sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768); signed-in partners send feedback for moderator triage and see its status on `/profile` (#4770)
 - ✅ **Frequently asked questions** `/how-it-works/questions`
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*

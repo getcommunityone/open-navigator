@@ -84,11 +84,12 @@ def count_hosts(rows: Iterable[dict[str, Any]]) -> list[HostCount]:
     return sorted(hosts.values(), key=lambda h: (-len(h.governments), h.host))
 
 
-def load_links(types: Sequence[str] = (), states: Sequence[str] = (), dsn: str | None = None) -> list[dict[str, Any]]:
+def load_links(types: Sequence[str] = (), states: Sequence[str] = (), dsn: str | None = None,
+               kind: str = "meeting_documents") -> list[dict[str, Any]]:
     import psycopg2
 
-    sql = f"SELECT jurisdiction_id, jurisdiction_type, state_code, url FROM {LINK_TABLE} WHERE kind = 'meeting_documents'"
-    params: list[Any] = []
+    sql = f"SELECT jurisdiction_id, jurisdiction_type, state_code, url FROM {LINK_TABLE} WHERE kind = %s"
+    params: list[Any] = [kind]
     if types:
         sql += " AND jurisdiction_type = ANY(%s)"
         params.append(list(types))
@@ -104,6 +105,11 @@ def load_links(types: Sequence[str] = (), states: Sequence[str] = (), dsn: str |
             return [dict(zip(cols, r)) for r in cur.fetchall()]
     finally:
         conn.close()
+
+
+def count_own_pages(types: Sequence[str] = (), states: Sequence[str] = (), dsn: str | None = None) -> int:
+    """Governments with an agendas page on their own website (kind ``agenda_page``, #4379)."""
+    return len({r["jurisdiction_id"] for r in load_links(types, states, dsn, kind="agenda_page")})
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -133,6 +139,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             w = csv.DictWriter(fh, fieldnames=COLUMNS)
             w.writeheader()
             w.writerows(h.row() for h in hosts)
+    print(f"Governments with an agendas page on their own website: {count_own_pages(types, parse_csv(args.states)):,}")
     logger.success("{:,} outside document hosts", len(hosts))
     return 0
 

@@ -26,6 +26,8 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         if "FROM jurisdictions" in sql:  # the gate's city and town names (#3251): none in these route tests
             return []
+        if "FROM stg_jev__public_safety_news" in sql:
+            return getattr(self, "rationale_rows", [])
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -129,6 +131,34 @@ def test_sql_scopes_to_one_government_by_id():
     assert "s.jurisdiction_id = $5::text" in sql and params[4] == "leavenworth_20103"
     plain, plain_params = news_routes.build_news_query(None, None, None)
     assert "$5" not in plain and len(plain_params) == 4
+
+
+def test_sql_and_route_filter_by_topics_and_return_topic_slug(monkeypatch):
+    """#5009: comma-separated topics filter public-safety news, and each item carries its topic_slug."""
+    sql, params = news_routes.build_news_query(None, None, None, "tuscaloosa_0177256", ["fire-and-ems", "police-staffing"])
+    assert "s.jurisdiction_id = $5::text" in sql and params[4] == "tuscaloosa_0177256"
+    assert "s.topic_slug = ANY($6::text[])" in sql and params[5] == ["fire-and-ems", "police-staffing"]
+
+    conn = _Conn([_row(topic_slug="police-staffing", title="City council approves police budget increase", match_text="police budget")])
+    conn.rationale_rows = [
+        {
+            "news_item_id": "n1",
+            "topic_confidence": 0.91,
+            "is_serious_public_safety_p": 0.22,
+            "is_policy_or_budget_p": 0.96,
+            "severity_score": 1.1,
+        }
+    ]
+    r = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256", "topics": "police-staffing, fire-and-ems, police-staffing"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1
+    assert body["items"][0]["topic_slug"] == "police-staffing"
+    assert body["items"][0]["topic_confidence"] == 0.91
+    assert body["items"][0]["is_policy_or_budget_p"] == 0.96
+    assert body["items"][0]["severity_score"] == 1.1
+    assert body["topic_tracked"] is None
+    assert any(p[-1] == ["fire-and-ems", "police-staffing"] for _, p in conn.calls)
 
 
 def test_a_bad_place_id_is_rejected(monkeypatch):
@@ -314,3 +344,73 @@ def test_the_api_uses_the_cached_place_names_of_the_state():
         assert not news_routes.passes_name_gate("Jackson council approves data center", None, None)
     finally:
         news_routes._place_names_cache.pop("MS", None)
+
+
+# ---- a place's own news-site stories from the Internet Archive (#4916) ----
+
+
+class _LocalConn(_Conn):
+    """news_story answers ``rows``; place_local_news answers ``local`` (or raises ``local_error``)."""
+
+    def __init__(self, rows=None, local=None, local_error: Exception | None = None):
+        super().__init__(rows)
+        self.local = local or []
+        self.local_error = local_error
+
+    async def fetch(self, sql: str, *params: Any):
+        if "FROM place_local_news" in sql:
+            self.calls.append((sql, params))
+            if self.local_error:
+                raise self.local_error
+            return self.local
+        return await super().fetch(sql, *params)
+
+
+def _local(**kw) -> dict[str, Any]:
+    base = _row(
+        news_story_id="l1", news_item_id="i1", topic_slug="local-news", title="City Council delays budget vote",
+        match_text="City Council", url="https://patch.com/alabama/tuscaloosa/council-delays-budget-vote",
+        url_kind="article", source="ia_local_news", publisher="Tuscaloosa, AL Patch",
+        story_at=datetime(2026, 12, 15, tzinfo=UTC), story_at_precision="about",
+        archive_url="https://web.archive.org/web/20261215101010/https://patch.com/alabama/tuscaloosa",
+    )
+    base.update(kw)
+    return base
+
+
+def test_local_news_query_is_place_scoped_and_four_weeks_back():
+    assert news_routes.build_local_news_query(None, None, None) is None  # never national
+    sql, params = news_routes.build_local_news_query("AL", None, "tuscaloosa_0177256")
+    assert "FROM place_local_news" in sql and "make_interval(days => $4::int)" in sql
+    assert "l.jurisdiction_id = $5::text" in sql
+    assert params == ["AL", None, news_routes.CANDIDATE_CAP, 28, "tuscaloosa_0177256"]
+
+
+def test_a_place_without_a_topic_gets_its_news_site_stories_newest_first(monkeypatch):
+    conn = _LocalConn([_row(story_at=datetime(2026, 12, 1, tzinfo=UTC))], [_local()])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["l1", "s1"]
+    local = body["items"][0]
+    assert local["source"] == "ia_local_news" and local["publisher"] == "Tuscaloosa, AL Patch"
+    assert local["title_marked"] == "<mark>City Council</mark> delays budget vote"
+    assert local["archive_url"].startswith("https://web.archive.org/web/")
+    assert body["items"][1]["archive_url"] is None
+
+
+def test_a_topic_request_reads_no_news_site_stories(monkeypatch):
+    conn = _LocalConn([_row()], [_local()])
+    body = _get(monkeypatch, conn, {"topic": "data-centers", "jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["s1"]
+    assert all("place_local_news" not in sql for sql, _ in conn.calls)
+
+
+def test_news_site_stories_pass_the_same_name_gate(monkeypatch):
+    conn = _LocalConn([], [_local(title="Mary Ann Smith joins city council race")])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert body["items"] == [] and body["total"] == 0
+
+
+def test_an_unpublished_place_local_news_still_serves_the_other_stories(monkeypatch):
+    conn = _LocalConn([_row()], local_error=asyncpg.exceptions.UndefinedTableError("place_local_news"))
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["s1"]

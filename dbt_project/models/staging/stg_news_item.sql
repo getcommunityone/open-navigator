@@ -9,6 +9,7 @@
       topic_query_ids  text[] of curated_topics.query_id the story was fetched for
       organizations    jsonb array, kept for later steps
     story_at is when the story was published, else when we first saw it.
+    archive_url: the Internet Archive's saved copy of the homepage that listed the story (ia_local_news, #4916).
     No person names are read from the stories.
 */
 
@@ -33,6 +34,8 @@ select
     case when jsonb_typeof(raw -> 'topic_query_ids') = 'array'
          then array(select jsonb_array_elements_text(raw -> 'topic_query_ids'))
          else array[]::text[] end                                 as topic_query_ids,
+    nullif(raw ->> 'wayback_url', '')::text                       as archive_url,
+    nullif(btrim(raw ->> 'author'), '')::text                     as author,
     first_seen_at::timestamptz                                    as first_seen_at,
     last_seen_at::timestamptz                                     as last_seen_at
 from {{ source('bronze', 'bronze_news_item') }}

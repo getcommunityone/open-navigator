@@ -27,6 +27,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { stateName } from '../utils/routeMeta'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
 import { homeDrilledPlace } from '../utils/headerPlace'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
 const TEAL = '#0f766e'
@@ -61,20 +62,22 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
 /* Sized so a three-line title, the subhead and both buttons fit one laptop screen (#1176). */
 .v9 .home-story-headline { font-size: clamp(24px, 2.5vw, 36px); font-weight: 800; line-height: 1.12; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
-.v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 34em; }
+.v9 .home-story-text { min-width: 0; overflow-x: clip; }
+.v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 100%; overflow-wrap: anywhere; }
 .v9 .home-story-basis { margin: 8px 0 0; font-size: 14px; color: #57534e; }
 .v9 .story-basis-more { margin-top: 6px; font-size: 14px; color: #57534e; }
 .v9 .story-basis-more > summary { cursor: pointer; color: #0f766e; font-weight: 600; }
 /* Always reachable (owner, 2026-11-26): when the card pushes the buttons below the fold, they stick to the bottom of
    the screen until their own place scrolls into view, then sit there. */
-.v9 .home-story-actions { position: sticky; bottom: 0; z-index: 5; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(to top, #fff 78%, rgba(255,255,255,0)); }
+.v9 .home-story-actions { position: sticky; bottom: 0; z-index: 5; width: 100%; box-sizing: border-box; align-self: stretch;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: #fff; border-top: 1px solid #e7e5e4; }
 .v9 .home-story-drill { margin: 10px 0 0; font-size: 13.5px; color: #57534e; }
 .v9 .home-story-drill strong { color: #1c1917; }
 .v9 .home-story-map { position: relative; }
 /* #2639: readable sizes for the words around the map and in its card (were 11-12px). The map's controls grow on a wide
    screen only, where the row has room; the card's rows and "What happens next" grow everywhere. */
-/* #2669: the phone too: the controls at 14px; the Compare row's checkbox reads "Exclude neutral" and fits the row. */
+/* #2669: the phone too: the controls at 14px; the Compare row's checkbox reads "Leave no-side places grey" and fits the row. */
 .v9 .home-story-map .topic-question-menu, .v9 .home-story-map .topic-compare-menu { font-size: 14px; }
 .v9 .home-story-map .topic-question-menu .folio-select, .v9 .home-story-map .topic-compare-menu .folio-select { font-size: 14px; }
 @media (min-width: 768px) {
@@ -193,8 +196,8 @@ const TRUST_LINKS = [
   { to: '/how-it-works/sources', label: 'Where our information comes from' },
   { to: '/how-it-works/coverage', label: 'What we cover' },
   { to: '/how-it-works/ai', label: 'How we use AI' },
-  { to: '/about#impact', label: 'Our impact' },
-  { to: '/explore', label: 'Ways to take part' },
+  { to: '/about#impact', label: 'Our aims' },
+  { to: '/explore', label: 'Take action' },
   { to: '/corrections', label: 'Ask for a correction' },
 ]
 
@@ -448,7 +451,7 @@ export default function HomeV9() {
             national={national}
             stateCode={stateCode}
             city={city}
-            county={location?.county || undefined}
+            county={stateCode && location?.state === stateCode ? location?.county || undefined : undefined}
             window={when.window}
             placeLabel={placeLabel}
           />
@@ -463,6 +466,9 @@ export default function HomeV9() {
           <p style={{ fontSize: 16, color: '#44403c', lineHeight: 1.5, margin: '8px 0 0', maxWidth: '46em' }}>
             We read public records: meeting videos, agendas, votes, budgets and nonprofit filings. We link to the
             records behind what we say. CommunityOne is a nonprofit, and the site is free.
+          </p>
+          <p data-neutral-line="" style={{ fontSize: 14, color: '#44403c', lineHeight: 1.5, margin: '8px 0 0', maxWidth: '46em' }}>
+            {NEUTRAL_LINE}
           </p>
           <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: '4px 24px' }}>
             {TRUST_LINKS.map((l) => (

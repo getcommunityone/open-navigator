@@ -1,0 +1,77 @@
+version: 2
+
+# #4677: how many read meetings each roster member spoke in. Design: web_docs/docs/development/body-member-speaking.md
+
+models:
+  - name: body_member_speaking
+    description: >
+      One row per (governing_body_id, body_membership_id): how many meetings of that body have a passed speaker-turn
+      reading (meetings_read), how many of those meetings had a rules-matched official turn for that member
+      (meetings_spoke), and the share (null when meetings_read < 20). Committees with no roster have no rows.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [governing_body_id, body_membership_id]
+      - type: foreign_key
+        columns: [body_membership_id]
+        to: ref('body_membership')
+        to_columns: [body_membership_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - governing_body_id
+              - body_membership_id
+    columns:
+      - name: governing_body_id
+        description: "FK to governing_body: the body whose read meetings are counted."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: body_membership_id
+        description: "FK to body_membership: the member's roster row."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('body_membership')
+                field: body_membership_id
+      - name: jurisdiction_id
+        description: "FK to jurisdictions: the government the body belongs to."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: member_name
+        description: "The official's roster name (body_membership.member_name)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: role_title
+        description: "The official's role title on the roster (nullable)."
+        data_type: text
+      - name: meetings_read
+        description: "Distinct meeting_body videos for this body with a passed speaker-turn reading."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: meetings_spoke
+        description: "Distinct read meetings where at least one official turn matched this member."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: share_spoke
+        description: "meetings_spoke / meetings_read rounded to 4 decimals; null when meetings_read < 20."
+        data_type: numeric(5, 4)

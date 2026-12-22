@@ -95,6 +95,7 @@ def _item(**kw) -> dict[str, Any]:
         state="Alabama",
         source_url="https://example.test/hb2012",
         bill_uid="487ef513d1fe883f363eadd5bf2d238c",
+        local_legislation_id=None,
     )
     base.update(kw)
     return base
@@ -110,15 +111,27 @@ def test_list_shapes_cards_and_urls(get) -> None:
             level="local",
             identifier="Ord 5",
             bill_uid=None,
+            local_legislation_id="deadbeef" * 4,
             jurisdiction_name="Tuscaloosa",
             source_url="https://city.test/ord5",
         ),
+        _item(
+            legislative_item_id="c3",
+            item_type="resolution",
+            item_subtype="resolution",
+            level="local",
+            identifier="Res 9",
+            bill_uid=None,
+            local_legislation_id="cafebabe" * 4,
+            jurisdiction_name="Tuscaloosa",
+            source_url="https://city.test/res9",
+        ),
     ]
-    r = get(_Conn(rows=rows, total=2), "/api/legislation")
+    r = get(_Conn(rows=rows, total=3), "/api/legislation")
     assert r.status_code == 200
     body = r.json()
-    assert body["total"] == 2
-    first, second = body["items"]
+    assert body["total"] == 3
+    first, second, third = body["items"]
     assert (
         first["url"] == "/bill/487ef513d1fe883f363eadd5bf2d238c"
     )  # state bill: the site page
@@ -126,8 +139,10 @@ def test_list_shapes_cards_and_urls(get) -> None:
         first["introduced_date"] == "2026-02-01"
         and first["final_action_date"] == "2026-05-02"
     )
-    assert second["url"] == "https://city.test/ord5"  # local: the source
+    assert second["url"] == f"/ordinances/{'deadbeef' * 4}"  # local ordinance: our details page
+    assert second["source_url"] == "https://city.test/ord5"
     assert second["jurisdiction_name"] == "Tuscaloosa"
+    assert third["url"] == "https://city.test/res9"  # local resolution without detail page: source fallback
 
 
 def test_list_order_paging_and_defaults(get) -> None:

@@ -53,3 +53,46 @@ describe('HomeStoryTitle ⓘ', () => {
     expect(html).toMatch(/<span class="home-place-nowrap">centers\.<span class="how-calculated"/)
   })
 })
+
+// #4773: the real h2 holds only the plain sentence (sr-only); PlaceControl, TopicSelect (and its <option>s), and the ⓘ
+// sit in a sibling div, matching components/stance/SentenceHeading (#2206).
+describe('HomeStoryTitle accessible heading (#4773)', () => {
+  it('keeps dropdown options, carets, place hint, and ⓘ out of the h2', () => {
+    const control = {
+      value: 'dc',
+      options: [
+        { value: 'dc', label: 'Data centers' },
+        { value: 'pb', label: 'Pickleball' },
+        { value: 'str', label: 'Short-term rentals' },
+      ],
+      onPick: () => {},
+    }
+    const caption = {
+      template: ['What ', { blank: 'place' }, ' said about ', { blank: 'topic' }, '.'],
+      place: 'America',
+      basis: 'Counted from 12 meetings.',
+    } as never
+    const html = renderToStaticMarkup(
+      <HomeStoryTitle
+        id="home-story-dc"
+        className="font-display home-story-headline"
+        caption={caption}
+        topic="data centers"
+        scope={{ stateName: null, stateCode: null, city: null } as never}
+        onPlaceApply={() => {}}
+        topicControl={control}
+      />,
+    )
+    const h2 = html.match(/<h2[^>]*>(.*?)<\/h2>/)
+    expect(h2?.[1]).toBe('What America said about data centers.')
+    expect(h2?.[0]).toContain('class="sr-only"')
+    expect(h2?.[1]).not.toContain('▾')
+    expect(h2?.[1]).not.toContain('Choose a place')
+    expect(h2?.[1]).not.toContain('Pickleball')
+    expect(h2?.[1]).not.toContain('how-calculated')
+    expect(html.indexOf('<select')).toBeGreaterThan(html.indexOf('</h2>'))
+    expect(html.indexOf('how-calculated')).toBeGreaterThan(html.indexOf('</h2>'))
+    expect(html.indexOf('id="home-story-dc"')).toBeGreaterThan(html.indexOf('</h2>'))
+    expect(html).toContain('aria-label="Topic"')
+  })
+})

@@ -62,6 +62,14 @@ class BodyMember(BaseModel):
         False,
         description="The biography mentions the official's family. Shown as the official published it (owner, #4403); flagged for review.",
     )
+    meetings_read: Optional[int] = Field(
+        None,
+        description="Distinct meetings of this body with a passed speaker-turn reading (#4677); null when unavailable.",
+    )
+    meetings_spoke: Optional[int] = Field(
+        None,
+        description="Read meetings of this body in which a rules-matched official turn belonged to this member (#4677).",
+    )
 
 
 class RecentSpeaker(BaseModel):
@@ -164,12 +172,37 @@ _BODIES_SQL = """
 _MEMBERS_SQL = """
     SELECT bm.body_membership_id, bm.governing_body_id, bm.person_id, bm.member_name, bm.role, bm.role_title,
            bm.district, bm.start_date, bm.end_date, bm.is_current, bm.source,
-           pg.photo_url, left(nullif(trim(pg.biography), ''), 600) AS biography
+           pg.photo_url, left(nullif(trim(pg.biography), ''), 600) AS biography,
+           bms.meetings_read, bms.meetings_spoke
+    FROM public.body_membership AS bm
+    LEFT JOIN public.person_government AS pg ON pg.person_id = bm.person_id
+    LEFT JOIN public.body_member_speaking AS bms
+           ON bms.governing_body_id = bm.governing_body_id
+          AND bms.body_membership_id = bm.body_membership_id
+    WHERE bm.governing_body_id = ANY($1::text[])
+      AND (bm.is_current OR bm.end_date >= current_date - 365)
+"""
+
+# A served copy built before #4677 has no body_member_speaking table: members still load with null counts.
+_MEMBERS_SQL_PRE_SPEAKING = """
+    SELECT bm.body_membership_id, bm.governing_body_id, bm.person_id, bm.member_name, bm.role, bm.role_title,
+           bm.district, bm.start_date, bm.end_date, bm.is_current, bm.source,
+           pg.photo_url, left(nullif(trim(pg.biography), ''), 600) AS biography,
+           NULL::integer AS meetings_read, NULL::integer AS meetings_spoke
     FROM public.body_membership AS bm
     LEFT JOIN public.person_government AS pg ON pg.person_id = bm.person_id
     WHERE bm.governing_body_id = ANY($1::text[])
       AND (bm.is_current OR bm.end_date >= current_date - 365)
 """
+
+
+async def _fetch_members(conn: Any, body_ids: list[str]) -> list[dict[str, Any]]:
+    if not body_ids:
+        return []
+    try:
+        return [dict(r) for r in await conn.fetch(_MEMBERS_SQL, body_ids)]
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+        return [dict(r) for r in await conn.fetch(_MEMBERS_SQL_PRE_SPEAKING, body_ids)]
 
 _SPEAKERS_SQL = """
     SELECT governing_body_id, person_id, member_name, role, meetings_heard, last_heard_date,
@@ -296,7 +329,7 @@ async def get_jurisdiction_bodies(jurisdiction_id: str) -> JurisdictionBodies:
                     raise HTTPException(status_code=404, detail="Unknown jurisdiction")
                 bodies = [dict(r) for r in await conn.fetch(_BODIES_SQL, jur["jurisdiction_id"])]
                 ids = [b["governing_body_id"] for b in bodies]
-                members = [dict(r) for r in await conn.fetch(_MEMBERS_SQL, ids)] if ids else []
+                members = await _fetch_members(conn, ids)
                 speakers = [dict(r) for r in await conn.fetch(_SPEAKERS_SQL, ids)] if ids else []
         except HTTPException:
             raise
@@ -327,7 +360,7 @@ async def get_body(governing_body_id: str, limit: int = Query(25, ge=1, le=25)) 
                 row = await conn.fetchrow(_BODY_SQL, governing_body_id)
                 if row is None:
                     raise HTTPException(status_code=404, detail="Unknown body")
-                members = [dict(r) for r in await conn.fetch(_MEMBERS_SQL, [governing_body_id])]
+                members = await _fetch_members(conn, [governing_body_id])
                 speakers = [dict(r) for r in await conn.fetch(_SPEAKERS_SQL, [governing_body_id])]
                 meetings = [dict(r) for r in await conn.fetch(_MEETINGS_SQL, governing_body_id, limit)]
         except HTTPException:

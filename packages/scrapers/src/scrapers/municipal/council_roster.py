@@ -124,12 +124,12 @@ CONFIGS: dict[str, MunicipalCouncilConfig] = {
     ),
     "atlanta": MunicipalCouncilConfig(
         slug="atlanta",
-        url="https://www.atlantaga.gov/government/city-council",
+        url="https://citycouncil.atlantaga.gov/home",
         # Matches the jurisdiction string on Atlanta's OpenStates mayor (Andre
-        # Dickens) so the seed override join + ?city=Atlanta line up. NOTE: the
-        # council roster is not curated yet — Atlanta is wired here primarily for
-        # mayor profile scraping (OFFICIAL_PROFILE_SOURCES below), which carries
-        # the state metadata the official_photo_override seed needs.
+        # Dickens) so the seed override join + ?city=Atlanta line up. The
+        # curated roster below holds the 16 council seats (president, districts
+        # 1-12, posts 1-3 at-large); mayor profile scraping uses
+        # OFFICIAL_PROFILE_SOURCES below.
         jurisdiction="Atlanta Government",
         state_code="GA",
         state="Georgia",
@@ -321,6 +321,28 @@ CURATED_ROSTERS: dict[str, list[CouncilMember]] = {
         CouncilMember("Benjamin J. Weber", "City Councilor", "Boston Government", "MA", "Massachusetts", "District 6"),
         CouncilMember("Miniard Culpepper", "City Councilor", "Boston Government", "MA", "Massachusetts", "District 7"),
         CouncilMember("Sharon Durkan", "City Councilor", "Boston Government", "MA", "Massachusetts", "District 8"),
+    ],
+    # Atlanta City Council: Council President + 12 district seats + 3 at-large
+    # posts (no mayor — Andre Dickens is already in OpenStates/contact_official).
+    # Source: https://citycouncil.atlantaga.gov/other/council-contact-information
+    # (linked from https://citycouncil.atlantaga.gov/home; read 2026-12-20).
+    "atlanta": [
+        CouncilMember("Marci Collier Overstreet", "City Council President", "Atlanta Government", "GA", "Georgia", None, email="MCOverstreet@atlantaga.gov", phone="(404) 330-6052"),
+        CouncilMember("Jason Winston", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 1", email="jwinston@atlantaga.gov", phone="(404) 330-6039"),
+        CouncilMember("Kelsea Bond", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 2", email="Kbond@atlantaga.gov", phone="(404) 330-6038"),
+        CouncilMember("Byron Amos", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 3", email="bdamos@atlantaga.gov", phone="(404) 330-6046"),
+        CouncilMember("Jason Dozier", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 4", email="jdozier@atlantaga.gov", phone="(404) 330-6047"),
+        CouncilMember("Liliana Bakhtiari", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 5", email="lbakhtiari@atlantaga.gov", phone="(404) 330-6048"),
+        CouncilMember("Alex Wan", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 6", email="awan@atlantaga.gov", phone="(404) 330-6049"),
+        CouncilMember("Thomas Worthy", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 7", email="Tworthy@atlantaga.gov", phone="(404) 330-6050"),
+        CouncilMember("Mary Norwood", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 8", email="mnorwood@atlantaga.gov", phone="(404) 330-6051"),
+        CouncilMember("Dustin Hillis", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 9", email="drhillis@atlantaga.gov", phone="(404) 330-6044"),
+        CouncilMember("Andrea L. Boone", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 10", email="aboone@atlantaga.gov", phone="(404) 330-6055"),
+        CouncilMember("Wayne Martin", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 11", email="Wmartin@atlantaga.gov", phone="(404) 330-6054"),
+        CouncilMember("Antonio Lewis", "City Councilor", "Atlanta Government", "GA", "Georgia", "District 12", email="anlewis@atlantaga.gov", phone="(404) 330-6053"),
+        CouncilMember("Michael Julian Bond", "City Councilor", "Atlanta Government", "GA", "Georgia", "Post 1 At-Large", email="mbond@atlantaga.gov", phone="(404) 330-6770"),
+        CouncilMember("Matt Westmoreland", "City Councilor", "Atlanta Government", "GA", "Georgia", "Post 2 At-Large", email="mswestmoreland@atlantaga.gov", phone="(404) 330-6302"),
+        CouncilMember("Eshé Collins", "City Councilor", "Atlanta Government", "GA", "Georgia", "Post 3 At-Large", email="ESCollins@atlantaga.gov", phone="(404) 330-6041"),
     ],
     # Kingsport, TN — Board of Mayor and Aldermen (BMA): mayor + vice mayor + 5
     # aldermen, all elected AT-LARGE (no districts). Unlike Tuscaloosa/Boston, this

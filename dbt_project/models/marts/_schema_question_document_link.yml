@@ -1,0 +1,113 @@
+version: 2
+
+# gold.question_document_link — curated policy question <-> meeting agenda/minutes links
+# with a stored, highlighted, verbatim evidence passage (#545).
+
+models:
+  - name: question_document_link
+    description: >
+      gold.question_document_link — one row per (question_id, event_meeting_document_id):
+      a curated/featured policy question (curated_policy_questions seed) whose alias phrase(s)
+      matched an agenda or minutes document's extracted body text, with a verbatim ts_headline
+      passage marking the matched words. Complements question_transcript_link for governments
+      that post agendas or minutes without video transcripts (no YouTube junk-channel gate).
+      Keyword signal only; NO LLM.
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'civic', 'policy-questions', 'documents', 'keyword-fts']
+      contract:
+        enforced: true
+    columns:
+      - name: question_document_link_id
+        description: "Primary key — md5(question_id || '|' || event_meeting_document_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: question_id
+        description: "FK -> policy_question.question_id (enforced). Curated policy questions only."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('policy_question')
+            to_columns: [question_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('policy_question')
+                field: question_id
+      - name: event_meeting_document_id
+        description: "FK -> event_meeting_document.event_meeting_document_id (enforced)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('event_meeting_document')
+            to_columns: [event_meeting_document_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting_document')
+                field: event_meeting_document_id
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (enforced); null when the document carries a legacy slug not in jurisdictions."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code (passthrough from event_meeting_document). Never null."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state
+        description: "Full state name (event_meeting_document.state, else jurisdictions.state_name)."
+        data_type: text
+      - name: document_date
+        description: "Meeting date the document is for (event_meeting_document.doc_date)."
+        data_type: date
+      - name: document_type
+        description: "Document kind — 'agenda' or 'minutes'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['agenda', 'minutes']
+      - name: document_url
+        description: "URL of the agenda or minutes document."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: n_alias_hits
+        description: "Count of DISTINCT curated alias phrases that matched this document."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: evidence_passage
+        description: >
+          Verbatim excerpt from the document text (ts_headline, up to 2 fragments joined
+          by ' … ') with the matched alias words wrapped in <mark>…</mark>. Null when
+          screened for first-person status on sensitive policy questions (#1135).
+        data_type: text

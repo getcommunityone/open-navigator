@@ -21,7 +21,9 @@ Filters (all query-time, shared by the list and the facets so their counts agree
 
 The list is ordered newest action first: coalesce(final_action_date, introduced_date)
 DESC NULLS LAST, then identifier. ``url`` is the site's bill page (/bill/{bill_uid})
-for a state bill or resolution and the source's own page otherwise.
+for a state bill or resolution, the site's ordinance page
+(/ordinances/{local_legislation_id}) for a local ordinance, and the source's own page
+otherwise.
 """
 
 from __future__ import annotations
@@ -210,6 +212,8 @@ def _iso(value: Any) -> str | None:
 def _item_url(row: Any) -> str | None:
     if row["bill_uid"]:
         return f"/bill/{row['bill_uid']}"
+    if row["item_type"] == "ordinance" and row.get("local_legislation_id"):
+        return f"/ordinances/{row['local_legislation_id']}"
     return row["source_url"]
 
 

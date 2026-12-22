@@ -164,12 +164,49 @@ about 321 million, fits). The share is computed in the report, in Python.
 
 - A government with no population (`NULL`) is left out of both the numerator and the denominator. It is never read as 0
   people.
-- **Townships have no population loaded** (all 16,203 are `NULL`), so every town population figure is `NULL`: "not
-  available". A separate issue loads township population.
+- **Towns and townships** take their population from the Census Bureau's population estimates (#4468): the ACS table
+  behind `jurisdictions.population` holds places, not county subdivisions. `python -m ingestion.census.load_subcounty_population`
+  loads `sub-est2025.csv` (vintage 2025, July 1 2025 estimates) into `bronze.bronze_census_subcounty_population`, and
+  `jurisdictions` uses it for a 10-digit (county subdivision) geoid with no ACS figure. Measured read-only on
+  2026-12-18: 16,193 of the 16,203 township governments match (21,006 of 36,421 town rows, 104.6 million people).
+  `jurisdictions` is `protected_after_drop`, so the figures appear after the owner's next build of it; until then
+  town shares stay "not available".
 - **Special districts have no population**, so their population measures are `NULL` too.
 - 2,287 school districts have no population in `jurisdictions`; their shares cover the 9,919 that do.
 - A kind whose total population is 0 or missing gives "not available", not a share.
 - The share's change is shown in points since the prior stored day.
+
+### Metro areas (#4468)
+
+The owner asked for a fairer percent complete by metro area. The first step is in the warehouse: `gold.cbsa_county`, one
+row per county in a metropolitan or micropolitan statistical area (CBSA), from the Census Bureau's current delineation
+(July 2023, OMB Bulletin 23-01, Lists 1 and 2; public domain).
+
+- **Load:** `python -m ingestion.census.load_cbsa_delineation` downloads the two files once to `data/cache/census/cbsa/`
+  and upserts `bronze.bronze_census_cbsa_county` (1,915 counties) and `bronze.bronze_census_cbsa_principal_city`
+  (1,294 principal cities). `--dry-run` reads and counts without writing.
+- **Model:** `cbsa_county` (primary key `county_jurisdiction_id`; `cbsa_code`, `cbsa_title`, `cbsa_type` metropolitan or
+  micropolitan, `is_central_county`, `principal_city_jurisdiction_id`, `state_code`, `state`, `delineation_year`). The
+  principal city is the area's first one in the Census list, the first name in its title. On 2026-12-18 every county
+  (1,915) and every area's first principal city (935) matched a jurisdiction: 393 metropolitan and 542 micropolitan
+  areas. Counties outside every CBSA have no row.
+- **Per area:** `gold.coverage_metro` (primary key `cbsa_code`, gold only) gives each of the 935 areas its counties,
+  population (the sum of its counties' population, `NULL` when none is known), whether its first principal city and its
+  central counties have a meeting page (`jurisdiction_meeting_source`) and a meeting video
+  (`meeting_video_jurisdiction`), and `population_covered`: the people of its counties whose county has a meeting page.
+- **In the daily table:** `coverage_daily` holds national rows (`state_code` 'US') under two kinds:
+  - `metro` (metropolitan areas only): `metros`, `metros_principal_city_meeting_page`, `metros_principal_city_video`,
+    `metros_central_county_meeting_page`, `metro_population`, and `metro_population_covered`, the people living in a
+    metro area whose principal city has a meeting page.
+  - `outside_metro` (county governments in no metropolitan area: micropolitan and rural counties): `counties`,
+    `counties_meeting_page`, `population` and `population_covered`.
+- **In the email:** a "Metro areas" section after the four kinds: the counts with their share of the 393 metro areas
+  and their change, the people covered in metro areas and outside them, and the ten largest metro areas whose principal
+  city has no meeting page, read from `coverage_metro`. On 2026-12-18: 238 of 393 (60.6%) principal cities have a
+  meeting page, covering 197.0 of 288.3 million people in metro areas (68.3%); outside them, 648 of 1,946 counties,
+  19.2 of 45.6 million people (42.2%). The report builds `coverage_metro` with `coverage_daily`.
+- **Town population** comes from the Census population estimates (see "People, not only governments"): town shares
+  appear after the owner's next build of `jurisdictions`.
 
 ## Two benchmarks for every figure
 

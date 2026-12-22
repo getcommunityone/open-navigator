@@ -40,15 +40,25 @@
 
 select
     md5(
-        topic_id::text || '|' || coalesce(state_code, '') || '|'
-        || coalesce(jurisdiction_name, '') || '|' || meeting_year::text
+        m.topic_id::text || '|' || coalesce(m.state_code, '') || '|'
+        || coalesce(m.jurisdiction_name, '') || '|' || m.meeting_year::text
     )::text                                         as topic_meeting_year_id,
-    topic_id::integer                               as topic_id,
-    state_code::text                                as state_code,
-    max(state)::text                                as state,
-    jurisdiction_name::text                         as jurisdiction_name,
-    meeting_year::integer                           as meeting_year,
-    count(distinct meeting_key)::integer            as meetings,
-    max(meeting_date)::date                         as latest_meeting_date
+    m.topic_id::integer                               as topic_id,
+    m.state_code::text                                as state_code,
+    max(m.state)::text                                as state,
+    m.jurisdiction_name::text                         as jurisdiction_name,
+    m.meeting_year::integer                           as meeting_year,
+    count(distinct m.meeting_key)::integer            as meetings,
+    max(m.meeting_date)::date                         as latest_meeting_date,
+    -- #2559: mentions per meeting = mentions of the topic's phrases / the meetings counted, among the meetings that
+    -- discussed it. Only meetings int_transcript_keyword_topic_mentions has counted are in either side, so a backlog
+    -- never reads as zero mentions; null when none is counted. Pair with the share, never alone (trend-measures.md).
+    count(distinct m.meeting_key) filter (where x.n_mentions is not null)::integer as mentions_counted_meetings,
+    coalesce(sum(x.n_mentions), 0)::bigint          as mentions_total,
+    round(
+        sum(x.n_mentions)::numeric / nullif(count(x.n_mentions), 0), 3
+    )::numeric(12, 3)                               as mentions_per_meeting
 from {{ ref('topic_meeting') }} as m
+left join {{ ref('int_transcript_keyword_topic_mentions') }} as x
+    on x.video_id = m.video_id and x.topic_id = m.topic_id::text
 group by m.topic_id, m.state_code, m.jurisdiction_name, m.meeting_year

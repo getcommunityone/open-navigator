@@ -18,7 +18,7 @@ export interface DumbbellRow {
   a: number | null
   /** The filled dot (the later or local value, 0–1). */
   b: number
-  /** The right-hand column ("+3.2 pp", or the share itself on a single-value row) and whether it is a fall. */
+  /** The right-hand column ("up 3.2 points", or the share itself on a single-value row) and whether it is a fall. */
   right: string
   negative?: boolean
   /** What a screen reader hears for the row. */
@@ -92,7 +92,8 @@ export default function DumbbellRows({
   const compact = w < COMPACT_W
   const topPad = compact ? 8 : 10
   const labelW = compact ? 0 : Math.min(190, w * 0.32)
-  const deltaW = compact ? 0 : 72
+  // #4566: the change column fits its longest label ("down 12.3 points"), never less than the old 72px.
+  const deltaW = compact ? 0 : Math.min(140, Math.max(72, Math.max(0, ...visible.map((r) => r.right.length)) * 7.5 + 8))
   const plotL = compact ? 8 : labelW
   const plotR = compact ? w - 8 : w - deltaW
   const xmax = niceMax(Math.max(...rows.map((r) => Math.max(r.a ?? 0, r.b))) * 100) / 100
@@ -190,12 +191,12 @@ export default function DumbbellRows({
                 {(compact || wideValues) && p ? (
                   p.lines.map((line, i) => (
                     <text key={i} className="sc-label" x={0} y={textY + i * 15}>
-                      {line}
+                      {line}{' '}
                     </text>
                   ))
                 ) : (
                   <text className="sc-label" x={0} y={textY}>
-                    {r.label}
+                    {r.label}{' '}
                   </text>
                 )}
                 {compact && <line className="sc-track" x1={plotL} x2={plotR} y1={trackY} y2={trackY} />}
@@ -225,12 +226,12 @@ export default function DumbbellRows({
                 />
                 {overDots && p && r.a != null && p.values.a && (
                   <text className="sc-micro sc-fade sc-val-a" x={p.values.a.x} y={p.values.a.below ? trackY + 19 : trackY - 11} textAnchor="middle" style={fade(d + 200)}>
-                    {format(r.a)}
+                    {format(r.a)}{' '}
                   </text>
                 )}
                 {overDots && p && (
                   <text className={`sc-micro sc-fade sc-val-b${toneDots && r.negative ? ' sc-val-down' : ''}`} x={p.values.b.x} y={trackY - 11} textAnchor="middle" style={fade(d + 640)}>
-                    {format(r.b)}
+                    {format(r.b)}{' '}
                   </text>
                 )}
                 {(!compact || p?.right) && (

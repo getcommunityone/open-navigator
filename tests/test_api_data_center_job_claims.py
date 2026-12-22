@@ -180,6 +180,8 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "city": None,
                 "jurisdiction_id": None,
                 "jurisdiction_type": None,
+                "county_geoid": None,
+                "county": None,
             },
         ),
         (
@@ -191,6 +193,8 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "city": None,
                 "jurisdiction_id": None,
                 "jurisdiction_type": None,
+                "county_geoid": None,
+                "county": None,
             },
         ),
         (
@@ -202,6 +206,8 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "city": None,
                 "jurisdiction_id": None,
                 "jurisdiction_type": None,
+                "county_geoid": None,
+                "county": None,
             },
         ),
         (
@@ -213,6 +219,8 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "city": "Tuscaloosa",
                 "jurisdiction_id": None,
                 "jurisdiction_type": "city",
+                "county_geoid": None,
+                "county": None,
             },
         ),
         (
@@ -224,6 +232,8 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "city": None,
                 "jurisdiction_id": "j-1",
                 "jurisdiction_type": None,
+                "county_geoid": None,
+                "county": None,
             },
         ),
         (
@@ -235,6 +245,8 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "city": None,
                 "jurisdiction_id": None,
                 "jurisdiction_type": None,
+                "county_geoid": None,
+                "county": None,
             },
         ),
     ],
@@ -255,6 +267,8 @@ def test_route_echoes_scope_and_passes_params(make_client) -> None:
         "city": "tuscaloosa",
         "jurisdiction_id": None,
         "jurisdiction_type": "city",
+        "county_geoid": None,
+        "county": None,
     }
     assert body["items"] == []
     assert body["totals"] == {"construction": 0, "operations": 0}
@@ -384,6 +398,8 @@ def test_missing_relation_returns_empty_items_with_scope(make_client) -> None:
             "city": None,
             "jurisdiction_id": "j-1",
             "jurisdiction_type": None,
+            "county_geoid": None,
+            "county": None,
         },
         "totals": {"construction": 0, "operations": 0},
         "total": None,  # #1292: unknown (no table), not 0

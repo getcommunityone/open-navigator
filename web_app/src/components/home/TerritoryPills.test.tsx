@@ -80,6 +80,20 @@ describe('pill colour and the 0-meeting state (#1137)', () => {
     expect(gu).not.toContain('data-pill-fill')
     expect(gu).toContain('role="img"')
     expect(gu).not.toContain('sr-only') // "0 meetings" is visible on a phone too
+    expect(html).toContain('class="max-md:hidden"') // #4780: 0-meeting territory chips stay hidden on mobile
+  })
+
+  it('uses totalMeetings for the title and explains unplaced meetings in the caption (#4780)', () => {
+    const html = renderMap([al, pr], { totalMeetings: 100 })
+    expect(html).toContain('Records nationwide mention data centers in 100 meetings')
+    expect(html).toContain('60 placed in a state; 40 meetings are not placed in a state')
+  })
+
+  it('shows a map skeleton overlay while the national grid is still building (#4780)', () => {
+    const html = renderMap([al, pr])
+    if (html.includes('data-national-grid="building"')) {
+      expect(html).toContain('data-testid="national-grid-skeleton"')
+    }
   })
 
   it('paints the "not checked yet" hatch as a CSS stripe, never a blank swatch', () => {

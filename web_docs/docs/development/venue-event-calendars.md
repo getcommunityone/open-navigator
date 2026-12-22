@@ -34,6 +34,8 @@ it publishes an official feed or API. First row: Mercedes-Benz Amphitheater, Tus
   (AGENTS.md, #2555, #3394). If it answers, the host is read from the home line from then on. A 403 after that, or any
   429, stops the venue. Nothing retries with another identity.
 - **Never fetches Ticketmaster or any ticket seller.** The ticket link is stored, not followed (`scrapers.venues.fetch.TICKET_HOSTS`).
+  Ticketmaster's own Discovery API, called with our key and only for public venues, is a separate source:
+  [Ticketmaster shows at public venues](./ticketmaster-events.md).
 - Read order: schema.org `Event` JSON-LD, else an ICS feed the page lists, else the listing markup. The Mercedes-Benz page has no event JSON-LD or feed, so it is read as a page.
 - A date printed without a year resolves to its next occurrence on or after the fetch date, with `date_inferred = true`. A printed weekday ("Thu, Apr 1") picks the year it fits.
 - Only the local warehouse is written (`OPEN_NAVIGATOR_DATABASE_URL` on localhost). Never Neon or Lakebase.

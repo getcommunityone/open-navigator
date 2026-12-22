@@ -79,6 +79,207 @@ lists the `nightly_safe` models (`dbt ls --selector nightly_safe`), runs `check-
 `compare` against that list (`--models-file`), then `dbt build --selector nightly_safe`. Step 5 waits for the
 owner's word in the session before any Neon sync.
 
+## What a nightly build refreshes, and what it doesn't (#4487)
+
+Checked on 2026-12-18 with `dbt ls` on `main` (nothing built):
+
+| Selection | Models |
+| --- | --- |
+| Old step 4, `+meeting_browse +event_decision +event_meeting_document +job_claim +data_center_site +data_center_agenda_item +area_concern` | 86 |
+| `--selector nightly_safe` | 33 |
+| `--select tag:serving` (built later in step 4) | 108 |
+| In the old selection, but in neither of the two that run now | 52 |
+| Of those, tagged `protected_after_drop` | 52 (all) |
+
+**None of the seven end models is rebuilt on a normal night.** Each is tagged `protected_after_drop`, so `nightly_safe`
+leaves it out, and none is tagged `serving`, so the `tag:serving` build doesn't reach it either. This is what the
+protection is for: since the 2026-11-30 bronze drop, rebuilding them from lossy bronze could empty or shrink tables that
+are right now. The cost is that they stop moving. On 2026-12-18 `public.meeting_browse` held 5,392 meetings, the latest
+dated 2026-12-08, while `bronze.bronze_event_youtube` held 6,264 videos published after that date (not all of them
+meetings). Until #4523, new meetings and decisions reached these tables only when someone rebuilt them by hand. The
+next section is the fix.
+
+**`platform_meeting` is rebuilt every night (#4589, 2026-12-18).** It was protected too, and was last built on 12-12
+with 37,889 meetings while the platform readers had saved 398,272, so newly read meetings and their upcoming dates
+didn't reach the site. Its one input, `bronze_platform_meeting`, only grows, so it is released from the tag and listed in
+`nightly_safe` by name; the row-count guard (`compare --max-shrink 0.10`) still stops a build that shrinks it. A table
+swap removes the foreign keys `meeting_body` and `topic_upcoming` hold on it (both protected, so not rebuilt that
+night); its post-hook `restore_inbound_foreign_keys` puts them back after the swap.
+
+The other 45 models in the gap are their protected inputs (the `*_from_ai` bronze models, `event_*`, `jurisdictions`,
+`item_interestingness`, the LocalView and YouTube attribution models and others):
+
+<details>
+<summary>The 52 models no nightly build reaches</summary>
+
+- `area_concern`
+- `bronze_decisions_from_ai`
+- `bronze_financial_items_from_ai`
+- `bronze_meetings_from_ai`
+- `bronze_places_from_ai`
+- `bronze_public_participation_from_ai`
+- `bronze_topics_from_ai`
+- `data_center_agenda_item`
+- `data_center_site`
+- `event`
+- `event_decision`
+- `event_decision_place`
+- `event_documents`
+- `event_financial_item`
+- `event_meeting`
+- `event_meeting_document`
+- `event_place`
+- `event_place_geocoded`
+- `event_topic`
+- `events_text_search`
+- `int_civic__item_signal_norms`
+- `int_civic__item_signals`
+- `int_data_center_facility_registry__site`
+- `int_decision_topic`
+- `int_event_youtube__jurisdiction_resolved`
+- `int_events_localview`
+- `int_events_localview_enriched`
+- `int_jurisdiction_websites`
+- `int_localview_jurisdiction_geography`
+- `int_meeting_topic_civicsearch`
+- `int_policy_question_rollup`
+- `int_preferred_event_analysis`
+- `int_wikidata__jurisdictions_enriched`
+- `int_youtube__attribution_override`
+- `item_interestingness`
+- `job_claim`
+- `jurisdiction_county_crosswalk`
+- `jurisdictions`
+- `meeting_browse`
+- `meeting_question_link`
+- `meeting_topic_link`
+- `policy_question`
+- `question_instance`
+- `stg_bronze_event_youtube_transcript`
+- `stg_bronze_events_cdp`
+- `stg_bronze_platform_meeting`
+- `stg_bronze_platform_meeting_caption`
+- `stg_data_center_facility_registry`
+- `stg_job_claim_ai`
+- `stg_platform_meeting_documents`
+- `stg_question_instance`
+- `stg_wikidata__enrichment`
+
+</details>
+
+To list them again:
+
+```bash
+cd dbt_project
+dbt ls --select +meeting_browse +event_decision +event_meeting_document +job_claim +data_center_site \
+  +data_center_agenda_item +area_concern --resource-type model --output name -q | sort > /tmp/old.txt
+dbt ls --selector nightly_safe --resource-type model --output name -q > /tmp/safe.txt
+dbt ls --select tag:serving --resource-type model --output name -q > /tmp/serving.txt
+comm -23 /tmp/old.txt <(sort -u /tmp/safe.txt /tmp/serving.txt)
+```
+
+
+## The meeting list is rebuilt each night, with a check (#4523)
+
+**Choice (owner, 2026-12-18):** rebuild the meeting list and the tables under it by name each night, with a check that
+refuses any night that would drop a meeting already listed. The other two options in #4523 were not picked: making the
+list incremental needs new code in a model the site depends on, and untagging the models would also open them to every
+other selection.
+
+**What runs:** `/nightly-crawl` step 4 builds `--selector nightly_meetings` after `nightly_safe`. The selector names
+`int_event_documents__meta` (the list `event_documents` finds new transcripts in, #5067) and these eight models one by one,
+with no parents:
+
+| Model | Check |
+| --- | --- |
+| `events_text_search`, `event_documents` | `guard_no_lost_keys('video_id', snapshot=true)`: no transcript it had may go, unless its bronze transcript row still exists (excluded, tombstoned, text changed, place out of scope) or its channel is gated as junk |
+| `meeting_browse` | `guard_no_lost_keys('event_meeting_id')`: no meeting it had may go, unless its transcript left `event_documents` |
+| `recent_transcribed_meeting` | `guard_no_shrink()`: rows leave on purpose (age, or analysis done), so only the 80% floor |
+| `bronze_meetings_from_ai`, `bronze_decisions_from_ai`, `event_meeting`, `event_decision` | none needed: incremental appends; `trim_to_best_model` never empties a meeting |
+
+**How the check works:** the hooks run inside the model's own transaction (`dbt_project/macros/guard_no_lost_keys.sql`).
+For a table model the old keys are read from `<name>__dbt_backup`; for an incremental model a pre-hook copies them into a
+temp table dropped at commit, and the check raises if that copy is missing (the transaction ended early). Keys that left
+for a recorded reason pass and are counted in a notice; the reasons are the ones the sync hooks already remove rows for.
+What the guard stops is a transcript whose bronze row is gone, the loss the 2026-11-30 drop caused. If any other old key
+is missing after the model's own sync hook, the hook raises, the transaction rolls back, the table keeps its old rows,
+and the night stops before publishing. A deliberate removal, on the owner's word:
+`--vars '{allow_lost_rows: [event_documents]}'` for the models named, or `true` for all of them.
+
+**What it does not do:** a meeting reaches `meeting_browse` only once it has an AI analysis and a transcript; newer
+transcribed meetings without analysis show in `recent_transcribed_meeting`. The live site changes only after step 5,
+which still waits for the owner to say "publish".
+
+## Topics are tagged each morning (#4582)
+
+**Choice (owner, 2026-12-18, option 1 on #4582):** take the incremental topic models off `protected_after_drop` and build
+a named list each morning, from a timer. The topic scan had last run by hand, so the week of 2026-12-07's editions went
+out with no topics. The other options were a `+` walk with a row-count check (80 models, 33 of them protected), or
+waiting for #4523.
+
+**Released:** `int_transcript_keyword_topic`, `int_transcript_keyword_scan` and `topic_transcript_link`. They are
+incremental (delete+insert or merge on their keys), so a run never swaps the whole table. Their sync hooks remove rows
+only for the reasons they list: a transcript that left `event_documents` or was fetched again, a recording that isn't a
+public meeting, a topic whose phrases changed, or a link no longer in `int_transcript_keyword_topic`. This differs from
+#4523's reasoning ("untagging would open them to every other selection"): a rebuild of these three can't drop the rows
+the 2026-11-30 drop protected against, so being in other selections costs little. They stay out of `nightly_safe`,
+which runs before `event_documents` moves.
+
+**Lag evidence (2026-12-21, #3355):** City of Northport, AL kept loading captioned meetings through 2026-11-16, but
+`topic_transcript_link` for that place still stopped at 2026-05-18 because `int_transcript_keyword_topic` had not scanned
+those transcripts yet. Same pattern on dozens of other Alabama places. Details:
+[Northport meetings after May 2026](northport-meetings-after-may-3355.md).
+
+**What runs:** `topic-nightly.timer` at 5:30 a.m. Central starts `python -m hosting.topic_nightly`
+(`packages/hosting/src/hosting/topic_nightly.py`):
+
+1. `dbt parse` into `target/topic_nightly`; the run stops if any listed model is tagged `protected_after_drop` again.
+2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
+   down), the run fails before building anything.
+3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without seven tests that dbt's eager
+   test selection pulls in: three check the scan against the transcripts, and four check `int_recorded_meeting` (#5067).
+   The next step builds those tables and runs the tests.
+4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
+   released models, the edition's meeting list (`student_event_video`,
+   `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
+   finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the local `public`
+   views.
+5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
+   `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
+6. Moves the local API's data version (`hosting.warm_api`).
+
+The first dbt call goes through `hosting.dbt_guard` with no wait: when another build holds the lock at 5:30, the morning
+is skipped. The topics call waits up to an hour, because the meeting half has already run; still busy after that is a
+failure. It names no dbt target, so it never builds Neon or Lakebase. A failure, or a stop by systemd at its 4-hour
+limit, writes the run's line in `data/cache/topic_nightly/runs.jsonl` and then sends one job alert (step and time only).
+
+Two changes made the nightly build possible (#4582):
+
+- **The scan-coverage test warns while batching.** `assert_keyword_scan_covers_every_transcript` fails when any
+  transcript is missing from the scan log. With `keyword_scan_batch` set, a run covers part of the backlog by design, so
+  the test is a warning; a full run without a batch keeps the error.
+- **A link a speaker row points at stays.** `topic_link_sync` removes links no longer in
+  `int_transcript_keyword_topic`, but `meeting_passage_speaker` (protected, not rebuilt nightly) holds a foreign key to
+  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build, so
+  the hook keeps such a link. It can stay for good: the speaker table rescans a recording only when its input changes,
+  and that input is built from the links. Removing both is #4667, waiting on the owner.
+
+**Topic edits are applied by hand.** The timer doesn't rebuild `int_topic_phrase` or `int_topic_keyword_hash`. An edit
+to a topic's phrases removes that topic's links on every transcript, and a batched run scans only part of them, so the
+links would be missing until the batches reached every transcript, for weeks while the backlog lasts. Apply an edit
+after the backlog is logged (about 2027-01-22): then every transcript is in the scan log, and one run of those two
+tables and the three released models, through `hosting.dbt_guard`, re-scans the edited topic on all of them.
+
+**Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
+from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy
+machine, so the default of 10,000 a morning is about 50 minutes for the scan. Newest first, the night's new transcripts
+are always in the first batch; the whole backlog is logged after about 35 mornings, near 2027-01-22. It is local work
+and costs nothing. Each run's minutes are in the runs file; if a run nears the 4-hour limit, lower `--batch`.
+
+**What it does not do:** an edition already published keeps what it had, so the week of 2026-12-07 stays without
+topics. `topic_upcoming`, `item_interestingness` and the other protected tables the edition reads are not rebuilt here.
+
 ## Still to do (#1825)
 
 - A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them (owner / laptop).

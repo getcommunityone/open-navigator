@@ -9,7 +9,8 @@
 /*
     Mart: local_event (#4223, contract from #4329): things to go to in a place, one row per host, date and title.
 
-    Sources: venue_event (shows at public venues, from the venue's own calendar), city_event (a city's own events page, #4397) and organization_event (events nonprofits
+    Sources: venue_event (shows at public venues, from the venue's own calendar), ticketmaster_event (Ticketmaster
+    shows at the same public venues only, #4556), city_event (a city's own events page, #4397) and organization_event (events nonprofits
     publish on their own sites). Public meetings never come here: they stay under Meetings (owner, 2026-12-16).
 
     PK  local_event_id = md5(host_kind | the source table's own key).
@@ -102,4 +103,53 @@ where ce.on_calendar
   and not exists (
       select 1 from {{ ref('venue_event') }} as ve
       where ve.venue_id = ce.venue_id and ve.event_date = ce.event_date and ve.on_calendar
+  )
+
+union all
+
+-- Ticketmaster (#4556): only events at our public venues (owner, 2026-12-18: never a business), still listed by the
+-- venue's latest read, with a known date and not canceled or postponed; never an add-on (parking, VIP) or a religious,
+-- fundraiser or political listing. On a day the venue's own calendar, or the city's calendar at that venue, lists an
+-- event there, that calendar is served instead.
+select
+    md5('ticketmaster|' || t.ticketmaster_event_id)::text,
+    'ticketmaster'::text,
+    t.venue_name::text,
+    null::text,
+    t.jurisdiction_id::text,
+    t.state_code::text,
+    t.state::text,
+    t.name::text,
+    t.local_date::date,
+    null::date,
+    false,
+    t.local_time::text,
+    t.venue_name::text,
+    t.event_url::text,
+    t.event_url::text,
+    t.fetched_at::timestamptz
+from (
+    -- Ticketmaster keeps more than one record for some buildings: the same show at the same venue on the same day is
+    -- served once.
+    select t.*, row_number() over (
+        partition by t.venue_id, t.local_date, lower(btrim(t.name)) order by t.ticketmaster_event_id
+    ) as same_show_rank
+    from {{ ref('ticketmaster_event') }} as t
+    where t.is_public_venue
+      and t.on_latest_read
+      and not t.is_add_on
+      and not t.is_left_out_kind
+      and t.local_date is not null
+      and not t.date_tbd
+      and t.event_url is not null
+      and coalesce(t.status_code, '') not in ('canceled', 'cancelled', 'postponed')
+) as t
+where t.same_show_rank = 1
+  and not exists (
+      select 1 from {{ ref('venue_event') }} as ve
+      where ve.venue_id = t.venue_id and ve.event_date = t.local_date and ve.on_calendar
+  )
+  and not exists (
+      select 1 from {{ ref('city_event') }} as ce
+      where ce.venue_id = t.venue_id and ce.event_date = t.local_date and ce.on_calendar
   )

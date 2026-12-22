@@ -57,7 +57,7 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
         ) : null}
         <span className="text-lg font-bold leading-none text-stone-900" data-side-value="">
           {fmt(value)}
-        </span>
+        </span>{' '}
         <span className="truncate text-sm leading-tight text-stone-700">{label}</span>
       </>
     )
@@ -119,6 +119,12 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
         )}
       </div>
       <SidesBar sides={sides} />
+      {/* #4566: the base and the unit beside the numbers, not only behind the ⓘ. */}
+      {sides.read && !sides.cells && sides.meetingsRead != null ? (
+        <p className="m-0 text-xs text-stone-600" data-sides-unit="">
+          {`In ${fmt(sides.meetingsRead)} ${sides.meetingsRead === 1 ? 'meeting' : 'meetings'} we read. A person who spoke at two meetings counts twice.`}
+        </p>
+      ) : null}
       {/* #3566: why people were against and for, for the same place and question. */}
       {sides.cells ? null : <SideReasons view={sides.reasons} />}
       {/* #3481: the meetings for / against / both are in the ⓘ's words (sides.basis), not a second row of numbers. */}

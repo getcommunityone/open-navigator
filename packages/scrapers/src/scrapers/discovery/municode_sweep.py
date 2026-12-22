@@ -33,6 +33,7 @@ Usage::
     python -m scrapers.discovery.municode_sweep --limit 50              # dry run: check 50 places, write nothing
     python -m scrapers.discovery.municode_sweep --state TN --apply      # one state
     python -m scrapers.discovery.municode_sweep --apply                 # every place, resumable
+    python -m scrapers.discovery.municode_sweep --apply --include-other-vendors   # and places on other vendors
 """
 
 from __future__ import annotations
@@ -51,10 +52,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 from loguru import logger
 
+from scrapers.discovery.meeting_source_fingerprints import challenge_reason
 from scrapers.platforms import municode
-from scrapers.platforms.http import Blocked, PlatformFetchError, PoliteClient
+from scrapers.platforms.http import (
+    ROBOT_NAME,
+    USER_AGENT,
+    Blocked,
+    PlatformFetchError,
+    PoliteClient,
+    robots_crawl_delay,
+)
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 FOUND_ON = "municode_sweep"
@@ -63,6 +73,9 @@ HANDSHAKE_TIMEOUT_S = 10.0
 # Places in a row with no answer (timeouts, refused or reset connections) before the sweep stops: the network is down
 # or the server is refusing us, and AGENTS.md says a refusal means stop.
 MAX_ERRORS_IN_A_ROW = 10
+# Portals in a row that answered 403, 429 or a bot check before the sweep stops. One portal refusing stops only that
+# portal; a run of them means Municode is refusing us (#4506).
+MAX_BLOCKS_IN_A_ROW = 3
 # Vendors whose portal a government already has: a government on one of these does not use Municode Meetings too.
 OTHER_VENDORS = (
     "legistar", "granicus", "civicclerk", "iqm2", "primegov", "escribe", "civicweb", "novusagenda", "boarddocs",
@@ -86,6 +99,7 @@ class Place:
     jurisdiction_type: str  # city | town | county (public.jurisdictions)
     geoid: str | None = None
     population: int | None = None
+    website_url: str | None = None
 
     @property
     def is_county(self) -> bool:
@@ -276,6 +290,50 @@ class Pacer:
         self._last = time.monotonic()
 
 
+def _no_redirect_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=30.0, headers={"User-Agent": USER_AGENT}, follow_redirects=False)
+
+
+async def portal_home(http: PoliteClient, host: str) -> tuple[str, str | None]:
+    """(kind, html or detail) for a portal whose name passed the handshake (#4506).
+
+    robots.txt first, through ``http``; then, after the portal's Crawl-delay, the home page without following
+    redirects. A retired portal redirects to the government's own site (Sandpoint, Idaho: sandpointidaho.gov), and
+    that site's answer, a 403 included, is not Municode's: the portal is reported ``retired`` and the target is never
+    fetched. Kinds: ``ok`` (html), ``retired`` (target), ``blocked`` / ``error`` (detail).
+    """
+    root = municode.portal_root(host)
+    try:
+        if not await http.allowed(root):
+            return "error", "robots.txt disallows the home page"
+        delay = robots_crawl_delay(await http.robots(root), ROBOT_NAME)
+    except PlatformFetchError as exc:
+        return "error", str(exc)[:300]
+    await asyncio.sleep(max(http.min_interval_s, delay))
+    try:
+        async with _no_redirect_client() as client:
+            resp = await client.get(root)
+    except httpx.HTTPError as exc:
+        return "error", f"{root}: {exc!r}"[:300]
+    if resp.is_redirect:
+        target = str(resp.url.join(resp.headers.get("location", "")))
+        if (httpx.URL(target).host or "").lower() != host.lower():
+            return "retired", target
+        try:
+            return "ok", (await http.get(target)).text
+        except Blocked as exc:
+            return "blocked", str(exc)[:300]
+        except PlatformFetchError as exc:
+            return "error", str(exc)[:300]
+    body = resp.text if "html" in resp.headers.get("content-type", "") else ""
+    reason = challenge_reason(body, resp.status_code)
+    if reason or resp.status_code in (403, 429):
+        return "blocked", f"{root}: {reason or resp.status_code}"
+    if resp.status_code >= 400:
+        return "error", f"{root}: HTTP {resp.status_code}"
+    return "ok", resp.text
+
+
 async def check_place(
     place: Place, http: PoliteClient, pacer: Pacer, index: dict[tuple[str, bool, str], list[Place]],
 ) -> Outcome:
@@ -288,12 +346,14 @@ async def check_place(
             return Outcome(place.jurisdiction_id, "error", g.host, tried=out.tried, detail="no answer to the handshake")
         if not answered:
             continue
-        try:
-            html = (await http.get(municode.portal_root(g.host))).text
-        except Blocked as exc:
-            return Outcome(place.jurisdiction_id, "blocked", g.host, tried=out.tried, detail=str(exc)[:300])
-        except PlatformFetchError as exc:
-            return Outcome(place.jurisdiction_id, "error", g.host, tried=out.tried, detail=str(exc)[:300])
+        kind, text = await portal_home(http, g.host)
+        if kind in ("blocked", "error"):
+            return Outcome(place.jurisdiction_id, kind, g.host, tried=out.tried, detail=text)
+        if kind == "retired":
+            logger.info("{} ({}): {} retired, redirects to {}", place.name, place.state_code, g.host, text)
+            out.result, out.host, out.detail = "rejected", g.host, f"retired: redirects to {text}"
+            continue
+        html = text or ""
         result, code, why = judge(place, g, html, index)
         logger.info("{} ({}): {} {} ({})", place.name, place.state_code, g.host, result, why)
         if result in ("found", "ambiguous"):
@@ -305,7 +365,37 @@ async def check_place(
 # ---------------------------------------------------------------------------------------------------- warehouse
 
 
-def load_places(cur: Any, states: Sequence[str] = ()) -> tuple[list[Place], list[Place]]:
+def select_places(
+    every: Sequence[Place],
+    platforms: dict[str, set[str]],
+    states: Sequence[str] = (),
+    include_other_vendors: bool = False,
+) -> list[Place]:
+    """The places to check, best first.
+
+    A place already on Municode Meetings is never checked again. A place on another meeting vendor is skipped
+    unless ``include_other_vendors``: it can still keep a board, or its newer meetings, on Municode (owner,
+    2026-12-17, #4492). Those come after the rest, as they are the less likely to have one.
+    """
+    wanted = {s.upper() for s in states}
+    todo: list[Place] = []
+    for p in every:
+        on = platforms.get(p.jurisdiction_id, set())
+        if municode.PLATFORM in on or (wanted and p.state_code not in wanted):
+            continue
+        if on & set(OTHER_VENDORS) and not include_other_vendors:
+            continue
+        todo.append(p)
+    # Best first: places with no vendor, then counties and cities by population, then towns (no population on
+    # record), then by name.
+    todo.sort(key=lambda p: (bool(platforms.get(p.jurisdiction_id, set()) & set(OTHER_VENDORS)),
+                             p.jurisdiction_type == "town", -(p.population or 0), p.state_code, p.name))
+    return todo
+
+
+def load_places(
+    cur: Any, states: Sequence[str] = (), include_other_vendors: bool = False,
+) -> tuple[list[Place], list[Place]]:
     """(every government city, town and county; those to check, best first)."""
     cur.execute(
         "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, name, state_code, jurisdiction_type, geoid, population "
@@ -313,13 +403,11 @@ def load_places(cur: Any, states: Sequence[str] = ()) -> tuple[list[Place], list
         "AND state_code IS NOT NULL ORDER BY jurisdiction_id"
     )
     every = [Place(r[0], r[1], r[2], r[3], r[4], r[5]) for r in cur.fetchall()]
-    cur.execute(f"SELECT DISTINCT jurisdiction_id FROM {TABLE} WHERE platform = ANY(%s)", (list(OTHER_VENDORS),))
-    has_vendor = {r[0] for r in cur.fetchall()}
-    wanted = {s.upper() for s in states}
-    todo = [p for p in every if p.jurisdiction_id not in has_vendor and (not wanted or p.state_code in wanted)]
-    # Best first: counties and cities by population, then towns (no population on record), then by name.
-    todo.sort(key=lambda p: (p.jurisdiction_type == "town", -(p.population or 0), p.state_code, p.name))
-    return every, todo
+    cur.execute(f"SELECT DISTINCT jurisdiction_id, platform FROM {TABLE} WHERE platform = ANY(%s)", (list(OTHER_VENDORS),))
+    platforms: dict[str, set[str]] = defaultdict(set)
+    for jid, platform in cur.fetchall():
+        platforms[jid].add(platform)
+    return every, select_places(every, platforms, states, include_other_vendors)
 
 
 def write_found(conn: Any, place: Place, outcome: Outcome) -> None:
@@ -360,7 +448,7 @@ def checked_ids(path: Path) -> set[str]:
 
 async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
     with conn.cursor() as cur:
-        every, todo = load_places(cur, args.state or ())
+        every, todo = load_places(cur, args.state or (), args.include_other_vendors)
     index = name_index(every)
     log_path = Path(args.out_dir) / "checked.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -378,6 +466,7 @@ async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
     async with PoliteClient(min_interval_s=1.0) as http:
         with log_path.open("a") as log:
             errors_in_a_row = 0
+            blocks_in_a_row = 0
             for i, place in enumerate(todo, 1):
                 outcome = await check_place(place, http, pacer, index)
                 tally[outcome.result] += 1
@@ -390,9 +479,13 @@ async def sweep(args: argparse.Namespace, conn: Any) -> dict[str, Any]:
                     found.append({**outcome.as_json(), "name": place.name, "state_code": place.state_code})
                 if outcome.result == "found" and args.apply:
                     write_found(conn, place, outcome)
-                if outcome.result == "blocked":
-                    logger.warning("Municode answered with a block ({}); stopping the sweep", outcome.detail)
+                blocks_in_a_row = blocks_in_a_row + 1 if outcome.result == "blocked" else 0
+                if blocks_in_a_row >= MAX_BLOCKS_IN_A_ROW:
+                    logger.warning("{} portals in a row refused us (last: {}); stopping the sweep",
+                                   blocks_in_a_row, outcome.detail)
                     break
+                if outcome.result == "blocked":
+                    logger.warning("{} refused us ({}); this place stays unchecked", outcome.host, outcome.detail)
                 errors_in_a_row = errors_in_a_row + 1 if outcome.result == "error" else 0
                 if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
                     logger.warning("{} places in a row got no answer (last: {}); stopping the sweep",
@@ -417,6 +510,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=0, help="check at most this many places")
     p.add_argument("--gap", type=float, default=DEFAULT_GAP_S, help="seconds between handshakes")
     p.add_argument("--recheck", action="store_true", help="check places already in checked.jsonl again")
+    p.add_argument("--include-other-vendors", action="store_true",
+                   help="also check places that already have another meeting vendor (Legistar, Granicus, ...), last")
     p.add_argument("--apply", action="store_true", help="write found portals to the local warehouse")
     p.add_argument("--out-dir", default=str(cache_dir()))
     p.add_argument("--dsn", help="warehouse DSN (default: the local warehouse, never Neon)")

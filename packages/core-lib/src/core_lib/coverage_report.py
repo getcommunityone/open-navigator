@@ -2,7 +2,7 @@
 
 ``python -m core_lib.coverage_report [--send] [--date YYYY-MM-DD] [--no-build]``
 
-1. Builds today's snapshot: ``dbt run --select coverage_daily`` (the SQL is in dbt; this module has none beyond reading
+1. Builds today's snapshot: ``dbt run --select coverage_metro coverage_daily`` (the SQL is in dbt; this module has none beyond reading
    the result). ``--no-build`` skips it.
 2. Reads the day's rows from ``gold.coverage_daily`` and those of the last earlier day, so the change is a subtraction of
    two stored days rather than something remembered.
@@ -106,6 +106,21 @@ CRAWL_MEASURES: tuple[tuple[str, str], ...] = (
     ("meeting_pages_surveyed_24h", "Websites and portals checked"),
 )
 
+# Metro view (#4468): metropolitan statistical areas, national only (jurisdiction_kind 'metro' and 'outside_metro').
+METRO = "metro"
+OUTSIDE_METRO = "outside_metro"
+METRO_MEASURES: tuple[tuple[str, str], ...] = (
+    ("metros_principal_city_meeting_page", "Principal city with a meeting page"),
+    ("metros_principal_city_video", "Principal city with meeting video"),
+    ("metros_central_county_meeting_page", "A central county with a meeting page"),
+)
+METRO_NOTE = (
+    "A metro area is one of the Census Bureau's metropolitan statistical areas (July 2023). Its principal city is "
+    "the first in its title. People covered: those living in a metro area whose principal city has a meeting page. "
+    "Outside metro areas: counties in no metropolitan area (micropolitan areas and rural counties)."
+)
+METRO_GAPS = 10  # how many of the largest metro areas without a principal-city meeting page the email lists
+
 Key = tuple[str, str, str]  # state_code, jurisdiction_kind, measure
 Snapshot = dict[Key, int | None]
 History = Sequence[tuple[date, Snapshot]]  # the earlier stored days, newest first
@@ -139,6 +154,18 @@ def read_snapshot(conn, day: date) -> Snapshot:
             (day,),
         )
         return {(s, k, m): v for s, k, m, v in cur.fetchall()}
+
+
+def metro_gaps(conn, limit: int = METRO_GAPS) -> list[tuple[str, int | None]]:
+    """The largest metropolitan areas whose principal city has no meeting page: (title, population), biggest first."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "select cbsa_title, population from gold.coverage_metro "
+            "where cbsa_type = 'metropolitan' and not principal_city_meeting_page "
+            "order by population desc nulls last, cbsa_title limit %s",
+            (limit,),
+        )
+        return [(title, pop) for title, pop in cur.fetchall()]
 
 
 def state_names(conn) -> dict[str, str]:
@@ -346,9 +373,9 @@ LEADERS_NOTE = (
     "the state legislature's committee rows, state executives and anyone linked to a state."
 )
 POP_NOTE = (
-    "People: the share of the kind's population that lives in a government with it. Townships have no population "
-    "loaded and special districts have none, so those shares are not available. A school district with no known "
-    "population is left out of both sides of its share."
+    "People: the share of the kind's population that lives in a government with it. Special districts have no "
+    "population, so their shares are not available. A government with no known population (a town or school "
+    "district the Census figures miss) is left out of both sides of its share."
 )
 
 
@@ -390,6 +417,49 @@ def count_text(today: Snapshot, kind: str, measure: str, value: str) -> str:
     if measure == "governments" or n is None or not total:
         return value
     return f"{value} ({n / total * 100:.1f}%)"
+
+
+def millions(n: int | None) -> str:
+    return UNAVAILABLE if n is None else f"{n / 1e6:,.1f} million"
+
+
+def metro_lines(
+    today: Snapshot, history: History
+) -> tuple[list[tuple[str, str, str, str]], list[str]]:
+    """The metro table (label, value with its share of metro areas, vs yesterday, vs average) and the people lines.
+
+    Every figure comes from today's snapshot; a missing one says "not available", never 0.
+    """
+    total = today.get((NATION, METRO, "metros"))
+    rows = [("Metro areas", *benchmarked(today, history, (NATION, METRO, "metros")))]
+    for m, label in METRO_MEASURES:
+        value, change, avg = benchmarked(today, history, (NATION, METRO, m))
+        n = today.get((NATION, METRO, m))
+        if n is not None and total:
+            value = f"{value} ({n / total * 100:.1f}%)"
+        rows.append((label, value, change, avg))
+    people: list[str] = []
+    covered = today.get((NATION, METRO, "metro_population_covered"))
+    in_metros = today.get((NATION, METRO, "metro_population"))
+    if covered is None or not in_metros:
+        people.append(f"People covered in metro areas: {UNAVAILABLE}")
+    else:
+        people.append(
+            f"People covered in metro areas: {millions(covered)} of {millions(in_metros)} "
+            f"({covered / in_metros * 100:.1f}%)"
+        )
+    counties = today.get((NATION, OUTSIDE_METRO, "counties"))
+    with_page = today.get((NATION, OUTSIDE_METRO, "counties_meeting_page"))
+    out_pop = today.get((NATION, OUTSIDE_METRO, "population"))
+    out_cov = today.get((NATION, OUTSIDE_METRO, "population_covered"))
+    if counties is None or with_page is None:
+        people.append(f"Outside metro areas: {UNAVAILABLE}")
+    else:
+        line = f"Outside metro areas: {with_page:,} of {counties:,} counties have a meeting page"
+        if out_cov is not None and out_pop:
+            line += f"; {millions(out_cov)} of their {millions(out_pop)} people ({out_cov / out_pop * 100:.1f}%)"
+        people.append(line)
+    return rows, people
 
 
 def _signed(n: int) -> str:
@@ -447,6 +517,7 @@ def render(
     history: History,
     names: Mapping[str, str],
     problems: Sequence[str],
+    gaps: Sequence[tuple[str, int | None]] = (),
 ) -> Report:
     """The email: slowdowns first, the accounting, a table for each kind, crawls and jobs, then each state."""
     before = history[0][1] if history else {}
@@ -514,6 +585,9 @@ def render(
         (label, *benchmarked(today, history, (NATION, "all", m)))
         for m, label in CRAWL_MEASURES
     ]
+    has_metro = (NATION, METRO, "metros") in today
+    metro_rows, metro_people = metro_lines(today, history) if has_metro else ([], [])
+    gap_lines = [f"{title} ({millions(pop)})" for title, pop in gaps]
 
     # ---- plain text
     L = [title, "", benchmark_note, ""]
@@ -542,6 +616,19 @@ def render(
             L.append(f"  {label:36}{ppl:>16}{value:>20}{change:>14}{avg:>24}")
         L.append("")
     L += [OVERLAP_NOTE, POP_NOTE, ""]
+    if has_metro:
+        L += [
+            "Metro areas",
+            "",
+            f"  {'':36}{'Today':>22}{'vs yesterday':>14}{'vs average':>24}",
+        ]
+        for label, value, change, avg in metro_rows:
+            L.append(f"  {label:36}{value:>22}{change:>14}{avg:>24}")
+        L += [""] + [f"  {x}" for x in metro_people] + [""]
+        if gap_lines:
+            L += ["  The largest metro areas whose principal city has no meeting page:"]
+            L += [f"    {x}" for x in gap_lines] + [""]
+        L += [METRO_NOTE, ""]
     for title_, measures in (
         ("Documents", DOCUMENT_MEASURES),
         ("Leaders and bodies", BODY_MEASURES),
@@ -658,6 +745,21 @@ def render(
             )
         )
     H.append(f"<p>{esc(OVERLAP_NOTE)}</p><p>{esc(POP_NOTE)}</p>")
+    if has_metro:
+        H.append("<h3>Metro areas</h3>")
+        H.append(
+            table(
+                ("", "Today", "vs yesterday", "vs average"), metro_rows, arrows=(2, 3)
+            )
+        )
+        H.append("<p>" + "<br>".join(esc(x) for x in metro_people) + "</p>")
+        if gap_lines:
+            H.append(
+                "<p>The largest metro areas whose principal city has no meeting page:</p><ul>"
+            )
+            H += [f"<li>{esc(x)}</li>" for x in gap_lines]
+            H.append("</ul>")
+        H.append(f"<p>{esc(METRO_NOTE)}</p>")
     for title_, measures in (
         ("Documents", DOCUMENT_MEASURES),
         ("Leaders and bodies", BODY_MEASURES),
@@ -728,7 +830,7 @@ def render(
 
 
 def build_snapshot(root: Path | None = None) -> None:
-    """``dbt run --select coverage_daily`` through the one-build-at-a-time guard (``hosting.dbt_guard``).
+    """``dbt run --select coverage_metro coverage_daily`` through the one-build-at-a-time guard (``hosting.dbt_guard``).
 
     dbt is its own uv project, so it runs as a subprocess; the guard finds dbt (the main checkout's when this is a
     worktree). Raises ``RuntimeError`` when the build fails.
@@ -741,9 +843,12 @@ def build_snapshot(root: Path | None = None) -> None:
         "--",
         "run",
         "--select",
+        "coverage_metro",
         "coverage_daily",
     ]
-    logger.info("building today's snapshot: dbt run --select coverage_daily")
+    logger.info(
+        "building today's snapshot: dbt run --select coverage_metro coverage_daily"
+    )
     done = subprocess.run(
         cmd, cwd=root / "dbt_project", check=False, capture_output=True, text=True
     )
@@ -848,7 +953,10 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             history = read_history(conn, day)
             names = state_names(conn)
-        report = render(day, snapshot, history, names, job_problems(args.cache_root))
+            gaps = metro_gaps(conn)
+        report = render(
+            day, snapshot, history, names, job_problems(args.cache_root), gaps
+        )
     except (
         RuntimeError,
         OSError,

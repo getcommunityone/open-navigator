@@ -102,6 +102,10 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "community_site_takedown",
     # #3912: a government's claim on its community page; no cached route reads it
     "community_site_claim",
+    # #4768: hashed partner data-access API keys; written by POST /api/partners/api-key, no cached route reads it
+    "partner_api_key",
+    # #4770: partner feedback stored privately for moderator triage; no cached route reads it
+    "partner_feedback",
     # #3912: a government's own links and description; /api/community-sites is not a cached prefix, so an edit shows
     # at once without touching the hash
     "community_site_statement",

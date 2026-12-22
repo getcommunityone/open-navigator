@@ -39,6 +39,7 @@ from api.meeting_type import meeting_type_available, meeting_type_subquery
 from api.routes.lenses import (
     LensCard,
     build_card,
+    contested_where,
     speaker_ids_subquery,
     stats_contested,
     video_id_subquery,
@@ -102,11 +103,16 @@ _DECISION_TEXT_EXPR = (
 _HL_OPTS = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
 
 
+# "Disputed" is a rule, not only an order (#4567, #4618): shared with the Disputed decisions lens and
+# contested_count in lenses.py so the total, the lens count and the cards agree.
+_CONTESTED_WHERE = contested_where("ii")
+
 _ORDER_BY = {
+    # Closest split vote first, then the most views raised, then the newest.
     "contested": (
-        "ii.competing_views_count DESC NULLS LAST, "
         "CASE WHEN COALESCE(ii.total_votes, 0) > 0 "
         "THEN abs(COALESCE(ii.votes_yes, 0) - COALESCE(ii.votes_no, 0)) END ASC NULLS LAST, "
+        "ii.competing_views_count DESC NULLS LAST, "
         "ii.occurred_at DESC NULLS LAST"
     ),
     "recent": "ii.occurred_at DESC NULLS LAST",
@@ -245,7 +251,8 @@ async def list_decisions(
     ),
     sort: str = Query(
         "contested",
-        description="contested | recent | interesting (default contested).",
+        description="contested | recent | interesting (default contested). contested lists only disputed "
+                    "decisions: past two years, a split vote, or with no vote at least two views raised.",
     ),
     limit: int = Query(24, ge=1, le=100, description="Page size (1..100)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
@@ -322,6 +329,8 @@ async def list_decisions(
         from_sql, where_sql, params, snippet_sql = _build_filters(
             topic_tsquery, question_id, state_code, city, q, meeting_id, outcome
         )
+        if sort_key == "contested":
+            where_sql = f"({where_sql}) AND {_CONTESTED_WHERE}"
 
         try:
             pool = await get_db_pool()

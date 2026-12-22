@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel } from './searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, totalLabel, defaultTab, tabNoun, unservedTabMessage } from './searchTabState'
 
 const TABS = [
   { key: 'decisions', label: 'Decisions' },
@@ -56,9 +56,20 @@ describe('resultListState (#4162)', () => {
     expect(resultListState({ total_results: 0, timed_out_types: ['bills'] }, 'meetings')).toBe('empty')
     expect(resultListState({ total_results: 5, timed_out_types: [] }, 'meetings')).toBe('results')
   })
+
+  it('reports an unserved type instead of empty or timed_out (#4330)', () => {
+    expect(resultListState({ total_results: 0, unserved_types: ['organizations'] }, 'organizations')).toBe('unserved')
+    expect(resultListState({ total_results: 0, unserved_types: ['organizations'], timed_out_types: ['organizations'] }, 'organizations')).toBe('unserved')
+    expect(resultListState({ total_results: 0, unserved_types: ['grants'] }, 'organizations')).toBe('empty')
+    expect(unservedTabMessage('organizations')).toContain("Organizations aren't available on this site yet")
+    expect(unservedTabMessage('grants')).toContain("Grants aren't available on this site yet")
+    expect(unservedTabMessage('persons')).toContain("People aren't available on this site yet")
+    expect(unservedTabMessage('other')).toContain("isn't available on this site yet")
+  })
 })
 
 describe('totalLabel', () => {
+  const passages = ['transcript passage', 'transcript passages'] as const
   it('never calls an unfinished count 0 results', () => {
     expect([totalLabel(0, true), totalLabel(1200, true), totalLabel(1200, false), totalLabel(1, false)]).toEqual([
       'Results',
@@ -66,5 +77,72 @@ describe('totalLabel', () => {
       '1,200 results',
       '1 result',
     ])
+  })
+
+  it('names the active tab, never a total across types (#4567)', () => {
+    expect([
+      totalLabel(1, false, passages),
+      totalLabel(1200, false, passages),
+      totalLabel(1200, true, passages),
+      totalLabel(0, true, passages),
+    ]).toEqual(['1 transcript passage', '1,200 transcript passages', 'At least 1,200 transcript passages', 'Results'])
+    expect(tabNoun('decisions')).toEqual(['decision', 'decisions'])
+    expect(tabNoun('documents')).toEqual(['transcript passage', 'transcript passages'])
+    expect(tabNoun('something_new')).toEqual(['result', 'results'])
+  })
+})
+
+describe('defaultTab (#4567)', () => {
+  const keys = ['decisions', 'organizations', 'meetings', 'documents']
+  it('opens on the first tab in display order with results, not the largest', () => {
+    expect(defaultTab(keys, { decisions: 43, documents: 124105, meetings: 122026 })).toBe('decisions')
+  })
+
+  it('skips a tab with no results or no count', () => {
+    expect(defaultTab(keys, { decisions: 0, organizations: null, meetings: 5, documents: 9 })).toBe('meetings')
+  })
+
+  it('falls back to the first tab when nothing is counted', () => {
+    expect(defaultTab(keys, {})).toBe('decisions')
+    expect(defaultTab([], {})).toBe('')
+  })
+})
+
+describe('sortOptionsForTab (#4900)', () => {
+  it('offers relevance, date, theme, and outcome for decisions', () => {
+    expect(sortOptionsForTab('decisions').map((o) => o.value)).toEqual([
+      'relevance',
+      'date_desc',
+      'date_asc',
+      'theme',
+      'outcome',
+    ])
+  })
+
+  it('offers relevance, name, revenue, and assets for organizations', () => {
+    expect(sortOptionsForTab('organizations').map((o) => o.value)).toEqual([
+      'relevance',
+      'name-asc',
+      'name-desc',
+      'revenue-desc',
+      'revenue-asc',
+      'assets-desc',
+      'assets-asc',
+    ])
+  })
+
+  it('offers relevance and date sorts for dated tabs', () => {
+    for (const tab of ['meetings', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters']) {
+      expect(sortOptionsForTab(tab).map((o) => o.value)).toEqual([
+        'relevance',
+        'date_desc',
+        'date_asc',
+      ])
+    }
+  })
+
+  it('offers only relevance for undated non-organization tabs', () => {
+    expect(sortOptionsForTab('leaders').map((o) => o.value)).toEqual(['relevance'])
+    expect(sortOptionsForTab('topics').map((o) => o.value)).toEqual(['relevance'])
   })
 })

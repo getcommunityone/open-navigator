@@ -10,6 +10,7 @@ import { answerChange, optionLabel, optionTone, questionText } from '../../utils
 import ChoiceBars from './ChoiceBars'
 import KineticText from './KineticText'
 import ScreenNav from './ScreenNav'
+import PanelSkeleton from '../loading/PanelSkeleton'
 
 /** What the three vote screens share: the question, the reader's answers and how an answer is stored. */
 export interface VoteState {
@@ -59,7 +60,7 @@ function useOwnScroll() {
 }
 
 /** The answers to the story's question. An answer that is stored stays pressed, and another can still be picked. */
-function Answers({ vote, moment, label, primary }: { vote: VoteState; moment: ChoiceMoment; label: string; primary: boolean }) {
+function Answers({ vote, moment, label, primary, describedBy }: { vote: VoteState; moment: ChoiceMoment; label: string; primary: boolean; describedBy?: string }) {
   const q = vote.question
   if (!q) return null
   const stored = moment === 'before' ? vote.before : vote.after
@@ -77,6 +78,7 @@ function Answers({ vote, moment, label, primary }: { vote: VoteState; moment: Ch
             className={`stance-answer stance-answer-${optionTone(i)}${pending === o.id ? ' is-locked' : pending ? ' is-dim' : ''}`}
             disabled={busy}
             aria-pressed={(pending ?? stored) === o.id}
+            aria-describedby={describedBy}
             data-choice={o.id}
             onClick={() => vote.onAnswer(moment, o.id)}
           >
@@ -105,11 +107,7 @@ function Answers({ vote, moment, label, primary }: { vote: VoteState; moment: Ch
 /** Shown in place of the answers while the question is loading, or when it could not be loaded. The story can still be read. */
 function QuestionUnavailable({ vote }: { vote: VoteState }) {
   if (vote.loading) {
-    return (
-      <p className="folio-muted" role="status">
-        Loading…
-      </p>
-    )
+    return <PanelSkeleton what="the question" minHeight={64} lines={1} />
   }
   return (
     <div className="stance-error" role="alert">
@@ -175,7 +173,7 @@ export function QuestionScreen(p: ScreenProps) {
           </h2>
         </div>
         <div className="stance-qblock">
-          {vote.question ? <Answers vote={vote} moment="before" label="Your answer before reading" primary={!said} /> : <QuestionUnavailable vote={vote} />}
+          {vote.question ? <Answers vote={vote} moment="before" label="Your answer before reading" primary={!said} describedBy={`story-h-${p.screen.id}`} /> : <QuestionUnavailable vote={vote} />}
           {said && !vote.pending && (
             <p className="stance-yours" role="status">
               You said <b>{said}</b>. Pick another to change it.
@@ -246,10 +244,10 @@ export function VerdictScreen(p: VerdictProps) {
         <div className="stance-qblock">
           {q ? (
             <>
-              <p className="stance-statement" data-testid="verdict-question">
+              <p className="stance-statement" id={`story-q-${p.screen.id}`} data-testid="verdict-question">
                 {questionText(q, scope)}
               </p>
-              <Answers vote={vote} moment="after" label="Your answer after reading" primary={!answered} />
+              <Answers vote={vote} moment="after" label="Your answer after reading" primary={!answered} describedBy={`story-q-${p.screen.id}`} />
             </>
           ) : (
             <QuestionUnavailable vote={vote} />

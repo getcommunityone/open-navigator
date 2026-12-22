@@ -38,7 +38,7 @@ coming up on a topic you follow, in a place you follow.
 - **How often:** up to 1 alert a day, plus a code each time you ask for one.
 - **Cost:** we don't charge for texts. Message and data rates may apply.
 - **To stop:** reply STOP to any text, or turn texts off in Settings → Following.
-- **For help:** reply HELP, or email johnbowyer@communityone.com.
+- **For help:** reply HELP, or email support@communityone.com.
 - **Delivery:** phone companies are not liable for delayed or undelivered texts. Check the official notice before you
   rely on a date or time.
 - **Privacy:** we don't share mobile numbers or text message consent with third parties or affiliates for marketing or
@@ -371,7 +371,7 @@ These Terms, together with our [Privacy Policy](./privacy-policy.md) and [Data P
 
 For questions about these Terms of Service:
 
-- **Email:** johnbowyer@communityone.com
+- **Email:** support@communityone.com
 - **GitHub Issues:** [Report issues](https://github.com/getcommunityone/open-navigator-for-engagement/issues)
 - **Mail:** 5617 Lakeridge Court, Tuscaloosa, AL 35406
 

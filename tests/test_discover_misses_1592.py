@@ -132,8 +132,9 @@ def test_discover_misses_uses_pipeline_report_states_not_full_stage_report(monke
     assert seen == [{"cohort": "priority", "_filters": (None, ["AL", "GA"])}]
 
 
-def test_four_government_types_and_municipalities_alias_3947():
-    assert dm.ENTITIES == ("counties", "cities", "townships", "school_districts")
+def test_five_government_types_and_municipalities_alias_3947():
+    """#3947, #4557: special districts are the fifth type, listed last."""
+    assert dm.ENTITIES == ("counties", "cities", "townships", "school_districts", "special_districts")
     assert dm.ENTITY_ALIASES["municipalities"] == "cities"
 
 
@@ -150,13 +151,24 @@ def test_jurisdictions_sql_uses_the_report_denominator_3947():
         "SELECT 'held_here'::text AS jurisdiction_id",
     )
     assert "held_here" in sql and "OR h.jurisdiction_id IS NOT NULL" in sql
-    assert "FROM public.jurisdictions j" in sql
+    assert "FROM govs j" in sql and "SELECT * FROM public.jurisdictions" in sql
     assert "intermediate.int_events_channels" in sql
     assert "bronze.bronze_jurisdictions_townships_scraped" in sql
     assert "bronze_jurisdictions_school_districts_scraped" not in sql
     assert "COALESCE(j.is_government, false)" in sql
-    for t in ("'county'", "'city'", "'town'", "'school_district'"):
+    for t in ("'county'", "'city'", "'town'", "'school_district'", "'special_district'"):
         assert t in sql
+
+
+def test_jurisdictions_sql_reads_the_governments_list_4557():
+    """#4557: given governments_sql, the drilldown reads it in place of public.jurisdictions."""
+    sql = dm.build_jurisdictions_sql(
+        {"bronze_jurisdictions_special_districts_scraped": {"youtube_channel_id", "youtube_channel_url"}},
+        "SELECT NULL::text AS jurisdiction_id WHERE false",
+        "SELECT 'govs_here'::text AS jurisdiction_id",
+    )
+    assert "govs_here" in sql and "SELECT * FROM public.jurisdictions" not in sql
+    assert "bronze.bronze_jurisdictions_special_districts_scraped" in sql
 
 
 def test_jurisdictions_sql_reads_missing_columns_as_unknown_3947():

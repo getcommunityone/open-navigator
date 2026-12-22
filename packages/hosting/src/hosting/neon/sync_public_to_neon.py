@@ -72,6 +72,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -148,6 +149,10 @@ RUNTIME_OWNED = frozenset(
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
+        # partner data-access API keys, hashed (#4768: written by the running app)
+        "partner_api_key",
+        # partner feedback awaiting moderator triage (#4770: tied to a user, written by the running app)
+        "partner_feedback",
         # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
         "community_site_claim",
         # a government's own links and description on its page, written under a verified claim (#3912: by the app)
@@ -189,10 +194,18 @@ DEDICATED_LOADER = frozenset(
 # reason a heavy object is dropped is explicit at the skip site.
 NON_SERVING = frozenset(
     {
+        # Library of Congress place headings (#4756): local only until the owner chooses to publish them
+        "place_loc_name",
+        # Local government stories from each place's own news site, via the Internet Archive (#4916): local only
+        # until the owner chooses to publish them; the API serves nothing from it where it is missing.
+        "place_local_news",
+        # Archive.org Community Media meetings (#4889): local only until the owner chooses to publish them
+        "meeting_internet_archive",
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
         "meeting_reading",
         "meeting_reading_side",
         "meeting_reading_turn",  # the speaker-turn transcript (#3090)
+        "meeting_decision_item",  # every decided item with vote, amount, location, businesses (#3354)
         "meeting_reading_mention",  # what each turn mentions (#3264)
         "meeting_reading_vote",
         "topic_place_reading",
@@ -246,6 +259,7 @@ NON_SERVING = frozenset(
         "data_center_community_action_source",
         # --- classified in #4337 (2026-12-17): no API route reads these yet ---
         "hospital_ed_time",
+        "hospital",  # #2623: no API route reads it yet
         "jurisdiction_meeting_source",
         "jurisdiction_meeting_source_history",
         "organization_meeting_mention",
@@ -336,6 +350,10 @@ CIVIC_SERVING = frozenset(
         # curated-topic meeting tiles + their stored evidence passage (#500;
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
+        # curated-topic meeting minutes/agendas + their stored evidence passage (#4636, ~21 MB)
+        "topic_document_link",
+        # exact event_meeting_id -> jurisdiction_id / geoid lookup for /api/decision/map (#1158, <1 MB)
+        "event_meeting_jurisdiction",
         "topic_money_and_talk",
         "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",
@@ -345,6 +363,7 @@ CIVIC_SERVING = frozenset(
         # static lookup (~32k city→county rows). Required by the county_fips
         # search filter — must exist on Neon or that API leg errors.
         "jurisdiction_county_crosswalk",
+        "jurisdiction_county",
         # finance / money lenses — jurisdiction_finance_category (~40 MB) is
         # required by /api/local-finance/combined and the homepage money game;
         # without it those routes 500 on Neon.
@@ -416,6 +435,7 @@ CIVIC_SERVING = frozenset(
         "meeting_body",
         "body_membership",
         "body_recent_speaker",
+        "body_member_speaking",
         # Meetings per topic, place and year (#1361): backs /api/topics/yoy for all 95 curated + CivicSearch topics (~10 MB)
         "topic_meeting_year",
         # Which videos are real public meetings (#1240, #1258): map cards only quote these; ~1 MB, one row per video
@@ -446,6 +466,7 @@ CIVIC_SERVING = frozenset(
         "data_center_community_event",
         "data_center_community_event_source",
         "data_center_community_event_recording",
+        "data_center_community_event_passage",
         # recent transcribed-but-unanalyzed meetings for the homepage "What's New"
         # rail (#509): one small row per meeting from the last 180 days, with the
         # stored topic/question evidence passage (no transcript text, #496).
@@ -470,12 +491,19 @@ LAKEBASE_SERVING = frozenset(
         "meeting_headline",
         "meeting_openpublica",
         "meeting_video_jurisdiction",
+        # a place's own meeting list (#4605): transcribed meetings from 2025 on, and meetings read from meeting
+        # platforms (agenda / minutes / video links): about 39k rows (11 MB) and 335k rows (160 MB) on 2026-12-18
+        "place_transcribed_meeting",
+        "place_platform_meeting",
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
+        "public_school",  # a town's Schools tab (#4221)
         "topic_place_meeting",
         "topic_place_ranking",
         "topic_upcoming",
+        "upcoming_meeting",  # a place's Coming up list: every posted meeting (#4571)
+        "meeting_participation",  # in-person, parking, written-comment & broadcast links (#4934)
         "local_event",  # the Events tab and /events (#4223)
         "topic_organization_serving",
         "topic_organization_count",
@@ -493,6 +521,8 @@ LAKEBASE_SERVING = frozenset(
         # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
         "homeless_resource",
         "public_service_link",
+        # resident incentives, programs and licenses for /api/money-programs (#5022)
+        "resident_money_program",
         # ZIP centroids for /api/health-centers/nearby (#2375): one small row per ZCTA, ~33k rows, a few MB.
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
@@ -517,12 +547,14 @@ LAKEBASE_SERVING = frozenset(
         # Our Town Weekly: the editions and their items (#3576)
         "weekly_edition",  # ~61 MB
         "weekly_edition_item",  # ~1.1 GB, the largest table served
+        "weekly_edition_live_item",  # the week in progress, so far (#4584): one week of lines, a few MB
         # bills, ballot measures and local laws in one list, local laws with their actions, and areas a local law covers
         "legislative_item",  # ~607 MB
         "local_legislation",
         "local_legislation_action",
         "place_law_area",
         "council_district",  # a city's council districts from its own map (#4218), a few hundred KB
+        "legislative_district", "legislative_district_member",  # state and U.S. House districts and their members (#4404), under 2 MB
         # offices' own contact details (never a private person's), the town photo and special districts
         "jurisdiction_contact",
         "place_topic_contact",
@@ -540,6 +572,7 @@ LAKEBASE_SERVING = frozenset(
         "data_center_openpublica_comment",
         # published survey estimates per area, and grants that help patients pay
         "survey_area_estimate",
+        "survey_zcta_estimate",
         "survey_measure",
         "patient_assistance_grant",
     }
@@ -1004,24 +1037,126 @@ def _column_defs(local_conn, name: str) -> List[Tuple[str, str]]:
         return [(r[0], r[1]) for r in cur.fetchall()]
 
 
-def _copy_one(
+# --- Incremental publish & upload cap (#4342) -----------------------------------
+#
+# Last-published fingerprints live locally per target at
+# ``data/cache/publish_fingerprints_<target>.json``: a JSON object mapping
+# table name -> {"sha256", "bytes", "rows", "published_at"}. Only the SHA-256
+# digest of the COPY stream and counts are kept — never row data.
+
+DEFAULT_FINGERPRINT_DIR = Path("data/cache")
+_HASH_CHUNK_BYTES = 1024 * 1024
+
+
+@dataclass(frozen=True)
+class CopyResult:
+    rows: int
+    bytes_sent: int
+    sha256: str
+    skipped: bool = False
+
+
+class UploadLimitReached(Exception):
+    """Uploading the next table would pass --max-upload-mb; target untouched."""
+
+
+def default_fingerprint_path(target: str) -> Path:
+    if target not in TARGET_ENVS:
+        raise ValueError(f"Unknown target {target!r}; expected one of {sorted(TARGET_ENVS)}")
+    return DEFAULT_FINGERPRINT_DIR / f"publish_fingerprints_{target}.json"
+
+
+def load_fingerprints(path: Path) -> Dict[str, dict]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("⚠️  Ignoring unreadable fingerprint file {} ({})", path, exc)
+        return {}
+    if not isinstance(data, dict):
+        logger.warning("⚠️  Ignoring non-object fingerprint file {}", path)
+        return {}
+    return data
+
+
+def save_fingerprints(path: Path, data: Dict[str, dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".fp-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def hash_stream_sha256(buf) -> str:
+    """Compute SHA-256 hex digest of a seekable binary stream, then rewind."""
+    digest = hashlib.sha256()
+    buf.seek(0)
+    while True:
+        chunk = buf.read(_HASH_CHUNK_BYTES)
+        if not chunk:
+            break
+        digest.update(chunk)
+    buf.seek(0)
+    return digest.hexdigest()
+
+
+def should_skip_unchanged(fingerprints: Dict[str, dict], name: str, digest: str) -> bool:
+    entry = fingerprints.get(name)
+    return isinstance(entry, dict) and entry.get("sha256") == digest
+
+
+def upload_limit_problem(
+    uploaded_bytes: int,
+    next_bytes: int,
+    max_upload_mb: Optional[float],
+) -> Optional[str]:
+    """None when the next upload fits within max_upload_mb; otherwise the reason."""
+    if max_upload_mb is None:
+        return None
+    limit_bytes = max_upload_mb * _MB
+    projected = uploaded_bytes + next_bytes
+    if projected > limit_bytes:
+        return (
+            f"uploading {next_bytes / _MB:.1f} MB after {uploaded_bytes / _MB:.1f} MB sent "
+            f"would reach {projected / _MB:.1f} MB, over --max-upload-mb {max_upload_mb:.1f}"
+        )
+    return None
+
+
+def _copy_one_detailed(
     local_conn,
     neon_conn,
     name: str,
     max_shrink: float = DEFAULT_MAX_SHRINK,
     allow_shrink: bool = False,
     docs: ModelDocs | None = None,
-) -> int:
-    """Mirror one local public object into the target as a table. Returns rows.
+    *,
+    changed_only: bool = False,
+    fingerprints: Optional[Dict[str, dict]] = None,
+    uploaded_bytes: int = 0,
+    max_upload_mb: Optional[float] = None,
+) -> CopyResult:
+    """Mirror one local public object into the target and return CopyResult.
 
     Raises ShrinkRefused (staging removed, target untouched) when the copy is much smaller
-    than what the target serves now, unless ``allow_shrink``. After the swap the table and
-    column comments in ``docs`` are set again (#4205).
+    than what the target serves now, unless ``allow_shrink``. Raises UploadLimitReached
+    before sending when ``uploaded_bytes + nbytes > max_upload_mb * _MB``. When
+    ``changed_only`` is true and the stream SHA-256 matches ``fingerprints[name]``,
+    returns ``CopyResult(..., skipped=True)`` without touching the target.
     """
     cols = _column_defs(local_conn, name)
     if not cols:
         logger.warning("⏭️  {} has no columns — skipping", name)
-        return 0
+        return CopyResult(rows=0, bytes_sent=0, sha256="", skipped=True)
     col_ddl = ", ".join(f'"{c}" {t}' for c, t in cols)
     load_tbl = f"{name}__load"
 
@@ -1031,8 +1166,22 @@ def _copy_one(
     with local_conn.cursor() as cur:
         cur.copy_expert(f'COPY (SELECT * FROM public."{name}") TO STDOUT', buf)
     nbytes = buf.tell()
-    buf.seek(0)
-    logger.debug("   ⬇️  {} — pulled {:.1f} MB from local", name, nbytes / 1e6)
+    digest = hash_stream_sha256(buf)
+    logger.debug("   ⬇️  {} — pulled {:.1f} MB from local", name, nbytes / _MB)
+
+    if changed_only and fingerprints is not None and should_skip_unchanged(fingerprints, name, digest):
+        buf.close()
+        return CopyResult(
+            rows=int(fingerprints[name].get("rows", 0) or 0),
+            bytes_sent=nbytes,
+            sha256=digest,
+            skipped=True,
+        )
+
+    limit_err = upload_limit_problem(uploaded_bytes, nbytes, max_upload_mb)
+    if limit_err:
+        buf.close()
+        raise UploadLimitReached(f"{name}: {limit_err}")
 
     # 2. Build a fresh staging table on the target and COPY the rows in.
     with neon_conn.cursor() as cur:
@@ -1082,7 +1231,24 @@ def _copy_one(
             cur.execute(ddl)
         neon_conn.commit()
         logger.debug("   🗂️  {} — index built on target", name)
-    return rows
+    return CopyResult(rows=rows, bytes_sent=nbytes, sha256=digest, skipped=False)
+
+
+def _copy_one(
+    local_conn,
+    neon_conn,
+    name: str,
+    max_shrink: float = DEFAULT_MAX_SHRINK,
+    allow_shrink: bool = False,
+    docs: ModelDocs | None = None,
+) -> int:
+    """Mirror one local public object into the target as a table. Returns rows.
+
+    Raises ShrinkRefused (staging removed, target untouched) when the copy is much smaller
+    than what the target serves now, unless ``allow_shrink``. After the swap the table and
+    column comments in ``docs`` are set again (#4205).
+    """
+    return _copy_one_detailed(local_conn, neon_conn, name, max_shrink, allow_shrink, docs).rows
 
 
 
@@ -1267,7 +1433,34 @@ def main(argv: Optional[List[str]] = None) -> int:
             "(default: read them from dbt_project/target/manifest.json, #4205)."
         ),
     )
+    parser.add_argument(
+        "--changed-only",
+        action="store_true",
+        help=(
+            "Skip tables whose COPY stream SHA-256 matches the last published fingerprint "
+            "(stored locally in data/cache/publish_fingerprints_<target>.json, #4342)."
+        ),
+    )
+    parser.add_argument(
+        "--max-upload-mb",
+        type=float,
+        default=None,
+        help=(
+            "Stop before uploading a table whose COPY bytes would push this run's total "
+            "past this cap in MiB (exits 6, #4342)."
+        ),
+    )
+    parser.add_argument(
+        "--fingerprint-file",
+        type=Path,
+        default=None,
+        help="Override the local fingerprint cache path (default: data/cache/publish_fingerprints_<target>.json).",
+    )
     args = parser.parse_args(argv)
+
+    if args.max_upload_mb is not None and args.max_upload_mb <= 0:
+        logger.error("❌ --max-upload-mb must be positive (got {})", args.max_upload_mb)
+        return 2
 
     logger.info("📡 Connecting to local warehouse...")
     local_url = LOCAL_DB_URL or _resolve_local_db_url()
@@ -1313,12 +1506,20 @@ def main(argv: Optional[List[str]] = None) -> int:
             local_conn.close()
             return 0
 
+    fp_path = args.fingerprint_file or default_fingerprint_path(args.target)
+    fingerprints = load_fingerprints(fp_path)
     incoming = {o: _local_object_bytes(local_conn, o) for o in objects}
     if args.dry_run:
         for o in objects:
-            logger.info("   • {} (~{:.1f} MB)", o, incoming[o] / _MB)
+            cached = " (fingerprint saved)" if args.changed_only and o in fingerprints else ""
+            logger.info("   • {} (~{:.1f} MB){}", o, incoming[o] / _MB, cached)
+        total_mb = sum(incoming.values()) / _MB
         budget = f"budget {args.max_mb:.0f} MB" if args.target in NEON_TARGETS else "no size budget"
-        logger.info("   total incoming ~{:.0f} MB ({})", sum(incoming.values()) / _MB, budget)
+        upload_note = ""
+        if args.max_upload_mb is not None:
+            status = "OVER LIMIT" if total_mb > args.max_upload_mb else "within limit"
+            upload_note = f", upload cap {args.max_upload_mb:.1f} MB ({status})"
+        logger.info("   total incoming ~{:.1f} MB ({}{})", total_mb, budget, upload_note)
         local_conn.close()
         return 0
 
@@ -1408,23 +1609,57 @@ def main(argv: Optional[List[str]] = None) -> int:
     if docs:
         logger.info("📝 Re-applying comments from the dbt manifest ({} documented relation(s))", len(docs))
 
-    ok, failed, refused = 0, 0, 0
+    ok, skipped, failed, refused = 0, 0, 0, 0
+    uploaded_bytes, skipped_bytes = 0, 0
+    limit_hit = False
     t_run = time.perf_counter()
     try:
         for i, name in enumerate(objects, 1):
             logger.info("▶️  [{}/{}] {} — copying…", i, len(objects), name)
             t0 = time.perf_counter()
             try:
-                rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink, docs)
+                result = _copy_one_detailed(
+                    local_conn,
+                    neon_conn,
+                    name,
+                    args.max_shrink,
+                    args.allow_shrink,
+                    docs,
+                    changed_only=args.changed_only,
+                    fingerprints=fingerprints,
+                    uploaded_bytes=uploaded_bytes,
+                    max_upload_mb=args.max_upload_mb,
+                )
+                if result.skipped:
+                    skipped += 1
+                    skipped_bytes += result.bytes_sent
+                    logger.info(
+                        "⏭️  [{}/{}] {} — unchanged ({:.1f} MB skipped)",
+                        i, len(objects), name, result.bytes_sent / _MB,
+                    )
+                    continue
+                uploaded_bytes += result.bytes_sent
                 if args.target not in NEON_TARGETS:  # Neon's size budget has no room for them
                     built = add_warehouse_keys(local_conn, neon_conn, name)
                     if built:
                         logger.info("   🔑 {} — {} warehouse key(s) and index(es) built", name, built)
+                if result.sha256:
+                    fingerprints[name] = {
+                        "sha256": result.sha256,
+                        "bytes": result.bytes_sent,
+                        "rows": result.rows,
+                        "published_at": datetime.now(UTC).isoformat(),
+                    }
+                    save_fingerprints(fp_path, fingerprints)
                 logger.success(
-                    "✅ [{}/{}] {} — {:,} rows in {:.1f}s",
-                    i, len(objects), name, rows, time.perf_counter() - t0,
+                    "✅ [{}/{}] {} — {:,} rows ({:.1f} MB) in {:.1f}s",
+                    i, len(objects), name, result.rows, result.bytes_sent / _MB, time.perf_counter() - t0,
                 )
                 ok += 1
+            except UploadLimitReached as exc:
+                logger.error("🛑 [{}/{}] stopping before upload: {}", i, len(objects), exc)
+                limit_hit = True
+                break
             except ShrinkRefused as exc:
                 logger.error("🛑 [{}/{}] not swapped: {}", i, len(objects), exc)
                 refused += 1
@@ -1454,9 +1689,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         local_conn.close()
         neon_conn.close()
 
+    cap_note = f" (cap {args.max_upload_mb:.1f} MB hit)" if limit_hit else ""
     logger.info(
-        "📊 Copied {} ok, {} failed, {} refused (shrink) in {:.1f}s",
-        ok, failed, refused, time.perf_counter() - t_run,
+        "📊 Copied {} ok ({:.1f} MB sent), skipped {} unchanged ({:.1f} MB), {} failed, {} refused (shrink) in {:.1f}s{}",
+        ok, uploaded_bytes / _MB, skipped, skipped_bytes / _MB, failed, refused, time.perf_counter() - t_run, cap_note,
     )
     if args.target == "lakebase" and ok > 0 and failed == 0 and args.api_url.strip():
         from hosting.warm_api import push_cache_version
@@ -1464,6 +1700,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         push_cache_version(args.api_url.strip())
     if failed:
         return 1
+    if limit_hit:
+        return 6
     return 5 if refused else 0
 
 

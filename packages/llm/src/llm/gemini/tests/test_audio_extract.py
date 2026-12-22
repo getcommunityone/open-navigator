@@ -829,6 +829,16 @@ def test_find_dropouts_without_ends_and_at_the_edges():
     assert ae.find_dropouts([], _speech(30, 120)) == [(30, 120)]
 
 
+def test_reference_intervals_segments_sharing_a_start_dont_raise():
+    """#4926: two cues with the same start made sorted() compare the dicts (TypeError) and ended the meeting."""
+    segs = [
+        {"start": 5.0, "duration": 2.0, "text": "second"},
+        {"start": 5.0, "duration": 4.0, "text": "first"},
+        {"start": 1.0, "duration": 1.0, "text": "before"},
+    ]
+    assert ae.reference_intervals(segs) == [(1.0, 2.0), (5.0, 7.0), (5.0, 9.0)]
+
+
 def test_reference_intervals_end_at_the_next_cue_or_the_cap():
     segs = [{"start": 0, "text": "a"}, {"start": 3, "text": "b"}, {"start": 40, "text": "c"},
             {"start": 50, "end": 55, "text": "d"}, {"start": 60, "text": "  "}]

@@ -32,6 +32,7 @@ from typing import Any, Dict, List, Optional, Set, TextIO
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from core_lib.http import USER_AGENT
 from loguru import logger
 
 from scripts.discovery.meetings_platform_heuristics import (
@@ -339,10 +340,7 @@ def _write_raw_file(raw_dir: Path, doc_id: str, content_kind: str, body: bytes) 
     return rel, _sha256_hex(body)
 
 
-_DEFAULT_PLAYWRIGHT_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/120.0.0.0 Safari/537.36 OpenNavigatorMeetings/1.0"
-)
+_DEFAULT_PLAYWRIGHT_UA = USER_AGENT
 
 
 async def discover_meeting_candidate_urls_from_sitemaps(

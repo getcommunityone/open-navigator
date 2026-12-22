@@ -45,7 +45,7 @@ Use this **exact structure** for each contested item:
 ### [Strong headline — informative summary, not clickbait]
 The headline alone must tell a reader **exactly what happened** (who did what, on what issue, with what result). No vague teases (“Council clash,” “Heated debate”). No question headlines.
 
-* **Why it matters:** [Combine `smart_brevity.one_big_thing` and `smart_brevity.why_it_matters` into **one** bullet — opening thesis sentence, then resident stakes. **Name the site** when `places[]` / `place_refs` apply. **Never** add a separate “The One Big Thing” line.]
+* **Why it matters:** [Combine `smart_brevity.one_big_thing` and `smart_brevity.why_it_matters` into **one** bullet — opening thesis sentence, then who the item affects and how, as the record shows it. Never state a goal or judgement in our own voice (no "ensuring", "thoughtfully", "responsibly", "balance"). If a speaker gave the aim, attribute it: "The planning director said the goal is ...". **Name the site** when `places[]` / `place_refs` apply. **Never** add a separate “The One Big Thing” line.]
 * **Where:** [One sentence: full street address, neighborhood or historic district if known, and what is being altered on the parcel. **Required** when JSON lists a `places[]` row or address for this item. **Omit** if no location applies.]
 * **The big picture:** [Broader context, trend, or “how we got here” — 1–2 sentences.]
 * **By the numbers:** [Vote count, dollars, dates, counts — one tight line; **omit this axiom** if JSON has no numbers for this item.]

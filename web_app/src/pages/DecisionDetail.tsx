@@ -23,10 +23,12 @@ import AnalysisProvenance, { type Provenance } from '../components/AnalysisProve
 import RecordActions from '../components/actions/RecordActions'
 import ReportMistake from '../components/ReportMistake'
 import { withSpan } from '../instrumentation'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { formatDateOnly } from '../lib/dates'
 import { viewKicker, viewPrevailed, viewsEyebrow } from '../utils/decisionViews'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 // Agenda / minutes (and any future) document attached to the meeting. `url` is an
 // absolute external PDF link that opens in a new tab. `body_name` is a terse
@@ -387,6 +389,27 @@ function ViewColumn({
 const DEFERRAL_RE = /(defer|tabl|postpon|continu|\bhold\b|remand|recess)/i
 function isDeferralOutcome(outcome?: string | null): boolean {
   return DEFERRAL_RE.test(outcome || '')
+}
+
+// An item the body only discussed or heard (no vote or action), e.g.
+// "Discussion and Information Gathering" or "Information Received". The page
+// then says "What was discussed", not "The decision" (release review rc.1).
+const NO_ACTION_RE =
+  /(discuss|informat|presentation|\breview|public (comment|testimony)|no action|update|briefing|received)/i
+const ACTION_RE =
+  /(approv|adopt|pass|den(y|ied)|reject|fail|tabl|defer|postpon|continu|authoriz|award|grant|veto|withdr)/i
+// eslint-disable-next-line react-refresh/only-export-components
+export function isNoActionOutcome(outcome?: string | null): boolean {
+  const o = (outcome || '').trim()
+  return !!o && NO_ACTION_RE.test(o) && !ACTION_RE.test(o)
+}
+
+// The hero chip always names what it shows, and says so when no outcome was
+// recorded rather than drawing nothing (release review rc.1).
+// eslint-disable-next-line react-refresh/only-export-components
+export function outcomeChipLabel(outcome?: string | null): string {
+  const o = (outcome || '').trim()
+  return o ? `Outcome: ${o}` : 'Outcome: not recorded'
 }
 
 // Banner that frames a delay as an accountable decision (not a non-event).
@@ -906,11 +929,11 @@ function byTheNumbersText(s: string | null): string {
 // The committee/council decision itself, styled to sit inline within Key
 // Takeaways directly under "Why it matters" (neutral slate accent so it reads
 // as the factual outcome, distinct from the green "why it matters" callout).
-function DecisionBlock({ statement }: { statement: string }) {
+function DecisionBlock({ statement, label = 'The decision' }: { statement: string; label?: string }) {
   return (
     <div className="mt-4 rounded-xl border-l-4 border-[#94a3a0] bg-[#f3f6f5] px-4 py-3.5">
       <div className="mb-1 text-[11px] font-semibold text-[#56635e]">
-        The decision
+        {label}
       </div>
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#16201d]">{statement}</p>
     </div>
@@ -931,9 +954,12 @@ function SBSection({ label, body }: { label: string; body: string }) {
 function SmartBrevityBody({
   sb,
   afterWhyItMatters,
+  asOf,
 }: {
   sb: Record<string, unknown>
   afterWhyItMatters?: React.ReactNode
+  /** The meeting date: "what's next" was written then, so it is labelled as of that day. */
+  asOf?: string | null
 }) {
   const str = (k: string) =>
     typeof sb[k] === 'string' && (sb[k] as string).trim() ? (sb[k] as string).trim() : null
@@ -944,7 +970,7 @@ function SmartBrevityBody({
     ['The big picture', str('big_picture')],
     ['The case for', str('for_it_summary')],
     ['The case against', str('against_it_summary')],
-    ["What's next", str('whats_next')],
+    [asOf ? `What was expected next, as of ${asOf}` : "What's next", str('whats_next')],
   ]
   const [why, big, ...restSections] = sections
 
@@ -1180,7 +1206,7 @@ function DocLinkChip({ label, type, url }: { label: string; type: string; url: s
 function MutedDocChip({ label, title }: { label: string; title?: string }) {
   return (
     <span
-      className="flex cursor-default items-center gap-1.5 text-[#b8c2c0]"
+      className="flex cursor-default items-center gap-1.5 text-[#576664]"
       title={title}
     >
       <DocumentIcon className="h-4 w-4 opacity-60" />
@@ -1386,14 +1412,7 @@ export default function DecisionDetail() {
   if (isLoading) {
     return (
       <div className="min-h-screen page-bg py-8">
-        <div className="max-w-4xl mx-auto px-4">
-          <div className="flex justify-center items-center h-96">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading decision details...</p>
-            </div>
-          </div>
-        </div>
+        <PageSkeleton what="the decision" />
       </div>
     )
   }
@@ -1435,6 +1454,12 @@ export default function DecisionDetail() {
     .filter(([k]) => /\b(no|nay|against|oppose)/i.test(k))
     .reduce((s, [, v]) => s + v, 0)
   const unanimousVote = yesVotes > 0 && noVotes === 0
+  // Discussion-only items say "What was discussed", not "The decision".
+  const noAction = isNoActionOutcome(decision.outcome)
+  const decisionLabel = noAction ? 'What was discussed' : 'The decision'
+  const whatsNextAsOf = decision.meeting_date
+    ? formatDateOnly(decision.meeting_date, { month: 'long', day: 'numeric', year: 'numeric' })
+    : null
   const videoCaption = [
     decision.meeting_name,
     decision.meeting_date ? formatDateOnly(decision.meeting_date) : null,
@@ -1468,15 +1493,14 @@ export default function DecisionDetail() {
                 {decision.primary_theme}
               </span>
             )}
-            {decision.outcome && (
-              <span
-                className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${outcomePill(
-                  decision.outcome,
-                )}`}
-              >
-                {decision.outcome}
-              </span>
-            )}
+            <span
+              data-testid="outcome-chip"
+              className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${outcomePill(
+                decision.outcome,
+              )}`}
+            >
+              {outcomeChipLabel(decision.outcome)}
+            </span>
           </div>
           <h1
             className="text-[2rem] font-semibold leading-tight tracking-tight text-[#0f2b2b] sm:text-[2.2rem]"
@@ -1484,6 +1508,7 @@ export default function DecisionDetail() {
           >
             {decision.headline || 'Untitled Decision'}
           </h1>
+          <NeutralLineNote className="mt-3 text-sm text-[#56635e]" />
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
             {location && (
               <span className="flex items-center gap-1.5">
@@ -1513,6 +1538,34 @@ export default function DecisionDetail() {
           </div>
         </header>
 
+        {/* Provenance / attribution — first, so every AI section below reads as
+            an AI summary of the transcript (release review rc.1). */}
+        <div className="mb-6 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4" data-testid="ai-notice">
+          <div className="flex items-start gap-2.5">
+            <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1d6b5f]" />
+            <div className="text-[12px] leading-relaxed text-gray-500">
+              <span className="text-gray-500">Written by an AI from the meeting transcript</span>
+              {decision.source_ai_model && <> — {decision.source_ai_model}</>}
+              {decision.extracted_at && (
+                <>, {new Date(decision.extracted_at).toLocaleDateString()}</>
+              )}
+              . Verify against the recording.
+              {decision.c1_event_id && (
+                <div className="mt-1">Event: {decision.c1_event_id}</div>
+              )}
+              <ReportMistake
+                about={{
+                  recordType: 'decision',
+                  recordId: decision.event_decision_id,
+                  stateCode: decision.state_code,
+                  place: decision.jurisdiction_name,
+                }}
+              />
+            </div>
+          </div>
+          <AnalysisProvenance provenance={decision.provenance} />
+        </div>
+
         {/* Deferral accountability: a delay is a decision — call it out up front. */}
         {isDeferralOutcome(decision.outcome) && <DeferralNotice outcome={decision.outcome} />}
 
@@ -1527,16 +1580,17 @@ export default function DecisionDetail() {
           <Section title="Key Takeaways" icon={<SparklesIcon className="h-5 w-5 text-[#1d6b5f]" />}>
             <SmartBrevityBody
               sb={decision.smart_brevity as Record<string, unknown>}
+              asOf={whatsNextAsOf}
               afterWhyItMatters={
                 decision.decision_statement ? (
-                  <DecisionBlock statement={decision.decision_statement} />
+                  <DecisionBlock statement={decision.decision_statement} label={decisionLabel} />
                 ) : null
               }
             />
           </Section>
         ) : (
           decision.decision_statement && (
-            <Section title="Decision">
+            <Section title={noAction ? 'What was discussed' : 'Decision'}>
               <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-line">
                 {decision.decision_statement}
               </p>
@@ -1601,32 +1655,6 @@ export default function DecisionDetail() {
           city={decision.city}
         />
 
-        {/* Provenance / attribution */}
-        <div className="mt-2 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4">
-          <div className="flex items-start gap-2.5">
-            <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1d6b5f]" />
-            <div className="text-[12px] leading-relaxed text-gray-500">
-              <span className="text-gray-500">AI-extracted summary</span>
-              {decision.source_ai_model && <> — {decision.source_ai_model}</>}
-              {decision.extracted_at && (
-                <>, {new Date(decision.extracted_at).toLocaleDateString()}</>
-              )}
-              , from the meeting transcript. Verify against the recording.
-              {decision.c1_event_id && (
-                <div className="mt-1">Event: {decision.c1_event_id}</div>
-              )}
-              <ReportMistake
-                about={{
-                  recordType: 'decision',
-                  recordId: decision.event_decision_id,
-                  stateCode: decision.state_code,
-                  place: decision.jurisdiction_name,
-                }}
-              />
-            </div>
-          </div>
-          <AnalysisProvenance provenance={decision.provenance} />
-        </div>
       </div>
     </div>
     </DocumentViewerProvider>

@@ -317,10 +317,52 @@ def _child_agg_subquery(present_cols: set[str], table: str, fields: list[str]) -
         ), '[]'::jsonb) AS {alias}"""
 
 
-def build_fetch_sql(src_conn, state: str | None, session: str | None) -> tuple[str, list[Any]]:
+def _child_agg_cte(
+    present_cols: set[str], table: str, fields: list[str]
+) -> tuple[str | None, str, str]:
     """
-    Assemble the streaming SELECT over bills + session + child aggregates,
-    adapting to whichever child tables exist. Returns (sql, params).
+    Build a single-pass ``GROUP BY bill_id`` CTE for a child table so unindexed
+    OpenStates dumps are scanned once instead of once per bill row (#2137).
+
+    Returns ``(cte_sql_or_none, join_sql, select_expr)``.
+    """
+    alias = {
+        "opencivicdata_billabstract": "abstracts",
+        "opencivicdata_billtitle": "titles",
+        "opencivicdata_billidentifier": "identifiers",
+    }[table]
+    cte_name = {
+        "opencivicdata_billabstract": "ab",
+        "opencivicdata_billtitle": "ti",
+        "opencivicdata_billidentifier": "bi",
+    }[table]
+    usable = [f for f in fields if f in present_cols]
+    if not usable:
+        logger.warning(
+            "child table public.{} missing or has no expected columns; "
+            "emitting empty {} array",
+            table,
+            alias,
+        )
+        return None, "", f"'[]'::jsonb AS {alias}"
+    pairs = ", ".join(f"'{f}', c.{f}" for f in usable)
+    cte_sql = f"""{cte_name} AS (
+            SELECT c.bill_id, jsonb_agg(jsonb_build_object({pairs})) AS {alias}
+            FROM public.{table} c
+            WHERE c.bill_id IN (SELECT id FROM target_bills)
+            GROUP BY c.bill_id
+        )"""
+    join_sql = f"LEFT JOIN {cte_name} ON {cte_name}.bill_id = b.id"
+    select_expr = f"COALESCE({cte_name}.{alias}, '[]'::jsonb) AS {alias}"
+    return cte_sql, join_sql, select_expr
+
+
+def build_fetch_sql(
+    src_conn, state: str | None, session: str | None, limit: int | None = None
+) -> tuple[str, list[Any]]:
+    """
+    Assemble the streaming SELECT over bills + session + single-pass child
+    aggregate CTEs, adapting to whichever child tables exist. Returns (sql, params).
     """
     where: list[str] = []
     params: list[Any] = []
@@ -332,22 +374,80 @@ def build_fetch_sql(src_conn, state: str | None, session: str | None) -> tuple[s
         where.append("ls.identifier = %s")
         params.append(session)
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+    limit_sql = ""
+    if limit:
+        limit_sql = "\n            LIMIT %s"
+        params.append(limit)
 
     abstract_cols = _table_columns(src_conn, "opencivicdata_billabstract")
     title_cols = _table_columns(src_conn, "opencivicdata_billtitle")
     identifier_cols = _table_columns(src_conn, "opencivicdata_billidentifier")
 
-    abstracts_sq = _child_agg_subquery(
-        abstract_cols, "opencivicdata_billabstract", ["abstract", "note"]
-    )
-    titles_sq = _child_agg_subquery(
-        title_cols, "opencivicdata_billtitle", ["title", "note"]
-    )
-    identifiers_sq = _child_agg_subquery(
-        identifier_cols, "opencivicdata_billidentifier", ["identifier"]
-    )
+    child_specs = [
+        _child_agg_cte(abstract_cols, "opencivicdata_billabstract", ["abstract", "note"]),
+        _child_agg_cte(title_cols, "opencivicdata_billtitle", ["title", "note"]),
+        _child_agg_cte(identifier_cols, "opencivicdata_billidentifier", ["identifier"]),
+    ]
+
+    ctes = [
+        f"""target_bills AS (
+            SELECT
+                b.id,
+                b.identifier,
+                b.title,
+                b.classification,
+                b.subject,
+                b.from_organization_id,
+                b.legislative_session_id,
+                ls.identifier      AS session_identifier,
+                ls.name            AS session_name,
+                ls.jurisdiction_id AS ocd_jurisdiction_id,
+                b.first_action_date,
+                b.latest_action_date,
+                b.latest_action_description,
+                b.latest_passage_date,
+                b.citations,
+                b.extras,
+                b.created_at       AS source_created_at,
+                b.updated_at       AS source_updated_at
+            FROM public.opencivicdata_bill b
+            LEFT JOIN public.opencivicdata_legislativesession ls
+                ON ls.id = b.legislative_session_id
+            {where_sql}
+            ORDER BY b.id{limit_sql}
+        )""",
+        """sp AS (
+            SELECT
+                s.bill_id,
+                jsonb_agg(jsonb_build_object(
+                    'id', s.id,
+                    'name', s.name,
+                    'entity_type', s.entity_type,
+                    'primary', s."primary",
+                    'classification', s.classification,
+                    'person_id', s.person_id,
+                    'organization_id', s.organization_id
+                )) AS sponsorships
+            FROM public.opencivicdata_billsponsorship s
+            WHERE s.bill_id IN (SELECT id FROM target_bills)
+            GROUP BY s.bill_id
+        )""",
+    ]
+    joins = ["LEFT JOIN sp ON sp.bill_id = b.id"]
+    select_exprs = ["COALESCE(sp.sponsorships, '[]'::jsonb) AS sponsorships"]
+    for cte_sql, join_sql, select_expr in child_specs:
+        if cte_sql:
+            ctes.append(cte_sql)
+        if join_sql:
+            joins.append(join_sql)
+        select_exprs.append(select_expr)
+
+    cte_block = ",\n        ".join(ctes)
+    join_block = "\n        ".join(joins)
+    select_block = ",\n            ".join(select_exprs)
 
     sql = f"""
+        WITH {cte_block}
         SELECT
             b.id                              AS ocd_bill_id,
             b.identifier                      AS identifier,
@@ -356,37 +456,20 @@ def build_fetch_sql(src_conn, state: str | None, session: str | None) -> tuple[s
             b.subject                         AS subject,
             b.from_organization_id            AS from_organization_id,
             b.legislative_session_id          AS legislative_session_id,
-            ls.identifier                     AS session_identifier,
-            ls.name                           AS session_name,
-            ls.jurisdiction_id                AS ocd_jurisdiction_id,
+            b.session_identifier              AS session_identifier,
+            b.session_name                    AS session_name,
+            b.ocd_jurisdiction_id             AS ocd_jurisdiction_id,
             b.first_action_date               AS first_action_date,
             b.latest_action_date              AS latest_action_date,
             b.latest_action_description       AS latest_action_description,
             b.latest_passage_date             AS latest_passage_date,
             b.citations                       AS citations,
             b.extras                          AS extras,
-            b.created_at                      AS source_created_at,
-            b.updated_at                      AS source_updated_at,
-            COALESCE((
-                SELECT jsonb_agg(jsonb_build_object(
-                    'id', s.id,
-                    'name', s.name,
-                    'entity_type', s.entity_type,
-                    'primary', s."primary",
-                    'classification', s.classification,
-                    'person_id', s.person_id,
-                    'organization_id', s.organization_id
-                ))
-                FROM public.opencivicdata_billsponsorship s
-                WHERE s.bill_id = b.id
-            ), '[]'::jsonb) AS sponsorships,
-            {abstracts_sq},
-            {titles_sq},
-            {identifiers_sq}
-        FROM public.opencivicdata_bill b
-        LEFT JOIN public.opencivicdata_legislativesession ls
-            ON ls.id = b.legislative_session_id
-        {where_sql}
+            b.source_created_at               AS source_created_at,
+            b.source_updated_at               AS source_updated_at,
+            {select_block}
+        FROM target_bills b
+        {join_block}
         ORDER BY b.id
     """
     return sql, params
@@ -403,10 +486,7 @@ def iter_source_bills(
     Stream shaped bill rows from the source through a server-side cursor so we
     never materialize 1.5M rows in memory at once.
     """
-    sql, params = build_fetch_sql(src_conn, state, session)
-    if limit:
-        sql = sql + "\n        LIMIT %s"
-        params = [*params, limit]
+    sql, params = build_fetch_sql(src_conn, state, session, limit=limit)
 
     # Named cursor => server-side; itersize controls round-trip batching.
     # A RealDictCursor yields each row as a dict keyed by column name, so we

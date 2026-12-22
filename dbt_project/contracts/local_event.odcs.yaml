@@ -46,7 +46,7 @@ schema:
     name: host_kind
     logicalType: string
     physicalType: text
-    description: 'Who puts it on: venue | nonprofit | city.'
+    description: 'Where it comes from: venue (its own calendar) | ticketmaster (Ticketmaster, at a public venue only, #4556) | nonprofit | city.'
     required: true
     quality:
     - type: library
@@ -54,6 +54,7 @@ schema:
       arguments:
         validValues:
         - venue
+        - ticketmaster
         - nonprofit
         - city
       mustBe: 0

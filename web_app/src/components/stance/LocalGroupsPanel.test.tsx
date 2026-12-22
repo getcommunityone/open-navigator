@@ -24,7 +24,7 @@ vi.mock('../../hooks/useTopicLocalGroups', () => ({
         country: 'US',
         website_url: 'https://example.org/group-a',
         link_kind: 'website',
-        description: null,
+        description: 'We meet monthly to talk about plate readers.',
       }],
       source_name: 'DeFlock',
       source_url: 'https://deflock.org/groups',
@@ -43,5 +43,11 @@ describe('local groups say the list is one side (#4313)', () => {
     expect(html).toContain('groups against the cameras only')
     expect(html).toContain('no list of groups in favor')
     expect(html).toContain(NEUTRAL_LINE)
+  })
+
+  it('shows the group\'s own site description, labelled as theirs (#2237)', () => {
+    const html = renderToStaticMarkup(<LocalGroupsPanel topic="license-plate-readers" />)
+    expect(html).toContain('From the group’s own site')
+    expect(html).toContain('We meet monthly to talk about plate readers.')
   })
 })

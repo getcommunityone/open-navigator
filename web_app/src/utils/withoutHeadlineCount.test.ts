@@ -16,4 +16,8 @@ describe('withoutHeadlineCount: the KPI strip gives the count, the headline does
     const other = { ...base, kind: 'disagreement', template: [P, ' is divided on ', T, '.'] } as unknown as Caption
     expect(withoutHeadlineCount(other)).toBe(other)
   })
+  it('drops the number from a data-center term-match headline (#3012)', () => {
+    const c = { ...base, kind: 'volume', template: [P, ' has 109 meetings whose records mention ', T, '.'] } as unknown as Caption
+    expect(captionText(withoutHeadlineCount(c), 'data centers')).toBe('Alabama has meetings whose records mention data centers.')
+  })
 })

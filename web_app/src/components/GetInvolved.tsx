@@ -1,13 +1,33 @@
 import { HeartIcon, LightBulbIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useSavedState } from '../contexts/LocationContext'
 import { contactMailto } from '../utils/contact'
+import { docsUrl } from '../utils/docsLinks'
 import { mayAsk } from '../utils/givingStates'
 
 /** CommunityOne's volunteer project on DemocracyLab (#2069). */
 export const DEMOCRACYLAB_PROJECT_URL = 'https://www.democracylab.org/projects/1951'
 
+/** How volunteering works, on the docs site: read it before applying on DemocracyLab. */
+export const VOLUNTEER_DOCS_URL = docsUrl('/volunteers')
+
+/** Shown in place of the Donate card where we don't ask (#4339): says why, with no link or button. */
+export const DONATE_NOT_ASKED_LINE =
+  'State fundraising rules decide where we may ask for donations, so we ask only in some states for now.'
+
+type Card = {
+  key: string
+  title: string
+  body: string
+  cta: string
+  href: string
+  external: boolean
+  Icon: typeof HeartIcon
+  /** An optional second link, under the button. */
+  more?: { label: string; href: string }
+}
+
 /** The three ways to help, in display order (#2069). Every link is real: no placeholders. */
-export const GET_INVOLVED = [
+export const GET_INVOLVED: readonly Card[] = [
   {
     key: 'idea',
     title: 'Share an idea',
@@ -20,11 +40,14 @@ export const GET_INVOLVED = [
   {
     key: 'volunteer',
     title: 'Volunteer',
-    body: 'Help build CommunityOne Navigator. Our volunteer project, with its open roles, is on DemocracyLab.',
+    body:
+      'Help build CommunityOne Navigator. Read how volunteering works, then apply on DemocracyLab, where our open roles ' +
+      'are listed.',
     cta: 'Volunteer on DemocracyLab',
     href: DEMOCRACYLAB_PROJECT_URL,
     external: true,
     Icon: UserGroupIcon,
+    more: { label: 'How volunteering works', href: VOLUNTEER_DOCS_URL },
   },
   {
     key: 'donate',
@@ -37,7 +60,7 @@ export const GET_INVOLVED = [
     external: false,
     Icon: HeartIcon,
   },
-] as const
+]
 
 /**
  * Get involved (#2069): share an idea, volunteer or donate. It was on the old Support page and moved to About when
@@ -57,7 +80,7 @@ export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
         Get involved
       </h2>
       <ul className={`grid gap-6 ${canAsk ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-        {cards.map(({ key, title, body, cta, href, external, Icon }) => (
+        {cards.map(({ key, title, body, cta, href, external, Icon, more }) => (
           <li key={key} className="bg-white rounded-xl shadow p-6 flex flex-col">
             <Icon className="h-8 w-8 mb-3" style={{ color: '#354F52' }} aria-hidden="true" />
             <h3 className="text-lg font-semibold mb-2" style={{ color: '#354F52' }}>
@@ -72,9 +95,19 @@ export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
             >
               {cta}
             </a>
+            {more ? (
+              <a href={more.href} className="mt-3 text-center text-sm font-semibold underline" style={{ color: '#354F52' }}>
+                {more.label}
+              </a>
+            ) : null}
           </li>
         ))}
       </ul>
+      {canAsk ? null : (
+        <p className="mt-4 text-sm text-gray-600" data-testid="donate-not-asked">
+          {DONATE_NOT_ASKED_LINE}
+        </p>
+      )}
     </section>
   )
 }

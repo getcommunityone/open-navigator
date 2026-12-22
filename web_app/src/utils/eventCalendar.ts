@@ -38,7 +38,7 @@ const RULES: [EventCategory, RegExp][] = [
 export function eventCategory(e: Pick<LocalEvent, 'title' | 'host_name' | 'host_kind'>): EventCategory {
   for (const [kind, rule] of RULES) if (rule.test(e.title)) return kind
   // A music venue's own calendar is its shows.
-  if (e.host_kind === 'venue' && RULES.find(([k]) => k === 'concert')![1].test(e.host_name)) return 'concert'
+  if ((e.host_kind === 'venue' || e.host_kind === 'ticketmaster') && RULES.find(([k]) => k === 'concert')![1].test(e.host_name)) return 'concert'
   if (e.host_kind === 'nonprofit') return 'community'
   return 'event'
 }

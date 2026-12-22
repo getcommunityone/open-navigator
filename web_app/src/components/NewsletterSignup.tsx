@@ -52,7 +52,18 @@ export default function NewsletterSignup(props: NewsletterSignupProps) {
   if (isLoading || (!isAuthenticated && status.isPending)) return <div className="min-h-[44px]" aria-hidden="true" />
   if (isAuthenticated || !status.data?.available) {
     if (props.formOnly) return null
-    return <FollowTargetButton targetType="place" targetId={props.jurisdictionId} name={props.placeName} showCount={false} quiet={props.quiet} />
+    // Signed in, following the town is how the weekly email comes, so the button says so. Signed out while this server
+    // can't send email, it stays "Follow": no email can be promised (release review 2026-12-18).
+    return (
+      <FollowTargetButton
+        targetType="place"
+        targetId={props.jurisdictionId}
+        name={props.placeName}
+        showCount={false}
+        quiet={props.quiet}
+        label={isAuthenticated ? `Get ${NEWSLETTER_NAME}` : undefined}
+      />
+    )
   }
   if (confirmedPlaces().includes(props.jurisdictionId)) {
     return props.formOnly ? null : (
@@ -131,7 +142,7 @@ export function SignupFormView(p: SignupFormViewProps) {
       </div>
     )
   }
-  const tone = p.quiet ? 'border border-[#354F52] bg-white text-[#354F52] hover:bg-gray-50' : 'bg-[#354F52] text-white hover:bg-[#2b4043]'
+  const tone = p.quiet ? 'border border-[#0f766e] bg-white text-[#0f766e] hover:bg-teal-50' : 'bg-[#0f766e] text-white hover:bg-[#115e59]'
   return (
     <form onSubmit={p.onSubmit} data-testid="newsletter-signup" aria-label={`Get ${NEWSLETTER_NAME} for ${p.placeName}`}>
       <label htmlFor={`${p.id}-email`} className="mb-1 block text-sm font-semibold text-gray-800">

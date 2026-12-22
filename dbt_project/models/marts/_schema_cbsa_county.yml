@@ -1,0 +1,86 @@
+version: 2
+
+# #4468: the metro or micro area (CBSA) of each county, for the coverage report's metro view. Gold only (not served).
+# Docs: web_docs/docs/development/coverage-daily-report.md
+
+models:
+  - name: cbsa_county
+    description: >
+      One row per county in a metropolitan or micropolitan statistical area (CBSA), from the U.S. Census Bureau's
+      newest delineation files (July 2023, OMB Bulletin 23-01; public domain). Counties outside every CBSA have no row.
+      principal_city_jurisdiction_id is the area's first principal city (the first name in its title).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'coverage']
+    constraints:
+      - type: primary_key
+        columns: [county_jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [principal_city_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: county_jurisdiction_id
+        description: "The county's jurisdiction_id. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: cbsa_code
+        description: "5-digit CBSA code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: cbsa_title
+        description: "The area's title, for example 'Tuscaloosa, AL'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: cbsa_type
+        description: "metropolitan or micropolitan."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['metropolitan', 'micropolitan']
+      - name: is_central_county
+        description: "True for a central county of the area, false for an outlying one."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: principal_city_jurisdiction_id
+        description: "The area's first principal city, matched on its Census place code; null when we hold no such city."
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code of the county."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name of the county."
+        data_type: text
+      - name: delineation_year
+        description: "Year of the OMB delineation (integer)."
+        data_type: integer
+        constraints:
+          - type: not_null

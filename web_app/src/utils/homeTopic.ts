@@ -15,6 +15,14 @@ export function showsOtherStory(asked: string): boolean {
   return asked !== '' && asked !== DEFAULT_STORY
 }
 
+/**
+ * #3479: whether the home page should fetch data-centers map, caption, timeline and quote paths. When another topic is
+ * shown, those requests wait (the card for that topic fetches its own paths). The topics that are not shown wait.
+ */
+export function homeDataCenterQueriesActive(asked: string): boolean {
+  return !showsOtherStory(asked)
+}
+
 /** The params with the story set: the default story carries no param, and the legacy `story` is dropped. */
 export function withStory(prev: URLSearchParams, slug: string): URLSearchParams {
   const n = new URLSearchParams(prev)

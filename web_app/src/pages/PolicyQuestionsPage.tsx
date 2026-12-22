@@ -2,6 +2,9 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Dialog, Transition } from '@headlessui/react'
+import InlineSkeleton from '../components/loading/InlineSkeleton'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import { busyProps } from '../components/loading/words'
 import {
   ArrowLeftIcon,
   MagnifyingGlassIcon,
@@ -25,6 +28,8 @@ import {
   type QuestionInstance,
 } from '../api/policyQuestions'
 import DecisionCardList from '../components/DecisionCardList'
+import { decisionListTitle } from '../utils/decisionSort'
+import type { DecisionSort } from '../api/decisions'
 import { PictureNote } from '../components/StoryPicture'
 import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import JevQuestionReading from '../components/JevQuestionReading'
@@ -258,9 +263,11 @@ export default function PolicyQuestionsPage() {
     [pickQuestion, selectedQuestion],
   )
 
-  const listTitle = selectedQuestion
-    ? `${outcomeParam ? `${OUTCOME_LABEL[outcomeParam]} decisions` : 'Decisions'} on this question · ${scopeLabel}`
-    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+  // The heading follows the list's sort: Most disputed lists only disputed decisions (#4567).
+  const listTitle = (sort: DecisionSort) =>
+    selectedQuestion
+      ? `${outcomeParam ? `${OUTCOME_LABEL[outcomeParam]} decisions` : 'Decisions'} on this question${sort === 'contested' ? ', disputed, past two years' : ''} · ${scopeLabel}`
+      : decisionListTitle(sort, null, placeLabel ?? '')
 
   // Empty scoped list → one click to the same question (and outcome) nationwide.
   const broadenLink = (noun: string, n: number): ReactNode =>
@@ -591,7 +598,9 @@ function QuestionDetailPanel({
               </span>
             </div>
             {loading || !detail ? (
-              <div className="mt-2 h-5 w-64 animate-pulse rounded bg-gray-100" />
+              <div className="mt-2 h-5">
+                <InlineSkeleton width="16rem" />
+              </div>
             ) : (
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
                 <button
@@ -819,7 +828,7 @@ function QuestionDashboardModal({
 
                 <div className="max-h-[70vh] overflow-y-auto px-6 py-5">
                   {isLoading || !detail ? (
-                    <div className="my-4 h-5 w-5 animate-spin rounded-full border-b-2 border-indigo-600" />
+                    <PanelSkeleton what="the question" minHeight={160} />
                   ) : (
                     <>
                       {/* Plain summary — every number is a scoped count from the API. */}
@@ -936,7 +945,7 @@ function QuestionDashboardModal({
                           )}
                         </div>
                         {instancesLoading ? (
-                          <div className="my-3 h-5 w-5 animate-spin rounded-full border-b-2 border-indigo-600" />
+                          <PanelSkeleton what="the decisions" minHeight={120} />
                         ) : rows.length === 0 ? (
                           <p className="text-sm text-gray-500">No decisions in this scope.</p>
                         ) : (
@@ -1161,10 +1170,12 @@ function QuestionMeetingList({
               <button
                 type="button"
                 onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="font-medium text-indigo-600 hover:underline disabled:text-gray-400"
+                {...busyProps(
+                  isFetchingNextPage,
+                  'font-medium text-indigo-600 hover:underline disabled:text-gray-400',
+                )}
               >
-                {isFetchingNextPage ? 'Loading…' : 'Show more meetings'}
+                Show more meetings
               </button>
             )}
           </div>

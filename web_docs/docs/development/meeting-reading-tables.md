@@ -93,10 +93,28 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
 | `meeting_reading_turn` | a served turn of the speaker-turn transcript (#3090) | `(video_id, turn_id)`; FK `(video_id, prompt_version)` to `meeting_reading` |
 | `topic_place_reading` | topic, sub-question (or `all`), government | `topic_place_reading_id` |
+| `topic_meeting_reading` | topic, sub-question (or `all`), government, meeting (`video_id`) (#3036) | `topic_meeting_reading_id` |
 | `topic_question` | a sub-question Pass 2 asks, under its topic (#3077) | `(topic_id, proposition_slug)` |
 
 Every mart row carries `video_id` and `video_url` (the source recording) and `loaded_at` (freshness), plus `state_code`
 and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisdictions`.
+
+### Date windows on `/api/topics/{topic}/question-readings` (#3036)
+
+`topic_meeting_reading` holds the per-meeting counts behind `topic_place_reading` (including Open Publica comments and
+`meeting_date`, nullable when unknown; zero words and zero names). It lets
+`GET /api/topics/{topic}/question-readings?state=&question=&window=quarter|year|all` count:
+
+- `quarter` (default): meetings dated in the past 92 days.
+- `year`: meetings dated in the past 366 days.
+- `all`: all time via `topic_place_reading`, including meetings with no date.
+
+The response keeps every existing field and adds `window` (the window actually served) and `since` (`YYYY-MM-DD`, or
+`null` for `all`). If `topic_meeting_reading` is not published on a serving database yet, the route falls back to
+`window: "all"` and `since: null` instead of labelling all-time counts as a recent window. On the home topic map, the
+choice lives in `?window=` and empty recent windows widen automatically (`quarter` → `year` → `all`) with a plain note.
+`assert_topic_meeting_reading_matches_place_reading` verifies that `topic_meeting_reading` sums to `topic_place_reading`
+across all dates.
 
 ## Privacy and what `public` shows
 
@@ -209,7 +227,13 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     ("Henry of Walker") passes, and so does a lower-case name after "I am" or "this is". None of these is a full name
     in one run or chain. Held-back cost:
     place names outside the state's governments and the civic list ("First Baptist Church", "Central Park") hold a
-    quote back. Tracked in #3116.
+    quote back. Measured on 1,321 sides (275 meetings, 18 December 2026, #3116): 679 kept, 486 official, 1 cut and
+    155 held back (11.7% of all sides, 18.6% of non-official ones). Most held quotes hold a real name or a place outside
+    the allowlist; the words that held the most harmless ones were topic acronyms (STR, ALPR, LPR, LNG, TIF, DOJ, ALDOT,
+    AWS, QTS, SSP), a few civic nouns (moratorium, property, community) and openers before a comma ("Respectfully, ...").
+    Those are now on `mr_civic_words()`, which brings held back to 121 (9.2%). The rest (place names such as
+    Springbrook or Brierfield, and given names and surnames) stay held: a place word that is also a surname is never
+    added.
   Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the reviews of #3115 found,
   the run-proof and separator probes of #3162, official-quote cases, plus plain civic quotes that must stay kept; since
   #3191 also the 52 probe strings of the #3164 review and the redaction cases, each with the exact text the transcript

@@ -9,7 +9,7 @@ vi.mock('react-router-dom', async (orig) => {
   const mod = await orig<typeof import('react-router-dom')>()
   return { ...mod, Navigate: ({ to }: { to: string }) => <span data-redirect={to} /> }
 })
-vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), useSavedLocation: () => null }))
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => ({ stories: {}, live: [], pending: false, failed: false }) }))
 
 function render(ref: string, search: string, detail: TopicDetail) {

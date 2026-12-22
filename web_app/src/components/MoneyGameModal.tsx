@@ -21,7 +21,10 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { fetchPlace } from '../api/places'
 import { townPath } from '../utils/townPaths'
 import { stateIncomeTaxLine } from '../lib/stateIncomeTaxLine'
+import { canFetchFinanceLevel } from '../utils/localFinanceLevel'
 import { XMarkIcon } from '@heroicons/react/24/outline'
+import CardsSkeleton from './loading/CardsSkeleton'
+import PanelSkeleton from './loading/PanelSkeleton'
 import {
   fetchCombinedFinance,
   fetchLocalFinance,
@@ -346,7 +349,8 @@ function WhoCollectsBar({
     queries: COLLECT_LEVELS.map((l) => ({
       queryKey: ['who-collects', l.level, stateCode, city, county],
       queryFn: () => fetchLocalFinance({ state: stateCode, city, county, level: l.level }),
-      enabled: open && !!stateCode,
+      // #4877: a level the place can't name (city level on a county page) is never asked for.
+      enabled: open && !!stateCode && canFetchFinanceLevel(l.level, { city, county }),
       staleTime: 10 * 60 * 1000,
       retry: false,
     })),
@@ -873,33 +877,26 @@ function LevelBreakdown({
    *  grey out the tab. */
   onNoData: (level: Exclude<SpendingLevel, 'combined'>) => void
 }) {
+  const canAsk = canFetchFinanceLevel(level, { city, county })
   const { data, isLoading, isError, error } = useQuery<LocalFinance>({
     queryKey: ['local-finance-level', level, stateCode, city, county],
     queryFn: () => fetchLocalFinance({ state: stateCode, city, county, level }),
-    enabled: open && !!stateCode,
+    enabled: open && !!stateCode && canAsk,
     staleTime: 5 * 60 * 1000,
     retry: false,
   })
 
   // A 404 from the API means "no data for this level" — surface it, don't retry
-  // forever, and let the parent disable the tab.
+  // forever, and let the parent disable the tab. A level the place can't name
+  // (#4877: the city level on a county page) is "no data" without asking.
   const status = (error as { response?: { status?: number } } | undefined)?.response?.status
-  const is404 = status === 404
+  const is404 = status === 404 || !canAsk
   useEffect(() => {
     if (is404) onNoData(level)
   }, [is404, level, onNoData])
 
   if (isLoading) {
-    return (
-      <div className="rounded-2xl border border-[#d4e8e8] bg-white p-5" aria-hidden>
-        <div className="h-4 w-1/3 animate-pulse rounded bg-[#eef4f4]" />
-        <div className="mt-4 space-y-3">
-          {[0, 1, 2, 3].map((r) => (
-            <div key={r} className="h-3 animate-pulse rounded-full bg-[#eef4f4]" />
-          ))}
-        </div>
-      </div>
-    )
+    return <PanelSkeleton what="the budget" minHeight={160} lines={4} />
   }
 
   const noData = is404 || !data || data.categories.filter((c) => c.amount > 0).length === 0
@@ -1563,24 +1560,7 @@ function GrandkidsForecast({
 // Loading skeleton.
 // ---------------------------------------------------------------------------
 function ModalSkeleton() {
-  return (
-    <div className="grid gap-5 md:grid-cols-2" aria-hidden>
-      {[0, 1].map((col) => (
-        <div key={col} className="space-y-5">
-          {[0, 1].map((card) => (
-            <div key={card} className="rounded-2xl border border-[#d4e8e8] bg-white p-5">
-              <div className="h-4 w-1/3 animate-pulse rounded bg-[#eef4f4]" />
-              <div className="mt-4 space-y-3">
-                {[0, 1, 2, 3].map((r) => (
-                  <div key={r} className="h-3 animate-pulse rounded-full bg-[#eef4f4]" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
+  return <CardsSkeleton what="the budget" count={4} height={160} gridClass="grid gap-5 md:grid-cols-2" />
 }
 
 // ===========================================================================

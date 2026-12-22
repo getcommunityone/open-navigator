@@ -5,7 +5,7 @@ import { SHORTCUT_SCREENS } from '../../utils/storyShortcuts'
 import { TOPIC_STORY_SCREENS } from '../../utils/topicStoryScreens'
 import { STORIES } from '../../utils/dataStory'
 
-vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), useSavedLocation: () => null }))
 
 const render = (ids: string[], active = 0) =>
   renderToStaticMarkup(

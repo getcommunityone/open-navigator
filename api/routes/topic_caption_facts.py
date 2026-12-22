@@ -57,10 +57,12 @@ TOPIC_ALIASES: dict[str, str] = {
 
 
 class CaptionScope(BaseModel):
-    level: str = Field(..., description="national, state or city.")
+    level: str = Field(..., description="national, state, county or city.")
     state_code: str | None = None
     state: str | None = None
     city: str | None = None
+    county_geoid: str | None = None
+    county: str | None = None
 
 
 class CaptionStateCount(BaseModel):
@@ -377,6 +379,11 @@ DC_CITY_SQL = (
     "SELECT count(DISTINCT m.video_id)::int AS n FROM data_center_meeting_mention m "
     "WHERE m.state_code = $1 AND " + place_name_sql("m.jurisdiction_name", "$2")
 )
+DC_COUNTY_SQL = (
+    "SELECT count(DISTINCT m.video_id)::int AS n FROM data_center_meeting_mention m "
+    "WHERE m.state_code = $1 AND m.jurisdiction_id IN ("
+    "SELECT jurisdiction_id FROM jurisdiction_county WHERE county_geoid = $2)"
+)
 
 # --- every other topic: the browse transcript-count marts -----------------------------------------------------------
 TOPIC_NATIONAL_SQL = (
@@ -515,7 +522,9 @@ def split_count(row: dict[str, Any]) -> int:
     return int(row.get("public_split_meetings") or 0)
 
 
-def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None) -> tuple[str, list[Any]]:
+def build_lean_sql(
+    topic_id: int, state_code: str | None, city_like: str | None, county_geoid: str | None = None
+) -> tuple[str, list[Any]]:
     """AI-reading counts in scope. Data centers read ``data_center_meeting_lean``; other topics ``topic_meeting_lean``
     (#1126, one row per meeting x topic). Both carry ``public_lean`` and ``public_lean_p``, which the for and silent
     counts read (#1200)."""
@@ -532,7 +541,12 @@ def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None)
     if state_code:
         params.append(state_code)
         where.append(f"l.state_code = ${len(params)}")
-    if city_like:
+    if county_geoid:
+        params.append(county_geoid)
+        where.append(
+            f"l.jurisdiction_id IN (SELECT jurisdiction_id FROM jurisdiction_county WHERE county_geoid = ${len(params)})"
+        )
+    elif city_like:
         params.append(city_like)
         where.append(place_name_sql("l.jurisdiction_name", f"${len(params)}"))
     sql = (
@@ -555,7 +569,12 @@ def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None)
 
 
 def build_v4_lean_sql(
-    topic_id: int, state_code: str | None, city_like: str | None, side: TopicSide, proposition: str
+    topic_id: int,
+    state_code: str | None,
+    city_like: str | None,
+    side: TopicSide,
+    proposition: str,
+    county_geoid: str | None = None,
 ) -> tuple[str, list[Any]]:
     """The same counts as ``build_lean_sql`` (same column names) from the v4 proposition readings (#2016), per meeting
     for ONE proposition. ``public_*`` are the chosen side's stance (public, council or all, api/topic_readings.py);
@@ -566,7 +585,12 @@ def build_v4_lean_sql(
     if state_code:
         params.append(state_code)
         where.append(f"s.state_code = ${len(params)}")
-    if city_like:
+    if county_geoid:
+        params.append(county_geoid)
+        where.append(
+            f"s.jurisdiction_id IN (SELECT jurisdiction_id FROM jurisdiction_county WHERE county_geoid = ${len(params)})"
+        )
+    elif city_like:
         params.append(city_like)
         where.append(place_name_sql("s.jurisdiction_name", f"${len(params)}"))
     st = readings.SIDE_STANCE_COLUMN[side]
@@ -802,6 +826,7 @@ async def topic_caption_facts(
     topic: str = Path(..., description="Topic query slug (e.g. short-term-rentals) or topic id."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
     city: str | None = Query(None, description="Optional city (with a state); case-insensitive name match."),
+    county_geoid: str | None = Query(None, description="Optional 5-digit county GEOID (with a state) (#1323)."),
     side: TopicSide = Query(
         TopicSide.public,
         description="#2016: whose position the public_* counts are for topics with v4 proposition readings: 'public', "
@@ -820,6 +845,14 @@ async def topic_caption_facts(
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() and state_code else None
     city_like = (normalize_place_name(city_clean) or None) if city_clean else None
+    county_rows = None
+    county_name = None
+    county_clean = county_geoid.strip() if county_geoid and county_geoid.strip() and state_code else None
+    if county_clean and (len(county_clean) != 5 or not county_clean.isdigit()):
+        county_clean = None
+    if county_clean:
+        city_clean = None
+        city_like = None
     with tracer.start_as_current_span("topics.caption-facts") as span:
         span.set_attribute("caption.topic", slug)
         span.set_attribute("caption.state", state_code or "")
@@ -913,9 +946,21 @@ async def topic_caption_facts(
                     conn, "meeting_speaker_topic_side", CLASSIFIER_SPEAKERS_SQL, topic_id, state_code, city_like
                 )
                 if choice:
-                    lean_sql, lean_params = build_v4_lean_sql(topic_id, state_code, city_like, side, choice.slug)
+                    lean_sql, lean_params = build_v4_lean_sql(
+                        topic_id, state_code, city_like, side, choice.slug, county_clean
+                    )
                 else:
-                    lean_sql, lean_params = build_lean_sql(topic_id, state_code, city_like)
+                    lean_sql, lean_params = build_lean_sql(topic_id, state_code, city_like, county_clean)
+                county_rows = None
+                county_name = None
+                if county_clean and is_dc:
+                    county_rows = await _optional(
+                        conn, "data_center_meeting_mention", DC_COUNTY_SQL, state_code, county_clean
+                    )
+                    county_name = await conn.fetchval(
+                        "SELECT county FROM jurisdiction_county WHERE county_geoid = $1 LIMIT 1",
+                        county_clean,
+                    )
                 lean_rows = await _optional(conn, "meeting lean", lean_sql, *lean_params)
                 wider_rows: list[tuple[str, str | None, list[Any] | None, CaptionVotes | None]] = []
                 for w_level, w_state in wider_scopes(state_code, city_like):
@@ -961,7 +1006,10 @@ async def topic_caption_facts(
 
     places: list[CaptionPlaceCount] | None = None
     place: str | None = None
-    if city_clean:
+    if county_clean:
+        meetings = int(county_rows[0]["n"] or 0) if county_rows else 0
+        place = county_name
+    elif city_clean:
         places = [CaptionPlaceCount(name=r["name"], meetings=int(r["meetings"])) for r in (place_rows or [])]
         matched = pick_place(places, city_clean)
         place = matched.name if matched else None
@@ -1034,10 +1082,13 @@ async def topic_caption_facts(
         ]
 
     v1_basis: CaptionV1Basis | None = None
+    used_wider_dc_count = False
     if dc_v4 and v1_rows is not None:
         v1 = v1_rows[0]
         v1_meetings: int | None
-        if city_clean:
+        if county_clean:
+            v1_meetings = int(county_rows[0]["n"] or 0) if county_rows else None
+        elif city_clean:
             v1_meetings = int(v1["city"][0]["n"] or 0) if v1["city"] else None
         elif state_code:
             v1_meetings = (
@@ -1048,18 +1099,24 @@ async def topic_caption_facts(
         else:
             v1_meetings = int(v1["national"][0]["n"] or 0) if v1["national"] and v1["national"][0]["n"] is not None else None
         v1_basis = CaptionV1Basis(meetings=v1_meetings)
+        # Owner decision (2026-12-19, #4750): use the larger data-center meeting count when both are available.
+        if v1_meetings is not None and (meetings is None or v1_meetings > meetings):
+            meetings = v1_meetings
+            used_wider_dc_count = True
 
     return TopicCaptionFacts(
         topic=query_id,
         topic_id=topic_id,
         scope=CaptionScope(
-            level="city" if city_clean else ("state" if state_code else "national"),
+            level="county" if county_clean else ("city" if city_clean else ("state" if state_code else "national")),
             state_code=state_code,
             state=state_name,
             city=city_clean,
+            county_geoid=county_clean,
+            county=county_name if county_clean else None,
         ),
         meetings=meetings,
-        meetings_listed=meetings_listed(city_clean, meetings, choice is not None or not is_dc, state_rows),
+        meetings_listed=False if used_wider_dc_count else meetings_listed(city_clean, meetings, choice is not None or not is_dc, state_rows),
         phrases=phrases,
         states=states,
         top_state=top_state,

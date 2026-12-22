@@ -5,6 +5,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { looksLikeStreetAddress, NO_STREET_ADDRESS, resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
+import { busyProps } from './loading/words'
 import {
   fetchZipLookup,
   locationFromAnswer,
@@ -13,6 +14,9 @@ import {
   specialDistrictsLabel,
   type SpecialDistrictCount,
   type ZipLookup,
+  allRequiredAnswered,
+  keepsSchoolDistrict,
+  savesOnAnswer,
 } from '../utils/zipLookup'
 import ZipSplitQuestions from './ZipSplitQuestions'
 
@@ -97,6 +101,8 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
   // state/county/coordinates; the answered place goes on top of it.
   const [zipSplit, setZipSplit] = useState<{ lookup: ZipLookup; base: LocationData } | null>(null)
   const [zipAnswers, setZipAnswers] = useState<Record<string, string>>({})
+  // "Also choose my school district" (owner, #4674): off by default, so the town opens without a school question.
+  const [wantSchool, setWantSchool] = useState(false)
   // #2927: districts listed in the ZIP's counties, shown as links once the place is found.
   const [districtCounts, setDistrictCounts] = useState<SpecialDistrictCount[]>([])
   const [address, setAddress] = useState('')
@@ -110,7 +116,10 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const zipValid = /^\d{5}$/.test(zip)
-  const needsChoice = (!!choices && choices.length > 1) || !!zipSplit
+  // A split ZIP waits for its answers; once the town is answered (and the school district, if the box is ticked),
+  // Find My Community saves it.
+  const zipSplitAnswered = !!zipSplit && allRequiredAnswered(zipSplit.lookup.questions, zipAnswers, wantSchool)
+  const needsChoice = (!!choices && choices.length > 1) || (!!zipSplit && !zipSplitAnswered)
 
   // Single commit point: record the resolved place and notify the parent. Used by
   // the ZIP path, the address path, and "use my location" so they stay consistent.
@@ -121,6 +130,7 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setWantSchool(false)
     setError(null)
 
     setFoundLocation(locationData)
@@ -139,6 +149,7 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setWantSchool(false)
     setDistrictCounts([])
     try {
       const opts = await resolveZipToChoices(zip)
@@ -172,23 +183,41 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
     }
   }
 
-  const answerZipQuestion = (layer: string, jurisdictionId: string) => {
+  // Save the answered place. The school district goes in only when the reader ticked the box and chose one (#4674).
+  const commitZipAnswers = (answers: Record<string, string>, school: boolean) => {
     if (!zipSplit) return
-    const answers = { ...zipAnswers, [layer]: jurisdictionId }
-    setZipAnswers(answers)
     const { lookup, base } = zipSplit
-    if (!lookup.questions.every((q) => answers[q.layer])) return
     const answerFor = (layer: string) => {
       const q = lookup.questions.find((x) => x.layer === layer)
       const picked = q?.choices.find((c) => c.jurisdiction_id === answers[layer])
       return picked ?? lookup.resolved.find((r) => r.layer === layer) ?? null
     }
-    commitLocation(locationFromAnswer(base, answerFor('place'), answerFor('school_district')?.name ?? null))
+    const sd = keepsSchoolDistrict(lookup.questions, school) ? answerFor('school_district') : null
+    commitLocation(locationFromAnswer(base, answerFor('place'), sd?.name ?? null))
+  }
+
+  const answerZipQuestion = (layer: string, jurisdictionId: string) => {
+    if (!zipSplit) return
+    const answers = { ...zipAnswers, [layer]: jurisdictionId }
+    setZipAnswers(answers)
+    // With the school box offered but unticked, Find My Community saves it, so the reader can still tick it.
+    if (savesOnAnswer(zipSplit.lookup.questions, answers, wantSchool)) commitZipAnswers(answers, wantSchool)
+  }
+
+  const chooseSchool = (next: boolean) => {
+    setWantSchool(next)
+    if (!next) {
+      setZipAnswers(Object.fromEntries(Object.entries(zipAnswers).filter(([layer]) => layer !== 'school_district')))
+    }
   }
 
   const handleZipSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isLoading || needsChoice) return
+    if (zipSplit && zipSplitAnswered) {
+      commitZipAnswers(zipAnswers, wantSchool)
+      return
+    }
     void resolveZip()
   }
 
@@ -198,6 +227,7 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setWantSchool(false)
     setDistrictCounts([])
     setSuggestions([])
     setShowSuggestions(false)
@@ -556,6 +586,9 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
                 setZip(e.target.value.replace(/\D/g, '').slice(0, 5))
                 setError(null)
                 setChoices(null)
+                setZipSplit(null)
+                setZipAnswers({})
+                setWantSchool(false)
               }}
               placeholder="e.g. 90001"
               inputMode="numeric"
@@ -576,6 +609,8 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
               questions={zipSplit.lookup.questions}
               answers={zipAnswers}
               onAnswer={answerZipQuestion}
+              wantSchool={wantSchool}
+              onWantSchool={chooseSchool}
             />
           )}
 
@@ -601,23 +636,17 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
 
           <button
             type="submit"
-            disabled={isLoading || needsChoice || !zipValid}
-            className="w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            style={{ backgroundColor: '#354F52' }}
-            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
-            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
-          >
-            {isLoading ? (
-              <>
-                <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                <span>Finding…</span>
-              </>
-            ) : (
-              <>
-                <MagnifyingGlassIcon className="h-5 w-5" />
-                <span>Find My Community</span>
-              </>
+            {...busyProps(
+              isLoading,
+              'w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2',
             )}
+            disabled={isLoading || needsChoice || !zipValid}
+            style={{ backgroundColor: '#0f766e' }}
+            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#115e59')}
+            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#0f766e')}
+          >
+            <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+            <span>Find My Community</span>
           </button>
         </form>
       ) : (
@@ -680,23 +709,16 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
 
           <button
             type="submit"
-            disabled={isLoading}
-            className="w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            style={{ backgroundColor: '#354F52' }}
-            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
-            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
-          >
-            {isLoading ? (
-              <>
-                <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                <span>Finding…</span>
-              </>
-            ) : (
-              <>
-                <MagnifyingGlassIcon className="h-5 w-5" />
-                <span>Find My Community</span>
-              </>
+            {...busyProps(
+              isLoading,
+              'w-full px-6 py-3 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2',
             )}
+            style={{ backgroundColor: '#0f766e' }}
+            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#115e59')}
+            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#0f766e')}
+          >
+            <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+            <span>Find My Community</span>
           </button>
         </form>
       )}

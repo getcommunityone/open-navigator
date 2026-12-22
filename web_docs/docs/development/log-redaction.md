@@ -19,6 +19,9 @@ fails, the error message quotes the whole URL. Logging that error wrote the key 
   environment variable named like a credential (`…_KEY`, `…_TOKEN`, `…_SECRET`, `…PASSWORD`) that is at least twelve
   characters long.
 - `install_log_redaction()` applies it to every loguru message in the process, whatever sinks are added later.
+- The list of environment values is built once and reused while the environment stays the same; a variable that is
+  added, removed or changed makes the next call build it again (#4513). Building it for every line made each log line
+  cost 4 to 15 ms, and the batch-jobs status call, which redacts hundreds of tail lines, took 18 to 48 s.
 
 It is installed by `configure_youtube_loader_logging` (the YouTube loaders), by `scrape_youtube_channels`, by
 `core_lib.logging.setup_logging`, and (#882) at the start of `main()` in the other long-running batch entry points:

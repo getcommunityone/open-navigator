@@ -81,6 +81,11 @@ export default function LocalGroupsPanel({ topic, stateCode, city }: Props) {
                     )}
                   </p>
                   {grp.area && <p className="lg-meta">{grp.area}</p>}
+                  {grp.description && (
+                    <p className="lg-meta" data-testid="local-group-description">
+                      From the group&rsquo;s own site: {grp.description}
+                    </p>
+                  )}
                   {grp.website_url && <span className="lg-kind">{linkKindLabel(grp.link_kind)}</span>}
                 </li>
               ))}

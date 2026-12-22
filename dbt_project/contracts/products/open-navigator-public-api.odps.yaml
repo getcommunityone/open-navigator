@@ -40,6 +40,11 @@ outputPorts:
   contractId: open-navigator-public-event_meeting_document
   type: table
   description: Scraped meeting AGENDA / MINUTES PDFs linked to the meeting they belong to (public.event_meeting), so the API can show document links on a decision / meeting.
+- name: meeting_document
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_document
+  type: table
+  description: Parsed official agenda and minutes content from llm.gemini.meeting_document_enrichment, so the API can attach the meeting record to a decision.
 - name: event_analysis_provenance
   version: 1.0.0
   contractId: open-navigator-public-event_analysis_provenance
@@ -100,11 +105,21 @@ outputPorts:
   contractId: open-navigator-public-jurisdictions
   type: table
   description: API-ready jurisdiction table consumed by search_jurisdictions_pg (api/routes/search_postgres.py) and the frontend jurisdiction search.
+- name: civic_jurisdiction
+  version: 1.0.0
+  contractId: open-navigator-public-civic_jurisdiction
+  type: table
+  description: Civic jurisdictions (cities, counties, townships, school districts) served to the API for stats and lookups.
 - name: jurisdiction_county_crosswalk
   version: 1.0.0
   contractId: open-navigator-public-jurisdiction_county_crosswalk
   type: table
   description: One row per city/town geoid mapping it to the 5-digit FIPS of its containing county (plus the county's name), consumed by the search county-broaden filter (resolve_county_crosswalk, api/routes/search_postgres.py).
+- name: jurisdiction_county
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_county
+  type: table
+  description: One primary county for each local government (#1323).
 - name: jurisdiction_contact
   version: 1.0.0
   contractId: open-navigator-public-jurisdiction_contact
@@ -270,6 +285,16 @@ outputPorts:
   contractId: open-navigator-public-place_nickname
   type: table
   description: 'A place''s names from Wikidata, one row per jurisdiction (#4212, #4425, #4496): nicknames (P1449) and English "also known as" names that read as nicknames.'
+- name: place_loc_name
+  version: 1.0.0
+  contractId: open-navigator-public-place_loc_name
+  type: table
+  description: 'A place''s Library of Congress name heading, such as "Courtland (Ala.)": one row per jurisdiction (#4756).'
+- name: meeting_internet_archive
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_internet_archive
+  type: table
+  description: 'Served government meetings from archive.org''s Community Media collection matched to a jurisdiction (#4889, #4740).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count
@@ -365,6 +390,16 @@ outputPorts:
   contractId: open-navigator-public-topic_transcript_link
   type: table
   description: 'One row per (topic_id, video_id): a curated topic (civicsearch_topic.source = ''curated'', e.g. "Data centers") whose keyword phrase(s) matched a real meeting transcript, with a verbatim ts_headline passage marking the matched words.'
+- name: topic_document_link
+  version: 1.0.0
+  contractId: open-navigator-public-topic_document_link
+  type: table
+  description: 'One row per (topic_id, event_meeting_document_id): a curated topic (civicsearch_topic.source = ''curated'') whose keyword phrase(s) matched an agenda or minutes document''s extracted body text, with a verbatim ts_headline passage marking the matched words.'
+- name: event_meeting_jurisdiction
+  version: 1.0.0
+  contractId: open-navigator-public-event_meeting_jurisdiction
+  type: table
+  description: One row per event_meeting_id matched to a row in jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting, or event_youtube_with_jurisdiction; no name matching).
 - name: topic_summary_link
   version: 1.0.0
   contractId: open-navigator-public-topic_summary_link
@@ -430,6 +465,11 @@ outputPorts:
   contractId: open-navigator-public-hospital_ed_time
   type: table
   description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
+- name: hospital
+  version: 1.0.0
+  contractId: open-navigator-public-hospital
+  type: table
+  description: 'One row per Medicare-certified hospital (PK ccn, its CMS certification number), from CMS Care Compare''s Hospital General Information file (ingestion.cms.hospitals): name, address, county, phone, hospital type, ownership and whether it has emergency services, as CMS publishes them.'
 - name: place_law_area
   version: 1.0.0
   contractId: open-navigator-public-place_law_area
@@ -440,6 +480,16 @@ outputPorts:
   contractId: open-navigator-public-council_district
   type: table
   description: One row per council district of a city, from the city's own published map layer (the law_area_boundary_layer seed, boundary_kind = council_district).
+- name: legislative_district
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_district
+  type: table
+  description: One row per state senate (sldu), state house (sldl) and congressional (cd) district, from the U.S. Census Bureau cartographic boundary files (public domain), newest vintage.
+- name: legislative_district_member
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_district_member
+  type: table
+  description: One row per state senate or state house district and current legislator (Open States, via body_membership), matched by the district's name.
 - name: place_topic_contact
   version: 1.0.0
   contractId: open-navigator-public-place_topic_contact
@@ -455,6 +505,11 @@ outputPorts:
   contractId: open-navigator-public-public_service_link
   type: table
   description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+- name: resident_money_program
+  version: 1.0.0
+  contractId: open-navigator-public-resident_money_program
+  type: table
+  description: Resident-facing tax incentives, deductions, rebates, public programs, short-term rental licenses/fees (e.g., Airbnb/Vrbo), and boat/gun licenses, one row per (jurisdiction_id, program_key).
 - name: zip_centroid
   version: 1.0.0
   contractId: open-navigator-public-zip_centroid
@@ -544,7 +599,17 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-recent_transcribed_meeting
   type: table
-  description: 'One row per video_id: a meeting from the last 180 days (and not later than today) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex) and has NOT been AI-analyzed (not in event_meeting).'
+  description: 'One row per video_id: a meeting from the last 180 days (and not later than today) that has a transcript in event_documents, passes the junk-channel gate (event_youtube_with_jurisdiction), has a title that names a public meeting (meeting_title_regex), is not judged "not a meeting" in int_not_a_meeting_recording (recaps, ceremonies, school concerts and assemblies; #3009, #4565) and has NOT been AI-analyzed (not in event_meeting).'
+- name: place_transcribed_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-place_transcribed_meeting
+  type: table
+  description: 'One row per video_id: a meeting dated 2025-01-01 or later (and not later than today at build time) that is a recorded meeting in int_recorded_meeting (every transcript source, junk channels gated; #4658), has a title that names a public meeting (meeting_title_regex), has NOT been AI-analyzed (not in event_meeting) and whose place resolves in jurisdictions, and is not an Open Publica meeting (the town page lists those in its own section).'
+- name: place_platform_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-place_platform_meeting
+  type: table
+  description: 'One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and not later than today at build time) whose government resolves in jurisdictions and that links an agenda, minutes or a video (a video-only row''s title must name a public meeting).'
 - name: mdm_organization_data_center
   version: 1.0.0
   contractId: open-navigator-public-mdm_organization_data_center
@@ -590,6 +655,11 @@ outputPorts:
   contractId: open-navigator-public-data_center_community_event_recording
   type: table
   description: Possible recordings of company-hosted data center meetings (#532), from a YouTube search through the VPN guard.
+- name: data_center_community_event_passage
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_community_event_passage
+  type: table
+  description: The words said in a company-hosted data center meeting's own recording (#552).
 - name: ballot_measure_data_center
   version: 1.0.0
   contractId: open-navigator-public-ballot_measure_data_center
@@ -650,11 +720,26 @@ outputPorts:
   contractId: open-navigator-public-topic_legislation_category
   type: table
   description: The category vocabulary each curated topic's state bills use (#1274).
+- name: public_school
+  version: 1.0.0
+  contractId: open-navigator-public-public_school
+  type: table
+  description: One row per open public school in the NCES Common Core of Data directory (#4221), with its district, the city or town in its address, and its county.
 - name: topic_upcoming
   version: 1.0.0
   contractId: open-navigator-public-topic_upcoming
   type: table
   description: 'What is coming up on each curated topic (#1302): scheduled meetings and public hearings with a real date, each tied to the topic by evidence (an agenda that names it, a verified official hearing notice, or a scheduled meeting of a government whose recorded meeting discussed it in the two years before).'
+- name: upcoming_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-upcoming_meeting
+  type: table
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream.'
+- name: meeting_participation
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_participation
+  type: table
+  description: How residents can attend a government's public meetings in person or submit written comments in advance (#4934).
 - name: meeting_bill_link
   version: 1.0.0
   contractId: open-navigator-public-meeting_bill_link
@@ -820,11 +905,21 @@ outputPorts:
   contractId: open-navigator-public-meeting_reading_mention
   type: table
   description: 'What each turn of a Pass 2 read meeting mentions (#3264): places, roads and addresses, named features, organizations and businesses, projects, roster officials and people, found by code (llm.mentions.extract, no model call).'
+- name: meeting_decision_item
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_decision_item
+  type: table
+  description: Every decided agenda item from Pass 2 meeting reads (#3354), enriched by code only (no paid model) with dollar amounts spoken in the item title or turns, place/road/project mentions, organization mentions (never private residents), and exact-match geocoded coordinates when available in event_place_geocoded.
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading
   type: table
   description: What the meeting reads found per topic, sub-question and place (#3076).
+- name: topic_meeting_reading
+  version: 1.0.0
+  contractId: open-navigator-public-topic_meeting_reading
+  type: table
+  description: Per-meeting rows behind topic_place_reading (#3036), keeping meeting_date so the home topic map API can filter readings to a recent window (past 3 months, past year, or all time).
 - name: topic_question
   version: 1.0.0
   contractId: open-navigator-public-topic_question
@@ -970,6 +1065,11 @@ outputPorts:
   contractId: open-navigator-public-survey_area_estimate
   type: table
   description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+- name: survey_zcta_estimate
+  version: 1.0.0
+  contractId: open-navigator-public-survey_zcta_estimate
+  type: table
+  description: 'One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map''s county drill-in.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year
@@ -1000,6 +1100,11 @@ outputPorts:
   contractId: open-navigator-public-body_recent_speaker
   type: table
   description: 'One row per governing body x member heard in that body''s meetings in the last 18 months: a roster member called on by the chair, answering a roll call or naming themself (bronze_meeting_official_mention), or an official self-introduction matched to our officials (meeting_speaker_intro).'
+- name: body_member_speaking
+  version: 1.0.0
+  contractId: open-navigator-public-body_member_speaking
+  type: table
+  description: 'One row per (governing_body_id, body_membership_id): how many meetings of that body have a passed speaker-turn reading (meetings_read), how many of those meetings had a rules-matched official turn for that member (meetings_spoke), and the share (null when meetings_read < 20).'
 - name: trending_term
   version: 1.0.0
   contractId: open-navigator-public-trending_term
@@ -1015,6 +1120,11 @@ outputPorts:
   contractId: open-navigator-public-news_story
   type: table
   description: The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline.
+- name: place_local_news
+  version: 1.0.0
+  contractId: open-navigator-public-place_local_news
+  type: table
+  description: The local government stories from each place's own local news site (#4916), served on its Local News tab.
 - name: weekly_edition
   version: 1.0.0
   contractId: open-navigator-public-weekly_edition
@@ -1025,3 +1135,8 @@ outputPorts:
   contractId: open-navigator-public-weekly_edition_item
   type: table
   description: One row per line of a weekly edition.
+- name: weekly_edition_live_item
+  version: 1.0.0
+  contractId: open-navigator-public-weekly_edition_live_item
+  type: table
+  description: 'The week in progress, so far (#4584): the lines weekly_edition_item will publish for it once the week ends, from the same records and rules, rebuilt on every run.'

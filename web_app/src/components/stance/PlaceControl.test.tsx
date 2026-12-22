@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import PlaceControl, { PlaceChoices } from './PlaceControl'
+import { describe, expect, it, vi } from 'vitest'
+import type { LocationData } from '../../contexts/LocationContext'
+import PlaceControl, { PlaceChoices, placeButton } from './PlaceControl'
+
+// The saved site-wide place, set per test (#4562); null = none saved.
+const savedPlace = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('../../contexts/LocationContext', () => ({ useSavedLocation: () => savedPlace.current }))
 
 // #1216: the blank variant sits inside a heading (story SentenceHeading h1, home hero h1). A <div> is not phrasing
 // content, so it was invalid there, and the blank's aria-label ("Place, Alabama") became part of the heading's name.
@@ -61,13 +66,47 @@ describe('PlaceControl blank variant inside a heading (#1216)', () => {
 })
 
 describe('PlaceControl button variant', () => {
-  it('keeps its div wrapper and "Your place" button', () => {
+  it('keeps its div wrapper; with no saved town it reads "Choose your town"', () => {
     const html = renderToStaticMarkup(
       <PlaceControl stateCode="AL" city={null} open={false} onOpenChange={noop} onApply={noop} />,
     )
     expect(html).toMatch(/^<div class="stance-place"/)
-    expect(html).toContain('>Your place</button>')
+    expect(html).toContain('>Choose your town</button>')
+    expect(html).toContain('aria-haspopup="dialog"')
     expect(html).not.toContain('aria-describedby')
+  })
+})
+
+// #4562: a saved town is never asked for again.
+describe('placeButton', () => {
+  it('the button names the saved town and is a plain button, not a dialog opener', () => {
+    savedPlace.current = { state: 'TN', county: 'Sullivan', city: 'Kingsport' }
+    try {
+      const html = renderToStaticMarkup(
+        <PlaceControl stateCode={undefined} city={null} open={false} onOpenChange={noop} onApply={noop} />,
+      )
+      expect(html).toContain('>Kingsport, TN</button>')
+      expect(html).not.toContain('aria-haspopup')
+    } finally {
+      savedPlace.current = null
+    }
+  })
+  const kingsport = { state: 'TN', county: 'Sullivan', city: 'Kingsport' } as LocationData
+  it('names a saved town the page is not showing, and applies it in one click', () => {
+    expect(placeButton(kingsport, undefined, null)).toEqual({ label: 'Kingsport, TN', apply: { stateCode: 'TN', city: 'Kingsport' } })
+    expect(placeButton(kingsport, 'AL', 'Tuscaloosa').label).toBe('Kingsport, TN')
+    expect(placeButton(kingsport, 'TN', null).label).toBe('Kingsport, TN')
+  })
+  it('reads "Change town" on the saved town, and opens the picker', () => {
+    expect(placeButton(kingsport, 'TN', 'kingsport')).toEqual({ label: 'Change town', apply: null })
+  })
+  it('reads "Choose your town" with none saved', () => {
+    expect(placeButton(null, undefined, null)).toEqual({ label: 'Choose your town', apply: null })
+  })
+  it('a saved state or county switches the page to the state', () => {
+    const county = { state: 'AL', county: 'Jefferson', city: '', granularity: 'county' } as LocationData
+    expect(placeButton(county, undefined, null)).toEqual({ label: 'Alabama', apply: { stateCode: 'AL', city: null } })
+    expect(placeButton(county, 'AL', null).label).toBe('Change town')
   })
 })
 

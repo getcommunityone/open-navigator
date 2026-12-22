@@ -1,0 +1,121 @@
+version: 2
+
+models:
+  - name: resident_money_program
+    description: >
+      Resident-facing tax incentives, deductions, rebates, public programs, short-term rental licenses/fees
+      (e.g., Airbnb/Vrbo), and boat/gun licenses, one row per (jurisdiction_id, program_key). Boat and gun
+      licenses include both 'money' and 'entertainment' in sections so they surface in both places.
+      From the resident_money_program_curated seed.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'money']
+    constraints:
+      - type: primary_key
+        columns: [resident_money_program_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: resident_money_program_id
+        description: "md5(jurisdiction_id|program_key)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The city, town or county the row applies to."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: program_key
+        description: "Stable identifier for the program, incentive or license."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: program_name
+        description: "Official name of the program, incentive or license."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: category
+        description: "Program category: incentive_or_rebate, deduction_or_credit, public_program, short_term_rental, boat_license, gun_license, or license_or_fee."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - incentive_or_rebate
+                  - deduction_or_credit
+                  - public_program
+                  - short_term_rental
+                  - boat_license
+                  - gun_license
+                  - license_or_fee
+      - name: sections
+        description: "Sections where this item appears: 'money' and/or 'entertainment'."
+        data_type: text[]
+        constraints:
+          - type: not_null
+      - name: scope
+        description: "local (the place's own program) or state (the state's program carried on the place)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['local', 'state']
+      - name: summary
+        description: "Neutral plain-language summary of what the program or license covers."
+        data_type: text
+      - name: eligibility
+        description: "Who qualifies, based on the official source."
+        data_type: text
+      - name: fees_text
+        description: "Fee or rebate amount wording from the official source; null when none is given."
+        data_type: text
+      - name: steps
+        description: "Steps to apply or comply, in plain words from the official source."
+        data_type: text[]
+      - name: documents
+        description: "Documents the official source says to provide."
+        data_type: text[]
+      - name: portal_url
+        description: "Official portal or application page."
+        data_type: text
+      - name: source_url
+        description: "Official page checked for this row."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: phone
+        description: "Official phone number if published."
+        data_type: text
+      - name: checked_date
+        description: "Date the official page was checked."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: notes
+        description: "Additional caveats, deadlines, or cycle notes from the official page."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name derived from state_code."
+        data_type: text

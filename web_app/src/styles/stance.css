@@ -2496,8 +2496,9 @@ html.stance-snap {
     grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
     gap: 36px;
   }
+  /* #4568: the fixed Next sits in the bottom padding, as on a pinned screen (#1678), so it never covers the screen's last lines. */
   .stance-story[data-fade] .stance-act {
-    padding: 16px 48px 0 28px;
+    padding: 16px 48px calc(88px + env(safe-area-inset-bottom)) 28px;
   }
 }
 .stance-story[data-fade] .stance-word {
@@ -2772,6 +2773,10 @@ html.stance-snap {
 }
 svg[data-hero-zoom] {
   overflow: hidden;
+}
+/* #1458: the country squares are painted on canvas; the SVG rects stay as [data-box] hit targets. */
+svg[data-boxes-canvas] rect[data-box] {
+  fill: transparent !important;
 }
 /* #2068: a map mounts its boxes a slice per frame (#1458). A half-mounted grid is a thin band of the top rows (national) or a
    patchwork of grey boxes among coloured ones (a state), so the map stays hidden, at its final size, until every box is
@@ -3163,7 +3168,7 @@ svg[data-hero-zoom] {
 }
 @media (max-width: 767px) {
   .stance-story[data-sbar] {
-    --sbar-h: 64px;
+    --sbar-h: 72px;
     padding-bottom: calc(var(--sbar-h) + env(safe-area-inset-bottom));
   }
   /* Each screen is one frame less the bar, so the bar never covers a screen's own controls. */
@@ -3184,9 +3189,9 @@ svg[data-hero-zoom] {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: var(--sbar-h, 64px);
+    min-height: var(--sbar-h, 72px);
     box-sizing: border-box;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--paper);
     border-top: 1px solid var(--ink);
     box-shadow: 0 -6px 18px color-mix(in srgb, var(--ink) 12%, transparent);
@@ -3300,7 +3305,18 @@ svg[data-hero-zoom] {
   background: var(--paper);
 }
 .stance-story[data-mode='pinned'] .stance-act .stance-grid > .stance-left {
-  padding-bottom: 72px;
+  padding-bottom: 108px;
+}
+.stance-story[data-mode='pinned'] .stance-act .stance-grid > .stance-left > .stance-left-more[data-on] {
+  position: absolute;
+  left: 0;
+  bottom: 52px;
+  z-index: 3;
+  width: calc((100% - 36px) * 0.45);
+  margin: 0;
+  padding: 8px 6px 8px 2px;
+  background: var(--paper, #fff);
+  border-top: 1px solid var(--rule, #e7e5e4);
 }
 
 /* #1768: the map's hover card goes at the lower left, in the text column beside the map, never over the map (owner, #1277). The
@@ -3534,8 +3550,9 @@ html.stance-snap .stance-intro {
 }
 @media (max-width: 767px) {
   .folio .story-next-fixed {
+    box-sizing: border-box;
     right: calc(12px + env(safe-area-inset-right));
-    bottom: calc(8px + env(safe-area-inset-bottom));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 140px);
     padding: 0 20px;
   }
@@ -3734,13 +3751,13 @@ html.stance-snap .stance-intro {
   min-width: 0;
 }
 
-/* Phones (#1337): the bar wraps instead of squeezing; the headline takes the full width (less the Close), wraps normally and
-   is smaller; the note sits under it. The bar stays under a quarter of the screen. */
+/* Phones (#1337, #4783, #4791): the bar wraps instead of squeezing; the headline takes the full width (less the Close), wraps normally and
+   is smaller; the note sits under it. Balanced top padding keeps the headline clear of the sticky site header border without an oversized gap. */
 @media (max-width: 767px) {
   .stance-story .stance-top {
     flex-wrap: wrap;
-    padding-top: 4px;
-    padding-bottom: 6px;
+    padding-top: 8px;
+    padding-bottom: 8px;
     gap: 2px 8px;
   }
   .stance-story .stance-top-text {
@@ -4188,6 +4205,24 @@ html.stance-snap .stance-intro {
     height: 100%;
   }
 }
+@media (min-width: 768px) {
+  .stance-story .stance-right .stance-map-svg {
+    max-height: clamp(220px, 34vh, 285px);
+  }
+  .stance-story .stance-right .chart-frame svg.w-full {
+    max-height: 245px;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .stance-story .stance-right .chart-frame:first-of-type {
+    margin-bottom: 96px;
+  }
+  .stance-story .stance-right .stance-more-below {
+    padding: 8px 0 28px;
+    z-index: 4;
+  }
+}
 
 /* The × names its purpose (#1341): a small "Close" caption under it; the tooltip says "Close · back to home". */
 .folio .story-close { flex-direction: column; gap: 0; }
@@ -4337,7 +4372,19 @@ html.stance-snap .stance-intro {
 .stance-panel .fit-folded { display: none !important; }
 .stance-left-more { display: none; }
 @media (min-width: 768px) {
-  .stance-left-more[data-on] { display: inline-flex; align-self: flex-start; padding: 4px 0; min-height: 32px; font-size: 14px; }
+  .stance-left-more[data-on] {
+    display: inline-flex;
+    align-self: stretch;
+    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 8px 0 10px;
+    min-height: 36px;
+    font-size: 14px;
+    background: var(--paper, #fff);
+    border-top: 1px solid var(--rule, #e7e5e4);
+  }
   /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
   /* #1678: the progress segment names the screen. The bar's word and the box above the headline do not say it again.
@@ -4350,13 +4397,16 @@ html.stance-snap .stance-intro {
   position: sticky;
   bottom: 0;
   z-index: 1;
+  flex-shrink: 0;
   margin: 0;
-  padding: 6px 0 2px;
+  padding: 8px 0 4px;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   color: #1c1917;
-  background: linear-gradient(transparent, var(--paper, #fff) 45%);
+  /* Solid background + top rule so scrolled text never bleeds behind the cue. */
+  background: var(--paper, #fff);
+  border-top: 1px solid var(--rule, #d6d3d1);
 }
 
 /* #2402: the state map's bubble size key, under the map (the Census bubble map's legend). */
@@ -4411,13 +4461,12 @@ svg[data-hero-zoom] { animation: none !important; }
 .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 0 1 20rem; width: 20rem; max-width: calc(100% - 4.75rem - 8px); min-width: 0; }
 .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: wrap; row-gap: 6px; }
 .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 8px; }
-/* #2497: on a phone the neutral checkbox sits on the Compare row, so the select shrinks to fit and "(no side)" is dropped. */
+/* #2497: on a phone the neutral checkbox sits on the Compare row, so the select shrinks to fit. */
 @media (max-width: 480px) {
   .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: nowrap; }
   .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 1 1 0; width: auto; max-width: none; }
   .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 0; flex: 0 0 auto; white-space: nowrap; }
   .home-story-map .topic-compare-menu > label:last-child { flex-basis: auto; }
-  .home-story-map .compare-neutral-aside { display: none; }
   /* #2497: tighter phone rows (re-layout only). */
   .home-story-map .topic-reading-controls { gap: 2px; }
   .home-story-map .topic-reading-controls .folio-select { padding-top: 3px; padding-bottom: 3px; }
@@ -4429,7 +4478,7 @@ svg[data-hero-zoom] { animation: none !important; }
 /* The "i" after a headline (#2597): how the number was calculated, a quiet popover. */
 /* #2832: the ⓘ rides in its last word's no-wrap span; its panel still wraps. */
 .stance-nowrap .how-calculated { white-space: normal; }
-.how-calculated { position: relative; display: inline-block; margin-left: 0.35em; vertical-align: middle; font-family: var(--font-body, inherit); font-weight: 400; letter-spacing: normal; text-align: left; }
+.how-calculated { position: relative; display: inline-block; margin-left: 0.45em; vertical-align: middle; font-family: var(--font-body, inherit); font-weight: 400; letter-spacing: normal; text-align: left; }
 .how-calculated-btn { width: 20px; height: 20px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: var(--ink-2, #555); font: italic 600 12px/1 Georgia, serif; cursor: pointer; opacity: 0.7; }
 .how-calculated-btn:hover, .how-calculated-btn:focus-visible, .how-calculated-btn[aria-expanded='true'] { opacity: 1; }
 /* #3060: drawn at the top of the document (a portal) with fixed coordinates from the "i", so nothing on the page covers it. */

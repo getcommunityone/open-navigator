@@ -179,7 +179,7 @@ function Dumbbell({ ctx, pts, base, lowerBetter, title }: { ctx: MatrixCtx; pts:
           </div>
         </>}
       >
-        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
           {sc.ticks.map((t) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={TOP - 14} y2={h - 24} stroke={sc.min === t && t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />

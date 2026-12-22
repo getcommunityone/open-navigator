@@ -29,9 +29,9 @@ and scope:
 
 | Link | Title | Canonical | Indexed |
 |---|---|---|---|
-| `/stories/guns` | Gun control — Data story | itself | yes |
-| `/stories/guns/alabama` (or `?state=AL`) | Gun control in Alabama — Data story | `/stories/guns/alabama` | yes, unless the state has no meetings for the story |
-| `/stories/guns/alabama?city=Tuscaloosa` | Gun control in Tuscaloosa, Alabama — Data story | `/stories/guns/alabama` | no |
+| `/stories/guns` | Firearms — Data story | itself | yes |
+| `/stories/guns/alabama` (or `?state=AL`) | Firearms in Alabama — Data story | `/stories/guns/alabama` | yes, unless the state has no meetings for the story |
+| `/stories/guns/alabama?city=Tuscaloosa` | Firearms in Tuscaloosa, Alabama — Data story | `/stories/guns/alabama` | no |
 
 - **City (#1939).** `?city=` is named only with a real state, and only when it is shaped like a place name (letters,
   spaces, periods, apostrophes, hyphens; up to 40 characters), the same rule in `city_label()` and `cityLabel()`. It

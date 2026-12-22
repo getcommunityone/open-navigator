@@ -449,6 +449,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/partner-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Partner Feedback Queue
+         * @description List partner feedback awaiting triage (or in another status), oldest first; no email, name or user_id.
+         */
+        get: operations["list_partner_feedback_queue_api_admin_partner_feedback_get"];
+        put?: never;
+        /**
+         * Triage Partner Feedback
+         * @description Triage one feedback item: accept (opens GitHub issue with no PII), reject, or mark fixed.
+         */
+        post: operations["triage_partner_feedback_api_admin_partner_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/read-review/next": {
         parameters: {
             query?: never;
@@ -994,7 +1018,7 @@ export interface paths {
         };
         /**
          * List Cohorts
-         * @description State-code lists for priority, data-center, and full-US launch cohorts.
+         * @description State-code lists for the cities-of-100,000+, priority, data-center, and full-US launch cohorts.
          */
         get: operations["list_cohorts_api_batch_jobs_cohorts_get"];
         put?: never;
@@ -2167,7 +2191,7 @@ export interface paths {
          *     ``available`` is false and every count null when the mart isn't loaded.
          *
          *     Example:
-         *         GET /api/data-centers/decisions?state=GA
+         *         GET /api/data-centers/decisions?state=GA&year=2025&relevance=on_topic
          */
         get: operations["data_center_decisions_api_data_centers_decisions_get"];
         put?: never;
@@ -2925,6 +2949,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/donations/paypal-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paypal Webhook */
+        post: operations["paypal_webhook_api_donations_paypal_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/donations/zeffy-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Zeffy Webhook */
+        post: operations["zeffy_webhook_api_donations_zeffy_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions": {
         parameters: {
             query?: never;
@@ -3327,6 +3385,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/governing-body/districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Legislative Districts
+         * @description The state senate, state house and U.S. House district for a point. Nothing the reader sends is kept.
+         */
+        post: operations["legislative_districts_api_governing_body_districts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/governing-body/officials": {
         parameters: {
             query?: never;
@@ -3537,6 +3615,46 @@ export interface paths {
          *     returned and never counted. A relation not published yet answers 200 with ``available: false``.
          */
         get: operations["shelter_points_api_homeless_resources_shelter_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/internet-archive-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Internet Archive Meetings
+         * @description List matched government-body meetings from archive.org for a jurisdiction.
+         */
+        get: operations["list_internet_archive_meetings_api_internet_archive_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/internet-archive-meetings/{identifier}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Internet Archive Transcript
+         * @description Return the loaded timestamped transcript for an archive.org meeting.
+         */
+        get: operations["get_internet_archive_transcript_api_internet_archive_meetings__identifier__transcript_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4657,6 +4775,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Money Programs */
+        get: operations["money_programs_api_money_programs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/near-home": {
         parameters: {
             query?: never;
@@ -4686,12 +4821,34 @@ export interface paths {
         };
         /**
          * News
-         * @description Local-government news headlines for a topic and place, newest first, each with the topic word marked.
+         * @description Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
+         *     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
+         *     (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
          *
          *     Example:
          *         GET /api/news?topic=data-centers&state=AL&limit=5
          */
         get: operations["news_api_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/{news_story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News Detail
+         * @description Return source, archive.org link (when held), summary (when held), and citations for one news story (#5045).
+         */
+        get: operations["get_news_detail_api_news__news_story_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5016,6 +5173,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/partners/api-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Partner Api Key */
+        post: operations["create_partner_api_key_api_partners_api_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/partners/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Partner Feedback
+         * @description The signed-in partner's own feedback and status, newest first (never anyone else's).
+         */
+        get: operations["list_my_partner_feedback_api_partners_feedback_get"];
+        put?: never;
+        /**
+         * Submit Partner Feedback
+         * @description Store partner feedback privately with status ``received`` (never published directly).
+         */
+        post: operations["submit_partner_feedback_api_partners_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/claim": {
         parameters: {
             query?: never;
@@ -5195,6 +5393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Decisions
+         * @description List every decided agenda item recorded for a place, newest first (#3354).
+         */
+        get: operations["get_place_decisions_api_places__jurisdiction_id__decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{jurisdiction_id}/events": {
         parameters: {
             query?: never;
@@ -5210,6 +5428,96 @@ export interface paths {
          *         GET /api/places/tuscaloosa_0177256/events
          */
         get: operations["place_events_api_places__jurisdiction_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/meeting-participation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Meeting Participation
+         * @description Official in-person attendance, parking, and advance written-comment instructions for a place's public meetings.
+         */
+        get: operations["place_meeting_participation_api_places__jurisdiction_id__meeting_participation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/public-safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Public Safety
+         * @description The fire and EMS stations and police stations in a city, town or county, from the USGS National Structures Dataset.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/public-safety
+         */
+        get: operations["place_public_safety_api_places__jurisdiction_id__public_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Recordings
+         * @description Every public meeting of one place we hold a recording of, newest first, however old.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_city_school_district_0103360/recordings
+         */
+        get: operations["place_recordings_api_places__jurisdiction_id__recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/schools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Schools
+         * @description The open public schools with an address in a city or town, in a county, or run by a school district, and the districts
+         *     that run them.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/schools
+         */
+        get: operations["place_schools_api_places__jurisdiction_id__schools_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5512,6 +5820,29 @@ export interface paths {
          *     - `/api/search?q=healthcare&types=bills&state=MA` - Search bills in Massachusetts
          */
         get: operations["unified_search_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Related Terms
+         * @description Cached completions and related-term chips powered by Datamuse API.
+         *
+         *     Fails open to empty lists with ``source: "unavailable"`` on timeout or network error
+         *     so search UI is never blocked. Credit: Powered by Datamuse API (see citations.md).
+         */
+        get: operations["search_related_terms_api_search_related_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6413,7 +6744,8 @@ export interface paths {
          * Topic Meetings By Place
          * @description A topic's meetings in the given governments, newest first, one row per meeting with its verbatim matched passage
          *     (#1894). The story map already knows which governments are in a clicked county, so no county lookup happens here.
-         *     Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link``.
+         *     Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link`` (and, when
+         *     ``include_documents=true``, ``topic_document_link`` for minutes and agendas, #4636).
          */
         get: operations["topic_meetings_by_place_api_topics__topic__meetings_by_place_get"];
         put?: never;
@@ -7546,12 +7878,75 @@ export interface components {
             items: components["schemas"]["ApplicationLink"][];
             scope: components["schemas"]["JobClaimScope"];
         };
+        /** ArchiveOrgMeetingItem */
+        ArchiveOrgMeetingItem: {
+            /** Creator */
+            creator?: string | null;
+            /** Embed Url */
+            embed_url: string;
+            /** Has Transcript */
+            has_transcript: boolean;
+            /** Identifier */
+            identifier: string;
+            /** In Meeting Video Jurisdiction */
+            in_meeting_video_jurisdiction: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Match Method */
+            match_method: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Summary Status */
+            summary_status: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Transcript Segment Count
+             * @default 0
+             */
+            transcript_segment_count: number;
+            /** Youtube Url */
+            youtube_url?: string | null;
+            /** Youtube Video Id */
+            youtube_video_id?: string | null;
+        };
+        /** ArchiveOrgMeetingsResponse */
+        ArchiveOrgMeetingsResponse: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Meetings */
+            meetings: components["schemas"]["ArchiveOrgMeetingItem"][];
+            /** Since */
+            since?: string | null;
+            /** Total */
+            total: number;
+        };
+        /** ArchiveOrgTranscriptResponse */
+        ArchiveOrgTranscriptResponse: {
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Identifier */
+            identifier: string;
+            /** Segment Count */
+            segment_count: number;
+            /** Segments */
+            segments: components["schemas"]["api__routes__internet_archive_meetings__TranscriptSegment"][];
+            /** Source */
+            source: string;
+        };
         /** AreaConcern */
         AreaConcern: {
             /** Concern */
             concern: string;
             /** Concern Rank */
             concern_rank: number;
+            /**
+             * First Meeting On
+             * @description Earliest meeting with this concern in scope (#4566).
+             */
+            first_meeting_on?: string | null;
             /** Is Dominant */
             is_dominant: boolean;
             /** Jurisdiction Name */
@@ -8151,6 +8546,16 @@ export interface components {
             end_date?: string | null;
             /** Is Current */
             is_current: boolean;
+            /**
+             * Meetings Read
+             * @description Distinct meetings of this body with a passed speaker-turn reading (#4677); null when unavailable.
+             */
+            meetings_read?: number | null;
+            /**
+             * Meetings Spoke
+             * @description Read meetings of this body in which a rules-matched official turn belonged to this member (#4677).
+             */
+            meetings_spoke?: number | null;
             /** Member Name */
             member_name: string;
             /** Person Id */
@@ -8612,9 +9017,13 @@ export interface components {
         CaptionScope: {
             /** City */
             city?: string | null;
+            /** County */
+            county?: string | null;
+            /** County Geoid */
+            county_geoid?: string | null;
             /**
              * Level
-             * @description national, state or city.
+             * @description national, state, county or city.
              */
             level: string;
             /** State */
@@ -9058,6 +9467,11 @@ export interface components {
             all: string[];
             /** Data Centers */
             data_centers: string[];
+            /**
+             * Large Cities
+             * @default []
+             */
+            large_cities: string[];
             /** Priority */
             priority: string[];
         };
@@ -10127,6 +10541,11 @@ export interface components {
              * @description AI reading of whether the public mostly opposed, mostly supported or split at that meeting (data_center_meeting_lean.public_lean): mostly_opposed, mostly_supported, mixed or no_public_comment_on_data_center. Null when not screened.
              */
             ai_public_lean?: string | null;
+            /**
+             * Audio Url
+             * @description Direct playable https://archive.org/ media URL for Open Publica meetings (from video_url or meeting_openpublica.video_url, #3064). Null otherwise.
+             */
+            audio_url?: string | null;
             /** Data Center Meeting Mention Id */
             data_center_meeting_mention_id: string;
             /** Data Center Site Id */
@@ -10138,7 +10557,7 @@ export interface components {
             evidence: string;
             /**
              * Jump Url
-             * @description video_url at start_seconds (YouTube t=); null when the transcript has no timing.
+             * @description video_url at start_seconds (YouTube t=); for Open Publica rows whose meeting also has a YouTube recording in meeting_openpublica, links to that YouTube URL (with t= when timed, #3064). Null otherwise.
              */
             jump_url?: string | null;
             /** Jurisdiction Id */
@@ -10860,6 +11279,8 @@ export interface components {
             event_date?: string | null;
             /** Event Decision Id */
             event_decision_id: string;
+            /** Geoid */
+            geoid?: string | null;
             /** Headline */
             headline?: string | null;
             /**
@@ -11328,6 +11749,46 @@ export interface components {
              */
             total: number;
         };
+        /** District */
+        District: {
+            /**
+             * District Label
+             * @description The Census's words, such as 'State Senate District 21'.
+             */
+            district_label: string;
+            /** Geoid */
+            geoid: string;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "sldu" | "sldl" | "cd";
+            /**
+             * Legislative District Id
+             * @description Our id, or null when we don't hold this district.
+             */
+            legislative_district_id?: string | null;
+            /**
+             * Members
+             * @description Who holds the seat today, where we hold them; empty means we don't know.
+             */
+            members?: components["schemas"]["DistrictMember"][];
+        };
+        /** DistrictMember */
+        DistrictMember: {
+            /** Name */
+            name: string;
+            /**
+             * Person Id
+             * @description Their page on our site, when we have one.
+             */
+            person_id?: string | null;
+            /**
+             * Role Title
+             * @description Such as 'Senator' or 'Representative'.
+             */
+            role_title?: string | null;
+        };
         /** DivergenceArea */
         DivergenceArea: {
             /** Area Id */
@@ -11512,6 +11973,12 @@ export interface components {
              */
             edition_kind: "place" | "county_rollup";
             /**
+             * Is Live
+             * @description True for the week in progress (#4584): its lines so far, rebuilt every run, never in the newsletter.
+             * @default false
+             */
+            is_live: boolean;
+            /**
              * Is Quiet
              * @description True when no meeting was recorded that week.
              */
@@ -11545,7 +12012,7 @@ export interface components {
             previous_week_start?: string | null;
             /**
              * Published At
-             * @description When the edition was published, ISO timestamp.
+             * @description When the edition was published, ISO timestamp; for the live week, when it was last built.
              */
             published_at: string;
             sections: components["schemas"]["EditionSections"];
@@ -11590,6 +12057,11 @@ export interface components {
              */
             from_name?: string | null;
             /**
+             * Location
+             * @description Upcoming lines: the posted room or place; null when none was posted.
+             */
+            location?: string | null;
+            /**
              * Meeting Count
              * @description Topic lines: meetings that week it came up in.
              */
@@ -11620,6 +12092,11 @@ export interface components {
              * @description Moment in the recording, when known.
              */
             start_seconds?: number | null;
+            /**
+             * Start Time
+             * @description Upcoming lines: the posted start time; null when none was posted.
+             */
+            start_time?: string | null;
             /**
              * Subject
              * @description Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing.
@@ -11691,6 +12168,12 @@ export interface components {
              */
             decision_count: number;
             /**
+             * Is Live
+             * @description True for the week in progress (#4584): its lines so far, rebuilt every run, never in the newsletter.
+             * @default false
+             */
+            is_live: boolean;
+            /**
              * Is Quiet
              * @description True when no meeting was recorded that week.
              */
@@ -11707,7 +12190,7 @@ export interface components {
             pending_analysis_count: number;
             /**
              * Published At
-             * @description When the edition was published, ISO timestamp.
+             * @description When the edition was published, ISO timestamp; for the live week, when it was last built.
              */
             published_at: string;
             /**
@@ -12275,6 +12758,8 @@ export interface components {
             head_label: string;
             /** Head Url */
             head_url?: string | null;
+            /** How Calculated */
+            how_calculated?: string | null;
             /**
              * Links
              * @default []
@@ -12883,6 +13368,17 @@ export interface components {
              * @default []
              */
             clusters: components["schemas"]["HealthCluster"][];
+            /** Ed Attribution */
+            ed_attribution?: string | null;
+            /** Ed Source Url */
+            ed_source_url?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "health_center"
+             *     ]
+             */
+            kinds: string[];
             /**
              * Points
              * @default []
@@ -12893,6 +13389,11 @@ export interface components {
              * @default https://data.hrsa.gov/data/download
              */
             source_url: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["KindSource"][];
             /** State Code */
             state_code?: string | null;
             /**
@@ -12912,6 +13413,17 @@ export interface components {
             address?: string | null;
             /** City */
             city?: string | null;
+            /** Ed Median Minutes */
+            ed_median_minutes?: number | null;
+            /** Ed Period End */
+            ed_period_end?: string | null;
+            /** Ed Period Start */
+            ed_period_start?: string | null;
+            /**
+             * Kind
+             * @default health_center
+             */
+            kind: string;
             /** Lat */
             lat: number;
             /** Lon */
@@ -12922,6 +13434,8 @@ export interface components {
             phone?: string | null;
             /** Resource Id */
             resource_id: string;
+            /** Source */
+            source?: string | null;
             /** State Code */
             state_code?: string | null;
             /** Website Url */
@@ -12933,6 +13447,11 @@ export interface components {
         HealthCluster: {
             /** Count */
             count: number;
+            /**
+             * Kind
+             * @default health_center
+             */
+            kind: string;
             /** Lat */
             lat: number;
             /** Lon */
@@ -12944,6 +13463,11 @@ export interface components {
             centers: number;
             /** East */
             east: number;
+            /**
+             * Hospitals
+             * @default 0
+             */
+            hospitals: number;
             /** North */
             north: number;
             /** South */
@@ -12965,6 +13489,11 @@ export interface components {
              * @default false
              */
             available: boolean;
+            /**
+             * Hospitals Total
+             * @default 0
+             */
+            hospitals_total: number;
             /**
              * Source Url
              * @default https://data.hrsa.gov/data/download
@@ -13221,6 +13750,16 @@ export interface components {
              */
             city?: string | null;
             /**
+             * County
+             * @description County name for county_geoid, when the mapping has one.
+             */
+            county?: string | null;
+            /**
+             * County Geoid
+             * @description 5-digit county GEOID (#1323). Narrows to governments mapped to that county.
+             */
+            county_geoid?: string | null;
+            /**
              * Jurisdiction Id
              * @description Exact jurisdiction_id filter.
              */
@@ -13234,7 +13773,7 @@ export interface components {
              * Level
              * @enum {string}
              */
-            level: "national" | "state" | "city" | "jurisdiction";
+            level: "national" | "state" | "county" | "city" | "jurisdiction";
             /**
              * State
              * @description Full state name for state_code, if known.
@@ -13524,6 +14063,15 @@ export interface components {
             /** Videos */
             videos?: components["schemas"]["VideoResultModel"][];
         };
+        /** KindSource */
+        KindSource: {
+            /** Attribution */
+            attribution: string;
+            /** Kind */
+            kind: string;
+            /** Source Url */
+            source_url: string;
+        };
         /** LaunchDeploymentRequest */
         LaunchDeploymentRequest: {
             /**
@@ -13740,10 +14288,22 @@ export interface components {
              */
             last_line: string;
             /**
+             * Last Place
+             * @default
+             */
+            last_place: string;
+            /**
+             * Last Place At
+             * @default
+             */
+            last_place_at: string;
+            /**
              * Note
              * @default
              */
             note: string;
+            /** Seconds Per Place */
+            seconds_per_place?: number | null;
             /**
              * State
              * @default running
@@ -13936,6 +14496,17 @@ export interface components {
             /** Year */
             year?: string | null;
         };
+        /** LegislativeDistricts */
+        LegislativeDistricts: {
+            /**
+             * Source
+             * @default U.S. Census Bureau Geocoder (current boundaries)
+             */
+            source: string;
+            state_house?: components["schemas"]["District"] | null;
+            state_senate?: components["schemas"]["District"] | null;
+            us_house?: components["schemas"]["District"] | null;
+        };
         /**
          * Lens
          * @description A named angle on civic activity; `placeholder` when it has no cards.
@@ -14121,7 +14692,7 @@ export interface components {
              * Host Kind
              * @enum {string}
              */
-            host_kind: "venue" | "nonprofit" | "city";
+            host_kind: "venue" | "ticketmaster" | "nonprofit" | "city";
             /**
              * Host Name
              * @description The venue, nonprofit or city putting it on.
@@ -14583,6 +15154,8 @@ export interface components {
          *     null), no decision/question counts, and links to its ``video_url``.
          */
         MeetingCard: {
+            /** Agenda Url */
+            agenda_url?: string | null;
             /**
              * Analyzed
              * @default true
@@ -14624,17 +15197,29 @@ export interface components {
             jurisdiction?: string | null;
             /** Meeting Id */
             meeting_id?: number | null;
+            /** Minutes Url */
+            minutes_url?: string | null;
             /** Openpublica Meeting Id */
             openpublica_meeting_id?: string | null;
             /** Openpublica Url */
             openpublica_url?: string | null;
+            /** Platform */
+            platform?: string | null;
+            /** Platform Label */
+            platform_label?: string | null;
+            /** Platform Meeting Id */
+            platform_meeting_id?: string | null;
             /**
              * Question Count
              * @default 0
              */
             question_count: number;
+            /** Record Label */
+            record_label?: string | null;
             /** Source */
             source?: string | null;
+            /** Source Url */
+            source_url?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
@@ -14909,6 +15494,54 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** MeetingParticipation */
+        MeetingParticipation: {
+            /** Broadcast Info */
+            broadcast_info?: string | null;
+            /** Checked Date */
+            checked_date: string;
+            /** Facebook Url */
+            facebook_url?: string | null;
+            /** In Person Instructions */
+            in_person_instructions?: string | null;
+            /** Meeting Notice Url */
+            meeting_notice_url?: string | null;
+            /** Meetings Page Url */
+            meetings_page_url?: string | null;
+            /** Parking Instructions */
+            parking_instructions?: string | null;
+            /** Public Comment Rules */
+            public_comment_rules?: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Supplemental Info Instructions */
+            supplemental_info_instructions?: string | null;
+            /** Venue Address */
+            venue_address?: string | null;
+            /** Written Comment Accepted */
+            written_comment_accepted?: boolean | null;
+            /** Written Comment Email */
+            written_comment_email?: string | null;
+            /** Written Comment Instructions */
+            written_comment_instructions?: string | null;
+            /** Written Comment Url */
+            written_comment_url?: string | null;
+            /** Youtube Url */
+            youtube_url?: string | null;
+        };
+        /** MeetingParticipationResponse */
+        MeetingParticipationResponse: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Note */
+            note?: string | null;
+            participation?: components["schemas"]["MeetingParticipation"] | null;
+        };
         /**
          * MeetingRecord
          * @description The PARSED official agenda/minutes content for the decision's meeting
@@ -15094,6 +15727,74 @@ export interface components {
             };
             /** Location Label */
             location_label: string;
+        };
+        /** MoneyProgram */
+        MoneyProgram: {
+            /** Category */
+            category: string;
+            /** Checked Date */
+            checked_date: string;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: string[];
+            /** Eligibility */
+            eligibility?: string | null;
+            /** Fees Text */
+            fees_text?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Portal Url */
+            portal_url?: string | null;
+            /** Program Key */
+            program_key: string;
+            /** Program Name */
+            program_name: string;
+            /** Scope */
+            scope: string;
+            /**
+             * Sections
+             * @default []
+             */
+            sections: string[];
+            /** Source Url */
+            source_url: string;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+            /** Summary */
+            summary?: string | null;
+        };
+        /** MoneyPrograms */
+        MoneyPrograms: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["MoneyProgram"][];
+            /** Note */
+            note?: string | null;
         };
         /**
          * MoneySourceOut
@@ -15307,8 +16008,76 @@ export interface components {
          * @enum {string}
          */
         NeutralMode: "exclude" | "include";
+        /**
+         * NewsCitation
+         * @description One verifiable source link held for a news story (#5045).
+         */
+        NewsCitation: {
+            /**
+             * Kind
+             * @description 'source' (publisher or search link) or 'archive' (archive.org snapshot).
+             */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * NewsDetail
+         * @description Intermediary detail view for one news story (#5045).
+         */
+        NewsDetail: {
+            /** Archive Url */
+            archive_url?: string | null;
+            /** Author */
+            author?: string | null;
+            /** Citations */
+            citations?: components["schemas"]["NewsCitation"][];
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** News Item Id */
+            news_item_id?: string | null;
+            /** News Story Id */
+            news_story_id: string;
+            /** Publisher */
+            publisher?: string | null;
+            /** Source */
+            source?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Story At */
+            story_at?: string | null;
+            /** Story At Precision */
+            story_at_precision?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Slug */
+            topic_slug?: string | null;
+            /** Url */
+            url: string;
+            /**
+             * Url Kind
+             * @default article
+             */
+            url_kind: string;
+        };
         /** NewsItem */
         NewsItem: {
+            /**
+             * Archive Url
+             * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site (source 'ia_local_news', #4916), else null.
+             */
+            archive_url?: string | null;
+            /**
+             * Author
+             * @description Journalist byline when available (#4991).
+             */
+            author?: string | null;
             /**
              * News Item Id
              * @description The feed item; null for a story a person pasted (#3199).
@@ -15772,7 +16541,7 @@ export interface components {
             /** Openpublica Url */
             openpublica_url: string;
             /** Segments */
-            segments: components["schemas"]["TranscriptSegment"][];
+            segments: components["schemas"]["api__routes__openpublica_meetings__TranscriptSegment"][];
             /** Source Url */
             source_url?: string | null;
             /** State Code */
@@ -16050,6 +16819,82 @@ export interface components {
          * @enum {string}
          */
         ParentIncomeEnum: "low" | "middle" | "high";
+        /** PartnerApiKeyCreate */
+        PartnerApiKeyCreate: {
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+        };
+        /** PartnerApiKeyCreated */
+        PartnerApiKeyCreated: {
+            /**
+             * Api Key
+             * @description Shown once. Only its SHA-256 hash is stored.
+             */
+            api_key: string;
+            /** Partner Api Key Id */
+            partner_api_key_id: number;
+        };
+        /** PartnerFeedbackCreate */
+        PartnerFeedbackCreate: {
+            /** About Path */
+            about_path: string;
+            /** Body */
+            body: string;
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+        };
+        /**
+         * PartnerFeedbackOut
+         * @description Public-safe feedback view (no user_id, email or name).
+         */
+        PartnerFeedbackOut: {
+            /** About Path */
+            about_path: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Github Issue Number */
+            github_issue_number: number | null;
+            /** Partner Feedback Id */
+            partner_feedback_id: number;
+            /**
+             * Partner Kind
+             * @enum {string}
+             */
+            partner_kind: "researcher" | "official" | "legislature";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "logged" | "fixed" | "rejected";
+        };
+        /** PartnerFeedbackTriageIn */
+        PartnerFeedbackTriageIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "reject" | "fix";
+            /** Partner Feedback Id */
+            partner_feedback_id: number;
+            /**
+             * Story
+             * @default CIV-3.2
+             */
+            story: string;
+            /** Title */
+            title?: string | null;
+        };
         /**
          * PartnerObituaryIn
          * @description A notice as a partner sends it. Unknown fields are refused so a typo never drops data silently.
@@ -16485,6 +17330,83 @@ export interface components {
              */
             decision_share_pct?: number | null;
         };
+        /** PlaceDecisionItem */
+        PlaceDecisionItem: {
+            /**
+             * Amount Usd
+             * @description Largest dollar amount spoken in the item title or served turns; null when none.
+             */
+            amount_usd?: number | null;
+            /** Ayes */
+            ayes?: number | null;
+            /** Businesses */
+            businesses?: string[];
+            /**
+             * Is Split
+             * @default false
+             */
+            is_split: boolean;
+            /** Item Id */
+            item_id: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Location Lat */
+            location_lat?: number | null;
+            /** Location Lon */
+            location_lon?: number | null;
+            /** Location Text */
+            location_text?: string[];
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Decision Item Id */
+            meeting_decision_item_id: string;
+            /** Nays */
+            nays?: number | null;
+            /** Result */
+            result?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Query Id */
+            topic_query_id?: string | null;
+            /** Topic Title */
+            topic_title?: string | null;
+            /** Video Id */
+            video_id: string;
+            /** Video Url */
+            video_url?: string | null;
+        };
+        /** PlaceDecisionsResponse */
+        PlaceDecisionsResponse: {
+            /**
+             * Close Count
+             * @description Count of failed, tabled, continued, withdrawn, or split (nays > 0) items for this place.
+             * @default 0
+             */
+            close_count: number;
+            /**
+             * Filter
+             * @enum {string}
+             */
+            filter: "all" | "close";
+            /** Items */
+            items?: components["schemas"]["PlaceDecisionItem"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Total
+             * @description Total matching decided items before limit.
+             * @default 0
+             */
+            total: number;
+        };
         /**
          * PlaceHit
          * @description One real geocoder hit for the place typeahead.
@@ -16659,6 +17581,79 @@ export interface components {
             /** Jurisdiction Id */
             jurisdiction_id: string;
             photo?: components["schemas"]["PlacePhoto"] | null;
+        };
+        /** PlacePublicSafety */
+        PlacePublicSafety: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map, National Structures Dataset (public domain)
+             */
+            attribution: string;
+            /**
+             * Fire Ems
+             * @description Fire and EMS stations here.
+             * @default 0
+             */
+            fire_ems: number;
+            /**
+             * Police
+             * @description Police stations here.
+             * @default 0
+             */
+            police: number;
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /**
+             * Stations
+             * @default []
+             */
+            stations: components["schemas"]["SafetyStation"][];
+            /**
+             * Total
+             * @description Stations here, of every kind.
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlaceRecordings */
+        PlaceRecordings: {
+            /**
+             * Recordings
+             * @default []
+             */
+            recordings: components["schemas"]["Recording"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlaceSchools */
+        PlaceSchools: {
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["SchoolDistrict"][];
+            /**
+             * School Year
+             * @description The directory's school year, for example '2024-2025'.
+             */
+            school_year?: string | null;
+            /**
+             * Schools
+             * @default []
+             */
+            schools: components["schemas"]["School"][];
+            /**
+             * Total
+             * @description Open public schools here.
+             * @default 0
+             */
+            total: number;
         };
         /** PlacesResponse */
         PlacesResponse: {
@@ -18284,6 +19279,18 @@ export interface components {
              */
             name: string;
         };
+        /** Recording */
+        Recording: {
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /**
+             * Title
+             * @description The meeting's title; for a school district, only the kind of meeting.
+             */
+            title: string;
+            /** Video Id */
+            video_id: string;
+        };
         /**
          * RecordingCandidate
          * @description A video a search found for the meeting: a candidate for review, never attached.
@@ -18321,7 +19328,7 @@ export interface components {
         RelatedBill: {
             /**
              * Aligns With Title
-             * @description True when the bill points the same way as the story's title (a restricting bill under "America hates data centers").
+             * @description True when the bill points the same way as the story's title (a restricting bill under a title that says residents spoke against data centers).
              */
             aligns_with_title: boolean;
             /** Bill Id */
@@ -18806,6 +19813,31 @@ export interface components {
             /** State Code */
             state_code: string;
         };
+        /** SafetyStation */
+        SafetyStation: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * Kind
+             * @description fire_ems (USGS lists fire and EMS stations under one code) or police.
+             */
+            kind: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Station Id
+             * @description public_safety_station_id.
+             */
+            station_id: string;
+            /** Zip */
+            zip?: string | null;
+        };
         /** SalesTaxRateResponse */
         SalesTaxRateResponse: {
             /** As Of Date */
@@ -18881,6 +19913,62 @@ export interface components {
             matched_places?: components["schemas"]["MatchedPlaceOut"][] | null;
             progress: components["schemas"]["SavePageProgress"];
             task?: components["schemas"]["SavePageTask"] | null;
+        };
+        /** School */
+        School: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * District Name
+             * @description The district or other operator that runs it.
+             */
+            district_name?: string | null;
+            /** Is Charter */
+            is_charter?: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Ncessch
+             * @description NCES school id.
+             */
+            ncessch: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * School District Jurisdiction Id
+             * @description The district's page; null when it has none.
+             */
+            school_district_jurisdiction_id?: string | null;
+            /** School Type */
+            school_type?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** SchoolDistrict */
+        SchoolDistrict: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Last Meeting Date */
+            last_meeting_date?: string | null;
+            /**
+             * Meetings
+             * @description Its board and committee meetings we hold a recording of.
+             * @default 0
+             */
+            meetings: number;
+            /** Name */
+            name: string;
+            /**
+             * Schools
+             * @description Its open schools in this list.
+             */
+            schools: number;
+            /** Website Url */
+            website_url?: string | null;
         };
         /**
          * ScopeOut
@@ -19636,6 +20724,18 @@ export interface components {
              */
             done: number;
             /**
+             * Eta Basis
+             * @default
+             */
+            eta_basis: string;
+            /** Eta Hours */
+            eta_hours?: number | null;
+            /**
+             * Eta Note
+             * @default
+             */
+            eta_note: string;
+            /**
              * Failed
              * @default 0
              */
@@ -19650,13 +20750,39 @@ export interface components {
              * @default 0
              */
             not_searched: number;
+            /** Rate Per Hour */
+            rate_per_hour?: number | null;
             /** Scope */
             scope: string;
+            /** Search Eta Hours */
+            search_eta_hours?: number | null;
+            /**
+             * Searched 24H
+             * @default 0
+             */
+            searched_24h: number;
             /**
              * Searched None
              * @default 0
              */
             searched_none: number;
+            /**
+             * Searched Today
+             * @default 0
+             */
+            searched_today: number;
+            /**
+             * Site Checked
+             * @default 0
+             */
+            site_checked: number;
+            /**
+             * Site Checked 24H
+             * @default 0
+             */
+            site_checked_24h: number;
+            /** Site Eta Hours */
+            site_eta_hours?: number | null;
             /** Stage */
             stage: string;
             /**
@@ -19664,6 +20790,11 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Waiting For Search
+             * @default 0
+             */
+            waiting_for_search: number;
         };
         /** StanceChoiceIn */
         StanceChoiceIn: {
@@ -20376,6 +21507,29 @@ export interface components {
              * @default percent
              */
             unit: string;
+        };
+        /**
+         * SurveyZcta
+         * @description One ZIP area's published estimate (#3117). ZCTAs are the Census's approximations of ZIP codes.
+         */
+        SurveyZcta: {
+            /** Ci High */
+            ci_high?: number | null;
+            /** Ci Low */
+            ci_low?: number | null;
+            /**
+             * County Fips
+             * @description The county holding most of the ZIP area's homes (HUD crosswalk).
+             */
+            county_fips: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Value Pct */
+            value_pct?: number | null;
+            /** Zcta */
+            zcta: string;
         };
         /**
          * SystemStatus
@@ -21361,6 +22515,8 @@ export interface components {
         };
         /** TopicMeeting */
         TopicMeeting: {
+            /** Audio Url */
+            audio_url?: string | null;
             /** Channel Mean Views */
             channel_mean_views?: number | null;
             /** City */
@@ -21429,6 +22585,8 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
             /** Video Id */
@@ -21728,6 +22886,11 @@ export interface components {
              */
             meetings_with_public_comment: number;
             /**
+             * Openpublica Comments
+             * @default 0
+             */
+            openpublica_comments: number;
+            /**
              * Public Against Meetings
              * @default 0
              */
@@ -21763,13 +22926,35 @@ export interface components {
              * @default 0
              */
             speakers_question: number;
+            /**
+             * Youtube Comments
+             * @default 0
+             */
+            youtube_comments: number;
         };
         /** TopicPlaceMeeting */
         TopicPlaceMeeting: {
+            /**
+             * Document Type
+             * @description Document kind ('minutes' or 'agenda') when kind is 'document'; null for recordings.
+             */
+            document_type?: string | null;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /**
+             * Jurisdiction Type
+             * @description Government type when known (e.g. 'county', 'school_district'); used for school-board privacy redaction.
+             */
+            jurisdiction_type?: string | null;
+            /**
+             * Kind
+             * @description 'meeting' for a recorded meeting transcript; 'document' for a linked agenda or minutes PDF (#4636).
+             * @default meeting
+             * @enum {string}
+             */
+            kind: "meeting" | "document";
             /**
              * Meeting Date
              * @description ISO date; null when the record has none.
@@ -21777,7 +22962,7 @@ export interface components {
             meeting_date?: string | null;
             /**
              * Meeting Id
-             * @description The recording's video_id: one row per meeting.
+             * @description The recording's video_id, or 'doc:<event_meeting_document_id>' for a meeting document (#4636).
              */
             meeting_id: string;
             /** Meeting Title */
@@ -21804,7 +22989,7 @@ export interface components {
             start_seconds?: number | null;
             /**
              * Url
-             * @description The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's own URL.
+             * @description The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's or document's own URL.
              */
             url?: string | null;
             /**
@@ -21825,7 +23010,7 @@ export interface components {
             topic: string;
             /**
              * Total
-             * @description Distinct meetings in those governments; items is the newest `limit`.
+             * @description Distinct meetings in those governments (plus linked documents when include_documents=true); items is the newest `limit`.
              * @default 0
              */
             total: number;
@@ -21994,6 +23179,11 @@ export interface components {
              * @default false
              */
             sides_comparable: boolean;
+            /**
+             * Since
+             * @description First date (YYYY-MM-DD) counted in the window; null when window is 'all' (#3036).
+             */
+            since?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
@@ -22042,6 +23232,12 @@ export interface components {
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
+            /**
+             * Window
+             * @default quarter
+             * @enum {string}
+             */
+            window: "quarter" | "year" | "all";
         };
         /**
          * TopicRecordedPlace
@@ -22325,6 +23521,8 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /** County Fips */
+            county_fips?: string | null;
             measure?: components["schemas"]["SurveyMeasure"] | null;
             /** State Code */
             state_code?: string | null;
@@ -22332,6 +23530,11 @@ export interface components {
             topic_id?: number | null;
             /** Topic Slug */
             topic_slug: string;
+            /**
+             * Zctas
+             * @description The county's ZIP areas, when county_fips is given and the measure is by county.
+             */
+            zctas?: components["schemas"]["SurveyZcta"][];
         };
         /** TopicTimelineResponse */
         TopicTimelineResponse: {
@@ -22475,17 +23678,6 @@ export interface components {
         TranscriptCue: {
             /** Start */
             start: number;
-            /** Text */
-            text: string;
-        };
-        /** TranscriptSegment */
-        TranscriptSegment: {
-            /** End */
-            end?: number | null;
-            /** Speaker */
-            speaker?: string | null;
-            /** Start */
-            start?: number | null;
             /** Text */
             text: string;
         };
@@ -22899,6 +24091,11 @@ export interface components {
         /** UpcomingMeeting */
         UpcomingMeeting: {
             /**
+             * Agenda Url
+             * @description The posted agenda; null until one is posted.
+             */
+            agenda_url?: string | null;
+            /**
              * Body Name
              * @description The board or council that meets.
              */
@@ -22918,7 +24115,7 @@ export interface components {
             location?: string | null;
             /**
              * Source Url
-             * @description The notice or calendar page the meeting was read from.
+             * @description The agenda, meeting page or livestream the meeting was read from.
              */
             source_url?: string | null;
             /**
@@ -22935,10 +24132,10 @@ export interface components {
             /** Title */
             title: string;
             /**
-             * Topic Upcoming Id
+             * Upcoming Meeting Id
              * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
              */
-            topic_upcoming_id: string;
+            upcoming_meeting_id: string;
         };
         /** UpcomingMeetings */
         UpcomingMeetings: {
@@ -22949,6 +24146,8 @@ export interface components {
             items: components["schemas"]["UpcomingMeeting"][];
             /** Jurisdiction Id */
             jurisdiction_id: string;
+            /** @description Official instructions for attending in person or submitting written comments, when on record. */
+            participation?: components["schemas"]["MeetingParticipation"] | null;
             /**
              * Total
              * @description Upcoming meetings on record for the place, before the limit.
@@ -23391,6 +24590,13 @@ export interface components {
              * @description …in year_b, to date.
              */
             meetings_b: number;
+            /**
+             * Mentions Per Meeting A
+             * @description #2559: average mentions of the topic per counted topic meeting in year_a. Null unless the share's minimums hold in that year (20 recorded meetings, 3 topic meetings, 3 of them counted).
+             */
+            mentions_per_meeting_a?: number | null;
+            /** Mentions Per Meeting B */
+            mentions_per_meeting_b?: number | null;
             /** Name */
             name: string;
             /**
@@ -23611,6 +24817,15 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
+        /** TranscriptSegment */
+        api__routes__internet_archive_meetings__TranscriptSegment: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /** LocationPoint */
         api__routes__locations__LocationPoint: {
             /** City */
@@ -23665,6 +24880,17 @@ export interface components {
             /** Time */
             time?: string | null;
         };
+        /** TranscriptSegment */
+        api__routes__openpublica_meetings__TranscriptSegment: {
+            /** End */
+            end?: number | null;
+            /** Speaker */
+            speaker?: string | null;
+            /** Start */
+            start?: number | null;
+            /** Text */
+            text: string;
+        };
         /** TimelineYear */
         api__routes__topic_timeline__TimelineYear: {
             /**
@@ -23677,6 +24903,16 @@ export interface components {
              * @description Distinct meetings in the scope that year whose transcript discussed the topic.
              */
             meetings: number;
+            /**
+             * Mentions Counted Meetings
+             * @description Topic meetings that year whose mentions are counted (the denominator of mentions_per_meeting).
+             */
+            mentions_counted_meetings?: number | null;
+            /**
+             * Mentions Per Meeting
+             * @description #2559: average mentions of the topic per counted topic meeting that year. Null unless the share's minimums hold (20 recorded meetings, 3 topic meetings, 3 of them counted): then it is not comparable.
+             */
+            mentions_per_meeting?: number | null;
             /**
              * Passages
              * @description Quoted passages behind those meetings (data centers only; null for other topics).
@@ -24514,6 +25750,72 @@ export interface operations {
             };
         };
     };
+    list_partner_feedback_queue_api_admin_partner_feedback_get: {
+        parameters: {
+            query?: {
+                /** @description Which feedback status to list */
+                status?: "received" | "logged" | "fixed" | "rejected";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    triage_partner_feedback_api_admin_partner_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerFeedbackTriageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     next_item_api_admin_read_review_next_get: {
         parameters: {
             query: {
@@ -25306,7 +26608,7 @@ export interface operations {
                 /** @description summary = aggregates + batch list (default); standard/full load jurisdiction payloads (slow) */
                 detail?: string;
                 batch_limit?: number;
-                /** @description Launch cohort; data_centers scopes stage_report to DC jurisdictions */
+                /** @description Launch cohort; data_centers and large_cities scope stage_report to their places */
                 cohort?: string | null;
             };
             header?: never;
@@ -25358,7 +26660,7 @@ export interface operations {
     discover_misses_route_api_batch_jobs_discover_misses_get: {
         parameters: {
             query?: {
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -25439,7 +26741,7 @@ export interface operations {
             query?: {
                 /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -25484,7 +26786,7 @@ export interface operations {
             query?: {
                 /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
-                /** @description all | priority | data_centers */
+                /** @description all | large_cities | priority | data_centers */
                 cohort?: string | null;
                 /** @description 2-letter state code; omit for the whole cohort */
                 state?: string | null;
@@ -25851,7 +27153,7 @@ export interface operations {
                 refresh_files?: boolean;
                 /** @description When true, refresh transcript counts from bronze each tick (heavier) */
                 enrich_bronze?: boolean;
-                /** @description Launch cohort; data_centers scopes stage_report to DC jurisdictions */
+                /** @description Launch cohort; data_centers and large_cities scope stage_report to their places */
                 cohort?: string | null;
             };
             header?: never;
@@ -26956,6 +28258,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description upcoming (today or later), past, or all. */
                 when?: "upcoming" | "past" | "all";
                 limit?: number;
@@ -27109,6 +28413,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name (city or government), not a longer name containing it. */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Only events about this data_center_project. */
                 project_id?: string | null;
                 limit?: number;
@@ -27146,6 +28452,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
             };
             header?: never;
             path?: never;
@@ -27180,6 +28488,12 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
+                /** @description Filter decisions to a single calendar year (#4751). */
+                year?: number | null;
+                /** @description Filter decisions by relevance classification (#4751). */
+                relevance?: ("on_topic" | "in_passing") | null;
                 /** @description Decisions to list, newest first. */
                 limit?: number;
             };
@@ -27292,6 +28606,8 @@ export interface operations {
                 city?: string | null;
                 /** @description Exact jurisdiction_id. */
                 jurisdiction_id?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Max rows (1..500). */
                 limit?: number;
                 /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
@@ -27330,6 +28646,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Only passages linked to this data_center_site_id. */
                 site_id?: string | null;
                 /** @description site_specific (names a tracked site/owner) or data_center. */
@@ -27375,6 +28693,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description Quotes per side. */
                 limit?: number;
                 /** @description If set, up to this many quotes per state and side instead of `limit` per side (the home map). */
@@ -27413,6 +28733,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City; the project's city or one of its governments. */
                 city?: string | null;
+                /** @description 5-digit county GEOID (#1323). */
+                county_geoid?: string | null;
                 /** @description One data_center_project. */
                 project_id?: string | null;
                 /** @description curated (announcements/news) or epoch. */
@@ -28024,7 +29346,7 @@ export interface operations {
                 city?: string | null;
                 /** @description Free-text filter (ILIKE) over title / summary / theme / jurisdiction. */
                 q?: string | null;
-                /** @description contested | recent | interesting (default contested). */
+                /** @description contested | recent | interesting (default contested). contested lists only disputed decisions: past two years, a split vote, or with no vote at least two views raised. */
                 sort?: string;
                 /** @description Page size (1..100). */
                 limit?: number;
@@ -28382,6 +29704,72 @@ export interface operations {
             };
         };
     };
+    paypal_webhook_api_donations_paypal_webhook_post: {
+        parameters: {
+            query?: {
+                secret?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zeffy_webhook_api_donations_zeffy_webhook_post: {
+        parameters: {
+            query?: {
+                secret?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_editions_api_editions_get: {
         parameters: {
             query?: {
@@ -28391,6 +29779,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Place name within the state (the header's saved place). */
                 city?: string | null;
+                /** @description Also list the week in progress first, with is_live true (#4584). The website asks for it; the weekly email doesn't, so the newsletter only ever has published editions. */
+                include_live?: boolean;
             };
             header?: never;
             path?: never;
@@ -28643,7 +30033,7 @@ export interface operations {
                 /** @description Place name within the state. */
                 city?: string | null;
                 /** @description Only events put on by this kind of host. */
-                kind?: ("venue" | "nonprofit" | "city") | null;
+                kind?: ("venue" | "ticketmaster" | "nonprofit" | "city") | null;
                 limit?: number;
             };
             header?: never;
@@ -29053,6 +30443,39 @@ export interface operations {
             };
         };
     };
+    legislative_districts_api_governing_body_districts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegislativeDistricts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     governing_body_officials_api_governing_body_officials_post: {
         parameters: {
             query?: never;
@@ -29253,6 +30676,8 @@ export interface operations {
                 zoom: number;
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
+                /** @description Comma list of care location kinds: health_center, hospital. Default health_center. */
+                kinds?: string | null;
             };
             header?: never;
             path?: never;
@@ -29399,6 +30824,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShelterPoints"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_internet_archive_meetings_api_internet_archive_meetings_get: {
+        parameters: {
+            query: {
+                jurisdiction_id: string;
+                /** @description Only meetings dated on or after YYYY-MM-DD. */
+                since?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveOrgMeetingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_internet_archive_transcript_api_internet_archive_meetings__identifier__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveOrgTranscriptResponse"];
                 };
             };
             /** @description Validation Error */
@@ -31028,7 +32518,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description topic_upcoming_id (32 hex) or event_meeting_id (digits) */
+                /** @description upcoming_meeting_id or topic_upcoming_id (32 hex), or event_meeting_id (digits) */
                 meeting_id: string;
             };
             cookie?: never;
@@ -31195,6 +32685,40 @@ export interface operations {
             };
         };
     };
+    money_programs_api_money_programs_get: {
+        parameters: {
+            query: {
+                /** @description A city, town or county jurisdiction_id. */
+                jurisdiction_id: string;
+                /** @description money or entertainment; omit for all. */
+                section?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyPrograms"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     near_home_api_near_home_post: {
         parameters: {
             query?: never;
@@ -31254,6 +32778,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_detail_api_news__news_story_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                news_story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsDetail"];
                 };
             };
             /** @description Validation Error */
@@ -31799,6 +33354,92 @@ export interface operations {
             };
         };
     };
+    create_partner_api_key_api_partners_api_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerApiKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerApiKeyCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_partner_feedback_api_partners_feedback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"][];
+                };
+            };
+        };
+    };
+    submit_partner_feedback_api_partners_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerFeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerFeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_my_claim_api_people_claim_get: {
         parameters: {
             query: {
@@ -32128,6 +33769,41 @@ export interface operations {
             };
         };
     };
+    get_place_decisions_api_places__jurisdiction_id__decisions_get: {
+        parameters: {
+            query?: {
+                /** @description Show all decided items or only failed/tabled/continued/withdrawn/split votes. */
+                filter?: "all" | "close";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDecisionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     place_events_api_places__jurisdiction_id__events_get: {
         parameters: {
             query?: {
@@ -32149,6 +33825,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_meeting_participation_api_places__jurisdiction_id__meeting_participation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingParticipationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_public_safety_api_places__jurisdiction_id__public_safety_get: {
+        parameters: {
+            query?: {
+                /** @description Only the counts, for a page deciding whether to show a Public Safety tab. */
+                summary?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePublicSafety"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_recordings_api_places__jurisdiction_id__recordings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceRecordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_schools_api_places__jurisdiction_id__schools_get: {
+        parameters: {
+            query?: {
+                /** @description Only the total, for a page deciding whether to show a Schools tab. */
+                summary?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSchools"];
                 };
             };
             /** @description Validation Error */
@@ -32663,12 +34475,48 @@ export interface operations {
                 enrich?: boolean;
                 /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
+                /** @description When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories. */
+                per_type?: boolean;
                 /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
                 date_from?: string | null;
                 /** @description Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from. */
                 date_to?: string | null;
                 /** @description Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc */
                 sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_related_terms_api_search_related_get: {
+        parameters: {
+            query: {
+                /** @description Query to complete or expand with related terms */
+                q: string;
+                /** @description Maximum terms per list */
+                max?: number;
             };
             header?: never;
             path?: never;
@@ -33901,6 +35749,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional city (with a state); case-insensitive name match. */
                 city?: string | null;
+                /** @description Optional 5-digit county GEOID (with a state) (#1323). */
+                county_geoid?: string | null;
                 /** @description #2016: whose position the public_* counts are for topics with v4 proposition readings: 'public', 'council' or 'all'. Ignored for v1 topics. */
                 side?: components["schemas"]["TopicSide"];
                 /** @description #2016: the one proposition to read (full slug). Default: the most contested proposition for the scope (#2101), else p1; 422 if it is not one of the topic's propositions. Ignored for v1 topics. */
@@ -34199,6 +36049,8 @@ export interface operations {
                 jurisdiction_ids: string;
                 /** @description Newest meetings to return (1..50). */
                 limit?: number;
+                /** @description When true, also include curated-topic meeting minutes and agendas from topic_document_link (#4636; curated topics only, ignored for data-centers). */
+                include_documents?: boolean;
             };
             header?: never;
             path: {
@@ -34473,6 +36325,8 @@ export interface operations {
                 state?: string | null;
                 /** @description A sub-question slug of the topic, or 'all'. Absent: the default. */
                 question?: string | null;
+                /** @description Time window: 'quarter' (past 92 days, default), 'year' (past 366 days), or 'all' (#3036). */
+                window?: "quarter" | "year" | "all";
             };
             header?: never;
             path: {
@@ -34508,6 +36362,8 @@ export interface operations {
             query?: {
                 /** @description Optional 2-letter state: only its areas. */
                 state?: string | null;
+                /** @description Optional 5-digit county FIPS: adds that county's ZIP areas (#3117). */
+                county_fips?: string | null;
             };
             header?: never;
             path: {

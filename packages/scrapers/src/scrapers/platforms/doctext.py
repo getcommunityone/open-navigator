@@ -60,7 +60,7 @@ from scrapers.suiteone.scrape import _resolve_dsn
 PLATFORMS: tuple[str, ...] = (
     "legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk",
     "civicweb", "escribe", "iqm2", "primegov", "novusagenda", "municode_meetings", "cablecast",
-    "powerdms",
+    "powerdms", "boardbook", "eboard", "parentsquare", "own_website",
 )
 DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
 BLOCK_STATUSES: frozenset[int] = frozenset({403, 429})

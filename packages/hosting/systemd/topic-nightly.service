@@ -1,0 +1,23 @@
+# Tags the night's new transcripts with topics and appends the finished week's edition (#4582).
+# Install, check and turn off: web_docs/docs/development/start-all.md ("Nightly timers").
+[Unit]
+Description=Topic nightly: new transcripts to topics and the weekly edition (#4582)
+After=openpublica-nightly.service openpublica-nightly-dbt.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+# The job-alert topic (JOB_WATCH_NTFY_TOPIC) lives outside the repo; the run still works without it.
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+# wait-minutes 0 inside: when another dbt build holds the lock, the night is skipped (exit 0), never queued.
+# The jobs run from their own checkout at origin/main (#4933). The update runs first and needs no other job
+# running; a dirty checkout or failed checkout stops the run.
+ExecStartPre=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
+ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m hosting.topic_nightly
+Nice=10
+TimeoutStartSec=4h
+# A stop sends SIGINT: dbt cancels its queries (a killed dbt leaves them running with their locks), and the run writes
+# its line and sends the alert before systemd gives up on it.
+KillSignal=SIGINT
+TimeoutStopSec=90s

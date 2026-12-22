@@ -17,7 +17,7 @@ page and `/events` all read one table, `local_event`.
 | Column | Meaning |
 |---|---|
 | `local_event_id` | Primary key: an md5 of the host kind and the source table's own key. |
-| `host_kind`, `host_name` | `venue`, `nonprofit` or `city`, and its name. |
+| `host_kind`, `host_name` | `venue`, `ticketmaster`, `nonprofit` or `city`, and its name. |
 | `master_org_id` | The nonprofit, a foreign key to `mdm_organization`. Null for a venue or a city. |
 | `jurisdiction_id`, `state_code`, `state` | The city or town, a foreign key to `jurisdictions`. Null when a nonprofit's city matches none we know. |
 | `title`, `event_date`, `start_time`, `location` | As the host prints them. A missing time or place stays empty. |
@@ -25,10 +25,14 @@ page and `/events` all read one table, `local_event`.
 | `date_inferred` | True when the host printed no year and the loader worked it out. The page says so. |
 | `ticket_url`, `source_url`, `fetched_at` | The ticket link (stored, never fetched), the host's own page, and when it was last read. |
 
-Today it combines three tables:
+Today it combines four tables:
 
 - `venue_event`: shows at public venues ([Venue event calendars](./venue-event-calendars.md)). A show that dropped off the
   venue's calendar is left out.
+- `ticketmaster_event`: shows Ticketmaster lists at a public venue a government runs and a person reviewed, `host_kind = ticketmaster`
+  ([Ticketmaster shows at public venues](./ticketmaster-events.md)). Never a show at a business, an add-on such as
+  parking, anything outside Music, Sports, Arts & Theatre or Film, or a religious, fundraiser or political listing. On
+  a day the venue's or the city's calendar lists an event at that venue, that calendar is served instead.
 - `city_event`: a city's own events page ([City event calendars](./city-event-calendars.md)), `host_kind = city`. A show
   that card-links to a public venue and is on that venue's own calendar the same day is served once, from the venue.
 - `organization_event`: events nonprofits publish on their own sites
@@ -55,6 +59,10 @@ pixels the buttons go under the words.
   don't tell us the kind, so the rules read the title, then the host: Civic (council meetings, public hearings), Festival,
   Sports (golf, races, games), Concert (concert and music words, and a music venue's own calendar). Anything else a
   nonprofit puts on is Community, and the rest is a plain Event. The page says the kind is a guess.
+- **Scope** ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)): `/events?state=&city=` shows that
+  place. With neither, it opens on the reader's saved place, and the heading names it ("Events · Testville, AL") with a
+  "See events everywhere" link to `/events?scope=all`. Every place reads "Events · Every place we read calendars for", and
+  the count line names the states the events come from when the whole list is on the page.
 - **Pills** above the list (`All events` and each kind present) narrow it in the page, on the Events tab and `/events`. A kind
   no event has gets no pill, and with only one kind there are no pills. The town front page shows rows without pills.
 - **Add to calendar** works in the browser; nothing is sent to us. Google Calendar opens with the event filled in, and

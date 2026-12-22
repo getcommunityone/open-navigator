@@ -8,8 +8,16 @@ const topics = vi.hoisted(() => ({
 }))
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => topics.value }))
 
+const saved = vi.hoisted(() => ({ value: null as { state: string; city: string; county: string } | null }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: saved.value }) }))
+
+const calls = vi.hoisted(() => ({ value: [] as unknown[] }))
+vi.mock('../api/localEvents', () => ({ fetchEvents: (scope: unknown) => (calls.value.push(scope), Promise.resolve(null)) }))
+
 const list = vi.hoisted(() => ({ value: { data: undefined as unknown, isPending: false, isError: false, refetch: () => undefined } }))
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => list.value }))
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: (opts: { queryFn: () => unknown }) => (opts.queryFn(), list.value),
+}))
 
 import Events from './Events'
 
@@ -29,6 +37,8 @@ const html = (url: string) =>
 describe('Events', () => {
   beforeEach(() => {
     list.value.data = { events: [], total: 0, jurisdiction_id: null }
+    saved.value = null
+    calls.value = []
     topics.value = { live: [{ id: 'data-centers', title: 'Data centers' }, { id: 'traffic-safety', title: 'Traffic safety' }], pending: false, failed: false }
   })
 
@@ -42,7 +52,9 @@ describe('Events', () => {
   it('lists an event with its day, time, place, source and tickets', () => {
     list.value.data = { events: [event], total: 1, jurisdiction_id: null }
     const out = html('/events')
-    expect(out).toContain('1 upcoming event in the places we read calendars for')
+    expect(out).toContain('Events · Every place we read calendars for')
+    expect(out).toContain('1 upcoming event from the calendars we read in Alabama.')
+    expect(out).toContain('Choose your place')
     expect(out).toContain('Tuesday, April 1, 2031')
     expect(out).toContain('7:00 PM')
     expect(out).toContain('Test Hall · Testville, AL')
@@ -87,5 +99,29 @@ describe('Events', () => {
   it('says when the topics could not be loaded', () => {
     topics.value = { live: [], pending: false, failed: true }
     expect(html('/events')).toContain('load the topics')
+  })
+
+  it("opens on the reader's saved place and always offers every place (#4565)", () => {
+    saved.value = { state: 'AL', city: 'Testville', county: '' }
+    const out = html('/events')
+    expect(out).toContain('Events · Testville, AL')
+    expect(calls.value).toContainEqual({ state: 'AL', city: 'Testville' })
+    expect(out).toContain('href="/events?scope=all"')
+    expect(out).not.toContain('Choose your place')
+  })
+
+  it('shows every place with scope=all, even with a saved place (#4565)', () => {
+    saved.value = { state: 'AL', city: 'Testville', county: '' }
+    list.value.data = { events: [event], total: 1, jurisdiction_id: null }
+    const out = html('/events?scope=all')
+    expect(out).toContain('Events · Every place we read calendars for')
+    expect(out).toContain('in Alabama')
+    expect(calls.value).toContainEqual({ state: null, city: null })
+  })
+
+  it('does not name states when only part of the list is on the page (#4565)', () => {
+    list.value.data = { events: [event], total: 5, jurisdiction_id: null }
+    const out = html('/events')
+    expect(out).toContain('5 upcoming events from the calendars we read. The next 1 are below.')
   })
 })

@@ -21,7 +21,15 @@ models:
     - unique
     - not_null
   - name: event_id
-    description: "Event id of the meeting this video belongs to, from int_event_video_keys; falls back to the id already on the bronze transcript row."
+    description: "Event id of the meeting this video belongs to, from int_event_video_keys; falls back to the id already on the bronze transcript row. No foreign key: event ids are renumbered nightly, so the bronze fallback leaves stale ids with no parent row (#786); the warn test tracks the count."
+    tests:
+    - relationships:
+        arguments:
+          to: ref('event')
+          field: event_id
+        config:
+          severity: warn
+          where: "event_id is not null"
   - name: raw_text
     description: "Full transcript as plain text (cleaned and trimmed). Only transcripts of 100+ characters are kept."
   - name: segments

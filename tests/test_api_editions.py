@@ -42,14 +42,16 @@ def _line(section, kind, rank, source_id, *, frm="sherborn_2501761380", frm_name
         "start_seconds": kw.get("start_seconds"), "occurred_on": kw.get("occurred_on", date(2026, 12, 1)),
         "body_name": kw.get("body_name"), "outcome": kw.get("outcome"), "votes_yes": kw.get("votes_yes"),
         "votes_no": kw.get("votes_no"), "decision_count": kw.get("decision_count"),
-        "meeting_count": kw.get("meeting_count"), "subject": kw.get("subject"),
+        "meeting_count": kw.get("meeting_count"), "start_time": kw.get("start_time"),
+        "location": kw.get("location"), "subject": kw.get("subject"),
     }
     return row
 
 
 class FakeConn:
-    def __init__(self, *, editions=None, edition=None, lines=None, resolved=None, place=None):
+    def __init__(self, *, editions=None, edition=None, lines=None, resolved=None, place=None, live=None, live_lines=None):
         self.editions, self.edition, self.lines, self.resolved = editions or [], edition, lines or [], resolved
+        self.live, self.live_lines = live or [], live_lines or []  # #4584: the week in progress
         self.place = place  # what the id/geoid lookup (#3555) finds; None: no jurisdiction matches
         self.calls: list[tuple[str, tuple]] = []
         self.place_calls: list[tuple] = []
@@ -67,6 +69,10 @@ class FakeConn:
 
     async def fetch(self, sql, *a):
         self.calls.append((sql, a))
+        if sql == ed.LIVE_SUMMARY_SQL:
+            return [r for r in self.live if a[1] is None or r["week_start"] == a[1]]
+        if "weekly_edition_live_item" in sql:
+            return self.live_lines
         return self.lines if "weekly_edition_item" in sql else self.editions
 
 
@@ -140,7 +146,8 @@ def test_full_week_groups_lines_by_section(monkeypatch) -> None:
         _line("meetings", "meeting", 1, "m1", decision_count=3),
         _line("meetings", "meeting", 2, "m2", decision_count=None),
         _line("topics", "topic", 1, "t1", meeting_count=2, summary="the <mark>housing</mark> plan", start_seconds=95),
-        _line("next_week", "upcoming", 1, "u1", source_url="https://example.gov/agenda.pdf", occurred_on=date(2026, 12, 8)),
+        _line("next_week", "upcoming", 1, "u1", source_url="https://example.gov/agenda.pdf", occurred_on=date(2026, 12, 8),
+              start_time="5:30 PM", location="Council Chamber"),
     ]
     conn = FakeConn(edition=_edition(date(2026, 11, 30), prev=date(2026, 11, 23), nxt=None), lines=lines)
     r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
@@ -154,6 +161,9 @@ def test_full_week_groups_lines_by_section(monkeypatch) -> None:
     assert s["decisions"][0]["votes_yes"] == 5 and s["decisions"][0]["outcome"] == "approved"
     assert s["decisions"][0]["subject"] == "Zoning and Land Use" and s["meetings"][0]["subject"] is None
     assert s["topics"][0]["meeting_count"] == 2 and s["next_week"][0]["occurred_on"] == "2026-12-08"
+    assert s["next_week"][0]["start_time"] == "5:30 PM" and s["next_week"][0]["location"] == "Council Chamber"
+    assert s["decisions"][0]["start_time"] is None and s["decisions"][0]["location"] is None
+    assert s["meetings"][0]["start_time"] is None and s["topics"][0]["location"] is None
     assert s["analysed_since"] == []
     assert conn.calls[0][1] == ("sherborn_2501761380", date(2026, 11, 30))
 
@@ -249,3 +259,52 @@ def test_geoid_lookup_prefers_an_exact_id_then_a_government_with_editions() -> N
     assert "j.jurisdiction_id = $1 OR j.geoid = $1" in sql
     assert sql.index("(j.jurisdiction_id = $1) DESC") < sql.index("EXISTS (SELECT 1 FROM weekly_edition e")
     assert sql.index("EXISTS (SELECT 1 FROM weekly_edition e") < sql.index("array_position(ARRAY['city'")
+
+
+# #4584: the website is current; the newsletter is weekly.
+BUILT = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
+
+
+def _live(week: date, *, meetings=2, decisions=1) -> dict:
+    row = _edition(week, meetings=meetings, decisions=decisions, pending=meetings, upcoming=0, topics=0,
+                   prev=date(2026, 12, 7))
+    row.update(published_at=BUILT, is_live=True)
+    return row
+
+
+def test_list_leaves_out_the_live_week_unless_asked(monkeypatch) -> None:
+    conn = FakeConn(editions=[_edition(date(2026, 12, 7))], live=[_live(date(2026, 12, 14))])
+    r = _get(monkeypatch, conn, "/api/editions", params={"jurisdiction_id": "sherborn_2501761380"})
+    assert [e["week_start"] for e in r.json()["editions"]] == ["2026-12-07"]
+    assert r.json()["editions"][0]["is_live"] is False
+    assert all(sql != ed.LIVE_SUMMARY_SQL for sql, _ in conn.calls)
+
+
+def test_list_puts_the_live_week_first_when_asked(monkeypatch) -> None:
+    conn = FakeConn(editions=[_edition(date(2026, 12, 7))], live=[_live(date(2026, 12, 14))])
+    r = _get(monkeypatch, conn, "/api/editions", params={"jurisdiction_id": "sherborn_2501761380", "include_live": "true"})
+    editions = r.json()["editions"]
+    assert [(e["week_start"], e["is_live"]) for e in editions] == [("2026-12-14", True), ("2026-12-07", False)]
+    assert editions[0]["published_at"].startswith("2026-12-18T09:00:00")
+
+
+def test_live_week_detail_reads_the_live_lines(monkeypatch) -> None:
+    lines = [_line("meetings", "meeting", 1, "m-1", occurred_on=date(2026, 12, 15))]
+    conn = FakeConn(edition=None, live=[_live(date(2026, 12, 14))], live_lines=lines)
+    r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-12-14")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["is_live"] is True and body["week_start"] == "2026-12-14"
+    assert body["previous_week_start"] == "2026-12-07" and body["next_week_start"] is None
+    assert [m["source_id"] for m in body["sections"]["meetings"]] == ["m-1"]
+
+
+def test_a_week_with_neither_edition_nor_live_lines_is_404(monkeypatch) -> None:
+    conn = FakeConn(edition=None, live=[_live(date(2026, 12, 14))])
+    r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-12-21")
+    assert r.status_code == 404
+
+
+def test_live_lines_sql_reads_the_live_table() -> None:
+    assert "FROM weekly_edition_live_item i" in ed.LIVE_LINES_SQL
+    assert "weekly_edition_live_item_id AS weekly_edition_item_id" in ed.LIVE_LINES_SQL

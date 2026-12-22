@@ -4,7 +4,7 @@
   position: relative;
   container-type: inline-size; /* the words and the shade follow the card's own width, not the window's */
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 6px;
@@ -21,9 +21,10 @@
   transition: transform 0.6s ease;
 }
 /* Pointing at a card brings the picture a little closer and eases the shade off; both go back when the pointer leaves. The
-   words keep their own shade. The town banner does the same (PlacePhotoHeader.css, #4384). */
-.story-card:hover .story-card__picture { transform: scale(1.03); }
-.story-card:hover .story-card__scrim { opacity: 0.45; }
+   words keep their own shade. The town banner does the same (PlacePhotoHeader.css, #4384). A card with no page of ours
+   has no link, so it doesn't move (#4890). */
+.story-card--linked:hover .story-card__picture { transform: scale(1.03); }
+.story-card--linked:hover .story-card__scrim { opacity: 0.45; }
 .story-card__scrim {
   position: absolute;
   inset: 0;
@@ -34,12 +35,16 @@
 /* The words carry their own shade, as tall as they are, so the rest of the picture stays clear (#4384). Checked on all 35
    pictures: at least 4.5 to 1 for the white words (web_docs/docs/development/story-pictures.md). */
 .story-card__text {
-  z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box */
+  z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box. The z-index keeps that
+                 ::after in this layer, so the picture's credit (z-index 2) sits above it and its links work. */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: 2.6rem 1.1rem 1rem;
-  background: linear-gradient(to top, rgba(10, 20, 30, 0.74) 0%, rgba(10, 20, 30, 0.6) calc(100% - 2.2rem), rgba(10, 20, 30, 0) 100%);
+  padding: 1.05rem 1.1rem 1.95rem; /* top-aligned so green bars and headlines line up across cards; room below for credit */
+  background: linear-gradient(to bottom, rgba(10, 20, 30, 0.72) 0%, rgba(10, 20, 30, 0.56) 55%, rgba(10, 20, 30, 0.36) 80%, rgba(10, 20, 30, 0.68) 100%);
   color: #fff;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
 }
@@ -62,11 +67,15 @@
   height: 3px;
   background: #10b981;
 }
+.story-card__kicker--news::before {
+  background: #f59e0b;
+}
 .story-card__title {
   display: -webkit-box;
+  flex: none;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   max-width: 40rem;
   margin: 0;
   font-family: Merriweather, Georgia, serif;
@@ -76,28 +85,67 @@
   line-height: 1.28;
   color: #fff;
 }
+.story-card__title--approved,
+.story-card__title--approved a { color: #86efac; }
+.story-card__title--denied,
+.story-card__title--denied a { color: #fca5a5; }
+.story-card__subtitle {
+  flex: none;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Inter, 'Source Sans 3', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.92);
+}
 /* The whole card opens the story; the link itself is the headline. */
 .story-card__title a::after { content: ''; position: absolute; inset: 0; }
 .story-card__title a:focus { outline: none; }
 .story-card:focus-within:has(a:focus-visible) { outline: 3px solid #0f766e; outline-offset: 2px; }
 .story-card__meta {
-  margin: 6px 0 0;
-  font-size: 0.85rem;
-  line-height: 1.4;
+  margin: auto 0 0;
+  padding-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.3;
   color: rgba(255, 255, 255, 0.94);
 }
+/* The picture's credit, bottom right, like a town photo's (PlacePhotoHeader.css, #4788). It sits in the space below the
+   words, so it never covers them, and above the card's link, so its own links can be clicked. */
+.story-card__credit {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.35rem;
+  z-index: 2;
+  margin: 0;
+  max-width: calc(100% - 1.4rem);
+  font-size: 0.66rem;
+  line-height: 1.25;
+  text-align: right;
+  padding: 2px; /* room for a link's focus ring */
+  white-space: nowrap; /* about 180px wide: one line on the narrowest card (315px) */
+  color: rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.story-card__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.story-card__credit a:hover { color: #fff; }
+.story-card__credit a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @container (min-width: 440px) {
-  .story-card__text { padding: 3rem 1.6rem 1.4rem; }
+  .story-card__text { padding: 1.35rem 1.6rem 1.7rem; }
+  .story-card__credit { right: 1rem; bottom: 0.45rem; font-size: 0.7rem; }
   .story-card__title { font-size: 1.35rem; }
 }
 @container (min-width: 600px) {
-  .story-card__text { padding: 3.4rem 2.2rem 2rem; }
+  .story-card__text { padding: 1.6rem 2.2rem 2rem; }
+  .story-card__credit { right: 1.2rem; bottom: 0.55rem; font-size: 0.72rem; }
   .story-card__title { font-size: 1.75rem; line-height: 1.2; }
   .story-card__meta { font-size: 0.95rem; }
 }
 
-@keyframes story-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes story-card-in { from { opacity: 1; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .story-card { animation: none; }

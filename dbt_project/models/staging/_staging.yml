@@ -163,6 +163,20 @@ sources:
         description: >
           Each place's English nicknames on Wikidata (P1449, #4212), landed by ingestion.wikidata.place_nicknames: one
           row per (wikidata_id, nickname) ever seen, fetched_at = the last answer it was in. Nothing is removed.
+      - name: bronze_wikidata_place_loc_id
+        description: >
+          Each place's Library of Congress name authority ID(s) on Wikidata (P244, #4756), landed by
+          ingestion.wikidata.place_loc_names: one row per (wikidata_id, loc_id) ever seen, with the heading Wikidata
+          quotes for it (named_as, P1810) when it has one; fetched_at = the last answer it was in. Nothing is removed.
+      - name: bronze_wikidata_place_loc_id_check
+        description: >
+          One row per Wikidata item ingestion.wikidata.place_loc_names asked about (PK wikidata_id), with the time of
+          its last answer and how many IDs that answer held.
+      - name: bronze_loc_name_authority
+        description: >
+          One row per Library of Congress name authority ID read from id.loc.gov (#4756, PK loc_id): its heading
+          (madsrdf authoritativeLabel), MADS record types, the HTTP status (404 or 410 when the ID no longer resolves)
+          and the record's own node as raw JSON.
       - name: bronze_wikidata_place_nickname_check
         description: >
           One row per Wikidata item ingestion.wikidata.place_nicknames asked about (PK wikidata_id), with the time of
@@ -172,6 +186,16 @@ sources:
           CMS Care Compare "Timely and Effective Care - Hospital" ER visit times (#3136), landed by
           ingestion.cms.timely_care: OP-18b and OP-18c rows only, one per hospital (CMS certification number) x
           measure x period end (PK facility_id, measure_id, end_date). minutes is null where CMS reports no number.
+      - name: bronze_cms_hospital_general
+        description: >
+          CMS Care Compare "Hospital General Information" (#2623), landed by ingestion.cms.hospitals: one row per
+          Medicare-certified hospital (PK facility_id, its CMS certification number) with name, address, county,
+          phone, type, ownership and emergency services, as published (text, plus the parsed emergency_services flag).
+      - name: bronze_nces_school_geocode
+        description: >
+          NCES EDGE public school geocodes, 2024-25 (#4222): one row per school (NCESSCH) with its latitude, longitude,
+          county and locale code, as published (text). Loaded by ingestion.nces.school_geocodes. PK (schoolyear,
+          ncessch). Locations only; no student data.
       - name: bronze_schools_nces
         description: |
           NCES CCD school-level directory (~102k individual schools), landed by
@@ -1446,6 +1470,36 @@ sources:
           - name: extraction_method
           - name: extracted_at
 
+      - name: bronze_meeting_document
+        description: >
+          Parsed agenda/minutes content from `python -m llm.gemini.meeting_document_enrichment --load`
+          (#619). One row per (jurisdiction_jid, meeting_date, doc_kind). The loader writes this bronze
+          table; the contracted mart `meeting_document` reads it. Until the bronze table exists, a dbt
+          pre-hook copies the current gold.meeting_document rows so a rebuild cannot empty the served table.
+        columns:
+          - name: jurisdiction_jid
+            description: "Jurisdiction id from the analysis meeting_id (part of the primary key)."
+          - name: meeting_date
+            description: "Meeting date (part of the primary key)."
+          - name: doc_kind
+            description: "'agenda' or 'minutes' (part of the primary key)."
+          - name: event_meeting_id
+            description: "Matched event_meeting.event_meeting_id when the loader resolved one; else null."
+
+      - name: bronze_civic_jurisdiction
+        description: >
+          OCD/Popolo civic jurisdiction rows (#619), one row per legacy_id. Historically loaded outside
+          dbt (hosting/neon migrate and the civic_* gold tables). The contracted mart `civic_jurisdiction`
+          reads this bronze table. Until it exists, a dbt pre-hook copies gold.civic_jurisdiction so a
+          rebuild cannot empty the served table.
+        columns:
+          - name: legacy_id
+            description: "Integer surrogate primary key."
+          - name: id
+            description: "Canonical civic jurisdiction id (stringified legacy_id)."
+          - name: geoid
+            description: "Census GEOID when known."
+
       - name: bronze_jurisdictions_townships
         description: "Census Gazetteer county subdivision (township/minor civil division) jurisdictions"
         columns:
@@ -1635,6 +1689,16 @@ sources:
         columns:
           - name: meeting_id
             description: "Primary key; FK to bronze_openpublica_meeting."
+      - name: bronze_openpublica_speaker_still
+        description: |
+          Archive.org one-a-minute speaker stills for official/staff turns in Open Publica meetings (#4241),
+          written by `python -m ingestion.openpublica.fetch_archive_stills --apply`.
+          Officials and staff only; excludes residents, minors, and school board meetings.
+        columns:
+          - name: meeting_id
+            description: "Open Publica meeting id (PK with speaker_number)."
+          - name: speaker_number
+            description: "Open Publica speaker number (PK with meeting_id)."
       - name: bronze_openpublica_comment_jev
         description: |
           Jev readings of Open Publica public comments (#2779): one row per openpublica_meeting_comment_id with the
@@ -2094,15 +2158,78 @@ sources:
           - name: loaded_at
             description: "When the row was loaded."
 
+      - name: bronze_census_cbsa_county
+        description: >
+          The Census Bureau's metropolitan and micropolitan area (CBSA) delineation, List 1 (July 2023, OMB Bulletin
+          23-01; public domain): one row per county in an area, with its CBSA, metropolitan division, combined area
+          and central or outlying role (#4468). Loaded by `python -m ingestion.census.load_cbsa_delineation` from
+          data/cache/census/cbsa. Primary key (delineation_year, state_fips, county_fips).
+        columns:
+          - name: delineation_year
+            description: "Year of the OMB delineation (integer)."
+          - name: state_fips
+            description: "2-digit state FIPS."
+          - name: county_fips
+            description: "3-digit county FIPS."
+          - name: cbsa_code
+            description: "5-digit CBSA code."
+          - name: cbsa_title
+            description: "The area's title, for example 'Tuscaloosa, AL'."
+          - name: cbsa_area_type
+            description: "metropolitan or micropolitan."
+          - name: central_outlying
+            description: "central or outlying."
+          - name: source_url
+            description: "The Census file the row came from."
+
+      - name: bronze_census_cbsa_principal_city
+        description: >
+          The CBSA delineation's List 2 (July 2023; public domain): the principal cities of each metropolitan and
+          micropolitan area, in the file's order (list_order), which is the order of the area's title (#4468). Primary
+          key (delineation_year, cbsa_code, state_fips, place_fips).
+        columns:
+          - name: delineation_year
+            description: "Year of the OMB delineation (integer)."
+          - name: cbsa_code
+            description: "5-digit CBSA code."
+          - name: state_fips
+            description: "2-digit state FIPS."
+          - name: place_fips
+            description: "5-digit Census place code."
+          - name: list_order
+            description: "Position in the file, 1 first."
+          - name: city_name
+            description: "The principal city's name."
+
+      - name: bronze_census_subcounty_population
+        description: >
+          The Census Bureau's population estimates for county subdivisions (summary level 061: towns and townships,
+          10-digit geoid) and incorporated places (162: cities, 7-digit geoid), from sub-est<vintage>.csv (Population
+          Estimates Program; public domain), the estimate for the vintage's last year (#4468). Loaded by
+          `python -m ingestion.census.load_subcounty_population` from data/cache/census/popest. Primary key
+          (vintage, sumlev, geoid).
+        columns:
+          - name: vintage
+            description: "Estimates vintage (integer)."
+          - name: sumlev
+            description: "061 (county subdivision) or 162 (incorporated place)."
+          - name: geoid
+            description: "state+county+cousub (061) or state+place (162) FIPS."
+          - name: population
+            description: "July 1 estimate for the vintage year; null when the file gives none."
+          - name: estimate_year
+            description: "The year of the estimate (integer)."
+
       - name: bronze_census_boundary
         description: >
           U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for
-          state, county and place, one row per (layer, vintage, geoid), as PostGIS MultiPolygon (SRID 4326,
+          state, county, place, cousub, and the state senate (sldu), state house (sldl) and congressional (cd, from the
+          cd119 file) districts (#4404), one row per (layer, vintage, geoid), as PostGIS MultiPolygon (SRID 4326,
           stored from NAD83). Loaded by `python -m ingestion.census.boundaries` (#2229) from
           data/cache/census/shapefiles. Needs the postgis extension.
         columns:
           - name: layer
-            description: "state, county or place; with vintage and geoid, the primary key."
+            description: "state, county, place, cousub, sldu, sldl or cd; with vintage and geoid, the primary key."
           - name: vintage
             description: "Census vintage year (integer)."
           - name: geoid
@@ -2123,6 +2250,27 @@ sources:
             description: "Boundary geometry."
           - name: loaded_at
             description: "When the row was last written."
+      - name: bronze_special_district_boundary
+        description: >
+          Public government special-district service-area boundary polygons (#2928), one row per
+          (source, source_feature_id), as PostGIS MultiPolygon (SRID 4269). Loaded by
+          `python -m ingestion.special_districts.boundaries --state <XX> --apply`. Drops all DBF
+          mailing-address and contact fields. Currently loaded for CO (`co_dola`).
+        columns:
+          - name: source
+            description: "Source dataset identifier (e.g. 'co_dola'); PK with source_feature_id."
+          - name: source_feature_id
+            description: "Stable identifier within source; PK with source."
+          - name: state_code
+            description: "2-letter state code."
+          - name: district_name
+            description: "District name from the source shapefile."
+          - name: source_url
+            description: "HTTPS URL of the public government download."
+          - name: fetched_at
+            description: "When the row was last upserted."
+          - name: geom
+            description: "MultiPolygon boundary geometry (SRID 4269)."
       - name: bronze_deflock_alpr_camera
         config:
           # Freshness (context-engineering.md, principle 5): `dbt source freshness`
@@ -2167,12 +2315,32 @@ sources:
           page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
           scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
           The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_deflock_group_site
+        description: >
+          What a local group's own website says about itself (#2237), one row per group per link. Landed by
+          `python -m ingestion.deflock.group_sites`, which reads only plain-website links politely (open-navigator
+          user agent, robots.txt, 2 s between requests, stops on 403/429). description is the page's meta description
+          or first paragraph (at most 300 characters); events holds schema.org Events with a real date (title,
+          start_date, url). Emails and phone numbers are stripped. group_key matches bronze_deflock_group.group_key.
       - name: bronze_venue_event
         description: >
           Events on public venues' own calendars (#3380), one row per listing per page version (PK venue_id,
           source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.crawl`. Keeps the raw title, date
           text and times; event_date is the next occurrence on or after fetched_at when the page prints no year
           (date_inferred). The ticket link is stored, never fetched.
+      - name: bronze_ticketmaster_venue
+        description: >
+          Venues the Ticketmaster Discovery API returned when searched by the name of one of our public venues (#4556),
+          PK (venue_id, ticketmaster_venue_id). Landed by `python -m ingestion.ticketmaster.discovery venues`.
+      - name: bronze_ticketmaster_event
+        description: >
+          Ticketmaster events at Ticketmaster venues matched to a public venue (#4556), one row per event
+          (PK ticketmaster_event_id). Landed by `python -m ingestion.ticketmaster.discovery events`; only matched public
+          venues are ever asked for. venue_read_at is the venue read that last returned the event.
+      - name: bronze_ticketmaster_venue_read
+        description: "The last Discovery API read of each Ticketmaster venue and how many events it returned (#4556)."
+      - name: bronze_ticketmaster_removed
+        description: "Ticketmaster events taken down at their owner's request (#4556); never stored or served again."
       - name: bronze_city_event
         description: >
           Events on a city's own events page (#4397), one row per card per page version (PK city_calendar_id,
@@ -2399,6 +2567,12 @@ sources:
           ``llm.typesafe.screen_news_headlines`` (#1803): the probability that the headline reports a local
           government body acting. A classifier's probability only; Jev writes no text. A story is screened once:
           a reworded question does not resend it.
+      - name: bronze_public_safety_news_jev
+        description: >
+          Jev (TypeSafe) public-safety topic classification and structured rationale signals, one row per story
+          (PK news_item_id), landed by ``llm.typesafe.classify_public_safety_news`` (#5009): chosen topic,
+          confidence, per-label probabilities, seriousness probability, policy/budget probability, 0-3 severity
+          score, and optional source tags (e.g. archive.org subjects/collections).
         columns:
           - name: news_item_id
           - name: question_version
@@ -2839,6 +3013,30 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_meeting_reading_meeting
+        description: >
+          One row per meeting considered for unit readings on one topic (#3006), with why it is read or held back:
+          status read | duplicate | school_board | student_event | other_state | not_a_meeting | no_topic_item |
+          no_data_center_item. PK (video_id, topic_slug). Landed by the #3006 unit-reading builder, which is not on
+          main; its rows are kept in bronze (#3323), so the staging model builds empty when the table is missing.
+        columns:
+          - name: video_id
+          - name: topic_slug
+          - name: source
+          - name: meeting_id
+          - name: state_code
+          - name: jurisdiction_id
+          - name: jurisdiction_name
+          - name: meeting_date
+          - name: meeting_title
+          - name: status
+          - name: same_meeting_as
+          - name: same_meeting_overlap
+          - name: has_timing
+          - name: transcript_chars
+          - name: status_note
+          - name: builder_version
+          - name: built_at
       - name: bronze_meeting_pass2
         description: >
           One Claude Pass 2 read of a meeting (#3042), the report JSON as written, loaded from
@@ -4317,6 +4515,17 @@ models:
       - name: state_fips
         description: "Two-digit state FIPS for state and county rows; null for national and other areas."
 
+  - name: stg_cdc_places_zcta
+    description: >
+      CDC PLACES ZIP-area (ZCTA) health estimates, latest release only (#3117), from bronze.bronze_cdc_places_zcta
+      (data.cdc.gov dataset qnzd-25i4, loaded by ingestion.cdc.places --level zcta). One row per ZCTA x measure x
+      value type. No state: survey_zcta_estimate assigns the county and state. A suppressed estimate has a null value.
+    columns:
+      - name: zcta
+        description: "5-digit ZCTA."
+        data_tests: [not_null]
+      - name: measure_id
+        data_tests: [not_null]
   - name: stg_cdc_places_county
     description: >
       CDC PLACES county health estimates, latest release only (#3112), from bronze.bronze_cdc_places_county
@@ -4386,6 +4595,45 @@ models:
         description: "URL of the published table."
       - name: fetched_at
         description: "When the table was fetched."
+
+  - name: stg_cms__hospital_general
+    description: >
+      CMS Hospital General Information (#2623) cleaned for the hospital mart, from bronze.bronze_cms_hospital_general.
+      One row per hospital (CMS certification number). Text trimmed; blanks are null; nothing is filled in.
+    columns:
+      - name: ccn
+        description: "CMS certification number (6 characters, may include letters), trimmed and uppercased."
+        data_tests: [not_null, unique]
+      - name: hospital_name
+        description: "Hospital name as CMS lists it."
+      - name: address
+        description: "Street address as CMS lists it."
+      - name: city
+        description: "City as CMS lists it."
+      - name: state_code
+        description: "Two-letter state or territory code, uppercased."
+      - name: zip_code
+        description: "ZIP code as CMS lists it."
+      - name: zip5
+        description: "The first 5 digits of the ZIP code; null when there aren't 5."
+      - name: county_name
+        description: "County or parish name as CMS lists it (upper case in the source)."
+      - name: phone
+        description: "Main telephone number as CMS lists it."
+      - name: hospital_type
+        description: "CMS hospital type (for example Acute Care Hospitals, Critical Access Hospitals)."
+      - name: ownership
+        description: "CMS hospital ownership category."
+      - name: emergency_services
+        description: "True when CMS lists emergency services, false when it says no, null when it doesn't say."
+      - name: dataset_id
+        description: "Provider Data Catalog dataset id the row came from."
+      - name: release_date
+        description: "The dataset's release date from the catalog, as text."
+      - name: source_url
+        description: "The file or dataset page the row was loaded from."
+      - name: fetched_at
+        description: "When the file was fetched."
 
   - name: stg_cms__timely_care
     description: >
@@ -5522,6 +5770,40 @@ models:
       - name: extracted_at
         description: "When the extraction was written."
 
+  - name: stg_decision_media_anchor
+    description: >
+      The discussion window the analysis gave each decision (decisions[].media_anchor), one row per
+      (analysis_id, decision_id), from the analysis chosen for the meeting. analysis_id is
+      event_meeting.event_meeting_id, the same id as event_decision.analysis_id. A decision keeps its row when the
+      analysis gave no usable window, and then both bounds are null; a window is set only when both bounds are
+      non-negative numbers with end at or after start and at most 172,800 seconds (48 hours). A decision_id repeated in one analysis takes the earliest start
+      and the latest end. Read by decision_company_mention (#559).
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: stg_decision_media_anchor_window_both_or_neither
+          expression: "(window_start_seconds is null) = (window_end_seconds is null)"
+      - dbt_utils.expression_is_true:
+          name: stg_decision_media_anchor_window_in_order
+          expression: "window_end_seconds is null or window_end_seconds >= window_start_seconds"
+    columns:
+      - name: decision_media_anchor_id
+        description: "Key: md5 of analysis_id, a '|' and decision_id."
+        data_tests: [unique, not_null]
+      - name: analysis_id
+        description: "The meeting's id, event_meeting.event_meeting_id."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('event_meeting')
+              field: event_meeting_id
+      - name: decision_id
+        description: "Id the model gave the decision within the meeting (D001, D002, ...)."
+        data_tests: [not_null]
+      - name: window_start_seconds
+        description: "Seconds into the recording when discussion of the decision opened; null when the analysis gave no usable window."
+      - name: window_end_seconds
+        description: "Seconds into the recording when discussion closed, after the vote; null when the analysis gave no usable window."
+
   - name: stg_schools__org
     description: >
       Individual public schools from the NCES Common Core of Data school directory (bronze_schools_nces) mapped onto
@@ -5707,6 +5989,44 @@ models:
         description: "5-digit county FIPS for a county, 7-digit state + place FIPS for a city; null otherwise."
       - name: fetched_at
         description: "When Wikidata last answered for this item."
+
+  - name: stg_wikidata__place_loc_id
+    description: >
+      Each place's current Library of Congress name authority IDs from Wikidata (#4756): the IDs in the item's last
+      answer (bronze_wikidata_place_loc_id joined to bronze_wikidata_place_loc_id_check on the answer's time), with the
+      Census geoid the place joins on (the same rule as stg_wikidata__place_nickname).
+    columns:
+      - name: wikidata_id
+        description: "Wikidata item id of the place."
+      - name: loc_id
+        description: "Library of Congress name authority ID, such as n81133394."
+      - name: named_as
+        description: "The heading Wikidata quotes for the ID (P1810), when it has one."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: place_kind
+        description: "county or city, from the Wikidata download."
+      - name: geoid
+        description: "5-digit county FIPS for a county, 7-digit state + place FIPS for a city; null otherwise."
+      - name: fetched_at
+        description: "When Wikidata last answered for this item."
+
+  - name: stg_loc__name_authority
+    description: >
+      Library of Congress name authority records that resolve and are geographic headings (#4756), one row per
+      loc_id, from bronze_loc_name_authority (ingestion.wikidata.place_loc_names).
+    columns:
+      - name: loc_id
+        description: "Library of Congress name authority ID."
+        data_tests:
+          - unique
+          - not_null
+      - name: loc_name
+        description: "The record's heading (authoritativeLabel), such as 'Courtland (Ala.)'."
+      - name: loc_url
+        description: "The record's page on id.loc.gov."
+      - name: fetched_at
+        description: "When id.loc.gov was last read for this ID."
 
   - name: stg_wikidata__place_image
     description: >

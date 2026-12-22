@@ -15,8 +15,7 @@ places, the measure is one of these two:
 1. **The share of meetings:** meetings where it came up, divided by **all the meetings we recorded** in the same place
    and period. "Data centers came up in 4% of recorded meetings this year, up from 1.5% last year."
 2. **Mentions per meeting:** how many times it came up, on average, in the meetings where it came up at all. This shows
-   whether people talked about it more, not only in more places. Counted per meeting since #2559 (below); not yet
-   averaged by year or served.
+   whether people talked about it more, not only in more places. Counted per meeting and averaged per place and year since #2559 (below); served next to the share.
 
 **Never a raw count.** The number of meetings we hold changes with our sources, not with what governments are doing.
 On 8 December 2026 the LocalView load (#2500) took our searchable meeting transcripts from 210,668 to 356,702 in one
@@ -27,6 +26,16 @@ night. A raw count "rose" for every topic that night, and none of it was news.
 A plain statement of size is not a trend, and may use the count: "Homelessness came up in 25,474 meetings." So may
 lists and rankings of the most-discussed topics. A count must never be compared across periods or places, and must
 never be read as a rise.
+
+**One count per topic (#4567).** Topic meeting counts on `/api/topics` (Browse Topics, `/stories`), caption-facts and
+the maps are the dated meetings with a state in `topic_meeting_year`, so a topic shows the same number on every page. A
+theme with no `topic_meeting_year` rows falls back to the browse marts; a city count stays on the place mart.
+
+**One disputed rule (#4567, #4618).** The "Disputed decisions" lens and its `contested_count` on `/api/lenses` share
+`contested_where` (`api/routes/lenses.py`) with the "Most disputed" list (`GET /api/decisions?sort=contested`,
+`api/routes/decision_browse.py`): decisions from the past two years (`occurred_at >= current_date - 730`) with a split
+vote (yes and no both recorded), or, with no vote on record, at least two differing views raised. A unanimous vote
+(such as 5–0 or 4–0 with an abstention) and older decisions are left out of both, even when `window=all`.
 
 ## Minimums
 
@@ -49,13 +58,21 @@ it is too few to compare (#3202).
 | Story captions, "where it is rising" (`/api/topics/{slug}/caption-facts`) | The same share | Follows the rule |
 | Trending terms, "rising" ([trending terms](trending-terms-and-hot-words.md)) | Rise in the share of recorded meetings that say the term (`trending_term.share_a`, `share_b`) | Follows the rule |
 | Topic maps' meetings shading, home and story ([map colour rule](map-colour-rule.md), #3202) | `topic_meeting_year` ÷ `recorded_meeting_year` per state or county, all years, same governments; plain below the minimums | Follows the rule |
-| Mentions per meeting | Counted per meeting for curated topics in `int_transcript_keyword_topic_mentions`. The yearly average in `topic_meeting_year` and the API are still to do. | #2559 |
+| Mentions per meeting (`/api/topics/yoy`, `/api/topics/{slug}/timeline`) | Per meeting in `int_transcript_keyword_topic_mentions`, averaged per place and year in `topic_meeting_year.mentions_per_meeting`; shown only where the share is comparable | Follows the rule (#2559) |
 
 ## For new work
 
 **The numerator and the denominator must count the same meetings (#2596, 8 Dec 2026).** `recorded_meeting_year`
 counts every dated transcript in `event_documents` (LocalView, OpenPublica, YouTube captions and the rest) plus the
-YouTube meetings that data center mentions read, placed the way the topic counts place them. Before #2596 it counted
+YouTube meetings that data center mentions read, placed the way the topic counts place them. The catalog is
+`int_recorded_meeting`. A meeting whose state and name match one government city or town takes that government,
+even when a same-named town or city also exists; `municipality` counts as city or town. When the city and the town
+are both governments, the city is used. Consolidated names such as Indianapolis come from
+`consolidated_government_alias`. Reviewed YouTube overrides (`int_youtube__attribution_override`, including
+unattributed `NULL` rows, #4678) and hand-checked wrong-state source placements (`source_place_correction`, such as
+Hammond, IN filed under Hammond, IL, #4669, and the single-government fixes in #4678) win ahead of catalog and name
+matches. A school-district meeting is not placed on the city of the same name. Rebuild
+`recorded_meeting_year` after that placement changes (#4660). Before #2596 it counted
 YouTube transcripts only, so OpenPublica raised topic counts but not the denominator (Texas, jobs and workforce, 2026:
 "85.9%"). The dbt test `assert_topic_meetings_within_recorded` fails if any topic, state and year has more topic meetings
 than recorded meetings. A share is also only as good as the tagging behind it: a source the keyword tagger hasn't scanned
@@ -156,5 +173,21 @@ transcript's `content_tsv`.
 - **Tests.** A dbt unit test holds these answers: case, nesting, duplicates, a stop-word gap, the longest transcript
   only, and no rows for non-curated topics. The same SQL was checked on a local Postgres 16 with that fixture.
 
-Still to do: `topic_meeting_year.mentions_per_meeting` (the average for each place and year, with the same minimums as
-the share), and the timeline and year-over-year API fields.
+### The yearly average and the API (#2559)
+
+`topic_meeting_year` carries, per topic, government and year: `mentions_counted_meetings` (topic meetings whose mentions
+are counted), `mentions_total` (their mentions summed) and `mentions_per_meeting` (total ÷ counted, 3 decimals, null when
+none is counted). A scope's average is `sum(mentions_total) / sum(mentions_counted_meetings)` over its governments, never
+an average of averages. Only counted meetings are on either side, so a backlog is never read as zero mentions. Data
+centers has no mentions model, so it has no average yet.
+
+The API shows the average only where the share is comparable, with the same minimums: at least 20 recorded meetings in
+the place and year, at least 3 topic meetings, and at least 3 of them counted. Under them the field is `null` and the page
+says it isn't comparable (a count above its denominator is a broken join and is never shown).
+
+- `GET /api/topics/yoy`: `mentions_per_meeting_a`, `mentions_per_meeting_b` for each topic, only when `comparable` is true.
+- `GET /api/topics/{slug}/timeline`: `mentions_per_meeting` and `mentions_counted_meetings` for each year.
+- The data center page keeps its own `mentions_per_meeting_by_quarter` (`/api/data-centers/comments`).
+
+Show it beside the share, never alone: it is an average among the meetings where the topic came up, so it says whether
+talk grew, not whether more places talked.

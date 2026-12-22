@@ -1,6 +1,6 @@
 import { usePublishHoverPlace } from './homePlaceHover'
 import { sumStances } from '../../utils/boxSplit'
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
@@ -14,7 +14,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard, { type RelatedBillView } from '../stance/QuoteCard'
-import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, safeArchiveMediaUrl, startFromUrl } from '../stance/quoteCardUtils'
 import {
   BOX_COLORS,
   DISAGREEMENT_LABEL,
@@ -63,7 +63,7 @@ import { youtubeThumbnail } from '../../lib/youtubeThumbnail'
 import MapQuoteControls, { quoteCardSide, pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
-import { pickInsight, type InsightInput } from '../../utils/chartInsight'
+import { mapMeetingTotals, pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
 import type { LayerPaint } from './compareLayers'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
@@ -138,6 +138,10 @@ export interface StateQuote {
   url: string | null
   /** The recording's YouTube id, when known (else derived from `url`). */
   videoId?: string | null
+  /** Direct playable https://archive.org/ media URL fallback when there is no YouTube recording (#3064). */
+  audioUrl?: string | null
+  /** A still of a recording that isn't on YouTube (#3500); null: no image box. */
+  thumbnailUrl?: string | null
   /** Seconds into the recording where the passage starts. */
   startSeconds?: number | null
   /** The meeting's AI summary from the record (#1124), for a meeting passage. */
@@ -153,12 +157,14 @@ interface Props {
   onDrillStart?: (stateCode: string) => void
   /** Real meetings per state (meeting-mentions `counts.by_state`); null while loading. */
   byState: StateMarker[] | null | undefined
+  /** The scope's full meeting count (e.g. caption facts `meetings`), which includes meetings not yet placed in a state (#4780). */
+  totalMeetings?: number | null
   /** Each state's real passages, by state code (speakers' own words first, then meeting passages). Its boxes cycle through
    *  them; a state without one has no card. */
   quotes?: Map<string, StateQuote[]>
   /** Real speaker counts per state, national (#1087). Absent (the rentals story): boxes show meetings only. */
   stance?: StateStance[] | null
-  /** The count of meetings where officials sided against the public for the page's scope (the nation, or the state the map
+  /** The count of meetings where officials were for it and most public speakers against for the page's scope (the nation, or the state the map
    *  is drawn for), from the caption facts the page's own paragraph prints (#1760). The title states this one, so the page
    *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
    *  uses the map's own rows. */
@@ -195,6 +201,8 @@ interface Props {
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
    *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
   stanceLoading?: boolean
+  /** #1458: the home map stays mounted while a state is drilled, hidden, so Back does not remount 2,240 boxes. */
+  parked?: boolean
   /** The state the page is scoped to: its boxes at full strength, the rest muted. */
   highlight?: string | null
   /** Where a state's boxes go: the story for that state. */
@@ -251,7 +259,14 @@ export const stateMapTopologyQuery = {
 
 export type StanceUnit = 'speakers' | 'meetings'
 
-const fmt = (n: number) => n.toLocaleString('en-US')
+const fmtCache = new Map<number, string>()
+const fmt = (n: number) => {
+  const hit = fmtCache.get(n)
+  if (hit) return hit
+  const s = n.toLocaleString('en-US')
+  fmtCache.set(n, s)
+  return s
+}
 const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`
 const W = NATIONAL_BBOX[2]
 const H = NATIONAL_BBOX[3]
@@ -405,39 +420,32 @@ interface StateBoxProps {
   x: number
   y: number
   size: number
-  active: boolean
   fill: string
-  /** #1693: no recordings from this state: an empty outline instead of a fill. */
-  hollow?: boolean
   opacity: number
-  strokeWidth: number | undefined
   hoverable: boolean
   onEnter: (i: number) => void
   onPick: (i: number) => void
 }
 
 /**
- * One box of the national map. The map draws 2,240 of them (4,188 zoomed), and a hover, a topic switch or a place pick used to
- * redraw every one (#1458); as a memo of primitives only the boxes whose own look changed are touched. The handlers are
- * stable (see `boxEnter`), so they never defeat it.
+ * One box of the national map. Geometry and handlers stay stable across a topic switch (#1458); colour, opacity and
+ * hover chrome are painted onto the same `<rect>` afterwards, so React does not reconcile 2,240 fills.
  */
 const StateBox = memo(function StateBox(p: StateBoxProps) {
+  // First paint keeps the fill tests read; later topics recolour the canvas, not 2,240 SVG fills (#1458).
+  const first = useRef({ fill: p.fill, opacity: p.opacity })
   return (
     <rect
       data-box=""
+      data-i={p.i}
       data-state={p.code}
       x={p.x}
       y={p.y}
       width={p.size}
       height={p.size}
       rx={p.size * 0.12}
-      data-active={p.active ? '' : undefined}
-      fill={p.hollow ? 'none' : p.fill}
-      pointerEvents={p.hollow ? 'all' : undefined}
-      opacity={p.opacity}
-      // The whole hovered state stands out (#1277), with the hovered box itself crisp so per-meeting moves read (#1357).
-      stroke={p.active ? '#1c1917' : p.hollow ? NO_RECORDINGS_STROKE : undefined}
-      strokeWidth={p.hollow && !p.active && p.strokeWidth == null ? 0.6 : p.strokeWidth}
+      fill={first.current.fill}
+      opacity={first.current.opacity}
       style={{ cursor: p.code ? 'pointer' : 'default' }}
       onMouseEnter={p.hoverable ? () => p.onEnter(p.i) : undefined}
       onClick={() => p.onPick(p.i)}
@@ -445,7 +453,184 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, stationKind = null, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
+interface NationalBoxGridProps {
+  boxes: Box[]
+  drawn: number
+  size: number
+  step: number
+  meetings: Map<string, number>
+  shownCode: string | null
+  highlight?: string | null
+  hover: number | null
+  touch: boolean
+  colorOf: (b: Box) => string
+  caseOf: (code: string | null | undefined) => string
+  onEnter: (i: number) => void
+  onPick: (i: number) => void
+}
+
+function drawNationalBoxes(
+  canvas: HTMLCanvasElement,
+  svg: SVGSVGElement,
+  boxes: Box[],
+  drawn: number,
+  size: number,
+  meetings: Map<string, number>,
+  shownCode: string | null,
+  highlight: string | null | undefined,
+  colorOf: (b: Box) => string,
+  caseOf: (code: string | null | undefined) => string,
+) {
+  const rect = svg.getBoundingClientRect()
+  const dpr = window.devicePixelRatio || 1
+  const w = Math.max(1, Math.round(rect.width * dpr))
+  const h = Math.max(1, Math.round(rect.height * dpr))
+  if (canvas.width !== w) canvas.width = w
+  if (canvas.height !== h) canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const vb = svg.viewBox.baseVal
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, w, h)
+  if (!vb.width || !vb.height) return
+  const sx = w / vb.width
+  const sy = h / vb.height
+  ctx.setTransform(sx, 0, 0, sy, -vb.x * sx, -vb.y * sy)
+  for (let i = 0; i < drawn; i++) {
+    const b = boxes[i]
+    if (!b) continue
+    const active = !!shownCode && b.code === shownCode
+    const muted = shownCode ? !active : !!highlight && b.code !== highlight
+    const on = (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side
+    const hollow = !on && caseOf(b.code) === 'none'
+    const s = on ? size : size * 0.6
+    const x = b.x - s / 2
+    const y = b.y - s / 2
+    ctx.globalAlpha = muted ? (shownCode ? 0.45 : 0.7) : 1
+    if (hollow) {
+      ctx.strokeStyle = NO_RECORDINGS_STROKE
+      ctx.lineWidth = 0.6
+      ctx.strokeRect(x, y, s, s)
+    } else {
+      ctx.fillStyle = colorOf(b)
+      ctx.fillRect(x, y, s, s)
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
+/** The national box grid: mount geometry once, then recolour on canvas (#1458). */
+function NationalBoxGrid({ boxes, drawn, size, step, meetings, shownCode, highlight, hover, touch, colorOf, caseOf, onEnter, onPick }: NationalBoxGridProps) {
+  const groupRef = useRef<SVGGElement>(null)
+  useLayoutEffect(() => {
+    const group = groupRef.current
+    if (!group) return
+    const svg = group.ownerSVGElement
+    const wrap = svg?.parentElement
+    if (!svg || !wrap) return
+    wrap.style.position = wrap.style.position || 'relative'
+    let canvas = wrap.querySelector<HTMLCanvasElement>('canvas[data-national-boxes]')
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      canvas.dataset.nationalBoxes = ''
+      canvas.setAttribute('aria-hidden', 'true')
+      canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'
+      wrap.insertBefore(canvas, svg)
+    }
+    const paint = () => {
+      const sr = svg.getBoundingClientRect()
+      const wr = wrap.getBoundingClientRect()
+      canvas!.style.left = `${sr.left - wr.left}px`
+      canvas!.style.top = `${sr.top - wr.top}px`
+      canvas!.style.width = `${sr.width}px`
+      canvas!.style.height = `${sr.height}px`
+      canvas!.style.visibility = getComputedStyle(svg).visibility === 'hidden' ? 'hidden' : 'visible'
+      drawNationalBoxes(canvas!, svg, boxes, drawn, size, meetings, shownCode, highlight, colorOf, caseOf)
+    }
+    paint()
+    svg.setAttribute('data-boxes-canvas', '')
+  }, [boxes, drawn, size, meetings, shownCode, highlight, colorOf, caseOf])
+
+  useLayoutEffect(() => {
+    const group = groupRef.current
+    const svg = group?.ownerSVGElement
+    const wrap = svg?.parentElement
+    if (!svg || !wrap || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const canvas = wrap.querySelector<HTMLCanvasElement>('canvas[data-national-boxes]')
+      if (!canvas) return
+      const sr = svg.getBoundingClientRect()
+      const wr = wrap.getBoundingClientRect()
+      canvas.style.left = `${sr.left - wr.left}px`
+      canvas.style.top = `${sr.top - wr.top}px`
+      canvas.style.width = `${sr.width}px`
+      canvas.style.height = `${sr.height}px`
+    })
+    ro.observe(svg)
+    return () => ro.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    const group = groupRef.current
+    if (!group) return
+    const nodes = group.querySelectorAll<SVGRectElement>('rect[data-box]')
+    const set = (el: SVGRectElement, name: string, value: string | null) => {
+      if (value == null) {
+        if (el.hasAttribute(name)) el.removeAttribute(name)
+      } else if (el.getAttribute(name) !== value) el.setAttribute(name, value)
+    }
+    nodes.forEach((el) => {
+      const i = Number(el.dataset.i)
+      const b = boxes[i]
+      if (!b) return
+      const active = !!shownCode && b.code === shownCode
+      const on = (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side
+      const hollow = !on && caseOf(b.code) === 'none'
+      set(el, 'data-active', active ? '' : null)
+      set(el, 'pointer-events', hollow ? 'all' : null)
+      set(el, 'stroke', i === hover || active ? '#1c1917' : hollow ? NO_RECORDINGS_STROKE : null)
+      const strokeWidth = i === hover ? step * 0.16 : active ? step * 0.06 : hollow && !active ? 0.6 : null
+      set(el, 'stroke-width', strokeWidth != null ? String(strokeWidth) : null)
+    })
+  }, [boxes, drawn, size, step, meetings, shownCode, hover, caseOf])
+
+  return (
+    <g ref={groupRef}>
+      {boxes.slice(0, drawn).map((b, i) => {
+        const active = !!shownCode && b.code === shownCode
+        const muted = shownCode ? !active : !!highlight && b.code !== highlight
+        const on = (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side
+        const hollow = !on && caseOf(b.code) === 'none'
+        return (
+          <StateBox
+            key={i}
+            i={i}
+            code={b.code ?? undefined}
+            x={b.x - size / 2}
+            y={b.y - size / 2}
+            size={size}
+            fill={hollow ? 'none' : colorOf(b)}
+            opacity={muted ? (shownCode ? 0.45 : 0.7) : 1}
+            hoverable={!(touch || !b.code)}
+            onEnter={onEnter}
+            onPick={onPick}
+          />
+        )
+      })}
+    </g>
+  )
+}
+
+function StoryStatesMap({ onDrillStart, byState: byStateIn, totalMeetings, quotes: quotesIn, stance: stanceIn, stanceLoading: stanceLoadingIn = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, stationKind = null, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true, parked = false }: Props) {
+  // #1458: a topic switch used to drop the map to its skeleton (`stanceLoading` / empty counts) and remount 2,240 boxes.
+  // After the first paint, keep the last colours until the new topic's counts arrive, then recolour in place.
+  const heldPaint = useRef<{ byState: NonNullable<typeof byStateIn>; stance: typeof stanceIn; quotes: typeof quotesIn } | null>(null)
+  if (byStateIn != null && !stanceLoadingIn) heldPaint.current = { byState: byStateIn, stance: stanceIn, quotes: quotesIn }
+  const holding = Boolean((byStateIn == null || stanceLoadingIn) && heldPaint.current)
+  const byState = holding ? heldPaint.current!.byState : byStateIn
+  const stance = holding ? heldPaint.current!.stance : stanceIn
+  const quotes = holding ? heldPaint.current!.quotes : quotesIn
+  const stanceLoading = holding ? false : stanceLoadingIn
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -825,7 +1010,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const drillCue = drillCueLabel && shownFeat && !cueInCard ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
-    `Map of the United States drawn as small boxes in each state's shape. ${plural(withMeetings, 'state has', 'states have')} at least one meeting where ${subject} came up.` +
+    `Map of the United States drawn as small boxes in each state's shape. ${plural(withMeetings, 'state has', 'states have')} at least one meeting ${subject === 'a data center' || subject === 'data centers' ? 'whose records mention data centers' : `where ${subject} came up`}.` +
     (hasStance && split.length
       ? ` In ${plural(split.length, 'state', 'states')} the boxes are broken down by ${byMeetings ? `a reading of ${plural(speakersTotal, 'meeting', 'meetings')}` : `${plural(speakersTotal, 'speaker', 'speakers')} on record`}: ` +
         split.map((s) => `${stateName(s.state_code)}, ${lineOf(s)}`).join('; ') +
@@ -835,7 +1020,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       ? ` In ${plural(leanStates.length, 'other state', 'other states')} a reading of the meetings found the public mostly opposed: ${leanStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
     (disagreeStates.length
-      ? ` In ${plural(disagreeStates.length, 'state', 'states')} a reading of the meetings found officials sided against the public (see the data table): ${disagreeStates.map((s) => stateName(s.state_code)).join(', ')}.`
+      ? ` In ${plural(disagreeStates.length, 'state', 'states')} a reading of the meetings found officials were for it and most public speakers against (see the data table): ${disagreeStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
     (officialStates.length
       ? ` In ${plural(officialStates.length, 'state', 'states')} where the public didn't comment, lighter tints show what officials did (approved a project, or denied, paused or tabled it): ${officialStates.map((s) => stateName(s.state_code)).join(', ')}.`
@@ -886,6 +1071,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           meeting={quote.meeting}
           stanceNote={quote.stanceNote ?? null}
           videoId={resolveVideoId(quote.videoId, quote.url)}
+          audioUrl={quote.audioUrl ?? null}
           startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
           url={quote.url}
           sound={sound}
@@ -905,7 +1091,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const pillFeat = cardSlot && !touch && card && restedCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === restedCode) : undefined
   const restedList = restedCode ? preferSpoken(quotes?.get(restedCode) ?? []) : []
   const restedIdx = restedCode ? (picked?.code === restedCode ? picked.i : lastShown.current.get(restedCode) ?? 0) : 0
-  const restedHasVideo = Boolean(restedList[restedIdx] && resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url))
+  const restedHasVideo = Boolean(restedList[restedIdx] && (resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url) || safeArchiveMediaUrl(restedList[restedIdx]!.audioUrl)))
   // #3295: the side of the quote the card shows: a speaker's own side; the meeting's public stance only for a passage with
   // no speaker side at all (a speaker who asked a question gets no chip, never the meeting's stance).
   const restedQuote = restedList[Math.min(restedIdx, Math.max(0, restedList.length - 1))]
@@ -931,7 +1117,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             compact
             speakerFirst
             counts={null}
-            thumbnailUrl={youtubeThumbnail(popupVideoId)}
+            thumbnailUrl={popupVideoId ? youtubeThumbnail(popupVideoId) : restedQuote.thumbnailUrl ?? null}
             playHref={popupLinks.watch}
             place={restedQuote.place}
             date={restedQuote.date}
@@ -1070,6 +1256,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
 
   // Title and key (#1409): the most impactful finding the real counts support (utils/chartInsight), the description as caption.
   const stateTotal = byState.reduce((a, r) => a + Math.max(0, r.meetings), 0)
+  const { total: mapTotal, unplaced } = mapMeetingTotals(stateTotal, totalMeetings)
   const topStates = [...byState].sort((a, b) => b.meetings - a.meetings).filter((r) => r.meetings > 0).slice(0, 2).map((r) => r.state ?? stateName(r.state_code))
   const subjectBare = subject.replace(/^an? /, '')
   const subjectPlural = subject.startsWith('a ') ? `${subjectBare}s` : subjectBare
@@ -1078,7 +1265,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const insight = pickInsight({
     subject: subjectPlural,
     place: grid.zoomed && zoom ? stateName(zoom.stateCode) : 'the United States',
-    totalMeetings: grid.zoomed && zoom ? meetings.get(zoom.stateCode) ?? 0 : stateTotal,
+    totalMeetings: grid.zoomed && zoom ? meetings.get(zoom.stateCode) ?? 0 : mapTotal,
     topPlaces: grid.zoomed ? [] : topStates,
     years: insightExtras?.years,
     heatByYear: insightExtras?.heatByYear,
@@ -1093,10 +1280,15 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const countTitle = countKpis ? <MapMeetingKpis subject={subjectPlural} kpis={countKpis} /> : null
   // #3107: with the left panel's slot, the counts show there and the title row above the map is for screen readers only.
   const kpisInColumn = Boolean(countKpis && kpiSlot)
-  const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
+  const title = countTitle ?? (insight.kind === 'none' ? (subject === 'a data center' || subject === 'data centers' ? 'Meetings whose records mention data centers, by state' : `Meetings where ${subject} came up, by state`) : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
-  const caption = pointLayer ? undefined : showSites ? (jobLayer ? 'American Job Centers, U.S. Department of Labor' : shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : undefined
+  // #4780: when the scope's full meeting count exceeds the sum of state rows, say how many are placed vs unplaced.
+  const unplacedNote =
+    !pointLayer && !showSites && !grid.zoomed && unplaced > 0
+      ? `${fmt(stateTotal)} placed in a state; ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map.`
+      : undefined
+  const caption = pointLayer ? undefined : showSites ? (jobLayer ? 'American Job Centers, U.S. Department of Labor' : shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : unplacedNote
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords, sideWords: positionReading.sideWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
@@ -1104,7 +1296,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       ? shareKey(subject, { plain: boxes.some((b) => b.code && (meetings.get(b.code) ?? 0) > 0 && colorOf(b) === MEETINGS_NONE) })
       : [hasStance
         ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
-        : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`)]),
+        : stanceMapKey.meetingsRamp(subject === 'a data center' || subject === 'data centers' ? 'Meetings whose records mention data centers (darker = more meetings)' : `Meetings where ${subject} came up (darker = more meetings)`)]),
     ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
@@ -1128,6 +1320,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     <div
       ref={mapWrapRef}
       className="map-fade-in"
+      hidden={parked || undefined}
+      aria-hidden={parked || undefined}
       onPointerDownCapture={finger.onPointerDownCapture}
       onMouseLeave={hideSoon}
       onMouseEnter={() => {
@@ -1138,7 +1332,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {...keyNav.stageProps}
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
-      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{pointControls}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{pointControls}</>) : crashLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}{pointControls}</>) : venueLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}{pointControls}</>) : stationKind ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="stations" />}{pointControls}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && !unplacedNote && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{pointControls}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{pointControls}</>) : crashLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}{pointControls}</>) : venueLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}{pointControls}</>) : stationKind ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="stations" />}{pointControls}</>) : compareControl}>
       <div
         ref={mapBoxRef}
         style={{ position: 'relative' }}
@@ -1147,6 +1341,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         }}
       >
       {keyNav.sr}
+      {!grid.zoomed && gridPending && (
+        <div className="pointer-events-none absolute inset-0 z-10" data-testid="national-grid-skeleton">
+          <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
+        </div>
+      )}
       <svg
         ref={svgRef}
         viewBox={vb}
@@ -1217,30 +1416,23 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
               />
             )
           })}
-        {!grid.zoomed && !siteBubblesOn && boxes.slice(0, drawn).map((b, i) => {
-          const active = !!shownCode && b.code === shownCode
-          const muted = shownCode ? !active : !!highlight && b.code !== highlight
-          const on = (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side
-          const s = on ? size : size * 0.6
-          return (
-            <StateBox
-              key={i}
-              i={i}
-              code={b.code ?? undefined}
-              x={b.x - s / 2}
-              y={b.y - s / 2}
-              size={s}
-              active={active}
-              fill={colorOf(b)}
-              hollow={!on && caseOf(b.code) === 'none'}
-              opacity={muted ? (shownCode ? 0.45 : 0.7) : 1}
-              strokeWidth={i === hover ? grid.step * 0.16 : active ? grid.step * 0.06 : undefined}
-              hoverable={!(touch || !b.code)}
-              onEnter={boxEnter}
-              onPick={boxPick}
-            />
-          )
-        })}
+        {!grid.zoomed && !siteBubblesOn && (
+          <NationalBoxGrid
+            boxes={boxes}
+            drawn={drawn}
+            size={size}
+            step={grid.step}
+            meetings={meetings}
+            shownCode={shownCode}
+            highlight={highlight}
+            hover={hover}
+            touch={touch}
+            colorOf={colorOf}
+            caseOf={caseOf}
+            onEnter={boxEnter}
+            onPick={boxPick}
+          />
+        )}
         {/* State outlines over the boxes (#1103), so neighbouring states read as separate shapes. */}
         <g fill="none" stroke="#57534e" strokeOpacity={0.55} strokeWidth={grid.step * 0.066} strokeLinejoin="round" pointerEvents="none">
           {grid.feats.map((f) => (
@@ -1365,7 +1557,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           </>
         ) : grid.zoomed && zoom ? (
           <>
-            {`${stateName(zoom.stateCode)}: ${plural(meetings.get(zoom.stateCode) ?? 0, 'meeting', 'meetings')} where ${subject} came up${lineOf(stanceBy.get(zoom.stateCode)) ? `; ${lineOf(stanceBy.get(zoom.stateCode))}` : ''}. `}
+            {`${stateName(zoom.stateCode)}: ${plural(meetings.get(zoom.stateCode) ?? 0, 'meeting', 'meetings')} ${subject === 'a data center' || subject === 'data centers' ? 'whose records mention data centers' : `where ${subject} came up`}${lineOf(stanceBy.get(zoom.stateCode)) ? `; ${lineOf(stanceBy.get(zoom.stateCode))}` : ''}. `}
             {touch ? 'Tap the map to open its story.' : <strong className="font-semibold text-teal-800">Hover to hear what was said · click to open its story →</strong>}
           </>
         ) : null}
@@ -1437,7 +1629,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
                   {hasLean && (
                     <>
                       {!byMeetings && <th scope="col" className="py-1 pr-2">Meetings where the public was mostly against</th>}
-                      <th scope="col" className="py-1 pr-2">Meetings where officials sided against the public</th>
+                      <th scope="col" className="py-1 pr-2">Meetings where officials were for it and most public speakers against</th>
                       {hasOfficial && (
                         <>
                           <th scope="col" className="py-1 pr-2">No public comment: officials approved (meetings)</th>
@@ -1486,3 +1678,5 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     </div>
   )
 }
+
+export default memo(StoryStatesMap)

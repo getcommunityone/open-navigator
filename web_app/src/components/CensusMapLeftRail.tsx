@@ -90,7 +90,7 @@ export default function CensusMapLeftRail({
             type="button"
             onClick={(e) => onOpen(it.id, e.currentTarget.getBoundingClientRect())}
             title={`${it.label} — ${it.hint}`}
-            aria-label={`${it.label}: ${it.hint}`}
+            aria-label={it.id === 'year' && yearBadge ? `${it.label} ${yearBadge}: ${it.hint}` : `${it.label}: ${it.hint}`}
             className={`group relative flex w-12 flex-col items-center gap-0.5 rounded-lg px-1.5 py-2 text-[10px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#354F52] focus-visible:ring-offset-1 ${
               active
                 ? 'bg-[#354F52] text-white shadow-inner'
@@ -100,13 +100,16 @@ export default function CensusMapLeftRail({
             <Icon className="h-5 w-5" aria-hidden />
             <span className="leading-none">{it.label}</span>
             {it.id === 'year' && yearBadge ? (
-              <span
-                className={`mt-0.5 rounded-full px-1.5 py-px text-[9px] tabular-nums leading-none ${
-                  active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-                }`}
-              >
-                {yearBadge}
-              </span>
+              <>
+                {' '}
+                <span
+                  className={`mt-0.5 rounded-full px-1.5 py-px text-[9px] tabular-nums leading-none ${
+                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {yearBadge}
+                </span>
+              </>
             ) : null}
           </button>
         )
@@ -121,8 +124,8 @@ export default function CensusMapLeftRail({
           <button
             type="button"
             onClick={onToggleMetricPanel}
-            title={metricPanelOpen ? 'Hide metric list' : 'Show metric list'}
-            aria-label={metricPanelOpen ? 'Hide metric list' : 'Show metric list'}
+            title={metricPanelOpen ? 'Hide metric list' : 'Metrics — show metric list'}
+            aria-label={metricPanelOpen ? 'Hide metric list' : 'Metrics — show metric list'}
             aria-pressed={metricPanelOpen}
             className={`group relative flex w-12 flex-col items-center gap-0.5 rounded-lg px-1.5 py-2 text-[10px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#354F52] focus-visible:ring-offset-1 ${
               metricPanelOpen

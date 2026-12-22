@@ -18,12 +18,12 @@ Example::
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
 import urllib.parse
 import urllib.request
-import json
 from datetime import datetime
 from typing import Any
 
@@ -32,6 +32,10 @@ from dotenv import load_dotenv
 from loguru import logger
 
 from scrapers.youtube.channel_type_normalize import normalize_channel_type
+from scrapers.youtube.load_youtube_events_to_postgres import (
+    _KEEP_OTHER_PLACE_SQL,
+    event_title_names_its_jurisdiction,
+)
 
 
 def _iso_duration_minutes(iso: str | None) -> int | None:
@@ -143,7 +147,7 @@ def upsert_rows(
     channel_type: str,
 ) -> int:
     channel_type = normalize_channel_type(channel_type)
-    sql = """
+    sql = f"""
         INSERT INTO bronze.bronze_event_youtube AS y (
             video_id, title, description, published_at, event_date,
             jurisdiction_id, jurisdiction_name, jurisdiction_type,
@@ -162,12 +166,19 @@ def upsert_rows(
             description = COALESCE(EXCLUDED.description, y.description),
             published_at = COALESCE(EXCLUDED.published_at, y.published_at),
             event_date = COALESCE(EXCLUDED.event_date, y.event_date),
-            jurisdiction_id = COALESCE(EXCLUDED.jurisdiction_id, y.jurisdiction_id),
-            jurisdiction_name = COALESCE(EXCLUDED.jurisdiction_name, y.jurisdiction_name),
-            jurisdiction_type = COALESCE(EXCLUDED.jurisdiction_type, y.jurisdiction_type),
-            city = COALESCE(EXCLUDED.city, y.city),
-            state_code = COALESCE(EXCLUDED.state_code, y.state_code),
-            state = COALESCE(EXCLUDED.state, y.state),
+            -- A video already filed under another place keeps it unless its title
+            -- names the place being refilled: the main loader's rule (#778, #526).
+            -- Reassignment goes through youtube_channel_attribution_override.
+            jurisdiction_id = CASE WHEN {_KEEP_OTHER_PLACE_SQL} THEN y.jurisdiction_id
+                ELSE COALESCE(EXCLUDED.jurisdiction_id, y.jurisdiction_id) END,
+            jurisdiction_name = CASE WHEN {_KEEP_OTHER_PLACE_SQL} THEN y.jurisdiction_name
+                ELSE COALESCE(EXCLUDED.jurisdiction_name, y.jurisdiction_name) END,
+            jurisdiction_type = CASE WHEN {_KEEP_OTHER_PLACE_SQL} THEN y.jurisdiction_type
+                ELSE COALESCE(EXCLUDED.jurisdiction_type, y.jurisdiction_type) END,
+            city = CASE WHEN {_KEEP_OTHER_PLACE_SQL} THEN y.city ELSE COALESCE(EXCLUDED.city, y.city) END,
+            state_code = CASE WHEN {_KEEP_OTHER_PLACE_SQL} THEN y.state_code
+                ELSE COALESCE(EXCLUDED.state_code, y.state_code) END,
+            state = CASE WHEN {_KEEP_OTHER_PLACE_SQL} THEN y.state ELSE COALESCE(EXCLUDED.state, y.state) END,
             channel_id = COALESCE(EXCLUDED.channel_id, y.channel_id),
             channel_type = EXCLUDED.channel_type,
             duration_minutes = COALESCE(EXCLUDED.duration_minutes, y.duration_minutes),
@@ -203,6 +214,16 @@ def upsert_rows(
                 "channel_type": channel_type,
                 "video_url": f"https://www.youtube.com/watch?v={r['video_id']}",
                 "duration_minutes": r.get("duration_minutes"),
+                # One channel refilled by hand: any video stored under another place
+                # is treated as on a shared channel, so the stored place is kept.
+                "shared_channel": True,
+                "title_names_jurisdiction": event_title_names_its_jurisdiction(
+                    {
+                        "title": r.get("title"),
+                        "jurisdiction_name": jurisdiction_name,
+                        "jurisdiction_type": jurisdiction_type,
+                    }
+                ),
             },
         )
         n += cur.rowcount

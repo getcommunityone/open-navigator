@@ -36,12 +36,36 @@ conflict, the rule wins: stop and ask the owner.
   another organization's money. Places of worship don't have to file a yearly return with the IRS, so a missing one is
   "not required to file", never a warning. A new way to give, or a new kind of recipient, waits for the owner's yes and a
   written check of the state fundraising rules.
+- **Plain, measured words in our own voice (owner, 2026-12-17, #4493).** When we say what people or places think, we
+  never use strong, emotional or loaded words: not "hates", "loves", "slams", "fights", "furious", "backlash", "saying
+  no" or "being stopped", and no verdict for a whole place ("America wants…", "America opposes…"). Say what the record
+  shows and how much of it we have read: "In 70 of the 90 meetings we've read, residents who spoke opposed the cameras."
+  Neutral verbs only: spoke for, spoke against, asked for, voted, approved, denied, tabled, discussed. This covers
+  headlines, titles, labels, alerts, newsletters, chat and AI answers, prompts and API docs. A quote keeps the speaker's
+  own words, shown as a quote. Four AI reviewers scored our neutrality 3 of 10 on these words in release v1.0.0-rc.1.
 - **Say it on the page.** New or changed pages about legislation, ballot measures, candidates, places of worship or giving
   to others show this line where a reader will see it, not only behind the ⓘ: "For information and research only.
-  CommunityOne is a nonprofit and takes no position on legislation, candidates or religion."
+  CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion."
+  (owner, 2026-12-18, #4570: ballot measures and parties added; `NEUTRAL_LINE` in `web_app/src/utils/neutralLine.ts`
+  must match it word for word, and a test checks.)
 - **Not sure? Stop and ask the owner.** An agent doesn't decide that something is legal. The questions that need a lawyer
   are listed on the linked page.
 - **Blocking in review.** A PR that breaks one of these rules is 🔴 Blocking (`.claude/review-rubric.md`).
+
+## Content safety: test and exclude unsafe material
+
+**Everything we show must be safe for a general civic audience (owner, 2026-12-20, #4997).** This covers scraped meetings,
+events, news, organizations, images/thumbnails, search results, API responses, chat and MCP answers, alerts, newsletters,
+and AI outputs.
+
+- **Exclude unsafe content.** Filter out pornographic or sexually explicit material, nudity, graphic violence or gore,
+  self-harm promotion, hate speech, spam/scams, and illegal or harmful links. If a source item or image looks unsafe or
+  we can't tell whether it is safe, leave it out.
+- **Test the filter.** Any new or changed ingestion pipeline, event/news feed, search ranking, image selector, or AI
+  prompt that surfaces third-party text or media must include automated tests confirming unsafe/explicit items are
+  excluded before they reach a served table or UI.
+- **Blocking in review.** A PR that surfaces unfiltered unsafe or explicit content (or removes an existing safety
+  filter) is 🔴 Blocking (`.claude/review-rubric.md`).
 
 ## Issues first: log the work before you start
 
@@ -90,30 +114,35 @@ asked.
   line of PR text. A nit (wording, style, small polish, a "nice to have") is not an issue: put it under Nits in the
   PR's `pull_requests/pr-<n>-review.md`. In eight days in December 2026, 825 issues were opened against 688 closed,
   mostly small follow-ups, and the backlog only grew.
-- **Every new issue sits under a Jira story, the moment it is opened (owner, 2026-12-12).** Work that no plan holds
-  gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, find the story it
-  serves: story keys such as `CORE-4.2` or `READ-3.1` are in Jira and on the Stories tab of the current plan workbook
-  (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents). Start the issue body with a `Story:` line naming it
-  (`Story: READ-3.1`); the Attributes table's `User story` row counts too. Then, right after opening the issue, file it:
+- **Every new issue sits under a Jira story, the moment it is opened (owner, 2026-12-12; updated 2026-12-20, #5004).** Work that no plan holds
+  gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, search Jira (project
+  `SCRUM`) and the Stories tab of the current plan workbook (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents)
+  for an existing story and epic that fit the work (story keys look like `CORE-4.2`, `READ-3.1`, or `SRC-5.1`).
+  - **If an existing story fits:** start the issue body with `Story: <KEY>` (the Attributes table's `User story` row
+    counts too).
+  - **If no existing story (or epic) fits:** create the missing epic and/or story in Jira first (under project `SCRUM`),
+    so every issue has a real Jira home — do not leave the `Story:` line blank.
+  - **Always run the Jira sync right after opening the issue — before starting work or opening the PR (owner, 2026-12-20):**
 
   ```bash
-  python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
+  ~/projects/agile-navigator/.venv/bin/python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
+
+  (Fall back to `python3` if `.venv` is not present.) Do not defer this to the owner or to the end of the session
+  when `~/projects/agile-navigator` is available.
 
   In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
   Jira key is added by the network proxy, so clone agile-navigator into a temporary folder and run the same command:
 
   ```bash
   git clone --depth 1 https://github.com/getcommunityone/agile-navigator /tmp/agile-navigator
-  python /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
+  python3 /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
 
   That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
-  `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
-  have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
-  the line out only when no story fits, and say why in the issue. Don't file GitHub sub-issues, or epic and story
-  issues, for the plan: those live in Jira. If you can't run the command (no agile-navigator checkout, or no Jira
-  settings in its `.env`), say so in your final message so the owner can run it.
+  `<!-- jira-sync -->` markers (leave them alone). Don't file GitHub sub-issues, or epic and story issues, for the
+  plan: those live in Jira. Only if you cannot reach Jira at all (no agile-navigator checkout and no `JIRA_*`
+  settings), note that clearly in your final message so the owner can run `tracker_sync.py attach --apply`.
 - **Potential features go in the quarterly plan, not the open issues.** An owner idea or feature request that isn't
   scheduled becomes a parked row on the Stories tab of the current PI plan workbook in the CommunityOne SharePoint
   Shared Documents (today `plan-2027.xlsx`): key `IDEA-<n>`, the
@@ -125,6 +154,13 @@ asked.
   to SharePoint, give the owner the updated workbook and leave the issue open until the row is saved.
 - **Failures become issues.** When CI, a data load or a run fails for a reason your change doesn't fix, open a
   `bug` issue with the failing command, the error line and where it ran. Then carry on with your own work.
+- **Blockers and owner-approval gates send an ntfy alert (owner, 2026-12-20, #5007).** Whenever an agent stops on a
+  blocker (for example a bot check, missing access, or a rule conflict) or waits for the owner to approve or merge a PR
+  (such as a PR changing `AGENTS.md`), send one ntfy alert through `core_lib.job_watch.send_ntfy` using
+  `JOB_WATCH_NTFY_TOPIC` from `~/.config/open-navigator/job-watch.env` (see `web_docs/docs/development/job-alerts.md`).
+  Include a short title, what is needed, and the GitHub issue/PR URL — never secrets, tokens, or log text. When
+  `JOB_WATCH_NTFY_TOPIC` is unset, note that in your final message. (One-tap approve/merge actions from ntfy are not
+  wired yet; linking the PR URL is the current path.)
 - **Feedback becomes issues.** A reviewer's or user's feedback gets one issue per concrete item (as #137 to #151
   were), each linked to the feedback issue it came from.
 - **Decisions are written down.** A choice and its reason go in a page under `web_docs/docs/development/`, linked
@@ -154,7 +190,11 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   ignored files, or the owner still has a command to run there. If unsure, leave it and ask.
   From another checkout, run `git worktree remove "<path>"` with the linked worktree's absolute path. Never force
   removal. If Git refuses, stop. For another session's worktree, also get confirmation from that session or the
-  owner that it is finished and safe to remove. Leave the main checkout and branches alone.
+  owner that it is finished and safe to remove. Leave the main checkout and branches alone. Run
+  `python3 scripts/worktree_audit.py` to audit linked worktrees (read-only by default; `--remove-merged` removes only
+  clean, unlocked, non-detached worktrees whose exact `HEAD` matches a merged PR). Before editing or committing in a
+  worktree, check `git status --short`: if another session already has uncommitted edits there, leave them untouched
+  and use a fresh worktree off `origin/main`.
 - **Pull request:** the description says `Closes #<issue>` (or `Refs #<issue>` for one part of a larger issue), so
   merging closes it.
 - **The `PR conventions` check** (`.github/scripts/pr_conventions.py`) enforces both on every pull request opened from
@@ -182,8 +222,26 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
   close yours and say so. Enforcing that the review file exists in CI is #648.
+- **Outside authors: only the owner merges (owner, 2026-12-18, #4510).** Four fork pull requests from people outside the
+  org were merged by the standing rule above (#942, #2590, #3582, #4343). No agent merges, approves or reviews into
+  `approve` a pull request whose author isn't the owner, an org member, a collaborator or a bot, and no agent adds the
+  `external-approved` label. The `Trusted author` check (`.github/workflows/author-trust.yml`) fails on such a PR
+  until the owner adds that label: treat it as blocking, like any required check. Leave the PR for the owner and say
+  so. Outside contributors join through DemocracyLab first (`CONTRIBUTING.md`, #4490). Details:
+  [Outside contributions](web_docs/docs/development/outside-contributions.md).
 - Everything in `CLAUDE.md`, "Branch & PR Workflow" still applies: never push to `main`, never force-push, required
   checks green before merge.
+- **Send an ntfy update when work finishes (or needs the owner).** When a PR merges or a job/task completes and ntfy is
+  configured (`NTFY_TOPIC` or `JOB_WATCH_NTFY_TOPIC` in `~/.config/open-navigator/job-watch.env`), send a plain-language
+  alert with `core_lib.notify.ntfy`: `result(title, body, screenshot=...)` when done (`You need to: nothing`) or
+  `needs_you(title, body, action_id, screenshot=...)` when the owner must act. For UI changes, capture a public local
+  frontend route with `.venv/bin/python -m core_lib.notify.screenshot --route /<route>` (never `/admin` or `/api/admin`;
+  uploaded privately to `gdrive:open-navigator-screenshots/ntfy` via `rclone copyto`) and include **both** the private
+  Drive screenshot URL **and** the clickable `localhost` URL to that exact page (for example
+  `http://localhost:5173/jurisdiction/<id>/meetings`). Every page we link must have a back button or a clear site
+  hierarchy (breadcrumbs or section navigation) so the reader can see where they are and step back. Never attach raw
+  image bytes on a public ntfy topic without `NTFY_TOKEN`. If ntfy or screenshot capture isn't configured/reachable, say
+  so in the final message. Details: [Job alerts](web_docs/docs/development/job-alerts.md).
 
 ## UX: simple first
 
@@ -208,6 +266,14 @@ When you design or change anything a person sees, simplicity and usability come 
   counts or per-person rates, which rank our coverage. Every claim has an ⓘ with its proof. If we can't prove it yet
   (thin coverage, untagged sources, a measure that ranks our recording rather than the place), don't say it: show the
   plain count, and keep the rule off until we can (#2676, #2707).
+- **Tiles and headlines open our own pages (owner, 2026-12-20, #4912).** A tile, card or headline for a decision,
+  meeting, topic or other record opens our own page for it, in the same tab: `/decisions/:id`, `/meetings/:id`,
+  `/meetings/openpublica/:id` or `/meetings/video/:id` (`storyLink()` in `web_app/src/utils/townFront.ts`,
+  `meetingPageHref()` in `web_app/src/lib/meetingHref.ts`). The headline itself never links to the source site (Open
+  Publica, YouTube, Granicus, a city's agenda or minutes). The source links go on our details page. When we hold no page
+  for a record (an upcoming meeting, say), its title is plain words, and the source is a separate link that says what it
+  is ("View the agenda", "View the meeting notice", or "View the source" when we can't tell). Town tiles (#4890), the
+  weekly edition page and the place paper (#4893) and the town's Coming up list (#4912) were brought into line.
 - **The home numbers card stays (owner, #2630).** On desktop, the home page's left column always shows the numbers card
   with its KPI rows (Coming up, Votes, State bills, Ballot measures, News, Data center sites), on the national map, a
   drilled state, the page's own place, and while a state or county is hovered.
@@ -241,6 +307,22 @@ This repo is public. Private operations records and the pages that run on them d
   **Exception (owner, 2026-12-17, #4308):** the README's Sponsors section may list support we have asked for, as waiting
   or declined. Each line gives only the program, what we asked for and the month. List a request only when there is a
   record that it was sent.
+
+## Google Drive: new folders under CommunityOne, confidential ones where they are
+
+Every new Drive folder this project makes or writes to goes inside `My Drive/CommunityOne/`, never at the top of My
+Drive, where the owner's personal folders are (owner, 2026-12-17, #622). This covers code, notebooks, `rclone` runs,
+one-off scripts, and folders an agent makes with the Drive connector (give `CommunityOne` as the parent).
+
+- **The confidential folders stay at the top of My Drive (owner, 2026-12-18, #4609).** `open-navigator-backups`,
+  `open-navigator-private`, `open-navigator-screenshots`, the data requests folder, "CommunityOne planning" and
+  `open-navigator`. Never move them into `CommunityOne`, never make a copy of them there, and never share them.
+
+- **Files for the owner** (workbooks, comparisons, exports) go in `CommunityOne/open-navigator/`, and pipeline results in
+  `CommunityOne/open-navigator/crawl/`. Never the Windows Downloads folder. Scratch files stay in a temporary folder.
+- **Never share `CommunityOne` itself.** A folder passes its sharing to everything inside it. Share one file or one
+  subfolder.
+- A test checks every path in the repository (`packages/core-lib/tests/test_drive_paths_under_communityone_622.py`).
 
 ## Privacy and data ethics
 
@@ -316,8 +398,8 @@ conflict, the rule wins: stop and ask the owner.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
-    CivicWeb, eScribe, PrimeGov, BoardDocs, PowerDMS, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
-    Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
+    CivicWeb, eScribe, PrimeGov, BoardDocs, BoardBook, eBoard, PowerDMS, Municode Meetings, Cablecast, NovusAGENDA,
+    SuiteOne, Town Hall Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
     robots.txt that disallows every crawler except named search engines (Granicus `Disallow: /` for
     `User-agent: *`) does not stop this read, and we still identify as `open-navigator` rather than as one of
     those search engines. A 403 or 429 still means stop or back off. This exception is only the official
@@ -327,6 +409,21 @@ conflict, the rule wins: stop and ask the owner.
       public library without a login. Never its policies, forms, directories or anything behind a sign-in. Its API terms
       restrict copying without the content owner's or the law's permission; the owner decided these are plainly public
       records, and written approval is tracked in #4374. A no from the county or PowerDMS stops the read.
+    - **BoardBook and eBoard (owner, 2026-12-18, #4681):** school boards' meeting platforms
+      (`meetings.boardbook.org`, `eboardsolutions.com`), read like the vendors above: public meeting pages and their
+      agendas and minutes only, never anything behind a sign-in.
+    - **ParentSquare (owner, 2026-12-18, #4681):** only the agenda and minutes files of a school board's public meetings
+      that a district posts on its ParentSquare site (`files.smartsites.parentsquare.com`), opened from a link on the
+      district's own public page, with no sign-in. Never messages, posts, feeds, groups, directories, photos or anything
+      else on ParentSquare. The file host's robots.txt lets in only Google's image crawler, and ParentSquare's terms
+      restrict copying without the owner's consent; the owner decided these files are the district's public record
+      (#4574). A student named in a file is never named, quoted or tagged in what we serve (see "Minors and students").
+      A no from the district or ParentSquare stops the read.
+    - **Granicus and PrimeGov tenant sweeps (owner, 2026-12-19, #4448):** allowed — polite subdomain/tenant sweeps to
+      discover public government portals, still identifying as `open-navigator`, one request at a time, stopping on
+      403/429/bot check, never logging in.
+    - **IQM2 tenant sweep (owner, 2026-12-19, #4448):** full sweep skipped (`Crawl-delay: 60` ≈ 49 days violates the
+      3-day rule); any future run must use a short capped list (≤ 4,320 requests = 3 days max).
   - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
     its ordinances and resolutions, and its official zoning map. In the US, the text of law can't be copyrighted
     (*Georgia v. Public.Resource.Org*, 2020; *Veeck v. SBCCI*, 2002). Read it politely, from the government's own site
@@ -402,6 +499,13 @@ failed for lack of memory. So (owner, 2026-12-17, #4382):
 
 How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
 
+## Say "local", not "live", for this machine
+
+- **Never call anything running on the owner's local dev machine "live" or "the live site"** (owner, 2026-12-20, #4972).
+  That includes local dev servers, batch jobs, scripts, systemd user timers, and local Discover runs. Say "local" or
+  "running locally" instead (for example, "the local Discover run" or "the local dev server"), and reserve "live" for
+  production deployments.
+
 ## Big jobs: do the arithmetic first
 
 On 2026-12-16 an agent started a download that managed about 7 meetings an hour. We list about 498,000. It could never
@@ -437,7 +541,7 @@ its reasons: [GPU compute decisions](web_docs/docs/development/gpu-compute-decis
   Jev, GPU), not only GPU runs. When you ask the owner "can I spend…", the same message gives:
   - the cap for this run, and what it buys;
   - the monthly budget and what has been spent month to date, in total and for the model the run uses, from
-    `python -m llm.usage.report --month` run just before you ask;
+    `python3 -m llm.usage.report --month` run just before you ask;
   - in plain words, whether a limit is already passed or this run would pass it.
 
   A yes given without these figures doesn't cover a run that passes a monthly limit: give the figures and ask again.

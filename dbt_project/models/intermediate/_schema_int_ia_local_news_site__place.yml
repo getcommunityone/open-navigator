@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: int_ia_local_news_site__place
+    description: >
+      The one city or town each Internet Archive local news site serves (#4896), by its Patch town path, its
+      homepage's JSON-LD address, or "City, ST" in its homepage title. One row per site_key; a site that fits two
+      places of the same kind gets no row.
+    columns:
+      - name: site_key
+        description: "The site (stg_ia_local_news__site.site_key). Primary key."
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The city or town the site serves."
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: match_basis
+        description: "The rule that matched: news_outlet_seed, patch_path, jsonld_address or title_city_state."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['news_outlet_seed', 'patch_path', 'jsonld_address', 'title_city_state']}

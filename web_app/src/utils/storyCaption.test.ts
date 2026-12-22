@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, phraseNote, pickCaption, storyStartLabel, type Caption } from './storyCaption'
+import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, dataCenterTermMatchCount, phraseNote, pickCaption, storyStartLabel, type Caption } from './storyCaption'
 
 // Test stand-ins: shapes of the caption-facts response, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -94,18 +94,18 @@ describe('pickCaption (a) a count of public-against meetings with no share to te
 })
 
 describe('pickCaption (b) divided', () => {
-  it('officials sided against the public at volume (AI reading)', () => {
+  it('officials mostly for, most public speakers against, at volume (AI reading)', () => {
     const c = pickCaption('data-centers', facts({ lean_meetings: 1828, public_against_meetings: 20, disagreement_meetings: 23, disagreement_states: 10 }), nat)
     expect(c.kind).toBe('disagreement')
     expect(captionText(c, 'data centers')).toBe('America’s public and officials are divided on data centers.')
-    expect(c.basis).toBe('In 23 meetings across 10 states, officials backed data centers while the public pushed back.')
+    expect(c.basis).toBe('In 23 meetings across 10 states, officials were mostly for data centers while most public speakers were against.')
     expect(c.ai).toBe(true)
   })
 
   it('in a state, and for another topic', () => {
     const c = pickCaption('guns', facts({ disagreement_meetings: 12, public_against_meetings: 40 }, ga), ga)
     expect(captionText(c, 'guns')).toBe('Georgia’s public and officials are divided on guns.')
-    expect(c.basis).toBe('In 12 meetings in Georgia, officials sided against the public on gun control.')
+    expect(c.basis).toBe('In 12 meetings in Georgia, officials were mostly for local limits on firearms while most public speakers were against them.')
   })
 
   it('or counted speakers split with both sides substantial', () => {
@@ -197,7 +197,7 @@ describe('pickCaption (c) state gap', () => {
     const c = pickCaption('guns', facts({ states }), nat)
     expect(captionText(c, 'gun control')).toBe('America’s most talkative states on gun control are California and North Carolina.')
     expect(c.place).toBe('America')
-    expect(c.basis).toMatch(/^America took up gun control in 1,000 meetings\. Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
+    expect(c.basis).toMatch(/^America took up firearms in 1,000 meetings\. Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
   })
 
   it('national: a near tie that does not clearly lead the third state gives no state gap', () => {
@@ -335,14 +335,14 @@ describe('the title says what the map shows (#1182)', () => {
     const c = pickCaption('data-centers', facts({ meetings: 2, lean_meetings: 2, public_against_meetings: 0, wider: [STATE_RED, NATIONAL_RED] }, tus), tus)
     expect(c.kind).toBe('volume')
     expect(c.widerPlace).toBeUndefined()
-    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
+    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama has 2 meetings whose records mention data centers.')
   })
 
   // #1316 (owner, 27 Nov 2026) supersedes the national fallback here: the step-up chain ends at the state, so a thin state
   // (or a place in it) keeps its own title and never shows "America …".
   it('a thin state too: the place keeps its own title, never America (#1316)', () => {
     const c = pickCaption('data-centers', facts({ meetings: 2, lean_meetings: 2, public_against_meetings: 0, wider: [STATE_THIN, NATIONAL_RED] }, tus), tus)
-    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
+    expect(captionText(c, 'data centers')).toBe('Tuscaloosa, Alabama has 2 meetings whose records mention data centers.')
     expect(c.widerPlace).toBeUndefined()
     const s = pickCaption('data-centers', facts({ meetings: 71, lean_meetings: 71, public_against_meetings: 6, wider: [NATIONAL_RED] }, al), al)
     expect(captionText(s, 'data centers')).not.toMatch(/^America/)
@@ -367,8 +367,8 @@ describe('the title says what the map shows (#1182)', () => {
     expect(captionText(c, 'water fluoridation')).not.toMatch(/hates|lean/)
     expect(c.basis).toBe("In 81 meetings across 19 states, the public mostly opposed water fluoridation.")
     const g = pickCaption('guns', facts({ public_against_meetings: 400 }), nat)
-    expect(captionText(g, 'gun control')).toBe('What residents said about gun control in America.')
-    expect(g.basis).toBe("In 400 meetings nationwide, the public mostly opposed local gun-control measures.")
+    expect(captionText(g, 'firearms')).toBe('What residents said about firearms in America.')
+    expect(g.basis).toBe("In 400 meetings nationwide, the public mostly opposed local limits on firearms.")
     const az: StoryScope = { stateCode: 'AZ', stateName: 'Arizona', city: null }
     const r = pickCaption('short-term-rentals', facts({ public_against_meetings: 12 }, az), az)
     expect(captionText(r, 'short-term rentals')).toBe('What residents said about short-term rentals in Arizona.')
@@ -392,7 +392,7 @@ describe('the title says what the map shows (#1182)', () => {
 describe('storyStartLabel (#1182)', () => {
   it('names the topic, and the place unless national', () => {
     expect(storyStartLabel('data-centers', 'Tuscaloosa, Alabama')).toBe('Start the data center story for Tuscaloosa, Alabama')
-    expect(storyStartLabel('license-plate-readers', 'National')).toBe('Start the Flock and license plate readers story')
+    expect(storyStartLabel('license-plate-readers', 'National')).toBe('Start the license plate cameras story')
     expect(storyStartLabel('homelessness', 'Georgia', 'Homelessness and shelters')).toBe('Start the homelessness and shelters story for Georgia')
   })
 })
@@ -645,5 +645,45 @@ describe('phraseNote and the count captions', () => {
     const c = pickCaption('guns', facts({ phrases: ['gun violence'] }), nat)
     expect(c.kind).not.toBe('volume')
     expect(c.basis).toContain('this phrase: \u201cgun violence\u201d. Counted from local meeting recordings')
+  })
+})
+
+describe('data-center term-match counts (#3012)', () => {
+  const al: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: null }
+
+  it('says the count is meetings whose records mention data centers when caption facts use the wider set', () => {
+    const c = pickCaption(
+      'data-centers',
+      facts({
+        meetings: 109,
+        reading: 'v4',
+        v1_basis: { source: 'meetings whose records mention data centers', meetings: 109, covers: ['speakers'] },
+        lean_meetings: 2,
+        public_against_meetings: 0,
+      }, al),
+      al,
+    )
+    expect(c.kind).toBe('volume')
+    expect(captionText(c, 'data centers')).toBe('Alabama has 109 meetings whose records mention data centers.')
+    expect(c.basis).toContain('whose records mention data centers')
+    expect(c.basis).toContain('server room or a software contract')
+    expect(dataCenterTermMatchCount('data-centers', { meetings: 109 })).toBe(true)
+    expect(dataCenterTermMatchCount('guns', { meetings: 109 })).toBe(false)
+  })
+
+  it('says the same term-match count when caption facts still hold a narrower map figure', () => {
+    const c = pickCaption(
+      'data-centers',
+      facts({
+        meetings: 73,
+        reading: 'v4',
+        v1_basis: { source: 'meetings whose records mention data centers', meetings: 109, covers: ['speakers'] },
+        lean_meetings: 2,
+        public_against_meetings: 0,
+      }, al),
+      al,
+    )
+    expect(c.kind).toBe('volume')
+    expect(captionText(c, 'data centers')).toBe('Alabama has 73 meetings whose records mention data centers.')
   })
 })

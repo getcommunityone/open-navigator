@@ -34,16 +34,16 @@ export interface Lens {
 }
 
 export const LENSES: Lens[] = [
-  { id: 'contested', em: '\u{1F525}', label: PLAIN_NAMES.disputed, desc: 'Split votes and heated debates', clr: '#e0603a' },
+  { id: 'contested', em: '\u{2696}\u{FE0F}', label: PLAIN_NAMES.disputed, desc: 'Split votes and differing views raised', clr: '#475569' },
   { id: 'money', em: '\u{1F4B2}', label: PLAIN_NAMES.spending, desc: 'Contracts, spending, and big budgets', clr: '#2a8576' },
   {
     id: 'flags',
     em: '\u{1F50E}',
     label: PLAIN_NAMES.closerLook,
-    desc: "Where the official minutes and the recording don't match",
+    desc: 'Where the official minutes and our AI summary of the recording record different details.',
     clr: '#7a5cd0',
     note:
-      'A difference between two public records, not a finding of wrongdoing.',
+      'A difference between the minutes and our AI summary, not a finding about anyone.',
   },
   { id: 'soon', em: '⚡', label: 'Moving Fast', desc: 'Urgent items and rushed decisions', clr: '#d57a1e' },
   { id: 'next', em: '\u{1F4C5}', label: 'Watch Next', desc: 'Upcoming votes to keep on your radar', clr: '#2f6fb0' },
@@ -53,6 +53,10 @@ export const LENSES: Lens[] = [
 // in the flat browse list (DecisionCardList). Exported so the shared card carries
 // the same flame badge + accent as the homepage Contested carousel.
 export const CONTESTED_LENS: Lens = LENSES[0]
+
+// A decision card in a list not sorted by disputed (topic, cause, question and meeting lists open on Recent, #4567):
+// a plain badge, so a unanimous vote is never tagged "Disputed decisions".
+export const DECISION_LENS: Lens = { id: 'decision', em: '\u{1F3DB}\u{FE0F}', label: 'Decision', desc: 'A decision from a public meeting', clr: '#57534e' }
 
 // The Transcript lens descriptor — used by Search to render meeting-transcript
 // passages as the same rich preview tile (YouTube still + place/date) the

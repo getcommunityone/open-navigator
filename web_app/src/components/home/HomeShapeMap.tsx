@@ -44,7 +44,7 @@ import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
 import { isHelpSite } from '../../lib/helpSitePopup'
 import QuoteCard from '../stance/QuoteCard'
-import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, safeArchiveMediaUrl, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { RENTALS_SLUG, layerNote, locationTopicSlug, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -232,7 +232,15 @@ export function stateStrokeStyle(code: string, mapState: string | null, countyLe
   return { strokeOpacity: 0.8, strokeWidth: 1, opacity: 1, fillOpacity: fade }
 }
 
-export default function HomeShapeMap(p: Props) {
+export default function HomeShapeMap(pIn: Props) {
+  // #1458: keep the drawn shapes while the next topic's stance is on its way, instead of dropping to a skeleton.
+  const heldShape = useRef(pIn)
+  const drawnShape = useRef(false)
+  if (!pIn.stanceLoading) {
+    heldShape.current = pIn
+    drawnShape.current = true
+  }
+  const p = pIn.stanceLoading && drawnShape.current ? { ...heldShape.current, ...pIn, stance: heldShape.current.stance, stanceLoading: false, byState: pIn.byState ?? heldShape.current.byState } : pIn
   const { topicId, mapState, onMapState, subject, stance, byState, quotes } = p
   const slot = useMapCardSlot(p.cardSlot ?? null)
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
@@ -624,7 +632,7 @@ export default function HomeShapeMap(p: Props) {
         rank: rankOf(countySided, h.id),
         among: 'counties',
         unit: v4 ? 'meetings' : 'speakers',
-        line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
+        line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? (subject === 'data centers' ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} whose records mention data centers.` : `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.`) : null),
       })
       // #2468: the card says a grey county has no reading of its own.
       const shareSays = countyShareLine(h.id)
@@ -644,7 +652,7 @@ export default function HomeShapeMap(p: Props) {
       rank: rankOf(stateSidedBy, code),
       among: 'states',
       unit: 'meetings',
-      line: st?.readingNote ?? ((meetings.get(code) ?? 0) > 0 ? `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : 'No meetings found.'),
+      line: st?.readingNote ?? ((meetings.get(code) ?? 0) > 0 ? (subject === 'data centers' ? `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} whose records mention data centers.` : `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} where ${subject} came up.`) : 'No meetings found.'),
     })
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
@@ -727,7 +735,7 @@ export default function HomeShapeMap(p: Props) {
   // card at the foot of the left column. Only in the page's slot; the card under a map elsewhere stays where it is.
   const popupOn = Boolean(slot && cardCounty && (countyPassage || readPassage))
   const card = stateQuote ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} audioUrl={stateQuote.audioUrl ?? null} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
       {hoverCode && !mapState ? (
         <button type="button" className="map-hover-open folio-link-btn" onClick={() => drill(hoverCode)}>
           {keyNav.keyed ? `Press Enter to see ${stateName(hoverCode)}'s counties` : `Click ${stateName(hoverCode)} to see its counties`} <span aria-hidden="true">→</span>
@@ -735,7 +743,7 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot && !popupOn ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot && !popupOn ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot && !popupOn ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot && !popupOn ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} audioUrl={countyPassage.audio_url ?? null} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_role ?? null} sound={sound}>
     </QuoteCard>
   ) : votePassage ? (
     <VoteCard vote={votePassage} place={[votePassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} />
@@ -747,7 +755,7 @@ export default function HomeShapeMap(p: Props) {
   // pill follows the rested county (passageCounty, already debounced); the pointer on it puts the hover back on that county,
   // so a county crossed on the way never takes the card.
   const cardHasVideo = countyPassage
-    ? Boolean(resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url))
+    ? Boolean(resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url) || safeArchiveMediaUrl(countyPassage.audio_url))
     : readPassage
       ? Boolean(resolveVideoId(readPassage.youtube_id, readPassage.video_url))
       : false
@@ -1074,7 +1082,7 @@ export default function HomeShapeMap(p: Props) {
             data-grid-complete=""
             data-zoom={mapState ?? undefined}
             data-mode={mapState ? mode : undefined}
-            aria-label={mapState ? `Map of ${stateName(mapState)}, drilled in from the United States map. Counties are coloured by the same reading as the states.` : `Map of the United States by state. Each state is coloured by the reading of meetings where ${subject} came up. Click a state to fly into its counties.`}
+            aria-label={mapState ? `Map of ${stateName(mapState)}, drilled in from the United States map. Counties are coloured by the same reading as the states.` : `Map of the United States by state. Each state is coloured by the reading of meetings ${subject === 'data centers' ? 'whose records mention data centers' : `where ${subject} came up`}. Click a state to fly into its counties.`}
             {...keyNav.svgProps}
           >
             <NotCheckedPattern />

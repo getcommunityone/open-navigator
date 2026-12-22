@@ -1,0 +1,229 @@
+version: 2
+
+models:
+  - name: place_local_news
+    description: >
+      The local government stories from each place's own local news site (#4916), served on its Local News tab. One
+      row per story and place. A story is here when it came from an Internet Archive local news site that serves
+      one city or town (#4896), Jev's headline screen says a local government body acted (#5024), and it passes
+      news_gate. Sports, obituaries and opinion paths are left out. Headlines only.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news', 'api']
+    constraints:
+      - type: foreign_key
+        columns: [news_item_id]
+        to: ref('news_item')
+        to_columns: [news_item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: place_local_news_id
+        description: "Primary key: md5(news_item_id | jurisdiction_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: news_item_id
+        description: "The story (news_item)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: jurisdiction_id
+        description: "The county, city, or town named in the headline (in the outlet's state), falling back to the outlet's home place (int_ia_local_news_site__place)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: site_key
+        description: "The news site: its host, or host/state/town on Patch."
+        data_type: text
+      - name: title
+        description: "The headline as the site printed it (link text, or the headline field of its page data)."
+        data_type: text
+      - name: match_text
+        description: "The first local government word the headline names (council, mayor, zoning, budget, vote…), as printed, when present; null when Jev approved the headline without a keyword match."
+        data_type: text
+      - name: url
+        description: "The story on the news site."
+        data_type: text
+      - name: archive_url
+        description: "The Internet Archive's saved copy of the homepage that listed the story."
+        data_type: text
+      - name: author
+        description: "Journalist byline when available from embedded page data (#4991)."
+        data_type: text
+      - name: publisher
+        description: "The curated outlet name (news_outlet.outlet_name), else the site's own name (og:site_name), else its site_key."
+        data_type: text
+      - name: story_at
+        description: "The date in the story's URL, else when a saved homepage first listed it."
+        data_type: timestamptz
+      - name: story_at_precision
+        description: "'exact' when the URL dates the story, 'about' when the date is when a homepage first listed it."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments: {values: ['exact', 'about']}
+      - name: state_code
+        description: "Two-letter state code of the place."
+        data_type: text
+      - name: state
+        description: "Full state name of the place."
+        data_type: text
+
+unit_tests:
+  - name: place_local_news_keeps_local_government_headlines_only
+    model: place_local_news
+    given:
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select 'a' as news_item_id, 'ia_local_news' as source, 'tuscaloosa-example.org' as outlet_key, 'https://tuscaloosa-example.org/council-delays-budget-vote' as url, 'City Council delays budget vote until January' as title, null::text as archive_url, 'Jane Reporter'::text as author, '2026-12-15'::timestamptz as published_at, '2026-12-15'::timestamptz as story_at
+          union all
+          select 'b', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/holiday-lights-open-downtown', 'Holiday lights open downtown this weekend', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'c', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/sports/county-commission-cup-final', 'County commission cup final set for Friday', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'e', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race', 'Mary Jones joins city council race', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'd', 'gdelt_gkg', 'tuscaloosa-example.org', 'https://example.com/mayor-signs-order', 'Mayor signs new order on parking', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'f', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget', 'City Council approves budget', null, null, null, '2026-12-16'::timestamptz
+      - input: ref('news_item')
+        format: sql
+        rows: |
+          select 'a' as news_item_id, 'https://tuscaloosa-example.org/council-delays-budget-vote' as url
+          union all select 'b', 'https://tuscaloosa-example.org/holiday-lights-open-downtown'
+          union all select 'c', 'https://tuscaloosa-example.org/sports/county-commission-cup-final'
+          union all select 'd', 'https://example.com/mayor-signs-order'
+          union all select 'e', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race'
+          union all select 'f', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget'
+      - input: ref('stg_jev__news_headline_screen')
+        format: sql
+        rows: |
+          select 'a' as news_item_id, true as is_local_government_action
+          union all select 'b', false
+          union all select 'c', true
+          union all select 'd', true
+          union all select 'e', true
+          union all select 'f', true
+      - input: ref('int_ia_local_news_site__place')
+        format: sql
+        rows: |
+          select 'tuscaloosa-example.org' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
+          union all select 'patch.com/alabama/tuscaloosa', 'tuscaloosa_0177256'
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://www.tuscaloosa-example.org' as website_url, 'Tuscaloosa Example News' as outlet_name
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select 'tuscaloosa-example.org' as site_key, 'Tuscaloosa Example' as home_site_name
+          union all select 'patch.com/alabama/tuscaloosa', 'Tuscaloosa, AL Patch'
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'tuscaloosa_0177256' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name, 'Tuscaloosa' as name, 'city' as jurisdiction_type
+      - input: ref('news_given_names')
+        format: sql
+        rows: |
+          select 'mary' as name
+      - input: ref('news_given_name_ordinary_words')
+        format: sql
+        rows: |
+          select 'grace' as name
+      - input: ref('news_withhold_terms')
+        format: sql
+        rows: |
+          select 'arrested' as term, false as case_sensitive
+          union all select 'DUI' as term, true as case_sensitive
+      - input: ref('person_government')
+        format: sql
+        rows: |
+          select 'Walt Maddox' as full_name, 'AL' as state_code, true as is_current
+      - input: ref('trending_term_public_figure')
+        format: sql
+        rows: |
+          select 'nobody listed' as term
+    expect:
+      rows:
+        - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example News", author: "Jane Reporter", story_at_precision: exact}
+
+  - name: place_local_news_reassigns_jurisdiction_from_headline
+    model: place_local_news
+    given:
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select 'c1' as news_item_id, 'ia_local_news' as source, 'tuscaloosathread.com' as outlet_key, 'https://tuscaloosathread.com/greensboro-mayor' as url, 'Greensboro mayor suspends police chief after review' as title, null::text as archive_url, null::text as author, '2026-12-18'::timestamptz as published_at, '2026-12-18'::timestamptz as story_at
+          union all
+          select 'c2', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/walker-county-dc', 'Walker County approves data center off Interstate 22', null, null, '2026-12-10'::timestamptz, '2026-12-10'::timestamptz
+          union all
+          select 'c3', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/county-commission', 'Tuscaloosa County Commission approves budget', null, null, '2026-12-05'::timestamptz, '2026-12-05'::timestamptz
+          union all
+          select 'c4', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/local-budget', 'City Council approves budget', null, null, '2026-12-04'::timestamptz, '2026-12-04'::timestamptz
+      - input: ref('news_item')
+        format: sql
+        rows: |
+          select 'c1' as news_item_id, 'https://tuscaloosathread.com/greensboro-mayor' as url
+          union all select 'c2', 'https://tuscaloosathread.com/walker-county-dc'
+          union all select 'c3', 'https://tuscaloosathread.com/county-commission'
+          union all select 'c4', 'https://tuscaloosathread.com/local-budget'
+      - input: ref('stg_jev__news_headline_screen')
+        format: sql
+        rows: |
+          select 'c1' as news_item_id, true as is_local_government_action
+          union all select 'c2', true
+          union all select 'c3', true
+          union all select 'c4', true
+      - input: ref('int_ia_local_news_site__place')
+        format: sql
+        rows: |
+          select 'tuscaloosathread.com' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://tuscaloosathread.com' as website_url, 'Tuscaloosa Thread' as outlet_name
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select 'tuscaloosathread.com' as site_key, 'Tuscaloosa Thread' as home_site_name
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'tuscaloosa_0177256' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name, 'Tuscaloosa' as name, 'city' as jurisdiction_type
+          union all select 'tuscaloosa_01125', 'AL', 'Alabama', 'Tuscaloosa County', 'county'
+          union all select 'greensboro_0131720', 'AL', 'Alabama', 'Greensboro', 'city'
+          union all select 'walker_01127', 'AL', 'Alabama', 'Walker County', 'county'
+      - input: ref('news_given_names')
+        format: sql
+        rows: |
+          select 'mary' as name
+      - input: ref('news_given_name_ordinary_words')
+        format: sql
+        rows: |
+          select 'grace' as name
+      - input: ref('news_withhold_terms')
+        format: sql
+        rows: |
+          select 'arrested' as term, false as case_sensitive
+          union all select 'DUI' as term, true as case_sensitive
+      - input: ref('person_government')
+        format: sql
+        rows: |
+          select 'Walt Maddox' as full_name, 'AL' as state_code, true as is_current
+      - input: ref('trending_term_public_figure')
+        format: sql
+        rows: |
+          select 'nobody listed' as term
+    expect:
+      rows:
+        - {news_item_id: c1, jurisdiction_id: greensboro_0131720}
+        - {news_item_id: c2, jurisdiction_id: walker_01127}
+        - {news_item_id: c3, jurisdiction_id: tuscaloosa_01125}
+        - {news_item_id: c4, jurisdiction_id: tuscaloosa_0177256}

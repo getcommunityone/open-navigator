@@ -12,7 +12,7 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 
 | Row | Counts | Last activity |
 |---|---|---|
-| **1 · Discover** | Governments we hold a meeting video for, or whose channel we know, out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072), [#4228](https://github.com/getcommunityone/open-navigator/issues/4228)). The line under the bar splits the total into three: with a video or channel, searched with nothing found, and not searched yet. Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url`, a known channel or a video, leaving out Census-designated places and statistical townships with no government. The rest show as "no video yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
+| **1 · Discover** | Governments we hold a meeting video for, or whose channel we know, out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072), [#4228](https://github.com/getcommunityone/open-navigator/issues/4228)). The line under the bar splits the total into three: with a video or channel, searched with nothing found, and not searched yet. Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url`, a known channel or a video, leaving out Census-designated places and statistical townships with no government. The rest show as "no video yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, a finished search, or a website check (`site_checked_at`, [#4593](https://github.com/getcommunityone/open-navigator/issues/4593)); while Discover runs, also its log |
 | **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
@@ -41,6 +41,43 @@ reading government websites, and searches start again by themselves after midnig
 Local warehouse, 2026-12-16: 5,026 of 52,831 places with a video or channel, 2,309 searched with nothing found, 45,496
 not searched yet. Many videos come from few places, which is how we hold hundreds of thousands of videos for 1 place in
 10. The Census counts about 91,000 local governments; about 39,300 are special districts, which this row leaves out.
+
+## Discover: pace and ETA
+
+([#4593](https://github.com/getcommunityone/open-navigator/issues/4593)) The Discover row has its own pace and ETA,
+like the transcripts row, but counted in places, not files:
+
+- **Places left** is the row's "not searched yet" count for the scope shown.
+- **The pace** is places whose search finished (`channel_checked_at`) in the last 24 hours (`searched_24h`). The
+  YouTube API allows only so many searches a day, so the window is a whole day: one quota allowance, not the burst
+  just after midnight.
+- **When today's searches are used up**, the pace stays the last 24 hours, and only the note changes: it says searches
+  resume after midnight Pacific. Today's count since midnight Pacific (`searched_today`) is not the day's allowance. A
+  run keeps stamping places whose own website gives the channel after the quota runs out, and the 24-hour window
+  always holds today's, so today's count can only understate the pace.
+- **A state's ETA** assumes the run comes back to that state, because the run works one state at a time; its note
+  says so.
+- **No pace, no ETA.** With no search in the window, the row shows "—" and says why. It never shows a made-up time.
+- **Long ETAs in plain words:** minutes and hours under 2 days, then whole days ("3 days"), then "over a year".
+- **Expanded row:** seconds per place and the last place finished, from the tail of the running
+  `launch_discover_*.log` (the gap between "Discovering YouTube channels for ..." lines; pauses of an hour or more
+  are left out). This counts every place the run works through, searched or skipped for quota, so it is the run's
+  speed, while the ETA counts only finished searches.
+
+The API fills `searched_24h`, `searched_today`, `rate_per_hour`, `eta_hours`, `eta_basis` (`last_24h`, `done` or
+empty) and `eta_note` on each Discover row (`api/batch_jobs/discover_eta.py`), and `seconds_per_place`,
+`last_place` and `last_place_at` on the running Discover step of `GET /api/batch-jobs/launch`. The page words them in
+`web_app/src/components/batch/discoverPaceLogic.ts`.
+
+Why Last activity lagged: Discover's clock read only `discovered_at` and `channel_checked_at`. With the day's
+searches used up, a run still checks each place's website but stamps only `site_checked_at` (the search wasn't done),
+so the clock stopped until the next channel was loaded. It now reads `site_checked_at` too, and while Discover runs
+the column also follows its log, so it moves even when the page shows its saved copy.
+
+Local warehouse, 2026-12-18 10:58 CST, national, with the day's searches used up at 08:03 CST: 84,415 places not
+searched yet, 216 searched in the last 24 hours (131 since midnight Pacific; stamps kept landing after the quota ran
+out, 7 in the 09:00 hour and 5 in the 10:00 hour). At the last 24 hours' rate that is about 9,379 hours, or 391 days:
+"over a year".
 
 ## Speaker-labelled transcripts
 
@@ -109,6 +146,7 @@ While a stage runs, its row shows the run's pace and estimated finish next to th
 A slow run (Discover took 35 hours for 1,713 places) is visible without expanding the row. The pace is the same live
 seconds-per-file the expanded row uses, so it turns amber and slows every tick once the stage is stalled. A stage with no
 pace yet shows none. Code: `stagePaceLabel` in `web_app/src/lib/batchStagePace.ts`, tested in `batchStagePace.test.ts`.
+Discover shows places searched a day and its own ETA instead (see [Discover: pace and ETA](#discover-pace-and-eta)).
 
 ## Times and zones
 
@@ -130,8 +168,10 @@ that, they went out with no zone, and an Eastern browser read every stamp as an 
 ## The daily Gemini audio pass on the free keys
 
 ([#3973](https://github.com/getcommunityone/open-navigator/issues/3973)) Free Gemini quota resets at midnight
-Pacific and is lost if unused. The daily run is meant to start at **00:30 America/Los_Angeles**, after the reset.
-Putting it on this machine's scheduler is the owner's step; nothing starts it yet.
+Pacific and is lost if unused. The daily run starts at **00:30 America/Los_Angeles**, after the reset,
+from a systemd user timer on the warehouse machine (`packages/llm/systemd/gemini-free-daily.*`, 2026-12-20; see "The
+timer" below). Until then a hand-started worker ran it, and a reboot at 23:46 CST on 2026-12-17 killed it while it
+waited for the reset, so no free reads ran on 12-18 or 12-19.
 
 - One meeting at a time, on one key at a time (owner, 2026-12-16): each key tagged `GEMINI_KEY_TIER_n=free`, in number
   order, is used until its daily quota is gone, and only then does the next one start. An untagged key counts as paid and is never used, and
@@ -152,7 +192,42 @@ python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key
 python -m llm.gemini.free_daily --meetings meetings.json             # the run
 ```
 
+A meeting that already has a finished transcript (`transcribe-*.txt` under `data/cache/gemini_audio/<video_id>/`) is
+left out, so the timer can read the same list every day. A meeting with only some slices saved stays in, and its saved
+slices are reused.
+
 Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`.
+
+### The timer
+
+Each day it first rebuilds `data/cache/gemini_free_daily/meetings.json` with `python -m llm.gemini.free_daily_list`,
+then runs the pass on it, then `python -m llm.claude.load_pass2 --pass1-unread` (it calls no model), and appends all
+three to `data/cache/gemini_free_daily/free_daily.log`, where the [job alerts](job-alerts.md) see it. If the machine
+was off at 00:30 Pacific, the run starts when it is back.
+
+**The list** (2026-12-20). `free_daily_list` reads the free side-or-vote scores (`llm.claude.side_vote_score score`
+output: `data/cache/overnight_20261214/score/*.jsonl`, and any newer files in `data/cache/side_vote_score/`) and keeps
+the unread 2026 YouTube meetings: no Pass 1 transcript, no read in `bronze.bronze_meeting_pass2_turn` or
+`gold.meeting_reading`, a place, and at least 10 minutes. Each row says whether the data-centers topic was heard
+(`data_center`), whether there was public speaking near the topic (`public_comment`) and its `score`, which is the
+order `free_daily` reads them in. For a data-center meeting both come from the data-centers topic; for any other, from
+its best-scoring topic. It reads only the local warehouse and refuses any other database. If the rebuild fails or keeps nothing, the old list stays. On 2026-12-20
+the list held 6,256 unread 2026 meetings (545 on data centers, 2,897 with public comment; about 12,600 hours of
+video), about three weeks of free quota at the 35 hours of video an hour the free run reads. Meetings captioned after 2026-12-14 stay current via `side-vote-score-nightly.timer` (`00:00` Pacific, 30 minutes
+before `gemini-free-daily.timer`), which runs `python -m llm.claude.side_vote_score_nightly` to score only new
+`(video_id, topic_slug)` pairs not already in `data/cache/overnight_20261214/score/*.jsonl` or
+`data/cache/side_vote_score/*.jsonl` and writes `data/cache/side_vote_score/<YYYY-MM-DD>.jsonl` (#4931). It makes no
+model call. Install both timers with `python -m core_lib.systemd_units install`.
+
+| Step | Command |
+|---|---|
+| Install | `mkdir -p data/cache/gemini_free_daily && cp packages/llm/systemd/gemini-free-daily.* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now gemini-free-daily.timer` |
+| See when it runs next | `systemctl --user list-timers gemini-free-daily.timer` |
+| Run it now | `systemctl --user start --no-block gemini-free-daily.service` |
+| See how the last run went | `systemctl --user status gemini-free-daily.service` and `tail data/cache/gemini_free_daily/free_daily.log` |
+| Stop it | `systemctl --user disable --now gemini-free-daily.timer` |
+
+Don't run it beside a hand-started worker on the same keys: the keys are used one at a time (owner, 2026-12-16).
 
 **Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
 

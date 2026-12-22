@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_ia_local_news__site
+    description: >
+      Local news sites from the Internet Archive's Local News – U.S. seed list (#4896), one row per site_key, with
+      what each one's newest saved homepage in the Wayback Machine declares (title, site name, description,
+      JSON-LD locality and region). Homepage columns are null until the GitHub Actions run is loaded.
+    columns:
+      - name: site_key
+        description: "Primary key: host, or host/state/town on Patch."
+        tests: [unique, not_null]

@@ -1,0 +1,84 @@
+version: 2
+
+models:
+  - name: meeting_internet_archive
+    description: >
+      Served government meetings from archive.org's Community Media collection matched to a jurisdiction (#4889, #4740).
+      Links to archive.org as the source and embed player, plus the YouTube ID when the item carries one.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: identifier
+        data_type: text
+        description: Archive.org item identifier (primary key).
+        constraints:
+          - type: primary_key
+          - type: not_null
+        data_tests:
+          - not_null
+          - unique
+      - name: jurisdiction_id
+        data_type: text
+        description: Matched jurisdiction identifier.
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: source_url
+        data_type: text
+        description: Canonical archive.org item page URL.
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: embed_url
+        data_type: text
+        description: Archive.org embed player URL.
+        constraints:
+          - type: not_null
+      - name: title
+        data_type: text
+        description: Meeting title from archive.org metadata.
+      - name: meeting_date
+        data_type: date
+        description: Meeting date reported on archive.org.
+      - name: creator
+        data_type: text
+        description: Channel/uploader name (e.g. City of Tuscaloosa, ATL26, FGTV).
+      - name: youtube_video_id
+        data_type: text
+        description: YouTube video ID carried in the archive.org identifier, if present.
+      - name: youtube_url
+        data_type: text
+        description: Watch URL on YouTube when youtube_video_id is present.
+      - name: match_method
+        data_type: text
+        description: How the item matched a jurisdiction (youtube_id or uploader_seed).
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['youtube_id', 'uploader_seed']
+      - name: in_meeting_video_jurisdiction
+        data_type: boolean
+        description: True when youtube_video_id already appears in meeting_video_jurisdiction.
+        constraints:
+          - type: not_null
+      - name: subjects
+        data_type: text[]
+        description: Topic tags from archive.org item metadata (#5012).
+      - name: has_transcript
+        data_type: boolean
+        description: True only when real captions/transcript segments have been loaded.
+        constraints:
+          - type: not_null
+      - name: summary_status
+        data_type: text
+        description: Summary state ('none' until an authorized summary exists).
+        constraints:
+          - type: not_null
+      - name: fetched_at
+        data_type: timestamp with time zone
+        description: When the archive.org metadata was fetched into bronze.

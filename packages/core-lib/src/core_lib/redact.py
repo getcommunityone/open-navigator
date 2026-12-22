@@ -74,6 +74,27 @@ def env_secret_values(env: Mapping[str, str] | None = None) -> list[str]:
     return sorted(values, key=len, reverse=True)
 
 
+# The last process environment seen and its secret values (#4513). Building the list reads every variable through a
+# regex; done for every log line it made the batch-jobs status call take 18 to 48 s. A copy of the environment is
+# about a hundredth of that, and comparing it says whether anything was added, removed or changed since. The list is
+# built from that same copy, so the two always agree, and a plain assignment stores them together (no lock: a lock held
+# across a fork would hang the child).
+_env_cache: tuple[dict, list[str]] | None = None
+
+
+def _process_env_secret_values() -> list[str]:
+    """``env_secret_values()`` for ``os.environ``, rebuilt only when the environment has changed."""
+    global _env_cache
+    raw = getattr(os.environ, "_data", None)
+    snapshot = dict(raw) if isinstance(raw, dict) else dict(os.environ)
+    cached = _env_cache
+    if cached is not None and cached[0] == snapshot:
+        return cached[1]
+    values = env_secret_values({os.fsdecode(k): os.fsdecode(v) for k, v in snapshot.items()})
+    _env_cache = (snapshot, values)
+    return values
+
+
 def redact_secrets(text: str, *, known_values: list[str] | None = None) -> str:
     """``text`` with credentials replaced by ``***``.
 
@@ -88,7 +109,7 @@ def redact_secrets(text: str, *, known_values: list[str] | None = None) -> str:
     out = _BEARER.sub(lambda m: m.group(1) + MASK, out)
     for shape in _SHAPES:
         out = shape.sub(MASK, out)
-    for value in env_secret_values() if known_values is None else known_values:
+    for value in _process_env_secret_values() if known_values is None else known_values:
         if value and value in out:
             out = out.replace(value, MASK)
     return out

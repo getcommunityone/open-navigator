@@ -14,9 +14,11 @@ from api.routes import topic_survey as ts
 
 
 class _Conn:
-    def __init__(self, measure=None, areas=None, topic=None, missing=False):
+    def __init__(self, measure=None, areas=None, topic=None, missing=False, zctas=None, zctas_missing=False):
         self.measure = measure
         self.areas = areas or []
+        self.zctas = zctas or []
+        self.zctas_missing = zctas_missing
         self.topic = topic if topic is not None else {"topic_id": 100144, "query_id": "access-to-health-care"}
         self.missing = missing
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
@@ -33,6 +35,10 @@ class _Conn:
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
+        if sql is ts._ZCTAS_SQL:
+            if self.zctas_missing:
+                raise asyncpg.exceptions.UndefinedTableError("missing")
+            return self.zctas
         return self.areas if sql is ts._AREAS_SQL else []
 
 
@@ -148,3 +154,48 @@ def test_other_surveys_have_no_poll_fields(monkeypatch) -> None:
     conn = _Conn(measure=_MEASURE, areas=[_area()])
     a = _get(monkeypatch, conn, "/api/topics/100144/survey-map").json()["areas"][0]
     assert a["pollster"] is None and a["question_text"] is None and a["favor_pct"] is None
+
+
+# #3117: a county's ZIP areas. Fixture values only.
+def _zcta(**kw) -> dict[str, Any]:
+    base = {"zcta": "35401", "county_fips": "01125", "state_code": "AL", "state": "Alabama",
+            "value_pct": Decimal("2.50"), "ci_low": Decimal("2.00"), "ci_high": Decimal("3.00")}
+    base.update(kw)
+    return base
+
+
+def test_county_fips_adds_its_zip_areas(monkeypatch) -> None:
+    conn = _Conn(measure=_MEASURE, areas=[_area()], zctas=[_zcta(), _zcta(zcta="35404", ci_low=None)])
+    body = _get(monkeypatch, conn, "/api/topics/access-to-health-care/survey-map",
+                {"state": "AL", "county_fips": "01125"}).json()
+    assert body["county_fips"] == "01125" and len(body["areas"]) == 1
+    assert [z["zcta"] for z in body["zctas"]] == ["35401", "35404"]
+    assert body["zctas"][0]["value_pct"] == 2.5 and body["zctas"][1]["ci_low"] is None
+    _, params = next(c for c in conn.calls if c[0] is ts._ZCTAS_SQL)
+    assert params == ("m1", "01125")
+
+
+def test_no_county_no_zip_areas(monkeypatch) -> None:
+    conn = _Conn(measure=_MEASURE, areas=[_area()], zctas=[_zcta()])
+    body = _get(monkeypatch, conn, "/api/topics/access-to-health-care/survey-map", {"state": "AL"}).json()
+    assert body["zctas"] == [] and body["county_fips"] is None
+    assert not any(c[0] is ts._ZCTAS_SQL for c in conn.calls)
+
+
+def test_state_level_measure_has_no_zip_areas(monkeypatch) -> None:
+    conn = _Conn(measure={**_MEASURE, "area_level": "state"}, areas=[_area()], zctas=[_zcta()])
+    body = _get(monkeypatch, conn, "/api/topics/access-to-health-care/survey-map", {"county_fips": "01125"}).json()
+    assert body["zctas"] == []
+    assert not any(c[0] is ts._ZCTAS_SQL for c in conn.calls)
+
+
+def test_zip_table_missing_keeps_the_county_map(monkeypatch) -> None:
+    conn = _Conn(measure=_MEASURE, areas=[_area()], zctas_missing=True)
+    body = _get(monkeypatch, conn, "/api/topics/access-to-health-care/survey-map", {"county_fips": "01125"}).json()
+    assert body["available"] is True and len(body["areas"]) == 1 and body["zctas"] == []
+
+
+def test_bad_county_fips_is_refused(monkeypatch) -> None:
+    conn = _Conn(measure=_MEASURE)
+    r = _get(monkeypatch, conn, "/api/topics/access-to-health-care/survey-map", {"county_fips": "1125"})
+    assert r.status_code == 422

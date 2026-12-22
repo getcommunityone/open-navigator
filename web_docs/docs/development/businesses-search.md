@@ -136,6 +136,49 @@ figures), which fills the bronze tables.
 4. [#1091](https://github.com/getcommunityone/open-navigator/issues/1091): Businesses in the API and on the site,
    merged last.
 
+## Searching a name exactly (#4366, 2026-12-18)
+
+An organization or a public figure asks "were we named in a meeting?". Searching the words anywhere can't answer that:
+on 2026-12-17 a two-word name returned about 884 meetings, and only 591 held the name.
+
+**The rule.** Put the name in double quotes (`"delta dental"`) and the meetings, transcripts and meeting documents in
+search match those words together, whole and in order. Without quotes nothing changes: every word, in any order.
+
+- The text match uses `websearch_to_tsquery` when the words hold a double quote (`text_tsquery` in
+  `api/routes/search_postgres.py`), `plainto_tsquery` otherwise, in each list and in its count, so a tab's total
+  matches its list. The title match drops the quote marks.
+- `"CareJourney"` is one word and doesn't match "care journey". `"ADA"` alone is the letters ADA, never the American
+  Dental Association: search the full name.
+- Words are matched after English stemming, as every search here is ("dental" also finds "dentals").
+- Counted on the local warehouse, 2026-12-18: `"delta dental"` is in 366 transcripts, against 1,409 that hold both
+  words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
+  rows are cleaned, so a few are missed.
+
+Still to do here: a dedicated mentions page (a private resident's name gets no mentions page, and results keep the
+"First L." rule).
+
+### Zero-mention count (`meetings_searched`, #4366 slice 3, 2026-12-19)
+
+When a quoted exact-name search (for example `"Metopio"` or `"Arcadia Analytics"`) returns `0` matches across meetings
+and transcripts (with no timed-out types), `/api/search` attaches an optional `meetings_searched` integer computed from
+the 1-hour cached `count_documents(query=None, ...)` for the same place and date scope. `NothingFound` renders
+`No mentions found in N meetings we searched.` (unquoted searches and non-zero results omit the field).
+
+### Known spellings (`organization_spelling`, #4366 slice 2, 2026-12-19)
+
+Captions mishear organization names. Verified alternate spellings live in
+`dbt_project/seeds/organization_spelling.csv` (one row per `(organization_key, spelling)`, each with an `evidence_url`
+pointing to a meeting record that shows the spelling — never guessed at search time):
+
+- When a reader searches a single quoted name (`"dentaquest"`, `"dental quest"`, `"denta quest"`, `"dentiquest"`),
+  `expand_phrase_spellings` in `api/routes/search_postgres.py` expands the `websearch_to_tsquery` parameter to match all
+  verified spellings in that row group, in both rows and tab counts across meetings, transcripts, and meeting documents.
+- Title `ILIKE` legs and unquoted searches are unchanged; rows missing `evidence_url` are ignored.
+- Initial warehouse-verified entries (DentaQuest):
+  - `denta quest` — `https://www.openpublica.com/meetings/6867b890711a856cffbe7c39` (Sacramento County Board of Supervisors, 2025-05-14)
+  - `dentiquest` — `https://www.openpublica.com/meetings/6867b890711a856cffbe7c39` (same meeting)
+  - `dental quest` — `https://www.youtube.com/watch?v=ifb93PBrLBM` (Health Hospitals & Social Services Committee, 2019-07-16)
+
 ## Related
 
 - [#1063](https://github.com/getcommunityone/open-navigator/issues/1063): applicants and petitioners linked to the

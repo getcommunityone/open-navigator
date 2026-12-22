@@ -18,7 +18,7 @@ import QuoteCard, { type RelatedBillView } from './QuoteCard'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import { pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
-import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
+import { isNarrowScreen, isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
@@ -38,6 +38,8 @@ export interface MapPassage {
   evidence?: string | null
   jump_url?: string | null
   video_url?: string | null
+  /** Direct playable https://archive.org/ media URL fallback when there is no YouTube recording (#3064). */
+  audio_url?: string | null
   /** The recording's YouTube id and the passage's start, when known (#1108). */
   video_id?: string | null
   start_seconds?: number | null
@@ -214,6 +216,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   })
   keyboardKeyed.current = keyNav.keyed
   const touch = isTouchOnly()
+  // #4566: a narrow screen with a hover pointer still gets words true for a finger and a mouse.
+  const narrow = !touch && isNarrowScreen()
   // A click, or a tap on a phone (no card there, #1277), tells the state's story at once.
   const onDot = (fips: string) => pick(fips)
   boxActs.current = {
@@ -278,8 +282,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     totalMeetings: total,
     topPlaces: withMtgs.slice(0, 2).map((r) => stateNameOf(r.state_code)),
   }, { map: true })
-  const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
-  const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
+  const title = insight.kind === 'none' ? 'Meetings whose records mention data centers, by state · National' : insight.title
+  const caption = `Meetings whose records mention data centers, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
   const legend: LegendItem[] = [
     ...(banded ? stanceMapKey.stances() : []),
     max > 0
@@ -307,6 +311,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           meeting={passage?.meeting_title}
           stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
           videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
+          audioUrl={passage?.audio_url ?? null}
           startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
           url={passage ? passage.jump_url ?? passage.video_url : null}
           speakerName={passage?.speaker_display_name ?? null}
@@ -385,15 +390,20 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </span>
         }
       >
-      <div className="stance-map-stage">
+      <div className="stance-map-stage" style={{ position: 'relative' }}>
       {keyNav.sr}
+      {drawn < grid.dots.length && (
+        <div className="pointer-events-none absolute inset-0 z-10" data-testid="dot-map-grid-skeleton">
+          <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
+        </div>
+      )}
       <svg
         ref={svgRef}
         viewBox={vb}
         className="stance-map-svg"
         data-map="national"
         data-grid-complete={drawn >= grid.dots.length ? '' : undefined}
-        aria-label={`Dot map of meetings where a data center came up, by state, nationally${scopeStateCode ? `, with ${stateNameOf(scopeStateCode)} highlighted (the story is scoped to ${scopeLabel})` : ''}. ${listed.length} ${listed.length === 1 ? 'state has' : 'states have'} at least one.`}
+        aria-label={`Dot map of meetings whose records mention data centers, by state, nationally${scopeStateCode ? `, with ${stateNameOf(scopeStateCode)} highlighted (the story is scoped to ${scopeLabel})` : ''}. ${listed.length} ${listed.length === 1 ? 'state has' : 'states have'} at least one.`}
         {...keyNav.svgProps}
       >
         {grid.dots.slice(0, drawn).map((d, i) => {
@@ -460,7 +470,9 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           ? 'Tap a state to open its story, or choose one.'
           : hover
             ? `${readout(hover)} ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
-            : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
+            : narrow
+              ? 'Tap or click a state to open its story.'
+              : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
       </p>
       {cardEl && (slot ? createPortal(cardEl, slot) : cardEl)}
       <details className="stance-map-table">

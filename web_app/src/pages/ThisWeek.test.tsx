@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { EditionView, editionTitle, groupArchive, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
+import ThisWeek, { comingUpTitle, EditionView, editionTitle, groupArchive, groupByGovernment, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
@@ -29,6 +29,8 @@ function line(section: string, kind: EditionLine['source_kind'], rank: number, o
     votes_no: null,
     decision_count: null,
     meeting_count: null,
+    start_time: null,
+    location: null,
     ...over,
   }
 }
@@ -46,6 +48,7 @@ function edition(over: Partial<EditionDetail> = {}): EditionDetail {
     upcoming_count: 0,
     topic_count: 0,
     is_quiet: false,
+    is_live: false,
     published_at: '2026-12-07T12:00:00+00:00',
     previous_week_start: '2026-11-23',
     next_week_start: null,
@@ -69,6 +72,7 @@ function list(editions: EditionDetail[], over: Partial<EditionList> = {}): Editi
       upcoming_count: e.upcoming_count,
       topic_count: e.topic_count,
       is_quiet: e.is_quiet,
+      is_live: e.is_live,
       published_at: e.published_at,
     })),
     reason: editions.length ? null : 'no editions yet for this place',
@@ -102,12 +106,6 @@ describe('weekLabel (#3514)', () => {
   it('puts the place and the week in the title', () => {
     expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('Our Town Weekly · Sherborn, Massachusetts · 7–13 December 2026')
     expect(editionTitle(null, null)).toBe('Our Town Weekly')
-  })
-  it('links a YouTube recording at its moment, other links as they are', () => {
-    expect(lineHref({ source_url: 'https://www.youtube.com/watch?v=abcdefghijk', start_seconds: 95 })).toBe(
-      'https://www.youtube.com/watch?v=abcdefghijk&t=95',
-    )
-    expect(lineHref({ source_url: 'https://example.gov/agenda.pdf', start_seconds: 95 })).toBe('https://example.gov/agenda.pdf')
   })
 })
 
@@ -162,7 +160,8 @@ describe('This week page (#3514)', () => {
     })
     const html = render(`/this-week/${SHERBORN}/2026-11-23`, SHERBORN, list([e]), [e])
     expect(html).toContain('No meetings were recorded in Sherborn this week.')
-    expect(html).toContain('Coming up 30 November – 6 December 2026')
+    // Read after the following week has passed, the section has no dates left to name (release review 2026-12-18).
+    expect(html).toMatch(/Coming up( 30 November – 6 December 2026)?</)
     expect(html).toContain('No agenda posted yet.')
     expect(html).toContain(`/this-week/${SHERBORN}/2026-11-09`)
     expect(html).not.toContain('Meetings held')
@@ -299,18 +298,100 @@ describe('Coming up names its dates and skips days that have passed (#4441)', ()
     expect(html).toContain('Future Board')
     expect(html).toContain('Undated Board')
   })
-  it('says the meetings have been held when every line has passed', () => {
+  it('links to the town\'s Meetings tab instead of an empty section when every line has passed (release review 2026-12-18)', () => {
     const e = edition({
       week_start: '2026-12-07',
       sections: { decisions: [], meetings: [], topics: [], next_week: [upcoming(1, '2026-12-15', 'Past Board')], analysed_since: [] },
     })
     const html = view(e, '2026-12-17')
-    expect(html).toContain('These meetings have now been held.')
+    expect(html).not.toContain('These meetings have now been held.')
+    expect(html).not.toContain('data-testid="next_week"')
     expect(html).not.toContain('No agenda posted yet.')
+    expect(html).toContain(`href="/jurisdiction/${SHERBORN}/meetings"`)
+    expect(html).toContain('See the next meetings in Sherborn')
+    expect(html).toContain('data-testid="next_week-later"')
+  })
+  it('dates the section from the reader\'s day once part of the week has passed', () => {
+    expect(comingUpTitle('2026-12-07', '2026-12-18')).toBe('Coming up 18–20 December 2026')
+    expect(comingUpTitle('2026-12-07', '2026-12-10')).toBe('Coming up 14–20 December 2026')
+    expect(comingUpTitle('2026-12-07', '2026-12-20')).toBe('Coming up 20 December 2026')
+    expect(comingUpTitle('2026-12-07', '2026-12-21')).toBe('Coming up')
+    expect(comingUpTitle('2026-11-23', '2026-12-01')).toBe('Coming up 1–6 December 2026')
+    expect(rangeLabel('2026-12-29', '2027-01-03')).toBe('29 December 2026 – 3 January 2027')
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: { decisions: [], meetings: [], topics: [], next_week: [upcoming(1, '2026-12-19', 'Future Board')], analysed_since: [] },
+    })
+    expect(view(e, '2026-12-18')).toContain('Coming up 18–20 December 2026')
+  })
+  it('shows the posted start time and room on a Coming up line (#4577)', () => {
+    const e = edition({
+      week_start: '2026-12-07',
+      sections: {
+        decisions: [],
+        meetings: [],
+        topics: [],
+        next_week: [line('next_week', 'upcoming', 1, {
+          title: 'Council',
+          occurred_on: '2026-12-18',
+          source_url: 'https://example.gov/agenda.pdf',
+          start_time: '5:30 PM',
+          location: 'Council Chamber',
+        })],
+        analysed_since: [],
+      },
+    })
+    expect(view(e, '2026-12-18')).toContain('5:30 PM · Council Chamber')
+  })
+  it('hides an empty topics section; the counts line already says what was recorded', () => {
+    const html = view(edition({ week_start: '2026-12-07' }), '2026-12-10')
+    expect(html).not.toContain('No topics found')
+    expect(html).not.toContain('What came up')
+    expect(html).toContain('data-testid="counts"')
   })
   it('still says no agenda is posted when there were no lines', () => {
     const html = view(edition({ week_start: '2026-12-07' }), '2026-12-17')
     expect(html).toContain('No agenda posted yet.')
     expect(html).not.toContain('These meetings have now been held.')
+  })
+})
+
+describe('headlines open our own pages, never the source site (#4893)', () => {
+  const view = (e: EditionDetail) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <EditionView edition={e} archive={[]} today="2026-12-01" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const op = 'https://www.openpublica.com/meetings/6a8e5d4821c997fc88e9f3c9'
+  const html = view(
+    edition({
+      sections: {
+        decisions: [line('decisions', 'decision', 1, { title: 'Brewery permit', source_id: 'd1', source_url: 'https://example.gov/minutes.pdf' })],
+        meetings: [
+          line('meetings', 'meeting', 1, { title: 'Council meeting', source_id: 'openpublica:6a8e5d4821c997fc88e9f3c9', source_url: op }),
+          line('meetings', 'meeting', 2, { title: 'Board clip', source_id: 'granicus:dakota.granicus.com:clip1129', source_url: 'https://dakota.granicus.com/MediaPlayer.php?clip_id=1129' }),
+        ],
+        topics: [line('topics', 'topic', 1, { title: 'Housing', source_id: 'md5', start_seconds: 95, meeting_count: 2 })],
+        next_week: [line('next_week', 'upcoming', 1, { title: 'Council agenda', occurred_on: '2026-12-03', source_url: 'https://example.gov/agenda.pdf' })],
+        analysed_since: [],
+      },
+    }),
+  )
+  it('opens a decision, a meeting and the moment a topic came up on our pages, in the same tab', () => {
+    expect(html).toContain('href="/decisions/d1"')
+    expect(html).toContain('href="/meetings/openpublica/6a8e5d4821c997fc88e9f3c9"')
+    expect(html).toContain('href="/meetings/video/abcdefghijk?t=95"')
+    expect(html).not.toContain('openpublica.com')
+    expect(html).not.toContain('minutes.pdf')
+    expect(html).not.toContain('granicus.com')
+  })
+  it('shows a line we hold no page for as plain words, with a separate link named as the source', () => {
+    expect(html).toContain('<span class="font-semibold text-gray-900">Board clip</span>')
+    expect(html).toContain('<p class="font-semibold text-gray-900">Council agenda</p>')
+    expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the source<\/a>/)
+    expect(html.match(/target="_blank"/g)).toHaveLength(1)
   })
 })

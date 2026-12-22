@@ -31,6 +31,7 @@ import {
   formatDateRange,
   formatHeadcount,
   concernLabel,
+  concernSpan,
   concernSummary,
   formatIsoDate,
   meetingAttribution,
@@ -129,48 +130,16 @@ export default function DataCenters() {
           onPick={setScope}
         />
 
-        <section aria-labelledby="jobs-promised-heading" className="mt-4">
-          <h2 id={RECORD_NAMES.jobs.anchor} className="mb-1 text-xl font-semibold text-gray-900">
-            {recordName('jobs')}
-          </h2>
-          <p className="mb-4 text-sm text-gray-600">
-            What was said in public meetings about data-center jobs, quoted from the record.
-            Construction and operations jobs are listed separately.
-          </p>
-
-          {isLoading ? (
-            <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-              Loading jobs claims for {sentencePlace(scope.label)}…
-            </div>
-          ) : isError ? (
-            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              Couldn&apos;t load jobs claims.{' '}
-              {(error as { message?: string } | undefined)?.message ?? 'Please try again.'}{' '}
-              <button type="button" onClick={() => refetch()} className="font-medium underline">
-                Retry
-              </button>
-            </div>
-          ) : items.length === 0 ? (
-            <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-              No jobs claims found in meetings for {sentencePlace(scope.label)} yet.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <PhaseColumn
-                phase="construction"
-                claims={construction}
-                total={data?.totals?.construction ?? construction.length}
-                scopeLabel={scope.label}
-              />
-              <PhaseColumn
-                phase="operations"
-                claims={operations}
-                total={data?.totals?.operations ?? operations.length}
-                scopeLabel={scope.label}
-              />
-            </div>
-          )}
-        </section>
+        <JobsSection
+          isLoading={isLoading}
+          isError={isError}
+          error={error}
+          refetch={refetch}
+          construction={construction}
+          operations={operations}
+          totals={data?.totals}
+          scopeLabel={scope.label}
+        />
 
         <HearingsSection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
         <AgendaSection rawState={rawState} stateCode={stateCode} cityName={cityName} scopeLabel={scope.label} />
@@ -186,6 +155,73 @@ export default function DataCenters() {
         <ApplySection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
       </div>
     </div>
+  )
+}
+
+/**
+ * "Jobs promised" (#246): what was said in public meetings about data-center jobs. Like the hearings below, it is left
+ * out when no claim is on record in scope (release review v1.0.0-rc.1, 2026-12-18): an empty box under the page title
+ * only says what we don't have. Loading and a failed load still show, so a reader can retry.
+ */
+function JobsSection({
+  isLoading,
+  isError,
+  error,
+  refetch,
+  construction,
+  operations,
+  totals,
+  scopeLabel,
+}: {
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  refetch: () => unknown
+  construction: JobClaim[]
+  operations: JobClaim[]
+  totals: { construction?: number | null; operations?: number | null } | null | undefined
+  scopeLabel: string
+}) {
+  if (!isLoading && !isError && construction.length + operations.length === 0) return null
+  return (
+    <section aria-labelledby="jobs-promised-heading" className="mt-4">
+      <h2 id={RECORD_NAMES.jobs.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('jobs')}
+      </h2>
+      <p className="mb-4 text-sm text-gray-600">
+        What was said in public meetings about data-center jobs, quoted from the record.
+        Construction and operations jobs are listed separately.
+      </p>
+
+      {isLoading ? (
+        <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
+          Loading jobs claims for {sentencePlace(scopeLabel)}…
+        </div>
+      ) : isError ? (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Couldn&apos;t load jobs claims.{' '}
+          {(error as { message?: string } | undefined)?.message ?? 'Please try again.'}{' '}
+          <button type="button" onClick={() => refetch()} className="font-medium underline">
+            Retry
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <PhaseColumn
+            phase="construction"
+            claims={construction}
+            total={totals?.construction ?? construction.length}
+            scopeLabel={scopeLabel}
+          />
+          <PhaseColumn
+            phase="operations"
+            claims={operations}
+            total={totals?.operations ?? operations.length}
+            scopeLabel={scopeLabel}
+          />
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -373,8 +409,8 @@ function ConcernLine({
 }: {
   scopeLabel: string
   isNational: boolean
-  area: { concern: string; mention_count: number; objection_count: number; is_dominant: boolean; jurisdiction_name?: string | null }[]
-  national: { concern: string; mention_count: number; objection_count: number }[]
+  area: ConcernRow[]
+  national: ConcernRow[]
   loaded: boolean
 }) {
   if (!loaded) return null
@@ -383,24 +419,37 @@ function ConcernLine({
   const local = concernSummary(top)
   const nat = concernSummary(topNational)
   if (!local && !nat) return null
+  // #4566: each figure says the months it covers (from the rows' own first and last meetings; left out when unknown).
+  const span = (s: string | null) => (s ? ` (${s})` : '')
+  const natSpan = span(concernSpan(national))
   return (
     <p className="mb-3 rounded border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700">
       {isNational ? (
-        <>Across all recorded meeting objections, the top concern is {nat}.</>
+        <>In data center meetings on record nationally{natSpan}, {nat}.</>
       ) : local ? (
         <>
-          What residents{top?.jurisdiction_name ? ` of ${top.jurisdiction_name}` : ` in ${sentencePlace(scopeLabel)}`} raise most in
-          their meetings: {local}. Items that touch it are listed first.
-          {nat && <> Nationally: {nat}.</>}
+          In the recorded meetings{top?.jurisdiction_name ? ` of ${top.jurisdiction_name}` : ` in ${sentencePlace(scopeLabel)}`}
+          {span(concernSpan(area))}, {local}. Items that touch it are listed first.
+          {nat && <> Nationally{natSpan}, {nat}.</>}
         </>
       ) : (
         <>
           Not enough recorded objections in {sentencePlace(scopeLabel)} to rank by local concern, so items are listed by date.
-          {nat && <> Nationally, the top concern is {nat}.</>}
+          {nat && <> Nationally{natSpan}, {nat}.</>}
         </>
       )}
     </p>
   )
+}
+
+interface ConcernRow {
+  concern: string
+  mention_count: number
+  objection_count: number
+  is_dominant?: boolean
+  jurisdiction_name?: string | null
+  first_meeting_on?: string | null
+  last_meeting_on?: string | null
 }
 
 /** One meeting or hearing still ahead, with the words that tie it to data centers and where to take part. */
@@ -963,7 +1012,7 @@ function CommunityEventCard({ event }: { event: CommunityEvent }) {
               {highlightSnippet(s.evidence)}
             </blockquote>
             <p className="ml-4 text-xs text-gray-600">
-              <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-700 hover:underline">
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-700 underline hover:text-primary-900">
                 {s.publisher ?? 'Source'}
               </a>
               {s.source === 'company_feed' && ' (company press release)'}
@@ -982,7 +1031,7 @@ function CommunityEventCard({ event }: { event: CommunityEvent }) {
           <ul className="ml-4 list-disc">
             {candidates.map((r) => (
               <li key={r.video_url}>
-                <MeetingLink url={r.video_url} className="text-primary-700 hover:underline">
+                <MeetingLink url={r.video_url} className="text-primary-700 underline hover:text-primary-900">
                   {r.title ?? r.video_url}
                 </MeetingLink>
                 {r.channel && ` · ${r.channel}`}
@@ -1073,7 +1122,7 @@ function ProjectCard({ project }: { project: DataCenterProject }) {
             {figures.map((f) => (
               <li key={`${f.metric}-${f.source_url}-${f.value}`}>
                 {figureLabel(f.metric, f.value, f.unit)}: “{readableCase(f.source_excerpt)}”{' '}
-                <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
+                <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="text-primary-700 underline hover:text-primary-900">
                   source
                 </a>
               </li>
@@ -1093,9 +1142,9 @@ function ProjectCard({ project }: { project: DataCenterProject }) {
                 Held by {t.host} · Source:{' '}
                 {t.url ? (
                   t.url.startsWith('/') ? (
-                    <Link to={t.url} className="text-primary-700 hover:underline">{t.source_label}</Link>
+                    <Link to={t.url} className="text-primary-700 underline hover:text-primary-900">{t.source_label}</Link>
                   ) : (
-                    <a href={t.url} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
+                    <a href={t.url} target="_blank" rel="noopener noreferrer" className="text-primary-700 underline hover:text-primary-900">
                       {t.source_label}
                     </a>
                   )

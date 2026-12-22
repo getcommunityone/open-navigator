@@ -25,9 +25,9 @@ CITY = {
 
 def row(**over: Any) -> dict[str, Any]:
     base = {
-        "topic_upcoming_id": "a" * 32, "item_date": date(2031, 4, 1), "item_time": "6:00 PM", "body_name": "City Council",
-        "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/cal", "tentative": False,
-        "total": 3,
+        "upcoming_meeting_id": "a" * 32, "item_date": date(2031, 4, 1), "item_time": "6:00 PM", "body_name": "City Council",
+        "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/cal",
+        "agenda_url": None, "tentative": False, "total": 3,
     }  # fmt: skip
     return {**base, **over}
 
@@ -43,6 +43,8 @@ class _Conn:
         self.fetched: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any) -> Any:
+        if "meeting_participation" in sql:
+            return None
         return self.place
 
     async def fetch(self, sql: str, *params: Any) -> Any:
@@ -90,7 +92,8 @@ def test_lists_meetings_with_the_id_the_calendar_route_takes(get) -> None:
         [
             row(),
             row(
-                topic_upcoming_id="b" * 32,
+                upcoming_meeting_id="b" * 32,
+                agenda_url="https://example.gov/agenda.pdf",
                 item_time=None,
                 body_name=None,
                 title="Design Committee",
@@ -103,16 +106,36 @@ def test_lists_meetings_with_the_id_the_calendar_route_takes(get) -> None:
     assert body["total"] == 3 and body["jurisdiction_id"] == "testville_0100001"
     first, second = body["items"]
     assert first == {
-        "topic_upcoming_id": "a" * 32, "date": "2031-04-01", "time": "6:00 PM", "body_name": "City Council",
+        "upcoming_meeting_id": "a" * 32, "date": "2031-04-01", "time": "6:00 PM", "body_name": "City Council",
         "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/cal",
-        "tentative": False, "canceled": False,
+        "agenda_url": None, "tentative": False, "canceled": False,
     }  # fmt: skip
     assert second["time"] is None and second["body_name"] is None
+    assert second["agenda_url"] == "https://example.gov/agenda.pdf"
     sql, params = conn.fetched[0]
     assert params == ("testville_0100001", 2)
+    # Every posted meeting, whatever its topic (#4571).
+    assert "FROM upcoming_meeting" in sql and "meeting_date >= current_date" in sql
+    assert "topic" not in sql
+
+
+def test_falls_back_to_topic_meetings_where_the_new_table_is_not_published(get) -> None:
+    import asyncpg
+
+    class _Old(_Conn):
+        async def fetch(self, sql: str, *params: Any) -> Any:
+            self.fetched.append((sql, params))
+            if "FROM upcoming_meeting" in sql:
+                raise asyncpg.exceptions.UndefinedTableError("relation does not exist")
+            return self.rows
+
+    conn = _Old(CITY, [row()])
+    r = get(conn, "/api/places/testville_0100001/upcoming-meetings")
     assert (
-        "kind IN ('meeting', 'hearing')" in sql and "item_date >= current_date" in sql
+        r.status_code == 200 and r.json()["items"][0]["upcoming_meeting_id"] == "a" * 32
     )
+    sql, _ = conn.fetched[1]
+    assert "FROM topic_upcoming" in sql and "kind IN ('meeting', 'hearing')" in sql
 
 
 @pytest.mark.parametrize(
@@ -139,6 +162,7 @@ def test_none_on_record_is_an_empty_list_not_an_error(get) -> None:
         "jurisdiction_id": "testville_0100001",
         "items": [],
         "total": 0,
+        "participation": None,
     }
 
 

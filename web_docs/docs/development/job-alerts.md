@@ -29,10 +29,69 @@ check tries again.
 
 **What it can't see:** a job that keeps writing its log but gets nothing done, and a machine that is off or asleep.
 
+## It restarts dead Batch jobs launches (#5051)
+
+Each check also asks the local API for the Batch jobs launch status (`GET /api/batch-jobs/launch` on
+`JOB_WATCH_API_URL`, default `http://localhost:8001`). That call is what restarts a launch that died with no exit status.
+Before #5051 only the open Batch jobs page made it, so a Discover run that died at night stayed down until morning. Set
+`JOB_WATCH_API_URL=0` to turn the call off. When the API is down the check logs that and goes on with its alerts. The
+call stays on this machine.
+
 ## What leaves the machine
 
-Alerts go through [ntfy](https://ntfy.sh), an outside service. An alert holds the job's name, what happened and how long
-it ran. The last log line, with keys, passwords and addresses masked, is written only to the local log.
+Alerts go through [ntfy](https://ntfy.sh). Since #4944 they go to our own ntfy server on this machine, reached by the
+owner's phone over Tailscale, so they no longer pass through the public ntfy.sh service (see
+[Self-hosted ntfy server](#self-hosted-ntfy-server-4944)). Without `NTFY_HOST` set, they still go to ntfy.sh. An alert
+holds the job's name, what happened and how long it ran. The last log line, with keys, passwords and addresses masked,
+is written only to the local log.
+
+## Self-hosted ntfy server (#4944)
+
+**Why:** the free ntfy.sh plan allows 250 messages a day from one address. Every agent sends an alert when a PR merges,
+and 144 PRs merged on 2026-12-18, so we were near the cap. The paid plans are $6, $12 or $25 a month (2,500, 20,000
+or 50,000 messages a day). Our own server costs nothing and has no daily cap.
+
+**How it works:**
+
+- `ntfy-server.service` (in `packages/core-lib/systemd/`) runs the official ntfy image, pinned to a release, in Docker.
+  It listens on `127.0.0.1:8095` only, so nothing else on the network can reach it.
+- `tailscale serve` puts it on this machine's Tailscale name over HTTPS, reachable only from devices signed in to our
+  tailnet. The ntfy Android app keeps its own connection to it, so alerts arrive at once without Google or ntfy.sh.
+  (An iPhone would need ntfy.sh as a relay for wake-ups; we don't set one.)
+- Nobody reads or writes without a login (`auth-default-access: deny-all`, sign-up off). The `owner` login is for the
+  phone app; the `alerts` login can read and write only the alert topic and its reply topic, and agents use its
+  token.
+- Messages are kept 72 hours, so the phone gets what it missed while offline. Data (messages, logins, attachments)
+  lives in `~/.local/share/open-navigator/ntfy`, outside git.
+
+**Settings on this machine** (never committed, never pasted into a chat):
+
+| File | Holds |
+|---|---|
+| `~/.config/open-navigator/ntfy/server.env` | `NTFY_BASE_URL=https://<machine>.<tailnet>.ts.net`, the address the phone uses |
+| `~/.config/open-navigator/ntfy/logins.env` | the `owner` and `alerts` passwords, the `alerts` token and the reply topic (mode 600) |
+| `~/.config/open-navigator/job-watch.env` | `NTFY_HOST` (the same address as `NTFY_BASE_URL`), `NTFY_TOKEN`, `NTFY_REPLY_TOPIC` and the topic |
+
+**Set up once:**
+
+1. Install Tailscale in WSL and sign in: `sudo tailscale up --operator=$USER`. Install Tailscale on the phone and sign
+   in to the same account.
+2. Publish the server on the tailnet: `tailscale serve --bg http://127.0.0.1:8095`. `tailscale serve status` shows
+   the HTTPS address.
+3. Put that address in `server.env` and as `NTFY_HOST` in `job-watch.env`, then install and start the server:
+   `.venv/bin/python -m core_lib.systemd_units install ntfy-server && systemctl --user enable --now ntfy-server`.
+4. In the ntfy app: Settings → Manage users → add the address with the `owner` login, then Settings → Default server
+   → the same address, and subscribe to the topic.
+
+| To | Run |
+|---|---|
+| Check it is up | `curl -s http://127.0.0.1:8095/v1/health` (`{"healthy":true}`) |
+| Check it is locked | `curl -s -o /dev/null -w '%{http_code}' -d x http://127.0.0.1:8095/test` (`403`) |
+| See its log | `journalctl --user -u ntfy-server --since today` |
+| Add a login | `docker exec -it ntfy-server ntfy user add <name>` |
+| Stop it | `systemctl --user disable --now ntfy-server` (alerts then fail until `NTFY_HOST` is removed) |
+
+To go back to ntfy.sh, remove `NTFY_HOST` and `NTFY_TOKEN` from `job-watch.env`.
 
 ## Install, check and stop
 
@@ -48,3 +107,78 @@ read it, so use a long random name and never commit it. Without it, alerts are o
 | Send a test alert | `systemd-run --user --wait -p EnvironmentFile=$HOME/.config/open-navigator/job-watch.env --working-directory=$PWD .venv/bin/python -m core_lib.job_watch --test` |
 | See past alerts | `journalctl --user -u job-watch.service --since today` |
 | Stop it | `systemctl --user disable --now job-watch.timer` |
+
+## Plain-language ntfy alerts with screenshots (#4904)
+
+`core_lib.notify.ntfy` adds the plain-language alert format used in Research Forge (`gemma-developer-agent`):
+
+- **Title:** what happened, in ordinary words.
+- **Line 1:** what it means for us.
+- **Last content line** (before an optional `[ref]`): `You need to: nothing` or `You need to: <one action>`.
+- **Times:** Central (`12:46 PM Central`).
+- **Priority:** loud (`high` / `urgent`) only when `You need to` is not `nothing`.
+
+| Function | Priority | When to use |
+|---|---|---|
+| `needs_you(title, body, action_id, screenshot=...)` | `high` (or `urgent` with no `action_id`) | Action needed. Yes/No HTTP buttons are sent **only** when `NTFY_TOKEN` is set; on public topics only a No button and a PIN instruction are sent. |
+| `result(title, body, screenshot=...)` | `default` | Outcome with `You need to: nothing`. |
+| `daily(body, screenshot=...)` | `low` | Morning update (`Morning update`). |
+
+Environment variables (values never logged or committed):
+
+- `NTFY_TOPIC` (falls back to `JOB_WATCH_NTFY_TOPIC`, so `~/.config/open-navigator/job-watch.env` works as-is)
+- `NTFY_REPLY_TOPIC` (optional, for Yes/No action replies)
+- `NTFY_TOKEN` (optional bearer token for access-controlled topics)
+- `NTFY_HOST` (falls back to `JOB_WATCH_NTFY_SERVER`, default `https://ntfy.sh`)
+
+### Screenshots (private Google Drive)
+
+`core_lib.notify.screenshot` captures a public local frontend route (default `http://localhost:5173/`) into
+`data/cache/ntfy_screenshots/` with Playwright. Admin routes (`/admin`, `/api/admin`) are refused by default.
+Screenshots are uploaded privately to `gdrive:open-navigator-screenshots/ntfy` with `rclone copyto` (never
+`rclone link`, never changing sharing permissions), and only the owner-only Drive file URL
+(`https://drive.google.com/file/d/<ID>/view`) is included in the message text.
+
+On a public ntfy topic (when `NTFY_TOKEN` is unset), `core_lib.notify.ntfy` **refuses** to attach raw image bytes.
+Raw `PUT` image attachments are sent only when `NTFY_TOKEN` is set. If capture or upload fails, the alert is still
+sent as plain text.
+
+Optional environment variables:
+
+- `NTFY_DRIVE_REMOTE` (default `gdrive:`)
+- `NTFY_DRIVE_SCREENSHOT_FOLDER` (default `open-navigator-screenshots/ntfy`)
+
+```bash
+.venv/bin/python -m core_lib.notify.screenshot --route /
+```
+
+### Morning brief timer
+
+`core_lib.notify.daily_brief` sends one low-priority ntfy update at **7:05 a.m. Central** summarizing the last
+24 hours of small-batch city loads, `topic-nightly`, and stalled jobs/low disks, with a screenshot of the local
+home page when reachable.
+
+```bash
+.venv/bin/python -m core_lib.notify.daily_brief --dry-run
+.venv/bin/python -m core_lib.systemd_units install ntfy-daily-brief
+```
+
+## Small-batch city data loads (#4904)
+
+`hosting.city_batch_load` coordinates small rotating batches of cities (default 5) so incremental progress reaches
+the local frontend quickly:
+
+1. Picks the next `--batch-size` cities from `data/cache/city_batch_load/queue.json` (or explicit `--cities`).
+2. Optionally runs a guarded dbt build (`--selector` or `--models`) through `hosting.dbt_guard` (local warehouse only).
+3. Calls `hosting.warm_api.move_cache_version` and warms the shared home page paths so `http://localhost:5173/` shows updates right away.
+4. Captures a local frontend screenshot and sends a plain-language ntfy update (`result` on success, `needs_you` on failure).
+5. Appends the run to `data/cache/city_batch_load/runs.jsonl` and advances the rotation cursor on success.
+
+```bash
+.venv/bin/python -m hosting.city_batch_load --dry-run --batch-size 5
+.venv/bin/python -m hosting.city_batch_load --batch-size 5 --selector nightly_meetings_topic_nightly
+.venv/bin/python -m hosting.city_batch_load --cities tuscaloosa-al,atlanta-ga --no-dbt
+```
+
+`nightly_meetings_topic_nightly` leaves out the seven topic and recorded-meeting tests that the topic nightly's second step
+runs (#5067). A city batch has no such step, so they run at the next topic nightly.

@@ -21,7 +21,9 @@ It reports one line per step and stops before publishing if anything fails. Step
 selector and `python -m hosting.nightly_guard` so protected models are not rebuilt and a gold shrink stops the
 publish ([#1825](https://github.com/getcommunityone/open-navigator/issues/1825),
 [Nightly rebuild guard](./nightly-rebuild-guard.md)). Step 5 waits for the owner's word in that session before
-touching Neon. After the load, it also rebuilds every model the site reads (`dbt build --select tag:serving`), then
+touching Neon. After the load, it also rebuilds the served models tagged `serving` (`dbt build --select tag:serving`;
+the seven protected end tables such as `meeting_browse` and `event_decision` are not among them, so they don't change on
+a normal night: [#4487](https://github.com/getcommunityone/open-navigator/issues/4487)), then
 `python -m hosting.serving_build_check` reports `served models built: N of M` and names any served table that didn't
 build, so no page shows a week-old count ([#2971](https://github.com/getcommunityone/open-navigator/issues/2971)).
 The Neon sync refuses to go past 480 MB ([size check](./neon-serving-scope.md)).

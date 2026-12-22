@@ -2336,7 +2336,8 @@ models:
       YouTube captions and others) and meeting videos in event_youtube_with_jurisdiction with a transcript in
       stg_bronze_event_youtube_transcript. A meeting in both is placed by event_documents. Student-event videos and
       meetings with no date or a future date are left out. recorded_meeting_year aggregates this model, so the share
-      denominator and this meeting list are one catalog.
+      denominator and this meeting list are one catalog. After a placement change, rebuild recorded_meeting_year so
+      the shares use the same places (#4660).
     columns:
       - name: video_id
         description: "Meeting key: a video id, or 'openpublica:<meeting_id>' for Open Publica transcripts. Unique."
@@ -2347,7 +2348,7 @@ models:
       - name: state
         description: "Full state name."
       - name: jurisdiction_id
-        description: "Jurisdiction that held the meeting, only when jurisdictions knows it: the YouTube catalog's id, then Open Publica's match, then a unique state + name + type match, then a unique state + name match. NULL otherwise."
+        description: "Jurisdiction that held the meeting, only when jurisdictions knows it: reviewed YouTube overrides (int_youtube__attribution_override, including NULL unattributed overrides, #4678), then reviewed LocalView channel/video overrides via int_localview_youtube_video_channels (for videos absent from bronze_event_youtube, #4810), then source_place_correction (hand-checked wrong-state fixes, #4669, #4678, #4810), then the YouTube catalog's id, then Open Publica's match, then a unique state + name + type match, then a unique state + name match, then the one government city or town of that name (municipality counts as city or town), then the city when that city and a same-named town are both governments, then consolidated_government_alias. NULL otherwise (#4660)."
       - name: jurisdiction_name
         description: "Jurisdiction name as the source gives it."
       - name: jurisdiction_type
@@ -2793,3 +2794,40 @@ models:
         description: "Total comment mentions across the winning 30-second bucket."
       - name: total_timestamp_mentions
         description: "Total comment timestamp mentions across the whole video."
+
+  - name: int_meeting_turn_roster_match
+    description: >
+      Rules-only matcher linking official speaker turns from passed meeting readings (stg_meeting_pass2_turn) to
+      body_membership roster rows for the meeting's own government (#4677). Excludes flagged, student and public turns;
+      ambiguous surnames stay unmatched. One row per (video_id, turn_no) matched.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - video_id
+              - turn_no
+    columns:
+      - name: video_id
+        description: "YouTube or Open Publica video id of the read meeting."
+        data_tests: [not_null]
+      - name: turn_no
+        description: "Turn order number within the meeting's latest passed speaker-turn reading."
+        data_tests: [not_null]
+      - name: body_membership_id
+        description: "FK to body_membership for the matched roster member (canonical seat when a member holds two roles)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('body_membership')
+                field: body_membership_id
+      - name: match_rule
+        description: "Which deterministic rule matched the turn."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['self_intro', 'roll_call', 'chair_call', 'roster_speaker_name']
+      - name: evidence_text
+        description: "Short excerpt (max 200 chars) of the official cue or turn that triggered the match."
+        data_tests: [not_null]

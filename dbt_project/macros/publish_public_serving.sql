@@ -192,6 +192,8 @@
     'question_instance':                   "_s.state_code in {{states}}",
     'question_transcript_link':            "_s.state_code in {{states}}",
     'topic_transcript_link':               "_s.state_code in {{states}}",
+    'topic_document_link':                 "_s.state_code in {{states}}",
+    'event_meeting_jurisdiction':          "_s.state_code in {{states}}",
     'topic_summary_link':                  "_s.state_code in {{states}}",
     'viral_meeting_signal':                "_s.state_code in {{states}}",
     'grant':                               "(_s.grantee_state_code in {{states}} or _s.grantor_state_code in {{states}})",
@@ -234,9 +236,13 @@
     'facility_care_link':                  "_s.state_code in {{states}}",
     'place_law_area':                      "_s.state_code in {{states}}",
     'council_district':                    "_s.state_code in {{states}}",
+    'legislative_district':                "_s.state_code in {{states}}",
+    'legislative_district_member':         "_s.state_code in {{states}}",
     'place_topic_contact':                 "_s.state_code in {{states}}",
     'job_resource':                        "_s.state_code in {{states}}",
     'public_service_link':                 "_s.state_code in {{states}}",
+    'resident_money_program':              "_s.state_code in {{states}}",
+    'meeting_participation':               "_s.state_code in {{states}}",
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
     'proposition_place_summary':           "_s.state_code in {{states}}",
     'proposition_area_summary':            "(_s.state_code is null or _s.state_code in {{states}})",
@@ -245,7 +251,9 @@
     'meeting_reading_side':                "_s.state_code in {{states}}",
     'meeting_reading_turn':                "_s.state_code in {{states}}",
     'meeting_reading_mention':             "_s.state_code in {{states}}",
+    'meeting_decision_item':               "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
+    'topic_meeting_reading':               "_s.state_code in {{states}}",
     'topic_question_contest':              "_s.state_code in {{states}}",
     'meeting_reading_side_reason':         "_s.state_code in {{states}}",
     'topic_place_reason':                  "(_s.state_code is null or _s.state_code in {{states}})",
@@ -277,9 +285,13 @@
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
         "where state_code in {{states}})",
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
+    'place_transcribed_meeting':           "_s.state_code in {{states}}",
+    'place_platform_meeting':              "_s.state_code in {{states}}",
     'weekly_edition':
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'weekly_edition_item':
+        "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
+    'weekly_edition_live_item':
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'meeting_vote':                        "_s.state_code in {{states}}",
     'meeting_headline':
@@ -310,6 +322,9 @@
         "where state_code in {{states}} or state_code is null)",
     'data_center_community_event_recording':
         "_s.community_event_id in (select community_event_id from gold.data_center_community_event "
+        "where state_code in {{states}} or state_code is null)",
+    'data_center_community_event_passage':
+        "_s.community_event_id in (select community_event_id from gold.data_center_community_event "
         "where state_code in {{states}} or state_code is null)"
 } -%}
 {#- bill_sponsorship is DROPPED from serving entirely (removed from `served`):
@@ -325,7 +340,7 @@
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',
     'contact_official', 'person_government', 'jurisdictions', 'civic_jurisdiction',
-    'jurisdiction_county_crosswalk', 'jurisdiction_contact',
+    'jurisdiction_county_crosswalk', 'jurisdiction_county', 'jurisdiction_contact',
     'jurisdiction_document', 'jurisdiction_finance', 'jurisdiction_finance_category',
     'jurisdiction_meeting_source', 'jurisdiction_meeting_source_history',
     'federal_award', 'jurisdiction_federal_funding', 'cdbg_allocation', 'cdbg_activity_summary',
@@ -339,7 +354,8 @@
     'bills',
     'cpi_annual',
     'item_interestingness', 'item_flags', 'nonprofit_sector_revenue',
-    'topic_money_and_talk', 'place_money_and_talk', 'civicsearch_topic', 'place_nickname',
+    'topic_money_and_talk', 'place_money_and_talk', 'civicsearch_topic', 'place_nickname', 'place_loc_name',
+    'meeting_internet_archive',
     'browse_transcript_count', 'browse_directory_summary',
     'browse_entity_state_transcript_count',
     'browse_entity_place_transcript_count',
@@ -349,6 +365,8 @@
     'policy_question_relation', 'policy_question_trend', 'question_transcript_link',
     'meeting_browse', 'meeting_topic_link', 'meeting_question_link',
     'topic_transcript_link',
+    'topic_document_link',
+    'event_meeting_jurisdiction',
     'topic_summary_link',
     'meeting_headline',
     'meeting_vote',
@@ -362,11 +380,14 @@
     'public_safety_station',
     'facility_care_link',
     'hospital_ed_time',
+    'hospital',
     'place_law_area',
     'council_district',
+    'legislative_district', 'legislative_district_member',
     'place_topic_contact',
     'job_resource',
     'public_service_link',
+    'resident_money_program',
     'zip_centroid',
     'zip_jurisdiction_overlap',
     'census_block_group',
@@ -376,17 +397,19 @@
     'data_center_hearing_verified',
     'decision_place_label', 'decision_company_mention', 'decision_nearby_data_center_site',
     'recent_transcribed_meeting',
+    'place_transcribed_meeting', 'place_platform_meeting',
     'mdm_organization_data_center', 'data_center_project', 'data_center_project_company',
     'data_center_project_jurisdiction', 'data_center_project_figure', 'data_center_project_mention',
     'data_center_community_event', 'data_center_community_event_source',
-    'data_center_community_event_recording',
+    'data_center_community_event_recording', 'data_center_community_event_passage',
     'ballot_measure_data_center', 'data_center_community_action', 'data_center_community_action_source',
     'mdm_organization_short_term_rental', 'short_term_rental_company_mention',
     'data_center_employment', 'data_center_job_source',
     'meeting_policy_question_jev',
     'topic_company', 'topic_company_mention',
     'topic_legislation_bill', 'topic_legislation_category',
-    'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
+    'public_school',
+    'topic_upcoming', 'upcoming_meeting', 'meeting_participation', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
     'topic_organization_serving', 'topic_organization_count', 'organization_event', 'local_event',
     'organization_meeting_mention',
     'conference', 'conference_topic_link', 'alpr_local_group', 'place_photo',
@@ -400,7 +423,7 @@
     'meeting_openpublica', 'openpublica_meeting_vote', 'data_center_openpublica_comment',
     'meeting_source_map',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
-    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'topic_place_reading',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'meeting_decision_item', 'topic_place_reading', 'topic_meeting_reading',
     'topic_question',
     'topic_question_contest',
     'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason', 'topic_place_reason_person',
@@ -419,12 +442,12 @@
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
     'topic_place_ranking', 'topic_place_comment',
-    'survey_measure', 'survey_area_estimate',
+    'survey_measure', 'survey_area_estimate', 'survey_zcta_estimate',
     'topic_heat_year', 'topic_top_concern',
-    'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
+    'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker', 'body_member_speaking',
     'trending_term', 'trending_term_evidence',
-    'news_story',
-    'weekly_edition', 'weekly_edition_item'
+    'news_story', 'place_local_news',
+    'weekly_edition', 'weekly_edition_item', 'weekly_edition_live_item'
 ] -%}
 
 {#- Per-relation column projections. Anything not listed here is published as a
@@ -700,6 +723,10 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
     'weekly_edition_item': [
         'create unique index if not exists weekly_edition_item_pkey on public.weekly_edition_item (weekly_edition_item_id)',
         'create index if not exists weekly_edition_item_edition_idx on public.weekly_edition_item (jurisdiction_id, week_start, section, rank_in_section)'
+    ],
+    'weekly_edition_live_item': [
+        'create unique index if not exists weekly_edition_live_item_pkey on public.weekly_edition_live_item (weekly_edition_live_item_id)',
+        'create index if not exists weekly_edition_live_item_edition_idx on public.weekly_edition_live_item (jurisdiction_id, week_start, section, rank_in_section)'
     ],
     'meeting_body': [
         'create unique index if not exists meeting_body_pkey on public.meeting_body (meeting_body_id)',

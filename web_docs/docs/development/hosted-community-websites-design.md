@@ -121,7 +121,8 @@ the owner's to apply.
 - Tests: `tests/test_seo.py` (`test_community_*`).
 
 The "thin pages" threshold below (a page goes live only where at least one section has real records) is not applied
-to the sitemap yet; it waits on the re-measure in #3914.
+to the sitemap yet; interim pre-#2577 counts are recorded below ([#3914](#candidate-counts-and-pilot-recommendation-2026-12-19-pre-2577-3914)),
+and the final threshold waits on `#2577` and the owner's decision on empty pages.
 
 ## The question
 
@@ -137,9 +138,11 @@ Two kinds of place, with different rules:
 | **Census community** | A census-designated place or other place with no government (`jurisdictions.is_government = false`), governed by a town, township or county ([Communities and the government that runs them](community-governing-body.md), #2753) | Eligible places (rule below) with `is_government = false` | No: it isn't a government. The site stays ours, labelled not official |
 | **Small government** | An active city, town, township or county (`is_government = true`) with no website on file. Never a special or school district | Eligible places (rule below) with `is_government = true` | Yes, free through CISA's registrar ([get.gov](https://get.gov/domains/eligibility)), but only the government can request it |
 
-**Count before sizing.** The owner's count of 2026-12-09 is in the issue. Town websites aren't matched yet (#2577), so
-the "no website" count for towns is far too high. The candidate counts are measured again after #2577, and only then
-put on this page. No estimate is written here before that.
+**Count before sizing.** The owner's count of 2026-12-09 is in the issue. Town websites aren't matched yet (#2577,
+still open), so the "no website" count for towns/townships is inflated. Interim read-only counts taken 2026-12-19
+(matching `api/routes/community_sites.py`'s `ELIGIBLE_WHERE`) are recorded in
+[Candidate counts and pilot recommendation](#candidate-counts-and-pilot-recommendation-2026-12-19-pre-2577-3914) below;
+they should be re-measured once #2577 closes.
 
 ## What the page shows
 
@@ -309,6 +312,121 @@ Filed after the owner's go and linked on #2754:
    ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
    waits for that pilot.
 
+## Candidate counts and pilot recommendation (2026-12-19, pre-#2577, #3914)
+
+Read-only measurement against the local `dev` warehouse on **2026-12-19** (`public.jurisdictions`
+`max(published_at) = 2026-12-16`), using the exact `ELIGIBLE_WHERE` rule from `api/routes/community_sites.py` joined to
+`public.body_membership` (`is_current OR end_date >= current_date - 365`) and `public.meeting_body` (via
+`public.governing_body`). For communities (`is_government = false`), records are checked on `governing_jurisdiction_id`.
+**`#2577` is still open**, so these are interim pre-`#2577` numbers and should be re-measured after `#2577` closes.
+
+### Overall totals
+
+| Kind | Eligible | With member | With meeting | With any record | Share with any record | Notes |
+|---|---:|---:|---:|---:|---:|---|
+| **Government** (`is_government = true`) | `13,244` | `0` | `8` | `8` | `0.06%` | `9,285` townships, `3,911` municipalities, `48` counties |
+| **Community** (`is_government = false`) | `12,431` | `40` | `791` | `807` | `6.5%` | `12,401` CDPs, `30` non-gov counties; `130` have no `governing_jurisdiction_id` |
+| **All eligible** | **`25,675`** | **`40`** | **`799`** | **`815`** | **`3.2%`** | `0` hidden takedowns; `42` inactive/fictitious municipalities and `7` consolidated-city counties excluded; `0` null `funcstat` |
+
+**Why the government count is inflated (pre-`#2577`):**
+
+| `jurisdiction_category` | `is_government` | Total rows | With `website_url` | Share with website |
+|---|---|---:|---:|---:|
+| `county` | `true` | `3,146` | `3,098` | `98.5%` |
+| `municipality` | `true` | `19,474` | `15,561` | `79.9%` |
+| `township` | `true` | `16,203` | `6,918` | **`42.7%`** |
+| `municipality` | `false` | `12,859` | `424` | `3.3%` |
+| `county` | `false` | `76` | `8` | `10.5%` |
+| `township` | `false` | `20,218` | `10` | `0.05%` |
+
+The `9,285` townships missing `website_url` make up **70.1%** of all eligible governments (`IL` `1,205`, `MN` `1,399`,
+`ND` `1,294`, `KS` `1,248`, `SD` `894`, `IN` `852`, `OH` `769`).
+
+The **8** eligible governments with at least one meeting record (all municipalities, `0` with roster members) are:
+`washington_0573370` (AR, 30 meetings), `edina_2921322` (MO, 5), `fontana_dam_3723980` (NC, 3),
+`forest_city_1726753` (IL, 2), `chilo_3914226` (OH, 2), `richmond_3966824` (OH, 1), `tamaqua_4276032` (PA, 1), and
+`dermott_0518520` (AR, 1).
+
+### Eligible places and record coverage by state / territory (51)
+
+| State | Total | Govs | Comms | Any record | % with record | With member | With meeting | Gov w/ rec | Comm w/ rec | Gov twps |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| AK | 201 | 0 | 201 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| AL | 221 | 95 | 126 | 37 | 16.7% | 0 | 37 | 0 | 37 | 0 |
+| AR | 349 | 226 | 123 | 2 | 0.6% | 0 | 2 | 2 | 0 | 0 |
+| AZ | 364 | 0 | 364 | 167 | 45.9% | 0 | 167 | 0 | 167 | 0 |
+| CA | 1,071 | 0 | 1,071 | 36 | 3.4% | 0 | 36 | 0 | 36 | 0 |
+| CO | 216 | 16 | 200 | 22 | 10.2% | 0 | 22 | 0 | 22 | 0 |
+| CT | 200 | 19 | 181 | 8 | 4.0% | 1 | 7 | 0 | 8 | 19 |
+| DE | 19 | 0 | 19 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| FL | 534 | 10 | 524 | 87 | 16.3% | 0 | 87 | 0 | 87 | 0 |
+| GA | 215 | 83 | 132 | 33 | 15.3% | 9 | 33 | 0 | 33 | 0 |
+| HI | 154 | 0 | 154 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| IA | 392 | 307 | 85 | 5 | 1.3% | 0 | 5 | 0 | 5 | 0 |
+| ID | 69 | 33 | 36 | 2 | 2.9% | 0 | 2 | 0 | 2 | 0 |
+| IL | 1,760 | 1,596 | 164 | 1 | 0.1% | 0 | 1 | 1 | 0 | 1,205 |
+| IN | 1,367 | 959 | 408 | 0 | 0.0% | 0 | 0 | 0 | 0 | 852 |
+| KS | 1,554 | 1,440 | 114 | 0 | 0.0% | 0 | 0 | 0 | 0 | 1,248 |
+| KY | 227 | 93 | 134 | 1 | 0.4% | 0 | 1 | 0 | 1 | 0 |
+| LA | 283 | 99 | 184 | 1 | 0.4% | 0 | 1 | 0 | 1 | 0 |
+| MA | 192 | 0 | 192 | 1 | 0.5% | 1 | 0 | 0 | 1 | 0 |
+| MD | 373 | 10 | 363 | 1 | 0.3% | 0 | 1 | 0 | 1 | 0 |
+| ME | 202 | 71 | 131 | 0 | 0.0% | 0 | 0 | 0 | 0 | 71 |
+| MI | 383 | 177 | 206 | 0 | 0.0% | 0 | 0 | 0 | 0 | 139 |
+| MN | 1,611 | 1,552 | 59 | 1 | 0.1% | 0 | 1 | 0 | 1 | 1,399 |
+| MO | 800 | 670 | 130 | 8 | 1.0% | 0 | 8 | 1 | 7 | 282 |
+| MS | 230 | 105 | 125 | 5 | 2.2% | 0 | 5 | 0 | 5 | 0 |
+| MT | 387 | 24 | 363 | 42 | 10.9% | 0 | 42 | 0 | 42 | 0 |
+| NC | 270 | 53 | 217 | 41 | 15.2% | 0 | 41 | 1 | 40 | 0 |
+| ND | 1,494 | 1,443 | 51 | 0 | 0.0% | 0 | 0 | 0 | 0 | 1,294 |
+| NE | 498 | 434 | 64 | 11 | 2.2% | 0 | 11 | 0 | 11 | 318 |
+| NH | 89 | 3 | 86 | 0 | 0.0% | 0 | 0 | 0 | 0 | 3 |
+| NJ | 364 | 0 | 364 | 37 | 10.2% | 15 | 23 | 0 | 37 | 0 |
+| NM | 416 | 13 | 403 | 36 | 8.7% | 0 | 36 | 0 | 36 | 0 |
+| NV | 86 | 0 | 86 | 2 | 2.3% | 0 | 2 | 0 | 2 | 0 |
+| NY | 710 | 47 | 663 | 8 | 1.1% | 0 | 8 | 0 | 8 | 38 |
+| OH | 1,310 | 972 | 338 | 2 | 0.2% | 0 | 2 | 2 | 0 | 769 |
+| OK | 532 | 285 | 247 | 19 | 3.6% | 0 | 19 | 0 | 19 | 0 |
+| OR | 188 | 10 | 178 | 28 | 14.9% | 0 | 28 | 0 | 28 | 0 |
+| PA | 1,674 | 697 | 977 | 7 | 0.4% | 0 | 7 | 1 | 6 | 487 |
+| PR | 297 | 20 | 277 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| RI | 32 | 0 | 32 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| SC | 244 | 43 | 201 | 7 | 2.9% | 0 | 7 | 0 | 7 | 0 |
+| SD | 1,206 | 1,032 | 174 | 6 | 0.5% | 0 | 6 | 0 | 6 | 894 |
+| TN | 220 | 64 | 156 | 27 | 12.3% | 0 | 27 | 0 | 27 | 0 |
+| TX | 754 | 135 | 619 | 41 | 5.4% | 14 | 41 | 0 | 41 | 0 |
+| UT | 85 | 11 | 74 | 6 | 7.1% | 0 | 6 | 0 | 6 | 0 |
+| VA | 459 | 21 | 438 | 59 | 12.9% | 0 | 59 | 0 | 59 | 0 |
+| VT | 162 | 24 | 138 | 2 | 1.2% | 0 | 2 | 0 | 2 | 11 |
+| WA | 363 | 14 | 349 | 15 | 4.1% | 0 | 15 | 0 | 15 | 0 |
+| WI | 494 | 297 | 197 | 1 | 0.2% | 0 | 1 | 0 | 1 | 256 |
+| WV | 238 | 30 | 208 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| WY | 116 | 11 | 105 | 0 | 0.0% | 0 | 0 | 0 | 0 | 0 |
+| **ALL** | **25,675** | **13,244** | **12,431** | **815** | **3.2%** | **40** | **799** | **8** | **807** | **9,285** |
+
+### Pilot state recommendation (for owner decision)
+
+- **Recommended community-site pilot: Arizona (`AZ`).** Highest count **and** highest share with real records
+  (**`167 / 364` = `45.9%`**), zero township noise, and every eligible place is a community governed by a county with
+  meetings on file.
+- **Runner-ups if the owner wants member rosters on the pilot pages:**
+  - **Georgia (`GA`)**: `33 / 215` (`15.3%`), all `33` have meetings and **`9` also have member rosters**; `0`
+    townships.
+  - **New Jersey (`NJ`)**: `37 / 364` (`10.2%`), **`15` with member rosters** (most of any state); `0` townships.
+  - **Texas (`TX`)**: `41 / 754` (`5.4%`), **`14` with member rosters** and all `41` with meetings; `0` townships.
+  - **Alabama (`AL`)**: `37 / 221` (`16.7%`; **`29.4%`** of its `126` communities have county meetings; `0` townships).
+- **Small-government pilot: wait on `#2577`.** Only `8 / 13,244` (`0.06%`) eligible governments have any record today
+  (at most `2` in any single state).
+
+### Empty-page recommendation (for owner decision)
+
+Because **`24,860 / 25,675` (`96.8%`)** eligible places currently have neither a governing-body member nor a meeting:
+
+- **Recommended:** leave zero-record pages **out of the `community` sitemap and default `GET /api/community-sites`
+  list** so search engines and readers don't land on empty pages, while keeping direct `/community/:jurisdictionId`
+  links working with their existing explicit empty states (`"No official on record."`, `"No meetings on record yet."`)
+  and `noindex` until at least one record exists. (No behavior changed here; awaits the owner's decision.)
+
 ## Built: takedown (2026-12-16, #3912)
 
 A takedown request hides a place's page at once. Claim and "From [government]" links are not built yet.
@@ -394,3 +512,13 @@ a government with no website of its own, so there is no domain to hold the links
 
 Not built yet: the form a verified claimant uses on the page (the API is ready), suggested links from civic groups
 ("Suggested by [group]"), and the admin review of pending claims in agile-navigator.
+
+## Built: the claimant form (2026-12-19, #3912)
+
+On `/community/:jurisdictionId` for a government's page, a signed-in reader sees an "Official of this government?" panel. Nothing shows for signed-out readers, community pages or taken-down pages.
+
+- No claim yet: a **Claim this page** button (`POST /api/community-sites/{id}/claim`).
+- Pending: plain words that the claim waits for review; rejected: that it was not accepted. No form.
+- Verified: a form with a description (at most 400 characters) and up to 5 labelled https links, saved with `PUT /api/community-sites/{id}/statement`. The form checks the same limits the API does (`checkStatementDraft` in `web_app/src/lib/communitySites.ts`). Saving with nothing filled in removes the statement. After a save the page reloads and shows "From [government]".
+
+Still left: suggested links reviewed by hand, and admin review of pending claims and restore of a taken-down page (agile-navigator).

@@ -1,0 +1,54 @@
+version: 2
+
+seeds:
+  - name: resident_money_program_curated
+    config:
+      column_types:
+        state_code: text
+        jurisdiction_id: text
+        program_key: text
+        program_name: text
+        category: text
+        sections: text
+        summary: text
+        eligibility: text
+        fees_text: text
+        steps: text
+        documents: text
+        portal_url: text
+        source_url: text
+        phone: text
+        checked_date: date
+        notes: text
+    description: >
+      Curated resident-facing tax incentives, deductions, rebates, public programs, short-term rental licenses/fees,
+      and boat/gun licenses, one row per (place, program_key), read from official government pages. A row with no
+      jurisdiction_id is a state program and applies to every city, town and county in that state. sections, steps,
+      and documents are pipe-separated ("|" for sections; " | " for steps and documents). Boat and gun licenses carry
+      sections "money|entertainment" so they appear in both Money and Entertainment.
+    columns:
+      - name: state_code
+        tests: [not_null]
+      - name: program_key
+        tests: [not_null]
+      - name: program_name
+        tests: [not_null]
+      - name: category
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - incentive_or_rebate
+                  - deduction_or_credit
+                  - public_program
+                  - short_term_rental
+                  - boat_license
+                  - gun_license
+                  - license_or_fee
+      - name: sections
+        tests: [not_null]
+      - name: source_url
+        tests: [not_null]
+      - name: checked_date
+        tests: [not_null]

@@ -945,8 +945,8 @@ def test_classify_link_negative(url, text):
 
 
 def test_every_kind_has_a_positive_example():
-    # meeting_documents depends on the page as well as the link; its examples are in test_document_hosts_4371.py
-    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents"}
+    # these two depend on the page as well as the link; examples in test_document_hosts_4371.py and test_agenda_page_4379.py
+    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents", "agenda_page"}
 
 
 _CIVICPLUS_HOME = """
@@ -1031,7 +1031,7 @@ def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
     summary = sms.summarize([r], [])
     assert summary["page_links_by_kind"] == {
         "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0,
-        "meeting_documents": 0}
+        "meeting_documents": 0, "agenda_page": 0}
     assert summary["governments_with_links_by_kind"]["officials"] == 1
     assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
 
@@ -1095,7 +1095,7 @@ def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeyp
     drop = "ALTER TABLE bronze.bronze_jurisdiction_page_link DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk"
     add = ("ALTER TABLE bronze.bronze_jurisdiction_page_link ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk "
            "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment', "
-           "'meeting_documents'))")
+           "'meeting_documents', 'agenda_page'))")
     assert drop in sql and add in sql and sql.index(drop) < sql.index(add)
     assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
         (_LINK_REPLACE_SQL, (["a_1"],))]
@@ -1166,3 +1166,17 @@ def test_page_links_review_fixes():
     assert classify_link("https://bethel.delaware.gov/information/bethel-ordinance-committee-members/",
                          "Bethel Ordinance Committee Members") == "bodies"
     assert classify_link("https://blades.delaware.gov/ordinances/", "Ordinances") == "legislation"
+
+
+def test_write_rows_keeps_every_sweeps_portals(monkeypatch):
+    """#4448: a re-survey replaces a place's rows but keeps what any vendor sweep found (found_on '<vendor>_sweep'),
+    not only Municode Meetings' (#4433): the survey can't confirm those portals from their pages."""
+    import psycopg2.extras
+
+    monkeypatch.setattr(psycopg2.extras, "execute_values", lambda *a, **k: None)
+    wh = object.__new__(sms.PgWarehouse)
+    wh._conn = _FakeConn()
+    wh.write_rows([_meeting_row("a_1")])
+    replacing = [s for s, _ in wh._conn.log if s.startswith("DE") and sms.TABLE in s and "found_on" in s]
+    assert len(replacing) == 1
+    assert replacing[0].endswith("AND (found_on IS NULL OR right(found_on, 6) <> '_sweep')")

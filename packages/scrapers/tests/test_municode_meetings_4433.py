@@ -227,3 +227,82 @@ def test_a_full_page_with_a_linkless_row_still_reads_the_next_page():
     stripped = html[:first] + '<td class="views-field views-field-view-node"></td>' + html[end:]
     assert municode.table_rows(stripped) == 25
     assert municode.table_rows(_html()) == 25
+
+
+def test_places_on_other_vendors_are_checked_only_when_asked_and_last():
+    """#4492: a place on Legistar can still keep meetings on Municode; it is checked with --include-other-vendors."""
+    plain = Place("a", "Alpha", "TN", "city", population=100)
+    on_legistar = Place("b", "Beta", "TN", "city", population=90000)
+    on_municode = Place("c", "Gamma", "TN", "city", population=5000)
+    platforms = {"b": {"legistar"}, "c": {"municode_meetings"}}
+    every = [plain, on_legistar, on_municode]
+    assert [p.jurisdiction_id for p in sweep.select_places(every, platforms)] == ["a"]
+    assert [p.jurisdiction_id for p in sweep.select_places(every, platforms, include_other_vendors=True)] == ["a", "b"]
+    assert sweep.select_places(every, platforms, states=["GA"], include_other_vendors=True) == []
+
+
+def _portal_client(handler):
+    return lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False)
+
+
+def _robots_only(min_interval_s: float = 0) -> PoliteClient:
+    def robots(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="User-agent: *\nDisallow: /admin/\n")
+
+    return PoliteClient(httpx.AsyncClient(transport=httpx.MockTransport(robots)), min_interval_s=min_interval_s,
+                        use_vpn_bypass=False)
+
+
+def test_a_portal_that_redirects_to_the_city_is_retired_not_a_block(monkeypatch):
+    """#4506: Sandpoint's portal redirects to sandpointidaho.gov, which answered 403. That is not Municode's answer."""
+    async def yes(host, timeout=0):
+        return True
+
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(301, headers={"location": "http://www.sandpointidaho.gov/meetings"})
+
+    monkeypatch.setattr(sweep, "handshake", yes)
+    monkeypatch.setattr(sweep, "_no_redirect_client", _portal_client(handler))
+    place = Place("sandpoint", "Sandpoint", "ID", "city", population=9000)
+
+    async def go():
+        async with _robots_only() as http:
+            return await sweep.check_place(place, http, sweep.Pacer(0), sweep.name_index([place]))
+
+    out = asyncio.run(go())
+    assert out.result == "rejected" and _host((out.detail or "").split()[-1]) == "www.sandpointidaho.gov"
+    assert all(_host(u).endswith(".municodemeetings.com") for u in asked)  # the city's site is never fetched
+
+
+def test_a_portal_that_refuses_us_is_blocked_for_that_place_only(monkeypatch):
+    async def yes(host, timeout=0):
+        return True
+
+    monkeypatch.setattr(sweep, "handshake", yes)
+    monkeypatch.setattr(sweep, "_no_redirect_client", _portal_client(lambda r: httpx.Response(403, text="no")))
+
+    async def go():
+        async with _robots_only() as http:
+            return await sweep.check_place(KINGSPORT, http, sweep.Pacer(0), sweep.name_index([KINGSPORT]))
+
+    assert asyncio.run(go()).result == "blocked"
+    assert sweep.MAX_BLOCKS_IN_A_ROW == 3
+
+
+def test_a_live_portal_page_is_judged(monkeypatch):
+    async def yes(host, timeout=0):
+        return True
+
+    monkeypatch.setattr(sweep, "handshake", yes)
+    monkeypatch.setattr(sweep, "_no_redirect_client", _portal_client(
+        lambda r: httpx.Response(200, text=_html(), headers={"content-type": "text/html"})))
+
+    async def go():
+        async with _robots_only() as http:
+            return await sweep.check_place(KINGSPORT, http, sweep.Pacer(0), sweep.name_index([KINGSPORT]))
+
+    out = asyncio.run(go())
+    assert (out.result, out.client_code) == ("found", "KINGSPRTTN")

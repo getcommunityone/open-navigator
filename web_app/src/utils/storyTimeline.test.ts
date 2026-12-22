@@ -107,9 +107,10 @@ describe('dumbbell', () => {
     expect(rows[0]!.label).toBe('Texas') // not sorted in place
   })
 
-  it('labels the change in signed percentage points with a true minus', () => {
-    expect(ppLabel(0.01, 0.075)).toBe('+6.5 pp')
-    expect(ppLabel(0.05, 0.04)).toBe('−1.0 pp')
+  it('labels the change in percentage points in plain words (#4566: no "pp")', () => {
+    expect(ppLabel(0.01, 0.075)).toBe('up 6.5 points')
+    expect(ppLabel(0.05, 0.04)).toBe('down 1.0 points')
+    expect(ppLabel(0.05, 0.05)).toBe('no change')
   })
 
   it('rounds the axis up to a nice number', () => {

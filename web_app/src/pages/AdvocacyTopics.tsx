@@ -13,6 +13,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import api from '../lib/api'
 import { advocacyMeetingCountLabel } from '../utils/advocacyMeetingCount'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface AdvocacyTopic {
   icon: ComponentType<SVGProps<SVGSVGElement>>
@@ -27,7 +28,7 @@ const TOPICS: AdvocacyTopic[] = [
     icon: HeartIcon,
     title: 'Oral Health',
     description: 'Track dental programs, fluoridation policies, and oral health initiatives in your community.',
-    color: '#DC143C',
+    color: '#9F1239',
     keywords: ['dental', 'fluoride', 'oral health', 'teeth'],
   },
   {
@@ -41,28 +42,28 @@ const TOPICS: AdvocacyTopic[] = [
     icon: HomeModernIcon,
     title: 'Housing & Development',
     description: 'Follow zoning decisions, affordable housing initiatives, and development projects.',
-    color: '#52796F',
+    color: '#3A5A53',
     keywords: ['housing', 'zoning', 'development', 'affordable'],
   },
   {
     icon: ShieldCheckIcon,
     title: 'Public Safety',
     description: 'Stay informed on police budgets, fire department resources, and emergency services.',
-    color: '#84A98C',
+    color: '#355C48',
     keywords: ['police', 'fire', 'safety', 'emergency'],
   },
   {
     icon: UserGroupIcon,
     title: 'Social Services',
     description: 'Track programs for seniors, families, mental health, and community support.',
-    color: '#CAD2C5',
+    color: '#465445',
     keywords: ['social services', 'mental health', 'seniors', 'families'],
   },
   {
     icon: SparklesIcon,
     title: 'Environment & Sustainability',
     description: 'Monitor climate initiatives, recycling programs, and environmental policies.',
-    color: '#52796F',
+    color: '#3A5A53',
     keywords: ['environment', 'climate', 'sustainability', 'recycling'],
   },
 ]
@@ -133,6 +134,7 @@ export default function AdvocacyTopics() {
           <p className="text-gray-600">
             Track what your community is discussing. Find advocacy opportunities and get involved in local decision-making.
           </p>
+          <NeutralLineNote />
         </div>
 
         <div className="bg-white rounded-lg shadow-sm p-8 mb-8 text-center border-l-4" style={{ borderColor: '#52796F' }}>

@@ -7,7 +7,7 @@ models:
     description: "One row per recorded meeting dated in year_a or year_b (recorded_meeting_year's definition), with the counted flag (not school board, transcript text)."
     columns:
       - name: video_id
-        description: "The meeting's video (from event_youtube_with_jurisdiction). Primary key."
+        description: "The meeting's main copy id (int_recorded_meeting / meeting_source_map). Primary key."
         data_tests: [unique, not_null]
       - name: meeting_date
         description: "ISO date of the meeting (latest event_date for the video); future dates are dropped."
@@ -18,13 +18,13 @@ models:
       - name: state
         description: "Full state name; null when unknown."
       - name: jurisdiction_id
-        description: "The government the video is attached to (from event_youtube_with_jurisdiction); null when none."
+        description: "The government the meeting is attached to (from int_recorded_meeting); null when none."
       - name: jurisdiction_name
         description: "Name of that government; null when unknown."
       - name: jurisdiction_key
         description: "Grouping key for a government: jurisdiction_id, else the lower-case jurisdiction_name, else the video_id."
       - name: jurisdiction_type
-        description: "Type of that government (city, county, school_district ...), from event_youtube_with_jurisdiction."
+        description: "Type of that government (city, county, school_district ...), from int_recorded_meeting."
       - name: is_school_board
         description: >
           TRUE when the meeting is a school-board meeting: a school_district government, a jurisdiction name or title
@@ -108,7 +108,7 @@ models:
               arguments:
                 values: ['excluded_word', 'excluded_phrase', 'thin_sample', 'too_common', 'person_name', 'place_name']
   - name: int_trending_term__jurisdiction_year
-    description: "One row per (term_key, state_code, jurisdiction_key, meeting_year): counted meetings whose transcript says a kept term."
+    description: "One row per (term_key, state_code, jurisdiction_key, meeting_year): counted meetings whose transcript says a kept term. A full rebuild of every state at once spills past the 5 GB temp_file_limit, so rebuild one state at a time with trending_jy_state (#1752)."
     columns:
       - name: term_key
         description: "The kept candidate term (FK to int_trending_term__candidate.term_key)."

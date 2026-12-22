@@ -66,7 +66,7 @@ models:
               to: ref('jurisdictions')
               field: jurisdiction_id
       - name: str_meeting_count
-        description: 'Distinct recorded meetings on short-term rentals (topic 100003) in the jurisdiction; 0 when none or unlinked.'
+        description: 'Distinct recorded meetings on short-term rentals (topic 100003) in the jurisdiction; a state-scope alliance counts every STR meeting in that state. 0 when none or unlinked. Uses meeting_video_jurisdiction when present, else the transcript link place name (#2228).'
         data_type: integer
         constraints:
           - type: not_null

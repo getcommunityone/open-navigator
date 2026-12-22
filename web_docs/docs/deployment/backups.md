@@ -35,10 +35,10 @@ equal to `RUNTIME_OWNED` in `packages/hosting/src/hosting/neon/sync_public_to_ne
 
 ## Who can open the folder
 
-Only the owner. `open-navigator-backups` on Google Drive holds full warehouse copies, which include accounts and other app
-tables. Never turn on "Anyone with the link" for it or for a folder above it: every file inside opens with it. To give
-someone data, [share one `make backup-neon` file](../quickstart.md#share-a-snapshot-with-a-collaborator) with their email
-address.
+Only the owner. `open-navigator-backups`, at the top of the owner's My Drive, holds full warehouse copies, which
+include accounts and other app tables. It stays there, outside `CommunityOne` (owner, 2026-12-18, #4609). Never turn on
+"Anyone with the link" for it: every file inside opens with it. To give someone data,
+[share one `make backup-neon` file](../quickstart.md#share-a-snapshot-with-a-collaborator) with their email address.
 
 ## How long it is kept
 

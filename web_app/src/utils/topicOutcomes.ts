@@ -32,16 +32,23 @@ export interface ChainStep {
   available: boolean
 }
 
+/** #3012: data-center meeting counts are term matches until a reading confirms a facility. */
+function meetingsLine(topic: string, n: number): string {
+  const named = n === 1 ? 'Meeting' : 'Meetings'
+  if (!n) return `No recorded meetings on ${topic} yet.`
+  if (topic === 'data centers') return `${named} whose records mention data centers.`
+  return `${named} where ${topic} came up.`
+}
+
 /** The Meetings step. With caption facts, that figure wins over `steps.meetings` (#2644). */
 function meetingsStep(s: TopicOutcomesResponse['steps']['meetings'], topic: string, counted?: ChainMeetings): ChainStep {
-  const named = (n: number) => (n === 1 ? 'Meeting' : 'Meetings')
   if (!counted) {
     return {
       id: 'meetings',
       label: 'Meetings',
       count: s.count,
       available: s.available,
-      line: s.count ? `${named(s.count)} where ${topic} came up.` : `No recorded meetings on ${topic} yet.`,
+      line: meetingsLine(topic, s.count),
     }
   }
   if (counted.status === 'error') {
@@ -55,7 +62,7 @@ function meetingsStep(s: TopicOutcomesResponse['steps']['meetings'], topic: stri
     label: 'Meetings',
     count: counted.count,
     available: true,
-    line: counted.count ? `${named(counted.count)} where ${topic} came up.` : `No recorded meetings on ${topic} yet.`,
+    line: meetingsLine(topic, counted.count),
   }
 }
 
@@ -144,6 +151,9 @@ export function outcomesHeadline(
   if (s.actions.count) then.push(`local bodies voted or put it off in ${fmt(s.actions.count)}`)
   if (s.linked_bills.count) then.push(`${fmt(s.linked_bills.count)} named a state bill`)
   const tail = then.length ? `; ${then.join(' and ')}` : ''
+  if (topic === 'data centers') {
+    return `${where}, records mention data centers in ${plural(meetings, 'meeting', 'meetings')}${tail}.`
+  }
   return `${where}, ${topic} came up in ${plural(meetings, 'meeting', 'meetings')}${tail}.`
 }
 

@@ -75,7 +75,7 @@ export const DISAGREEMENT_STROKE = '#1c1917'
 // The key says how this tint differs from red "Spoke against": it is about a meeting as a whole, not counted speakers
 // (#1674), in a reader's words (#1769).
 export const PUBLIC_AGAINST_LABEL = 'The public was mostly against at a meeting'
-export const DISAGREEMENT_LABEL = 'Officials sided against the public'
+export const DISAGREEMENT_LABEL = 'Officials for, most public speakers against'
 
 /** Jev's two served meeting counts for an area (#1117); missing means 0. */
 export interface LeanCounts extends OfficialActionCounts {
@@ -87,7 +87,7 @@ const count = (n: number | null | undefined) => Math.max(0, n || 0)
 
 /**
  * The hover line for an area's reading, or null when both counts are 0: "The public mostly opposed in 3
- * meetings; officials sided against the public in 1." Supported and mixed readings are never served, so never shown.
+ * meetings; officials were for and most public speakers against in 1." Supported and mixed readings are never served, so never shown.
  */
 export function leanLine(l: LeanCounts | null | undefined): string | null {
   const pa = count(l?.public_against_meetings)
@@ -95,7 +95,7 @@ export function leanLine(l: LeanCounts | null | undefined): string | null {
   const m = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'meeting' : 'meetings'}`
   const parts: string[] = []
   if (pa > 0) parts.push(`the public mostly opposed in ${m(pa)}`)
-  if (dis > 0) parts.push(`officials sided against the public in ${m(dis)}`)
+  if (dis > 0) parts.push(`officials were for and most public speakers against in ${m(dis)}`)
   const of = count(l?.official_action_for_meetings)
   const oa = count(l?.official_action_against_meetings)
   // #1136: only where the public didn't comment (the mart sets official_action only there).

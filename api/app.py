@@ -746,6 +746,10 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# State senate, state house and U.S. House district for a point; the point is used once and never kept (#4404)
+from api.routes import legislative_districts as legislative_districts_routes
+
+app.include_router(legislative_districts_routes.router, prefix="/api")
 # What our records hold within a mile of a home; the address is used once and never kept (#4216)
 from api.routes import near_home as near_home_routes
 
@@ -807,6 +811,10 @@ app.include_router(funding_grants_routes.router, prefix="/api")
 from api.routes import public_services as public_services_routes
 
 app.include_router(public_services_routes.router, prefix="/api")
+# Resident-facing money programs, incentives, STR fees, and boat/gun licenses.
+from api.routes import money_programs as money_programs_routes
+
+app.include_router(money_programs_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Which release is running (#3594): GET /api/version.
 from api.routes import version as version_routes

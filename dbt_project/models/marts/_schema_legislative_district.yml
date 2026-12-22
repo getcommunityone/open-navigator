@@ -1,0 +1,115 @@
+version: 2
+
+# #4404: state senate, state house and congressional districts for any place, and who holds each state seat today.
+# Published to public by publish_public_serving. Docs: web_docs/docs/development/legislative-districts.md
+
+models:
+  - name: legislative_district
+    description: >
+      One row per state senate (sldu), state house (sldl) and congressional (cd) district, from the U.S. Census Bureau
+      cartographic boundary files (public domain), newest vintage. The polygons stay in bronze_census_boundary: a
+      reader's district is found by the Census Geocoder from the point their device gives, and its GEOID is this
+      table's geoid. The point is used once and never stored.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [legislative_district_id]
+    columns:
+      - name: legislative_district_id
+        description: "'<layer>:<geoid>', for example 'sldu:01021' or 'cd:0107'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: layer
+        description: "sldu (state senate), sldl (state house) or cd (U.S. House)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['sldu', 'sldl', 'cd']
+      - name: geoid
+        description: "Census GEOID: state FIPS and district code (5 characters for sldu/sldl, 4 digits for cd)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: district_name
+        description: "The Census NAME: '21', 'Merrimack 08', 'Second Essex and Middlesex'."
+        data_type: text
+      - name: district_label
+        description: "Plain words for the district, as the Census writes them: 'State Senate District 21'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: vintage
+        description: "Census vintage year of the boundary file."
+        data_type: integer
+        constraints:
+          - type: not_null
+
+  - name: legislative_district_member
+    description: >
+      One row per state senate or state house district and current legislator (Open States, via body_membership),
+      matched by the district's name. A seat no Census district matches (New Hampshire's floterial districts, at-large
+      seats) is left out, never guessed. Congress members aren't held yet, so congressional districts have no rows.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [legislative_district_id, legislator_person_uid]
+      - type: foreign_key
+        columns: [legislative_district_id]
+        to: ref('legislative_district')
+        to_columns: [legislative_district_id]
+      - type: foreign_key
+        columns: [legislator_person_uid]
+        to: ref('legislator')
+        to_columns: [person_uid]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [legislative_district_id, legislator_person_uid]
+    columns:
+      - name: legislative_district_id
+        description: "The district (FK to legislative_district)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: legislator_person_uid
+        description: "The legislator (FK to legislator)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: person_id
+        description: "The member's page on our site, when we have one."
+        data_type: text
+      - name: member_name
+        description: "The legislator as Open States names them."
+        data_type: text
+      - name: role_title
+        description: "Their title in the chamber, such as 'Senator' or 'Representative'."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null

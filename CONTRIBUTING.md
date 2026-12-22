@@ -39,32 +39,46 @@ services running locally. Pick the path for your OS:
 
 > **Developing on Windows?** The `Makefile` / `install.sh` flow is Unix-oriented — see [Developing on Windows](web_docs/docs/development/developing-on-windows.md) for `uv`-workspace setup and test-running notes.
 
-1. **Fork the repository**
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
+#### Join before you code (required for outside contributors)
 
-3. **Make your changes**
+We are a small 501(c)(3). **We do not accept unsolicited pull requests from public forks**, and we do not grant repository write access to strangers who open a PR cold.
+
+**How to join:**
+
+1. Sign up on our [DemocracyLab project](https://www.democracylab.org/projects/1951) and apply for a volunteer role there.
+2. After you are accepted, pick a first task with the maintainer ([volunteer guide](web_docs/docs/volunteers.md), or comment on the role issue they point you to).
+3. Then follow [AGENTS.md](AGENTS.md) (“Issues first”): every change starts from a logged GitHub issue with the four parts (Problem, Done when, Contract, Read first). Comment on the issue with your branch name before pushing.
+
+Someone with write access will invite you onto an org branch (or confirm your approach) **after** that signup path. Unsolicited fork PRs are closed with a polite pointer back here and to DemocracyLab. We will not squash-merge them.
+
+#### If you already have write access (org member or invited collaborator)
+
+1. **Create a feature branch on this repository** (not a silent fork→merge):
+   ```bash
+   git checkout -b fix/<issue-number>-short-slug
+   ```
+   Branch names follow AGENTS.md: `<type>/<issue>-<slug>`.
+
+2. **Make your changes**
    - Follow the existing code style
    - Add tests for new functionality
    - Update documentation as needed
 
-4. **Run tests**
+3. **Run tests**
    ```bash
    pytest
    black .
    ruff check .
    ```
 
-5. **Commit your changes**
+4. **Commit your changes** (Conventional Commits)
    ```bash
-   git commit -m "Add feature: description"
+   git commit -m "fix(scope): description"
    ```
 
-6. **Push and create a pull request**
+5. **Push and open a pull request** that says `Closes #<issue>`
    ```bash
-   git push origin feature/your-feature-name
+   git push -u origin fix/<issue-number>-short-slug
    ```
 
 ## Code Style
@@ -112,6 +126,6 @@ Update relevant documentation when:
 
 ## Questions?
 
-Open an issue or reach out to the maintainers.
+Join via [DemocracyLab](https://www.democracylab.org/projects/1951), open a GitHub issue after you are accepted, or email the maintainers from the contact link on [communityone.com](https://www.communityone.com).
 
-Thank you for helping improve oral health advocacy! 🦷
+Thank you for helping build transparent local government data.

@@ -90,6 +90,43 @@ for upcoming meetings." The forms are `agendasHeadline`, `sitesNoneOperatingHead
 `web_app/src/utils/dataStory.ts` and `noneChoseSentence` in `stanceContinuum.ts`, with tests in
 `headlineForms.test.ts`.
 
+## Decision (18 Dec 2026, #4566): plain, neutral words on the story, the rankings and the alerts
+
+The release review of v1.0.0-rc.1 (18 Dec 2026) flagged loaded words and verdicts for whole places that #4419 left in the
+lines under the headlines. Under the plain-words rule ([#4493](https://github.com/getcommunityone/open-navigator/issues/4493)):
+
+- **Officials for, the public against.** The disagreement flag (`officials_sided_against_public`) is set where the public
+  mostly opposed and officials mostly supported. Every line names that direction plainly, never "sided against the public"
+  or "pushed back": "Across America, in 11 of 62 meetings where both took a side, officials were mostly for it and most
+  public speakers against it." The (b) basis reads "In 23 meetings across 10 states, officials were mostly for data
+  centers while most public speakers were against." Map keys, data tables and hover lines say "Officials for, most public
+  speakers against" or "meetings where officials were for it and most public speakers against".
+- **No verdict for a place.** The overview line counts speakers: "In Alabama, 11 of 12 speakers spoke against data
+  centers." (was "Alabama pushed back"; also no "welcomed", "was divided", "was split"). The rankings gauge says "In all 23
+  ranked places, most public speakers on data centers spoke against it (781 speakers in all)" (was "leaned against"); a
+  place counts on a side only when its raw and its shrunk share agree. The home map's reads headline gives the base:
+  "In the 38 meetings we read in Alabama, residents who spoke were divided on this question: ..." (was "Alabama was
+  divided"), and past three states it names "4 states", never "the 4 states we read".
+- **Both sides in hero point 1.** Point 1 is titled "Where residents took a side on data centers" and gives the for side
+  from the same scope and set as the against figure: "171 meetings where the public spoke against data centers, and 9
+  meetings where the public spoke for them." With 0 it says "none on record"; when the set has no for count the clause is
+  left out. A place's hand count leads point 1 only from the story's speaker basis (10 speakers); below it the point is the
+  national line, under "Across the U.S.".
+- **Counts beside their unit.** The sides row under the map says "In 9 meetings we read. A person who spoke at two
+  meetings counts twice." Votes read "16 for, 2 against", not "16–2". The dumbbell's change reads "up 5.1 points", not
+  "+5.1 pp". The data centers page's concern line reads "In data center meetings on record nationally (May 2011 to May
+  2026), traffic came up most, in 406 of 5,221 objections (8%)." (dates from `first_meeting_on` and `last_meeting_on` on
+  `GET /api/data-centers/concerns`).
+- **Plain control words.** The Compare checkbox reads "Leave no-side places grey" (was "Exclude neutral (no side)");
+  "Not read yet" (was "Not yet analyzed"); the story's progress says "1 of 16" in both places (was "Fifteen to go" beside
+  "1 of 16"). A narrow window with a mouse says "Tap or click a county", never "Hover" alone. The topic alert promise
+  reads "you'll get an alert when an agenda in a place you follow lists data centers".
+- **Phone fit.** A heading whose list is folded behind "More on this screen" goes with it, on a phone as on a desktop
+  (#4503), so "Across the U.S." never stands alone.
+
+Older decisions below keep their original wording as a record; where they quote "sided against the public" or "pushed
+back", this decision replaces those words.
+
 ## Decision (17 Dec 2026, #4419): headlines speak for the meetings we have read, never for a place
 
 The owner, after the release review of v1.0.0-rc.1 ([#4419](https://github.com/getcommunityone/open-navigator/issues/4419)):
@@ -421,11 +458,11 @@ The owner (26 Nov 2026) wants the conclusion style as the one title: "[Place] ha
 | r | `state_rising` (**off**, #2676) | **Off until #2620:** `captionFlags.rising` is false because the tagger never scanned 2025 OpenPublica or any LocalView transcripts, so every rise is inflated. "[America]'s fastest-rising state on [short-term rentals] is Texas: up 2.4 times on last year." / "[Ohio] is talking about [short-term rentals] more and more: up 80% on last year." | #2464: this calendar year's share of recorded meetings over last year's (the `topicsYoy` rule, so more recordings never read as growth), from both years' real counts: `STATE_GAP_MIN_MEETINGS` this year, `RISING_MIN_LAST_YEAR_MEETINGS` last year, at least `RISING_MIN_GROWTH`; nationally the fastest state leads the next by `RISING_MIN_LEAD`. A missing year means no trend title. No city title (the counts are the state's) | caption-facts `states[].meetings_*_year` / `recorded_*_year` (`topic_meeting_year` over `recorded_meeting_year`) |
 | c | `state_gap` (**off**, #2707) | **Off until places compare on shares (#2620):** `captionFlags.gap` is false. Meetings per 100,000 residents ranked our coverage, not the state (South Dakota led jobs and workforce on 7,600 recorded meetings; on the share of recorded meetings it was about seventh), and `CLAUDE.md` compares places only on shares. "[America]'s most talkative state on [short-term rentals] is Oregon." / "[Ohio] talks about [pickleball] more than any other state." / "… the second most of any state." | #2464 conclusion first: the rank is the title, and the count, the rate per 100,000 residents and "Rates use Census ACS population." are in the basis; a title never says "population". Ranking unchanged (#2094): a clear lead in meetings per 100,000 residents; a near tie names both ("… states on [T] are A and B."); states under `STATE_GAP_MIN_MEETINGS`, or without a population, are left out. The city scope ranks places by meetings ("[Orlando, Florida] talks about [T] more than any other place in Florida.") | browse transcript-count marts, `data_center_meeting_mention` |
 | c2 | `state_least` | "[Ohio] talks about [pickleball] less than any other state." | #2464, state scope: the lowest rate of all listed states, only when at least `LEAST_MIN_STATES` are listed and every one has a population (a state not listed has no meetings, so would be lower still), and the state has `STATE_GAP_MIN_MEETINGS` | same |
-| d | `volume` | "[Florida] took up [short-term rentals] in 47 meetings." | Any meetings. The ⓘ (#2713) gives the count and how it was counted; for the nation or a state, this year's topic meetings out of all meetings on record with the share, only past the trend floors (20 on record, 3 on the topic; a city's figures would be its state's, so none); and that the count is a floor, since some transcript collections are not yet searched for topics | same, plus caption-facts `states[].meetings_this_year` / `recorded_this_year` |
+| d | `volume` | "[Florida] took up [short-term rentals] in 47 meetings." For data centers (#3012): "[Alabama] has 109 meetings whose records mention [data centers]." | Any meetings. The ⓘ (#2713) gives the count and how it was counted; for the nation or a state, this year's topic meetings out of all meetings on record with the share, only past the trend floors (20 on record, 3 on the topic; a city's figures would be its state's, so none); and that the count is a floor, since some transcript collections are not yet searched for topics. A data-center count says it is a term match: a meeting counts when its records mention data centers, including a city's own server room or a software contract. | same, plus caption-facts `states[].meetings_this_year` / `recorded_this_year` |
 | e | `question` | The topic's question | none. The ⓘ (#2713) says there are not enough recorded meetings in the scope to say more yet, with no number | none |
 
-The basis line under the title gives the numbers. For (b) it reads "In 23 meetings across 10 states, officials backed data
-centers while the public pushed back (AI reading)." Every AI reading says "(AI reading)" in the basis, and a tile (which
+The basis line under the title gives the numbers. For (b) it reads "In 23 meetings across 10 states, officials were mostly
+for data centers while most public speakers were against (AI reading)." (#4566) Every AI reading says "(AI reading)" in the basis, and a tile (which
 shows no basis) is prefixed **AI reading**.
 
 **Only the confident "against" reading is used** (titles: superseded 26 Nov 2026, #1200, below). Jev's "for" and "mixed" labels were unreliable in hand checks
@@ -478,7 +515,8 @@ talked about data centers in 2 meetings." beside an almost all red national map 
   higher than the meeting list. How many rows carry the flag, and how many of those had a position, is a read-only
   warehouse count still to be recorded on #1717.
 - **Start button.** `storyStartLabel(topic, label)` names the topic and the place: "Start the data center story for
-  Tuscaloosa, Alabama", "Start the Flock and license plate readers story" nationally.
+  Tuscaloosa, Alabama", "Start the license plate cameras story" nationally (the topic's caption name is "license
+  plate cameras" since the release review of v1.0.0-rc.1, 2026-12-18).
 
 Titles on 26 Nov 2026 (local warehouse): national data centers "America hates data centers." (283); Flock and license
 plate readers "America hates Flock and license plate readers." (186 confident public-against meetings, over the floor of
@@ -555,6 +593,14 @@ and "These titles are terrible. Is the proposal control or rights expansion? Def
   control favored gun limits: …", "Ohio is split on gun control …". Main's `topic_lean.py` still holds the earlier
   "proposal before the body" question; committing the data-writing one is
   [#1239](https://github.com/getcommunityone/open-navigator/issues/1239), and a skipped vitest turns on once it lands.
+
+**18 Dec 2026 (#4567): shown as "Firearms".** The release review of v1.0.0-rc.1 flagged "Gun control" as one side's
+term (the AGENTS.md rule on plain, measured words, #4493). The topic now shows as **"Firearms"** everywhere the list
+above names (tile, card, eyebrow, tab "Firearms in Alabama — Data story", Next story), and `CAPTION_COPY.guns` reads
+"firearms" with "local limits on firearms" in the legacy basis line. The two named sides are unchanged. The position
+titles now name the side in the same words for both, so the topic word can never stand for one side: "residents who
+spoke on firearms favored gun limits" / "… favored gun rights" (`topicPositions.ts`, `againstTitle` and `forTitle`).
+The slug, topic id and `/stories/guns` stay. The text above keeps the earlier name as the record of what was decided.
 
 ## Decision: each topic's position in its own words, and the place's conclusion in the title (#1200)
 

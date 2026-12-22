@@ -12,6 +12,7 @@ import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { useHeroMap } from './heroMapHost'
 import { buildTopicMapProps } from './topicMapProps'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
@@ -51,7 +52,11 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const subject = topic.name.toLowerCase()
   const [openPlace, setOpenPlace] = useState(false)
   const [sp, setSp] = useSearchParams()
+  // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? stateCode ?? null
   // #2960: the counts alone first (about 0.1 s) so the map draws; the hover quotes follow in their own request.
+  // #3479: per-state quotes feed only the national map's hover cards; skip downloading them while drilled into a state.
   const stateCounts = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 0],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 0 }),
@@ -61,6 +66,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const states = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 3],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 3 }),
+    enabled: !mapState,
     staleTime: 5 * 60_000,
     ...HOME_CARD_QUERY,
   })
@@ -75,10 +81,12 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         meeting: m.title ?? null,
         url: m.video_url ?? null,
         videoId: m.youtube_id ?? m.video_id ?? null,
+        audioUrl: m.audio_url ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
         startSeconds: m.start_seconds ?? null,
+        // Keep role when known without a name (#3064); QuoteCard displays role alone.
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
       }
       const list = out.get(m.state_code)
       if (!list) out.set(m.state_code, [q])
@@ -105,9 +113,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       : ''
   const href = topicDestination(topic, stateCode, city)
   const where = (code: string) => `/browse-topics?${new URLSearchParams({ topic_id: String(topic.topic_id), state: code }).toString()}`
-  // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
-  const mapDrill = useMapDrill()
-  const mapState = mapDrill.state ?? stateCode ?? null
   // #3077: the checked Claude meeting reads, never Jev's (#3044); a topic Pass 2 asks no questions about shades by meetings.
   const reads = useQuestionReads({ topic: String(topic.topic_id), subject, mapState, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
@@ -123,18 +128,55 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
     place
   )
 
+  const plainTitle = none
+    ? `No recorded meeting in ${place} has discussed ${topic.name} in ${yearLabel}.`
+    : `${topic.name} came up in ${fmt(topic.meetings_b)} ${topic.meetings_b === 1 ? 'meeting' : 'meetings'} in ${place}, ${yearLabel}.`
+  useHeroMap(
+    stateCounts.isError && (Boolean(mapState) || states.isError) ? (
+      <p className="text-sm text-stone-500">
+        The map could not be loaded right now.{' '}
+        <button
+          type="button"
+          className="underline font-semibold"
+          onClick={() => {
+            void stateCounts.refetch()
+            if (!mapState) void states.refetch()
+          }}
+        >
+          Try again
+        </button>
+      </p>
+    ) : (
+      <HomeStoryMap
+        topicId={topic.topic_id}
+        mapState={mapState}
+        onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+        {...buildTopicMapProps({
+          slug: topic.slug,
+          subject,
+          mapState,
+          highlight: stateCode ?? null,
+          scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
+          byState: stateCounts.data?.states ?? states.data?.states,
+          quotes,
+          cardSlot,
+          kpiSlot,
+          href: where,
+          reads,
+          rows: { city: stateCode && stateCode === mapState ? city ?? null : null },
+        })}
+      />
+    ),
+  )
+
   return (
-    <div
-      className="home-story-card"
-      data-hero-topic={topic.slug}
-      data-hero-kind="meetings"
-      data-scope-level={city ? 'city' : stateCode ? 'state' : 'national'}
-    >
       <HomeStoryCardBody
         textKey={topic.slug}
         head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
-        <h2 id="home-story-dc" className="font-display home-story-headline">
+        <h2 className="sr-only">{plainTitle}</h2>
+        <div id="home-story-dc" className="font-display home-story-headline" data-sentence-controls="">
           {none ? (
             <>No recorded meeting in {placeBlank} has discussed {topicWord} in {yearLabel}.</>
           ) : (
@@ -142,7 +184,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               {topicWord} came up in {fmt(topic.meetings_b)} {topic.meetings_b === 1 ? 'meeting' : 'meetings'} in {placeBlank}, {yearLabel}.
             </>
           )}
-        </h2>
+        </div>
         </>}
         rest={<>
         <p className="home-story-subhead">{subhead}</p>
@@ -157,43 +199,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
-        map={
-      <div className="home-story-map">
-        {stateCounts.isError && states.isError ? (
-          <p className="text-sm text-stone-500">
-            The map could not be loaded right now.{' '}
-            <button type="button" className="underline font-semibold" onClick={() => void states.refetch()}>
-              Try again
-            </button>
-          </p>
-        ) : (
-          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
-          <HomeStoryMap
-            topicId={topic.topic_id}
-            mapState={mapState}
-            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
-            {...buildTopicMapProps({
-              slug: topic.slug,
-              subject,
-              mapState,
-              highlight: stateCode ?? null,
-              scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
-              byState: stateCounts.data?.states ?? states.data?.states,
-              quotes,
-              cardSlot,
-              kpiSlot,
-              href: where,
-              // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.
-              reads,
-              rows: { city: stateCode && stateCode === mapState ? city ?? null : null },
-            })}
-          />
-        )}
-      </div>
-        }
+        map={null}
       />
-    </div>
   )
 }
 

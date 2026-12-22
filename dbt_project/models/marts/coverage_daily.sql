@@ -16,7 +16,7 @@
     PK   : (report_date, state_code, jurisdiction_kind, measure).
 
     state_code is 'US' for the national row. jurisdiction_kind is city, town, county, school_district or special_district (or 'state' for the count of states in our list), and
-    'all' for a crawl total of the last 24 hours. value is how many governments have the thing (or how many rows the
+    'all' for a crawl total of the last 24 hours, 'metro' and 'outside_metro' for the metro view (#4468, national only). value is how many governments have the thing (or how many rows the
     crawl added), and NULL when we cannot read it: never 0 for "unknown". source names the table it came from.
 
     A government is a row of jurisdictions with is_government (a school district, a state and a place that is not a
@@ -39,7 +39,7 @@ with governments_kind as (
             when 'school_district' then 'school_district'
         end as jurisdiction_kind,
         nullif(trim(website_url), '') as website_url,
-        population::bigint as population   -- NULL when unknown (townships have none loaded): never read as 0 people
+        population::bigint as population   -- NULL when unknown: never read as 0 people
     from {{ ref('jurisdictions') }}
     where is_government
       and state_code is not null
@@ -547,6 +547,56 @@ leader_rows as (
     ) as c(measure, value, source)
 ),
 
+-- Metro view (#4468), national only: metropolitan areas (cbsa_type 'metropolitan') from coverage_metro, and the
+-- people outside every metropolitan area (micropolitan and non-CBSA counties). A population is NULL when unknown.
+metro as (
+    select * from {{ ref('coverage_metro') }} where cbsa_type = 'metropolitan'
+),
+metro_county as (
+    select county_jurisdiction_id from {{ ref('cbsa_county') }} where cbsa_type = 'metropolitan'
+),
+outside_county as (
+    select g.jurisdiction_id, g.population, (mp.jurisdiction_id is not null) as has_meeting_page
+    from governments_kind as g
+    left join meeting_page as mp using (jurisdiction_id)
+    where g.jurisdiction_kind = 'county'
+      and g.jurisdiction_id not in (select county_jurisdiction_id from metro_county)
+),
+metro_rows as (
+    select 'US'::text as state_code, 'metro'::text as jurisdiction_kind, measure, value::bigint as value, source
+    from (
+        values
+            ('metros', (select count(*) from metro), 'coverage_metro (metropolitan)'),
+            ('metros_principal_city_meeting_page',
+                (select count(*) from metro where principal_city_meeting_page),
+                'coverage_metro: principal city in jurisdiction_meeting_source'),
+            ('metros_principal_city_video',
+                (select count(*) from metro where principal_city_video),
+                'coverage_metro: principal city in meeting_video_jurisdiction'),
+            ('metros_central_county_meeting_page',
+                (select count(*) from metro where central_county_meeting_page),
+                'coverage_metro: a central county in jurisdiction_meeting_source'),
+            ('metro_population', (select sum(population) from metro), 'coverage_metro.population (county sums)'),
+            ('metro_population_covered',
+                (select case when sum(population) is null then null
+                    else coalesce(sum(population) filter (where principal_city_meeting_page), 0) end from metro),
+                'coverage_metro: people of metro areas whose principal city has a meeting page')
+    ) as c(measure, value, source)
+    union all
+    select 'US'::text, 'outside_metro'::text, measure, value::bigint, source
+    from (
+        values
+            ('counties', (select count(*) from outside_county), 'jurisdictions (county) outside metropolitan areas'),
+            ('counties_meeting_page', (select count(*) from outside_county where has_meeting_page),
+                'jurisdiction_meeting_source'),
+            ('population', (select sum(population) from outside_county), 'jurisdictions.population (county)'),
+            ('population_covered',
+                (select case when sum(population) is null then null
+                    else coalesce(sum(population) filter (where has_meeting_page), 0) end from outside_county),
+                'people of counties outside metro areas with a meeting page')
+    ) as c(measure, value, source)
+),
+
 -- rows each crawl added in the last 24 hours, for the whole country
 crawl_rows as (
     select 'US'::text as state_code, 'all'::text as jurisdiction_kind, measure, value::bigint as value, source
@@ -586,4 +636,6 @@ from (
     select * from crawl_rows
     union all
     select * from leader_rows
+    union all
+    select * from metro_rows
 ) as rows

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import PlaceControl from '../stance/PlaceControl'
 import HowCalculated from '../stance/HowCalculated'
 import type { StoryScope } from '../../utils/dataStory'
@@ -18,6 +18,11 @@ interface Props {
   onPlaceApply?: (stateCode: string | null, city: string | null) => void
   /** The topic word as a dropdown of every live story (#1350); without it the topic is plain text. */
   topicControl?: TopicControl
+  /** Optional attributes for the visible controls container (`#home-story-dc`, styling, loading state). */
+  id?: string
+  className?: string
+  ariaBusy?: boolean
+  style?: CSSProperties
 }
 
 export interface TopicControl {
@@ -129,8 +134,17 @@ function withTopic(text: string, topic: string, control: TopicControl | undefine
  * place for the control. Without `onPlaceApply` the title is plain text.
  */
 export default function HomeStoryTitle(props: Props) {
+  // The heading is the plain sentence (visually hidden); the interactive controls sit in a sibling div, matching
+  // components/stance/SentenceHeading (#2206) so dropdown options, carets, hints, and the ⓘ never pollute the h2 (#4773).
   // #2832: the ⓘ rides on the title's last word (or the topic's or place's control, when the title ends on one).
-  return <HomeStoryTitleText {...props} info={<HowCalculated caption={props.caption} />} />
+  return (
+    <>
+      <h2 className="sr-only">{fill(props.caption, props.topic)}</h2>
+      <div id={props.id} className={props.className} aria-busy={props.ariaBusy} style={props.style} data-sentence-controls="">
+        <HomeStoryTitleText {...props} info={<HowCalculated caption={props.caption} />} />
+      </div>
+    </>
+  )
 }
 
 function HomeStoryTitleText({ caption, topic, scope, onPlaceApply, topicControl, info }: Props & { info?: ReactNode }) {
@@ -142,7 +156,11 @@ function HomeStoryTitleText({ caption, topic, scope, onPlaceApply, topicControl,
 }
 
 const fill = (caption: Caption, topic: string) =>
-  caption.template.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? caption.place : topic)).join('')
+  caption.template
+    .map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? caption.place : topic))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 function PlaceSplit({
   split,

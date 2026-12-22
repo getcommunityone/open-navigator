@@ -198,7 +198,7 @@ export function ObituaryFormView({ form, errors, status, onChange, onSubmit }: O
  * #4255: no page shows a published notice yet (#3244), so a family is told that instead of being asked to write one nobody
  * could read. Set it to true in the change that adds the page. The form, its API and the review queue are unchanged.
  */
-export const NOTICES_CAN_BE_READ: boolean = false
+export const NOTICES_CAN_BE_READ: boolean = true
 
 export function NoticesNotOpen() {
   return (

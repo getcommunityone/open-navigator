@@ -3,6 +3,7 @@
 // description, and nothing here invents a number. Voice: contrasts, counts, rankings, shares and change over time. No causes,
 // forecasts, judgments or claims about what people in general think: the records are meeting records, not a survey.
 import { placeLoadingText, placePhase } from './placePhase'
+import { loadingText } from '../components/loading/words'
 import type {
   AreaConcernsResponse,
   CommunityEventsResponse,
@@ -48,6 +49,8 @@ export interface StoryScope {
    * Labels only; queries keep `city`.
    */
   cityLabel?: string | null
+  countyGeoid?: string | null
+  county?: string | null
 }
 
 export type StoryData = Partial<Record<ChartKey, ChartData | null | undefined>>
@@ -176,9 +179,10 @@ export function keptScreenIndex(prev: ReadonlyArray<{ id: string }>, next: Reado
 /** Every dataset the story reads. */
 export const STORY_CHARTS: ChartKey[] = DATA_CENTER_STORY.flatMap((s) => (s.chart ? [s.chart] : []))
 
-/** "Tuscaloosa, Alabama" / "Alabama" / "National": exactly what the story shows. */
+/** "Tuscaloosa, Alabama" / "Jefferson County, Alabama" / "Alabama" / "National": exactly what the story shows. */
 export function storyScopeLabel(scope: StoryScope): string {
   if (!scope.stateName) return 'National'
+  if (scope.county) return `${scope.county}, ${scope.stateName}`
   return scope.city ? `${scope.cityLabel || scope.city}, ${scope.stateName}` : scope.stateName
 }
 
@@ -275,6 +279,15 @@ export function storyStats(
 }
 
 /** The counts that are above zero, with no wait for the lead: the opener's text reads from what is there. */
+/** #3012: a data-center meeting count is meetings whose records mention the words, not a confirmed facility reading. */
+function dataCenterMeetingsLabel(): string {
+  return 'meetings whose records mention data centers'
+}
+
+function dataCenterMeetingsHeadline(meetings: number, place: string | null): string {
+  return `${place ?? 'America'} has ${plural(meetings, 'meeting')} whose records mention data centers.`
+}
+
 function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number | null): StoryStat[] {
   const mentions = data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const agendas = data['agenda-items'] as DataCenterAgendaItemsResponse | null | undefined
@@ -287,7 +300,7 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
   const all: StoryStat[] = [
     // #2077: the lead count is the meetings the map and the headline count (the topic's readings), when they are known; the
     // wider mention set stays in the passages count's own words below.
-    { key: 'meetings', value: readMeetings ?? mentions?.counts?.meetings ?? 0, label: 'meetings where a data center came up' },
+    { key: 'meetings', value: readMeetings ?? mentions?.counts?.meetings ?? 0, label: dataCenterMeetingsLabel() },
     { key: 'passages', value: mentions?.counts?.passages ?? 0, label: readMeetings != null && mentions?.counts?.meetings != null ? `meeting passages quoted, from ${fmt(mentions.counts.meetings)} meetings whose records mention data centers` : 'meeting passages quoted' },
     // #1292: the list's own total when served (it counts undated agendas too), so the tile and its list agree.
     { key: 'agendas', value: agendas?.total ?? (agendas?.counts ? agendas.counts.upcoming + agendas.counts.past : 0), label: 'meeting agendas that name a data center' },
@@ -326,7 +339,7 @@ export function recordDrillScope(kind: 'passages' | 'agendas' | 'claims' | 'site
 export function statsScopeNote(stats: StoryStat[], scope: StoryScope, readMeetings?: number | null): string {
   const label = scope.stateName ? storyScopeLabel(scope) : 'the whole country'
   // #2077: the lead count is the map's meetings; the others each name their own source in their label.
-  const lead = readMeetings != null && stats.some((s) => s.key === 'meetings') ? ' The first count is the meetings the map shows.' : ''
+  const lead = readMeetings != null && stats.some((s) => s.key === 'meetings') ? " The first count is meetings whose records mention data centers. A meeting counts when its records mention data centers, including a city's own server room or a software contract." : ''
   if (scope.city && scope.stateName && stats.some((s) => s.key === 'sites')) {
     return `Counts for ${label}, except sites: those are listed by state, so that count is for ${scope.stateName}.${lead}`
   }
@@ -689,9 +702,9 @@ function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope,
   const peakPhrase = peak && byYearMeetings.size > 1 && !tied ? (peak[1].size * 2 > meetings ? `most of them in ${peak[0]}` : `the most in ${peak[0]}`) : null
   const headline =
     meetings > 0 && passages > 0 && peakPhrase
-      ? `Data centers came up in ${plural(meetings, 'meeting')} ${where(place)}, ${peakPhrase} (${plural(passages, 'quoted passage')}).`
+      ? `${place ?? 'America'} has ${plural(meetings, 'meeting')} whose records mention data centers, ${peakPhrase} (${plural(passages, 'quoted passage')}).`
       : meetings > 0 && passages > 0
-      ? `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}, in ${plural(passages, 'quoted passage')}.`
+      ? `${place ?? 'America'} has ${plural(meetings, 'meeting')} whose records mention data centers, in ${plural(passages, 'quoted passage')}.`
       : passages > 0
         ? namesDataCenter(passages, 'passage', place, 'mention')
         : namesDataCenter(items.length, 'passage', place, 'mention')
@@ -804,17 +817,17 @@ export function overviewLean(res: DataCenterPositionsResponse | null | undefined
   if (lean && votes && lean !== votes) {
     // Ballots, so "votes cast" (#1705); a side with none is left out (no zero is stated).
     const cast = [vf > 0 ? `${fmt(vf)} for` : '', va > 0 ? `${fmt(va)} against` : ''].filter(Boolean).join(' and ')
-    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while the votes cast were ${cast}.`
+    return `In ${place}, ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while officials' votes cast were ${cast}.`
   }
   if (c.against / c.total >= OVERVIEW_LEAN_SHARE) {
-    return `${place} pushed back: ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
+    return `In ${place}, ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
   }
   if (c.for / c.total >= OVERVIEW_LEAN_SHARE) {
-    return `${place} welcomed data centers: ${fmt(c.for)} of ${plural(c.total, 'speaker')} spoke for them.`
+    return `In ${place}, ${fmt(c.for)} of ${plural(c.total, 'speaker')} spoke for data centers.`
   }
   // A split needs speakers on both sides; never "0 spoke for" (#1134).
   if (c.for <= 0 || c.against <= 0) return null
-  return `${place} was split: ${fmt(c.for)} spoke for and ${fmt(c.against)} against data centers.`
+  return `In ${place}, ${fmt(c.for)} speakers spoke for and ${fmt(c.against)} against data centers.`
 }
 
 const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -847,7 +860,7 @@ function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaptio
   if (caption && caption.kind !== 'question' && caption.text) {
     const lead = distinctHeadline(
       caption.text,
-      meetings ? `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}.` : null,
+      meetings ? dataCenterMeetingsHeadline(meetings, place) : null,
       passages ? namesDataCenter(passages, 'passage', place, 'mention') : null,
       agendas ? namesDataCenter(agendas, 'agenda', place, 'name') : null,
     )
@@ -857,12 +870,12 @@ function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaptio
   if (lean) {
     return {
       headline: lean,
-      context: meetings ? `A data center came up in ${plural(meetings, 'meeting')}. ${context}` : context,
+      context: meetings ? `${scope.stateName ? storyScopeLabel(scope) : 'America'} has ${plural(meetings, 'meeting')} whose records mention data centers. ${context}` : context,
       empty: false,
       failed: false,
     }
   }
-  if (meetings) return { headline: `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}.`, context, empty: false, failed: false }
+  if (meetings) return { headline: dataCenterMeetingsHeadline(meetings, place), context, empty: false, failed: false }
   if (passages) return { headline: namesDataCenter(passages, 'passage', place, 'mention'), context, empty: false, failed: false }
   if (agendas) return { headline: namesDataCenter(agendas, 'agenda', place, 'name'), context, empty: false, failed: false }
   if (stats.length === 0) return noData(scope)
@@ -968,7 +981,7 @@ function screenTextRaw(
   const key = screen.chart!
   const st = status[key] ?? 'loading'
   const neutral = chartTitle(key)
-  if (st === 'loading') return { headline: neutral, context: 'Loading…', empty: false, failed: false }
+  if (st === 'loading') return { headline: neutral, context: loadingText('this part of the data'), empty: false, failed: false }
   // The table behind "Who spoke up" may not be in the database yet: that is a quiet line, not an error.
   if (key === 'positions' && (st === 'error' || !positionsLoaded(data[key] as DataCenterPositionsResponse | null | undefined))) {
     return { headline: `${PLAIN_NAMES.comments} about data centers`, context: POSITIONS_NOT_LOADED, empty: false, failed: false }
@@ -1020,10 +1033,11 @@ export function stopLabel(screen: StoryScreen, text: ScreenText): string {
 // --- links the story offers -------------------------------------------------------------------------------------------
 
 /** "?state=AL&city=Tuscaloosa" (or an empty string): the scope carried to every link. */
-export function scopeQuery(scope: Pick<StoryScope, 'stateCode' | 'city'>): string {
+export function scopeQuery(scope: Pick<StoryScope, 'stateCode' | 'city' | 'countyGeoid'>): string {
   const q = new URLSearchParams()
   if (scope.stateCode) q.set('state', scope.stateCode)
-  if (scope.stateCode && scope.city) q.set('city', scope.city)
+  if (scope.stateCode && scope.countyGeoid) q.set('county', scope.countyGeoid)
+  else if (scope.stateCode && scope.city) q.set('city', scope.city)
   const s = q.toString()
   return s ? `?${s}` : ''
 }

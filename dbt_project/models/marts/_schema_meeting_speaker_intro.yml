@@ -66,7 +66,7 @@ models:
         description: "Official: full name. Resident: 'First L.' or first name only. Suppressed: null."
         data_type: text
       - name: speaker_role
-        description: "Official: title from person_government. Resident: 'Resident' only when they said they live here."
+        description: "Official: title from person_government. Resident: 'Resident' when they said they live here, else explicit civic/public-role title from their own introduction (#3064); never courtesy or religious titles."
         data_type: text
       - name: person_id
         description: "FK -> person_government.person_id when the speaker is a matched official."

@@ -5,7 +5,7 @@ import { formatTimestamp, meetingMomentPath } from '../lib/timestamp'
 /**
  * Who said it, when, and a link to that moment in the recording (CORE-2.1, #240).
  *
- * Only real values are shown: a missing speaker reads "Speaker not identified" and a missing time "time not
+ * Only real values are shown: a missing name and role reads "Speaker not identified" and a missing time "time not
  * recorded" (the link then opens the meeting at the start). Nothing is guessed.
  */
 export interface CitationLinkProps {
@@ -31,7 +31,9 @@ export default function CitationLink({
   speakerRole,
   meetingDate,
 }: CitationLinkProps) {
-  const who = speakerName ? (speakerRole ? `${speakerName}, ${speakerRole}` : speakerName) : 'Speaker not identified'
+  const name = speakerName?.trim() || null
+  const role = speakerRole?.trim() || null
+  const who = [name, role].filter(Boolean).join(', ') || 'Speaker not identified'
   const hasTime = startSeconds != null && startSeconds >= 0
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600">

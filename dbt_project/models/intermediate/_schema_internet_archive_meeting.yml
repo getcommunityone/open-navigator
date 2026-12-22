@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_internet_archive_meeting
+    description: >
+      Archive.org Community Media items matched to jurisdictions by YouTube video ID first, then the reviewed
+      uploader seed, with a government-meeting title screen (#4885, #4740). One row per archive.org identifier.
+    columns:
+      - name: identifier
+        description: Archive.org item identifier (primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: jurisdiction_id
+        description: Matched jurisdiction ID (nullable when unmatched).
+      - name: match_method
+        description: How the item was matched to a jurisdiction.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['youtube_id', 'uploader_seed', 'unmatched']
+      - name: is_government_meeting
+        description: Whether the item title names a government body, hearing, briefing, or town hall.
+        data_tests:
+          - not_null
+      - name: source_url
+        description: Canonical https://archive.org/details/<identifier> link.
+        data_tests:
+          - not_null
+
+seeds:
+  - name: internet_archive_uploader_jurisdiction
+    description: Reviewed mapping from archive.org Community Media uploader creator names to jurisdiction_id (#4885).
+    columns:
+      - name: creator
+        data_tests:
+          - not_null
+          - unique
+      - name: jurisdiction_id
+        data_tests:
+          - not_null

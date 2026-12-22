@@ -1,3 +1,7 @@
+{#- #4523: rows leave this list on purpose (a meeting ages out after 180 days, or moves to meeting_browse once analyzed),
+    so it gets the 80% shrink check, not the no-lost-keys check. -#}
+{{ config(post_hook=["{{ guard_no_shrink() }}"]) }}
+
 /*
 public.recent_transcribed_meeting — recent meetings that have a transcript but no AI
 analysis yet (#509). Feeds the homepage "What's New" rail through
@@ -17,6 +21,10 @@ INCLUSION:
   * its title names a public meeting (meeting_title_regex: council, board,
     commission, committee, hearing...), so a government channel's promos and
     ceremonies aren't shown as meetings;
+  * it is not judged "not a meeting" in int_not_a_meeting_recording (#3009,
+    #4565): recaps, highlight reels, ceremonies and school events such as
+    "WEMS Winter Concert Assembly" (whose "assembly" passes the title test) stay
+    off the homepage;
   * NOT analyzed: its video_id is not in event_meeting. Once a meeting is analyzed
     it leaves this table on the next build, and the API also hides any video that
     meeting_browse already serves, so it switches to its analyzed card at once;
@@ -35,6 +43,7 @@ PK   : video_id.
 FK   : jurisdiction_id -> jurisdictions (null when the id doesn't resolve there).
 
 SOURCE : event_documents, event_youtube_with_jurisdiction, event_meeting,
+         int_not_a_meeting_recording,
          topic_transcript_link, civicsearch_topic, question_transcript_link,
          policy_question, jurisdictions.
 TARGET : public.recent_transcribed_meeting (served via publish_public_serving).
@@ -148,3 +157,9 @@ left join evidence e
     on e.video_id = t.video_id
 where t.video_id not in (select video_id from analyzed)
   and coalesce(t.event_title, v.title) ~* '{{ meeting_title_regex() }}'
+  and t.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
+  -- The same event_title rule on the title this table serves, which can be event_documents' own title (#4565).
+  and not (
+      coalesce(t.event_title, v.title) ~* '{{ event_title_regex() }}'
+      and coalesce(t.event_title, v.title) !~* '{{ event_title_meeting_word_regex() }}'
+  )

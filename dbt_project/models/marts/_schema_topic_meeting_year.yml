@@ -72,3 +72,12 @@ models:
       - name: latest_meeting_date
         description: "Latest meeting date in this (topic, government, year) cell (<= current_date)."
         data_type: date
+      - name: mentions_counted_meetings
+        description: "#2559: meetings in this cell whose mentions are counted (int_transcript_keyword_topic_mentions). At most `meetings`; 0 for a topic with no mentions model (data centers) or an uncounted backlog."
+        data_type: integer
+      - name: mentions_total
+        description: "#2559: mentions summed over the counted meetings (the numerator of mentions_per_meeting), so a scope's average is sum(mentions_total) / sum(mentions_counted_meetings) without averaging averages. 0 when none is counted."
+        data_type: bigint
+      - name: mentions_per_meeting
+        description: "#2559: average mentions of the topic's phrases per counted meeting, among meetings that discussed it. Null when mentions_counted_meetings is 0. A floor on long transcripts. Show it only with the share's minimums (20 recorded meetings per period and place, 3 topic meetings)."
+        data_type: numeric(12,3)

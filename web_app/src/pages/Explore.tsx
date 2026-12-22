@@ -23,9 +23,11 @@ import {
 import { CAUSES } from '../data/causes'
 import { flyoutIcons } from '../data/homeQuickNavFlyouts'
 import { useNationalStats } from '../hooks/useNationalStats'
-import { formatLiveStat } from '../utils/liveStats'
+import { formatLiveStat, statsAsOf, type NationalStatKey } from '../utils/liveStats'
 
 const CARD_CTA = 'Take the next step →'
+
+const LIVE_KEYS: NationalStatKey[] = ['events', 'bills', 'nonprofits', 'leaders']
 
 const PLAN_BRANCH_TAG_CLASS: Record<PlanPathBranchId, string> = {
   personal: 'rounded-full bg-sky-100 px-3 py-0.5 text-xs font-semibold text-sky-900 ring-1 ring-sky-200',
@@ -90,7 +92,7 @@ function ActionCard({ option, cta = CARD_CTA }: { option: ExploreCard; cta?: str
   return <Link to={option.path}>{inner}</Link>
 }
 
-const CAUSE_ACCENT = ['#354F52', '#52796F', '#84A98C', '#2f5d62', '#52796F', '#354F52'] as const
+const CAUSE_ACCENT = ['#354F52', '#3A5A53', '#355C48', '#2f5d62', '#3A5A53', '#354F52'] as const
 
 function CauseEntryCard({ cause, color }: { cause: (typeof CAUSES)[number]; color: string }) {
   const icon = flyoutIcons[cause.iconKey]()
@@ -107,13 +109,9 @@ function CauseEntryCard({ cause, color }: { cause: (typeof CAUSES)[number]; colo
       <p className="mb-3 flex-1 text-sm leading-relaxed text-gray-600">{cause.desc}</p>
       <span
         className="mt-auto w-fit rounded-full px-2 py-0.5 text-[10px] font-bold"
-        style={{
-          background: cause.hot ? '#fff4d6' : `${color}15`,
-          color: cause.hot ? '#a06000' : color,
-        }}
+        style={{ background: `${color}15`, color }}
       >
         {cause.tag}
-        {cause.hot ? ' 🔥' : ''}
       </span>
       <div className="mt-3 text-sm font-medium" style={{ color }}>
         <span className="group-hover:translate-x-0.5 inline-block transition-transform">{CARD_CTA}</span>
@@ -137,6 +135,10 @@ function CauseEntryCard({ cause, color }: { cause: (typeof CAUSES)[number]; colo
 export default function Explore() {
   const location = useLocation()
   const [planBranch, setPlanBranch] = useState<PlanPathBranchId | null>(null)
+  const { data: nationalStats } = useNationalStats()
+  // The date the card counts were read, shown once, and only when a card can show a live count at all.
+  const anyLiveCount = LIVE_KEYS.some((key) => formatLiveStat({ key, noun: '' }, nationalStats) !== null)
+  const asOf = anyLiveCount ? statsAsOf(nationalStats) : null
 
   useLayoutEffect(() => {
     const raw = location.hash.replace(/^#/, '')
@@ -162,6 +164,11 @@ export default function Explore() {
                 Start by choosing a cause, make a plan (learn the record, decide who to work with, then show up), find help when
                 someone needs direct support, track the decisions that matter, and build on open data.
               </p>
+              {asOf ? (
+                <p className="mt-2 text-xs text-gray-500" data-testid="explore-as-of">
+                  {asOf}
+                </p>
+              ) : null}
             </div>
 
             <div
@@ -245,8 +252,9 @@ export default function Explore() {
                 Make a plan
               </h2>
               <p className="mt-1 max-w-3xl text-gray-600">
-                Choose <strong>Personal Path</strong>, <strong>Macro Path</strong>, or <strong>Professional Path</strong>{' '}
-                (one at a time). Your Identify Allies and Define Success steps update from that choice.
+                Choose <strong>Get help for me</strong>, <strong>Change something in my community</strong>, or{' '}
+                <strong>Tools for my work</strong> (one at a time). The next two steps, Find people working on it and Set a goal
+                and follow it, change with your choice.
               </p>
             </div>
           </div>
@@ -272,7 +280,7 @@ export default function Explore() {
             <div
               className="grid grid-cols-1 gap-4 md:grid-cols-3"
               role="radiogroup"
-              aria-label="Personal path, macro path, or professional path"
+              aria-label="Get help for me, change something in my community, or tools for my work"
             >
               {PLAN_PATH_BRANCH_OPTIONS.map((opt) => {
                 const selected = planBranch === opt.branch
@@ -330,9 +338,9 @@ export default function Explore() {
                 className="mt-8 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center text-sm text-gray-600"
                 role="status"
               >
-                Choose <strong>Personal Path</strong>, <strong>Macro Path</strong>, or{' '}
-                <strong>Professional Path</strong> to see your path resources and the Identify Allies and Define Success
-                steps.
+                Choose <strong>Get help for me</strong>, <strong>Change something in my community</strong>, or{' '}
+                <strong>Tools for my work</strong> to see its resources and the steps Find people working on it and Set a goal
+                and follow it.
               </p>
             )}
           </section>
@@ -348,7 +356,7 @@ export default function Explore() {
                   <div>
                     <p className="text-xs font-bold text-teal-800">Plan · Step 3 of 4</p>
                     <h3 id="plan-allies-heading" className="text-2xl font-bold text-gray-900">
-                      Identify Allies
+                      Find people working on it
                     </h3>
                     <p className="mt-1 max-w-3xl text-gray-600">
                       {PLAN_IDENTIFY_ALLIES_BY_BRANCH[planBranch].subtitle}
@@ -374,7 +382,7 @@ export default function Explore() {
                   <div>
                     <p className="text-xs font-bold text-teal-800">Plan · Step 4 of 4</p>
                     <h3 id="plan-success-heading" className="text-2xl font-bold text-gray-900">
-                      Define Success
+                      Set a goal and follow it
                     </h3>
                     <p className="mt-1 max-w-3xl text-gray-600">
                       {PLAN_DEFINE_SUCCESS_BY_BRANCH[planBranch].subtitle}

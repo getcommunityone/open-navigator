@@ -106,6 +106,10 @@ export interface TopicMeeting extends HeadlineFields {
   /** The recording's YouTube id when `video_id` is not one (#2725): an Open Publica transcript ('openpublica:<id>') whose
    *  recording is on YouTube. `video_url` stays the openpublica.com citation page. Null otherwise. */
   youtube_id?: string | null
+  /** Direct playable https://archive.org/ media URL for an Open Publica meeting (#3064); `video_url` stays the citation. */
+  audio_url?: string | null
+  /** #3500: https still of a recording not on YouTube (Open Publica's thumbnail); null/absent: no image box. */
+  thumbnail_url?: string | null
   /** Who said the passage, from their self-introduction in the recording (#1231): an official's name, a resident's
    *  "First L.", or null (unknown, or withheld for a student, a minor or a school board resident). /states only. */
   speaker_display_name?: string | null
@@ -621,7 +625,7 @@ export interface CaptionStateCount {
 export interface TopicCaptionFacts {
   topic: string
   topic_id: number
-  scope: { level: string; state_code: string | null; state: string | null; city: string | null }
+  scope: { level: string; state_code: string | null; state: string | null; city: string | null; county_geoid?: string | null; county?: string | null }
   meetings: number | null
   /** #1292: true when `meetings` is the nation's or a state's topic_meeting_year count, which `/counted-meetings` lists. */
   meetings_listed?: boolean
@@ -730,11 +734,12 @@ export async function fetchTopicCaptionFacts(
   topic: string,
   state?: string,
   city?: string | null,
-  reading: { side?: TopicSide; proposition?: string } = {},
+  reading: { side?: TopicSide; proposition?: string; countyGeoid?: string | null } = {},
 ): Promise<TopicCaptionFacts> {
   const params: Record<string, string> = {}
   if (state) params.state = state
-  if (state && city) params.city = city
+  if (state && reading.countyGeoid) params.county_geoid = reading.countyGeoid
+  else if (state && city) params.city = city
   if (reading.side) params.side = reading.side
   if (reading.proposition) params.proposition = reading.proposition
   const res = await api.get<TopicCaptionFacts>(`/topics/${encodeURIComponent(topic)}/caption-facts`, { params })
@@ -773,15 +778,20 @@ export async function fetchTopicTopConcern(topic: string, state?: string, city?:
   return res.data
 }
 
-/** One meeting from `GET /api/topics/{topic}/meetings-by-place` (#1894). */
+/** One meeting or meeting document from `GET /api/topics/{topic}/meetings-by-place` (#1894, #4636). */
 export interface TopicPlaceMeeting {
   meeting_id: string
+  /** 'meeting' for a recorded meeting transcript; 'document' for a linked agenda or minutes PDF (#4636). */
+  kind?: 'meeting' | 'document'
+  /** Document kind ('minutes' or 'agenda') when kind is 'document'; null for recordings. */
+  document_type?: string | null
   jurisdiction_id?: string | null
   jurisdiction_name?: string | null
+  jurisdiction_type?: string | null
   /** ISO yyyy-mm-dd or null. */
   meeting_date?: string | null
   meeting_title?: string | null
-  /** The meeting page in the app (/meetings/...), else the recording's own URL. */
+  /** The meeting page in the app (/meetings/...), else the recording's or document's own URL. */
   url?: string | null
   /** Verbatim matched passage, matched words in <mark> (render with highlightSnippet). */
   snippet?: string | null
@@ -803,10 +813,22 @@ export interface TopicPlaceMeetings {
   items: TopicPlaceMeeting[]
 }
 
-/** `GET /api/topics/{topic}/meetings-by-place` (#1894): a topic's meetings in the governments of one county. `topic` is `data-centers` or a topic id. */
-export async function fetchTopicPlaceMeetings(topic: string | number, state: string, jurisdictionIds: string[], limit = 20): Promise<TopicPlaceMeetings> {
+/** `GET /api/topics/{topic}/meetings-by-place` (#1894, #4636): a topic's meetings (and optionally minutes/agendas) in the governments of one county. `topic` is `data-centers` or a topic id. */
+export async function fetchTopicPlaceMeetings(
+  topic: string | number,
+  state: string,
+  jurisdictionIds: string[],
+  limit = 20,
+  includeDocuments = false,
+): Promise<TopicPlaceMeetings> {
+  const params: Record<string, string | number | boolean> = {
+    state,
+    jurisdiction_ids: jurisdictionIds.join(','),
+    limit,
+  }
+  if (includeDocuments) params.include_documents = true
   const res = await api.get<TopicPlaceMeetings>(`/topics/${encodeURIComponent(String(topic))}/meetings-by-place`, {
-    params: { state, jurisdiction_ids: jurisdictionIds.join(','), limit },
+    params,
   })
   return res.data
 }

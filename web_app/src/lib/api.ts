@@ -87,6 +87,7 @@ export const AUTH_PATH_PREFIXES: readonly string[] = [
   '/alerts', // routes/alerts.py: /proximity
   '/people/claim', // routes/person_claims.py (the rest of /people is public)
   '/people/comments', // routes/speaker_claims.py: a speaker's requests on a quoted comment (#1064)
+  '/partners', // routes/partners.py: POST /api/partners/api-key (#4768)
   '/admin', // application links, meeting kinds, read review, website lookup, Facebook meetings, news paste
   '/chat', // routes/chat_meetings.py reads the token itself
   '/batch-jobs', // routes/batch_jobs.py and batch_job_sources.py (require_admin)
@@ -273,6 +274,10 @@ class APIClient {
         statusText: response.statusText,
       }
     } catch (error) {
+      // The caller cancelled it on purpose (the page closed, or a newer request replaced it): not a failure (#4878).
+      if (callerSignal?.aborted && !timeoutController.signal.aborted) {
+        throw { message: 'Request cancelled.', isCancelled: true }
+      }
       if (!statusError) recordFailure(span, error)
       // Normalize an aborted/timed-out request into a clear, finite error so the
       // UI shows "try again" rather than spinning indefinitely.

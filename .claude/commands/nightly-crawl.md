@@ -98,6 +98,20 @@ One request to https://cocalliance.org/conferences/ and no cost. It lands the pa
 cleanly on a 403, 429 or other non-200 (never retry); exit 1 means the page had no events (layout changed): report it.
 This step never stops the crawl.
 
+## 2d. DeFlock ALPR cameras (#2263)
+
+```bash
+.venv/bin/python -m ingestion.deflock.cameras
+# only when it exited 0:
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select stg_deflock_alpr_camera alpr_camera
+cd dbt_project && .venv_dbt/bin/dbt source freshness --select source:bronze.bronze_deflock_alpr_camera
+```
+
+One file download, no cost. The loader logs the camera count and keeps its `--min-ratio 0.5` guard: exit 4 means the
+file has under half the cameras of the last load (likely truncated), so skip the dbt build, report the two counts and
+never pass `--force`. Exit 2 or 3 (no file, bad feed) also skips the build. Select the two models by name, never with a
+`+`. This step never stops the crawl. Schedule and keys: `web_docs/docs/data-sources/deflock-alpr-cameras.md`.
+
 ## 2b. News items (GDELT bulk files)
 
 ```bash
@@ -297,31 +311,62 @@ before publishing**. Report the failing node and its error line, and open a `bug
 data obviously caused it. Warn-severity tests are fine; give their count.
 
 `nightly_safe` rebuilds only unprotected inputs of the seven end models (the ends themselves are protected). The
-`tag:serving` build later in this step still refreshes the tables the site reads.
+`tag:serving` build later in this step refreshes the served models tagged `serving`, but not the seven ends or their
+protected inputs (#4487; see `web_docs/docs/development/nightly-rebuild-guard.md`). The meeting list is the exception:
+the `nightly_meetings` build below moves `meeting_browse`, `event_decision` and the tables under them forward (#4523).
+
+Then the meeting list and the tables under it, by name (#4523). They are tagged `protected_after_drop`, so
+`nightly_safe` skips them, and from late November the live meeting list stopped getting new meetings. The
+`nightly_meetings` selector rebuilds just these eight, and first `int_event_documents__meta`, the list
+`event_documents` finds new transcripts in (#5067). Each of the eight carries a check inside its own transaction: the meeting
+list and the two transcript tables roll back if they would lose any meeting or video they already had, other than
+ones removed for a recorded reason such as a junk channel (`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
+(`guard_no_shrink`). Build it as `nightly_meetings_topic_nightly`, which leaves out three topic tests that dbt pulls in
+and that fail until the topic links step below has scanned the new transcripts (#4582), and four
+`assert_recorded_meeting_*` tests, which run when `int_recorded_meeting` is built (#5067). Record the list's size and
+newest date before and after:
+
+```bash
+cd dbt_project
+.venv_dbt/bin/dbt show --inline "select count(*) as meetings, max(meeting_date) as newest from {{ ref('meeting_browse') }}" --limit 1
+../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --selector nightly_meetings_topic_nightly
+.venv_dbt/bin/dbt show --inline "select count(*) as meetings, max(meeting_date) as newest from {{ ref('meeting_browse') }}" --limit 1
+cd ..
+```
+
+Report both lines (meetings and newest date, before and after). If a guard raises (`guard_no_lost_keys` or
+`guard_no_shrink` in the error), **stop before publishing**: the table it names kept its old rows, and the owner
+decides whether the removal is real (only then re-run with `--vars '{allow_lost_rows: [<model>]}'` naming the
+table, or `--vars '{allow_shrink: true}'`). Any other failure is handled like the rebuild above. Do not add these models to
+`nightly_safe`, and do not select their parents: the other inputs are views or protected tables left as they are.
 
 Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until
 2026-12-10 they ran only by hand, and the served links fell 897,514 behind the topic tagger. Both are incremental
 (#2510): a quiet night scans only the new transcripts. The build runs
-`assert_topic_transcript_link_covers_keyword_topic`, which fails if the served links miss any tagged meeting:
+`assert_topic_transcript_link_covers_keyword_topic`, which fails if the served links miss any tagged meeting. Since
+#4582 the `topic-nightly` timer does this, and the weekly edition, every morning at 5:30 (`python -m hosting.topic_nightly`);
+if the last line of `data/cache/topic_nightly/runs.jsonl` is from today with `"status": "ok"`, skip this build. Keep the
+batch: without it one run scans every unscanned transcript and spills past `temp_file_limit`:
 
 ```bash
 cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_topic_keyword_hash int_transcript_keyword_topic \
-  int_transcript_keyword_scan topic_transcript_link
+  int_transcript_keyword_scan topic_transcript_link --vars '{keyword_scan_batch: 10000}'
 ```
 
 A failure here is handled like the rebuild above: stop before publishing, report the node and its error line.
 
-Check the trending-terms privacy guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
-in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751):
+Check the yearly-total and trending-terms guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
+in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751, #1752):
 
 ```bash
 cd dbt_project && .venv_dbt/bin/dbt test --select \
+  assert_trending_meeting_base_matches_recorded_year \
   assert_trending_term_sensitive_matches_candidate \
   assert_trending_term_evidence_no_speaker_on_sensitive
 ```
 
-If either fails, **stop before step 5 (Publish to Neon)** until you rebuild `int_trending_term__candidate`,
-`trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
+If any fails, **stop before step 5 (Publish to Neon)** until you rebuild `int_trending_term__meeting`,
+`int_trending_term__candidate`, `trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
 `CIVIC_SERVING` and has no `--exclude` flag, so leaving them out requires an explicit `--only` list without them).
 
 Then rebuild the website matching quality page (#2759). It selects its models by name, so it rebuilds nothing else, and

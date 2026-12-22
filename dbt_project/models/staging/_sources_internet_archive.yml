@@ -1,0 +1,44 @@
+version: 2
+
+# #4740: the Internet Archive's Community Media collection (collection:community_media), catalogued item by item.
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_internet_archive_item
+        description: >
+          One row per archive.org item (identifier) in the Community Media collection: the item's metadata from the
+          public scrape API, no media downloaded. Written by `python -m ingestion.internet_archive.catalog
+          --collection community_media --since 2025-01-01` (#4740), one request at a time, identified as
+          open-navigator, stopping on a 403 or 429. mp3_file and mp3_bytes stay NULL in the bulk catalog (the scrape
+          API doesn't list files); they are filled later only for items picked for transcription. PK identifier.
+        columns:
+          - name: identifier
+            description: "archive.org item identifier (primary key); https://archive.org/details/<identifier>."
+          - name: title
+            description: "Item title as uploaded."
+          - name: meeting_date
+            description: "The item's `date` field (the uploader's date, usually the meeting or upload day)."
+          - name: creator
+            description: "The uploading channel, e.g. 'City of San Jose, CA' or 'City of Albert Lea - ALTV'."
+          - name: subjects
+            description: >
+              Subject tags as uploaded: channel type ('Government Access TV', 'Public Access TV',
+              'Educational Access TV'), state and city names, body names, years. State tags can be wrong.
+          - name: youtube_video_id
+            description: "The loader's guess at a YouTube id from the identifier's 11-character tail; NULL when none."
+          - name: mp3_file
+            description: "Name of the item's MP3 file; NULL until filled for a selected item."
+          - name: mp3_bytes
+            description: "Size of that MP3 in bytes; NULL until filled."
+          - name: collections
+            description: "archive.org collections the item is in."
+          - name: formats
+            description: "File formats archive.org lists for the item."
+          - name: item_bytes
+            description: "Total size of the item's files in bytes, when the API gives it."
+          - name: files_count
+            description: "Number of files in the item, when the API gives it."
+          - name: fetched_at
+            description: "When the loader last wrote the row."

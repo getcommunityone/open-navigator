@@ -23,7 +23,8 @@ from api.routes.search_postgres import get_db_pool
 router = APIRouter(tags=["events"])
 tracer = trace.get_tracer(__name__)
 
-HostKind = Literal["venue", "nonprofit", "city"]
+# ticketmaster: Ticketmaster shows, at our public venues only (#4556).
+HostKind = Literal["venue", "ticketmaster", "nonprofit", "city"]
 
 
 class LocalEvent(BaseModel):

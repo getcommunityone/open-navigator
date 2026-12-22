@@ -53,7 +53,14 @@ columns above, `source_map_url`, `read_at`. A place whose map we don't hold answ
 
 ## Adding the next city
 
-1. Find the council district layer on the city's own GIS or open data site (#4405 automates the search).
+1. Find candidate council or ward district layers on ArcGIS Online with the read-only discovery CLI (#4405):
+
+   ```bash
+   python -m ingestion.law_areas.find_council_layers --state AL --limit 10
+   ```
+
+   It prints each polygon Feature Service's URL, publisher/owner signal (`OWNER_OK`), feature count, detected
+   district/member/contact fields, and whether the city is already seeded. It never edits the seed automatically.
 2. Check it is the government's own layer, and that its district count matches the council.
 3. Add a seed row (`boundary_kind = council_district`, `name_field`, `publisher`, `map_url` for people), run the loader
    for that layer, then `dbt build --select law_area_boundary_layer stg_law_area_boundary council_district` (through
@@ -61,3 +68,5 @@ columns above, `source_map_url`, `read_at`. A place whose map we don't hold answ
 4. If its field names differ from the ones listed above, add them to `council_district.sql`.
 
 State house, state senate and US House districts for any location come from the Census Bureau and are #4404.
+
+State senate, state house and U.S. House districts, for any place: [State and U.S. House districts](legislative-districts.md) (#4404).

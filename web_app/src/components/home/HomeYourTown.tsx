@@ -3,8 +3,12 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
-import { ComingUp, TopStories } from '../../pages/town/TownFrontPage'
-import { comingUp, frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
+import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
+import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { usePlaceEvents } from '../../hooks/usePlaceEvents'
+import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
+import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
 import LoadError from '../loading/LoadError'
@@ -23,8 +27,8 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
   })
   const id = place.data?.jurisdiction_id
   const list = useQuery({
-    queryKey: ['editions', 'list', id],
-    queryFn: () => fetchEditionList({ jurisdictionId: id }),
+    queryKey: ['editions', 'list', id, 'live'],
+    queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }),
     enabled: Boolean(id),
   })
   const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])
@@ -44,12 +48,19 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
     enabled: Boolean(id && newest && newest !== lead),
   })
   const edition = leadEdition.data ?? null
-  const upcoming = comingUp(newest === lead ? edition : newestEdition.data, today)
   const stories = topStories(edition)
   const rollup = (edition ?? newestEdition.data)?.edition_kind === 'county_rollup'
   const failed = place.isError || list.isError || leadEdition.isError
   const loading =
     !failed && (place.isPending || (Boolean(id) && list.isPending) || (Boolean(lead) && leadEdition.isPending))
+  // The same Coming up as the town's front page: posted meetings with their time and room (release review 2026-12-18).
+  const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !loading })
+  const events = usePlaceEvents(id)
+  const news = usePlaceNews(id)
+  const hasNews = (news.data?.items.length ?? 0) > 0
+  const stateNews = useStateNews(place.data?.state_code ?? town.stateCode, news.isSuccess && !hasNews)
+  const showingStateFallback = !hasNews && (stateNews.data?.items.length ?? 0) > 0
+  const upcoming = comingUp.items
   const query = new URLSearchParams({ state: town.stateCode, city: town.name })
 
   return (
@@ -65,6 +76,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           >
             Open {town.name}’s page
           </Link>
+        )}
+        {place.data !== null && (
+          <button
+            type="button"
+            onClick={() => document.getElementById('home-email-signup')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
+            data-testid="home-email-jump"
+          >
+            Get {town.name}’s week by email
+          </button>
         )}
         <button
           type="button"
@@ -85,34 +106,78 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           }}
         />
       )}
-      {!loading && !failed && stories.length === 0 && weeks.length < 2 && upcoming.length === 0 && (
+      {!loading && !failed && !comingUp.isPending && !comingUp.isError && stories.length === 0 && weeks.length < 2 && upcoming.length === 0 && (
         <p className="text-base text-gray-700" data-testid="home-town-empty">
           {place.data === null
             ? `We don’t have a page for ${town.name}, ${town.stateCode} yet.`
             : `We have no recent meeting records for ${town.name}. That doesn’t mean nothing happened: we may not have them yet.`}
         </p>
       )}
-      {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0) && (
-        <div className={(stories.length > 0 || weeks.length > 1) && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+      {comingUp.isError && <LoadError what="the meetings coming up" onRetry={comingUp.refetch} />}
+      {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || comingUp.isPending) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || comingUp.isPending) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && (stories.length > 0 || weeks.length > 1) && (
-            <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} today={today} weeks={weeks} onPick={setPicked} />
+            <TopStories
+              edition={edition}
+              place={place.data}
+              compact={upcoming.length === 0}
+              today={today}
+              weeks={weeks}
+              onPick={setPicked}
+              leadNews={hasNews ? news.data?.items[0] ?? null : null}
+              newsLabel="Local news"
+              eventsBadge={{
+                count: events.data?.total ?? 0,
+                to: townPath(place.data.jurisdiction_id, 'events'),
+                label: 'Upcoming events',
+              }}
+            />
           )}
-          <ComingUp lines={upcoming.slice(0, 4)} today={today} place={place.data} rollup={rollup} />
+          {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
+          <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
         </div>
       )}
-      {place.data && (list.data?.editions.length ?? 0) > 0 && <HomeWeekly place={place.data} />}
+      {place.data && hasNews && (
+        <LatestNews data={news.data} place={place.data} />
+      )}
+      {place.data && <DiscussionBreakdown jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
+      {place.data && showingStateFallback && (
+        <LatestNews
+          data={stateNews.data}
+          place={place.data}
+          title={`${place.data.state_code} news`}
+          subtitle={`No stories matched ${place.data.name} directly yet. Recent stories from across ${place.data.state_code}:`}
+        />
+      )}
+      {place.data && (
+        <div id="home-email-signup">
+          <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />
+        </div>
+      )}
     </div>
   )
 }
 
-/** The town's weekly email, offered once the reader has seen what it holds (#4278). Only for a town that has an edition. */
-export function HomeWeekly({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+/** The town's weekly email or follow fallback (#4278, #4805): every town offers a way to stay notified. */
+export function HomeWeekly({
+  place,
+  hasEditions = true,
+}: {
+  place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  hasEditions?: boolean
+}) {
+  const testId = hasEditions ? 'home-weekly' : 'home-follow'
+  const headingId = hasEditions ? 'home-weekly-h' : 'home-follow-h'
   return (
-    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby="home-weekly-h" data-testid="home-weekly">
-      <h2 id="home-weekly-h" className="text-xl font-bold text-gray-900">
-        Get {place.name}’s week by email
+    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby={headingId} data-testid={testId}>
+      <h2 id={headingId} className="text-xl font-bold text-gray-900">
+        {hasEditions ? `Get ${place.name}’s week by email` : `Follow ${place.name} updates by email`}
       </h2>
-      <p className="mb-3 mt-1 text-gray-700">The week’s main local decisions and upcoming meetings, every Monday.</p>
+      <p className="mb-3 mt-1 text-gray-700">
+        {hasEditions
+          ? 'The week’s main local decisions and upcoming meetings, every Monday.'
+          : 'Get notified when new local meetings and decisions are published.'}
+      </p>
       <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} quiet />
     </section>
   )

@@ -1,21 +1,54 @@
 ---
 sidebar_position: 47
 title: Discover step (Batch Job Status)
-description: Which counties and municipalities a Discover run searches for a YouTube channel, the 60-day recheck cooldown, launch-set order, the 5-video load, and why a run resumes instead of restarting (#1591, #1593, #3563).
+description: Which governments a Discover run searches for a YouTube channel (cities of 100,000+ by default, biggest first, special districts last, recent meetings count as found), the order it tries (website first, several sites at once), the 60-day recheck cooldown, batched loads, the 5-video load, its speed, how many websites it reads at once, and why a run resumes instead of restarting (#1591, #1593, #3563, #4557, #4586, #4684).
 ---
 
 # Discover step
 
 **1 · Discover** on `/admin/batch-jobs` runs
-`packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py --load`. By default it searches both
-**counties and municipalities** (`--entities counties,municipalities`, #1593) for YouTube channels (handle patterns,
-YouTube API, and the jurisdiction website), then catalogs the matches into bronze with the matching
-`--jurisdiction-type` (`county` or `municipality`).
+`packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py --load`. By default it searches
+**counties, cities, towns and townships, school districts, and then special districts**
+(`--entities counties,cities,townships,school_districts,special_districts`, #1593, #3072, #4557) for YouTube channels
+(the jurisdiction website first, then guessed handles, then the YouTube API; see [How a place is searched](#how-a-place-is-searched-4586)),
+then catalogs the matches into bronze with the matching jurisdiction type.
 
 Each `--load` catalogs only the **5 most recent videos from the last 30 days** per channel (`--max-videos 5 --days 30`,
 #3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
 uploads list stops at the first video older than the cutoff. API keys rotate and a spent key is set aside for the
 day: see [YouTube quota and survey links](youtube-discover-quota-and-survey-links.md).
+
+## Cities of 100,000+ first (#5051)
+
+On 2026-12-21 the Find channels bar had sat near 6% for a week (5,223 of 92,144 places). A place counted as searched
+only when its YouTube API search finished, and four keys allow about 400 searches a day: 84,402 places at that pace is
+about 210 days. The owner narrowed the launch goal:
+
+- **The Filter "Cities 100,000+" (`cohort=large_cities`) is the default on `/admin/batch-jobs`.** It holds the
+  governing cities of 100,000 people or more (Tuscaloosa, 105,797, is about the smallest): 295 cities with a council,
+  319 places in all. The Discover row, its ETA and the list of places with no channel count only them. A Filter saved
+  before #5051 is not reused (`batch-launch-scope-v2`), so the page opens on the new default.
+- **Discover launched with that Filter searches only those cities** (`--cohort large_cities`;
+  `api.batch_jobs.cohorts.large_city_jurisdiction_ids`, floor `LARGE_CITY_MIN_POPULATION`).
+- **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 30 days, from any
+  source we hold (`intermediate.int_recorded_meeting`: YouTube, documents, Open Publica; and
+  `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media, only items a government made or
+  matched to the place's own meeting video), is found for launch. The row
+  counts it done (`api.batch_jobs.held_places.recent_meetings_sql`) and Discover never searches it. On 2026-12-21 that
+  rule and the channels we hold covered 226 of the 295 cities.
+- **A VidNavigator search that answered is a finished search.** When every Google key is out of searches and
+  VidNavigator's search answered (a cached answer counts), the place is stamped `channel_checked_at`, kept channel or
+  not. A failed VidNavigator call still leaves it unstamped, so it is searched again
+  ([VidNavigator YouTube search](vidnavigator-youtube-search.md)). A place stamped this way gets its next Google
+  search after the 60-day recheck window, like any searched place.
+- **A run that dies is restarted without the page open.** Auto-resume used to run only when someone had the page open
+  (the page's `GET /api/batch-jobs/launch`): nothing ran from 12-20 20:42 to 12-21 13:15. The job-watch timer now makes
+  that call every 15 minutes ([Job alerts](job-alerts.md)). The resume cap (`BATCH_JOBS_AUTO_RESUME_MAX`, default 5)
+  still applies.
+
+Smaller cities, townships, school districts and special districts stay in the Priority and All states Filters, as
+before. Reading websites in Azure as well (#4687) waits until the goal widens past these cities: their websites take
+minutes to read from this machine.
 
 ## Which jurisdictions a run searches
 
@@ -33,7 +66,15 @@ A county or municipality is searched only when all of these hold:
   continues with places whose sites are not checked yet (#3693, #4108).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
-Jurisdictions come never-searched first, then oldest search first. If the VPN drops mid-run, Discover waits until
+Within each state, jurisdictions come **best first** (#4586, #4686): never-searched before rechecks; then
+**counties, cities, school districts, towns/townships, and special districts**; then the most people first
+(`public.jurisdictions.population`). States still run one after another, so the biggest city of the second state waits for every place in the first,
+small townships included. The dashboard runs Discover that way (`--states ...`, default `--order checked`).
+`--order launch-first` (below) is the closest to a nationwide order: it takes every state's counties and cities at or
+above `--launch-min-population` first, but not its school districts. A place
+with no population (most townships) comes after those with one. Special districts, which have no population, come
+website first, then by full-time staff (`public.special_districts.full_time_employees`). Before #4586 the queue was in
+name order. If the VPN drops mid-run, Discover waits until
 `vpn_guard` passes (polling every `VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same jurisdiction (#700). A run
 stopped by the Stop button picks up the jurisdictions it hadn't reached, rather than starting again at the top of the
 alphabet.
@@ -42,11 +83,20 @@ alphabet.
 
 A run can be stopped at any point without losing work:
 
-- **A found channel is loaded at once**, and only then is its place marked checked. Until #4108 a state's channels were
-  loaded after its last place, so a stop in between lost them for 60 days. A load that fails leaves the place in the
-  queue for the next run. Without `--load`, a place with a channel stays in the queue until something loads the CSV.
-- **Finished checks aren't repeated.** `site_checked_at` covers the website and the 10 guessed channel names, which run
-  before it. A place with no website gets no guesses, because a guess is only accepted when it matches a website.
+- **A found channel is loaded in a batch**, and only then is its place marked checked (#4586). A batch loads when it
+  holds `--load-batch-size` channels (default 10), when its first channel has waited `--load-batch-seconds` (default
+  300, so the dashboard clock keeps moving), at the end of each state, and when the run stops: the Stop button
+  sends SIGTERM, which ends the run like Ctrl-C, so the waiting batch is loaded and stamped first. Until #4108 a state's
+  channels were loaded after its last place, so a stop in between lost them for 60 days. A load that fails leaves the
+  place in the queue for the next run; the loader reports which places it loaded, so one failure doesn't hold back the
+  others. Without `--load`, a place with a channel stays in the queue until something loads the CSV. A run killed
+  outright (SIGKILL, or a second Stop while the batch loads) loses only its waiting batch, whose places are
+  searched again next time.
+- **Finished checks aren't repeated.** `site_checked_at` covers the website and the guessed channel names. A place
+  with no website gets no guesses, because a guess is only accepted when it matches a website. A `website_url` that
+  isn't an address counts as a checked website too. A place with no progress row yet gets one when it is stamped:
+  townships, school districts and special districts all do. Before #4735, 2,742 school districts had no row, so their
+  stamps were dropped and every run read their websites again.
 - **While every API key is out of searches**, a place that needs only the search waits: first until the end of its
   state, then until the next run. The run goes on to places it hasn't tried.
 
@@ -64,15 +114,110 @@ Leave out the log of a run that is still going: the channels in its current stat
 `--launch-only` stops after the launch set; `--launch-min-population` changes the city threshold. The default,
 `--order checked`, keeps the old state-by-state order.
 
-`--entities counties` or `--entities municipalities` restricts a run to a single entity type (default:
-`counties,municipalities`). `--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still
-missing a channel.
+`--entities counties` or `--entities municipalities` restricts a run to a single entity type (default: all five).
+`--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still missing a channel.
+
+### Cities and towns before school districts (#4937)
+
+The owner asked for every state's cities and towns to be searched before any school district (2026-12-20). A run
+makes its first pass over every state for counties, cities and towns, then a pass over every state for school
+districts, then the special districts pass below. Within a state, `best_first` ranks counties, then cities, then
+towns and townships, then school districts, then special districts, and the most people first within each type.
+
+### Special districts come last (#4557)
+
+Special districts are the water, fire, transit, housing, park and other special-purpose governments the Census counts:
+39,313 in `public.special_districts`, 10,605 of them with a website. They aren't in `public.jurisdictions`. The owner
+asked for them to be counted and searched, after the other types (2026-12-18).
+
+- **Searched last.** A run does every state's counties, cities and towns first, then a pass over every state for
+  school districts, then a final pass over every state for special districts. `--order launch-first` still ends with
+  those two passes, and `--launch-only` leaves them out (neither is in the launch set).
+- **Websites first.** Within a state, never-searched districts come first, and those with a website come first among
+  them: the website check is free and finds most channels.
+- **Progress.** Each district Discover tries gets a row in `bronze.bronze_jurisdictions_special_districts_scraped`
+  (one row per district, keyed on the state and the Census id, `census_gov_id`), stamped like the other scraped
+  tables. Discover makes the table and its rows itself. A loaded channel stamps the row by its id,
+  `special_district_<census_gov_id>`.
+- **On the page.** The Find channels row on `/admin/batch-jobs` shows Special districts last, and its total includes
+  them. The list behind its count (`/admin/batch-jobs/discover-misses`) has a Special districts chip. A district
+  counts as found once we hold a meeting video for it or know its channel, as with the other types.
+- **Not on the site yet.** The dbt channel registry (`int_events_channels_registry`) takes only the four other types,
+  so a district's channel and videos are held in bronze but don't reach place pages until special districts join
+  `jurisdictions` (#2880).
 
 ### Places with no government are left out (#3905)
 
 `funcstat` `S` (census designated places and other statistical areas), `I` (inactive) and `N` (nonfunctioning) are never
 queued. They have no council and no meetings. On 2026-12-15 that was 9,750 of the 25,461 cities not searched yet, and
 all 163 places queued as cities in Hawaii.
+
+## How a place is searched (#4586)
+
+1. **The government's own website, first.** Up to `--site-pool` places' websites are read at once, ahead
+   of the place being searched, never more than one request at a time to one host. The read is the same as before:
+   the `open-navigator` user agent, the VPN guard, the one home-line retry, and a 403 or 429 means stop for that host.
+   Browser renders (Playwright) run one at a time. `--site-pool 0` reads one place at a time.
+
+   **How many at once (#4684).** `--site-pool auto` (the default) sizes the pool from the machine's free resources
+   when the run starts and checks again every 50 places. A read is mostly a wait on the network, so the rule is:
+   32 at once on an idle machine, scaled down by the 1-minute load measured against 1.5 times the cores (16 at half
+   that load, 8 at or above it), and no more than 2 per free GB of memory, because a failed read can fall back to a
+   browser. The pool stays between 8 and 32: auto never reads fewer at once than the old fixed default, since a busy
+   machine is busy with other jobs and a read barely uses the processor. A change is logged (`Website reads at once: 8 -> 16 (...)`), and
+   every `Timing:` line ends with the size in use and why, for example
+   `pool 8: load 22.7 on 8 cores, 14.8 GB free`. A number (`--site-pool 12`) fixes the size. Reads already running
+   finish when the pool shrinks; the next ones wait for room. One request at a time per host holds at every size.
+2. **A `website_url` that can't be an address is skipped** without a request: one with spaces (street text such as
+   "... lee st") or a host with no dot. The skip is counted (`malformed_website_url`) and logged.
+3. **A channel the website links or embeds ends the place.** No guessed handles and no API search, so the daily search
+   allowance goes to places still without a channel.
+4. **Guessed handles**, one youtube.com request at a time with 0.3 s between them, as before. Only the templates that
+   ever produced a kept channel are tried, best first: `CityOf{city}`, `{city}{state}`, `{city}{state_name}`,
+   `City{city}`, and for counties also `{county}County`, `{county}County{state}`. Guessing stops at the first channel
+   that passes the checks below, and that skips the API search too.
+5. **The YouTube API — one search per place (#4686).** A place with a usable website host gets the domain search only
+   (`_search_youtube_by_domain`); the name search (`_search_youtube_api`) runs only when there is no usable website.
+   When every key is out of searches, the website and handle work is still stamped (`site_checked_at`) and the place
+   isn't marked channel-checked, so the next run only searches. On the Batch jobs page, Discover shows both
+   `site_checked` (free checks done) and `waiting_for_search` (`site_checked_at` set, `channel_checked_at` NULL), each
+   with its own estimate rather than a single combined ETA.
+
+### Speed
+
+Measured from the Discover logs before #4586:
+
+| | Run of 12-16 to 12-17 | Run of 12-18 |
+|---|---|---|
+| Places | 1,262 in 38.0 h | 216 in 2.41 h |
+| Places per hour | about 33 | about 90 |
+| Seconds per place: guessed handles | 49.2 | 14 |
+| Seconds per place: website | 51 | 16.4 |
+| Seconds per place: API | 0.1 | 0.5 |
+| Seconds per loaded channel | 48.3 (about 40 of it starting processes) | 38.6 |
+
+Where the time went: 8 of the 14 handle templates never produced a kept channel in 7,051 city and 2,558 county tries,
+and handles found 7% of kept channels while costing 43% of the 12-16 run. The website gave 76% of kept channels
+(402 of 528), but was read only after the handles. A website that ended in a DNS failure, timeout or dropped connection
+took about 100 s, one place at a time (6.4 h of the 12-16 run). Each found channel started two Python processes, 36 to
+42 s, for a load of 1 to 4 s.
+
+Expected after #4586 (an estimate from those numbers, not yet measured): handles drop to about 4 of 10 templates, on
+the about 79% of places the website doesn't settle (about 15 s per place on the 12-16 mix, 4 s on the 12-18 mix);
+website waits drop to about one eighth with 8 reads at once plus a few seconds of youtube.com checks (about 9 s and
+5 s); loads drop to about 2 s per place (one process per batch of 10). That is about **27 s per place (about 135 an
+hour)** on the 12-16 mix and **about 12 s (about 300 an hour)** on the 12-18 mix: 3 to 4 times faster. At that rate the
+86,431 places queued on 2026-12-18 take about 12 to 28 days of one process. Best first is within each state only:
+the 7,827 counties, cities and school districts of 10,000 people or more across the country do **not** all come first
+in a dashboard run, because states run one after another and each state's small places come before the next state's
+big ones. Only `--order launch-first` puts every state's launch set (counties and cities at or above
+`--launch-min-population`, no school districts) ahead of the rest.
+
+Every 50 places the log has a `Timing:` line (places per hour and seconds per place for each phase: `site_wait`,
+`site_read` in the pool, `site_links`, `handles`, `api`, `load`), and the run ends with the count of places tried. Check
+it after the first hour; if it is far from the estimate, stop and say so.
+
+Tests: `packages/scrapers/tests/test_discover_speedup_4586.py`.
 
 ## A search hit is checked before it is saved (#3905)
 

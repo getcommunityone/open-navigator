@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { sankey as d3Sankey, sankeyLinkHorizontal } from 'd3-sankey'
 import api from '../lib/api'
+import HowCalculated from './stance/HowCalculated'
+import PanelSkeleton from './loading/PanelSkeleton'
 
 // "Follow the money" — a tabbed Sankey flow hero (Money Moves lens on the
 // homepage). Three lenses, ALL traced to the warehouse via GET /api/money-flow:
@@ -37,6 +39,8 @@ interface FlowLens {
   /** Aggregate drill-down for the headline figure (decisions / grants / nonprofits). */
   head_url?: string | null
   count_label: string
+  /** How the headline was worked out, for the ⓘ beside it (#4485). */
+  how_calculated?: string | null
   nodes: FlowNode[]
   links: FlowLink[]
   placeholder: boolean
@@ -136,6 +140,14 @@ interface TipState {
   valueLabel: string
   accent: string
 }
+
+
+/** Where the national view's numbers come from, in plain words (#4629). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const NATIONAL_SOURCE_NOTE =
+  'Spending comes from decisions in public meeting records that move money. Grants come from what nonprofits report ' +
+  'to the IRS on Form 990. The nonprofit tab splits nonprofits\' reported revenue by kind of organization; it does not ' +
+  'show who pays whom.'
 
 export default function FollowTheMoney({
   embedded = false,
@@ -276,7 +288,7 @@ export default function FollowTheMoney({
 
         {/* flow header */}
         <div className="flex items-baseline justify-between gap-3 px-5 pb-1 pt-3">
-          <div className="text-[13px] text-gray-500">
+          <div className="flex items-baseline gap-1 text-[13px] text-gray-500">
             {lens && !lens.placeholder ? (
               lens.head_url ? (
                 <button
@@ -299,6 +311,7 @@ export default function FollowTheMoney({
             ) : (
               <span className="text-gray-500">—</span>
             )}
+            {lens && !lens.placeholder && lens.how_calculated && <HowCalculated caption={{ basis: lens.how_calculated }} />}
           </div>
           <div className="font-mono text-[11.5px] text-gray-500">{lens?.count_label}</div>
         </div>
@@ -311,7 +324,7 @@ export default function FollowTheMoney({
         {/* flow area */}
         <div className="px-3 pb-4 pt-1">
           {isLoading ? (
-            <div className="h-[260px] animate-pulse rounded-xl bg-gray-50" />
+            <PanelSkeleton what="the money flow" minHeight={260} lines={0} />
           ) : isError ? (
             <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-500">
               Couldn&rsquo;t load the money flow right now.{' '}
@@ -459,11 +472,7 @@ export default function FollowTheMoney({
             : 'Budgets are from the U.S. Census survey of state and local government finances.'}
         </p>
       ) : (
-      <p className="mt-3 text-[12.5px] leading-relaxed text-gray-500">
-        Live from the warehouse — spending is real money-flagged decisions, grants are 990 Schedule I
-        flows, and the nonprofit-economy tab is a real decomposition of sector revenue (a snapshot drawn
-        as a flow), not invented funder&rarr;grantee edges.
-      </p>
+      <p className="mt-3 text-[12.5px] leading-relaxed text-gray-500">{NATIONAL_SOURCE_NOTE}</p>
       )}
 
       {tip && (

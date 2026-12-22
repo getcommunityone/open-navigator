@@ -13,6 +13,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
 /* ------------------------------------------------------------------ mocks */
@@ -55,9 +56,11 @@ vi.mock('./HeaderPlaceScope', () => ({
 
 const render = (path = '/') =>
   renderToStaticMarkup(
-    <MemoryRouter initialEntries={[path]}>
-      <SiteHeaderLazy />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <SiteHeaderLazy />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 // Lazy import AFTER mocks are hoisted.
@@ -86,7 +89,7 @@ describe('SiteHeader brand logo (#3287)', () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toMatch(/>CommunityOne<\/div><div class="sh-brand-sub"[^>]*>Navigator</)
+    expect(html).toMatch(/>CommunityOne<\/div>\s*<div class="sh-brand-sub"[^>]*>Navigator</)
     expect(html).not.toContain('Open Navigator')
     expect(html).not.toContain('by CommunityOne')
   })
@@ -125,5 +128,15 @@ describe('the phone bar (#4138)', () => {
     ])
     expect(bar.match(/aria-current="page"/g)).toHaveLength(1)
     expect(html).not.toContain('Open search filters')
+  })
+})
+
+describe('story topic chip row (#4774)', () => {
+  it('hides the redundant .sh-trend row whenever [data-story-bar] is present, not only on phones', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/stories/data-centers')
+    expect(html).toContain('body:has([data-story-bar]) .site-header .sh-trend { display: none; }')
+    expect(html).not.toMatch(/@media\s*\(max-width:\s*767px\)\s*\{\s*body:has\(\[data-story-bar\]\)/)
   })
 })

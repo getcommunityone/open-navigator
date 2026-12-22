@@ -11,8 +11,8 @@ import type { ReactNode } from 'react'
  * #3521: on a phone the question always takes its own row (sharing one squeezed it to nothing); from md up it shares the row
  * with Compare when both fit.
  */
-export default function ReadsMenus({ question, layer }: { question: ReactNode; layer: ReactNode }) {
-  if (!question && !layer) return null
+export default function ReadsMenus({ question, layer, when }: { question: ReactNode; layer: ReactNode; when?: ReactNode }) {
+  if (!question && !layer && !when) return null
   return (
     <div className={`flex min-w-0 flex-wrap items-center justify-start gap-x-4 gap-y-1 md:justify-end${question ? ' w-full' : ''}`} data-testid="reads-menus">
       {question ? (
@@ -20,6 +20,7 @@ export default function ReadsMenus({ question, layer }: { question: ReactNode; l
           {question}
         </div>
       ) : null}
+      {when ? <div className="shrink-0">{when}</div> : null}
       {layer ? <div className="shrink-0">{layer}</div> : null}
     </div>
   )

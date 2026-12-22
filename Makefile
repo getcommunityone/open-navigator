@@ -1,4 +1,4 @@
-.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all deploy-dev-site
+.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh topic-nightly topic-nightly-install setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all deploy-dev-site
 
 # Azure subscriptions Terraform (infra/azure). Creds load from infra/azure/.env (ARM_*),
 # never committed. Override dir with AZURE_TF_DIR if needed.
@@ -263,6 +263,19 @@ grants-refresh:
 	@. .venv/bin/activate && cd dbt_project && python -m hosting.dbt_guard -- run --select stg_grants_gov__opportunity grant_opportunity
 	@echo "✅ grant_opportunity refreshed"
 
+# Topic nightly (#4582): tag the night's new transcripts with topics and append the finished week's edition.
+# topic-nightly runs it once now; topic-nightly-install puts the 5:30 a.m. timer in the user's systemd.
+# Turn it off: systemctl --user disable --now topic-nightly.timer (web_docs/docs/development/start-all.md).
+topic-nightly:
+	@. .venv/bin/activate && python -m hosting.topic_nightly
+
+topic-nightly-install:
+	@mkdir -p $(HOME)/.config/systemd/user
+	@cp packages/hosting/systemd/topic-nightly.service packages/hosting/systemd/topic-nightly.timer $(HOME)/.config/systemd/user/
+	@systemctl --user daemon-reload
+	@systemctl --user enable --now topic-nightly.timer
+	@systemctl --user list-timers topic-nightly.timer --no-pager
+
 # --- Releases & Data Versioning -------------------------------------------------
 # Tie a semantic-version release tag to a Postgres backup of the warehouse so the
 # code at a tag can be reproduced against the exact data it shipped with.
@@ -293,7 +306,7 @@ NEON_RESTORE_DB ?= open_navigator_serving
 # Mirrors RUNTIME_OWNED in packages/hosting/src/hosting/neon/sync_public_to_neon.py — the
 # same set the Neon serving DB already excludes (user accounts, OAuth state, social graph,
 # feed prefs). backup-public strips these so no personal user data leaves the machine.
-PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit speaker_claim proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event user_phone text_send user_neighborhood follow_daily_count email_subscription_daily_count obituary_partner obituary city_question_ask city_question_reply newsletter_signup error_report community_site_claim community_site_statement community_site_takedown obituary_removal_request
+PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit speaker_claim proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event user_phone text_send user_neighborhood follow_daily_count email_subscription_daily_count obituary_partner obituary city_question_ask city_question_reply newsletter_signup error_report community_site_claim community_site_statement community_site_takedown obituary_removal_request partner_api_key partner_feedback
 # Postgres client tools. `pg_dump` must be >= the server it dumps (Neon is PG 17), and
 # `pg_restore` >= the dump's archive format — a mismatched major aborts the dump. We
 # AUTO-SELECT the newest client installed under /usr/lib/postgresql/*/bin, so PG 17 is used
@@ -313,7 +326,8 @@ setup-backup-drive:
 	lc=$$(printf '%s' "$$letter" | tr '[:upper:]' '[:lower:]'); \
 	root="/mnt/$$lc"; \
 	drive="$$letter:"; \
-	target="$$root/My Drive/open-navigator-backups"; \
+	my_drive="$$root/My Drive"; \
+	target="$$my_drive/open-navigator-backups"; \
 	echo "📁 Setting up backup folder on $$drive ($$root)..."; \
 	sudo mkdir -p "$$root"; \
 	if ! mountpoint -q "$$root" 2>/dev/null; then \

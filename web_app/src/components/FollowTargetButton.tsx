@@ -1,4 +1,5 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
+import { busyProps } from './loading/words'
 /**
  * Follow button for a place, a local leader or a topic (#3569), on the place page, the person page and People Finder.
  *
@@ -18,6 +19,7 @@ import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import { topicPhrase } from '../utils/rankings'
 import { newsletterFor } from '../utils/newsletter'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
 import TopicAlertSwitch from './TopicAlertSwitch'
@@ -50,6 +52,8 @@ export interface FollowTargetButtonProps {
   emailSwitch?: boolean
   /** Outlined instead of filled before following: another action on the page leads (#4252). */
   quiet?: boolean
+  /** The word before following, in place of "Follow" ("Get Our Town Weekly", where following is how the email comes). */
+  label?: string
 }
 
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
@@ -61,7 +65,8 @@ export function weeklyEmailPromise(name?: string | null): string {
 /** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function topicAlertPromise(name?: string | null): string {
-  return `you'll get an alert when ${name || 'this topic'} is on an agenda in a place you follow`
+  // #4566: the topic reads mid-sentence in lower case ("data centers", "ICE detainers" keeps its capitals).
+  return `you'll get an alert when an agenda in a place you follow lists ${name ? topicPhrase(name) : 'this topic'}`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -122,6 +127,7 @@ export default function FollowTargetButton({
   following: knownFollowing,
   emailSwitch = true,
   quiet = false,
+  label,
 }: FollowTargetButtonProps) {
   // #4086: only the sign-in methods set up on this site.
   const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
@@ -151,7 +157,7 @@ export default function FollowTargetButton({
   const alerts = targetType === 'topic' && emailSwitch
   const promise = weekly ? weeklyEmailPromise(name) : alerts ? topicAlertPromise(name) : null
   const promiseId = `follow-email-${targetType}-${targetId}`
-  const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
+  const word = following ? (hover ? 'Unfollow' : 'Following') : (label ?? 'Follow')
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
   const size = compact ? 'px-4 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
   const tone = following
@@ -159,8 +165,8 @@ export default function FollowTargetButton({
       ? 'bg-red-50 border-red-300 text-red-700'
       : 'bg-white border-gray-300 text-gray-700'
     : quiet
-      ? 'bg-white border-[#354F52] text-[#354F52] hover:bg-gray-50'
-      : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
+      ? 'bg-white border-[#0f766e] text-[#0f766e] hover:bg-teal-50'
+      : 'bg-[#0f766e] border-[#0f766e] text-white hover:bg-[#115e59]'
 
   return (
     <div className="inline-flex flex-col items-start gap-2">
@@ -168,22 +174,21 @@ export default function FollowTargetButton({
         <button
           type="button"
           onClick={onClick}
+          {...busyProps(
+            f.busy,
+            `inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}`,
+          )}
           disabled={authLoading || f.busy}
           aria-pressed={isAuthenticated ? following : undefined}
-          aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
+          aria-label={following ? `Unfollow${who}` : label ? `${label} · ${name || `this ${NOUN[targetType]}`}` : `Follow${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
           aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
           onFocus={() => setHover(true)}
           onBlur={() => setHover(false)}
-          className={`inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}`}
         >
-          {f.busy ? (
-            <span className="h-4 w-4 border-2 border-t-transparent border-current rounded-full animate-spin" aria-hidden="true" />
-          ) : (
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          )}
+          <Icon className="h-4 w-4" aria-hidden="true" />
           <span>{word}</span>
         </button>
         {promise && !following && (

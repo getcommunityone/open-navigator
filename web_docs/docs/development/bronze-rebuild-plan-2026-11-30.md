@@ -277,6 +277,15 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
    data-source refresh in #1623), that bronze table becomes complete again and only then is its gold model rebuilt.
 4. Parcel `owner_name` stays unrestored (AGENTS.md privacy rules).
 
+**2026-12-18 (#4582):** `int_transcript_keyword_topic`, `int_transcript_keyword_scan` and `topic_transcript_link` are
+released from protection (owner, option 1). All three are incremental: a run adds, re-tags or merges rows for the
+transcripts it scans, so it can't empty them the way a table swap can. `hosting.topic_nightly` builds them by name each
+morning. The list below is kept as written.
+
+**2026-12-18 (#4589):** `platform_meeting` is released from protection and rebuilt every night. Its one input,
+`bronze_platform_meeting`, is written by the platform readers and only grows: it held 398,272 rows against gold's 37,889
+that day. The list below is kept as written.
+
 **2026-12-16 (#237):** `ordinances`, `ordinance_amendments`, `stg_ordinances` and `stg_ordinance_amendments` were later removed from the project (`local_legislation` replaced them). The list below is kept as written.
 
 <details>
@@ -623,6 +632,26 @@ the same. On December 5 the same view vanished again, mid-run, while another ses
 
 The December 5 run recreated 83 views. Nineteen are still missing: the 4 Jev views held back, and 15 whose sources are
 missing or have changed (the list is in #1884).
+
+**2026-12-21 (#1884):** after a missing-only recreate, 17 views were absent. Eight came back (`int_youtube__events`,
+`stg_ballot_location__validation`, `stg_jurisdictions__org`, `stg_deflock__group_site`, `stg_orgs_ai__org`,
+`stg_places__address`, `stg_question_instance`, `stg_persons_ai__person`). Nine still fail because a source is gone or
+the source table no longer has the columns the model reads:
+
+| View | Blocker |
+|---|---|
+| `stg_bronze_events_cdp` | `bronze.bronze_events_cdp` missing |
+| `int_nonprofits_with_county_fips` | `bronze.bronze_jurisdictions` missing |
+| `stg_data_commons__jurisdiction` | `bronze.bronze_jurisdiction_datacommons` missing |
+| `stg_deflock__group` | `bronze.bronze_deflock_group` missing |
+| `stg_locations__address` | source column `address` missing |
+| `stg_locations__org` | source column `name` missing |
+| `stg_mdm__jurisdiction` | `public.jurisdiction` missing |
+| `stg_mdm__jurisdictions_wikidata` | `public.jurisdictions_wikidata` missing |
+| `stg_mdm__organization_location` | `public.organization_location` missing |
+
+`bronze.bronze_transcript_screen_jev` holds 13,035 rows (not 60), and the nine `staging.stg_jev__*` views exist. Jev
+marts may be rebuilt under `guard_no_shrink`. The nine blocked views wait for their sources (step 4 above).
 
 ## Revision 2026-12-05 (b): the Jev marts refuse to shrink (#1956)
 

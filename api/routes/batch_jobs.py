@@ -36,6 +36,8 @@ from pydantic import BaseModel, Field
 from api.auth import require_admin
 from core_lib.redact import redact_secrets
 
+from api.batch_jobs.cohorts import COHORT_NAMES, JURISDICTION_COHORTS
+
 router = APIRouter(prefix="/batch-jobs", tags=["batch-jobs"])
 
 
@@ -148,6 +150,21 @@ class StageReportRow(BaseModel):
     # Discover only (#4228): ``failed`` split into places searched with nothing found and places not searched yet.
     searched_none: int = 0
     not_searched: int = 0
+    # Discover only (#4593): places whose search finished in the last 24 hours and since midnight Pacific, and the
+    # ETA for ``not_searched`` at the last 24 hours' pace (api/batch_jobs/discover_eta.py). ``eta_hours`` is null
+    # when there is no pace to go on, and ``eta_note`` says why.
+    searched_24h: int = 0
+    searched_today: int = 0
+    # Discover only (#4686): free website/handle checks done, places waiting only for a YouTube search, and their ETAs.
+    site_checked: int = 0
+    waiting_for_search: int = 0
+    site_checked_24h: int = 0
+    site_eta_hours: float | None = None
+    search_eta_hours: float | None = None
+    rate_per_hour: float | None = None
+    eta_hours: float | None = None
+    eta_basis: str = ""
+    eta_note: str = ""
     last_at: str = ""
     # Optional per-entity split (only populated for the discover stage today).
     breakdown: List[StageBreakdownEntry] = Field(default_factory=list)
@@ -215,10 +232,10 @@ def _parse_dashboard_cohort(cohort: Optional[str] = None) -> Optional[str]:
     if cohort is None or not str(cohort).strip():
         return None
     c = str(cohort).strip().lower()
-    if c not in ("priority", "data_centers", "all"):
+    if c not in COHORT_NAMES:
         raise HTTPException(
             status_code=400,
-            detail="cohort must be one of priority, data_centers, all",
+            detail=f"cohort must be one of {', '.join(COHORT_NAMES)}",
         )
     return c
 
@@ -266,6 +283,7 @@ def _load_dashboard(
         build_dashboard_data,
         build_dashboard_summary,
     )
+    from api.batch_jobs.discover_eta import apply_discover_eta
 
     if detail == "summary":
         payload = build_dashboard_summary(limit=batch_limit, cohort=cohort)
@@ -279,7 +297,7 @@ def _load_dashboard(
             video_mode=video_mode,
             cohort=cohort,
         )
-    return _sanitize_dashboard_payload(payload)
+    return apply_discover_eta(_sanitize_dashboard_payload(payload), _discover_quota_out_today())
 
 
 @router.get("/stream", dependencies=[Depends(require_admin)])
@@ -291,7 +309,7 @@ async def stream_batch_jobs(
     ),
     cohort: Optional[str] = Query(
         None,
-        description="Launch cohort; data_centers scopes stage_report to DC jurisdictions",
+        description="Launch cohort; data_centers and large_cities scope stage_report to their places",
     ),
 ) -> StreamingResponse:
     """SSE stream of dashboard JSON; pushes when DB revision changes.
@@ -504,7 +522,7 @@ async def list_batch_jobs(
     batch_limit: int = Query(25, ge=1, le=100),
     cohort: Optional[str] = Query(
         None,
-        description="Launch cohort; data_centers scopes stage_report to DC jurisdictions",
+        description="Launch cohort; data_centers and large_cities scope stage_report to their places",
     ),
 ) -> BatchJobsDashboardResponse:
     if detail not in ("summary", "standard", "full"):
@@ -544,10 +562,12 @@ _BACKFILL_SCRIPT = "packages/scrapers/src/scrapers/youtube/backfill_transcripts.
 # analyze-full / reports-full are opt-in and require full_filters (#755).
 # Stages 1–5 started together by Run all (#763). Each is its own launch.json
 # entry with its own log / Stop / VPN auto-resume — not a sequential chain.
+# speaker-names (#4892): free, rules-only names for Open Publica speaker numbers; analyze-full also runs it first.
 _RUN_ALL_PARALLEL_STEPS = (
     "discover",
     "catalog",
     "captions",
+    "speaker-names",
     "analyze-light",
     "reports-light",
 )
@@ -555,6 +575,7 @@ _LAUNCH_STEPS = (
     "discover",
     "catalog",
     "captions",
+    "speaker-names",
     "backfill",
     "analyze",
     "analyze-light",
@@ -567,7 +588,8 @@ _LAUNCH_STEPS = (
 _FULL_FILTER_STEPS = frozenset({"analyze-full", "reports-full"})
 _FULL_FILTER_KEYS = frozenset({"has_decisions", "interestingness", "data_center"})
 # Steps that talk to YouTube and must wait for the VPN tunnel before auto-resume (#752).
-_LAUNCH_STEPS_NEED_VPN = frozenset(_LAUNCH_STEPS)
+# speaker-names reads only the local warehouse: it never waits for the VPN.
+_LAUNCH_STEPS_NEED_VPN = frozenset(_LAUNCH_STEPS) - {"speaker-names"}
 _STATE_RE = re.compile(r"^[A-Z]{2}$")
 _VPN_EXIT_CODE = 5
 # A child that died without writing a numeric exit code (#3414). The first line
@@ -1070,6 +1092,38 @@ def _discover_search_note(lines: List[str]) -> str:
     return ""
 
 
+def _last_midnight_pacific() -> datetime:
+    """The start of the YouTube quota day: the latest midnight in America/Los_Angeles, as an aware datetime."""
+    from zoneinfo import ZoneInfo
+
+    now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _discover_quota_out_today() -> bool:
+    """True when the newest Discover log says today's YouTube searches are used up (#4593).
+
+    The log must have a line from today's quota day (since midnight Pacific): an old log saying the searches were used
+    up says nothing about today. Reads only the log tail. This checks that the log's newest line is from today's
+    quota day, not the quota-skip line itself: it relies on the scraper logging "YouTube API search resumes" on the
+    first search after the reset, which clears ``_discover_search_note``.
+    """
+    log = _latest_launch_log("discover")
+    if log is None:
+        return False
+    lines = _tail_lines(log, 2000)
+    if not _discover_search_note(lines):
+        return False
+    _current, since = _parse_current(lines)
+    iso = _log_ts_to_utc_iso(since)
+    if not iso:
+        return False
+    try:
+        return datetime.fromisoformat(iso) >= _last_midnight_pacific()
+    except ValueError:
+        return False
+
+
 def _launch_log_signals(step: str, *, lines: int = 80) -> Dict[str, Any]:
     """Last activity + VPN / billing hints from the newest launch log for ``step``."""
     path = _latest_launch_log(step)
@@ -1179,6 +1233,10 @@ class LaunchStepStatus(BaseModel):
     last_at: str = ""
     # What the owner should know about a running step, in plain words (#4228): today, YouTube searches used up.
     note: str = ""
+    # Discover while running (#4593), from its log tail: median seconds per place, and the last place it finished.
+    seconds_per_place: float | None = None
+    last_place: str = ""
+    last_place_at: str = ""
 
 
 class LaunchStatusResponse(BaseModel):
@@ -1321,8 +1379,9 @@ def _discover_argv(states: List[str], cohort: str) -> List[str]:
         ",".join(states),
         "--load",
     ]
-    if cohort == "data_centers":
-        argv += ["--cohort", "data_centers"]
+    if cohort in JURISDICTION_COHORTS:
+        # #5051: a place cohort (data centers, cities of 100,000+) limits the run to its places.
+        argv += ["--cohort", cohort]
     return argv
 
 
@@ -1384,8 +1443,8 @@ def _build_launch_argv(
             argv += ["--limit", str(min(backfill_limit, 100000))]
         if states:
             argv += ["--states", ",".join(states)]
-        if cohort == "data_centers":
-            argv += ["--cohort", "data_centers"]
+        if cohort in JURISDICTION_COHORTS:
+            argv += ["--cohort", cohort]
         return argv, env
     script = root / _LAUNCH_SCRIPT
     if not script.is_file():
@@ -1723,6 +1782,8 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
     for step in _steps_running_outside():
         by_step[step] = {"state": "running", "ended_reason": _OUTSIDE_NOTE}
 
+    from api.batch_jobs.discover_eta import discover_log_pace
+
     rows: List[LaunchStepStatus] = []
     for step in _LAUNCH_STEPS:
         item = by_step.get(step)
@@ -1730,6 +1791,8 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
             continue
         last_line, last_at = _log_last_line_and_at(step)
         log = _latest_launch_log(step) if step == "discover" and item["state"] == "running" else None
+        tail = _tail_lines(log, 2000) if log else []
+        pace = discover_log_pace(tail) if tail else {}
         rows.append(
             LaunchStepStatus(
                 step=step,
@@ -1737,7 +1800,10 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
                 ended_reason=item["ended_reason"],
                 last_line=last_line,
                 last_at=last_at,
-                note=_discover_search_note(_tail_lines(log, 2000)) if log else "",
+                note=_discover_search_note(tail) if tail else "",
+                seconds_per_place=pace.get("seconds_per_place"),
+                last_place=str(pace.get("last_place") or ""),
+                last_place_at=_log_ts_to_utc_iso(str(pace.get("last_place_at") or "")),
             )
         )
     return rows
@@ -1830,17 +1896,17 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
             ),
         )
     cohort = (req.cohort or "priority").strip().lower()
-    if cohort not in ("priority", "data_centers", "all"):
+    if cohort not in COHORT_NAMES:
         raise HTTPException(
             status_code=400,
-            detail="cohort must be one of priority, data_centers, all",
+            detail=f"cohort must be one of {', '.join(COHORT_NAMES)}",
         )
     from api.batch_jobs.batch_job_db import get_db_connection
     from api.batch_jobs.cohorts import resolve_launch_states
 
     conn = None
     try:
-        if cohort == "data_centers":
+        if cohort in JURISDICTION_COHORTS:
             conn = get_db_connection()
         states = resolve_launch_states(cohort, req.states or [], conn=conn)
     except ValueError as exc:
@@ -2018,9 +2084,9 @@ async def launch_preview_route(
     if step not in _LAUNCH_STEPS:
         raise HTTPException(status_code=400, detail=f"step must be one of {list(_LAUNCH_STEPS)}")
     cohort = (cohort or "priority").strip().lower()
-    if cohort not in ("priority", "data_centers", "all"):
+    if cohort not in COHORT_NAMES:
         raise HTTPException(
-            status_code=400, detail="cohort must be one of priority, data_centers, all"
+            status_code=400, detail=f"cohort must be one of {', '.join(COHORT_NAMES)}"
         )
     wanted = [s.strip().upper() for s in (states or "").split(",") if s.strip()]
 
@@ -2355,6 +2421,7 @@ class FailedVideosListResponse(BaseModel):
 
 
 class CohortsResponse(BaseModel):
+    large_cities: list[str] = []
     priority: List[str]
     data_centers: List[str]
     all: List[str]
@@ -2362,7 +2429,7 @@ class CohortsResponse(BaseModel):
 
 @router.get("/cohorts", response_model=CohortsResponse)
 async def list_cohorts() -> CohortsResponse:
-    """State-code lists for priority, data-center, and full-US launch cohorts."""
+    """State-code lists for the cities-of-100,000+, priority, data-center, and full-US launch cohorts."""
     from api.batch_jobs.batch_job_db import get_db_connection
     from api.batch_jobs.cohorts import cohort_state_codes
 
@@ -2370,6 +2437,7 @@ async def list_cohorts() -> CohortsResponse:
         conn = get_db_connection()
         try:
             return CohortsResponse(
+                large_cities=cohort_state_codes("large_cities", conn=conn),
                 priority=cohort_state_codes("priority"),
                 data_centers=cohort_state_codes("data_centers", conn=conn),
                 all=cohort_state_codes("all"),
@@ -2671,7 +2739,7 @@ def _failure_stage(stage: str, *, retry: bool = False) -> str:
 @router.get("/failure-reasons", response_model=FailureReasonsResponse)
 async def list_failure_reasons(
     stage: str = Query("transcripts", description="videos, transcripts, analyses_light, reports_light, analyses_full or reports_full"),
-    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    cohort: Optional[str] = Query(None, description="all | large_cities | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
 ) -> FailureReasonsResponse:
     """Failed videos for a stage, grouped by the reason stored in that stage's error column (#792, #1553).
@@ -2767,7 +2835,7 @@ class FailureGridResponse(BaseModel):
 @router.get("/failure-grid", response_model=FailureGridResponse)
 async def failure_grid_route(
     stage: str = Query("transcripts", description="videos, transcripts, analyses_light, reports_light, analyses_full or reports_full"),
-    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    cohort: Optional[str] = Query(None, description="all | large_cities | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
     q: Optional[str] = Query(None, max_length=200, description="Text search over title, video id, jurisdiction and error"),
     group: Optional[str] = Query(None, description="Reason group key, e.g. rate_limit"),
@@ -2833,7 +2901,7 @@ class DiscoverMissesResponse(BaseModel):
 
 @router.get("/discover-misses", response_model=DiscoverMissesResponse)
 async def discover_misses_route(
-    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    cohort: Optional[str] = Query(None, description="all | large_cities | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
     entity: Optional[str] = Query(None, description="counties or municipalities"),
     status: Optional[str] = Query(

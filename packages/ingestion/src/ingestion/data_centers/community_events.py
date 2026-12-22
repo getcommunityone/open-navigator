@@ -98,6 +98,7 @@ KIND_RE = re.compile(
 BLOCKED_HOSTS = (
     "americansentiment.com",
     "prophecygov.com",
+    "patch.com",  # competitor; terms forbid spiders, robots, data mining and AI training (owner, 2026-12-20, #4962)
     "govmeet.us",  # no automated wholesale copying or redistribution without written agreement
     "dcmap.us",  # no bulk copying or scraping, no competing directory
     "cleanview.co",  # internal use only, no redistribution or competing dataset
