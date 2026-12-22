@@ -93,7 +93,7 @@ not from the USAGov link.
 | AR | [Arkansas](https://portal.arkansas.gov/) | League directory loaded (2 rows); not crawled from this link |
 | AZ | [Arizona](https://www.azcounties.org) | League directory loaded (53 rows); not crawled from this link |
 | CA | [California](https://www.counties.org/county-websites-profile-information) | League directory loaded (483 rows); not crawled from this link |
-| CO | [Colorado LGIS](https://dola.colorado.gov/dlg_lgis_ui_pu/) | Override seed (#2555; USAGov `lgActiveAlpha.jsf` 404). League directory loaded (48 rows); re-crawl from the override next |
+| CO | [Colorado LGIS](https://dola.colorado.gov/dlg_lgis_ui_pu/) | Override seed (#2555; USAGov `lgActiveAlpha.jsf` 404). League directory loaded (48 rows). Re-crawled 2026-12-21: 11 pages, no links to local governments' own websites |
 | CT | [Connecticut](https://portal.ct.gov/en/Government/Cities-and-Towns) | League directory loaded (291 rows); not crawled from this link |
 | DC | [District of Columbia](https://dccouncil.gov/the-council/) | Not crawled |
 | DE | [Delaware](https://delaware.gov/guides/municipalities/) | Not crawled |
@@ -101,17 +101,17 @@ not from the USAGov link.
 | GA | [Georgia](https://www.gacities.com/Directories/Member-Cities.aspx) | League directory loaded (30 rows); not crawled from this link |
 | HI | [Hawaii](https://portal.ehawaii.gov/government/county-governments/) | League directory loaded (146 rows); not crawled from this link |
 | IA | [Iowa](https://www.iowa.gov/local-government) | League directory loaded (957 rows); not crawled from this link |
-| ID | [Idaho counties](https://www.idcounties.org/counties) | Override seed (#2555; USAGov `idaho.gov/counties` 404). Not yet re-crawled from the override |
+| ID | [Idaho counties](https://www.idcounties.org/counties) | Override seed (#2555; USAGov `idaho.gov/counties` 404). Re-crawled 2026-12-21: 150 pages (the cap), no links that name one county |
 | IL | [Illinois](https://apps.ilsos.gov/isa/localgovnameindexsrch.jsp) | League directory loaded (2 rows); not crawled from this link |
 | IN | [Indiana](https://www.in.gov/counties/) | League directory loaded (176 rows); not crawled from this link |
 | KS | [Kansas](https://portal.kansas.gov/government/county-list/) | Not crawled |
 | KY | [Kentucky](https://www.kentucky.gov/government/Pages/local.aspx) | Not crawled |
 | LA | [Louisiana](https://www.louisiana.gov/local-louisiana/) | Not crawled |
 | MA | [Massachusetts](https://www.mass.gov/lists/massachusetts-city-and-town-websites) | League directory loaded (39 rows); not crawled from this link |
-| MD | [Maryland counties](https://www.mdcounties.org/27/Find-a-County) | Override seed (#2555; USAGov nearme.aspx 404). League directory loaded (167 rows); re-crawl from the override next |
+| MD | [Maryland counties](https://www.mdcounties.org/27/Find-a-County) | Override seed (#2555; USAGov nearme.aspx 404). League directory loaded (167 rows). Re-crawled 2026-12-21: 48 pages, then a 403 on both lines; stopped. No links that name one county |
 | ME | [Maine](https://aroostook.me.us/maine-counties/) | League directory loaded (151 rows); not crawled from this link |
 | MI | [Michigan](https://www.michigan.gov/som/about-michigan/michigan-counties) | Not crawled |
-| MN | [Minnesota](https://mn.gov/portal/government/local/) | League directory loaded (102 rows). Crawl uses a 5 s gap, 60 s timeout, and one timeout retry (#2555); also covered by alt_sources |
+| MN | [Minnesota](https://mn.gov/portal/government/local/) | League directory loaded (102 rows). Crawl uses a 5 s gap, 60 s timeout, and one timeout retry (#2555); also covered by alt_sources. Tried again 2026-12-21: bot check on both lines; stopped |
 | MO | [Missouri](https://www.mo.gov/government/city-county-government/) | League directory loaded (8 rows); not crawled from this link |
 | MS | [Mississippi](https://sos.ms.gov/communications-publications/2020-2024-mississippi-blue-book) | Not crawled |
 | MT | [Montana](https://www.mtcounties.org/counties/contact-a-county/) | League directory loaded (122 rows); not crawled from this link |
@@ -120,13 +120,13 @@ not from the USAGov link.
 | NE | [Nebraska](https://www.nebraska.gov/attractions/city-county/) | League directory loaded (498 rows); not crawled from this link |
 | NH | [New Hampshire](https://www.nh.gov/government/cities-towns) | League directory loaded (15 rows); not crawled from this link |
 | NJ | [New Jersey](https://www.nj.gov/nj/gov/county/localgov.shtml) | League directory loaded (113 rows); not crawled from this link |
-| NM | [New Mexico counties](https://www.nmcounties.org/counties/) | Override seed (#2555; USAGov has no NM local-governments link). Not yet crawled from the override |
+| NM | [New Mexico counties](https://www.nmcounties.org/counties/) | Override seed (#2555; USAGov has no NM local-governments link). Crawled 2026-12-21: 15 pages, no links that name one county |
 | NV | [Nevada](https://ce.naco.org/?find=true) | Not crawled |
 | NY | [New York](https://www.ny.gov/counties) | Not crawled |
-| OH | [Ohio county EMA list](https://webeoctraining.dps.ohio.gov/ohiocountyEMADirectorList/countyemalist_web.aspx) | Override seed (#2555; USAGov topic-hubs local-government 404). League directory loaded (7 rows); re-crawl from the override next |
+| OH | [Ohio county EMA list](https://webeoctraining.dps.ohio.gov/ohiocountyEMADirectorList/countyemalist_web.aspx) | Override seed (#2555; USAGov topic-hubs local-government 404). League directory loaded (7 rows). Re-crawled 2026-12-21: 1 page, 176 links. The link text is the address, not the county, so none match by name |
 | OK | [Oklahoma](https://www.travelok.com/cities-and-regions) | League directory loaded (12 rows); not crawled from this link |
 | OR | [Oregon](https://sos.oregon.gov/blue-book/Pages/local.aspx) | League directory loaded (22 rows); not crawled from this link |
-| PA | [Pennsylvania counties by class](https://www.pacounties.org/county-resources/counties-by-class/) | Override seed (#2555; USAGov who-we-are path 404). League directory loaded (31 rows); re-crawl from the override next |
+| PA | [Pennsylvania counties by class](https://www.pacounties.org/county-resources/counties-by-class/) | Override seed (#2555; USAGov who-we-are path 404). League directory loaded (31 rows). Re-crawled 2026-12-21: 150 pages (the cap), links for 4 counties |
 | RI | [Rhode Island](https://opengov.sos.ri.gov/GOVDirectoryPublic/OfficialSearch?topmenuId=104&page=IdxMuni) | Not crawled |
 | SC | [South Carolina](https://sc.gov/government) | League directory loaded (205 rows); not crawled from this link |
 | SD | [South Dakota](https://www.sdcounties.org/counties/) | Not crawled |
@@ -137,8 +137,8 @@ not from the USAGov link.
 | VT | [Vermont](https://www.vermont.gov/towns-and-Cities#gsc.tab=0) | Not crawled |
 | WA | [Washington](https://wa.gov/your-government) | League directory loaded (445 rows); not crawled from this link |
 | WI | [Wisconsin](https://www.wicounties.org/the-counties/) | League directory loaded (2 rows); not crawled from this link |
-| WV | [West Virginia member cities](https://www.wvml.org/about/member-cities) | Override seed (#2555; USAGov wv.gov/local 404). League directory loaded (87 rows); re-crawl from the override next |
-| WY | [Wyoming WCCA](https://www.wyo-wcca.org/) | Override seed (#2555; USAGov county-information path 404). Not yet re-crawled from the override |
+| WV | [West Virginia member cities](https://www.wvml.org/about/member-cities) | Override seed (#2555; USAGov wv.gov/local 404). League directory loaded (87 rows). Re-crawled 2026-12-21: 3 pages, websites for 82 cities and towns |
+| WY | [Wyoming WCCA](https://www.wyo-wcca.org/) | Override seed (#2555; USAGov county-information path 404). Re-crawled 2026-12-21: 29 pages. The link text ("Goshen County Website") isn't read as a name; every Wyoming county it names already had a website on file |
 
 ## Other official lists for states the crawl can't read (#2739)
 
