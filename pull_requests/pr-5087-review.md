@@ -3,36 +3,19 @@ pr: 5087
 branch: fix/5086-nickname-check-race
 title: "fix(api): place search total is 0 for a nickname right after the API starts"
 author: jcbowyer
-reviewed_at: 2026-12-22
-reviewer: github-actions
-head_sha: 9813d8f34b8cc4fcfcdbc805ee57a41c1856f367
+reviewed_at: 2026-12-21
+reviewer: claude-code
+head_sha: eb71828f1f0eab153cab4b6e2f74bb3c6ceb8351
 verdict: approve
 ---
 
 # PR Review: fix(api): place search total is 0 for a nickname right after the API starts
 
-## Summary
+Checked against the code and the local API.
 
-Automated review (#648) for PR #5087 on `fix/5086-nickname-check-race`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
 
-## Scope of Change
-
-- `api/routes/search_postgres.py`
-- `tests/test_api_search_place_nicknames_4425.py`
-
-## CI Status
-
-See the PR checks on `9813d8f34b8c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated data, personal data, privacy, neutrality, content safety: nothing found. No data change.
 
 ## Findings
 
@@ -42,12 +25,14 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+- Checked, no change: the future is answered and removed in `finally`, so a cancelled or failed check can't leave later callers waiting. Because `CancelledError` isn't caught by `except Exception`, `finally` still answers False.
+- Checked, no change: `tests/conftest.py` replaces `_NICKNAMES_SERVED` with a dict that has no `pending` key. The code reads it with `.get`, so the 208 search and district tests pass unchanged.
+- Reproduced before the fix: on the freshly restarted local API, `q=tinseltown` listed Los Angeles with `type_totals.jurisdictions: 0`.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
-**approve**
+approve: merge when the required checks pass.
