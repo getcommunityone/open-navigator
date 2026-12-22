@@ -46,7 +46,7 @@ schema:
     name: source
     logicalType: string
     physicalType: text
-    description: '#2904: where the transcript is from: ''youtube'' (a recording we captioned) or ''openpublica'' (an Open Publica meeting not already read as a YouTube recording; one that is counts once, as the YouTube row).'
+    description: '#2904: where the transcript is from: ''youtube'' (a YouTube recording, ours or LocalView''s, #2931) or ''openpublica'' (an Open Publica meeting not already read as a YouTube recording; one that is counts once, as the YouTube row).'
     required: true
     quality:
     - type: library
@@ -87,7 +87,7 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
-    description: 'The meeting date, from event_youtube_with_jurisdiction. Null when the source date is later than the load date (a wrong video date, #472).'
+    description: 'The meeting date, from event_youtube_with_jurisdiction, or from int_recorded_meeting__placed for a LocalView recording (#2931). Null when the source date is later than the load date (a wrong video date, #472).'
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string

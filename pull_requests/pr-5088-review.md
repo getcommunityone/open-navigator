@@ -3,57 +3,40 @@ pr: 5088
 branch: fix/2931-localview-data-center-meetings
 title: "fix(dbt): put LocalView recordings on the data center meeting list"
 author: jcbowyer
-reviewed_at: 2026-12-22
-reviewer: github-actions
-head_sha: f00de4f4ccf210b3f7f3d351af6f6fb801657958
-verdict: approve
+reviewed_at: 2026-12-21
+reviewer: claude-code
+head_sha: 69bae1c46afaa1a42219ce4c618ed791faf885ec
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(dbt): put LocalView recordings on the data center meeting list
 
-## Summary
+Read once by a second agent (read-only) on the first version, then by the session that wrote it. The second agent did not re-read the fix.
 
-Automated review (#648) for PR #5088 on `fix/2931-localview-data-center-meetings`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
 
-## Scope of Change
-
-- `dbt_project/models/intermediate/_intermediate.yml`
-- `dbt_project/models/intermediate/int_recorded_meeting.sql`
-- `dbt_project/models/intermediate/int_recorded_meeting__placed.sql`
-- `dbt_project/models/marts/_schema_data_center_meeting_mention.yml`
-- `dbt_project/models/marts/data_center_meeting_mention.sql`
-- `dbt_project/tests/assert_data_center_mentions_include_localview_2931.sql`
-- `dbt_project/tests/fixtures/dc_mention_yt_passage_fixture.csv`
-- `web_docs/docs/development/data-center-meeting-lean.md`
-
-## CI Status
-
-See the PR checks on `f00de4f4ccf2`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated data, neutrality: nothing found. Personal data: see the first finding, fixed. Data: the tables are rebuilt from their sources; a copy of the old data center list is kept locally.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-None.
+- **Fixed.** LocalView recordings passed the school board and not-a-meeting lists, because those lists read only the YouTube catalog and Open Publica. "Cannon Falls School Board Meeting" would have been on the list. Nothing had been built. Both lists now read recordings outside the catalog (`int_uncatalogued_recording`), and `assert_data_center_mentions_no_school_board_title_2931` checks the served titles without relying on the lists.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None open. Student events: checked read-only, no meeting on the new list matches the student event rule.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- `intermediate.int_localview_youtube_video_channels` is read by name, not `ref()`, so dbt doesn't order it. Other models already do this.
+- The school board rule can hold out a joint meeting of a council and a school committee (North Smithfield, 2019). It did so before for YouTube recordings.
+- `meeting_speaker_intro`, `meeting_comment` and the trending tables take the longer lists only when they are next rebuilt.
+
+## Before merging
+
+The changed tables and their tests are built locally; the result goes in a comment on the PR.
 
 ## Verdict
 
-**approve**
+Approve with nits.
