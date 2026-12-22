@@ -60,7 +60,10 @@
     "gaxios": "^7.1.4",
     "dompurify": "^3.5.0",
     "ws": "^8.23.0",
-    "minimatch@^11": "^11.0.10"
+    "minimatch@^11": "^11.0.10",
+    "semver@^7": "^7.8.6",
+    "parse5": "^8.1.1",
+    "semver@^6": "^6.3.2"
   },
   "scripts": {
     "build": "npm run build:server && npm run build:client",
