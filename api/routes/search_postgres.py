@@ -679,23 +679,36 @@ async def place_nicknames_served(pool: Any) -> bool:
 
     A database that hasn't published it yet must still answer place searches, by name only.
     A never-checked cache (``at is None``) always runs ``to_regclass`` (#4471).
+    Callers that arrive while a check is running wait for its answer (#5086): the place listing and its count run
+    at the same time, and the count used to see the check's start time and answer "not served" for five minutes.
     """
+    import asyncio
     import time
 
     now = time.monotonic()
     if _NICKNAMES_SERVED["ok"]:
         return True
+    pending = _NICKNAMES_SERVED.get("pending")
+    if pending is not None:
+        return bool(await asyncio.shield(pending))
     at = _NICKNAMES_SERVED["at"]
     if at is not None and now - at < 300:
         return False
     _NICKNAMES_SERVED["at"] = now
+    answer = asyncio.get_running_loop().create_future()
+    _NICKNAMES_SERVED["pending"] = answer
+    ok = False
     try:
         async with pool.acquire() as conn:
-            _NICKNAMES_SERVED["ok"] = bool(await conn.fetchval("SELECT to_regclass('place_nickname') IS NOT NULL"))
+            ok = bool(await conn.fetchval("SELECT to_regclass('place_nickname') IS NOT NULL"))
     except Exception as e:  # noqa: BLE001 - an unanswered check means search by name only
         logger.warning(f"place_nickname check failed, searching places by name only: {e}")
-        _NICKNAMES_SERVED["ok"] = False
-    return bool(_NICKNAMES_SERVED["ok"])
+    finally:
+        _NICKNAMES_SERVED["ok"] = ok
+        _NICKNAMES_SERVED.pop("pending", None)
+        if not answer.done():
+            answer.set_result(ok)
+    return ok
 
 
 async def _jurisdiction_branches_served(pool: Any, query: Optional[str], *args: Any) -> Tuple[List[str], List[Any]]:

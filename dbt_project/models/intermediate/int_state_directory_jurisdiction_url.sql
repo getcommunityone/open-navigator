@@ -111,6 +111,20 @@ unambiguous as materialized (
     select * from gnis_match
 ),
 
+-- #2555: a directory can link the wrong place (Pennsylvania's "Greene County" opened sullivancountypa.gov). A county's
+-- link is dropped when its host names another county of the state and not its own.
+other_countys_site as (
+    select distinct u.jurisdiction_id, u.link_url
+    from unambiguous u
+    join jur own on own.jurisdiction_id = u.jurisdiction_id and own.jurisdiction_type = 'county'
+    join jur other
+      on other.state_code = u.state_code
+     and other.jurisdiction_type = 'county'
+     and other.jurisdiction_id <> u.jurisdiction_id
+     and position(other.name_key || 'county' in regexp_replace(lower(u.link_host), '[^a-z0-9]', '', 'g')) > 0
+    where position(own.name_key in regexp_replace(lower(u.link_host), '[^a-z0-9]', '', 'g')) = 0
+),
+
 portal_hosts as (
     select state_code, link_host
     from unambiguous
@@ -128,4 +142,6 @@ select distinct
     'state_directory'::text as source
 from unambiguous u
 left join portal_hosts p on p.state_code = u.state_code and p.link_host = u.link_host
+left join other_countys_site o on o.jurisdiction_id = u.jurisdiction_id and o.link_url = u.link_url
 where p.link_host is null
+  and o.link_url is null
