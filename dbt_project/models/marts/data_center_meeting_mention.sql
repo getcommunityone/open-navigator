@@ -67,7 +67,8 @@ videos as (
     union all
 
     -- #2931: LocalView recordings aren't in bronze_event_youtube, so the YouTube view has no place for them. They take
-    -- the place, date and title the recorded-meeting catalog gives them, unless their channel is gated as junk.
+    -- the place, date and title the recorded-meeting catalog gives them, unless their channel is gated as junk. School boards and
+    -- videos that aren't meetings leave in `base`, whose lists read these recordings too (int_uncatalogued_recording).
     select
         r.video_id,
         null::text,

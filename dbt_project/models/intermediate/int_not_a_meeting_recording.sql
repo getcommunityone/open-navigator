@@ -15,7 +15,7 @@
     PK   : video_id.
 
     Built from the meeting screen (stg_jev__video_meeting_kind, staging) and the recording's title
-    (event_youtube_with_jurisdiction), not from meeting_video_kind: that mart is downstream of
+    (event_youtube_with_jurisdiction, or int_uncatalogued_recording, #2931), not from meeting_video_kind: that mart is downstream of
     data_center_meeting_mention, so reading it here would be a cycle.
 
     matched_by (first rule that fits):
@@ -49,7 +49,12 @@ with youtube as (
 
 recordings as (
     select y.video_id, y.title, k.meeting_kind
-    from youtube as y
+    from (
+        select video_id, title from youtube
+        union all
+        -- #2931: LocalView and vendor recordings that aren't in the YouTube catalog.
+        select video_id, title from {{ ref('int_uncatalogued_recording') }}
+    ) as y
     left join {{ ref('stg_jev__video_meeting_kind') }} as k on k.video_id = y.video_id
 ),
 
