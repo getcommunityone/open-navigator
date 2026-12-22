@@ -5,7 +5,7 @@ title: "fix(discover): large cities count as found only with proven recent meeti
 author: jcbowyer
 reviewed_at: 2026-12-22
 reviewer: github-actions
-head_sha: 20879c82fef4a165692b6e230f3fb47c11f5b24f
+head_sha: 47d88ff06246f3d803b2acffc7802dbbd54f4b3c
 verdict: approve
 ---
 
@@ -21,12 +21,14 @@ Automated review (#648) for PR #5080 on `fix/5079-large-cities-proven-meetings`.
 - `api/batch_jobs/batch_job_db.py`
 - `api/batch_jobs/discover_misses.py`
 - `api/batch_jobs/held_places.py`
+- `pull_requests/pr-5080-review.md`
+- `tests/db/test_discover_all_gov_types_3072.py`
 - `tests/test_batch_jobs_large_cities_5051.py`
 - `web_docs/docs/development/batch-jobs-discover.md`
 
 ## CI Status
 
-See the PR checks on `20879c82fef4`.
+See the PR checks on `47d88ff06246`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
