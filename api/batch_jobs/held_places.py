@@ -100,7 +100,8 @@ def held_places_sql(conn: Any, *, recent_only: bool = False) -> str:
         cur.execute("SELECT t FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL", (tables,))
         present = {str(r[0]) for r in cur.fetchall()}
     legs = [] if recent_only else [sql for names, sql in _LEGS if set(names) <= present]
-    recent = recent_meetings_sql(present)
+    # Without recent_only any loaded YouTube video already counts, so its recent-meetings leg adds nothing.
+    recent = recent_meetings_sql(present if recent_only else present - {"bronze.bronze_event_youtube"})
     if recent:
         legs.append(recent)
     if not legs:
