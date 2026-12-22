@@ -93,11 +93,39 @@ def test_all_held_on_older_code_runs_the_least_old_one_and_warns(repo):
 
 
 def test_an_edited_checkout_is_left_alone_and_the_next_one_used(repo):
-    origin, paths, lock = repo
+    _, paths, lock = repo
     (paths.jobs / "code.txt").write_text("edited by hand")
     got = jc.claim(paths, lock_path=lock)
     assert got.paths.jobs.name == "jobs-2" and code(got) == "one"
     assert (paths.jobs / "code.txt").read_text() == "edited by hand"
+
+
+@pytest.mark.parametrize("cut_at", ["sparse-checkout", "checkout", "venv"])
+def test_a_checkout_cut_off_half_way_is_finished_by_the_next_job(
+    repo, cut_at, monkeypatch
+):
+    origin, paths, lock = repo
+    first = jc.claim(paths, lock_path=lock)
+    publish(origin, "two")
+    second = jc.checkout_paths(paths, 2)
+
+    def cut(cmd):
+        return (1, "") if cut_at in cmd else jc.run(cmd)
+
+    def no_space(_):
+        raise OSError("No space left on device")
+
+    if cut_at == "venv":
+        with monkeypatch.context() as m, pytest.raises(OSError, match="No space"):
+            m.setattr(jc, "ensure_venv", no_space)
+            jc.setup(second)
+    else:
+        assert jc.setup(second, cut) == 1
+        (second.jobs / "code.txt").write_text("half written")
+    got = jc.claim(paths, lock_path=lock)
+    assert (got.paths, code(got)) == (second, "two")
+    assert git(second.jobs, "sparse-checkout", "list").splitlines() == list(jc.SPARSE)
+    first.lock.close()
 
 
 def test_a_failed_fetch_stops_the_job_unless_told_to_run_on_old_code(repo, monkeypatch):
@@ -117,6 +145,24 @@ def test_a_failed_fetch_stops_the_job_unless_told_to_run_on_old_code(repo, monke
     python = str(paths.jobs / ".venv" / "bin" / "python")
     assert ran == [(python, [python, "-m", "x"], str(paths.jobs))]
     assert len(told) == 1
+
+
+def test_a_full_disk_alerts_instead_of_crashing(repo, monkeypatch):
+    _, paths, lock = repo
+
+    def no_space(_):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(jc, "ensure_venv", no_space)
+    told: list[str] = []
+    rc = jc.run_job(
+        paths,
+        ["-m", "x"],
+        lock_path=lock,
+        job="a.service",
+        notify=lambda job, problem: told.append(problem),
+    )
+    assert rc == 1 and "No space left" in told[0]
 
 
 def test_the_lock_lasts_as_long_as_the_job_itself(repo, tmp_path):

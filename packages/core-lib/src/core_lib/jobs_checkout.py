@@ -204,47 +204,35 @@ def ensure_venv(paths: Paths) -> Path:
     return site
 
 
+def is_made(paths: Paths) -> bool:
+    """Whether ``setup`` finished: the venv is its last step, so a checkout cut off half way doesn't have it."""
+    return (paths.jobs / ".git").exists() and (
+        paths.jobs_venv / "bin" / "python"
+    ).exists()
+
+
 def setup(paths: Paths, runner: Runner = run) -> int:
+    """Make the checkout, or finish one that was cut off half way."""
+    main, jobs = ["git", "-C", str(paths.main)], ["git", "-C", str(paths.jobs)]
+    steps: list[list[str]] = []
     if not (paths.jobs / ".git").exists():
-        steps = [
-            ["git", "-C", str(paths.main), "fetch", "-q", "origin", "main"],
-            [
-                "git",
-                "-C",
-                str(paths.main),
-                "worktree",
-                "add",
-                "--no-checkout",
-                "--detach",
-                str(paths.jobs),
-                "origin/main",
-            ],
-            [
-                "git",
-                "-C",
-                str(paths.jobs),
-                "sparse-checkout",
-                "set",
-                "--no-cone",
-                *SPARSE,
-            ],
-            ["git", "-C", str(paths.jobs), "checkout", "--detach", "origin/main"],
-            [
-                "git",
-                "-C",
-                str(paths.main),
-                "worktree",
-                "lock",
-                "--reason",
-                LOCK_REASON,
-                str(paths.jobs),
-            ],
+        add = ["worktree", "add", "--no-checkout", "--detach"]
+        steps += [
+            [*main, "fetch", "-q", "origin", "main"],
+            [*main, *add, "--lock", "--reason", LOCK_REASON]
+            + [str(paths.jobs), "origin/main"],
         ]
-        for cmd in steps:
-            rc, _ = runner(cmd)
-            if rc != 0:
-                logger.error("setup failed at: {}", " ".join(cmd))
-                return 1
+    # Git writes the index last, so an empty one means no checkout ever finished here and nobody's edits are at risk.
+    if steps or runner([*jobs, "ls-files"]) == (0, ""):
+        steps += [
+            [*jobs, "sparse-checkout", "set", "--no-cone", *SPARSE],
+            [*jobs, "checkout", "-q", "--force", "--detach", "origin/main"],
+        ]
+    for cmd in steps:
+        rc, _ = runner(cmd)
+        if rc != 0:
+            logger.error("setup failed at: {}", " ".join(cmd))
+            return 1
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     keep_cache_out(paths, runner)
     made = ensure_links(paths)
@@ -448,6 +436,11 @@ def behind(paths: Paths, runner: Runner = run) -> int | None:
     return int(out) if rc == 0 and out.isdigit() else None
 
 
+def open_lock(path: Path) -> IO[str]:
+    """Left open on purpose: the job inherits it, and the lock lasts until the job ends."""
+    return open(path, "a")  # noqa: SIM115
+
+
 @dataclass
 class Claim:
     """A checkout a job may run from, and the open file whose shared lock keeps it from moving."""
@@ -474,7 +467,7 @@ def claim(
         held: list[tuple[int, int]] = []
         for n in range(1, MAX_CHECKOUTS + 1):
             one = checkout_paths(paths, n)
-            fh = open(checkout_lock(lock_path, n), "a")
+            fh = open_lock(checkout_lock(lock_path, n))
             try:
                 fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -486,7 +479,7 @@ def claim(
                 if late is not None:
                     held.append((late, n))
                 continue
-            if not (one.jobs / ".git").exists() and make(one, runner) != 0:
+            if not is_made(one) and make(one, runner) != 0:
                 problem = f"could not make the jobs checkout {one.jobs}"
             else:
                 problem = move(one, runner)
@@ -497,7 +490,7 @@ def claim(
             logger.warning("{}; trying the next checkout", problem)
             problems.append(problem)
         if not held:
-            return "; ".join(problems)
+            return "; ".join(problems) or "no jobs checkout can be read"
         late, n = min(held)
         one = checkout_paths(paths, n)
         logger.warning(
@@ -506,7 +499,7 @@ def claim(
             head(one, runner),
             late,
         )
-        fh = open(checkout_lock(lock_path, n), "a")
+        fh = open_lock(checkout_lock(lock_path, n))
         fcntl.flock(fh, fcntl.LOCK_SH)
         return Claim(one, fh)
 
@@ -522,14 +515,19 @@ def run_job(
     execve: Callable[[str, list[str], dict[str, str]], object] = os.execve,
 ) -> int:
     """Replace this process with ``python <args>`` in a checkout at ``origin/main``."""
-    got = claim(paths, runner, lock_path)
+    try:
+        got = claim(paths, runner, lock_path)
+    except (
+        OSError
+    ) as err:  # a full disk, say: the owner hears about it like any other failure
+        got = f"could not get a jobs checkout ready ({err})"
     if isinstance(got, str):
-        if not even_if_stale or not (paths.jobs / ".git").exists():
+        if not even_if_stale or not is_made(paths):
             return stop(job, got, notify)
         logger.warning(
             "{}; running from {} at {} anyway", got, paths.jobs, head(paths, runner)
         )
-        fh = open(lock_path, "a")
+        fh = open_lock(lock_path)
         fcntl.flock(fh, fcntl.LOCK_SH)
         got = Claim(paths, fh)
     os.set_inheritable(got.lock.fileno(), True)
