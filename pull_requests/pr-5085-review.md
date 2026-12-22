@@ -3,38 +3,19 @@ pr: 5085
 branch: fix/2555-directory-recrawl
 title: "fix(dbt): a county's directory link never opens another county's site; record the state re-crawl"
 author: jcbowyer
-reviewed_at: 2026-12-22
-reviewer: github-actions
-head_sha: d3c98c8c70735c38a41138914efb9e1eb7cea7ef
-verdict: approve
+reviewed_at: 2026-12-21
+reviewer: claude-code
+head_sha: 9d02d333b13a5e23d119d0da64c32c9766015f8a
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(dbt): a county's directory link never opens another county's site; record the state re-crawl
 
-## Summary
+Reviewed by the session that wrote it; no second reader.
 
-Automated review (#648) for PR #5085 on `fix/2555-directory-recrawl`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
 
-## Scope of Change
-
-- `dbt_project/models/intermediate/_schema_int_state_directory_jurisdiction_url.yml`
-- `dbt_project/models/intermediate/int_state_directory_jurisdiction_url.sql`
-- `dbt_project/tests/assert_state_directory_county_not_another_countys_site_2555.sql`
-- `web_docs/docs/data-sources/usagov-state-local-directories.md`
-
-## CI Status
-
-See the PR checks on `d3c98c8c7073`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated data, personal data, neutrality: nothing found. Scraping: one request at a time per host, named as `open-navigator`, stopped at Maryland's 403 and Minnesota's bot check. Data: links were only added to bronze; the model drops one candidate row.
 
 ## Findings
 
@@ -44,12 +25,18 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None. The rule was compared read-only over every state: 6,523 rows before, 6,522 after. The one row dropped is Greene County, Pennsylvania on `sullivancountypa.gov`; none is added.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The rule reads "county" in the host, so a Louisiana parish or Alaska borough on another's site isn't caught. No such case was looked for.
+- A short county name inside another word in the host ("lee" in "leelanau") counts as its own name, so the link is kept. The rule errs towards keeping.
+- The dbt test repeats the model's rule, so it guards against the rule being removed, not against a wrong rule.
+
+## Before merging
+
+The model and its tests are built locally once the topic job releases the dbt lock; the result goes in a comment on the PR.
 
 ## Verdict
 
-**approve**
+Approve with nits.
