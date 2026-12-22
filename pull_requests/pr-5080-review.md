@@ -3,56 +3,53 @@ pr: 5080
 branch: fix/5079-large-cities-proven-meetings
 title: "fix(discover): large cities count as found only with proven recent meetings (#5079)"
 author: jcbowyer
-reviewed_at: 2026-12-22
-reviewer: github-actions
-head_sha: 47d88ff06246f3d803b2acffc7802dbbd54f4b3c
-verdict: approve
+reviewed_at: 2026-12-21
+reviewer: coordinator (the authoring session; no separate reviewer)
+head_sha: 27e94eae6
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(discover): large cities count as found only with proven recent meetings (#5079)
 
 ## Summary
-
-Automated review (#648) for PR #5080 on `fix/5079-large-cities-proven-meetings`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Under the "Cities 100,000+" Filter a city counts as found only when one source shows meetings on 2+ dates in the last
+30 days. A channel on file no longer counts. Other Filters keep their rule. The first push broke six database tests,
+because the YouTube leg read `published_at` for every Filter; it now runs only under the strict rule.
 
 ## Scope of Change
-
-- `api/batch_jobs/batch_job_db.py`
-- `api/batch_jobs/discover_misses.py`
-- `api/batch_jobs/held_places.py`
-- `pull_requests/pr-5080-review.md`
-- `tests/db/test_discover_all_gov_types_3072.py`
-- `tests/test_batch_jobs_large_cities_5051.py`
-- `web_docs/docs/development/batch-jobs-discover.md`
+- Areas touched: api / tests / web_docs
+- Range reviewed: `origin/main..27e94eae6`
 
 ## CI Status
-
-See the PR checks on `47d88ff06246`.
+Read on the head commit before merge. The first run failed Backend Tests (six tests in `test_discover_all_gov_types_3072.py`); fixed.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Clean. Read-only queries; counts come from the warehouse.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
+None open.
 
-None from automated heuristics.
+### 🔵 Nits / suggestions (Minor)
+- The row counts one more missing city than the list behind it (47 and 46). The same gap of one is on main (16 and 15).
+- The title rule for loaded videos can count a non-meeting title such as "Meet the Commissioner Session". `int_recorded_meeting` has stricter rules, but needs a dbt build.
 
-### 🔵 Nit (Minor)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | ✅ | #5079, story OPS-2.1 |
+| Conventional Commits | ✅ | |
+| No fabricated data | ✅ | |
+| Scope label matches filter | ✅ | The row and its list read one rule |
+| Docs | ✅ | `batch-jobs-discover.md` |
+| Tests | ✅ | Unit tests and a database test of the strict rule |
 
-None from automated heuristics.
+## Test Coverage
+Local: the Discover and Batch jobs suites pass, and the eight tests in `test_discover_all_gov_types_3072.py` pass on a
+disposable database. Local warehouse, read-only: 271 found under the new rule, 302 under the old one.
 
 ## Verdict
-
-**approve**
+approve-with-nits: merge once the required checks are green.
