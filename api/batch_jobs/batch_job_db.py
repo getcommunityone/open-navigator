@@ -19,7 +19,7 @@ from psycopg2.extras import Json, RealDictCursor
 
 from api.batch_jobs.batch_job_status import BatchJob, BatchJobStore, list_batches
 from api.batch_jobs.discover_places import governments_sql
-from api.batch_jobs.held_places import held_places_sql
+from api.batch_jobs.held_places import held_places_sql, recent_only_cohort
 
 logger = logging.getLogger(__name__)
 
@@ -1228,6 +1228,11 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             scraped_union = "\nUNION ALL\n".join(scraped_legs)
             jf_a = jid_filter
             jf_b = jid_filter
+            # #5079: for the large cities only recent meetings count; a channel on file can be the wrong one.
+            recent_only = recent_only_cohort(cohort)
+            found = "h.jurisdiction_id IS NOT NULL"
+            if not recent_only:
+                found = f"COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL OR {found}"
             cur.execute(
                 f"""
                 WITH scraped AS (
@@ -1239,7 +1244,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     WHERE jurisdiction_id IS NOT NULL
                 ),
                 held AS (
-                    {held_places_sql(conn)}
+                    {held_places_sql(conn, recent_only=recent_only)}
                 ),
                 govs AS (
                     {governments_sql(conn)}
@@ -1255,12 +1260,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     END AS entity,
                     COUNT(*)::int AS total,
                     COUNT(*) FILTER (
-                        WHERE COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
-                           OR h.jurisdiction_id IS NOT NULL
+                        WHERE {found}
                     )::int AS done,
                     COUNT(*) FILTER (
-                        WHERE NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
-                                   OR h.jurisdiction_id IS NOT NULL)
+                        WHERE NOT ({found})
                           AND s.checked_at IS NOT NULL
                     )::int AS searched_none,
                     MAX(s.activity_at) AS last_at,
@@ -1269,14 +1272,12 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     COUNT(*) FILTER (WHERE s.checked_at >= {_MIDNIGHT_PACIFIC_SQL})::int AS searched_today,
                     -- #4686: free website/handle checks done, places waiting only for a search, and 24h site-check pace.
                     COUNT(*) FILTER (
-                        WHERE COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
-                           OR h.jurisdiction_id IS NOT NULL
+                        WHERE {found}
                            OR s.site_checked_at IS NOT NULL
                            OR s.checked_at IS NOT NULL
                     )::int AS site_checked,
                     COUNT(*) FILTER (
-                        WHERE NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
-                                   OR h.jurisdiction_id IS NOT NULL)
+                        WHERE NOT ({found})
                           AND s.site_checked_at IS NOT NULL
                           AND s.checked_at IS NULL
                     )::int AS waiting_for_search,

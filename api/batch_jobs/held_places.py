@@ -56,31 +56,52 @@ _RECENT_LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
             " WHERE is_government_meeting OR in_meeting_video_jurisdiction"
         ),
     ),
+    (
+        ("bronze.bronze_event_youtube",),
+        # A loaded video whose title names a meeting, by publish date, so a city counts without a dbt build (#5079).
+        (
+            "SELECT jurisdiction_id, published_at::date AS meeting_date FROM bronze.bronze_event_youtube"
+            r" WHERE title ~* '\y(council|commission|board|committee|meeting|hearing|session|planning|zoning)'"
+        ),
+    ),
 )
 
 
+def recent_only_cohort(cohort: str | None) -> bool:
+    """True when only recent meetings make a place found: a channel on file can be the wrong one (#5079)."""
+    return (cohort or "").strip().lower() == "large_cities"
+
+
 def recent_meetings_sql(present: set[str]) -> str | None:
-    """A SELECT of ``jurisdiction_id`` with meetings on 2+ dates in the last 30 days, over ``present`` tables."""
+    """A SELECT of ``jurisdiction_id`` with meetings on 2+ dates in the last 30 days, over ``present`` tables.
+
+    The dates are counted within one source: a meeting held Tuesday in one source and published Wednesday in another
+    is one meeting, not two (#5079).
+    """
     legs = [sql for names, sql in _RECENT_LEGS if set(names) <= present]
     if not legs:
         return None
-    union = " UNION ALL ".join(legs)
-    return (
-        f"SELECT jurisdiction_id FROM ({union}) r"
+    return " UNION ".join(
+        f"SELECT jurisdiction_id FROM ({leg}) r"
         f" WHERE jurisdiction_id IS NOT NULL AND meeting_date >= CURRENT_DATE - {RECENT_MEETING_DAYS}"
         f" AND meeting_date <= CURRENT_DATE"
         f" GROUP BY jurisdiction_id HAVING COUNT(DISTINCT meeting_date) >= {RECENT_MEETING_MIN_DATES}"
+        for leg in legs
     )
 
 
-def held_places_sql(conn: Any) -> str:
-    """Distinct ``jurisdiction_id`` values with a meeting video or recent meetings, over the tables that exist."""
+def held_places_sql(conn: Any, *, recent_only: bool = False) -> str:
+    """Distinct ``jurisdiction_id`` values with a meeting video or recent meetings, over the tables that exist.
+
+    ``recent_only`` (#5079) leaves out places that hold a video but no recent meetings.
+    """
     tables = sorted({t for names, _ in (*_LEGS, *_RECENT_LEGS) for t in names})
     with conn.cursor() as cur:
         cur.execute("SELECT t FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL", (tables,))
         present = {str(r[0]) for r in cur.fetchall()}
-    legs = [sql for names, sql in _LEGS if set(names) <= present]
-    recent = recent_meetings_sql(present)
+    legs = [] if recent_only else [sql for names, sql in _LEGS if set(names) <= present]
+    # Without recent_only any loaded YouTube video already counts, so its recent-meetings leg adds nothing.
+    recent = recent_meetings_sql(present if recent_only else present - {"bronze.bronze_event_youtube"})
     if recent:
         legs.append(recent)
     if not legs:

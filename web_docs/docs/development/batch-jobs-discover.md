@@ -30,6 +30,10 @@ about 210 days. The owner narrowed the launch goal:
   before #5051 is not reused (`batch-launch-scope-v2`), so the page opens on the new default.
 - **Discover launched with that Filter searches only those cities** (`--cohort large_cities`;
   `api.batch_jobs.cohorts.large_city_jurisdiction_ids`, floor `LARGE_CITY_MIN_POPULATION`).
+- **Under this Filter only recent meetings count (#5079).** A channel on file isn't enough, because it can be the wrong
+  one: on 2026-12-21, 51 of the 268 cities counted as found had a channel and no proven recent meetings. The dates are
+  counted within one source, so a meeting held one day and published the next is one meeting. A YouTube video already
+  loaded counts by its publish date when its title names a meeting. The other Filters still count a channel.
 - **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 30 days, from any
   source we hold (`intermediate.int_recorded_meeting`: YouTube, documents, Open Publica; and
   `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media, only items a government made or

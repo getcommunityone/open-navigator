@@ -360,3 +360,32 @@ def test_open_publica_and_hand_saved_videos_count_4228(disposable_conn) -> None:
         cur.execute("INSERT INTO bronze.bronze_manual_recording VALUES ('by_hand'), (NULL)")
         cur.execute(held_places_sql(disposable_conn) + " ORDER BY 1")
         assert [r[0] for r in cur.fetchall()] == ["by_hand", "county_01073", "op_with"]
+
+
+@pytest.mark.db
+def test_recent_only_needs_meetings_on_two_dates_in_one_source_5079(disposable_conn) -> None:
+    from api.batch_jobs.held_places import held_places_sql
+
+    with disposable_conn.cursor() as cur:
+        cur.execute("ALTER TABLE bronze.bronze_event_youtube ADD COLUMN IF NOT EXISTS title text")
+        cur.execute("ALTER TABLE bronze.bronze_event_youtube ADD COLUMN IF NOT EXISTS published_at timestamptz")
+        cur.execute(
+            "CREATE TABLE IF NOT EXISTS intermediate.int_recorded_meeting (jurisdiction_id text, meeting_date date)"
+        )
+        for jid, title, days in (
+            ("two_dates", "City Council Meeting", 3),
+            ("two_dates", "Planning Commission", 10),
+            ("not_meetings", "Holiday Parade", 3),
+            ("not_meetings", "Tree Lighting", 10),
+            ("too_old", "City Council Meeting", 3),
+            ("too_old", "City Council Meeting", 90),
+            ("one_meeting_two_sources", "City Council Meeting", 3),
+        ):
+            cur.execute(
+                "INSERT INTO bronze.bronze_event_youtube (video_id, jurisdiction_id, title, published_at)"
+                " VALUES (%s, %s, %s, now() - make_interval(days => %s))",
+                (f"{jid}_{days}", jid, title, days),
+            )
+        cur.execute("INSERT INTO intermediate.int_recorded_meeting VALUES ('one_meeting_two_sources', CURRENT_DATE - 4)")
+        cur.execute(held_places_sql(disposable_conn, recent_only=True))
+        assert [r[0] for r in cur.fetchall()] == ["two_dates"]
