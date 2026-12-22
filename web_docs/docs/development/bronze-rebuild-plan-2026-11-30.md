@@ -13,6 +13,10 @@ Status: PLAN ONLY. Nothing here has been executed. Authored from a read-only ins
 > never deleted and is intact on disk. Rows below that said "restore from GDrive" are corrected. The only database dump is
 > `open_navigator_20261130_postdrop` on the personal account's Drive (`2026-11-30-recovery/`), taken after the drop: it
 > holds gold, intermediate, seeds and public, not bronze.
+>
+> **Update 2026-12-21 (#1620):** all of these have since been recovered or replaced. The table in
+> [Moving cold files to Google Drive](data-size-and-storage.md#moving-cold-files-to-google-drive) says where each one is
+> now. Rows below keep the state of 2026-12-02.
 
 ## What happened
 

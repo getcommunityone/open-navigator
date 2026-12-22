@@ -149,6 +149,33 @@ Nothing here has been deleted. Each item needs its own check first.
 **Deleting files doesn't free the Windows drive by itself.** The Linux disk is one file (589 GB) that grows and doesn't
 shrink. After a cleanup it has to be compacted, with Linux shut down.
 
+## Moving cold files to Google Drive
+
+On 2026-11-27 an agent moved four folders of `data/cache` to Drive through the Windows Drive mount, looked only at the
+mount's own listing, and deleted the local copies. The mount showed full sizes, but most files had never been uploaded, so
+LocalView and an OpenStates dump were lost ([#1620](https://github.com/getcommunityone/open-navigator/issues/1620)). Move
+files this way instead. `data/cache` is never deleted; only a file with a checked copy may leave, and only when the owner
+has asked for the space.
+
+1. **Copy with `rclone`**, never through the `G:` or `I:` mount. First check which account the remote signs in to
+   (`rclone about` and the account's email). Cold files go to
+   `gdrive-work:open-navigator-backups/data-cache-cold/<folder>`, which stays private.
+2. **Compare with the server, file by file.** `rclone check <local folder> <remote folder> --one-way` compares each file's
+   MD5 with the one Google holds. Every file must match. A listing, a size or a file count alone is not enough.
+3. **Only then remove the local files that matched**, and leave the rest.
+4. **Leave a `MOVED_TO_GOOGLE_DRIVE.txt` in the folder** with the date, the account, the Drive path, the check's result,
+   the file names and the `rclone copy` command that brings them back.
+
+Where the folders from that move stand (Drive server read on 2026-12-21):
+
+| Folder | On the Drive server | Here, or how to get it back |
+|---|---|---|
+| `fec_data` | 202 files, 21.7 GB, every file its notes name | 8.7 GB unpacked is still local |
+| `openstates` | 2 files, 10.1 GB (December 2026 dump) | restored into the local `openstates` database |
+| `nccs` | 3 files, 1.3 GB | 1.4 GB is local too |
+| `tpc` | the 325 MB zip | downloaded again on 2026-12-02; unpacked files are local |
+| `localview` | nothing | version 27 is loaded in the warehouse (#2500); the archives are on Harvard Dataverse, `doi:10.7910/DVN/NJTBEM` |
+
 ## Order of work
 
 1. Back up the 1.4 GB that can't be downloaded again, then make a new full backup. Stream both straight to Drive,
