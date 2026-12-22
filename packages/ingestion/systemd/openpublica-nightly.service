@@ -8,12 +8,11 @@ OnSuccess=openpublica-nightly-dbt.service
 Type=oneshot
 WorkingDirectory=%h/projects/open-navigator-jobs
 EnvironmentFile=%h/projects/open-navigator/.env
-# The jobs run from their own checkout at origin/main (#4933). The update runs first and needs no other job
-# running; a dirty checkout or failed checkout stops the run.
-ExecStartPre=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
-ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m ingestion.openpublica.load --nightly
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m ingestion.openpublica.load --nightly
 # #4892: name the speaker numbers in the night's new transcripts (rules only, free). "-": a failure here never fails
 # the pull, so the dbt rebuild (OnSuccess=) still runs.
-ExecStartPost=-/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m ingestion.openpublica.speaker_names
+ExecStartPost=-%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n --even-if-stale -- -m ingestion.openpublica.speaker_names
 Nice=10
 TimeoutStartSec=4h

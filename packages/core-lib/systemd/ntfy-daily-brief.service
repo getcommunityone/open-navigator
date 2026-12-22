@@ -7,9 +7,8 @@ Description=Send the morning ntfy brief with a local frontend screenshot
 Type=oneshot
 WorkingDirectory=%h/projects/open-navigator-jobs
 EnvironmentFile=-%h/.config/open-navigator/job-watch.env
-# The jobs run from their own checkout at origin/main (#4933). The update runs first and needs no other job
-# running; a dirty checkout or failed checkout stops the run.
-ExecStartPre=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
-ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.notify.daily_brief
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m core_lib.notify.daily_brief
 Nice=10
 TimeoutStartSec=5min

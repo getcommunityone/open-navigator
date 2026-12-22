@@ -6,9 +6,8 @@ Description=Alert when a long open-navigator job stalls, crashes or ends, or a d
 Type=oneshot
 WorkingDirectory=%h/projects/open-navigator-jobs
 EnvironmentFile=-%h/.config/open-navigator/job-watch.env
-# The jobs run from their own checkout at origin/main (#4933). The update runs first and needs no other job
-# running; a dirty checkout or failed checkout stops the run, except here: job-watch sends the alerts, so it runs on the current code if the update fails.
-ExecStartPre=-%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout update --job %n
-ExecStart=/usr/bin/flock --shared %h/.cache/open-navigator/jobs-checkout.lock %h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.job_watch
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). --even-if-stale: job-watch sends the alerts, so it runs even if the update fails.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n --even-if-stale -- -m core_lib.job_watch
 Nice=10
 TimeoutStartSec=5min

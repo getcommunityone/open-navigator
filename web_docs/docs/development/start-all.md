@@ -92,25 +92,30 @@ The timers don't run from `~/projects/open-navigator`. That checkout is where pe
 any branch, and a job started from it ran whatever code that branch held (#4933). Each job runs instead from
 `~/projects/open-navigator-jobs`, a locked, detached worktree that nobody edits:
 
-- Before each run, `python -m core_lib.jobs_checkout update --job <unit>` moves it to the latest `origin/main`. If the
-  checkout is missing or has edits, or the fetch or checkout fails, the job doesn't run and a job alert names the job
-  and the problem (once a day for the same one; the topic comes from `~/.config/open-navigator/job-watch.env`, as in
-  `job-alerts.md`). Edits are never overwritten. Two steps still run after a failed update, on the `main` the
-  checkout already has: `job-watch`, and `gemini-free-daily`'s closing `load_pass2` (systemd runs `ExecStopPost` even
-  when the start fails), which only loads turns already written.
-- Each job holds a shared lock (`~/.cache/open-navigator/jobs-checkout.lock`) while it runs. An update that finds the
-  lock held leaves the code as it is, so a long job never has its code changed under it.
+- Each unit starts its job with `python -m core_lib.jobs_checkout run --job <unit> -- -m <module>`, which fetches
+  `origin/main`, moves the checkout to it and then becomes the job.
+- A running job's files never change under it, and it doesn't keep the next job on old code (#5077). Each checkout has
+  its own lock (`~/.cache/open-navigator/jobs-checkout.lock`, `jobs-checkout-2.lock`, …), held while a job runs from it.
+  When the first checkout is held on older code (the Gemini pass runs most of the day), the next job uses
+  `~/projects/open-navigator-jobs-2`, then `-3`, made the first time they are needed (about 220 MB each). If all three
+  are held on older code, the job runs on the least old one and logs a warning with the number of commits behind.
+- If the first checkout is missing, the fetch fails or no checkout can be moved, the job doesn't run and a job alert
+  names the job and the problem (once a day for the same one; the topic comes from
+  `~/.config/open-navigator/job-watch.env`, as in `job-alerts.md`). A checkout with edits is skipped with a warning and
+  never overwritten; `status` says which one. Three steps still run after a failed update, on the `main` the first
+  checkout already has (`--even-if-stale`): `job-watch`, `openpublica-nightly`'s closing `speaker_names`, and
+  `gemini-free-daily`'s closing `load_pass2`, which only loads turns already written.
 - Its `.venv` uses the main checkout's installed libraries, with the jobs checkout's own `packages/*/src` first, and
   `.env`, `data/cache`, the dbt profile and packages, and the YouTube cookies file are links back to the main checkout.
   Logs still go to `~/projects/open-navigator/data/cache/`.
-- `youtube-continuous.service` still runs from the main checkout: it never stops, so it would hold the lock forever.
+- `youtube-continuous.service` still runs from the main checkout: it never stops, so it would hold a checkout forever.
 
 Set it up once, then check it:
 
 ```bash
 python -m core_lib.jobs_checkout setup    # worktree, links and .venv
-python -m core_lib.jobs_checkout status   # where it is, its commit, how far behind origin/main
-python -m core_lib.systemd_units status   # ends with the same line
+python -m core_lib.jobs_checkout status   # each checkout: where it is, its commit, how far behind origin/main
+python -m core_lib.systemd_units status   # ends with the same lines
 ```
 
 Install the units from a clean checkout of `origin/main`, never from a branch:
