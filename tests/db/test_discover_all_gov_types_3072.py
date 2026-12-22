@@ -382,9 +382,9 @@ def test_recent_only_needs_meetings_on_two_dates_in_one_source_5079(disposable_c
             ("one_meeting_two_sources", "City Council Meeting", 3),
         ):
             cur.execute(
-                "INSERT INTO bronze.bronze_event_youtube (jurisdiction_id, title, published_at)"
-                " VALUES (%s, %s, now() - make_interval(days => %s))",
-                (jid, title, days),
+                "INSERT INTO bronze.bronze_event_youtube (video_id, jurisdiction_id, title, published_at)"
+                " VALUES (%s, %s, %s, now() - make_interval(days => %s))",
+                (f"{jid}_{days}", jid, title, days),
             )
         cur.execute("INSERT INTO intermediate.int_recorded_meeting VALUES ('one_meeting_two_sources', CURRENT_DATE - 4)")
         cur.execute(held_places_sql(disposable_conn, recent_only=True))
