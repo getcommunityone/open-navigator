@@ -111,3 +111,39 @@ def test_an_unserved_table_is_checked_again_only_after_five_minutes(monkeypatch,
     clock["t"] = 320.0  # past the 300s TTL
     assert asyncio.run(sp.place_nicknames_served(conn)) is False
     assert len(conn.sql) == 2
+
+
+class _SlowConn(_Conn):
+    """A connection whose table check takes a moment, so a second caller arrives while it runs (#5086)."""
+
+    async def fetchval(self, sql: str, *args: Any) -> Any:
+        self.sql.append(sql)
+        await asyncio.sleep(0.05)
+        return True
+
+
+def test_callers_during_a_running_check_wait_for_its_answer(monkeypatch, fresh) -> None:
+    """#5086: the place listing and its count ask at the same time; both must hear "served"."""
+    conn = _SlowConn(served=True)
+
+    async def both():
+        return await asyncio.gather(sp.place_nicknames_served(conn), sp.place_nicknames_served(conn))
+
+    assert asyncio.run(both()) == [True, True]
+    assert len(conn.sql) == 1
+    assert "pending" not in sp._NICKNAMES_SERVED
+
+
+def test_a_failed_check_answers_every_waiting_caller(monkeypatch, fresh) -> None:
+    class _Broken(_Conn):
+        async def fetchval(self, sql: str, *args: Any) -> Any:
+            await asyncio.sleep(0.05)
+            raise RuntimeError("database away")
+
+    conn = _Broken(served=True)
+
+    async def both():
+        return await asyncio.gather(sp.place_nicknames_served(conn), sp.place_nicknames_served(conn))
+
+    assert asyncio.run(both()) == [False, False]
+    assert "pending" not in sp._NICKNAMES_SERVED
