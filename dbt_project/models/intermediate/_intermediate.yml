@@ -2329,6 +2329,12 @@ models:
       - name: topic_name
         description: "Topic name, from civicsearch_topic."
 
+  - name: int_recorded_meeting__placed
+    description: >
+      int_recorded_meeting before student-event videos are left out (#2931): one row per video_id, with its date, title
+      and place. Ephemeral. Read by int_recorded_meeting and by data_center_meeting_mention, which can't read
+      int_recorded_meeting because student_event_video is built from it.
+
   - name: int_recorded_meeting
     description: >
       Recorded meetings (#2821): one row per video_id for each distinct meeting with a usable transcript, with its
