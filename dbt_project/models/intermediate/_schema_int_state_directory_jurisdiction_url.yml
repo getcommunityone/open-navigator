@@ -5,6 +5,7 @@ models:
     description: >
       Website candidates for jurisdictions, from the outbound links of state local-government directory
       pages (#2538). Grain: one row per (jurisdiction_id, url, page_url). Only unambiguous name matches.
+      A county's link is dropped when its host names another county of the state and not its own (#2555).
     columns:
       - name: jurisdiction_id
         description: "FK -> jurisdictions.jurisdiction_id."
