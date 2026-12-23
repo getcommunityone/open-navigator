@@ -49,6 +49,10 @@ from scrapers.platforms.public_video import READABLE as PUBLIC_VIDEO
 from scrapers.platforms.public_video import vimeo_key
 
 SURVEY_TABLE = "bronze.bronze_jurisdiction_meeting_source"
+LANDED_TABLE = "bronze.bronze_platform_meeting"
+
+#: Platforms whose reader needs only the portal's key, so a landed meeting is enough to read the portal again (#5160).
+LANDED_PLATFORMS: tuple[str, ...] = ("civicclerk", "granicus", "legistar")
 
 
 @dataclass
@@ -103,6 +107,43 @@ def registered_targets(
             continue
         out.append(t)
     return out
+
+
+def landed_targets(
+    cur: Any,
+    *,
+    state_code: Optional[str] = None,
+    platforms: Optional[Iterable[str]] = None,
+) -> list[PortalTarget]:
+    """Portals we already hold meetings from, however they were found (#5160).
+
+    The website survey can't see a portal when the government's own site refuses it or doesn't link it, and a portal
+    found by a URL pattern or a vendor sweep has no survey row. Without this they are read once and never again.
+    A portal whose meetings carry more than one government goes to the one with the most. The caller drops those
+    another list already names.
+    """
+    wanted = [p for p in LANDED_PLATFORMS if platforms is None or p in {x.lower() for x in platforms}]
+    if not wanted:
+        return []
+    cur.execute(
+        "SELECT DISTINCT ON (platform, portal) platform, portal, jurisdiction_id, state_code FROM ("
+        f"SELECT platform, portal, jurisdiction_id, state_code, count(*) AS n FROM {LANDED_TABLE} "
+        "WHERE platform = ANY(%s) AND jurisdiction_id IS NOT NULL GROUP BY 1, 2, 3, 4) g "
+        "ORDER BY platform, portal, n DESC, jurisdiction_id",
+        (wanted,),
+    )
+    return [
+        PortalTarget(
+            platform=platform,
+            portal=portal,
+            jurisdiction_id=jurisdiction_id,
+            state_code=state,
+            found_via="landed",
+            url=f"https://{portal}/" if platform == "civicclerk" else None,
+        )
+        for platform, portal, jurisdiction_id, state in cur.fetchall()
+        if state_code is None or (state or "").upper() == state_code.upper()
+    ]
 
 
 @dataclass
