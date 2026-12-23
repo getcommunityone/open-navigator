@@ -486,6 +486,79 @@ class PersonProfileEdit(Base):
 
 
 # ============================================================================
+# ORGANIZATION CLAIMS (#4316)
+# ============================================================================
+
+
+class OrganizationClaim(Base):
+    """A signed-in user's claim on an organization's page (#4316).
+
+    Grain: one row per (master_org_id, user_id). ``master_org_id`` is carried as text, not a FK, because dbt drops and
+    rebuilds the organization tables (the same reason as ``person_claim.person_id``). App-owned like ``person_claim``:
+    created by ``Base.metadata.create_all``. ``status`` is 'verified' only when the user's verified sign-in email is on
+    the domain of the organization's own website as we hold it (``verified_via='website_domain'``); otherwise
+    'pending' for review by hand.
+    """
+
+    __tablename__ = "organization_claim"
+    __table_args__ = (
+        UniqueConstraint("master_org_id", "user_id", name="uq_organization_claim_org_user"),
+        CheckConstraint(
+            "status IN ('pending', 'verified', 'rejected')", name="ck_organization_claim_status"
+        ),
+    )
+
+    organization_claim_id = Column(Integer, primary_key=True)
+    master_org_id = Column(Text, nullable=False, index=True)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status = Column(String(10), nullable=False, default="pending")
+    verified_via = Column(String(32), nullable=True)
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<OrganizationClaim {self.organization_claim_id} {self.master_org_id} {self.status}>"
+
+
+class OrganizationProfileEdit(Base):
+    """One proposed edit, correction request or removal request on a claimed organization page (#4316).
+
+    Grain: one row per submission. ``status`` starts 'pending'; only an approved description, website or contact is
+    shown, labelled "From [organization]", apart from the record.
+    """
+
+    __tablename__ = "organization_profile_edit"
+    __table_args__ = (
+        CheckConstraint(
+            "field IN ('description', 'website_url', 'contact', 'correction', 'removal')",
+            name="ck_organization_profile_edit_field",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')",
+            name="ck_organization_profile_edit_status",
+        ),
+    )
+
+    organization_profile_edit_id = Column(Integer, primary_key=True)
+    organization_claim_id = Column(
+        Integer,
+        ForeignKey("organization_claim.organization_claim_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    field = Column(String(16), nullable=False)
+    new_value = Column(Text, nullable=False)
+    status = Column(String(10), nullable=False, default="pending")
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<OrganizationProfileEdit {self.organization_profile_edit_id} {self.field} {self.status}>"
+
+
+# ============================================================================
 # SPEAKER CLAIMS ON QUOTED COMMENTS (#1064)
 # ============================================================================
 

@@ -123,6 +123,10 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
 RUNTIME_WRITTEN_SERVED_TABLES: tuple[str, ...] = (
     "meeting_document_gap_cache",  # written by POST /api/meeting/{id}/document-gaps; read by GET /api/lenses
     "job_application_link",  # written by the admin application-link routes; read by GET /api/data-centers/application-links
+    # #4316: read by GET /api/organizations/claim/from-organization, under the cached /api/organizations prefix; a claim
+    # or an edit is rare, so it does not churn the cache
+    "organization_claim",
+    "organization_profile_edit",
 )
 
 DATA_VERSION_SQL = """
