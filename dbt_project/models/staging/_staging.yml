@@ -392,6 +392,10 @@ sources:
         description: "Texas Municipal League directory city profiles (ingestion.tml.directory, #2520). PK tml_city_id."
       - name: bronze_tml_official
         description: "TML directory officials, one row per city x individual x title. PK (tml_city_id, tml_individual_id, title); FK tml_city_id -> bronze_tml_city."
+      - name: bronze_al_sos_office
+        description: >
+          Alabama Secretary of State city-county lookup (ingestion.al_sos.lookup, #2538): one row per page x office x
+          county x address, with the officeholder where named and the office phone. PK office_id.
       - name: bronze_mtas_city
         description: >
           University of Tennessee MTAS city directory (ingestion.mtas.cities, #2748): one row per Tennessee city as

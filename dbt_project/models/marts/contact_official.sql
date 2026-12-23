@@ -41,6 +41,8 @@ Third leg (#2480): CivicPatch / CivicMirror Civic-Data (CC0) county, municipal a
 
 Fourth leg (#2520): Texas Municipal League directory city officials -> stg_tml__official. id = 'tml:' || individual id.
 
+Fifth leg (#2554): Alabama county officeholders from the Secretary of State -> stg_al_sos__office. id = 'al_sos:' || office id.
+
 KEYS: PK id (text, = ocd_membership_id). No FK is declared: the official's
 organization is identified by an OCD jurisdiction slug
 (ocd-jurisdiction/.../place:tuscaloosa/government), which has no clean key into
@@ -146,6 +148,36 @@ tml as (
     order by tml_individual_id, title
 ),
 
+-- Alabama Secretary of State city-county lookup (#2554): judges of probate, circuit clerks, absentee election managers
+-- and sheriffs, with the office's phone. One row per person and office, so a circuit clerk who also runs absentee voting
+-- has two. The website is the county's own, matched on its full name.
+al_sos as (
+    select
+        'al_sos:' || o.office_id                              as id,
+        o.full_name,
+        o.office_title                                        as title,
+        o.jurisdiction_name                                   as jurisdiction,
+        o.state_code,
+        o.state,
+        cast(null as text)                                    as party,
+        cast(null as text)                                    as district,
+        o.office,
+        cast(null as text)                                    as email,
+        cast(null as text)                                    as email_source_url,
+        o.phone,
+        cast(null as text)                                    as photo_url,
+        cast(null as text)                                    as biography,
+        o.is_current,
+        (
+            select min(j.website_url)
+            from {{ ref('jurisdictions') }} as j
+            where j.state_code = o.state_code
+              and j.jurisdiction_type = 'county'
+              and lower(j.name) = lower(o.jurisdiction_name)
+        )                                                     as website_url
+    from {{ ref('stg_al_sos__office') }} as o
+),
+
 -- OpenStates carries no biography; only the scraped path does. Pad the OpenStates
 -- side with a NULL biography so the union is column-compatible.
 unioned_raw as (
@@ -165,6 +197,10 @@ unioned_raw as (
     select id, full_name, title, jurisdiction, state_code, state,
            party, district, office, email, phone, photo_url, biography, is_current, email_source_url, website_url as source_website_url
     from tml
+    union all
+    select id, full_name, title, jurisdiction, state_code, state,
+           party, district, office, email, phone, photo_url, biography, is_current, email_source_url, website_url as source_website_url
+    from al_sos
 ),
 
 -- Curated/scraped overrides for officials whose source carries no image or bio
@@ -214,6 +250,46 @@ unioned as (
         on co.full_name_key = lower(trim(u.full_name))
        and co.state_code = u.state_code
        and co.jurisdiction_key = lower(trim(u.jurisdiction))
+),
+
+-- One website per state and normalized place name, for the lookup at the end. Each name is normalized once here. The
+-- lookup used to do it again for every official and every place in the state, and ran for more than 24 minutes (#2554).
+named_place as materialized (
+    select
+        j.state_code,
+        j.name,
+        j.jurisdiction_type,
+        j.website_url,
+        {{ normalize_jurisdiction_label_for_match('j.name') }} as name_key
+    from {{ ref('jurisdictions') }} as j
+    where j.website_url is not null
+),
+
+place_website as materialized (
+    select distinct on (state_code, name_key)
+        state_code,
+        name_key,
+        website_url
+    from named_place
+    where name_key is not null
+    order by
+        state_code,
+        name_key,
+        -- A school district often has the town's exact name, so its type counts too, not only the end of its name.
+        case when jurisdiction_type = 'school_district'
+               or name ~* '(county|parish|school district| ccd)$' then 2 else 1 end,
+        length(name),
+        website_url
+),
+
+-- The place an official serves, only for local offices (government or executive). Null for everyone else.
+official_place as materialized (
+    select
+        u.*,
+        case when u.office in ('government', 'executive')
+             then {{ normalize_jurisdiction_label_for_match("regexp_replace(u.jurisdiction, '\\s+government$', '', 'gi')") }}
+             end as place_key
+    from unioned as u
 )
 
 -- Resolve the jurisdiction's official website for LOCAL leaders only
@@ -223,23 +299,13 @@ unioned as (
 -- normalized place name: strip the trailing " Government" suffix, then run both
 -- sides through normalize_jurisdiction_label_for_match (handles City of/county/
 -- St.-> Saint, etc.). Multiple jurisdictions can normalize alike (city vs county
--- vs school district), so we prefer the municipality/place and the shortest name,
+-- vs school district), so we prefer the municipality/place and the shortest name (place_website),
 -- and require a non-null website. NULL for everyone who doesn't resolve.
 select
     u.id, u.full_name, u.title, u.jurisdiction, u.state_code, u.state,
     u.party, u.district, u.office, u.email, u.email_source_url, u.phone, u.photo_url, u.biography, u.is_current,
     coalesce(jw.website_url, u.source_website_url) as website_url
-from unioned u
-left join lateral (
-    select j.website_url
-    from {{ ref('jurisdictions') }} j
-    where u.office in ('government', 'executive')
-      and j.state_code = u.state_code
-      and j.website_url is not null
-      and {{ normalize_jurisdiction_label_for_match("regexp_replace(u.jurisdiction, '\\s+government$', '', 'gi')") }}
-          = {{ normalize_jurisdiction_label_for_match('j.name') }}
-    order by
-        case when j.name ~* '(county|parish|school district| ccd)$' then 2 else 1 end,
-        length(j.name)
-    limit 1
-) jw on true
+from official_place u
+left join place_website jw
+    on jw.state_code = u.state_code
+   and jw.name_key = u.place_key
