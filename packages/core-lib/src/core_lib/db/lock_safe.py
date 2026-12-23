@@ -10,7 +10,7 @@ only run DDL when something is really missing, with a short ``lock_timeout`` and
 from __future__ import annotations
 
 import time
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
 
 from loguru import logger
 
@@ -52,16 +52,14 @@ def _with_retry(cur, sql: str, *, what: str, sleep=time.sleep) -> bool:
             cur.execute(f"SET lock_timeout = {LOCK_TIMEOUT_MS}")
             cur.execute(sql)
             return True
-        except Exception as exc:  # psycopg2.errors.LockNotAvailable and friends
-            if "lock timeout" not in str(exc).lower() and "lock_timeout" not in str(exc).lower():
+        except Exception as exc:  # noqa: BLE001 - psycopg2 LockNotAvailable; re-raised unless a lock timeout
+            if "lock timeout" not in str(exc).lower():
                 raise
+            conn = getattr(cur, "connection", None)
+            if conn is not None and not conn.autocommit:
+                conn.rollback()
             logger.warning("{} busy (attempt {}/{}), retrying", what, attempt, MAX_ATTEMPTS)
             sleep(PAUSE_SECONDS)
-        finally:
-            try:
-                cur.execute("SET lock_timeout = 0")
-            except Exception:
-                pass
     logger.warning("{} skipped: table stayed locked; the next run will retry", what)
     return False
 
