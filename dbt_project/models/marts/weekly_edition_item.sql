@@ -87,14 +87,19 @@ new_edition as (
 -- Where late records land: the first new week after the place's newest edition that already has lines. Not simply
 -- the earliest new week, because a meeting loaded late for a week before the launch week adds that old week's
 -- edition (int_weekly_edition__spine, #3518), and late records belong in the current edition, not in that one.
-landing as (
+-- The newest one is found once per place (lined_edition), not by a scan of every edition for each new one.
+lined_edition as materialized (
+    select old.jurisdiction_id, max(old.week_start) as week_start
+    from edition as old
+    where old.published_at <= (select published_at from watermark)
+    group by old.jurisdiction_id
+),
+
+landing as materialized (
     select ne.jurisdiction_id, min(ne.week_start) as week_start
     from new_edition as ne
-    where ne.week_start > coalesce(
-        (select max(old.week_start) from edition as old
-         where old.jurisdiction_id = ne.jurisdiction_id
-           and old.published_at <= (select published_at from watermark)),
-        '-infinity'::date)
+    left join lined_edition as le on le.jurisdiction_id = ne.jurisdiction_id
+    where ne.week_start > coalesce(le.week_start, '-infinity'::date)
     group by ne.jurisdiction_id
 ),
 {% endif %}
@@ -144,24 +149,36 @@ published_meeting as (
     group by 1, 2
 ),
 
+-- Two materialized steps, so a place is joined to its own governments first and then to their records. Left to choose,
+-- Postgres paired every place with every record of the last weeks and ran out of temporary space.
+late_member as materialized (
+    select l.jurisdiction_id as edition_jurisdiction_id, l.week_start as edition_week, m.member_jurisdiction_id
+    from landing as l
+    inner join member as m on m.edition_jurisdiction_id = l.jurisdiction_id
+),
+
+late_candidate as materialized (
+    select lm.edition_jurisdiction_id, lm.edition_week, s.*
+    from late_member as lm
+    inner join source as s
+        on s.jurisdiction_id = lm.member_jurisdiction_id
+       and s.source_kind in ('meeting', 'decision')
+       and s.week_start < lm.edition_week
+       and s.week_start >= lm.edition_week - {{ late_window_weeks * 7 }}
+),
+
 late_line as (
     select
-        l.jurisdiction_id,
-        l.week_start,
+        s.edition_jurisdiction_id                   as jurisdiction_id,
+        s.edition_week                              as week_start,
         'analysed_since'::text                      as section,
         s.jurisdiction_id as source_jurisdiction_id, s.source_kind, s.source_id, s.meeting_key, s.title, s.summary,
         s.source_url, s.start_seconds, s.occurred_on, s.body_name, s.outcome, s.votes_yes, s.votes_no,
         s.decision_count, s.meeting_count, s.decision_rank, s.sort_score, s.start_time, s.location
-    from landing as l
-    inner join member as m on m.edition_jurisdiction_id = l.jurisdiction_id
-    inner join source as s
-        on s.jurisdiction_id = m.member_jurisdiction_id
-       and s.source_kind in ('meeting', 'decision')
-       and s.week_start < l.week_start
-       and s.week_start >= l.week_start - {{ late_window_weeks * 7 }}
+    from late_candidate as s
     -- the week's edition was already published before this run
     inner join edition as old
-        on old.jurisdiction_id = l.jurisdiction_id and old.week_start = s.week_start
+        on old.jurisdiction_id = s.edition_jurisdiction_id and old.week_start = s.week_start
        and old.published_at <= (select published_at from watermark)
     left join published_meeting as pm
         on pm.from_jurisdiction_id = s.jurisdiction_id and pm.meeting_key = s.meeting_key

@@ -67,6 +67,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "weekly_edition",  # incremental append: adds a finished week, never rewrites one
     "weekly_edition_item",  # incremental append: that week's lines
     "weekly_edition_live_item",  # this week so far, on the town page (#4600)
+    "str_alliance",  # counts short-term rental links; its test fails when only the links are rebuilt
 )
 
 #: The guarded meeting and transcript rebuild (#4523), without the three topic tests dbt's eager test selection pulls in
