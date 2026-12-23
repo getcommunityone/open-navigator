@@ -27,6 +27,7 @@ from pathlib import Path
 import httpx
 import psycopg2
 from core_lib.db import resolve_target_database_url
+from core_lib.db.lock_safe import ensure_columns
 from core_lib.http.user_agent import honest_user_agent
 from loguru import logger
 
@@ -70,7 +71,7 @@ COLUMNS: dict[str, tuple[str, str]] = {
 }
 _NAMES = [name for name, _ in COLUMNS.values()]
 
-ADD_COLUMN_SQL = f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS irs_list_date date"
+NEW_COLUMNS = {"irs_list_date": "date"}  # added lock-safe, outside the load transaction (#2345)
 STAGE_SQL = "CREATE TEMP TABLE irs_list ({}) ON COMMIT DROP".format(
     ", ".join(f"{name} {kind}" for name, kind in COLUMNS.values())
 )
@@ -161,6 +162,7 @@ def check_size(new: int, loaded: int) -> None:
 
 def load(conn, folder: Path, list_date: date) -> dict[str, int]:
     """Load the list in one transaction. Any failure leaves the table as it was."""
+    ensure_columns(conn, TABLE, NEW_COLUMNS)
     with conn, conn.cursor() as cur, tempfile.TemporaryFile("w+", encoding="utf-8", newline="") as buf:
         # csv writes a blank as an unquoted empty field, which COPY reads as NULL.
         writer = csv.writer(buf)
@@ -171,7 +173,6 @@ def load(conn, folder: Path, list_date: date) -> dict[str, int]:
         buf.seek(0, io.SEEK_SET)
 
         cur.execute("SET LOCAL lock_timeout = '30s'")
-        cur.execute(ADD_COLUMN_SQL)
         cur.execute(f"SELECT max(irs_list_date) FROM {TABLE}")
         newest = cur.fetchone()[0]
         if newest and list_date < newest:
