@@ -44,31 +44,36 @@ const DOORS = [
   { key: 'search', title: 'Search Public Records', line: 'Find meetings, officials, organizations and decisions.', path: '/search' },
 ] as const
 
-/** The top of home (#4138): what the site is for, one box to find your town, and the three main sections. */
+/**
+ * The top of home (#4138): what the site is for, one box to find your town, and the three main sections. A phone has those
+ * sections in its bottom bar (PhoneNav), so they aren't repeated here, and the map below stays close (#5101).
+ */
 export default function HomeHero({ town, query }: { town: HomeTown | null; query: string }) {
   // A county reader's town is the county, which the page's own query leaves out.
   const townQuery = town ? `?${new URLSearchParams({ state: town.stateCode, city: town.name })}` : query
   return (
     <section className="border-b border-gray-200 bg-white" aria-labelledby="home-hero-h" data-testid="home-hero">
-      <div className="mx-auto max-w-5xl px-4 pb-6 pt-5 sm:px-6 sm:pb-8 sm:pt-12">
+      <div className="mx-auto max-w-6xl px-4 pb-4 pt-4 sm:px-6 sm:pb-2 sm:pt-6">
         {town ? (
           <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
         ) : (
-          <div className="max-w-3xl">
-            <h1 id="home-hero-h" className="font-display text-balance text-3xl font-bold leading-tight text-gray-900 sm:text-5xl">
-              Know what’s happening where you live.
-            </h1>
-            <p className="mb-5 mt-2 text-pretty text-lg leading-snug text-gray-800 sm:mb-6 sm:mt-3 sm:text-xl">
-              Discover local decisions, upcoming meetings, community issues and ways to make your voice heard. Free, from
-              CommunityOne, a nonprofit.
-            </p>
+          <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
+            <div>
+              <h1 id="home-hero-h" className="font-display text-balance text-3xl font-bold leading-tight text-gray-900 sm:text-4xl">
+                Know what’s happening where you live.
+              </h1>
+              <p className="mt-2 text-pretty text-lg leading-snug text-gray-800">
+                Discover local decisions, upcoming meetings, community issues and ways to make your voice heard. Free, from
+                CommunityOne, a nonprofit.
+              </p>
+            </div>
             <FindMyTown />
           </div>
         )}
-        <ul className="mt-6 grid gap-x-8 border-t border-gray-300 sm:grid-cols-3" aria-label="Main sections" data-testid="home-doors">
+        <ul className="mt-3 hidden gap-x-8 border-t border-gray-300 sm:grid sm:grid-cols-3" aria-label="Main sections" data-testid="home-doors">
           {DOORS.map((d) => (
-            <li key={d.key} className="border-b border-gray-200 sm:border-b-0">
-              <Link to={d.key === 'town' && town?.id ? townPath(town.id) : `${d.path}${d.key === 'town' ? townQuery : query}`} className="group block py-3 text-gray-900 sm:py-4 no-underline">
+            <li key={d.key}>
+              <Link to={d.key === 'town' && town?.id ? townPath(town.id) : `${d.path}${d.key === 'town' ? townQuery : query}`} className="group block py-3 text-gray-900 no-underline">
                 <span className="text-xl font-bold text-teal-800 group-hover:underline">
                   {d.title} <span aria-hidden="true">→</span>
                 </span>
