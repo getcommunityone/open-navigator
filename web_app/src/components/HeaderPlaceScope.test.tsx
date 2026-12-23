@@ -16,13 +16,13 @@ const html = (path: string, pagePlace: { stateCode: string; city: string | null 
     </MemoryRouter>,
   )
 
-describe('HeaderPlaceScope on a town page (#4576)', () => {
-  it('with nothing saved, names the page town instead of "Find your town"', () => {
+describe('HeaderPlaceScope on a town page (#4576, #5131)', () => {
+  it('with nothing saved, names the page town and keeps the National toggle instead of "Find your town"', () => {
     saved = null
     const h = html('/jurisdiction/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
     expect(h).not.toContain('Find your town')
-    expect(h).not.toContain('National')
+    expect(h).toContain('National')
   })
 
   it('with another town saved, names the page town, not the saved one', () => {

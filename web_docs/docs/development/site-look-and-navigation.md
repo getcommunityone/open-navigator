@@ -462,7 +462,7 @@ From the release review of v1.0.0-rc.1:
 
 - **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a sub-page
   (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`, `/where-towns-stand`, `/decision-stance`).
-  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, and the pages reached from the site menu or the
+  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, a town's front page (`/jurisdiction/<id>`, #5131), and the pages reached from the site menu or the
   footer (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`, `/your-town`, `/alerts`,
   `/policy-questions`, `/decisions-map`, `/how-it-works`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
   `/explore`, `/developers`, `/data-explorer`). Those hubs have no Close. The header menu links only `/search`,
@@ -473,8 +473,9 @@ From the release review of v1.0.0-rc.1:
   there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
 - **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
   for the fixed Next, with or without reduced motion (#1678).
-- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts, a
-  town's tabs and the phone search result-type tabs (`SearchResultTabsMobile`, #5123) scroll sideways on a phone with no
+- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts,
+  and the phone search result-type tabs (`SearchResultTabsMobile`, #5123) scroll sideways on a phone with no
   scrollbar. The edge where more is hidden fades
   (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
-  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.
+  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height. A town's section tabs
+  (`TownLayout.tsx`) wrap cleanly onto visible rows on phones instead of clipping behind an overflow arrow (#5131).

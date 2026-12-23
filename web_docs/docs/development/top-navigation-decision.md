@@ -54,6 +54,10 @@ Keep three items, named by the reader's task:
 
 - **"Your town", not "Our town" (owner, 2026-12-16, #4213).** The weekly newsletter is named Our Town Weekly, but the header
   speaks to the reader and matches the "Find your town" button. "Our town" there could mean CommunityOne's own town.
+  - 2026-12-23, #5131 (applied by an agent, not a new owner decision): the town masthead eyebrow, document title and
+    Home's town link now say `Your Town` like the header, and the newsletter button on Home and on town pages says
+    `Get Our Town Weekly`. Town front pages follow the target sitemap (item D, #5104): `Top stories` + `Coming up`, with
+    date tiles instead of the same chamber placeholder photo on each `Coming up` card.
 
 ## Why
 
