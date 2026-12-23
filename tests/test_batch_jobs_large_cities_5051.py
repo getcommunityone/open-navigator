@@ -154,3 +154,9 @@ def test_dates_are_counted_within_one_source() -> None:
     assert sql is not None
     assert sql.count("HAVING COUNT(DISTINCT meeting_date) >= 2") == 2
     assert "UNION ALL" not in sql
+
+
+def test_platform_video_and_unified_government_5110() -> None:
+    sql = held_places.held_places_sql(_Conn(_Cursor({"bronze.bronze_platform_meeting"})), recent_only=True)
+    assert "NULLIF(video_url, '') IS NOT NULL AND title ~*" in sql
+    assert "WHEN 'clarke_13059' THEN ARRAY['clarke_13059', 'athens_clarke_county_unified_government_balance__1303440']" in sql
