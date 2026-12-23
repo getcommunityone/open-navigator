@@ -242,9 +242,9 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
    The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,
-   `int_recorded_meeting`, `meeting_source_map`) and the weekly edition models. `weekly_edition` appends only a
-   finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the local `public`
-   views.
+   `int_recorded_meeting`, `meeting_source_map`), the weekly edition models and `str_alliance` (#5127). `weekly_edition`
+   appends only a finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the
+   local `public` views.
 5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
    `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
 6. Moves the local API's data version (`hosting.warm_api`).
@@ -264,6 +264,15 @@ Two changes made the nightly build possible (#4582):
   them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build, so
   the hook keeps such a link. It can stay for good: the speaker table rescans a recording only when its input changes,
   and that input is built from the links. Removing both is #4667, waiting on the owner.
+
+Two failures in the run of 2026-12-23 led to two more (#5127):
+
+- **The weekly edition's lines stay under the 5 GB temporary-file limit.** Adding the week of 2026-12-14 to
+  `weekly_edition_item` ran for 1,180 seconds and then hit `temp_file_limit`: Postgres paired every place with every
+  recent record before keeping each place's own. The model now joins each place to its own governments first, in
+  materialized steps. The same select took 23 seconds, with identical rows for the 34 places compared.
+- **`str_alliance` is rebuilt after the links it counts.** Its test compares its short-term rental counts with
+  `topic_transcript_link`, so rebuilding only the links failed the run.
 
 **Topic edits are applied by hand.** The timer doesn't rebuild `int_topic_phrase` or `int_topic_keyword_hash`. An edit
 to a topic's phrases removes that topic's links on every transcript, and a batched run scans only part of them, so the

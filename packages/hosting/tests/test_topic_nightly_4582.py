@@ -77,6 +77,12 @@ def test_topic_definitions_are_not_rebuilt_nightly():
     assert not set(tn.TOPIC_DEFINITION_MODELS) & set(tn.NIGHTLY_MODELS)
 
 
+def test_str_alliance_is_rebuilt_after_the_links_it_counts():
+    """Its count test compares it with topic_transcript_link, so rebuilding only the links fails the run (#5127)."""
+    order = tn.NIGHTLY_MODELS.index
+    assert order("topic_transcript_link") < order("str_alliance")
+
+
 def test_meetings_selector_leaves_out_the_topic_tests():
     import yaml
 
