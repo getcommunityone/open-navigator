@@ -184,7 +184,13 @@ def test_a_states_rounds_share_one_load_and_one_csv(monkeypatch: pytest.MonkeyPa
         def close(self) -> None:
             self.closed = True
 
-    conn, loads, stamped = Conn(), [], []
+    conns: list[Conn] = []
+    loads: list[int] = []
+    stamped: list[str] = []
+
+    def connect(_url: str) -> Conn:
+        conns.append(Conn())
+        return conns[-1]
 
     async def discover(rows: list[dict[str, Any]], _state: str, **kw: Any) -> list[dict[str, Any]]:
         out = [{"jurisdiction_id": r["jurisdiction_id"], "channel_id": "UC1"} for r in rows]
@@ -200,18 +206,35 @@ def test_a_states_rounds_share_one_load_and_one_csv(monkeypatch: pytest.MonkeyPa
         assert not c.closed
         stamped.append(geoid)
 
-    monkeypatch.setattr(mod.psycopg2, "connect", lambda _url: conn)
+    monkeypatch.setattr(mod.psycopg2, "connect", connect)
     monkeypatch.setattr(mod, "discover_channels", discover)
     monkeypatch.setattr(mod, "load_candidates_for_state", load)
     monkeypatch.setattr(mod, "read_loaded_ids", lambda _path: None)
     monkeypatch.setattr(mod, "stamp_channel_checked", stamp)
     phase = mod.WebsitePhase()
     for jid in ("a", "b", "c"):
+        if jid == "b":
+            conns[0].closed = True  # the connection drops between rounds
         mod.discover_one_state(
             "AL", "db", output=str(tmp_path / "out.csv"), multi=True, skip_homepage_scrape=False, load=True,
             rows=[{"jurisdiction_id": jid, "geoid": jid, "entity": "cities"}], phase=phase,
         )
-    assert loads == [] and stamped == [] and not conn.closed
+    assert loads == [] and stamped == [] and len(conns) == 2
     phase.finish()
-    assert loads == [3] and stamped == ["a", "b", "c"] and conn.closed
+    assert loads == [3] and stamped == ["a", "b", "c"] and conns[1].closed
     assert mod._state_output_path(str(tmp_path / "out.csv"), "AL", True).read_text().count("UC1") == 3
+
+
+def test_a_stop_starts_no_new_load_after_its_time_is_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    loaded: list[str] = []
+    phase = mod.WebsitePhase()
+    for state in ("AL", "GA"):
+        phase.batches[state] = mod.FoundBatch(lambda _found, state=state: loaded.append(state) is None)
+        phase.batches[state].add({"jurisdiction_id": state}, {"jurisdiction_id": state}, lambda: None)
+    phase.stopping = True
+    monkeypatch.setattr(mod, "STOP_LOAD_SECONDS", 0.0)
+    phase.finish()
+    assert loaded == []
+    monkeypatch.setattr(mod, "STOP_LOAD_SECONDS", 30.0)
+    phase.finish()
+    assert loaded == ["AL", "GA"]

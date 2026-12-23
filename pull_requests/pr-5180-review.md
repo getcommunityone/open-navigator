@@ -4,54 +4,30 @@ branch: perf/5176-shared-site-reads
 title: "perf(discover): keep the website reader full across states"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: c2510003b4eb9cf80525237ceab35b8718e2363b
-verdict: approve
+reviewer: claude (separate agent, did not write the code)
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(discover): keep the website reader full across states
 
-## Summary
-
-Automated review (#648) for PR #5180 on `perf/5176-shared-site-reads`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `packages/scrapers/src/scrapers/youtube/discover_speed.py`
-- `packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py`
-- `packages/scrapers/src/scrapers/youtube/vpn_guard.py`
-- `packages/scrapers/src/scrapers/youtube/vpn_refresh.py`
-- `packages/scrapers/tests/test_shared_site_reads_5176.py`
-- `web_docs/docs/development/batch-jobs-discover.md`
-
-## CI Status
-
-See the PR checks on `c2510003b4eb`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
 ## Findings
 
-### 🔴 Blocking (Critical)
+First pass, request-changes. All three were fixed in 92ea3881e and re-reviewed:
 
-None.
+- Each round started its own loader for the channels it found. They now wait in one batch per state (`WebsitePhase`).
+- The VPN check could compare an IPv6 address with the IPv4 home address. IPv6 answers are now skipped, and with no answer the guard stops.
+- A state's CSV kept only its last round.
 
-### 🟡 Should fix (Important)
+Second pass, approve-with-nits. The author fixed these afterwards; the reviewer has not re-read that last commit:
 
-None from automated heuristics.
+- A stop could take many minutes, one loader per state. No new load starts more than 30 s after a stop.
+- One dropped database connection affected every later state. It now reconnects at the next round.
 
-### 🔵 Nit (Minor)
+## Nits
 
-None from automated heuristics.
+- Speed was measured on different places before and after, so it is an indication, not a controlled comparison.
+- No test covers a stop in the middle of a round.
 
-## Verdict
+## Checked and fine
 
-**approve**
+Every place comes once; one request at a time per host; a 403 or 429 still stops that host; stamps go to the right state.

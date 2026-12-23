@@ -1653,6 +1653,9 @@ def places_to_check(
     return missing
 
 
+STOP_LOAD_SECONDS = 30.0  # after a stop, start no loader later than this
+
+
 class WebsitePhase:
     """What one state's rounds share while a website pool is open across states (#5176).
 
@@ -1664,6 +1667,7 @@ class WebsitePhase:
         self.conn: Any = None
         self.batches: dict[str, FoundBatch] = {}
         self.results: dict[str, list[dict[str, Any]]] = {}
+        self.stopping = False
 
     def flush_due(self) -> None:
         """Load batches that are full or have waited long enough, also of states with no place in this round."""
@@ -1671,9 +1675,17 @@ class WebsitePhase:
             batch.flush_if_due()
 
     def finish(self) -> None:
-        """Load everything still waiting, stamp it, then close the connection the stamps use."""
+        """Load everything still waiting, stamp it, then close the connection the stamps use.
+
+        After a stop no new load starts once ``STOP_LOAD_SECONDS`` have passed; what is left stays in the queue.
+        """
+        started = time.monotonic()
         try:
             for state_code, batch in self.batches.items():
+                if self.stopping and time.monotonic() - started >= STOP_LOAD_SECONDS:
+                    left = sum(len(b) for b in self.batches.values())
+                    logger.warning("Stopping: {} found channel(s) not loaded; their places stay in the queue", left)
+                    break
                 if len(batch):
                     logger.info("Loading the last {} found channel(s) for {}", len(batch), state_code)
                     batch.flush()
@@ -1753,7 +1765,8 @@ def discover_one_state(
 
     # Stamp each jurisdiction as it is tried, so Discover's Last activity moves during the run (#770, #1593).
     progress_conn = phase.conn if phase is not None else None
-    if progress_conn is None:
+    if progress_conn is None or progress_conn.closed:
+        progress_conn = None
         try:
             progress_conn = psycopg2.connect(db_url)
         except Exception as exc:  # noqa: BLE001 - discovery still runs; only the clock lags
@@ -1761,19 +1774,23 @@ def discover_one_state(
         if phase is not None:
             phase.conn = progress_conn
 
+    def stamp_conn() -> Any:
+        # A later round may have reconnected since this place was found.
+        return phase.conn if phase is not None else progress_conn
+
     def on_checked(row: dict[str, Any]) -> None:
-        if progress_conn is not None:
+        if stamp_conn() is not None:
             stamp_channel_checked(
-                progress_conn,
+                stamp_conn(),
                 state_code=state_code,
                 geoid=str(row.get("geoid") or ""),
                 entity=str(row.get("entity") or "counties"),
             )
 
     def on_site_checked(row: dict[str, Any]) -> None:
-        if progress_conn is not None:
+        if stamp_conn() is not None:
             stamp_site_checked(
-                progress_conn,
+                stamp_conn(),
                 state_code=state_code,
                 geoid=str(row.get("geoid") or ""),
                 entity=str(row.get("entity") or "counties"),
@@ -2175,6 +2192,10 @@ def main() -> int:
                     run_step(steps[n], rows, site_reads, phase)
                     if phase is not None:
                         phase.flush_due()
+            except KeyboardInterrupt:
+                if phase is not None:
+                    phase.stopping = True
+                raise
             finally:
                 try:
                     if phase is not None:
