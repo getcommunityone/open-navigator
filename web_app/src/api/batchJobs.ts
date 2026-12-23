@@ -114,9 +114,11 @@ export type StageReportRow = {
   done: number
   total: number
   failed: number
-  /** Discover only (#4228): failed = searched_none + not_searched. */
+  /** Discover only (#4228): failed = searched_none + not_searched + needs_channel (#5149). */
   searched_none?: number
   not_searched?: number
+  /** A channel on file but no recent meetings: Discover skips it (#5149). */
+  needs_channel?: number
   /** Discover only (#4593): places searched in the last 24 hours and since midnight Pacific, and the ETA for
    * not_searched built from them. eta_hours is null when there is no pace to go on; eta_note says why. */
   searched_24h?: number

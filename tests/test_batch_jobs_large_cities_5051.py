@@ -91,6 +91,10 @@ def test_discover_launch_passes_the_large_cities_cohort(monkeypatch: pytest.Monk
     backfill, _env = batch_jobs._build_launch_argv("backfill", states=["AL"], cohort="large_cities", n=5, parallel=1)
     assert backfill[backfill.index("--cohort") + 1] == "large_cities"
     assert "--cohort" not in batch_jobs._discover_argv(["AL"], "priority")
+    # #5149: biggest first either way; the size floor is for the Filters that hold small places.
+    assert argv[argv.index("--order") + 1] == "largest-first" and "--min-population" not in argv
+    every = batch_jobs._discover_argv(["AL"], "all")
+    assert every[every.index("--min-population") + 1] == "10000"
     assert batch_jobs._parse_dashboard_cohort("large_cities") == "large_cities"
 
 
