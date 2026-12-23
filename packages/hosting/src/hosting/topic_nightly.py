@@ -62,6 +62,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "meeting_source_map",
     # The counts every map and share reads (#5103). They used to refresh only by hand, so the maps fell behind.
     "topic_meeting",
+    "meeting_video_jurisdiction",  # the government each meeting is counted for on the question maps (#5155)
     "topic_meeting_year",
     "recorded_meeting_year",
     "recorded_meeting_county",
@@ -83,7 +84,6 @@ NIGHTLY_MODELS: tuple[str, ...] = (
 #: still run whenever those tables are rebuilt.
 TOPICS_EXCLUDED_TESTS: tuple[str, ...] = (
     "assert_trending_meeting_base_matches_recorded_year",
-    "assert_topic_place_meeting_within_topic_meeting_year",
     "assert_topic_meeting_lean_within_topic_meeting_year",
 )
 

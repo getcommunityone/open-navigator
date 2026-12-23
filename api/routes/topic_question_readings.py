@@ -5,7 +5,7 @@ What the checked Claude meeting reads found on a topic's questions, per county o
     The home topic map's Comments layer and Question menu. Read from the Pass 2 marts (#3076):
     ``public.topic_question`` (the topic's sub-questions, in order), ``public.topic_place_reading`` (counts per
     government) and ``public.meeting_reading_side`` (the quotes behind them, name-filtered in dbt, #3085), with
-    ``public.topic_place_meeting`` for the meetings our transcripts found on the topic and
+    ``public.topic_meeting`` for the meetings our transcripts found on the topic and
     ``public.jurisdiction_county_crosswalk`` to place a city or town in its county.
 
     - ``state`` given: one area per county of the state (a county government under its own geoid, a city or town under
@@ -438,15 +438,31 @@ _AREA = """
     END
 """
 
-# Meetings found on the topic per government (#3157): topic_place_meeting's, or, where the meetings were read,
-# topic_place_reading's meetings_discussed, which also counts the meetings only Pass 2 found, so read <= found.
+# Meetings found on the topic per government (#3157). #5155: counted from topic_meeting, the meetings the state and
+# national totals count (rebuilt every morning), not from topic_place_meeting, which no scheduled job rebuilds. Placed
+# by topic_place_meeting's rule: the government meeting_video_jurisdiction gives the meeting, in the meeting's own
+# state, that a map can draw. Where the meetings were read, topic_place_reading's meetings_discussed also counts the
+# meetings only Pass 2 found; the larger of the two is used, so read <= found. $1 topic_id, $2 state (or null).
 _FOUND_PLACES = """(
-    SELECT coalesce(r.topic_id, m.topic_id) AS topic_id, coalesce(r.jurisdiction_id, m.jurisdiction_id) AS jurisdiction_id,
-           coalesce(r.state_code, m.state_code) AS state_code, coalesce(r.jurisdiction_type, m.jurisdiction_type) AS jurisdiction_type,
-           coalesce(r.geoid, m.geoid) AS geoid, coalesce(r.meetings_discussed, m.meetings) AS meetings
-    FROM topic_place_meeting m
-    FULL JOIN (SELECT * FROM topic_place_reading WHERE proposition_slug = 'all') r
-      ON r.topic_id = m.topic_id AND r.jurisdiction_id = m.jurisdiction_id
+    SELECT coalesce(r.jurisdiction_id, m.jurisdiction_id) AS jurisdiction_id,
+           coalesce(r.state_code, m.state_code) AS state_code,
+           coalesce(r.jurisdiction_type, m.jurisdiction_type) AS jurisdiction_type,
+           coalesce(r.geoid, m.geoid) AS geoid,
+           greatest(r.meetings_discussed, m.meetings) AS meetings
+    FROM (
+        SELECT j.jurisdiction_id, j.state_code, j.jurisdiction_type, j.geoid, count(*)::int AS meetings
+        FROM topic_meeting t
+        JOIN meeting_video_jurisdiction v ON v.video_id = t.meeting_key
+        JOIN jurisdictions j ON j.jurisdiction_id = v.jurisdiction_id AND j.state_code = t.state_code
+        WHERE t.topic_id = $1 AND ($2::text IS NULL OR t.state_code = $2::text)
+          AND ((j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL)
+               OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL))
+        GROUP BY j.jurisdiction_id, j.state_code, j.jurisdiction_type, j.geoid
+    ) m
+    FULL JOIN (
+        SELECT * FROM topic_place_reading
+        WHERE topic_id = $1 AND proposition_slug = 'all' AND ($2::text IS NULL OR state_code = $2::text)
+    ) r ON r.jurisdiction_id = m.jurisdiction_id
 )"""
 
 _AREAS_SQL = (
@@ -496,7 +512,6 @@ _AREAS_SQL = (
     + _FOUND_PLACES
     + """ p
         LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = p.geoid AND x.state_code = p.state_code
-        WHERE p.topic_id = $1 AND ($2::text IS NULL OR p.state_code = $2::text)
         GROUP BY 1
     )
     SELECT r.*, coalesce(f.meetings_found, 0)::int AS meetings_found
@@ -511,7 +526,6 @@ _FOUND_SQL = (
     SELECT coalesce(sum(meetings), 0)::int FROM """
     + _FOUND_PLACES
     + """ p
-    WHERE topic_id = $1 AND ($2::text IS NULL OR state_code = $2::text)
 """
 )
 

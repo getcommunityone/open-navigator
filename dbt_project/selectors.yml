@@ -278,3 +278,6 @@ selectors:
               value: assert_recorded_meeting_small_town_4678
             - method: fqn
               value: assert_recorded_meeting_santa_clara_ypsilanti_4810
+            # Reads meeting_video_jurisdiction, which the topic build makes (#5155).
+            - method: fqn
+              value: assert_northport_captioned_after_may_3355
