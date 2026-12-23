@@ -65,4 +65,12 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toContain('Choose your town')
   })
+
+  it('widens the place through crumbs that drop the map drill (#2337, #5177)', () => {
+    const html = draw('/stories?state=AL&city=Tuscaloosa&map_state=GA')
+    const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+    expect(crumbs).toMatch(/href="\/stories\?state=AL"/)
+    expect(crumbs).toMatch(/href="\/stories"/)
+    expect(crumbs).not.toContain('map_state')
+  })
 })
