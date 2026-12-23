@@ -1130,6 +1130,26 @@ _LEAN_COLUMNS_SQL = (
 )
 
 
+COUNTED_MEETING_SQL = (
+    "EXISTS (SELECT 1 FROM topic_meeting t WHERE t.topic_id = 100001 AND t.video_id = m.video_id AND t.state_code IS NOT NULL)"
+)
+"""#5136: the meetings the map and the captions count (AGENTS.md, "Our numbers always match"): one recording per meeting,
+dated, with a state, not ruled out by the reading. ``topic_meeting`` is what ``topic_meeting_year`` adds up."""
+
+_COUNTED_PROBE_SQL = "SELECT 1 AS counted FROM topic_meeting t WHERE t.topic_id = 100001 LIMIT 1"
+
+
+async def _counted_meetings_only(conn: Any) -> str | None:
+    """The condition for the meetings the map counts. A serving copy without ``topic_meeting`` leaves out only the
+    meetings with no data center item (#1136), or nothing when it can't tell those either."""
+    try:
+        if await conn.fetch(_COUNTED_PROBE_SQL):
+            return COUNTED_MEETING_SQL
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("data-centers: topic_meeting unavailable ({}); the count can differ from the map's", e)
+    return LEAN_EXCLUDED_SQL if "excluded_no_item" in await _lean_columns(conn) else None
+
+
 async def _lean_columns(conn: Any) -> set[str]:
     """The columns of data_center_meeting_lean on this database's search_path; empty when it isn't there."""
     try:
@@ -1157,12 +1177,12 @@ def _mention_where(
     city: str | None,
     site_id: str | None,
     strength: str | None,
-    exclude_no_item: bool = False,
+    only: str | None = None,
     county_geoid: str | None = None,
 ) -> tuple[str, list[Any]]:
-    """The WHERE clause (and its bound params, $1…) shared by the mention queries. With ``exclude_no_item``, meetings
-    the lean mart marks as having no data center item leave every list and count (#1136)."""
-    where: list[str] = [LEAN_EXCLUDED_SQL] if exclude_no_item else []
+    """The WHERE clause (and its bound params, $1…) shared by the mention queries. ``only`` is the condition that
+    keeps every list and count to the meetings the map counts (``_counted_meetings_only``, #5136)."""
+    where: list[str] = [only] if only else []
     params: list[Any] = []
     if state_code:
         params.append(state_code)
@@ -1188,7 +1208,7 @@ def build_mention_queries(
     site_id: str | None,
     strength: str | None,
     limit: int,
-    exclude_no_item: bool = False,
+    only: str | None = None,
     *,
     group: MentionGroup = "passage",
     offset: int = 0,
@@ -1197,7 +1217,7 @@ def build_mention_queries(
 
     ``group="meeting"`` (#1292) gives one row per meeting, its first passage, so a drill-down list of the "meetings"
     tile has as many rows as ``counts.meetings``. ``offset`` pages either list; it is bound only when non-zero."""
-    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item, scope.county_geoid)
+    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, only, scope.county_geoid)
     counts_params = list(params)
     params.append(limit)
     page = f"LIMIT ${len(params)}"
@@ -1238,7 +1258,7 @@ def mention_total(counts: DataCenterMeetingMentionCounts, group: MentionGroup) -
 
 
 def build_mention_state_quotes_query(
-    scope: JobClaimScope, site_id: str | None, strength: str | None, per_state: int, exclude_no_item: bool = False
+    scope: JobClaimScope, site_id: str | None, strength: str | None, per_state: int, only: str | None = None
 ) -> tuple[str, list[Any]]:
     """Up to ``per_state`` passages per state for the story map cards (#1230), one per meeting (its first passage).
 
@@ -1247,7 +1267,7 @@ def build_mention_state_quotes_query(
     meetings Jev read as the public mostly opposed (``data_center_meeting_lean.public_against``, P >= 0.7, the only
     lean the maps serve), newest first; then screened meetings; then the rest, newest first.
     """
-    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item, scope.county_geoid)
+    where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, only, scope.county_geoid)
     params.append(per_state)
     sql = (
         "WITH first_passage AS ("
@@ -1279,14 +1299,14 @@ def build_mention_state_quotes_query(
 
 
 def build_mention_by_state_query(
-    site_id: str | None, strength: str | None, exclude_no_item: bool = False
+    site_id: str | None, strength: str | None, only: str | None = None
 ) -> tuple[str, list[Any]]:
     """Distinct meetings per state across the whole country (#970), with the same site and strength filters.
 
     Never narrowed to the requested state or city: the Overview map shades every state with its own count and highlights
     the scope, so a state outside the scope is never shown as having no meetings when it simply wasn't counted.
     """
-    where_sql, params = _mention_where(None, None, site_id, strength, exclude_no_item)
+    where_sql, params = _mention_where(None, None, site_id, strength, only)
     sql = (
         "SELECT m.state_code, max(m.state) AS state, count(DISTINCT m.video_id)::int AS meetings "
         f"FROM data_center_meeting_mention m WHERE ({where_sql}) AND m.state_code IS NOT NULL "
@@ -1296,11 +1316,11 @@ def build_mention_by_state_query(
 
 
 def build_lean_by_state_query(
-    site_id: str | None, strength: str | None, exclude_no_item: bool = False
+    site_id: str | None, strength: str | None, only: str | None = None
 ) -> tuple[str, list[Any]]:
     """Officials' action counts per state over the same filtered (state_code, video_id) set as
-    ``build_mention_by_state_query`` (#1603), honouring site_id, strength and exclude_no_item."""
-    where_sql, params = _mention_where(None, None, site_id, strength, exclude_no_item)
+    ``build_mention_by_state_query`` (#1603), honouring site_id, strength and only."""
+    where_sql, params = _mention_where(None, None, site_id, strength, only)
     sql = (
         "WITH mv AS (SELECT DISTINCT m.state_code, m.video_id FROM data_center_meeting_mention m "
         f"WHERE ({where_sql}) AND m.state_code IS NOT NULL) "
@@ -1313,7 +1333,7 @@ def build_lean_by_state_query(
 
 
 def build_mention_by_place_query(
-    state_code: str, site_id: str | None, strength: str | None, exclude_no_item: bool = False
+    state_code: str, site_id: str | None, strength: str | None, only: str | None = None
 ) -> tuple[str, list[Any]]:
     """Distinct meetings per government in one state (#1039), with the same site and strength filters.
 
@@ -1322,7 +1342,7 @@ def build_mention_by_place_query(
     its distinct meetings: positions are summed per ``video_id`` first, then joined to the distinct
     (government, meeting) set, so a meeting with many passages is never counted more than once. 0 when none.
     """
-    where_sql, params = _mention_where(state_code, None, site_id, strength, exclude_no_item)
+    where_sql, params = _mention_where(state_code, None, site_id, strength, only)
     sql = (
         "WITH pos AS ("
         "SELECT p.video_id, sum(p.speakers_for)::int AS speakers_for, "
@@ -1361,7 +1381,7 @@ def build_caption_by_place_query(
     state_code: str,
     site_id: str | None,
     strength: str | None,
-    exclude_no_item: bool = False,
+    only: str | None = None,
     include_openpublica: bool = True,
 ) -> tuple[str, list[Any]]:
     """Count all eligible public comments on the map's exact government and meeting set.
@@ -1369,7 +1389,7 @@ def build_caption_by_place_query(
     #2980: with ``include_openpublica``, Open Publica's public comments on a data center item
     (``data_center_openpublica_comment``, meeting key ``'openpublica:' || meeting_id``) count too. The for/against cue
     counts stay YouTube-only (they read the segmenter's stance shape, which Open Publica comments don't have)."""
-    where_sql, params = _mention_where(state_code, None, site_id, strength, exclude_no_item)
+    where_sql, params = _mention_where(state_code, None, site_id, strength, only)
     youtube = (
         "SELECT c.video_id, c.jurisdiction_id::text AS jurisdiction_id, c.stance_shape, c.shape_cue_text "
         "FROM data_center_comment c WHERE c.possible_minor IS FALSE"
@@ -1392,12 +1412,12 @@ def build_caption_by_place_query(
 
 
 def build_lean_by_place_query(
-    state_code: str, site_id: str | None, strength: str | None, exclude_no_item: bool = False
+    state_code: str, site_id: str | None, strength: str | None, only: str | None = None
 ) -> tuple[str, list[Any]]:
     """Jev's public-against and disagreement meeting counts per government in one state (#1117), over the same
     distinct (government, meeting) set as ``build_mention_by_place_query`` (same site and strength filters).
     Only governments with at least one such meeting are returned."""
-    where_sql, params = _mention_where(state_code, None, site_id, strength, exclude_no_item)
+    where_sql, params = _mention_where(state_code, None, site_id, strength, only)
     sql = (
         "WITH mv AS (SELECT DISTINCT m.jurisdiction_id, m.video_id FROM data_center_meeting_mention m "
         f"WHERE ({where_sql}) AND m.jurisdiction_id IS NOT NULL) "
@@ -1740,18 +1760,17 @@ async def list_data_center_meeting_mentions(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                # #1136: meetings with no data center item leave the list, the counts and the maps, when this database's
-                # lean mart has the column (otherwise every meeting stays, as before).
-                exclude = "excluded_no_item" in await _lean_columns(conn)
-                span.set_attribute("meeting_mentions.excludes_no_item", exclude)
+                # #5136: the list, the counts and the maps hold the meetings the topic map counts.
+                only = await _counted_meetings_only(conn)
+                span.set_attribute("meeting_mentions.matches_map", only == COUNTED_MEETING_SQL)
                 items_sql, params, counts_sql, counts_params = build_mention_queries(
-                    applied, site_clean, strength, limit, exclude, group=group, offset=offset
+                    applied, site_clean, strength, limit, only, group=group, offset=offset
                 )
-                by_state_sql, by_state_params = build_mention_by_state_query(site_clean, strength, exclude)
+                by_state_sql, by_state_params = build_mention_by_state_query(site_clean, strength, only)
                 with tracer.start_as_current_span("data-centers.meeting-mentions.query"):
                     if quotes_per_state:
                         quotes_sql, quotes_params = build_mention_state_quotes_query(
-                            applied, site_clean, strength, quotes_per_state, exclude
+                            applied, site_clean, strength, quotes_per_state, only
                         )
                         try:
                             rows = await conn.fetch(quotes_sql, *quotes_params)
@@ -1765,14 +1784,14 @@ async def list_data_center_meeting_mentions(
                     state_rows = await conn.fetch(by_state_sql, *by_state_params)
                     state_lean: dict[str, dict[str, int]] = {}
                     if state_rows:
-                        state_lean_sql, state_lean_params = build_lean_by_state_query(site_clean, strength, exclude)
+                        state_lean_sql, state_lean_params = build_lean_by_state_query(site_clean, strength, only)
                         state_lean = await _fetch_lean(conn, state_lean_sql, *state_lean_params)
                     place_rows = []
                     place_lean: dict[str, dict[str, int]] = {}
                     place_comments: dict[str, dict[str, Any]] = {}
                     if applied.state_code:
                         place_sql, place_params = build_mention_by_place_query(
-                            applied.state_code, site_clean, strength, exclude
+                            applied.state_code, site_clean, strength, only
                         )
                         try:
                             place_rows = await conn.fetch(place_sql, *place_params)
@@ -1781,11 +1800,11 @@ async def list_data_center_meeting_mentions(
                             logger.warning("data-centers: by_place unavailable ({})", e)
                         if place_rows:
                             lean_sql, lean_params = build_lean_by_place_query(
-                                applied.state_code, site_clean, strength, exclude
+                                applied.state_code, site_clean, strength, only
                             )
                             place_lean = await _fetch_lean(conn, lean_sql, *lean_params)
                             caption_sql, caption_params = build_caption_by_place_query(
-                                applied.state_code, site_clean, strength, exclude
+                                applied.state_code, site_clean, strength, only
                             )
                             try:
                                 try:
@@ -1793,7 +1812,7 @@ async def list_data_center_meeting_mentions(
                                 except asyncpg.exceptions.UndefinedTableError:
                                     # #2980: Open Publica's comment table is local only; count YouTube alone elsewhere.
                                     caption_sql, caption_params = build_caption_by_place_query(
-                                        applied.state_code, site_clean, strength, exclude, include_openpublica=False
+                                        applied.state_code, site_clean, strength, only, include_openpublica=False
                                     )
                                     caption_rows = await conn.fetch(caption_sql, *caption_params)
                                 place_comments = {str(row["jurisdiction_id"]): dict(row) for row in caption_rows}
