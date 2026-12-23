@@ -4,53 +4,37 @@ branch: fix/5152-council-seats-only
 title: "fix(bodies): only titles that hold a council seat make a council member"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
+reviewer: claude-code
 head_sha: 3bc60608fc278b75e832f491288cb56e69feef97
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(bodies): only titles that hold a council seat make a council member
 
+Self-review by the agent that wrote the change.
+
 ## Summary
 
-Automated review (#648) for PR #5156 on `fix/5152-council-seats-only`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Officials data also lists staff, judges and other boards' members. Only a title that holds a seat on the governing body
+now makes someone a council member.
 
-## Scope of Change
+## 🔴 Blocking
 
-- `dbt_project/macros/body_membership.sql`
-- `dbt_project/models/intermediate/int_body_member__candidate.sql`
-- `dbt_project/tests/assert_council_member_is_not_staff_5152.sql`
-- `tests/db/test_holds_governing_seat_5152.py`
-- `web_docs/docs/development/governing-bodies.md`
+None found.
 
-## CI Status
+## 🟡 Worth knowing
 
-See the PR checks on `3bc60608fc27`.
+- Merging this changes no table by itself. `body_membership` waits for its Legistar source to be read again (#5152).
+- `governing_body` is on the protected list and gains about 2,400 bodies on its next rebuild; the trial also dropped 225
+  existing ones. Those are to be explained before the real rebuild.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- About 20 people whose title joins a seat and a staff post ("Mayor/Fire Chief") are left out.
+- "Trustee" alone (17 people) is left out: it can be a village or a library trustee.
 
-## Strengths
+## Checks
 
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The rule was run on all 4,300 or so distinct titles; the matches, the exclusions and the near misses were read.
+- `tests/db/test_holds_governing_seat_5152.py` passes; the changed models and the new test compile.
+- Privacy: public officeholders only, no new field.
