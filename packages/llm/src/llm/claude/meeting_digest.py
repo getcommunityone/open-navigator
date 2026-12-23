@@ -133,8 +133,6 @@ CREATE TABLE IF NOT EXISTS {DIGEST_TABLE} (
     created_at          timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (event_document_id, prompt_version)
 );
-CREATE INDEX IF NOT EXISTS bronze_meeting_digest_batch_open_idx
-    ON {BATCH_TABLE} (prompt_version) WHERE collected_at IS NULL;
 """
 
 DIGEST_COLS = (
@@ -893,6 +891,12 @@ def ensure_tables(conn: Any) -> None:
     with conn.cursor() as cur:
         cur.execute(CREATE_SQL)
     conn.commit()
+    from core_lib.db import lock_safe
+
+    lock_safe.ensure_index(
+        conn, BATCH_TABLE, "bronze_meeting_digest_batch_open_idx",
+        "(prompt_version) WHERE collected_at IS NULL",
+    )
 
 
 def select_rows(conn: Any, **kwargs: Any) -> list[dict[str, Any]]:

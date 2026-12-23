@@ -30,3 +30,34 @@ def test_provenance_columns_use_helper(monkeypatch):
     m.ensure_provenance_columns(object())
     assert calls == [("bronze.bronze_events_analysis_ai",
                       {"analysis_tier": "VARCHAR(10)", "transcript_source": "TEXT"})]
+
+
+def test_index_loaders_use_ensure_index_not_inline_create_index():
+    from ingestion.news import paste_store
+    from ingestion.youtube import official_mentions
+    from llm.claude import meeting_digest
+    from scrapers.discovery import meeting_source_history
+
+    for ddl in (paste_store.DDL, official_mentions.DDL, meeting_digest.CREATE_SQL,
+                meeting_source_history.DDL):
+        assert "CREATE INDEX" not in ddl
+
+
+def test_paste_store_ensure_tables_calls_ensure_index(monkeypatch):
+    from ingestion.news import paste_store as m
+
+    calls = []
+    monkeypatch.setattr(ls, "ensure_index", lambda conn, t, n, d, **k: calls.append((t, n, d)))
+
+    class Cur:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def execute(self, sql): pass
+
+    class Conn:
+        def cursor(self): return Cur()
+        def commit(self): pass
+
+    m.ensure_tables(Conn())
+    assert calls == [("bronze.bronze_news_paste_story", "ix_bronze_news_paste_story_topic_state",
+                      "(topic_slug, state_code)")]
