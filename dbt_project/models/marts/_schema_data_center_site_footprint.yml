@@ -1,0 +1,95 @@
+version: 2
+
+# #2642: each data center site's OpenStreetMap outline. Small (at most one row per site), served whole.
+
+models:
+  - name: data_center_site_footprint
+    description: >
+      One row per data center site with a matched OpenStreetMap outline (PK data_center_site_id, FK to
+      data_center_site). match_method 'contains_point' (the site's point is inside the outline) or 'nearest' (the
+      nearest outline within 200 m, match_meters). A site with none has no row. Fills where USA Structures
+      (data_center_site_structure) has no match. ODbL: credit "© OpenStreetMap contributors".
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [data_center_site_id]
+      - type: foreign_key
+        columns: [data_center_site_id]
+        to: ref('data_center_site')
+        to_columns: [data_center_site_id]
+    columns:
+      - name: data_center_site_id
+        data_type: text
+        description: "The data center site (data_center_site); primary key."
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('data_center_site')
+                field: data_center_site_id
+      - name: osm_type
+        data_type: text
+        description: "OpenStreetMap element type (way or relation)."
+        constraints:
+          - type: not_null
+      - name: osm_id
+        data_type: bigint
+        description: "OpenStreetMap element id."
+        constraints:
+          - type: not_null
+      - name: match_method
+        data_type: text
+        description: "'contains_point' or 'nearest'."
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "match_method in ('contains_point', 'nearest')"
+      - name: match_meters
+        data_type: double precision
+        description: "Metres from the site's point to the outline (0 when inside)."
+      - name: name
+        data_type: text
+        description: "The OSM name tag, when set."
+      - name: operator
+        data_type: text
+        description: "The OSM operator tag, when set (a business)."
+      - name: geometry_geojson
+        data_type: text
+        description: "The outline as GeoJSON (WGS 84, 6 decimals)."
+        constraints:
+          - type: not_null
+      - name: centroid_latitude
+        data_type: double precision
+        description: "The outline's centroid latitude."
+      - name: centroid_longitude
+        data_type: double precision
+        description: "The outline's centroid longitude."
+      - name: state_code
+        data_type: text
+        description: "Two-letter state code of the site."
+      - name: state
+        data_type: text
+        description: "Full state name of the site."
+      - name: as_of
+        data_type: timestamptz
+        description: "When the outline was last seen in OpenStreetMap by our loader."
+      - name: source_url
+        data_type: text
+        description: "The OpenStreetMap element page."
+        constraints:
+          - type: not_null
+      - name: license
+        data_type: text
+        description: "ODbL."
+        constraints:
+          - type: not_null
+      - name: attribution
+        data_type: text
+        description: "Credit to show with the outline."
+        constraints:
+          - type: not_null

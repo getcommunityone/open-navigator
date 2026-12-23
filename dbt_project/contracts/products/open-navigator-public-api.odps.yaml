@@ -540,6 +540,11 @@ outputPorts:
   contractId: open-navigator-public-data_center_site_structure
   type: table
   description: One row per data center site with a matched building (PK data_center_site_id, FK to data_center_site).
+- name: data_center_site_footprint
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_site_footprint
+  type: table
+  description: One row per data center site with a matched OpenStreetMap outline (PK data_center_site_id, FK to data_center_site).
 - name: data_center_site_timeline
   version: 1.0.0
   contractId: open-navigator-public-data_center_site_timeline
