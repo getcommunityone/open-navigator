@@ -2138,8 +2138,9 @@ industrial, government and others), floor area, height and address. Checked for 
   - otherwise none, and the site keeps its point.
 - **Hospitals (#2564, loader only so far):** `python -m ingestion.structures.near_points --points hospital` fetches the
   buildings within 150 m of each HIFLD hospital the same way, into the same building table, with the pairs in
-  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart that picks one building per hospital
-  (never a residential one) waits for the hospital model (#2623).
+  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart picks one building per hospital
+  (PK and FK `care_location_id` to `care_location`, kind `hospital`): the non-residential building the point falls inside,
+  else the nearest of at least 20,000 sq ft within 100 m, never a residential one. It is empty until the fetch has run.
 - **License / use:** CC BY 4.0. Credit as: "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response
   Office."
 

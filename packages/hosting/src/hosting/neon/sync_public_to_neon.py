@@ -572,6 +572,7 @@ LAKEBASE_SERVING = frozenset(
         "public_safety_station",
         "fatal_crash",
         "data_center_site_structure",
+        "hospital_structure",
         "data_center_site_footprint",
         "data_center_openpublica_comment",
         # published survey estimates per area, and grants that help patients pay
