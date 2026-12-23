@@ -1,5 +1,21 @@
-{{ config(materialized='table', tags=['intermediate', 'meeting_comments'],
-          indexes=[{'columns': ['video_id']}]) }}
+{#-
+    #2996 item 2: incremental by recording. A full rebuild took 2+ hours; a re-split of a few videos should not.
+    Each run re-flags only the recordings with a comment row loaded after the newest row already here. The
+    delete+insert strategy, keyed on video_id, swaps in each such recording's whole set of comments, so rows from
+    an earlier split do not linger.
+    A change to a flag seed (curated_topics, comment_*_terms) does not reach old rows: rebuild everything with
+    `dbt run --select int_meeting_comment__flags --vars '{full_run: true}'`. The first run after this change
+    builds everything (the existing relation is a plain table, so dbt does not treat it as incremental).
+-#}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
+{{ config(
+    materialized='incremental',
+    incremental_strategy='delete+insert',
+    unique_key='video_id',
+    on_schema_change='fail',
+    tags=['intermediate', 'meeting_comments'],
+    indexes=[{'columns': ['video_id']}, {'columns': ['comment_segment_id']}]
+) }}
 
 /*
     Free (no LLM) per-comment flags for every segmented comment (#1233, epic #1232).
@@ -25,6 +41,12 @@
 
 with comments as (
     select * from {{ ref('stg_meeting_comment_segment') }}
+    {% if not full_scan %}
+    where video_id in (
+        select video_id from {{ ref('stg_meeting_comment_segment') }}
+        where loaded_at > (select coalesce(max(loaded_at), '-infinity'::timestamp) from {{ this }})
+    )
+    {% endif %}
 ),
 
 lowered as (
@@ -118,6 +140,7 @@ select
     c.boundary_basis,
     c.in_public_comment_section,
     c.segmenter_version,
+    c.loaded_at,
     coalesce(th.topic_ids, '{}'::int[])            as topic_ids,
     coalesce(th.topic_query_ids, '{}'::text[])     as topic_query_ids,
     coalesce(ch.concern_keys, '{}'::text[])        as concern_keys,
