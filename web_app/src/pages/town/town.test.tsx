@@ -83,11 +83,11 @@ const edition = (sections: Partial<Record<'decisions' | 'meetings' | 'next_week'
   ({ week_start: '2026-01-05', edition_kind: 'place', sections: { decisions: [], meetings: [], next_week: [], ...sections }, ...over }) as unknown as EditionDetail
 
 describe('addresses and tabs', () => {
-  it('names the tabs in the site map order, each with its own address', () => {
+  it('names the tabs in the site map order, without the duplicate Our Town Weekly tab (#5166)', () => {
     const tabs = townTabs('testville_0100001')
-    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
+    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
-    expect(townTabs('testville_0100001', { weekly: false }).map((t) => t.label)).not.toContain('Our Town Weekly')
+    expect(townTabs('testville_0100001', { weekly: true }).map((t) => t.label)).not.toContain('Our Town Weekly')
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
     expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
@@ -254,13 +254,19 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the Your Town eyebrow, date, name as heading, wrapped tabs with no overflow arrows, and one subscribe action (#4213, #5131)', () => {
+  it('has the Your Town eyebrow, date, styled breadcrumbs, mobile pill tabs without duplicate weekly tab, and one subscribe action (#4213, #5131, #5166)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
     expect(html).toContain('<p class="place-banner__eyebrow">Your Town</p>')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
+    expect(html).toMatch(/text-teal-800 underline[^>]*href="\/jurisdictions\?state=AL"/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
+    // The edition left the tab row (#5166) but stays one click away, beside the subscribe action.
+    expect(html).not.toMatch(/<nav[^>]*town-tabs[\s\S]*?\/this-week\/[\s\S]*?<\/nav>/)
+    expect(html).toMatch(/data-testid="town-read-weekly"[^>]*>Read the latest edition</)
+    expect(html).toContain('href="/this-week/testville_0100001"')
     expect(html).toContain('flex-wrap')
+    expect(html).toContain('bg-[#0f766e] text-white sm:bg-transparent')
     expect(html).not.toContain('town-tabs-prev')
     expect(html).not.toContain('town-tabs-next')
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab

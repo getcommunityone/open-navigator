@@ -27,10 +27,11 @@ const draw = (path: string) =>
     </QueryClientProvider>,
   )
 
-describe('DataStories scope controls (#5117)', () => {
-  it('shows only the city-to-state broaden link at city scope, with no duplicate Choose your town or National button', () => {
+describe('DataStories scope controls (#5117, #5166)', () => {
+  it('shows only the city-to-state broaden link at city scope and matches the Topics / Stories nav label', () => {
     const html = draw('/stories?state=AL&city=Tuscaloosa')
-    expect(html).toContain('All data stories · Tuscaloosa, Alabama')
+    expect(html).toContain('<p class="folio-eyebrow">Topics / Stories</p>')
+    expect(html).toContain('Topics / Stories · Tuscaloosa, Alabama')
     expect(html).toContain('data-testid="stance-scope"')
     expect(html).toContain('All of Alabama')
     expect(html).not.toContain('Choose your town')
@@ -40,7 +41,7 @@ describe('DataStories scope controls (#5117)', () => {
 
   it('omits the duplicate scope bar at state scope because the heading and header toggle carry it', () => {
     const html = draw('/stories?state=AL')
-    expect(html).toContain('All data stories · Alabama')
+    expect(html).toContain('Topics / Stories · Alabama')
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toContain('Choose your town')
     expect(html).not.toMatch(/>National<\/button>/)
@@ -48,7 +49,7 @@ describe('DataStories scope controls (#5117)', () => {
 
   it('omits the duplicate scope bar at national scope because the heading and header toggle carry it', () => {
     const html = draw('/stories')
-    expect(html).toContain('All data stories · National')
+    expect(html).toContain('Topics / Stories · National')
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toContain('Choose your town')
   })

@@ -51,7 +51,7 @@ export default function DataStories() {
   const scope: StoryScope = { stateCode, stateName, city }
   const label = storyScopeLabel(scope)
   const q = scopeQuery(scope)
-  useDocumentTitle(stateCode ? `All data stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'All data stories')
+  useDocumentTitle(stateCode ? `Topics / Stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'Topics / Stories')
 
   const applyPlace = useCallback(
     (code: string | null, community: string | null) => {
@@ -92,10 +92,10 @@ export default function DataStories() {
   return (
     <div className="folio stories-hub" style={HOUSE_STYLE}>
       <header className="stories-head">
-        <p className="folio-eyebrow">Data stories</p>
+        <p className="folio-eyebrow">Topics / Stories</p>
         {/* The scope label (CLAUDE.md): the place every card below is read for. */}
         <h1 className="stories-title" data-testid="stories-scope-title">
-          All data stories · {label}
+          Topics / Stories · {label}
         </h1>
         {/* Town switching and National live in the shared header place control (#5117); only the city → state broaden step sits here. */}
         {city && stateName && (
