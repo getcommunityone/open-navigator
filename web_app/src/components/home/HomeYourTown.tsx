@@ -9,7 +9,6 @@ import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/to
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
-import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
 import LoadError from '../loading/LoadError'
 import NewsletterSignup from '../NewsletterSignup'
@@ -68,7 +67,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
       <h1 id="home-hero-h" className="font-display text-3xl font-bold leading-tight text-gray-900 sm:text-4xl">
         What’s happening in {town.name}
       </h1>
-      <div className="mb-6 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="mb-5 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         {place.data !== null && (
           <Link
             to={id ? townPath(id) : `/your-town?${query}`}
@@ -87,13 +86,6 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             Get {town.name}’s week by email
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
-          className="min-h-[44px] text-base font-semibold text-teal-800 underline underline-offset-4"
-        >
-          Find another town
-        </button>
       </div>
       {loading && <PanelSkeleton what={`the latest from ${town.name}`} minHeight={260} />}
       {failed && (

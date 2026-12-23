@@ -4,7 +4,7 @@
 //   cd web_app && node e2e/ux-grade-shots.mjs http://localhost:5173 ../.playwright-mcp/r41 grade
 //
 // Writes <outdir>/<prefix>-<view>.png and prints, per view, mapTop (the map's top edge in px) and whether "Loading…"
-// was still on screen. Phone target: mapTop under 380 (45% of an 844 px screen).
+// was still on screen. Phone mapTop is a number to bring down, not a pass mark: home opens with Find your town (#4138).
 import { chromium, devices } from 'playwright'
 import { mkdirSync } from 'node:fs'
 
@@ -24,7 +24,7 @@ const views = [
 ]
 
 const browser = await chromium.launch()
-for (const [name, path, viewport, dsf, mobile] of views) {
+const one = async ([name, path, viewport, dsf, mobile]) => {
   const ctx = await browser.newContext({
     viewport,
     deviceScaleFactor: dsf,
@@ -54,7 +54,10 @@ for (const [name, path, viewport, dsf, mobile] of views) {
       loading: Boolean(document.querySelector('[data-loading]')) || /Loading…|Loading\.\.\./.test(document.body.innerText),
     }
   })
-  console.log(name, JSON.stringify(info), mobile ? `(phone target: mapTop < ${Math.round(PHONE.height * 0.45)})` : '')
+  console.log(name, JSON.stringify(info))
   await ctx.close()
 }
+// Three views at a time: a round's pictures take about a minute instead of several.
+const queue = [...views]
+await Promise.all([1, 2, 3].map(async () => { while (queue.length) await one(queue.shift()) }))
 await browser.close()

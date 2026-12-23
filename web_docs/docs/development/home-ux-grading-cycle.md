@@ -98,8 +98,10 @@ If the owner's score for a view differs from ours by more than 0.5, their notes 
 
 ### Rules every view must keep
 
-- The phone map's top edge sits above 45% of the screen height (`mapTop` under 380 px).
-- Above the map, only: the place control, the headline, one sentence of context, the Start button and the map controls.
+- Home opens with the Find your town block, or the reader's own town, and the map comes next (owner, 2026-12-16, #4138;
+  this replaced the phone map taking 45% of the first screen). On desktop the map still starts on the first screen for `/`
+  and `/?state=AL`. On a phone, `mapTop` goes down or stays the same each round (round 41: 910 px).
+- Between that block and the map, only: the headline, one sentence of context, the Start button and the map controls.
 - Every fact appears once per view.
 - On desktop the numbers card stays, with its KPI rows, on every view (`AGENTS.md`, #2630).
 - Every map has a takeaway title and a colour legend ([chart title and legend rule](chart-title-and-legend-rule.md)).
@@ -123,3 +125,4 @@ Screenshots for each round go in `.playwright-mcp/r<N>/` (not in git).
 | Round | Date | D1 | D2 | D3 | P1 | P2 | P3 | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 40 | 2026-12-14 | 5.3 | 6.5 | 6.5 | 6.8 | 6.0 | 6.0 | Grade only. D1's map was still loading, but the machine was heavily loaded (home API calls took 15–36 s), so re-grade D1 when it is idle. Phone mapTop 442–470 px, all above target. |
+| 41 | 2026-12-23 | 6.3 | 7.0 | 6.3 | 6.3 | 6.5 | 5.8 | #5101. Before: 4.5, 6.5, 4.5, 5.5, 6.0, 4.8. The Find your town block had pushed the map off the first screen. Words and ZIP box now sit side by side, and the three section links no longer repeat the phone's bottom bar. mapTop: D1 902 to 652, D3 886 to 637, P1 1,242 to 910, P3 1,254 to 922. Graded under load (about 8 to 12). |
