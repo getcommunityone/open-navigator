@@ -31,5 +31,7 @@ def test_turns_take_the_meeting_label(tmp_path: Path, name: str) -> None:
 
 
 def test_the_table_gains_the_column_on_an_existing_warehouse() -> None:
-    assert "ADD COLUMN IF NOT EXISTS speaker_meeting_label text" in load_pass2.CREATE_SQL
+    # added through the lock-safe helper, not an ALTER in the start-up SQL (#2345)
+    assert load_pass2.TURN_NEW_COLUMNS == {"speaker_meeting_label": "text"}
+    assert "ADD COLUMN" not in load_pass2.CREATE_SQL
     assert "speaker_meeting_label" in load_pass2.TURN_UPSERT

@@ -44,6 +44,15 @@ _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scrapers.youtube.channel_page_proof import METHOD as PAGE_PROOF_METHOD
+from scrapers.youtube.channel_page_proof import (
+    NEEDS_PROOF,
+    PAGES_FILE,
+    NameIndex,
+    PageProver,
+    PageRefused,
+    PageStore,
+)
 from scrapers.youtube.discover_action_log import (
     DiscoverIssueStats,
     is_homepage_timeout,
@@ -715,7 +724,7 @@ def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: s
 _GOVERNMENT_WORDS = frozenset(
     ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
 )
-_FILLER_WORDS = frozenset(["of", "the", "official", "channel", "tv", "live", "video", "videos", "and"])
+_FILLER_WORDS = frozenset(["of", "the", "municipal", "public", "youtube", "official", "channel", "tv", "live", "video", "videos", "and"])
 
 
 def _state_name(state_code: str) -> str:
@@ -802,6 +811,63 @@ def choose_searched_channel(
     return {}
 
 
+def names_only_the_government(title: str, name: str, state_code: str, jurisdiction_type: str) -> bool:
+    """True for "City of Irvine" or "CityofModesto", not "Community Foundation of Whitley County"."""
+    if _only_names_government(title, name, state_code):
+        return True
+    base, _, last = name.rpartition(" ")
+    if jurisdiction_type == "county" and base and _only_names_government(title, f"{last} of {base}", state_code):
+        return True
+    words = _plain_words(title).split()
+    state = {(state_code or "").lower(), *_state_name(state_code).split()}
+    # The whole title counts: "Tama County Against Turbines" starts like the county and isn't it.
+    return any(
+        _run_together_name(word, "", name, jurisdiction_type)
+        and set(words[:i] + words[i + 1 :]) <= _GOVERNMENT_WORDS | _FILLER_WORDS | state
+        for i, word in enumerate(words)
+    )
+
+
+_KIND_OF_TYPE = {"county": "county", "municipality": "city", "city": "city", "township": "town", "town": "town"}
+
+
+def channel_proved_by_its_page(
+    prover: PageProver,
+    rejected: list[dict[str, Any]],
+    *,
+    jurisdiction_name: str,
+    jurisdiction_type: str,
+    state_code: str,
+    website_url: str,
+) -> dict[str, Any]:
+    """The first refused right-name candidate whose own page shows it is this place's, or ``{}`` (#5162).
+
+    A candidate it still refuses gets the page's reason. Raises ``PageRefused`` when YouTube stops answering.
+    """
+    kind = _KIND_OF_TYPE.get(jurisdiction_type)
+    if kind is None:
+        return {}
+    for candidate in rejected:
+        channel_id = str(candidate.get("channel_id") or "")
+        if candidate.get("reason") != NEEDS_PROOF or not channel_id.startswith("UC"):
+            continue
+        title = str(candidate.get("channel_title") or "")
+        ok, why, _page = prover.check(
+            channel_id,
+            name=jurisdiction_name,
+            state_code=state_code,
+            kind=kind,
+            website_url=website_url,
+            title=title,
+            exact_title=names_only_the_government(title, jurisdiction_name, state_code, jurisdiction_type),
+        )
+        if ok:
+            kept = {k: v for k, v in candidate.items() if k not in ("outcome", "reason")}
+            return {**kept, "discovery_method": PAGE_PROOF_METHOD}
+        candidate["reason"] = why
+    return {}
+
+
 def _as_utc(value: Any) -> datetime | None:
     if isinstance(value, datetime):
         checked = value
@@ -878,12 +944,16 @@ async def discover_channels(
     found_batch: FoundBatch | None = None,
     timer: DiscoverTimer | None = None,
     sites_only: bool = False,
+    page_prover: PageProver | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
     ``sites_only`` (#5149) reads websites and guessed handles and spends no YouTube search: a place left without a
     channel gets ``site_checked_at`` only, so the search phase picks it up. Places that need only the search are
     left out.
+
+    With ``page_prover`` (#5162), a right-name channel the gate refused only for want of a state is judged from its own
+    page. When YouTube stops answering those reads, the place stays in the queue.
 
     Each place's own website is read first, and up to ``site_pool_size`` upcoming places' websites are read at once,
     one request at a time per host (#4586). A channel the website gives ends the place: no guessed handles and no
@@ -1257,6 +1327,28 @@ async def discover_channels(
                     website_url=raw_website,
                     rejected_out=rejected_search,
                 )
+                proof_cut_short = False
+                if rejected_search and not top and page_prover is not None:
+                    try:
+                        top = await _run_with_vpn_wait(
+                            f"read a channel page for {county_name}, {state_code}",
+                            lambda rej=rejected_search, cn=county_name, jt=jtype, site_url=raw_website: (
+                                asyncio.to_thread(
+                                    channel_proved_by_its_page,
+                                    page_prover,
+                                    rej,
+                                    jurisdiction_name=cn,
+                                    jurisdiction_type=jt,
+                                    state_code=state_code,
+                                    website_url=site_url,
+                                )
+                            ),
+                        )
+                    except PageRefused as exc:
+                        logger.warning("Channel page not read for {}; it stays in the queue: {}", county_name, exc)
+                        proof_cut_short = True
+                    if top:
+                        rejected_search = [c for c in rejected_search if c.get("channel_id") != top.get("channel_id")]
                 if rejected_search and not top:
                     logger.info(
                         "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
@@ -1325,7 +1417,7 @@ async def discover_channels(
                             "Not marking {} as channel-checked: its YouTube API search was skipped (quota)",
                             county_name,
                         )
-                    elif stored:
+                    elif stored and not proof_cut_short:
                         report_checked(row)
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
@@ -1470,6 +1562,7 @@ def discover_one_state(
     skip_jids: frozenset[str] = frozenset(),
     band: tuple[int, int | None] | None = None,
     sites_only: bool = False,
+    page_prover: PageProver | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1605,6 +1698,7 @@ def discover_one_state(
                 found_batch=found_batch,
                 timer=timer,
                 **({"sites_only": True} if sites_only else {}),
+                **({"page_prover": page_prover} if page_prover is not None else {}),
             )
         )
     finally:
@@ -1814,6 +1908,9 @@ def main() -> int:
         # #5051: a place with meetings on 2+ dates in the last 30 days, from any source we hold (archive.org
         # included), is found for launch and isn't searched.
         recent_jids = frozenset(recent_meeting_jurisdiction_ids(conn))
+        page_prover = PageProver(
+            NameIndex.load(conn), PageStore(_REPO_ROOT / "data" / "cache" / PAGES_FILE)
+        )
         if cohort in ("data_centers", "large_cities"):
             from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
@@ -1889,6 +1986,7 @@ def main() -> int:
                 skip_jids=recent_jids,
                 band=step.band,
                 sites_only=step.sites_only,
+                page_prover=page_prover,
             )
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
