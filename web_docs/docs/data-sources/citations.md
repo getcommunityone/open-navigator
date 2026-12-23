@@ -2434,6 +2434,16 @@ Known gaps across the group, as of that review:
 - **Loaded to:** `bronze.bronze_usagov_directory_link` ([#2519](https://github.com/getcommunityone/open-navigator/issues/2519))
 - **More:** [USAGov state and local directories](./usagov-state-local-directories.md)
 
+### Alabama Secretary of State county officials
+
+**Organization:** Alabama Secretary of State
+**What we use:** The current judge of probate, circuit clerk, absentee election manager and sheriff of each Alabama county, with the office's phone (`contact_official`).
+
+- **Source:** https://www.sos.alabama.gov/city-county-lookup (retrieved 2026-12-08)
+- **License / terms:** Public record published by the State of Alabama.
+- **Loaded to:** `bronze.bronze_al_sos_office` ([#2538](https://github.com/getcommunityone/open-navigator/issues/2538))
+- **More:** [Alabama Secretary of State city-county lookup](./alabama-sos-city-county-lookup.md)
+
 ### Grants.gov
 
 **Organization:** U.S. Department of Health and Human Services (Grants.gov, the federal grant opportunity portal)

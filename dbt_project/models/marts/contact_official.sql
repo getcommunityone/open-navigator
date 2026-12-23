@@ -41,6 +41,8 @@ Third leg (#2480): CivicPatch / CivicMirror Civic-Data (CC0) county, municipal a
 
 Fourth leg (#2520): Texas Municipal League directory city officials -> stg_tml__official. id = 'tml:' || individual id.
 
+Fifth leg (#2554): Alabama county officeholders from the Secretary of State -> stg_al_sos__office. id = 'al_sos:' || office id.
+
 KEYS: PK id (text, = ocd_membership_id). No FK is declared: the official's
 organization is identified by an OCD jurisdiction slug
 (ocd-jurisdiction/.../place:tuscaloosa/government), which has no clean key into
@@ -146,6 +148,36 @@ tml as (
     order by tml_individual_id, title
 ),
 
+-- Alabama Secretary of State city-county lookup (#2554): judges of probate, circuit clerks, absentee election managers
+-- and sheriffs, with the office's phone. One row per person and office, so a circuit clerk who also runs absentee voting
+-- has two. The website is the county's own, matched on its full name.
+al_sos as (
+    select
+        'al_sos:' || o.office_id                              as id,
+        o.full_name,
+        o.office_title                                        as title,
+        o.jurisdiction_name                                   as jurisdiction,
+        o.state_code,
+        o.state,
+        cast(null as text)                                    as party,
+        cast(null as text)                                    as district,
+        o.office,
+        cast(null as text)                                    as email,
+        cast(null as text)                                    as email_source_url,
+        o.phone,
+        cast(null as text)                                    as photo_url,
+        cast(null as text)                                    as biography,
+        o.is_current,
+        (
+            select min(j.website_url)
+            from {{ ref('jurisdictions') }} as j
+            where j.state_code = o.state_code
+              and j.jurisdiction_type = 'county'
+              and lower(j.name) = lower(o.jurisdiction_name)
+        )                                                     as website_url
+    from {{ ref('stg_al_sos__office') }} as o
+),
+
 -- OpenStates carries no biography; only the scraped path does. Pad the OpenStates
 -- side with a NULL biography so the union is column-compatible.
 unioned_raw as (
@@ -165,6 +197,10 @@ unioned_raw as (
     select id, full_name, title, jurisdiction, state_code, state,
            party, district, office, email, phone, photo_url, biography, is_current, email_source_url, website_url as source_website_url
     from tml
+    union all
+    select id, full_name, title, jurisdiction, state_code, state,
+           party, district, office, email, phone, photo_url, biography, is_current, email_source_url, website_url as source_website_url
+    from al_sos
 ),
 
 -- Curated/scraped overrides for officials whose source carries no image or bio
