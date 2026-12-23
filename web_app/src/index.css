@@ -998,9 +998,11 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
-/* #4781: make the town tab strip's scroll-edge fade unmistakable over the warm off-white .page-bg on narrow screens. */
+/* #4781, #5123: make horizontal tab strips' scroll-edge fade unmistakable over the warm off-white .page-bg on narrow screens. */
 [data-testid='town-tabs']:has(ul[data-more-right])::after,
-[data-testid='town-tabs']:has(ul[data-more-left])::before {
+[data-testid='town-tabs']:has(ul[data-more-left])::before,
+[data-testid='search-result-tabs']:has(nav[data-more-right])::after,
+[data-testid='search-result-tabs']:has(nav[data-more-left])::before {
   content: '';
   position: absolute;
   top: 0;
@@ -1009,11 +1011,13 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
   pointer-events: none;
   z-index: 1;
 }
-[data-testid='town-tabs']:has(ul[data-more-right])::after {
+[data-testid='town-tabs']:has(ul[data-more-right])::after,
+[data-testid='search-result-tabs']:has(nav[data-more-right])::after {
   right: 0;
   background: linear-gradient(to right, rgba(250, 250, 249, 0), #fafaf9 85%);
 }
-[data-testid='town-tabs']:has(ul[data-more-left])::before {
+[data-testid='town-tabs']:has(ul[data-more-left])::before,
+[data-testid='search-result-tabs']:has(nav[data-more-left])::before {
   left: 0;
   background: linear-gradient(to left, rgba(250, 250, 249, 0), #fafaf9 85%);
 }
