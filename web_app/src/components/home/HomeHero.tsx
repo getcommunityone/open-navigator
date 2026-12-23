@@ -1,6 +1,5 @@
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
-import FindMyTown from './FindMyTown'
 import HomeYourTown from './HomeYourTown'
 
 export interface HomeTown {
@@ -37,30 +36,16 @@ export function homeTown(
 }
 
 /**
- * Compact top bar for home (#4138, #5116): what the site is for and one box to find your town.
- * The duplicate 3-column section links are removed because Your Town, Data Stories and Search already sit in the header
- * (and PhoneNav on phones), keeping the interactive map above the fold on desktop.
+ * Top town banner for home (#4138, #5116): shown ONLY when the reader has a town selected.
+ * On first visit / National view (town === null), home opens directly into the live National map
+ * without forcing a ZIP-code entry wall.
  */
 export default function HomeHero({ town }: { town: HomeTown | null; query?: string }) {
+  if (!town) return null
   return (
-    <section className="border-b border-gray-200 bg-white" aria-labelledby="home-hero-h" data-testid="home-hero">
+    <section className="border-b border-gray-200 bg-white" aria-label="Your town" data-testid="home-hero">
       <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 sm:py-4">
-        {town ? (
-          <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
-        ) : (
-          <div className="grid items-center gap-x-10 gap-y-3 lg:grid-cols-[1fr_auto]">
-            <div>
-              <h1 id="home-hero-h" className="font-display text-balance text-2xl font-bold leading-tight text-gray-900 sm:text-3xl">
-                Know what’s happening where you live.
-              </h1>
-              <p className="mt-1 text-pretty text-sm leading-snug text-gray-700 sm:text-base">
-                Discover local decisions, upcoming meetings, community issues and ways to make your voice heard. Free, from
-                CommunityOne, a nonprofit.
-              </p>
-            </div>
-            <FindMyTown />
-          </div>
-        )}
+        <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
       </div>
     </section>
   )

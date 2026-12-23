@@ -16,10 +16,8 @@ const html = (town: Parameters<typeof HomeHero>[0]['town']) =>
   ).replace(/\s+/g, ' ')
 
 describe('HomeHero', () => {
-  it('says the site is free and from a nonprofit, in the existing subtitle', () => {
-    const out = html(null)
-    expect(out).toContain('ways to make your voice heard. Free, from CommunityOne, a nonprofit.')
-    expect(out.match(/<p/g)).toHaveLength(1)
+  it('renders nothing on National view so home opens straight onto the map with no ZIP wall', () => {
+    expect(html(null)).toBe('')
   })
 
   it("shows the reader's town when one is saved", () => {
