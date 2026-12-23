@@ -39,3 +39,14 @@ it('carries active state and city query params on internal footer links (#5143)'
   expect(scoped).toMatch(/<a[^>]*href="\/how-it-works\?state=AL&amp;city=Tuscaloosa"[^>]*>How it works<\/a>/)
   expect(scoped).toMatch(/<a[^>]*href="\/this-week\?state=AL&amp;city=Tuscaloosa&amp;view=archive"[^>]*>Newsletters<\/a>/)
 })
+
+it('carries the place of a story path URL, as the header does (#5143 review)', () => {
+  const story = renderAt('/stories/guns/alabama')
+  expect(story).toMatch(/<a[^>]*href="\/how-it-works\?state=AL"[^>]*>How it works<\/a>/)
+})
+
+it('leaves the Maps / Explore footer link unscoped and keeps an anchor after the query (#5143 review)', () => {
+  const scoped = renderAt('/stories?state=AL&city=Tuscaloosa')
+  expect(scoped).toMatch(/href="\/data-explorer\/map\/us\/2024\/median_household_income"/)
+  expect(scoped).toMatch(/href="\/about\?state=AL&amp;city=Tuscaloosa#impact"/)
+})

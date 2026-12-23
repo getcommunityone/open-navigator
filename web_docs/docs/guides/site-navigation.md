@@ -27,7 +27,9 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 - Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
   (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
 - Every internal header and footer link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
-  (CLAUDE.md, scope label rule).
+  (CLAUDE.md, scope label rule). The footer works the place out the same way the header does (a story's path URL counts), and
+  its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
+  Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
   `activeNavKey(pathname)` lights the brand home mark on `/` and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`.
 

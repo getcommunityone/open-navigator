@@ -6,7 +6,9 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ALERTS_PATH } from '../lib/siteAlerts'
 import { docsUrl } from '../utils/docsLinks'
-import { headerPlace, newsletterArchiveHref } from '../utils/headerPlace'
+import { useSavedLocation } from '../contexts/LocationContext'
+import { carriedPlace, headerPlaceState, newsletterArchiveHref } from '../utils/headerPlace'
+import { queryFormLocation } from '../utils/storyPath'
 import { EXPLORE_LINKS } from './footerLinks'
 import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
@@ -103,11 +105,15 @@ const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
   const { pathname, search } = useLocation()
-  const place = headerPlace(new URLSearchParams(search), null)
+  const saved = useSavedLocation()
+  // The same place the header carries (#5143 review): a story's path URL (/stories/guns/alabama) and a drilled home state
+  // count, as in SiteHeader's carriedQuery, and Newsletters follows the header's place, saved town included.
+  const query = queryFormLocation(pathname, search).search
+  const place = carriedPlace(pathname, query)
   const carried = place
-    ? `?${new URLSearchParams({ state: place.stateCode, ...(place.city ? { city: place.city } : {}) }).toString()}`
+    ? `?${new URLSearchParams({ state: place.state, ...(place.city ? { city: place.city } : {}) }).toString()}`
     : ''
-  const newslettersHref = newsletterArchiveHref(place ? { kind: 'scoped', place } : { kind: 'national' })
+  const newslettersHref = newsletterArchiveHref(headerPlaceState(pathname, query, saved, null))
   const withCarried = (href: string): string => {
     if (!carried || href.startsWith('/data-explorer')) return href
     const [pathPart, hashPart] = href.split('#')
