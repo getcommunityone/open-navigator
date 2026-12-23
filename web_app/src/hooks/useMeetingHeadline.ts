@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
+import { isProcedural, outcomeTone } from '../utils/decisionOutcome'
 
 export interface MeetingHeadlineDecision {
   event_decision_id: string
@@ -12,10 +13,9 @@ export interface MeetingHeadlineDecision {
   leaders_against?: string[]
   approvedCount?: number
   deniedCount?: number
+  heldCount?: number
   otherCount?: number
 }
-
-const PROCEDURAL_RE = /^(adopt|approve)\s+(the\s+)?(committee\s+|council\s+|regular\s+|previous\s+)?(meeting\s+)?(agenda|minutes)|^(call to order|adjourn|adjournment|roll call|invocation|pledge of allegiance)/i
 
 interface MeetingByVideo {
   event_meeting_id: number | null
@@ -50,21 +50,16 @@ interface DecisionDetailLite {
 
 function pickSubstantiveDecision(decisions: MeetingDetailLite['decisions']): NonNullable<MeetingDetailLite['decisions']>[number] | null {
   if (!decisions || decisions.length === 0) return null
-  const substantive = decisions.filter((d) => d.headline && !PROCEDURAL_RE.test(d.headline.trim()))
+  const substantive = decisions.filter((d) => d.headline && !isProcedural(d.headline))
   if (substantive.length === 0) return null
   // Prioritize conflict/denied/contested items first over routine unanimous approvals.
   const denied = substantive.find((d) => outcomeTone(d.outcome) === 'denied')
   if (denied) return denied
-  const heldOrOther = substantive.find((d) => outcomeTone(d.outcome) === 'neutral')
-  if (heldOrOther) return heldOrOther
+  const held = substantive.find((d) => outcomeTone(d.outcome) === 'held')
+  if (held) return held
+  const other = substantive.find((d) => outcomeTone(d.outcome) === 'neutral')
+  if (other) return other
   return substantive[substantive.length - 1]
-}
-
-export function outcomeTone(outcome: string | null | undefined): 'approved' | 'denied' | 'neutral' {
-  const s = (outcome ?? '').trim().toLowerCase()
-  if (/\b(approved|passed|adopted|granted|carried|confirmed)\b/.test(s)) return 'approved'
-  if (/\b(denied|failed|rejected|defeated|vetoed)\b/.test(s)) return 'denied'
-  return 'neutral'
 }
 
 export function formatDecisionTooltip(decision: MeetingHeadlineDecision): string {
@@ -98,14 +93,17 @@ export function useMeetingHeadline(videoId: string | null | undefined, enabled: 
       const id = byVideo.data?.event_meeting_id
       if (!id) return null
       const detail = await api.get<MeetingDetailLite>(`/meeting/${id}`)
-      const allDecisions = detail.data?.decisions ?? []
+      // Agenda and minutes votes would count as approvals no reader came for (#5093).
+      const allDecisions = (detail.data?.decisions ?? []).filter((x) => !isProcedural(x.headline))
       let approvedCount = 0
       let deniedCount = 0
+      let heldCount = 0
       let otherCount = 0
       for (const dec of allDecisions) {
         const tone = outcomeTone(dec.outcome)
         if (tone === 'approved') approvedCount += 1
         else if (tone === 'denied') deniedCount += 1
+        else if (tone === 'held') heldCount += 1
         else otherCount += 1
       }
       const picked = pickSubstantiveDecision(allDecisions)
@@ -133,6 +131,7 @@ export function useMeetingHeadline(videoId: string | null | undefined, enabled: 
           leaders_against: Array.from(new Set(leadersAgainst)),
           approvedCount,
           deniedCount,
+          heldCount,
           otherCount,
         }
       } catch {
@@ -143,6 +142,7 @@ export function useMeetingHeadline(videoId: string | null | undefined, enabled: 
           primary_theme: picked.primary_theme,
           approvedCount,
           deniedCount,
+          heldCount,
           otherCount,
         }
       }
