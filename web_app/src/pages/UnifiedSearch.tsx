@@ -1879,13 +1879,14 @@ function UnifiedSearchInner() {
   }
   const homeTo = homeParams.toString() ? `/?${homeParams}` : '/'
   const stateLabel = selectedState ? (expandStateName(selectedState) || selectedState) : ''
+  const nationalSearch = patchSearch(searchParams, { state: null, city: null, body: null, widen: null, jurisdiction_details: null }).toString()
   const searchCrumbs: BreadcrumbItem[] = [
     { label: 'Home', to: homeTo },
     ...(selectedState
       ? [
           {
             label: 'Search',
-            to: `/search${patchSearch(searchParams, { state: null, city: null, body: null, widen: null, jurisdiction_details: null }).toString() ? `?${patchSearch(searchParams, { state: null, city: null, body: null, widen: null, jurisdiction_details: null })}` : ''}`,
+            to: nationalSearch ? `/search?${nationalSearch}` : '/search',
           },
           ...(selectedCity
             ? [
@@ -1899,7 +1900,11 @@ function UnifiedSearchInner() {
         ]
       : [{ label: 'Search' }]),
   ]
-  const showResultsHeaderFiltersInline = Boolean(!nothingFound && searchResults && searchResults.total_results !== undefined && searchResults.pagination)
+  // The phone Filters button moves beside Sort only where that row renders (it needs the tab counts); while the counts
+  // load or if they fail, the header button stays so Filters is never out of reach on a phone.
+  const showResultsHeaderFiltersInline = Boolean(
+    tabCountsData && !nothingFound && searchResults && searchResults.total_results !== undefined && searchResults.pagination,
+  )
 
   return (
     <div className="min-h-screen page-bg">

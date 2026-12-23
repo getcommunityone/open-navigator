@@ -9,8 +9,9 @@ export interface BreadcrumbItem {
 }
 
 /**
- * Shared inner-page breadcrumb (#5177): one uniform `Home / …` trail across Your Town, Stories, Search, and How it
- * works so the way up and back home looks and behaves the same everywhere.
+ * Shared inner-page breadcrumb (#5177): one uniform `Home › …` trail across Your Town, Stories, Search, and How it
+ * works so the way up and back home looks and behaves the same everywhere. The separator is `›`, not
+ * `/`, because the Stories section is named `Topics / Stories` to match the top nav (#5166).
  */
 export default function PageBreadcrumb({
   items,
@@ -31,7 +32,7 @@ export default function PageBreadcrumb({
             <li key={`${i}-${item.label}`} className="flex items-center gap-x-2">
               {i > 0 && (
                 <span aria-hidden="true" className="text-stone-400">
-                  /
+                  ›
                 </span>
               )}
               {item.to && !isLast ? (

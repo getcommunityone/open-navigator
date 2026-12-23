@@ -32,7 +32,7 @@ governs an address. A link opens Meetings only when its words say meetings or do
 
 ## The frame
 
-`TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: the shared `PageBreadcrumb` (`Home / State / County / City`, carrying `?state=&city=` back to Home, #5177), the town's
+`TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: the shared `PageBreadcrumb` (`Home › State › County › City`, carrying `?state=&city=` back to Home, #5177), the town's
 photo with its credit, the date, the name, the tabs (one horizontally scrollable pill row with scroll-edge fade on phones, centered underline tabs on wider screens), then Get Our Town Weekly, Read the latest edition (when the town has
 one; the edition left the tab row in #5166) and Save. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.

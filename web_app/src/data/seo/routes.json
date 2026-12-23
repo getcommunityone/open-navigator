@@ -172,7 +172,7 @@
     },
     {
       "path": "/how-it-works/data-stories",
-      "title": "How to use Stories",
+      "title": "How to use Topics / Stories",
       "description": "See what people said for and against an issue, place by place, then go to the meeting itself.",
       "sitemap": true,
       "changefreq": "monthly",

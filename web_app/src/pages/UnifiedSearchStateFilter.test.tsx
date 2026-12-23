@@ -107,4 +107,17 @@ describe('Filters in use (#4267, #5123)', () => {
     expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
     expect(html).not.toContain('Back to home')
   })
+
+  it('keeps a Filters button on phones when the tab counts are not in, e.g. the Local laws tab (#5177 review)', () => {
+    // Local laws shows its own list (NO_ROWS stands in for search results) and no tab counts render, so the inline
+    // phone button beside Sort never appears: the header button must stay visible below `sm`.
+    for (const search of ['?tab=legislation&state=AL', '?q=housing&state=AL']) {
+      const html = page(search)
+      const buttons = [...html.matchAll(/<button[^>]*aria-haspopup="dialog"[^>]*class="([^"]*)"[^>]*>[\s\S]*?<\/button>/g)]
+        .filter((m) => m[0].includes('Filters'))
+        .map((m) => m[1])
+      expect(buttons.length, search).toBeGreaterThan(0)
+      expect(buttons.some((cls) => /(^|\s)hidden sm:flex(\s|$)/.test(cls)), search).toBe(false)
+    }
+  })
 })
