@@ -102,8 +102,11 @@ is in neither. Open Publica votes (`openpublica_meeting_vote`) are included for 
   1. **Unsplit timed YouTube caption meetings (#2996, open):** **51,899** timed non-LocalView YouTube caption videos
      (`65,627 - 13,728`) are not in `bronze_meeting_comment_segment` (last `loaded_at`: **2026-12-10**). Because
      `comment_segments.run` writes rows only when it finds a comment, meetings it checked and found empty leave no trace.
-  2. **Incremental comment flags (#2996, open):** `dbt_project/models/intermediate/int_meeting_comment__flags.sql` is
-     still `materialized='table'`.
+  2. **Incremental comment flags (#2996, code done, awaiting the owner's rebuild):**
+     `dbt_project/models/intermediate/int_meeting_comment__flags.sql` is now incremental (`delete+insert` keyed on
+     `video_id`). Each run re-flags only recordings with a comment row loaded after the newest `loaded_at` in the
+     table. A seed change (topics, concerns, entities, roles) needs `--vars '{full_run: true}'`. The first run builds
+     everything, so the owner runs it once.
   3. **Timed captions for LocalView (#3034, open):** `scrapers.youtube.fetch_localview_captions` shipped in #3840
      (manual, behind VPN guard), but only `145` of `246,447` LocalView rows in `bronze_event_youtube_transcript`
      have `segments`.
