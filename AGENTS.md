@@ -261,6 +261,11 @@ When you design or change anything a person sees, simplicity and usability come 
   words we can, the way a neighbour would ("[State] talks about [topic] more than any other state"). The measure (for
   example the share of recorded meetings), the numbers, the source and what our coverage leaves out go behind the ⓘ
   next to it (`HowCalculated`, #2597), never in the headline.
+- **Our numbers always match (owner, 2026-12-23, #5103).** The same thing, for the same place and dates, shows the same
+  number everywhere: phone and computer, map and headline, page, API, chat, alerts and newsletters. Take it from one
+  shared source, never a second query with its own rules. If two numbers differ, that is a bug: fix it so both show the
+  more accurate one, and don't ask the owner whether they should match. A number that counts something different says
+  what in its label. A change that adds or moves a count has a test that the places showing it agree.
 - **Prove every claim (owner, #2708).** A headline, rank, comparison or trend we show must follow from our own data,
   measured the way `CLAUDE.md` requires: places and years compare on the share of recorded meetings, never on raw
   counts or per-person rates, which rank our coverage. Every claim has an ⓘ with its proof. If we can't prove it yet
