@@ -107,8 +107,9 @@ def resolve_database_url(explicit: str | None, *, target: str = "dev") -> str:
 # A place searched with no channel found is not searched again for 60 days (was 7; #3563).
 DEFAULT_RECHECK_AFTER_DAYS = 60
 # --load catalogs the last few meetings, not the channel's history (#3563).
-DEFAULT_MAX_VIDEOS = 5
-DEFAULT_DAYS = 30
+# 20 in 45 days (#5170, was 5 in 30): Vacaville's council meetings sat behind a week of holiday event clips.
+DEFAULT_MAX_VIDEOS = 20
+DEFAULT_DAYS = 45
 # Launch set (#3563): every county, and every city of this many people or more, in public.jurisdictions.
 DEFAULT_LAUNCH_MIN_POPULATION = 10_000
 ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first", "largest-first")
@@ -1905,7 +1906,7 @@ def main() -> int:
     from api.batch_jobs.held_places import recent_meeting_jurisdiction_ids
 
     with psycopg2.connect(db_url) as conn:
-        # #5051: a place with meetings on 2+ dates in the last 30 days, from any source we hold (archive.org
+        # #5051: a place with meetings on 2+ dates in the last 45 days, from any source we hold (archive.org
         # included), is found for launch and isn't searched.
         recent_jids = frozenset(recent_meeting_jurisdiction_ids(conn))
         page_prover = PageProver(
@@ -1915,7 +1916,7 @@ def main() -> int:
             from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
             data_center_jids = frozenset(cohort_jurisdiction_ids(cohort, conn) or ())
-    logger.info("Places with meetings on 2+ dates in the last 30 days, not searched: {:,}", len(recent_jids))
+    logger.info("Places with meetings on 2+ dates in the last 45 days, not searched: {:,}", len(recent_jids))
     if cohort in ("data_centers", "large_cities"):
         if not data_center_jids:
             logger.warning("{} cohort: no jurisdiction ids in warehouse", cohort)
