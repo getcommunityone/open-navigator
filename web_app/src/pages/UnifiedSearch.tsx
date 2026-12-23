@@ -4,6 +4,7 @@ import PanelSkeleton from '../components/loading/PanelSkeleton'
 import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
 import SearchBrowse from '../components/search/SearchBrowse'
+import SearchResultTabsMobile from '../components/search/SearchResultTabsMobile'
 import SearchStart from '../components/search/SearchStart'
 import TickBox from '../components/search/TickBox'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
@@ -749,25 +750,6 @@ function UnifiedSearchInner() {
     staleTime: 5000 // Cache for 5 seconds to avoid excessive requests
   })
 
-  // Cached Datamuse related terms (fails open to empty list on error/timeout)
-  const { data: relatedData } = useQuery<{
-    query: string
-    suggestions: string[]
-    related: string[]
-    source: string
-  }>({
-    queryKey: ['search-related', activeQuery.trim().toLowerCase()],
-    queryFn: async () => {
-      const response = await api.get('/search/related', {
-        params: { q: activeQuery.trim(), max: 5 },
-      })
-      return response.data
-    },
-    enabled: activeQuery.trim().length >= 2,
-    staleTime: 10 * 60 * 1000,
-    retry: false,
-  })
-
   // Flat navigable list for keyboard navigation inside the typeahead dropdown
   const previewNavItems = useMemo(() => {
     const qTrim = query.trim()
@@ -1117,16 +1099,22 @@ function UnifiedSearchInner() {
   /** Only the words stay. */
   const clearAllFilters = () => setSearchParams(query.trim() ? { q: query.trim() } : {})
 
+  /** Clears the non-place chips shown under the search box while keeping the query and header place scope. */
+  const clearNonPlaceFilters = () => {
+    const kept: Record<string, string> = {}
+    if (query.trim()) kept.q = query.trim()
+    if (selectedState) kept.state = selectedState
+    if (selectedCity) kept.city = selectedCity
+    setSearchParams(kept)
+  }
+
   // --- Filters in force ----------------------------------------------------
-  // Every one is named and can be taken off, so the reader can always see why there are few results (#4267).
-  const placeChips: FilterChip[] = [
-    ...(selectedState ? [{ key: 'state', label: expandStateName(selectedState) || selectedState, remove: () => changeState('') }] : []),
-    ...(selectedCity && countyOn && countyTarget
+  // Active state/city live in the shared header toggle and the results summary line (#5123); non-place filters
+  // (plus county-broaden when active) appear as removable chips here and increment the Filters button badge.
+  const countyChip: FilterChip[] =
+    selectedCity && countyOn && countyTarget
       ? [{ key: 'county', label: `${selectedCity} and all of ${countyTarget.label}`, remove: () => change({ county_fips: null, page: null }) }]
-      : selectedCity
-        ? [{ key: 'city', label: selectedCity, remove: removeCity }]
-        : []),
-  ]
+      : []
   const chip = (key: string, on: boolean, label: string, patch: SearchPatch): FilterChip[] =>
     on ? [{ key, label, remove: () => change(patch) }] : []
   const otherChips: FilterChip[] = [
@@ -1144,7 +1132,7 @@ function UnifiedSearchInner() {
     ...chip('full_text', includeFullText, 'Full text', { full_text: null }),
     ...chip('sort', sortBy !== 'relevance', `Sorted: ${SORT_LABELS[sortBy] ?? sortBy}`, { sort: null }),
   ]
-  const chips = [...placeChips, ...otherChips]
+  const filterChips = [...countyChip, ...otherChips]
 
   const toggleJurisdictionExpansion = (index: number) => {
     setExpandedJurisdictions(prev => {
@@ -1908,18 +1896,7 @@ function UnifiedSearchInner() {
               Back to home
             </button>
           )}
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-            <h1 className="text-3xl font-bold text-gray-900">Search</h1>
-            <Link
-              to={`/chat?${new URLSearchParams({
-                ...(selectedState ? { state: selectedState } : {}),
-                ...(selectedCity ? { city: selectedCity } : {}),
-              }).toString()}`}
-              className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline"
-            >
-              Ask meetings
-            </Link>
-          </div>
+          <h1 className="mb-4 text-3xl font-bold text-gray-900">Search</h1>
           
           {/* Search bar and Filters share a row; on a phone Filters goes under it, so the box is wide enough to type in. */}
           <div className="flex flex-col items-stretch gap-3 sm:flex-row">
@@ -2437,15 +2414,15 @@ function UnifiedSearchInner() {
           >
             <AdjustmentsHorizontalIcon className="h-4 w-4 sm:h-5 sm:w-5" />
             <span>Filters</span>
-            {chips.length > 0 && (
+            {filterChips.length > 0 && (
               <span className="ml-1 px-2 py-0.5 bg-primary-600 text-white text-xs rounded-full">
-                {chips.length}
+                {filterChips.length}
               </span>
             )}
           </button>
           </div>
 
-          <FilterChips chips={chips} onClearAll={clearAllFilters} />
+          <FilterChips chips={filterChips} onClearAll={clearNonPlaceFilters} />
           {dates && (
             <p className="mt-2 text-sm text-gray-700" data-testid="dates-note">
               Only meetings, decisions, documents, bills and news have dates, so other kinds of result are left out.
@@ -2548,6 +2525,24 @@ function UnifiedSearchInner() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900 bg-white"
                   />
                 </div>
+
+                {/* City (#5123): the city chip is gone, so the drawer names the city and widens it to the whole state in
+                    one click (web_app/CLAUDE.md: broaden city → state → national in place). */}
+                {selectedCity && (
+                  <div data-testid="search-city-filter">
+                    <p className="block text-sm font-medium text-gray-700 mb-2">City</p>
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2">
+                      <span className="min-w-0 truncate text-gray-900">{selectedCity}</span>
+                      <button
+                        type="button"
+                        onClick={removeCity}
+                        className="shrink-0 text-sm font-medium text-primary-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                      >
+                        {selectedState ? `Search all of ${expandStateName(selectedState) || selectedState}` : 'Remove city'}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Body filter: appears once a state and city are chosen (#2823) */}
                 <BodyFilterView
@@ -2870,35 +2865,12 @@ function UnifiedSearchInner() {
                       {effectiveTab === 'meetings' && selectedBodyLabel
                         ? meetingsScopeLabel('Meetings', selectedBodyLabel)
                         : tabLabel(effectiveTab, RESULT_TABS.find((t) => t.key === effectiveTab)?.label ?? effectiveTab).toLowerCase()}
-                      {selectedState && ` · State: ${selectedState}`}
-                      {selectedCity && ` · City: ${selectedCity}`}
+                      {selectedCity && selectedState
+                        ? ` in ${selectedCity}, ${selectedState}`
+                        : selectedState
+                          ? ` in ${expandStateName(selectedState) || selectedState}`
+                          : ''}
                     </p>
-                  )}
-                  {relatedData && relatedData.related.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-gray-500 font-medium">Related searches:</span>
-                      {relatedData.related.map((term) => (
-                        <button
-                          key={term}
-                          type="button"
-                          onClick={() => {
-                            setQuery(term)
-                            change({ q: term, page: '1' })
-                          }}
-                          className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-gray-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 transition-colors"
-                        >
-                          {term}
-                        </button>
-                      ))}
-                      <a
-                        href="https://www.datamuse.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-1 text-[11px] text-gray-500 hover:text-gray-700"
-                      >
-                        via Datamuse
-                      </a>
-                    </div>
                   )}
                 </div>
 
@@ -3142,39 +3114,18 @@ function UnifiedSearchInner() {
                 {/* Result-type Tabs — one per type that returned hits, Decisions
                     first. Shown below lg only; the sidebar replaces this on lg+. */}
                 {availableTabs.length > 1 && (
-                  <div className="lg:hidden mb-6 border-b border-gray-200 overflow-x-auto scrollbar-hide">
-                    <nav className="-mb-px flex gap-x-6" aria-label="Result types">
-                      {grouped(availableTabs, (t) => t.key).flatMap((g) => g.items).map(({ key, label }) => {
-                        const isActive = effectiveTab === key
-                        return (
-                          <button
-                            key={key}
-                            onClick={() => selectTab(key)}
-                            aria-current={isActive ? 'page' : undefined}
-                            className={`group inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors ${
-                              isActive
-                                ? 'border-primary-600 text-primary-700'
-                                : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                            }`}
-                          >
-                            <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-500'}>
-                              {getTypeIcon(key)}
-                            </span>
-                            {tabLabel(key, label)}
-                            {key in tabCounts && (
-                              <span
-                                className={`rounded-full px-2.5 py-1 text-sm font-bold ${
-                                  isActive ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'
-                                }`}
-                              >
-                                {formatTabCount(tabCounts[key])}
-                              </span>
-                            )}
-                          </button>
-                        )
-                      })}
-                    </nav>
-                  </div>
+                  <SearchResultTabsMobile
+                    tabs={grouped(availableTabs, (t) => t.key)
+                      .flatMap((g) => g.items)
+                      .map(({ key, label }) => ({
+                        key,
+                        label: tabLabel(key, label),
+                        icon: getTypeIcon(key),
+                        count: key in tabCounts ? formatTabCount(tabCounts[key]) : undefined,
+                      }))}
+                    activeKey={effectiveTab}
+                    onSelect={selectTab}
+                  />
                 )}
 
                 {/* Results by Type */}
