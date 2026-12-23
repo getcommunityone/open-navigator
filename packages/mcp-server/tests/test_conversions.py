@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from test_tools import BASE_ROUTES, FakeAPI, ctx_for
-
 from navigator_mcp import conversions as c
 from navigator_mcp import tools
 from navigator_mcp.api import APIError
 from navigator_mcp.places import PlaceResolver
+from test_tools import BASE_ROUTES, FakeAPI
 
 MID = "a" * 32
 ICS = (
