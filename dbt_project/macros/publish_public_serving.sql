@@ -391,7 +391,7 @@
     'zip_centroid',
     'zip_jurisdiction_overlap',
     'census_block_group',
-    'job_claim', 'data_center_site', 'data_center_site_structure', 'data_center_site_footprint', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
+    'job_claim', 'data_center_site', 'data_center_site_structure', 'hospital_structure', 'data_center_site_footprint', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
     'data_center_meeting_mention',
     'data_center_meeting_position', 'data_center_public_comment', 'data_center_decision',
     'data_center_hearing_verified',

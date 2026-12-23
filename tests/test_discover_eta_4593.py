@@ -73,7 +73,7 @@ def test_apply_fills_only_discover_rows():
     apply_discover_eta(payload, quota_out=False)
     disc, tx = payload["stage_report"]["rows"]
     assert disc["eta_hours"] == 48.0 and disc["eta_basis"] == "last_24h"
-    assert "comes back to this state" not in disc["eta_note"]
+    assert "working on this state" not in disc["eta_note"]
     assert "eta_hours" not in tx
     assert apply_discover_eta({}, quota_out=True) == {}
 
@@ -83,7 +83,7 @@ def test_a_state_eta_says_it_assumes_the_run_comes_back():
     apply_discover_eta(payload, quota_out=False)
     row = payload["stage_report"]["rows"][0]
     assert row["eta_hours"] == 48.0
-    assert row["eta_note"].endswith("Assumes the run comes back to this state.")
+    assert row["eta_note"].endswith("Assumes the run is working on this state.")
 
 
 _LOG = """\
@@ -185,3 +185,38 @@ def test_split_site_and_search_counts_and_etas_4686():
     row = payload["stage_report"]["rows"][0]
     assert row["site_eta_hours"] == pytest.approx(600 / (200 / 24.0), abs=0.1)
     assert row["search_eta_hours"] == pytest.approx(120 / (240 / 24.0), abs=0.1)
+
+
+def test_the_pace_is_over_every_place_not_the_filters_own_5149():
+    """4 big cities left read as 16 hours, because only 6 big cities were checked that day."""
+    row = {
+        "scope": "ALL", "stage": "discover", "total": 318, "not_searched": 4, "searched_24h": 6,
+        "site_checked": 314, "waiting_for_search": 0, "site_checked_24h": 6,
+        "pace_search_24h": 4721, "pace_site_24h": 2400,
+    }
+    apply_discover_eta({"stage_report": {"rows": [row]}}, quota_out=False)
+    assert row["site_eta_hours"] == 0.0  # 4 places at 100 an hour
+    # 4,721 was one day's VidNavigator credits: the pace counts on the 200 searches a day the keys allow.
+    assert row["eta_hours"] == 0.5
+    assert row["eta_note"] == "At the 200 YouTube searches a day our keys allow."
+
+
+def test_too_few_checks_give_no_eta_5149():
+    out = discover_eta(places_left=4, searched_24h=6, quota_out=False)
+    assert out["eta_hours"] is None and out["eta_note"].startswith("Only 6 searched")
+
+
+def test_with_searches_used_up_the_eta_waits_for_midnight_pacific_5149():
+    from datetime import UTC
+
+    from api.batch_jobs.discover_eta import hours_until_searches_resume
+
+    # 15:30 Central on 2026-12-23 is 13:30 Pacific.
+    assert hours_until_searches_resume(datetime(2026, 12, 23, 21, 30, tzinfo=UTC)) == 10.5
+    assert discover_eta(3, 240, quota_out=True, resume_in=10.5)["eta_hours"] == 10.5
+
+
+def test_a_channel_with_no_recent_meetings_is_counted_apart_5149():
+    src = inspect.getsource(bj.pipeline_stage_report)
+    assert "AS needs_channel" in src
+    assert "failed - searched_none - needs_channel" in src

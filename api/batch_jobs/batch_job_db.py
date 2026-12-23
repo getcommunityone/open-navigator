@@ -1039,6 +1039,41 @@ def _video_breakdown(vids: dict[str, int]) -> list[dict[str, Any]]:
     return [{"entity": k, "done": int(vids[k]), "total": int(vids[k]), "failed": 0} for k in known + other]
 
 
+def _discover_pace_24h(conn: Any) -> dict[str, int]:
+    """Places searched, and places checked at all, in the last 24 hours under any Filter (#5149)."""
+    pace = {"search": 0, "site": 0}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT table_name, array_agg(column_name::text)
+                FROM information_schema.columns
+                WHERE table_schema = 'bronze'
+                  AND table_name IN ('bronze_jurisdictions_counties_scraped',
+                                     'bronze_jurisdictions_municipalities_scraped',
+                                     'bronze_jurisdictions_townships_scraped',
+                                     'bronze_jurisdictions_school_districts_scraped',
+                                     'bronze_jurisdictions_special_districts_scraped')
+                  AND column_name IN ('channel_checked_at', 'site_checked_at')
+                GROUP BY 1
+                """
+            )
+            for table, cols in cur.fetchall():
+                recent = {c: f"{c} >= now() - interval '24 hours'" for c in cols}
+                searched = recent.get("channel_checked_at", "false")
+                cur.execute(
+                    f"SELECT COUNT(*) FILTER (WHERE {searched}), COUNT(*) FILTER (WHERE {' OR '.join(recent.values())})"
+                    f" FROM bronze.{table}"
+                )
+                n_search, n_site = cur.fetchone()
+                pace["search"] += int(n_search or 0)
+                pace["site"] += int(n_site or 0)
+    except Exception as exc:  # noqa: BLE001 - the page still loads; it just shows no ETA
+        logger.debug("discover pace query failed: %s", exc)
+        conn.rollback()
+    return pace
+
+
 def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, Any]:
     """
     Long-format per-state pipeline coverage from the bronze per-event stamps.
@@ -1231,6 +1266,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             # #5079: for the large cities only recent meetings count; a channel on file can be the wrong one.
             recent_only = recent_only_cohort(cohort)
             found = "h.jurisdiction_id IS NOT NULL"
+            has_channel = "(COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL)"
             if not recent_only:
                 found = f"COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL OR {found}"
             cur.execute(
@@ -1264,8 +1300,11 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     )::int AS done,
                     COUNT(*) FILTER (
                         WHERE NOT ({found})
+                          AND NOT {has_channel}
                           AND s.checked_at IS NOT NULL
                     )::int AS searched_none,
+                    -- #5149: a channel on file but no recent meetings. Discover skips it, so it isn't "not searched".
+                    COUNT(*) FILTER (WHERE NOT ({found}) AND {has_channel})::int AS needs_channel,
                     MAX(s.activity_at) AS last_at,
                     -- #4593: places whose search finished in the last 24 hours, and since the quota day began.
                     COUNT(*) FILTER (WHERE s.checked_at >= now() - interval '24 hours')::int AS searched_24h,
@@ -1273,11 +1312,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     -- #4686: free website/handle checks done, places waiting only for a search, and 24h site-check pace.
                     COUNT(*) FILTER (
                         WHERE {found}
+                           OR {has_channel}
                            OR s.site_checked_at IS NOT NULL
                            OR s.checked_at IS NOT NULL
                     )::int AS site_checked,
                     COUNT(*) FILTER (
                         WHERE NOT ({found})
+                          AND NOT {has_channel}
                           AND s.site_checked_at IS NOT NULL
                           AND s.checked_at IS NULL
                     )::int AS waiting_for_search,
@@ -1310,7 +1351,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 (jf_a, jf_b, sf_a, sf_b),
             )
             for (
-                st, entity, total, done, searched_none, last_at,
+                st, entity, total, done, searched_none, needs_channel, last_at,
                 searched_24h, searched_today, site_checked, waiting_for_search, site_checked_24h,
             ) in cur.fetchall():
                 rec = discover_by_state.setdefault(
@@ -1319,6 +1360,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 rec["total"] += int(total)
                 rec["done"] += int(done)
                 rec["searched_none"] += int(searched_none)
+                rec["needs_channel"] = int(rec.get("needs_channel") or 0) + int(needs_channel or 0)
                 rec["searched_24h"] = int(rec.get("searched_24h") or 0) + int(searched_24h or 0)
                 rec["searched_today"] = int(rec.get("searched_today") or 0) + int(searched_today or 0)
                 rec["site_checked"] = int(rec.get("site_checked") or 0) + int(site_checked or 0)
@@ -1463,6 +1505,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         rec = discover_by_state.setdefault(st, {"total": 0, "done": 0, "last_at": "", "breakdown": {}})
         rec["breakdown"]["openpublica"] = {"entity": "openpublica", "total": n, "done": n}
 
+    pace = _discover_pace_24h(conn)
+
     def _discover_row(scope: str, disc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         d = disc or {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
         bd = d.get("breakdown") or {}
@@ -1478,11 +1522,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         ]
         failed = max(0, d["total"] - d["done"])
         searched_none = min(failed, int(d.get("searched_none") or 0))
+        needs_channel = min(failed - searched_none, int(d.get("needs_channel") or 0))
         return {
             "scope": scope, "stage": "discover", "done": d["done"], "total": d["total"],
             "failed": failed, "last_at": d["last_at"],
             # #4228: the two halves of failed. A place whose search was skipped for quota is not searched yet.
-            "searched_none": searched_none, "not_searched": failed - searched_none,
+            "searched_none": searched_none, "needs_channel": needs_channel,
+            "not_searched": failed - searched_none - needs_channel,
             # #4593: the Discover pace; the route turns these into the row's ETA (api/batch_jobs/discover_eta.py).
             "searched_24h": int(d.get("searched_24h") or 0),
             "searched_today": int(d.get("searched_today") or 0),
@@ -1490,6 +1536,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             "site_checked": int(d.get("site_checked") or 0),
             "waiting_for_search": int(d.get("waiting_for_search") or 0),
             "site_checked_24h": int(d.get("site_checked_24h") or 0),
+            # #5149: the ETA's pace is over every place, not the Filter's own, which runs dry as its list empties.
+            "pace_search_24h": pace["search"],
+            "pace_site_24h": pace["site"],
             "breakdown": breakdown,
         }
 
@@ -1691,7 +1740,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             disc_all["total"] += d["total"]
             disc_all["done"] += d["done"]
             disc_all["searched_none"] += int(d.get("searched_none") or 0)
-            for k in ("searched_24h", "searched_today", "site_checked", "waiting_for_search", "site_checked_24h"):
+            for k in (
+                "searched_24h", "searched_today", "site_checked", "waiting_for_search", "site_checked_24h",
+                "needs_channel",
+            ):
                 disc_all[k] = int(disc_all.get(k) or 0) + int(d.get(k) or 0)
             disc_all["last_at"] = _max_iso(disc_all["last_at"], d["last_at"])
             for e, b in (d.get("breakdown") or {}).items():
