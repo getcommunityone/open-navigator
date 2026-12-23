@@ -198,21 +198,21 @@ export default function DiscussionBreakdown({
         </div>
       </div>
 
-      {/* Monospace horizontal bar chart */}
-      <div className="rounded-xl border border-stone-300 bg-[#f6e8e1] p-5 sm:p-6 font-mono text-stone-900">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-900 pb-2.5">
+      {/* Clean horizontal bar chart (#5133) */}
+      <div className="rounded-xl border border-stone-200 bg-white p-5 sm:p-6 text-stone-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3">
         <h2
           id="discussion-breakdown-heading"
-          className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-stone-900"
+          className="text-base font-semibold text-stone-900"
         >
           Discussion breakdown — share of {placeName} decisions
         </h2>
-        <div className="inline-flex rounded border border-stone-700 bg-white/70 text-[11px] font-semibold tracking-wider" role="group" aria-label="Breakdown view">
+        <div className="inline-flex overflow-hidden rounded-lg border border-stone-200 bg-stone-50 text-xs font-medium" role="group" aria-label="Breakdown view">
           <button
             type="button"
             aria-pressed={mode === 'topic'}
             onClick={() => setMode('topic')}
-            className={`px-2.5 py-1 ${mode === 'topic' ? 'bg-stone-900 text-white' : 'text-stone-800 hover:bg-stone-200/70'}`}
+            className={`px-3 py-1.5 transition-colors ${mode === 'topic' ? 'bg-teal-700 text-white' : 'text-stone-700 hover:bg-stone-100'}`}
           >
             By topic
           </button>
@@ -220,7 +220,7 @@ export default function DiscussionBreakdown({
             type="button"
             aria-pressed={mode === 'person'}
             onClick={() => setMode('person')}
-            className={`px-2.5 py-1 ${mode === 'person' ? 'bg-stone-900 text-white' : 'text-stone-800 hover:bg-stone-200/70'}`}
+            className={`px-3 py-1.5 transition-colors ${mode === 'person' ? 'bg-teal-700 text-white' : 'text-stone-700 hover:bg-stone-100'}`}
           >
             By person
           </button>
@@ -230,9 +230,9 @@ export default function DiscussionBreakdown({
       {mode === 'topic' ? (
         <ul className="mt-4 space-y-2.5" data-testid="discussion-breakdown-bars">
           {data.topics.map((row) => (
-            <li key={row.label} className="grid grid-cols-[minmax(140px,1fr)_1fr] sm:grid-cols-[minmax(220px,360px)_1fr] items-center gap-3 sm:gap-5">
+            <li key={row.label} className="grid grid-cols-[minmax(140px,1fr)_1fr] sm:grid-cols-[minmax(200px,280px)_1fr] items-center gap-3 sm:gap-5">
               <span
-                className="truncate text-xs sm:text-[13px] tracking-[0.06em] text-stone-900"
+                className="truncate text-sm text-stone-800"
                 title={`${row.label} (${row.count} of ${data.totalDecisions} decisions)`}
               >
                 {row.label}
@@ -240,10 +240,10 @@ export default function DiscussionBreakdown({
               <div className="flex items-center gap-2.5">
                 <div
                   aria-hidden="true"
-                  className="h-4 sm:h-[18px] bg-stone-900 transition-all duration-300"
+                  className="h-3.5 sm:h-4 rounded-r bg-teal-700 transition-all duration-300"
                   style={{ width: `${Math.max((row.pct / maxPct) * 78, 3)}%` }}
                 />
-                <span className="shrink-0 text-xs sm:text-[13px] font-semibold tabular-nums text-stone-900">
+                <span className="shrink-0 text-sm font-semibold tabular-nums text-stone-900">
                   {row.pct}%
                 </span>
               </div>
@@ -251,12 +251,12 @@ export default function DiscussionBreakdown({
           ))}
         </ul>
       ) : (
-        <p className="mt-4 text-xs sm:text-[13px] leading-relaxed text-stone-800" data-testid="discussion-breakdown-person-empty">
+        <p className="mt-4 text-sm leading-relaxed text-stone-700" data-testid="discussion-breakdown-person-empty">
           Individual speaker time and named-official shares are not on record yet for {placeName}’s {data.meetingsRead} most recent meetings. Once speaker-diarized records are published, they will appear here automatically.
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-400/70 pt-2.5 text-[11px] tracking-[0.08em] text-stone-700">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3 text-xs text-stone-600">
         <span>
           Based on {data.totalDecisions} recorded decisions across the {data.meetingsRead} most recent {placeName} meetings. Votes on the agenda and minutes are left out.
         </span>
