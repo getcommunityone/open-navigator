@@ -84,8 +84,7 @@ def host_of(value: str | None) -> str | None:
         host = (urlparse(raw).hostname or "").lower().rstrip(".")
     except ValueError:
         return None
-    if host.startswith("www."):
-        host = host[4:]
+    host = host.removeprefix("www.")
     return host if "." in host else None
 
 
