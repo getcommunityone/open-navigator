@@ -1,0 +1,40 @@
+version: 2
+
+seeds:
+  - name: reviewed_other_state_mention
+    description: >
+      Reviewed false alarms of the wrong-state check (#3329): recordings whose captions name another state often, though
+      they are filed under the right government. One row per recording (video_id) or per place (jurisdiction_id), and the
+      other state it names. Read only by the tests assert_recording_not_named_for_another_state and
+      assert_recording_not_named_for_another_state_elsewhere.
+    config:
+      column_types:
+        video_id: text
+        jurisdiction_id: text
+        filed_state: text
+        other_state: text
+        evidence: text
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, jurisdiction_id, filed_state, other_state]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "num_nonnulls(nullif(video_id, ''), nullif(jurisdiction_id, '')) = 1"
+    columns:
+      - name: video_id
+        description: "The reviewed recording. Empty when the row covers a place."
+      - name: jurisdiction_id
+        description: "The place whose every recording may name the other state (its own name or a street). Empty when the row covers one recording."
+      - name: filed_state
+        description: "Two-letter code of the state the recording is filed under. A recording moved to another state is checked again."
+        data_tests:
+          - not_null
+      - name: other_state
+        description: "Two-letter code of the state the captions name."
+        data_tests:
+          - not_null
+      - name: evidence
+        description: "Why the filing is right."
+        data_tests:
+          - not_null
