@@ -133,3 +133,11 @@ def test_rows_from_before_the_step_label_count_only_toward_the_totals(monkeypatc
     old = [_row(4.0, stage="part1", step=None)]
     assert _check(old, step="analyze-light").daily_spent_usd == 0.0
     assert _check(old).daily_spent_usd == 4.0
+
+
+def test_added_columns_go_through_the_lock_safe_helper_2345() -> None:
+    # one source of truth for the names; the helper adds only the missing ones
+    assert tuple(load_bronze.LLM_CALL_NEW_COLUMNS) == load_bronze.LLM_CALL_ADDED_COLUMNS
+    import inspect
+
+    assert "ADD COLUMN" not in inspect.getsource(load_bronze.load)
