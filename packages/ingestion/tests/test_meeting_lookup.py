@@ -1118,3 +1118,42 @@ def test_fetch_by_video_reads_a_saved_facebook_recording():
     assert c is not None and c.video_id == "facebook:1234567890" and c.already_read and c.has_transcript
     assert "bronze_manual_recording" in conn.cur.sql[0][0]
     assert store.fetch_by_video(_FbConn(None), "facebook:999") is None
+
+
+def test_lookup_stores_add_columns_through_the_lock_safe_helper_2345():
+    from ingestion.website_lookup import store as website_store
+
+    # no unconditional ALTER in either DDL: it would take ACCESS EXCLUSIVE on every start
+    assert "ADD COLUMN" not in store.DDL
+    assert "ADD COLUMN" not in website_store.DDL
+    assert store.ADDED_COLUMNS["bronze.bronze_meeting_lookup_meeting"] == {"proposition_slug": "text"}
+    assert set(website_store.ANSWER_ADDED_COLUMNS) >= {"page_title", "review_verdict", "reviewed_at"}
+
+
+def test_meeting_lookup_ensure_tables_adds_only_missing_columns_2345(monkeypatch):
+    calls = []
+    import core_lib.db.lock_safe as ls
+
+    monkeypatch.setattr(ls, "ensure_columns", lambda conn, table, cols, **k: calls.append((table, dict(cols))))
+
+    class Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql):
+            calls.append(("ddl", None))
+
+    class Conn:
+        def cursor(self):
+            return Cur()
+
+        def commit(self):
+            calls.append(("commit", None))
+
+    store.ensure_tables(Conn())
+    assert [c[0] for c in calls] == [
+        "ddl", "commit", "bronze.bronze_meeting_lookup_answer", "bronze.bronze_meeting_lookup_meeting",
+    ]

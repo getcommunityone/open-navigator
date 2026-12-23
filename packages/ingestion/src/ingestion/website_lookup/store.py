@@ -49,14 +49,10 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_website_lookup_answer (
     pasted_at timestamptz NOT NULL DEFAULT now(),
     checked_at timestamptz
 );
-ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS page_title text;
-ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS page_excerpt text;
-ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS review_verdict text;
-ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS review_reason text;
-ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS reviewed_by text;
-ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
 """
 
+#: Columns added after the first release; added by the lock-safe helper, never by the DDL (#2345).
+ANSWER_ADDED_COLUMNS = {"page_title": "text", "page_excerpt": "text", "review_verdict": "text", "review_reason": "text", "reviewed_by": "text", "reviewed_at": "timestamptz"}  # fmt: skip
 VERDICTS = ("official", "not_official", "unsure")
 OWNER_VERDICTS = ("official", "not_official")
 
@@ -140,6 +136,9 @@ def ensure_tables(conn) -> None:
     with conn.cursor() as cur:
         cur.execute(DDL)
     conn.commit()
+    from core_lib.db.lock_safe import ensure_columns
+
+    ensure_columns(conn, "bronze.bronze_website_lookup_answer", ANSWER_ADDED_COLUMNS)
     _TABLES_READY.add(key)
 
 
