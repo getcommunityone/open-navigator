@@ -88,6 +88,17 @@ class NavigatorAPI:
             raise APIError(f"CommunityOne Navigator API error {resp.status_code} on {path}")
         return resp.json()
 
+    def post_event(self, path: str, body: dict[str, Any]) -> bool:
+        """POST a small JSON body and report whether the API stored it (2xx). Never raises and never retries: the
+        caller sends and forgets (#2297), so a failure must not block the reader. Only the body is sent."""
+        self._throttle()
+        try:
+            resp = self._http.post(f"{self.base_url}{path}", json=body)
+        except httpx.TransportError as err:
+            logger.warning("POST {} failed ({})", path, err.__class__.__name__)
+            return False
+        return 200 <= resp.status_code < 300
+
     def get_bytes(self, path: str, params: dict[str, Any] | None = None, max_bytes: int = 40_000_000) -> bytes:
         """Raw body (for PDFs through the document proxy), capped at ``max_bytes``."""
         # The document proxy answers 502 when the government's own site fails: retrying here won't help, so this

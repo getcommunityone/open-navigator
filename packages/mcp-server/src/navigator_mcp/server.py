@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from navigator_mcp import __version__, actions, scripts, tools
+from navigator_mcp import __version__, actions, conversions, scripts, tools
 from navigator_mcp import help as help_tools
 from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import PlaceResolver
@@ -300,6 +300,35 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
             return actions.contact_script(issue, channel, official)
         except actions.ActionError as e:
             raise tools.ToolError(str(e)) from e
+
+    @tool
+    def draft_letter(
+        place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
+        meeting_id: Annotated[str | None, Field(description="A topic_upcoming_id (32 hex) or event_meeting_id (digits)")] = None,
+        topic: Annotated[str | None, Field(description="Or one of: " + ", ".join(help_tools.ACTIVE_TOPICS))] = None,
+        stance: Annotated[str | None, Field(description="The person's own view, in their words")] = None,
+        points: Annotated[list[str] | None, Field(description="Up to 5 points the person wants made")] = None,
+    ) -> dict[str, Any]:
+        """A draft letter about an agenda item to a current official, at their official email only. The person edits
+        and sends it themselves; the server never sends and never stores the draft, stance or points."""
+        return conversions.draft_letter(ctx, place, meeting_id, topic, stance, points)
+
+    @tool
+    def call_script(
+        place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
+        meeting_id: Annotated[str | None, Field(description="A topic_upcoming_id (32 hex) or event_meeting_id (digits)")] = None,
+        topic: Annotated[str | None, Field(description="Or one of: " + ", ".join(help_tools.ACTIVE_TOPICS))] = None,
+    ) -> dict[str, Any]:
+        """A current official's office phone and a short script about an agenda item. The person calls themselves."""
+        return conversions.call_script(ctx, place, meeting_id, topic)
+
+    @tool
+    def attend_meeting(
+        meeting_id: Annotated[str, Field(description="A topic_upcoming_id (32 hex) or event_meeting_id (digits)")],
+    ) -> dict[str, Any]:
+        """When and where an upcoming meeting is, a directions link to the venue, and .ics, Google and Outlook
+        add-to-calendar links. Missing time or place is said so, not filled in."""
+        return conversions.attend_meeting(ctx, meeting_id)
 
     @tool
     def list_script_roles() -> dict[str, Any]:
