@@ -165,3 +165,53 @@ def test_a_dead_address_service_is_waited_on_once(monkeypatch: pytest.MonkeyPatc
     assert vpn_refresh.public_ip() == "203.0.113.9"
     assert vpn_refresh.public_ip() == "203.0.113.9"
     assert asked == [dead, alive, alive]
+
+
+def test_an_ipv6_answer_is_skipped_because_the_home_address_is_ipv4(monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = vpn_refresh.IP_ECHO_URLS
+    answers = {first: "2001:db8::9", second: "203.0.113.9"}
+    monkeypatch.setattr(vpn_refresh, "_answered_last", "")
+    monkeypatch.setattr(vpn_refresh.httpx, "get", lambda url, **_kw: httpx.Response(200, text=answers[url]))
+    assert vpn_refresh.public_ip() == "203.0.113.9"
+    answers[second] = "2001:db8::9"
+    assert vpn_refresh.public_ip() is None  # no answer to compare: the guard stops
+
+
+def test_a_states_rounds_share_one_load_and_one_csv(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    class Conn:
+        closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    conn, loads, stamped = Conn(), [], []
+
+    async def discover(rows: list[dict[str, Any]], _state: str, **kw: Any) -> list[dict[str, Any]]:
+        out = [{"jurisdiction_id": r["jurisdiction_id"], "channel_id": "UC1"} for r in rows]
+        for r, found in zip(rows, out, strict=True):
+            kw["found_batch"].add(r, found, lambda r=r: kw["on_checked"](r))
+        return out
+
+    def load(path: Any, *_a: Any, **_kw: Any) -> int:
+        loads.append(path.read_text().count("UC1"))
+        return 0
+
+    def stamp(c: Conn, *, geoid: str, **_kw: Any) -> None:
+        assert not c.closed
+        stamped.append(geoid)
+
+    monkeypatch.setattr(mod.psycopg2, "connect", lambda _url: conn)
+    monkeypatch.setattr(mod, "discover_channels", discover)
+    monkeypatch.setattr(mod, "load_candidates_for_state", load)
+    monkeypatch.setattr(mod, "read_loaded_ids", lambda _path: None)
+    monkeypatch.setattr(mod, "stamp_channel_checked", stamp)
+    phase = mod.WebsitePhase()
+    for jid in ("a", "b", "c"):
+        mod.discover_one_state(
+            "AL", "db", output=str(tmp_path / "out.csv"), multi=True, skip_homepage_scrape=False, load=True,
+            rows=[{"jurisdiction_id": jid, "geoid": jid, "entity": "cities"}], phase=phase,
+        )
+    assert loads == [] and stamped == [] and not conn.closed
+    phase.finish()
+    assert loads == [3] and stamped == ["a", "b", "c"] and conn.closed
+    assert mod._state_output_path(str(tmp_path / "out.csv"), "AL", True).read_text().count("UC1") == 3

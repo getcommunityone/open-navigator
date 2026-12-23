@@ -316,6 +316,8 @@ class SharedSiteReads(Generic[_R]):
         self._ahead.clear()
         self._call(lambda: self._stop.set() if self._stop is not None else None)
         self._thread.join(timeout=30)
+        if self._thread.is_alive():
+            logger.warning("The website reader was still busy 30 s after it was told to stop")
 
 
 def read_machine_resources() -> tuple[int, float, float]:

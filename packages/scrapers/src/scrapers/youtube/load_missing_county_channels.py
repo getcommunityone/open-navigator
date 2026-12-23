@@ -1653,6 +1653,35 @@ def places_to_check(
     return missing
 
 
+class WebsitePhase:
+    """What one state's rounds share while a website pool is open across states (#5176).
+
+    Places come as their websites arrive, so a state is worked in several rounds. Found channels wait here for a full
+    batch rather than starting a loader process every round, and each state's CSV keeps every round's rows.
+    """
+
+    def __init__(self) -> None:
+        self.conn: Any = None
+        self.batches: dict[str, FoundBatch] = {}
+        self.results: dict[str, list[dict[str, Any]]] = {}
+
+    def flush_due(self) -> None:
+        """Load batches that are full or have waited long enough, also of states with no place in this round."""
+        for batch in self.batches.values():
+            batch.flush_if_due()
+
+    def finish(self) -> None:
+        """Load everything still waiting, stamp it, then close the connection the stamps use."""
+        try:
+            for state_code, batch in self.batches.items():
+                if len(batch):
+                    logger.info("Loading the last {} found channel(s) for {}", len(batch), state_code)
+                    batch.flush()
+        finally:
+            if self.conn is not None:
+                self.conn.close()
+
+
 def discover_one_state(
     state_code: str,
     db_url: str,
@@ -1682,6 +1711,7 @@ def discover_one_state(
     page_prover: PageProver | None = None,
     rows: list[dict[str, Any]] | None = None,
     site_reads: SharedSiteReads[Any] | None = None,
+    phase: WebsitePhase | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1695,6 +1725,7 @@ def discover_one_state(
     ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
     ``band`` keeps places in a population range and ``sites_only`` spends no YouTube search (#5149).
     ``rows`` are the state's places when the caller already has them, and ``site_reads`` its open website pool (#5176).
+    With ``phase``, this is one of the state's rounds: the caller loads what is still waiting with ``phase.finish()``.
     """
     if issues is not None:
         issues.note_state(state_code)
@@ -1721,11 +1752,14 @@ def discover_one_state(
         return 0
 
     # Stamp each jurisdiction as it is tried, so Discover's Last activity moves during the run (#770, #1593).
-    progress_conn = None
-    try:
-        progress_conn = psycopg2.connect(db_url)
-    except Exception as exc:  # noqa: BLE001 - discovery still runs; only the clock lags
-        logger.warning("Discover progress connection failed ({}); Last activity will lag", exc)
+    progress_conn = phase.conn if phase is not None else None
+    if progress_conn is None:
+        try:
+            progress_conn = psycopg2.connect(db_url)
+        except Exception as exc:  # noqa: BLE001 - discovery still runs; only the clock lags
+            logger.warning("Discover progress connection failed ({}); Last activity will lag", exc)
+        if phase is not None:
+            phase.conn = progress_conn
 
     def on_checked(row: dict[str, Any]) -> None:
         if progress_conn is not None:
@@ -1776,6 +1810,8 @@ def discover_one_state(
     found_batch = (
         FoundBatch(load_batch, max_rows=load_batch_size, max_wait_seconds=load_batch_seconds) if load else None
     )
+    if phase is not None and found_batch is not None:
+        found_batch = phase.batches.setdefault(state_code, found_batch)
 
     def on_found(_row: dict[str, Any], _result: dict[str, Any]) -> bool:
         # Without --load a found channel waits in the CSV for its loader, which marks the place checked.
@@ -1802,13 +1838,16 @@ def discover_one_state(
         )
     finally:
         try:
-            if found_batch is not None and len(found_batch):
+            if phase is None and found_batch is not None and len(found_batch):
                 # The end of the state, or a stop: load what was found, then stamp it (#4108, #4586).
                 logger.info("Loading the last {} found channel(s) for {}", len(found_batch), state_code)
                 found_batch.flush()
         finally:
-            if progress_conn is not None:
+            if phase is None and progress_conn is not None:
                 progress_conn.close()
+    if phase is not None:
+        results = phase.results.setdefault(state_code, []) + results
+        phase.results[state_code] = results
     write_csv(out_path, results)
 
     with_channel = sum(1 for r in results if r.get("channel_id"))
@@ -2064,7 +2103,10 @@ def main() -> int:
         )
 
     def run_step(
-        step: DiscoverPass, rows: list[dict[str, Any]] | None, site_reads: SharedSiteReads[Any] | None
+        step: DiscoverPass,
+        rows: list[dict[str, Any]] | None,
+        site_reads: SharedSiteReads[Any] | None,
+        phase: WebsitePhase | None,
     ) -> None:
         discover_one_state(
             step.state_code,
@@ -2094,6 +2136,7 @@ def main() -> int:
             page_prover=page_prover,
             **({"rows": rows} if rows is not None else {}),
             **({"site_reads": site_reads} if site_reads is not None else {}),
+            **({"phase": phase} if phase is not None else {}),
         )
 
     try:
@@ -2112,6 +2155,7 @@ def main() -> int:
             share = bool(sites_only) and not args.skip_homepage_scrape and args.site_pool != 0
             rows_of: dict[int, list[dict[str, Any]]] = {}
             site_reads: SharedSiteReads[Any] | None = None
+            phase: WebsitePhase | None = None
             try:
                 if share:
                     wait_until_vpn_up("read websites")
@@ -2124,13 +2168,20 @@ def main() -> int:
                 if site_reads is None:
                     batches = ((n, rows_of.get(n)) for n in range(len(steps)))
                 else:
+                    phase = WebsitePhase()
                     batches = as_websites_arrive(rows_of, site_reads, int(args.recheck_after_days))
                 for n, rows in batches:
                     wait_until_vpn_up(f"discover {steps[n].state_code}")
-                    run_step(steps[n], rows, site_reads)
+                    run_step(steps[n], rows, site_reads, phase)
+                    if phase is not None:
+                        phase.flush_due()
             finally:
-                if site_reads is not None:
-                    site_reads.close()
+                try:
+                    if phase is not None:
+                        phase.finish()
+                finally:
+                    if site_reads is not None:
+                        site_reads.close()
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
         write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)

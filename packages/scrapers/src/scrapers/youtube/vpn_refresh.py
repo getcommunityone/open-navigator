@@ -85,6 +85,8 @@ def public_ip(timeout: float = 10.0) -> Optional[str]:
         except httpx.HTTPError:
             continue
         text = resp.text.strip()
+        if ":" in text:  # IPv6: the home lookup is IPv4 only, so the VPN check could not compare the two (#5176)
+            continue
         if resp.status_code == 200 and text and len(text) <= 45:
             note_ip_echo_answered(url)
             return text
