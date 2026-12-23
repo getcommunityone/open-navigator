@@ -803,3 +803,37 @@ def test_official_site_link_carries_the_state():
     assert official_site_names_state(html, oh) is False
     mn = Government("dakota_27037", "27037", "Dakota County", "MN", "Minnesota", "county")
     assert official_site_names_state('<a href="https://www.co.dakota.mn.us/x">', mn) is True
+
+
+def test_swagit_bare_host_reads_view_pages_not_the_demo_home_5113():
+    """#5113: a bare Swagit host answers with a 2014 demo listing; the linked view page is the real one."""
+    from scrapers.platforms.public_portals import _read_swagit
+
+    home = '<a href="/videos/1">Sept 9, 2014 Demo</a><a href="/views/214/city-council">Council</a>'
+    view = '<a href="/videos/405753">March 2, 2026 Regular Meeting</a>'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=view if request.url.path.startswith("/views/") else home)
+
+    meetings = run(_read_swagit(polite(handler), "https://garlandtx.new.swagit.com/", None, "TX"))
+    assert [m.video_clip_id for m in meetings] == ["405753"]
+
+
+def test_swagit_view_page_is_read_directly_and_bare_host_without_views_still_reads_5113():
+    from scrapers.platforms.public_portals import _read_swagit
+
+    view = '<a href="/videos/405753">March 2, 2026 Regular Meeting</a>'
+    meetings = run(_read_swagit(polite(lambda r: httpx.Response(200, text=view)),
+                                "https://garlandtx.new.swagit.com/views/214", None, "TX"))
+    assert [m.video_clip_id for m in meetings] == ["405753"]
+    meetings = run(_read_swagit(polite(lambda r: httpx.Response(200, text=view)),
+                                "https://garlandtx.new.swagit.com/", None, "TX"))
+    assert [m.video_clip_id for m in meetings] == ["405753"]
+
+
+def test_swagit_survey_keeps_the_view_address_5113():
+    from scrapers.discovery.meeting_source_fingerprints import classify_url
+
+    assert classify_url("https://garlandtx.new.swagit.com/views/214/city-council")[1] == \
+        "https://garlandtx.new.swagit.com/views/214"
+    assert classify_url("https://garlandtx.new.swagit.com/videos/9")[1] == "https://garlandtx.new.swagit.com/"

@@ -649,12 +649,17 @@ async def _read_swagit(
 ) -> list[PlatformMeeting]:
     html = await _get(http, url if "://" in url else f"https://{url}")
     base = url if "://" in url else f"https://{url}"
-    direct = meetings_from_swagit(html, base, jurisdiction_id=jurisdiction_id, state_code=state_code)
-    if direct:
-        return direct
+    view_paths = swagit_view_paths(html)
+    on_view_page = bool(_SWAGIT_VIEW.search(urlsplit(base).path.rstrip("/") + "/"))
+    # A bare host can answer with a demo listing (2014 rows); when it links view pages,
+    # the views are the city's real meetings, so read those and not the home page (#5113).
+    if on_view_page or not view_paths:
+        direct = meetings_from_swagit(html, base, jurisdiction_id=jurisdiction_id, state_code=state_code)
+        if direct:
+            return direct
     meetings: list[PlatformMeeting] = []
     seen: set[str] = set()
-    for path in swagit_view_paths(html)[:8]:
+    for path in view_paths[:8]:
         view_url = _abs(path, base)
         try:
             view_html = await _get(http, view_url)
