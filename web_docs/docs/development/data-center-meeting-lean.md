@@ -278,6 +278,24 @@ they are the "First L." names Open Publica's comments are served with.
 **Shares.** `recorded_meeting_year` already counts Open Publica transcripts (#2596), so a data center share of
 recorded meetings has them in the numerator and the denominator alike.
 
+## LocalView recordings (#2931)
+
+LocalView's YouTube recordings aren't in our own YouTube catalog (`bronze_event_youtube`), so until December 2026 the
+data center list had no place for them and left them out, though recorded meetings counted them. They now take their
+place, date and title from `int_recorded_meeting__placed`, the same rules the recorded-meeting count uses. They are
+`source = 'youtube'` rows.
+
+The two hold-out lists (`int_school_board_recording`, `int_not_a_meeting_recording`) used to check only our YouTube catalog
+and Open Publica. They now also check recordings outside the catalog (`int_uncatalogued_recording`: LocalView and vendors
+such as Granicus), so school boards, recaps, ceremonies and concerts from those sources stay out here and in every other
+table that reads the lists. Gated channels stay out too.
+
+- Measured on 2026-12-21, this adds 1,645 LocalView meetings.
+- Some LocalView meetings carry only a county, so a town's meeting can show under its county (Mount Airy, Maryland under
+  Carroll County). Recorded meetings already count them that way.
+- The test `assert_data_center_mentions_include_localview_2931` fails when one is missing, and
+  `assert_data_center_mentions_no_school_board_title_2931` fails when a school board's meeting is on the list.
+
 ## Recaps, highlights and news are not meetings (#3009)
 
 A recap show, a highlights reel, a news conference, a ceremony, a "State of the City" speech, an episode of a mayor's

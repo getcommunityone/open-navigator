@@ -45,7 +45,7 @@ models:
           - unique
           - not_null
       - name: source
-        description: "#2904: where the transcript is from: 'youtube' (a recording we captioned) or 'openpublica' (an Open Publica meeting not already read as a YouTube recording; one that is counts once, as the YouTube row)."
+        description: "#2904: where the transcript is from: 'youtube' (a YouTube recording, ours or LocalView's, #2931) or 'openpublica' (an Open Publica meeting not already read as a YouTube recording; one that is counts once, as the YouTube row)."
         data_type: text
         constraints:
           - type: not_null
@@ -73,7 +73,7 @@ models:
         description: "The video's title as the channel lists it."
         data_type: text
       - name: meeting_date
-        description: "The meeting date, from event_youtube_with_jurisdiction. Null when the source date is later than the load date (a wrong video date, #472)."
+        description: "The meeting date, from event_youtube_with_jurisdiction, or from int_recorded_meeting__placed for a LocalView recording (#2931). Null when the source date is later than the load date (a wrong video date, #472)."
         data_type: date
       - name: jurisdiction_id
         description: "The government whose meeting it is (FK to jurisdictions); null when the video's place isn't in jurisdictions."
@@ -179,11 +179,31 @@ unit_tests:
         format: sql
         rows: |
           select null::text as video_id where false
+      # #2931: a LocalView recording is placed by the recorded-meeting catalog; ytvid1 is in the YouTube view, so its
+      # catalog row must not make a second one.
+      - input: ref('int_recorded_meeting__placed')
+        format: sql
+        rows: |
+          select 'lvvid1'::text as video_id, 'Town council'::text as title, '2023-03-07'::date as meeting_date,
+                 null::text as jurisdiction_id, 'Leesburg'::text as jurisdiction_name, 'VA'::text as state_code
+          union all
+          select 'ytvid1', 'Council meeting', '2026-05-01'::date, null, 'Tuscaloosa', 'AL'
+      - input: source('bronze', 'bronze_event_youtube')
+        format: sql
+        rows: |
+          select 'ytvid1'::text as video_id
+      - input: ref('int_youtube_gated_channel')
+        format: sql
+        rows: |
+          select null::text as channel_id where false
     expect:
       rows:
         - {data_center_meeting_mention_id: 7b972bb373bcee27e1e2d2dc61575945, source: youtube, meeting_id: null,
            video_id: ytvid1, video_url: "https://www.youtube.com/watch?v=ytvid1", meeting_title: Council meeting,
            state_code: AL, state: Alabama, passage_index: 0}
+        - {data_center_meeting_mention_id: da91336266103192df488852029bc955, source: youtube, meeting_id: null,
+           video_id: lvvid1, video_url: "https://www.youtube.com/watch?v=lvvid1", meeting_title: Town council,
+           state_code: VA, state: Virginia, passage_index: 0}
         - {data_center_meeting_mention_id: 72b6b757e7c66687cdc5ee8823900294, source: openpublica, meeting_id: op-only,
            video_id: "openpublica:op-only", video_url: "https://www.openpublica.com/meetings/op-only",
            meeting_title: Planning Board, state_code: AL, state: Alabama, passage_index: 0}

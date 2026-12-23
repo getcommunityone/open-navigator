@@ -11,7 +11,8 @@
     A row exists only when the passage's own words say "data center" / "data centre" /
     "datacenter" / "hyperscale(r)" and ts_headline produces a <mark>ed excerpt from them:
     no metadata-only matches. Place, date and title come from event_youtube_with_jurisdiction,
-    so junk/non-government channels are already gated out.
+    so junk/non-government channels are already gated out. A LocalView recording that isn't in that view takes them
+    from int_recorded_meeting__placed, with the same gate (#2931).
 
     Site link (data_center_site_id, site_match_basis), best first:
       named_in_passage  the passage names a tracked site (site name or project, 6+ characters)
@@ -62,6 +63,29 @@ videos as (
         nullif(trim(m.state_code), '')
     from {{ ref('meeting_openpublica') }} as m
     where m.meeting_id in (select meeting_id from passages where source = 'openpublica')
+
+    union all
+
+    -- #2931: LocalView recordings aren't in bronze_event_youtube, so the YouTube view has no place for them. They take
+    -- the place, date and title the recorded-meeting catalog gives them, unless their channel is gated as junk. School boards and
+    -- videos that aren't meetings leave in `base`, whose lists read these recordings too (int_uncatalogued_recording).
+    select
+        r.video_id,
+        null::text,
+        nullif(trim(r.title), ''),
+        r.meeting_date,
+        r.jurisdiction_id,
+        nullif(trim(r.jurisdiction_name), ''),
+        nullif(trim(r.state_code), '')
+    from {{ ref('int_recorded_meeting__placed') }} as r
+    where r.video_id in (select video_id from passages where source = 'youtube')
+      and not exists (select 1 from {{ source('bronze', 'bronze_event_youtube') }} as b where b.video_id = r.video_id)
+      and not exists (
+          select 1
+          from intermediate.int_localview_youtube_video_channels as lv
+          inner join {{ ref('int_youtube_gated_channel') }} as g on g.channel_id = lv.channel_id
+          where lv.video_id = r.video_id
+      )
 ),
 
 sites as (

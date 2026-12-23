@@ -11,6 +11,8 @@
     center, topic and comment marts hold them out together (AGENTS.md, "Minors and students": a child or student named
     in a school board meeting must never be named, quoted, tagged or counted on a public page).
 
+    READS: the YouTube catalog, Open Publica, and recordings outside the catalog such as LocalView's (#2931).
+
     GRAIN: one row per video_id that is a school board recording; a recording that is not one has no row.
     PK   : video_id (the YouTube id, or 'openpublica:' || meeting_id for an Open Publica meeting).
 
@@ -55,6 +57,10 @@ recordings as (
     select * from youtube
     union all
     select * from openpublica
+    union all
+    -- #2931: LocalView and vendor recordings that aren't in the YouTube catalog.
+    select video_id, title, jurisdiction_name, jurisdiction_type, channel_id
+    from {{ ref('int_uncatalogued_recording') }}
 ),
 
 direct as (
