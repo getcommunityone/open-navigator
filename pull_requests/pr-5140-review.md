@@ -4,8 +4,8 @@ branch: feat/2554-al-county-officials
 title: "feat(dbt): serve Alabama's county officials from the Secretary of State's lookup"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: 8cc7bbffdd58fd6e256a93b913c515ca1b19610e
+reviewer: claude-code
+head_sha: 1cfe048a6
 verdict: approve
 ---
 
@@ -13,48 +13,34 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #5140 on `feat/2554-al-county-officials`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+270 Alabama county officeholders join `contact_official`. The first local build took 24 minutes because of an older
+website lookup, so that lookup is rewritten here too. This review was written by the session that wrote the change.
 
 ## Scope of Change
 
-- `dbt_project/contracts/contact_official.odcs.yaml`
-- `dbt_project/models/marts/_schema_contact_official.yml`
-- `dbt_project/models/marts/contact_official.sql`
-- `dbt_project/models/staging/_schema_stg_al_sos.yml`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/stg_al_sos__office.sql`
-- `dbt_project/tests/assert_al_sos_offices_served.sql`
-- `packages/ingestion/src/ingestion/sources/registry.yaml`
-- `web_docs/docs/data-sources/alabama-sos-city-county-lookup.md`
-- `web_docs/docs/data-sources/citations.md`
+- `stg_al_sos__office` (new), `contact_official` (new leg, website lookup), two new tests, contract, docs, citation
 
-## CI Status
+## Evidence (local warehouse, 2026-12-23)
 
-See the PR checks on `8cc7bbffdd58`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Officials:** 270 rows in all 67 counties, each with a phone and the county's website. None was listed before.
+- **Same table:** old and new lookups give the same 92,053 ids and the same number of websites (42,531).
+- **Changed websites:** 939 officials. The ones looked at are town officials who showed the school district's site,
+  because the two share a name and the old tie was broken at random. The new test finds no such row now.
+- **Build:** 1,436 seconds before, 5 seconds after. All tests pass.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-None.
+None. Officeholders in their public role only; courthouse addresses stay in bronze and no email is added.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None here. `person_government` has the same lookup and the same fault; it gets its own issue.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
