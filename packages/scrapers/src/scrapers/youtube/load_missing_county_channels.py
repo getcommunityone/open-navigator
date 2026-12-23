@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import itertools
 import json
 import re
 import signal
@@ -72,6 +73,7 @@ from scrapers.youtube.discover_speed import (
     DEFAULT_SITE_POOL,
     DiscoverTimer,
     FoundBatch,
+    SharedSiteReads,
     SitePoolSizer,
     SiteReadPool,
     is_malformed_website_url,
@@ -931,6 +933,20 @@ def needs_site_read(row: dict[str, Any], recheck_after_days: int) -> bool:
     return has_website and not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
 
 
+def row_key(row: dict[str, Any]) -> str:
+    return f"{row.get('entity')}:{row.get('jurisdiction_id')}:{row.get('geoid')}"
+
+
+def pool_reads_site(row: dict[str, Any], recheck_after_days: int) -> bool:
+    """True when the place's website will be read this run, so the pool can read it ahead (#4586)."""
+    if row.get("scraped_youtube_channels"):
+        return False
+    url = str(row.get("website_url") or "").strip()
+    if not url or is_malformed_website_url(url) or is_youtube_url(url):
+        return False  # a youtube.com "website" is read in the loop, so youtube.com stays one request at a time
+    return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+
+
 async def discover_channels(
     rows: list[dict[str, Any]],
     state_code: str,
@@ -946,12 +962,15 @@ async def discover_channels(
     timer: DiscoverTimer | None = None,
     sites_only: bool = False,
     page_prover: PageProver | None = None,
+    site_reads: SharedSiteReads[Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
     ``sites_only`` (#5149) reads websites and guessed handles and spends no YouTube search: a place left without a
     channel gets ``site_checked_at`` only, so the search phase picks it up. Places that need only the search are
     left out.
+
+    ``site_reads`` (#5176) is a website pool the caller keeps open across states; without it this call opens its own.
 
     With ``page_prover`` (#5162), a right-name channel the gate refused only for want of a state is judged from its own
     page. When YouTube stops answering those reads, the place stays in the queue.
@@ -1039,17 +1058,8 @@ async def discover_channels(
 
     timer = timer if timer is not None else DiscoverTimer()
 
-    def row_key(row: dict[str, Any]) -> str:
-        return f"{row.get('entity')}:{row.get('jurisdiction_id')}:{row.get('geoid')}"
-
     def wants_site_read(row: dict[str, Any]) -> bool:
-        """True when the place's website will be read this run, so the pool can read it ahead (#4586)."""
-        if skip_homepage_scrape or row.get("scraped_youtube_channels"):
-            return False
-        url = str(row.get("website_url") or "").strip()
-        if not url or is_malformed_website_url(url) or is_youtube_url(url):
-            return False  # a youtube.com "website" is read in the loop, so youtube.com stays one request at a time
-        return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+        return not skip_homepage_scrape and pool_reads_site(row, recheck_after_days)
 
     async def flush_found_if_due() -> None:
         if found_batch is None or not found_batch.due():
@@ -1067,26 +1077,29 @@ async def discover_channels(
         # ``site_pool_size=None`` sizes the pool from free resources and re-checks it every 50 places (#4684).
         sizer = SitePoolSizer(None if site_pool_size is None else int(site_pool_size))
         timer.pool_note = sizer.note
-        pool: SiteReadPool[Any] | None = (
-            SiteReadPool(read_site, size=sizer.size) if callable(read_site) and sizer.size > 0 else None
+        own_pool: SiteReadPool[Any] | None = (
+            SiteReadPool(read_site, size=sizer.size)
+            if site_reads is None and callable(read_site) and sizer.size > 0
+            else None
         )
+        pool: SiteReadPool[Any] | SharedSiteReads[Any] | None = site_reads if site_reads is not None else own_pool
         if pool is not None:
             logger.info("Website reads at once: {}", sizer.note)
-        upcoming = [r for r in rows if wants_site_read(r)] if pool is not None else []
+        upcoming = [r for r in rows if wants_site_read(r)] if own_pool is not None else []
         upcoming_at = 0
         taken: set[str] = set()
 
         def feed_pool() -> None:
             """Keep up to twice the pool size of upcoming places' website reads started (#4586)."""
             nonlocal upcoming_at
-            if pool is None:
+            if own_pool is None:
                 return
-            while pool.pending < pool.size * 2 and upcoming_at < len(upcoming):
+            while own_pool.pending < own_pool.size * 2 and upcoming_at < len(upcoming):
                 nxt = upcoming[upcoming_at]
                 upcoming_at += 1
                 key = row_key(nxt)
                 if key not in taken:
-                    pool.prefetch(key, str(nxt.get("website_url") or "").strip())
+                    own_pool.prefetch(key, str(nxt.get("website_url") or "").strip())
 
         async def resolve_channel_identity(channel: dict[str, Any], *, fallback_method: str) -> dict[str, Any]:
             """Resolve missing channel_id from channel_url for resilient downstream loading."""
@@ -1436,8 +1449,8 @@ async def discover_channels(
                     state_code,
                 )
         finally:
-            if pool is not None:
-                await pool.close()
+            if own_pool is not None:
+                await own_pool.close()
     return out
 
 
@@ -1537,48 +1550,66 @@ def read_loaded_ids(path: Path) -> set[str] | None:
     return {str(i) for i in ids if str(i or "").strip()}
 
 
-def discover_one_state(
+def open_site_reads(
+    rows: list[dict[str, Any]], *, site_pool: int | None, recheck_after_days: int
+) -> SharedSiteReads[Any] | None:
+    """A website pool over every state's places, already reading the first ones; ``None`` when none need a read (#5176)."""
+    reads = [
+        (row_key(r), str(r.get("website_url") or "").strip()) for r in rows if pool_reads_site(r, recheck_after_days)
+    ]
+    if not reads:
+        return None
+    sizer = SitePoolSizer(site_pool)
+    shared: SharedSiteReads[Any] = SharedSiteReads(YouTubeChannelDiscovery, size=sizer.size)
+    shared.queue(reads)
+    logger.info("Reading {:,} websites across all states, {} at once", len(reads), sizer.size)
+    return shared
+
+
+ARRIVALS_AT_ONCE = 12  # places worth starting a round for; a round starts sooner once a few seconds have passed
+
+
+def as_websites_arrive(
+    rows_of: dict[int, list[dict[str, Any]]], site_reads: SharedSiteReads[Any], recheck_after_days: int
+) -> Iterator[tuple[int, list[dict[str, Any]]]]:
+    """``(step, places)`` as their websites finish, so a slow site holds up only its own place (#5176).
+
+    Places with no website to wait for go first. Every place comes once.
+    """
+    waiting: dict[str, tuple[int, dict[str, Any]]] = {}
+    for n, rows in rows_of.items():
+        now = [r for r in rows if not pool_reads_site(r, recheck_after_days)]
+        if now:
+            yield n, now
+        waiting.update({row_key(r): (n, r) for r in rows if pool_reads_site(r, recheck_after_days)})
+    while waiting:
+        keys = site_reads.wait_ready(at_least=min(ARRIVALS_AT_ONCE, len(waiting)))
+        if not keys and not site_reads.running:
+            raise RuntimeError(f"the website reader stopped with {len(waiting)} place(s) left; they stay in the queue")
+        arrived: dict[int, list[dict[str, Any]]] = {}
+        for key in keys:
+            if key in waiting:
+                n, row = waiting.pop(key)
+                arrived.setdefault(n, []).append(row)
+        for n in sorted(arrived):
+            yield n, best_first(arrived[n])
+
+
+def places_to_check(
     state_code: str,
     db_url: str,
     *,
-    output: str,
-    multi: bool,
-    skip_homepage_scrape: bool,
-    data_center_jids: frozenset[str] | None = None,
-    load: bool = False,
-    python: str | None = None,
-    max_videos: int = DEFAULT_MAX_VIDEOS,
-    min_duration_seconds: int = 120,
-    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     entities: Iterable[str] = DEFAULT_ENTITIES,
-    days: int = DEFAULT_DAYS,
+    data_center_jids: frozenset[str] | None = None,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
-    issues: DiscoverIssueStats | None = None,
-    site_pool_size: int | None = DEFAULT_SITE_POOL,
-    load_batch_size: int = DEFAULT_LOAD_BATCH_ROWS,
-    load_batch_seconds: float = DEFAULT_LOAD_BATCH_SECONDS,
-    timer: DiscoverTimer | None = None,
     offload_leased_hosts: frozenset[str] | None = None,
     skip_jids: frozenset[str] = frozenset(),
     band: tuple[int, int | None] | None = None,
     sites_only: bool = False,
-    page_prover: PageProver | None = None,
-) -> int:
-    """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
-
-    When ``load`` is true, found channels are cataloged in batches of ``load_batch_size`` (or after
-    ``load_batch_seconds``, at the end of the state, and on exit), and a place is marked checked only after
-    its channel is loaded, so a run that stops keeps every channel it found (#740, #4108, #4586). Without
-    ``load``, a place with a channel stays in the queue until something loads the CSV; the loader marks it checked.
-    Places come best first across the state's entity types (#4586).
-    ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
-    ``issues``, when set, collects operator blocks and noise for the run summary (#710).
-    ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
-    ``band`` keeps places in a population range and ``sites_only`` spends no YouTube search (#5149).
-    """
-    if issues is not None:
-        issues.note_state(state_code)
+) -> list[dict[str, Any]]:
+    """One state's places still to check, best first; the options are :func:`discover_one_state`'s."""
     entity_list = parse_entities(entities)
     missing: list[dict[str, Any]] = []
     for entity in entity_list:
@@ -1619,6 +1650,72 @@ def discover_one_state(
                 state_code,
             )
         missing = kept
+    return missing
+
+
+def discover_one_state(
+    state_code: str,
+    db_url: str,
+    *,
+    output: str,
+    multi: bool,
+    skip_homepage_scrape: bool,
+    data_center_jids: frozenset[str] | None = None,
+    load: bool = False,
+    python: str | None = None,
+    max_videos: int = DEFAULT_MAX_VIDEOS,
+    min_duration_seconds: int = 120,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+    entities: Iterable[str] = DEFAULT_ENTITIES,
+    days: int = DEFAULT_DAYS,
+    launch: str | None = None,
+    launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
+    issues: DiscoverIssueStats | None = None,
+    site_pool_size: int | None = DEFAULT_SITE_POOL,
+    load_batch_size: int = DEFAULT_LOAD_BATCH_ROWS,
+    load_batch_seconds: float = DEFAULT_LOAD_BATCH_SECONDS,
+    timer: DiscoverTimer | None = None,
+    offload_leased_hosts: frozenset[str] | None = None,
+    skip_jids: frozenset[str] = frozenset(),
+    band: tuple[int, int | None] | None = None,
+    sites_only: bool = False,
+    page_prover: PageProver | None = None,
+    rows: list[dict[str, Any]] | None = None,
+    site_reads: SharedSiteReads[Any] | None = None,
+) -> int:
+    """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
+
+    When ``load`` is true, found channels are cataloged in batches of ``load_batch_size`` (or after
+    ``load_batch_seconds``, at the end of the state, and on exit), and a place is marked checked only after
+    its channel is loaded, so a run that stops keeps every channel it found (#740, #4108, #4586). Without
+    ``load``, a place with a channel stays in the queue until something loads the CSV; the loader marks it checked.
+    Places come best first across the state's entity types (#4586).
+    ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
+    ``issues``, when set, collects operator blocks and noise for the run summary (#710).
+    ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
+    ``band`` keeps places in a population range and ``sites_only`` spends no YouTube search (#5149).
+    ``rows`` are the state's places when the caller already has them, and ``site_reads`` its open website pool (#5176).
+    """
+    if issues is not None:
+        issues.note_state(state_code)
+    entity_list = parse_entities(entities)
+    missing = (
+        rows
+        if rows is not None
+        else places_to_check(
+            state_code,
+            db_url,
+            entities=entity_list,
+            data_center_jids=data_center_jids,
+            recheck_after_days=recheck_after_days,
+            launch=launch,
+            launch_min_population=launch_min_population,
+            offload_leased_hosts=offload_leased_hosts,
+            skip_jids=skip_jids,
+            band=band,
+            sites_only=sites_only,
+        )
+    )
     if not missing:
         logger.success("No missing jurisdiction mappings for {}", state_code)
         return 0
@@ -1700,6 +1797,7 @@ def discover_one_state(
                 timer=timer,
                 **({"sites_only": True} if sites_only else {}),
                 **({"page_prover": page_prover} if page_prover is not None else {}),
+                **({"site_reads": site_reads} if site_reads is not None else {}),
             )
         )
     finally:
@@ -1949,6 +2047,55 @@ def main() -> int:
     issues.enable_autosave(action_dir, action_stamp)
     timer = DiscoverTimer()
     install_stop_handler()
+
+    def rows_for(step: DiscoverPass) -> list[dict[str, Any]]:
+        return places_to_check(
+            step.state_code,
+            db_url,
+            entities=step.entities,
+            data_center_jids=data_center_jids,
+            recheck_after_days=int(args.recheck_after_days),
+            launch=step.launch,
+            launch_min_population=int(args.launch_min_population),
+            offload_leased_hosts=offload_leased_hosts or None,
+            skip_jids=recent_jids,
+            band=step.band,
+            sites_only=step.sites_only,
+        )
+
+    def run_step(
+        step: DiscoverPass, rows: list[dict[str, Any]] | None, site_reads: SharedSiteReads[Any] | None
+    ) -> None:
+        discover_one_state(
+            step.state_code,
+            db_url,
+            output=args.output,
+            multi=multi,
+            skip_homepage_scrape=args.skip_homepage_scrape,
+            data_center_jids=data_center_jids,
+            load=bool(args.load),
+            python=sys.executable,
+            max_videos=int(args.max_videos),
+            min_duration_seconds=int(args.min_duration_seconds),
+            recheck_after_days=int(args.recheck_after_days),
+            entities=step.entities,
+            days=int(args.days),
+            launch=step.launch,
+            launch_min_population=int(args.launch_min_population),
+            issues=issues,
+            site_pool_size=args.site_pool,
+            load_batch_size=int(args.load_batch_size),
+            load_batch_seconds=float(args.load_batch_seconds),
+            timer=timer,
+            offload_leased_hosts=offload_leased_hosts or None,
+            skip_jids=recent_jids,
+            band=step.band,
+            sites_only=step.sites_only,
+            page_prover=page_prover,
+            **({"rows": rows} if rows is not None else {}),
+            **({"site_reads": site_reads} if site_reads is not None else {}),
+        )
+
     try:
         if args.order == "largest-first":
             passes = largest_first_passes(states, entities, min_population=int(args.min_population))
@@ -1959,36 +2106,31 @@ def main() -> int:
                     states, entities, order=args.order, launch_only=bool(args.launch_only)
                 )
             ]
-        for step in passes:
-            state_code = step.state_code
-            wait_until_vpn_up(f"discover {state_code}")
-            discover_one_state(
-                state_code,
-                db_url,
-                output=args.output,
-                multi=multi,
-                skip_homepage_scrape=args.skip_homepage_scrape,
-                data_center_jids=data_center_jids,
-                load=bool(args.load),
-                python=sys.executable,
-                max_videos=int(args.max_videos),
-                min_duration_seconds=int(args.min_duration_seconds),
-                recheck_after_days=int(args.recheck_after_days),
-                entities=step.entities,
-                days=int(args.days),
-                launch=step.launch,
-                launch_min_population=int(args.launch_min_population),
-                issues=issues,
-                site_pool_size=args.site_pool,
-                load_batch_size=int(args.load_batch_size),
-                load_batch_seconds=float(args.load_batch_seconds),
-                timer=timer,
-                offload_leased_hosts=offload_leased_hosts or None,
-                skip_jids=recent_jids,
-                band=step.band,
-                sites_only=step.sites_only,
-                page_prover=page_prover,
-            )
+        # Consecutive website passes (one size band, every state) share one open website pool (#5176).
+        for sites_only, group in itertools.groupby(passes, key=lambda st: st.sites_only and (st.band or True)):
+            steps = list(group)
+            share = bool(sites_only) and not args.skip_homepage_scrape and args.site_pool != 0
+            rows_of: dict[int, list[dict[str, Any]]] = {}
+            site_reads: SharedSiteReads[Any] | None = None
+            try:
+                if share:
+                    wait_until_vpn_up("read websites")
+                    rows_of = {n: rows_for(step) for n, step in enumerate(steps)}
+                    site_reads = open_site_reads(
+                        [row for n in range(len(steps)) for row in rows_of[n]],
+                        site_pool=args.site_pool,
+                        recheck_after_days=int(args.recheck_after_days),
+                    )
+                if site_reads is None:
+                    batches = ((n, rows_of.get(n)) for n in range(len(steps)))
+                else:
+                    batches = as_websites_arrive(rows_of, site_reads, int(args.recheck_after_days))
+                for n, rows in batches:
+                    wait_until_vpn_up(f"discover {steps[n].state_code}")
+                    run_step(steps[n], rows, site_reads)
+            finally:
+                if site_reads is not None:
+                    site_reads.close()
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
         write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)
