@@ -86,6 +86,19 @@ to undo, copy it back and run `systemctl --user daemon-reload`. A timer that is 
 timer you turned off stays off. The continuous YouTube crawler (`youtube-continuous.service`) runs all the time, so it
 is installed only by name and never started by this command (`youtube-continuous-crawl.md`).
 
+### When every job freezes at once
+
+On 2026-12-22 the network inside WSL stopped answering soon after the PC woke from sleep, and stayed that way until the
+machine was restarted the next day (#5106). Anything that used the internet hung, even calls with a time limit, and the
+stuck processes could not be killed. No alert went out, because alerts use the same network.
+
+- **How to tell:** `journalctl --user -u job-watch` shows `Failed with result 'timeout'` every 15 minutes and
+  `remains running after unit stopped`.
+- **What ends it:** restart WSL (`wsl --shutdown` in Windows), which stops everything running in it.
+- **How to avoid it:** keep the PC from sleeping while jobs run. No timer runs while it sleeps, either.
+
+`hosting.dbt_guard` turns off dbt's usage statistics, so a dbt run doesn't need the internet.
+
 ### The jobs run from their own checkout of `main`
 
 The timers don't run from `~/projects/open-navigator`. That checkout is where people and agents work, so it may be on

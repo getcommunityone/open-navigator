@@ -87,3 +87,16 @@ def test_the_dbt_project_checks_the_lock_first():
     hooks = [ln.strip() for ln in text.split("on-run-start:")[1].splitlines() if ln.strip().startswith("- ")]
     assert hooks[0] == '- "{{ require_build_guard() }}"'
     assert dbt_guard.GUARD_ENV in (ROOT / "dbt_project" / "macros" / "require_build_guard.sql").read_text()
+
+
+@pytest.mark.parametrize(("callers", "sent"), [(None, "false"), ("true", "true")])
+def test_dbt_sends_no_usage_statistics_unless_asked(fake, tmp_path, callers, sent):
+    """#5106: with the network frozen, dbt hung for hours while posting them."""
+    shows = tmp_path / "shows"
+    shows.write_text('#!/bin/sh\necho "stats=$DBT_SEND_ANONYMOUS_USAGE_STATS"\n')
+    shows.chmod(0o755)
+    env = {k: v for k, v in fake.items() if k != "DBT_SEND_ANONYMOUS_USAGE_STATS"} | {"DBT_BIN": str(shows)}
+    if callers:
+        env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = callers
+    out = subprocess.run(_cmd("parse"), env=env, capture_output=True, text=True, timeout=60)
+    assert out.stdout.strip() == f"stats={sent}"
