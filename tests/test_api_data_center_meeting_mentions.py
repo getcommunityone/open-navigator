@@ -25,8 +25,9 @@ class _Conn:
         self, rows=None, counts=None, error: Exception | None = None, by_state=None, by_place=None,
         lean=None, lean_error: Exception | None = None,
         meetings=None, speakers=None, extras_error: Exception | None = None,
-        lean_cols=None, bills=None, intros=None, openpublica=None,
+        lean_cols=None, bills=None, intros=None, openpublica=None, counted=False,
     ):
+        self.counted = counted  # #5136: whether topic_meeting is in this database
         # #1136: the lean mart's column probe and the related-bills read are kept apart from ``calls``.
         self.lean_cols = lean_cols or []
         self.bills = bills or []
@@ -49,6 +50,9 @@ class _Conn:
         if "pg_attribute" in sql:
             self.probes.append((sql, params))
             return [{"column_name": c} for c in self.lean_cols]
+        if sql == data_centers._COUNTED_PROBE_SQL:
+            self.probes.append((sql, params))
+            return [{"counted": 1}] if self.counted else []
         if "topic_legislation_bill" in sql:
             self.probes.append((sql, params))
             return self.bills
@@ -655,3 +659,12 @@ def test_openpublica_jump_url_edge_cases_and_missing_table(get) -> None:
     resp = get(_NoOpenPublica(rows=[r_none], counts=_COUNTS))
     assert resp.status_code == 200
     assert resp.json()["items"][0]["jump_url"] is None
+
+
+@pytest.mark.parametrize("params", [{}, {"state": "GA"}, {"state": "GA", "group": "meeting"}, {"quotes_per_state": 3}])
+def test_every_list_and_count_holds_the_meetings_the_map_counts(get, params):
+    """Our numbers always match (AGENTS.md, #5136): the page counted 9,863 meetings by state where the map counted 9,590."""
+    conn = _Conn(by_place=_PLACES, counts=_COUNTS, lean_cols=["excluded_no_item"], counted=True)
+    assert get(conn, params).status_code == 200
+    mention_sql = [sql for sql, _ in conn.calls if "FROM data_center_meeting_mention m" in sql]
+    assert len(mention_sql) >= 3 and all(data_centers.COUNTED_MEETING_SQL in sql for sql in mention_sql)

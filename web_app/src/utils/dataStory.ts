@@ -298,8 +298,7 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
   const sitesOnRecord = siteTotal(k)
   // Counts from meeting recordings and transcripts lead; counts from other sources follow with their source named.
   const all: StoryStat[] = [
-    // #2077: the lead count is the meetings the map and the headline count (the topic's readings), when they are known; the
-    // wider mention set stays in the passages count's own words below.
+    // #2077, #5136: the lead count is the meetings the map and the headline count; the passages come from those same meetings.
     { key: 'meetings', value: readMeetings ?? mentions?.counts?.meetings ?? 0, label: dataCenterMeetingsLabel() },
     { key: 'passages', value: mentions?.counts?.passages ?? 0, label: readMeetings != null && mentions?.counts?.meetings != null ? `meeting passages quoted, from ${fmt(mentions.counts.meetings)} meetings whose records mention data centers` : 'meeting passages quoted' },
     // #1292: the list's own total when served (it counts undated agendas too), so the tile and its list agree.
