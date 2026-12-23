@@ -87,3 +87,19 @@ def test_index_skipped_when_present_and_concurrent_when_not():
     assert lock_safe.ensure_index(conn, "bronze.t", "idx_a", "(a)") is True
     assert ddl(cur) == ["CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON bronze.t (a)"]
     assert conn.autocommit is False
+
+
+def test_start_up_loaders_use_the_helper_not_a_bare_alter_2345() -> None:
+    """Loaders moved onto ensure_columns must not run ADD COLUMN IF NOT EXISTS themselves."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    moved = [
+        "ingestion/src/ingestion/irs/bmf_refresh.py",
+        "llm/src/llm/votes/extract_votes.py",
+        "llm/src/llm/claude/load_pass2.py",
+    ]
+    for rel in moved:
+        text = (root / rel).read_text()
+        assert "ADD COLUMN IF NOT EXISTS" not in text, rel
+        assert "ensure_columns" in text, rel

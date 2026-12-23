@@ -28,6 +28,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from core_lib.db.lock_safe import ensure_columns
 from loguru import logger
 
 from llm.typesafe.episodes import (
@@ -65,7 +66,7 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     PRIMARY KEY (video_id, vote_no)
 )
 """
-ALTER_SQL = f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS no_opposition boolean"
+NEW_COLUMNS = {"no_opposition": "boolean"}  # added lock-safe (#2345)
 UPSERT_SQL = f"""
 INSERT INTO {TABLE} (video_id, vote_no, start_seconds, motion_text, result, ayes, nays, abstentions, unanimous,
                      no_opposition, call_text, passage, extractor_version, extracted_at)
@@ -496,7 +497,9 @@ def write_votes(conn: Any, video_id: str, votes: Iterable[Vote]) -> None:
     """Upsert this video's votes in one transaction. Other videos are never touched."""
     with conn.cursor() as cur:
         cur.execute(CREATE_SQL)
-        cur.execute(ALTER_SQL)
+    conn.commit()
+    ensure_columns(conn, TABLE, NEW_COLUMNS)
+    with conn.cursor() as cur:
         for v in votes:
             cur.execute(
                 UPSERT_SQL,
