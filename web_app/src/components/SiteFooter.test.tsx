@@ -1,6 +1,7 @@
 // Release review v1.0.0-rc.1 (2026-12-18) + target sitemap item E (#5104, #5143).
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { expect, it } from 'vitest'
 import SiteFooter from './SiteFooter'
 
@@ -22,9 +23,10 @@ it('names the About section Our aims, still at #impact', () => {
   expect(html).not.toMatch(/>Impact</)
 })
 
-it('names the place list All places and folds Topics into Data stories (#4588)', () => {
+it('names the place list All places and aligns section links with the top nav (#4588, #5166)', () => {
   expect(html).toContain('All places')
-  expect(html).toContain('Data stories')
+  expect(html).toContain('Topics / Stories')
+  expect(html).toContain('Maps / Explore')
   expect(html).not.toContain('href="/browse-topics"')
 })
 
@@ -49,4 +51,23 @@ it('leaves the Maps / Explore footer link unscoped and keeps an anchor after the
   const scoped = renderAt('/stories?state=AL&city=Tuscaloosa')
   expect(scoped).toMatch(/href="\/data-explorer\/map\/us\/2024\/median_household_income"/)
   expect(scoped).toMatch(/href="\/about\?state=AL&amp;city=Tuscaloosa#impact"/)
+})
+
+it('carries a town page place onto footer links when cached (#5166)', () => {
+  const client = new QueryClient()
+  client.setQueryData(['place', 'tuscaloosa_0177256'], {
+    jurisdiction_id: 'tuscaloosa_0177256',
+    name: 'Tuscaloosa',
+    state_code: 'AL',
+    jurisdiction_type: 'city',
+  })
+  const townFooter = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/jurisdiction/tuscaloosa_0177256']}>
+        <SiteFooter />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(townFooter).toMatch(/<a[^>]*href="\/how-it-works\?state=AL&amp;city=Tuscaloosa"[^>]*>How it works<\/a>/)
+  expect(townFooter).toMatch(/<a[^>]*href="\/stories\?state=AL&amp;city=Tuscaloosa"[^>]*>Topics \/ Stories<\/a>/)
 })
