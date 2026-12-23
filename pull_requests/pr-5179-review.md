@@ -4,40 +4,38 @@ branch: fix/5155-place-counts-follow-topic-meeting
 title: "fix(topics): count a place's found meetings from the nightly topic_meeting table"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: 66bcc1cfd6e55eb5333a359573cdf17ac2e2ca32
+reviewer: claude-code
+head_sha: ce66b57d29355bcceb21c62a0865614fca47ccf7
 verdict: approve
 ---
 
-# PR Review: fix(topics): count a place's found meetings from the nightly topic_meeting table
+# PR Review: count a place's found meetings from the nightly topic_meeting table
 
 ## Summary
 
-Automated review (#648) for PR #5179 on `fix/5155-place-counts-follow-topic-meeting`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #5155. The question maps' `meetings_found` now comes from `topic_meeting`, the table the state and national totals
+count, instead of `topic_place_meeting`, which no scheduled job rebuilds. This review was written by the session that
+wrote the change.
 
-## Scope of Change
+## Scope of change
 
-- `api/routes/topic_question_readings.py`
-- `dbt_project/selectors.yml`
-- `dbt_project/tests/assert_topic_place_meeting_within_topic_meeting_year.sql`
-- `packages/hosting/src/hosting/topic_nightly.py`
-- `packages/hosting/tests/test_topic_nightly_4582.py`
-- `tests/db/test_found_places_from_topic_meeting_5155.py`
-- `web_docs/docs/development/nightly-rebuild-guard.md`
+API SQL (`_FOUND_PLACES`), the nightly job's model list and test exclusions, one dbt test, one selector, docs and tests.
 
-## CI Status
+## Evidence
 
-See the PR checks on `66bcc1cfd6e5`.
+- Local warehouse, 2026-12-23: 29,981 of 88,788 counts in the old table differ from the record. For two topics, nationally
+  and in Alabama, the new counts are higher than the old and below the state totals. About 0.2 s nationally.
+- The rewritten dbt test's SQL returns no rows on the local warehouse, for every topic.
+- `tests/db/test_found_places_from_topic_meeting_5155.py`: 3 passed on a throwaway Postgres (wrong-state, undrawable and
+  unattributed meetings are left out; the scope filter; the larger of the live and the read count).
+- `test_topic_nightly_4582.py`: 33 passed. The API reading tests pass.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Checks
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Protected tables:** none released or rebuilt. `meeting_video_jurisdiction` isn't tagged, and no foreign key points at
+  it. A trial select kept 279,215 of 279,566 rows, added 6,319 and changed the government of 2,272.
+- **Fabricated data, privacy, neutrality:** counts of public meetings per government only.
+- **Docs:** `nightly-rebuild-guard.md` says which fix was chosen.
 
 ## Findings
 
@@ -47,11 +45,12 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- `greatest()` keeps a reading's older, higher `meetings_discussed` until `topic_place_reading` is next rebuilt (182 of
+  3,006 places on 2026-12-23). Part of that is by design: it also counts meetings only the full read found.
 
 ## Verdict
 
