@@ -770,6 +770,25 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_audio_inventory (
 """
 
 
+AUDIO_DDL = """
+CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_audio (
+    source           text        NOT NULL,
+    source_id        text        NOT NULL,
+    video_id         text,
+    meeting_id       text,
+    blob_url         text,
+    bytes            bigint,
+    duration_seconds double precision,
+    codec            text,
+    bitrate_kbps     integer,
+    fetched_at       timestamptz NOT NULL DEFAULT now(),
+    status           text        NOT NULL,
+    error            text,
+    PRIMARY KEY (source, source_id)
+)
+"""
+
+
 def database_url() -> str:
     from dotenv import load_dotenv
 
@@ -825,6 +844,33 @@ def _record(conn, video_id: str, path: str, size_bytes: int) -> None:
         )
     conn.commit()
     _write_inventory(conn, [(video_id, "target", path, size_bytes)])
+    _write_audio_row(conn, video_id, path, size_bytes, source=audio_source(video_id))
+
+
+def audio_source(video_id: str) -> str:
+    """``openpublica`` for ``openpublica:<meeting_id>`` ids (#4127), else ``youtube``."""
+    return "openpublica" if video_id.startswith("openpublica:") else "youtube"
+
+
+def _write_audio_row(
+    conn, video_id: str, path: str, size_bytes: int, *, source: str = "youtube", kbps: int | None = None
+) -> None:
+    """One row per (source, source_id) in ``bronze.bronze_meeting_audio`` (#2970); re-runs update it."""
+    with conn.cursor() as cur:
+        cur.execute(AUDIO_DDL)
+        cur.execute(
+            """
+            INSERT INTO bronze.bronze_meeting_audio
+                (source, source_id, video_id, blob_url, bytes, codec, bitrate_kbps, status)
+            VALUES (%s, %s, %s, %s, %s, 'opus', %s, 'stored')
+            ON CONFLICT (source, source_id) DO UPDATE
+            SET blob_url = EXCLUDED.blob_url, bytes = EXCLUDED.bytes,
+                bitrate_kbps = COALESCE(EXCLUDED.bitrate_kbps, bronze.bronze_meeting_audio.bitrate_kbps),
+                fetched_at = now(), status = 'stored', error = NULL
+            """,
+            (source, video_id, video_id if source == "youtube" else None, path, size_bytes, kbps),
+        )
+    conn.commit()
 
 
 def record_inventory(conn, items: list[tuple[str, str, str, int]]) -> None:
