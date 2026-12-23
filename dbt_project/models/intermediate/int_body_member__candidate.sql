@@ -10,7 +10,7 @@
 
     Sources, in order of trust:
       officials       person_government (office 'government', with a place) and its terms (person_government_term):
-                      mayors and council members on the place's own governing body. Rows from the council roster
+                      mayors and council members on the place's own governing body, by title (holds_governing_seat, #5152). Rows from the council roster
                       scraper (person_id 'ocd-membership/scraped-...') say source 'council_roster'.
       legistar        current Legistar office records (stg_legistar__office_record); the body name is resolved with
                       the same title rules as meetings (macros/governing_body_title.sql). The member is tied to a
@@ -98,6 +98,8 @@ officials as (
         s.source_url,
         0.95::numeric(3, 2)                      as confidence
     from official_seat as s
+    -- #5152: officials data also lists staff, judges and other boards' members; only a seat on the body counts.
+    where {{ holds_governing_seat('s.role_title') }}
 ),
 
 legistar_rec as (
