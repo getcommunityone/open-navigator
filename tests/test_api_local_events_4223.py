@@ -27,9 +27,17 @@ ROW = {
 
 
 class _Conn:
-    def __init__(self, place: Any = None, rows: list[Any] | None = None, error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        place: Any = None,
+        rows: list[Any] | None = None,
+        error: Exception | None = None,
+        execute_errors: list[Exception | None] | None = None,
+    ) -> None:
         self.place, self.rows, self.error = place, rows or [], error
+        self.execute_errors = list(execute_errors or [])
         self.fetched: list[tuple[str, tuple[Any, ...]]] = []
+        self.executed: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any) -> Any:
         return self.place
@@ -39,6 +47,14 @@ class _Conn:
         if self.error:
             raise self.error
         return self.rows
+
+    async def execute(self, sql: str, *params: Any) -> Any:
+        self.executed.append((sql, params))
+        if self.execute_errors:
+            err = self.execute_errors.pop(0)
+            if err is not None:
+                raise err
+        return "OK"
 
     def acquire(self) -> _Conn:
         return self
@@ -118,6 +134,39 @@ def test_a_table_not_published_yet_is_an_empty_list(get) -> None:
 def test_the_mart_leaves_out_religious_hosts_and_shows_off_the_calendar() -> None:
     sql = (Path(__file__).parents[1] / "dbt_project/models/marts/local_event.sql").read_text()
     assert "not like 'X%'" in sql and "v.on_calendar" in sql
+
+
+def test_empty_place_events_records_coverage_gap(get) -> None:
+    conn = _Conn(CITY, rows=[])
+    res = get(conn, "/api/places/testville_0100001/events")
+    assert res.status_code == 200 and res.json()["total"] == 0
+    assert len(conn.executed) == 1
+    sql, params = conn.executed[0]
+    assert "bronze.local_event_coverage_gap" in sql
+    assert "ON CONFLICT (jurisdiction_id) DO UPDATE" in sql
+    assert params == ("testville_0100001", "AL", "Testville")
+
+
+def test_empty_place_events_creates_gap_table_on_first_run(get) -> None:
+    conn = _Conn(CITY, rows=[], execute_errors=[asyncpg.exceptions.UndefinedTableError("missing table"), None, None])
+    res = get(conn, "/api/places/testville_0100001/events")
+    assert res.status_code == 200 and res.json()["total"] == 0
+    assert len(conn.executed) == 3
+    assert "CREATE TABLE IF NOT EXISTS bronze.local_event_coverage_gap" in conn.executed[1][0]
+    assert "INSERT INTO bronze.local_event_coverage_gap" in conn.executed[2][0]
+
+
+def test_non_empty_place_events_does_not_record_coverage_gap(get) -> None:
+    conn = _Conn(CITY, rows=[ROW])
+    res = get(conn, "/api/places/testville_0100001/events")
+    assert res.status_code == 200 and res.json()["total"] == 7
+    assert conn.executed == []
+
+
+def test_coverage_gap_write_failure_never_breaks_events_response(get) -> None:
+    conn = _Conn(CITY, rows=[], execute_errors=[RuntimeError("read-only role")])
+    res = get(conn, "/api/places/testville_0100001/events")
+    assert res.status_code == 200 and res.json()["total"] == 0
 
 
 def test_ticketmaster_shows_are_served_only_at_public_venues_4556(get) -> None:

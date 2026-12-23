@@ -26,6 +26,52 @@ tracer = trace.get_tracer(__name__)
 # ticketmaster: Ticketmaster shows, at our public venues only (#4556).
 HostKind = Literal["venue", "ticketmaster", "nonprofit", "city"]
 
+COVERAGE_GAP_TABLE = "bronze.local_event_coverage_gap"
+
+CREATE_COVERAGE_GAP_TABLE_SQL = f"""
+CREATE TABLE IF NOT EXISTS {COVERAGE_GAP_TABLE} (
+    jurisdiction_id text PRIMARY KEY,
+    state_code      text NOT NULL,
+    place_name      text,
+    first_seen_at   timestamptz NOT NULL DEFAULT now(),
+    last_seen_at    timestamptz NOT NULL DEFAULT now(),
+    hit_count       integer NOT NULL DEFAULT 1,
+    status          text NOT NULL DEFAULT 'pending'
+)
+"""
+
+UPSERT_COVERAGE_GAP_SQL = f"""
+INSERT INTO {COVERAGE_GAP_TABLE} (jurisdiction_id, state_code, place_name, first_seen_at, last_seen_at, hit_count, status)
+VALUES ($1, $2, $3, now(), now(), 1, 'pending')
+ON CONFLICT (jurisdiction_id) DO UPDATE SET
+    hit_count = {COVERAGE_GAP_TABLE}.hit_count + 1,
+    last_seen_at = now(),
+    place_name = coalesce(EXCLUDED.place_name, {COVERAGE_GAP_TABLE}.place_name)
+"""
+
+
+async def record_coverage_gap(conn: Any, place: Any) -> bool:
+    """Record a deduplicated, privacy-safe gap row when a place has 0 upcoming local events (#5094).
+
+    Never stores IP, headers, user agent, or session data. Best-effort: failures are logged and never
+    break the public events response.
+    """
+    jid = place["jurisdiction_id"]
+    state_code = (place.get("state_code") or "").strip().upper()
+    place_name = place.get("name")
+    if not jid or not state_code:
+        return False
+    try:
+        try:
+            await conn.execute(UPSERT_COVERAGE_GAP_SQL, jid, state_code, place_name)
+        except asyncpg.exceptions.UndefinedTableError:
+            await conn.execute(CREATE_COVERAGE_GAP_TABLE_SQL)
+            await conn.execute(UPSERT_COVERAGE_GAP_SQL, jid, state_code, place_name)
+        return True
+    except Exception as e:  # noqa: BLE001
+        logger.warning("local_events.coverage_gap failed for {}: {}", jid, e)
+        return False
+
 
 class LocalEvent(BaseModel):
     local_event_id: str
@@ -174,7 +220,19 @@ async def place_events(
                 place = await place_by_id(conn, jid)
                 if place is None:
                     raise HTTPException(status_code=404, detail="No place matches")
-                return await _read(conn, jurisdiction_id=place["jurisdiction_id"], state=None, kind=None, limit=limit)
+                result = await _read(conn, jurisdiction_id=place["jurisdiction_id"], state=None, kind=None, limit=limit)
+                is_empty = result.total == 0
+                span.set_attribute("local_events.empty", is_empty)
+                if is_empty:
+                    recorded = await record_coverage_gap(conn, place)
+                    span.set_attribute("local_events.coverage_gap_recorded", recorded)
+                    logger.info(
+                        "local_events.coverage_gap place={} state={} recorded={}",
+                        place["jurisdiction_id"],
+                        place.get("state_code"),
+                        recorded,
+                    )
+                return result
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001

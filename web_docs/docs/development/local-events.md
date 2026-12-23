@@ -78,6 +78,17 @@ pixels the buttons go under the words.
 | `GET /api/places/{jurisdiction_id}/events` | One place's events dated today or later, soonest first |
 | `GET /api/events?state=&city=&kind=` | The same for a town, a state or everywhere. An unknown city returns nothing; it never falls back to the state |
 
+### Coverage gaps (#5094)
+
+On the town front page and home page, the **Local events** pill is shown only when a place has at least one upcoming
+event (never `0`), and **Coming up in [Place]** is labeled **Public meetings** so readers can tell the two apart.
+
+When `GET /api/places/{jurisdiction_id}/events` returns `total == 0` for a known place, it best-effort upserts a
+deduplicated, privacy-safe row into `bronze.local_event_coverage_gap` (one row per `jurisdiction_id`, incrementing
+`hit_count` and updating `last_seen_at`, with no IP, headers, user agent, or session data) and emits span attributes
+`local_events.empty` and `local_events.coverage_gap_recorded`. Failures to write the gap row are logged and never break
+the response.
+
 A repeating event is listed once (#4426). Rows with the same title from the same host in the same place are one series:
 the list shows its next date, and `more_dates` counts its later dates ("and 52 more dates" on the row). The days inside a
 run the host prints as a range (Holidays on the Plaza) belong to that run and are not counted. `total` counts events after

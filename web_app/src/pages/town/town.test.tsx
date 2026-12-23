@@ -467,6 +467,29 @@ describe('the front page', () => {
     expect(frontWeeks([{ week_start: 'b', is_quiet: true }, { week_start: 'a', is_quiet: false }])).toEqual({ lead: 'a', newest: 'b' })
     expect(frontWeeks([])).toEqual({ lead: undefined, newest: undefined })
   })
+
+  it('hides the local events badge at 0 and labels it clearly above 0 (#5094)', () => {
+    const e = edition({ meetings: [line({ title: 'Story' })] })
+    const hidden = draw(<TopStories edition={e} place={town} today="2026-12-18" eventsBadge={{ count: 0, to: '/place/t/events', label: 'Local events' }} />)
+    expect(hidden).not.toContain('upcoming-events-badge')
+    const shown = draw(
+      <TopStories
+        edition={e}
+        place={town}
+        today="2026-12-18"
+        eventsBadge={{ count: 4, to: '/place/t/events', label: 'Local events', title: 'Shows, festivals, city and nonprofit events.' }}
+      />,
+    )
+    expect(shown).toContain('upcoming-events-badge')
+    expect(shown).toContain('Local events')
+    expect(shown).toContain('Shows, festivals, city and nonprofit events.')
+    expect(shown).toContain('>4<')
+  })
+
+  it('labels Coming up as public meetings (#5094)', () => {
+    const html = draw(<ComingUp items={meetingsComingUp([meeting()], '2026-12-18')} today="2026-12-18" place={town} />)
+    expect(html).toContain('Public meetings')
+  })
 })
 
 describe('what each tab ends in', () => {
