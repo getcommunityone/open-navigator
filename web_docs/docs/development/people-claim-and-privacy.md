@@ -209,6 +209,56 @@ as text rather than a foreign key for the same reason.
 **Nothing is published or emailed automatically.** Every edit is stored `pending` and shown on the site only after the
 owner approves it. Approving edits and reviewing pending claims is an owner task; there is no screen for it yet.
 
+## Claiming an organization's page (#4316)
+
+An organization (nonprofit, place of worship, company) page, `/organizations/<master_org_id>`, has **Is this your
+organization?**. A signed-in person can claim it, ask for a correction, or ask for it to be removed.
+
+**How the check works.** The API reads the website we already hold for the organization (`mdm_organization.website`, or
+the curated company table's `website_url`) and the domain of the signed-in user's sign-in email. The claim is `verified`
+(`verified_via='website_domain'`) only when **all** of these hold:
+
+- the sign-in email is verified (`user.is_verified`; Google, Facebook and GitHub sign-ins are);
+- the email's domain equals the website's host (without `www.`) or is a subdomain of it (`mail.example.org` for
+  `example.org`). A parent domain or a lookalike suffix does not match;
+- neither domain is a shared one. A mailbox host (gmail.com, outlook.com, yahoo.com and similar) never verifies, and
+  neither does an organization whose recorded website is itself on a shared host (a Facebook page, a Google Sites page).
+  The list is `SHARED_DOMAINS` in `api/routes/organization_claims.py`.
+
+Everything else is `pending` for review by hand (the review screen is [#1070](https://github.com/getcommunityone/open-navigator/issues/1070)).
+A reviewed and refused claim is `rejected`. A claimant's name and email are never returned, shown or logged: the API
+answers with ids and status only, and the public "From the organization" answer names nobody.
+
+**Endpoints** (`api/routes/organization_claims.py`, registered before the organization page route so `claim` is not read
+as an organization id):
+
+| Method and path | Body or query | Returns |
+|---|---|---|
+| `POST /api/organizations/claim` | `{master_org_id}` | the claim: `organization_claim_id`, `master_org_id`, `status`, `verified_via`; `404` for an unknown organization |
+| `GET /api/organizations/claim` | `?master_org_id=` | the current user's claim, or `null` |
+| `POST /api/organizations/claim/{organization_claim_id}/edits` | `{field, new_value}` | the stored edit, `status: pending` |
+| `GET /api/organizations/claim/from-organization` | `?master_org_id=` (public) | the newest approved `description`, `website_url` and `contact`, each `null` when none |
+
+`field` is `description`, `website_url`, `contact`, `correction` or `removal`. The first three need a `verified` claim; a
+correction or removal request is accepted on a `pending` claim too. `website_url` must be `https://`; `new_value` is at
+most 4,000 characters. Only the claim's own user can add edits; anyone else gets `404`.
+
+**Storage.** Two app-owned tables, created by `Base.metadata.create_all` (not dbt, because dbt rebuilds the organization
+tables): `organization_claim` (PK `organization_claim_id`, FK `user_id` → `user`, `master_org_id` as text, unique on
+`master_org_id, user_id`) and `organization_profile_edit` (PK `organization_profile_edit_id`, FK `organization_claim_id` →
+`organization_claim`). Both are in `RUNTIME_OWNED` (never overwritten by a publish) and in
+`RUNTIME_WRITTEN_SERVED_TABLES`, because the public from-organization read sits under the cached `/api/organizations`
+prefix.
+
+**What shows.** Nobody edits the record itself (IRS figures, meeting mentions). An approved description, website or
+contact shows on the page as **From [organization]**, in its own block above the record, with the line that it is written
+by the organization and is not an endorsement. The claim form repeats that a claimed page is not an endorsement and
+carries the neutral line (`NEUTRAL_LINE`). Nothing is published or emailed automatically: every edit is stored `pending`.
+Approving edits and reviewing pending claims is still an owner task, with no screen yet (#1070).
+
+**Deploy note.** The Neon revoke list in migration 119 names the older runtime tables; the two new tables need the same
+revoke in a later migration, which waits for the owner's publish.
+
 ## Search engines (#2224)
 
 A person page (`/person/<id>`) is indexed by search engines only when the person is a public official on the record:
