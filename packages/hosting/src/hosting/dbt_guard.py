@@ -122,6 +122,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("give a dbt command after --, for example: -- build --select topic_question")
 
     env = dict(os.environ)
+    # dbt posts usage statistics after every command. With the network frozen that post never returns, and two nightly
+    # runs hung on it (#5106). A build needs only the local database.
+    env.setdefault("DBT_SEND_ANONYMOUS_USAGE_STATS", "false")
     if dbt_command(args):
         if acquire(lock_path(), args, opts.wait_minutes * 60) is None:
             return EXIT_BUSY
