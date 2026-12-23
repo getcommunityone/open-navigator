@@ -11,9 +11,9 @@ by hand, and the week of 2026-12-07's editions went out with no topics. This com
    night's transcripts are in ``event_documents`` before they are tagged. Each of its models rolls its own rebuild
    back rather than lose rows.
 4. ``dbt build --select <NIGHTLY_MODELS>`` with ``keyword_scan_batch``: the topic scan (newest transcripts first),
-   its links, the meeting list the edition reads, and the weekly edition. ``weekly_edition`` only appends a finished
-   week, so the Monday run adds last week with its topics. The ``on-run-end`` hook republishes the ``public`` views
-   (``publish_public_serving``, view mode, this database only).
+   its links, the meeting list the edition reads, the topic and recorded meeting counts (#5103), and the weekly
+   edition. ``weekly_edition`` only appends a finished week, so the Monday run adds last week with its topics. The
+   ``on-run-end`` hook republishes the ``public`` views (``publish_public_serving``, view mode, this database only).
 5. Row counts after; a table that lost more than 10% of its rows is reported as a failure (the live week,
    ``weekly_edition_live_item``, is counted but not checked: it starts empty each Monday).
 6. Moves the local API's data version (``hosting.warm_api``), so the site drops its cached answers.
@@ -51,7 +51,8 @@ from loguru import logger
 from hosting import dbt_guard, nightly_guard
 
 #: The models rebuilt each night, by name and in build order (#4582). Never a ``+model`` walk. None may be tagged
-#: ``protected_after_drop``; the incremental topic models were released from it on #4582 (owner, option 1).
+#: ``protected_after_drop``; the incremental topic models were released from it on #4582 (owner, option 1)
+#: and the two yearly counts on #5103 (owner).
 NIGHTLY_MODELS: tuple[str, ...] = (
     "int_transcript_keyword_topic",  # incremental: tags transcripts not yet in the scan log
     "int_transcript_keyword_scan",  # incremental: logs what was scanned, same run and same batch
@@ -59,6 +60,12 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "student_event_video",
     "int_recorded_meeting",
     "meeting_source_map",
+    # The counts every map and share reads (#5103). They used to refresh only by hand, so the maps fell behind.
+    "topic_meeting",
+    "topic_meeting_year",
+    "recorded_meeting_year",
+    "recorded_meeting_county",
+    "topic_outcome_count",
     "int_weekly_edition__meeting",
     "int_weekly_edition__meeting_copy",
     "int_weekly_edition__member",
@@ -68,6 +75,16 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "weekly_edition_item",  # incremental append: that week's lines
     "weekly_edition_live_item",  # this week so far, on the town page (#4600)
     "str_alliance",  # counts short-term rental links; its test fails when only the links are rebuilt
+)
+
+#: Tests left out of the topics step (#5103). dbt picks them up because they read the counts above, but each compares
+#: them with a table this job doesn't rebuild, so ordinary drift would fail the morning: the trending terms (rebuilt by
+#: hand one state at a time, trending-terms-and-hot-words.md) and two models still tagged protected_after_drop. They
+#: still run whenever those tables are rebuilt.
+TOPICS_EXCLUDED_TESTS: tuple[str, ...] = (
+    "assert_trending_meeting_base_matches_recorded_year",
+    "assert_topic_place_meeting_within_topic_meeting_year",
+    "assert_topic_meeting_lean_within_topic_meeting_year",
 )
 
 #: The guarded meeting and transcript rebuild (#4523), without the three topic tests dbt's eager test selection pulls in
@@ -142,6 +159,8 @@ def build_steps(batch: int) -> list[tuple[str, list[str]]]:
                 "build",
                 "--select",
                 *NIGHTLY_MODELS,
+                "--exclude",
+                *TOPICS_EXCLUDED_TESTS,
                 "--vars",
                 json.dumps({"keyword_scan_batch": int(batch)}),
             ],
