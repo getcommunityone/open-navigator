@@ -464,7 +464,7 @@ For bulk data access, API integration, or civic tech collaborations, reach out t
 - Yes **Link to Datamuse:** Required (or strongly requested) for free tier users
 - Yes **Credit in documentation:** Mention "Powered by Datamuse API"
 - Example: `<a href="https://www.datamuse.com/">Powered by Datamuse API</a>`
-- Used in search via the cached backend endpoint `GET /api/search/related` (related-term chips on `/search`, credited inline with "via Datamuse"). An API key (`DATAMUSE_API_KEY`) will be required starting 2027-02-01.
+- Available via the cached backend endpoint `GET /api/search/related` (removed from the `/search` UI in `#5123` to avoid off-topic suggestions). An API key (`DATAMUSE_API_KEY`) will be required starting 2027-02-01.
 
 **Restrictions:**
 - No **No scraping of web interfaces** - Use official API, not web scraping
