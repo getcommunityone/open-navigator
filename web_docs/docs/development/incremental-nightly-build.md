@@ -296,11 +296,16 @@ What we do about each:
 - **The swaps that remain wait at most `swap_guard`'s `lock_timeout` (10 s) per attempt and retry** for about 30
   minutes (`postgres__rename_relation`, `dbt_project/macros/swap_guard.sql`), so a long reader delays a swap instead
   of discarding a finished build. See [Non-blocking table rebuilds](./non-blocking-table-rebuilds.md).
+- **Backup removal is done (#2396).** The removal of `__dbt_backup` waits at most 5 s per attempt, then renames the
+  backup aside instead of waiting.
+- **Loader helper (#2345).** `core_lib.db.lock_safe` has `ensure_columns` and `ensure_index`. Both read the catalog
+  first and run no DDL (so take no lock) when nothing is missing; otherwise they use a 5 s `lock_timeout` with retries,
+  and indexes are built `CREATE INDEX CONCURRENTLY`. `llm.enrichment.load_meeting_transcripts` uses it first; the other
+  loaders move over under the same issue.
 - **Still open on #2345:**
-  - dbt's removal of `__dbt_backup` runs after commit with no `lock_timeout`, so it can wait without limit and stall
-    readers behind it (the December 7 chain). It needs the same short timeout and retry, and to leave the backup for
-    the next run rather than wait.
-  - Indexes added outside a build should use `CREATE INDEX CONCURRENTLY`.
+  - A swap backup's FK constraints should be dropped, with a short timeout, before its removal (needs a rebuild hold).
+  - The other loaders still run `CREATE INDEX IF NOT EXISTS` (SHARE lock, blocks writes) and
+    `ADD COLUMN IF NOT EXISTS` at start-up; move them onto the helper.
   - Loaders should make no schema change at run time. On December 15, 2026, 30 modules under `packages/*/src` still
     ran `ADD COLUMN IF NOT EXISTS` when they start. New columns belong in a one-off migration step (a loader's
     `--migrate`) run with a short `lock_timeout` and retry, so a normal run only inserts and updates.
