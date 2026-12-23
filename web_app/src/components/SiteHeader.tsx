@@ -335,10 +335,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return query ? `/search?${query}` : '/search'
   }
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    // Approved target sitemap (#5104, #5143): identical four main destinations on desktop and phone.
+    // Locked owner-confirmed top nav (#5174): Your Town, Data Stories, Search on desktop and phone.
     { key: 'places', label: 'Your Town', href: `/your-town${carried}`, onClick: () => navigate(`/your-town${carried}`) },
-    { key: 'stories', label: 'Topics / Stories', href: `/stories${carried}`, onClick: () => navigate(`/stories${carried}`) },
-    { key: 'explore', label: 'Maps / Explore', href: DATA_EXPLORER_ENTRY, onClick: () => navigate(DATA_EXPLORER_ENTRY) },
+    { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => navigate(`/stories${carried}`) },
     { key: 'search', label: 'Search', href: searchHref(''), onClick: () => navigate(searchHref('')) },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */

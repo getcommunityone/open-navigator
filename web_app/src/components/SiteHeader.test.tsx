@@ -112,16 +112,15 @@ describe('SiteHeader brand logo (#3287)', () => {
   })
 })
 
-describe('desktop and phone navigation parity (#4138, #5104, #5143)', () => {
-  it('renders the exact same four links in the desktop header and phone bar, carries the place, and marks the open one', async () => {
+describe('desktop and phone navigation parity (#4138, #5174)', () => {
+  it('locks the exact three top nav links on desktop and phone, carries the place, and marks the open one', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/search?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
     const expected = [
       ['Your Town', `/your-town${q}`],
-      ['Topics / Stories', `/stories${q}`],
-      ['Maps / Explore', '/data-explorer/map/us/2024/median_household_income'],
+      ['Data Stories', `/stories${q}`],
       ['Search', `/search${q}`],
     ]
 
