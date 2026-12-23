@@ -314,9 +314,45 @@ describe('the front page', () => {
     expect(html).toContain('href="/meetings/video/abcdefghijk"')
     expect(html).toContain('>Zoning and land use<')
     expect(html).toContain('>Public meeting<')
-    expect(html).toMatch(/Approved • (?:Dec 8, 2026|\d+ days ago)/)
+    expect(html).toContain('data-testid="story-card-outcome">Approved<')
+    expect(html).toContain('Tue, Dec 8')
     expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
     expect(html).not.toContain('not photos of real places') // the line under the cards is gone (#4788)
+  })
+
+  it('names the meeting, colours only the outcome chip, and never titles a held item "Approve" (#5093)', () => {
+    const client = new QueryClient()
+    client.setQueryData(['meeting-headline', 'v1'], {
+      event_decision_id: 'd1',
+      headline: 'Approve outdoor festival review ordinance substitute',
+      outcome: 'Held',
+      primary_theme: 'Parks and Recreation',
+      vote_tally: { yes: 5, no: 0 },
+      approvedCount: 3,
+      deniedCount: 0,
+      heldCount: 4,
+      otherCount: 0,
+    })
+    const body = 'Community Development and Human Services Committee'
+    const e = edition({ meetings: [line({ title: 'Community Dev. Committee Meeting', source_id: 'v1', source_url: video, body_name: body, occurred_on: '2026-12-16' })] })
+    const news = { news_story_id: 'n1', title: 'A headline', publisher: 'Test Paper' } as NewsItem
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <TopStories edition={e} place={town} today="2026-12-23" leadNews={news} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('>Outdoor festival review</a>')
+    expect(html).toContain(`data-testid="story-card-meeting-name">${body} · Wed, Dec 16<`)
+    expect(html).toContain('story-card__chip--held" data-testid="story-card-outcome">On hold<')
+    expect(html).toContain('5–0 vote')
+    expect(html).toContain('7 decisions: 3 approved, 4 on hold')
+    expect(html).toContain('data-story-picture="events"')
+    expect(html).not.toContain('story-card__title--')
+    expect([...html.matchAll(/story-card__tag--(\w+)/g)].map((m) => m[1])).toEqual(['meeting', 'news'])
+    const css = readFileSync(new URL('../../components/place/StoryCard.css', import.meta.url), 'utf8')
+    expect(css.match(/\.story-card__subtitle \{([^}]*)\}/)?.[1]).not.toContain('nowrap')
   })
 
   it('credits each card picture in its corner: AI, CC0, with links to how it is made and the licence (#4788)', () => {

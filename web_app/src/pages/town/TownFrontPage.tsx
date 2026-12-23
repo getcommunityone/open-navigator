@@ -98,7 +98,7 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
       <p className="mb-3 text-sm text-gray-600" data-testid="top-stories-week">
         {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`}
         {leadNews ? ` and ${newsLabel}` : ''},{' '}
-        {ago ? `${ago.toLowerCase()}${edition.is_live ? ' so far' : ''} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
+        {ago ? `${ago.toLowerCase()}${edition.is_live && ago === 'This week' ? ' so far' : ''} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
       </p>
       {pills && (
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Choose the week">

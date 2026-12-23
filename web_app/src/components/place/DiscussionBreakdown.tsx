@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMeetings } from '../../api/meetings'
 import api from '../../lib/api'
+import { isProcedural, outcomeTone } from '../../utils/decisionOutcome'
 
 interface BreakdownRow {
   label: string
@@ -15,6 +16,7 @@ interface BreakdownResult {
   meetingsRead: number
   approvedCount: number
   deniedCount: number
+  heldCount: number
   otherCount: number
   yesVotes: number
   noVotes: number
@@ -23,6 +25,7 @@ interface BreakdownResult {
 interface MeetingDetailLite {
   decisions?: Array<{
     event_decision_id?: string
+    headline?: string | null
     primary_theme?: string | null
     outcome?: string | null
   }>
@@ -47,7 +50,7 @@ export function useDiscussionBreakdown(jurisdictionId: string | undefined) {
       const list = await fetchMeetings({ jurisdictionId: jurisdictionId!, sort: 'recent', limit: 6 })
       const meetings = list.items ?? []
       if (meetings.length === 0) {
-        return { topics: [], totalDecisions: 0, meetingsRead: 0, approvedCount: 0, deniedCount: 0, otherCount: 0, yesVotes: 0, noVotes: 0 }
+        return { topics: [], totalDecisions: 0, meetingsRead: 0, approvedCount: 0, deniedCount: 0, heldCount: 0, otherCount: 0, yesVotes: 0, noVotes: 0 }
       }
       const details = await Promise.all(
         meetings.map(async (m) => {
@@ -65,17 +68,20 @@ export function useDiscussionBreakdown(jurisdictionId: string | undefined) {
       let read = 0
       let approvedCount = 0
       let deniedCount = 0
+      let heldCount = 0
       let otherCount = 0
       for (const d of details) {
         if (!d) continue
         read += 1
         for (const dec of d.decisions ?? []) {
+          if (isProcedural(dec.headline)) continue // agenda and minutes votes (#5093)
           const theme = (dec.primary_theme || 'Other').trim()
           counts.set(theme, (counts.get(theme) ?? 0) + 1)
           total += 1
-          const out = (dec.outcome || '').toLowerCase()
-          if (/\b(approved|passed|adopted|granted|carried|confirmed)\b/.test(out)) approvedCount += 1
-          else if (/\b(denied|failed|rejected|defeated|vetoed)\b/.test(out)) deniedCount += 1
+          const tone = outcomeTone(dec.outcome)
+          if (tone === 'approved') approvedCount += 1
+          else if (tone === 'denied') deniedCount += 1
+          else if (tone === 'held') heldCount += 1
           else otherCount += 1
           if (dec.event_decision_id) decisionIds.push(dec.event_decision_id)
         }
@@ -102,7 +108,7 @@ export function useDiscussionBreakdown(jurisdictionId: string | undefined) {
           count,
           pct: total > 0 ? Math.round((count / total) * 100) : 0,
         }))
-      return { topics, totalDecisions: total, meetingsRead: read, approvedCount, deniedCount, otherCount, yesVotes, noVotes }
+      return { topics, totalDecisions: total, meetingsRead: read, approvedCount, deniedCount, heldCount, otherCount, yesVotes, noVotes }
     },
   })
 }
@@ -143,6 +149,12 @@ export default function DiscussionBreakdown({
             <span className="text-[#b91c1c]">{data.deniedCount} denied</span>
             <span className="mx-2 text-stone-400">·</span>
             <span className="text-[#15803d]">{data.approvedCount} approved</span>
+            {data.heldCount > 0 && (
+              <>
+                <span className="mx-2 text-stone-400">·</span>
+                <span className="text-[#b45309]">{data.heldCount} on hold</span>
+              </>
+            )}
             {data.otherCount > 0 && (
               <>
                 <span className="mx-2 text-stone-400">·</span>
@@ -156,6 +168,9 @@ export default function DiscussionBreakdown({
             ))}
             {Array.from({ length: Math.min(data.approvedCount, 40) }).map((_, i) => (
               <span key={`a-${i}`} className="h-3.5 w-3.5 bg-[#16a34a]" />
+            ))}
+            {Array.from({ length: Math.min(data.heldCount, 40) }).map((_, i) => (
+              <span key={`h-${i}`} className="h-3.5 w-3.5 bg-[#d97706]" />
             ))}
             {Array.from({ length: Math.min(data.otherCount, 40) }).map((_, i) => (
               <span key={`o-${i}`} className="h-3.5 w-3.5 bg-stone-400" />
@@ -243,7 +258,7 @@ export default function DiscussionBreakdown({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-400/70 pt-2.5 text-[11px] tracking-[0.08em] text-stone-700">
         <span>
-          Based on {data.totalDecisions} recorded decisions across the {data.meetingsRead} most recent {placeName} meetings
+          Based on {data.totalDecisions} recorded decisions across the {data.meetingsRead} most recent {placeName} meetings. Votes on the agenda and minutes are left out.
         </span>
         <span
           className="cursor-help rounded-full border border-stone-500 px-1.5 py-0.5 text-[10px] font-semibold"

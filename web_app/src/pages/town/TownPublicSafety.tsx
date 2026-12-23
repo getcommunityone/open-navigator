@@ -13,6 +13,7 @@ import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import LocalEventList, { LocalEventSource } from '../../components/place/LocalEventList'
 import { newsTopicLabel } from '../../components/place/PlaceNewsList'
 import TownFollow from '../../components/place/TownFollow'
+import { KindTag } from '../../components/place/StoryCard'
 import StoryPicture, { PictureCredit } from '../../components/StoryPicture'
 import '../../components/place/StoryCard.css'
 import type { StreetFocus } from '../../components/stance/pointLayers'
@@ -222,7 +223,6 @@ export function PublicSafetyBody({
 
 function PublicSafetyHeroCard({ item }: { item: PublicSafetyNewsItem }) {
   const label = newsTopicLabel(item.topic_slug)
-  const Icon = TOPIC_ICONS[item.topic_slug] ?? Shield
   const picture = topicPicture({ query_id: item.topic_slug, name: label })
   const meta = [item.publisher, item.story_at ? shortDate(item.story_at) : null].filter(Boolean).join(' • ')
   return (
@@ -230,10 +230,7 @@ function PublicSafetyHeroCard({ item }: { item: PublicSafetyNewsItem }) {
       <StoryPicture name={picture} className="story-card__picture" sizes="(min-width: 1024px) 760px, 100vw" />
       <div className="story-card__scrim" aria-hidden="true" />
       <div className="story-card__text">
-        <p className="story-card__kicker" data-testid="news-topic-badge">
-          <Icon aria-hidden="true" size={14} strokeWidth={2.25} />
-          {label}
-        </p>
+        <KindTag kind="news" subject={label} />
         <h3 className="story-card__title">
           <a href={item.url} target="_blank" rel="noopener noreferrer">
             {item.title}
