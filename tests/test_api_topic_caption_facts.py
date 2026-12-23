@@ -35,6 +35,10 @@ class _Conn:
                 return rows(params) if callable(rows) else rows
         return []
 
+    async def fetchval(self, sql: str, *params: Any):
+        rows = await self.fetch(sql, *params)
+        return next(iter(rows[0].values())) if rows else None
+
 
 class _Acquire:
     def __init__(self, conn):
@@ -601,21 +605,59 @@ def dc_v4_conn(**extra) -> _Conn:
     return base
 
 
-def test_data_centers_meetings_use_the_larger_count(get):
+def test_data_centers_meetings_are_the_maps_count(get):
+    """Our numbers match (AGENTS.md, #5103): never the wider mention count, which #4750 used when it was larger."""
     d = get(dc_v4_conn(), "data-centers").json()
     assert d["reading"] == "v4" and d["proposition"] == "all" and d["side"] == "public"  # #2592 default
-    # Owner decision (#4750): return the larger count (data_center_meeting_mention) when both are available.
-    assert d["meetings"] == 1859
-    assert d["meetings_listed"] is False
+    assert d["meetings"] == 46 + 30 == sum(s["meetings"] for s in d["states"])
     assert d["v1_basis"]["meetings"] == 1859
     assert d["v1_basis"]["covers"] == ["speakers", "votes", "caption_comments", "classifier_speakers"]
     assert [s["state_code"] for s in d["states"]] == ["VA", "GA"]
     assert d["lean_meetings"] == 148
 
 
-def test_data_centers_state_scope_uses_the_larger_count(get):
+def test_data_centers_state_scope_is_the_maps_count(get):
     d = get(dc_v4_conn(), "data-centers", {"state": "va"}).json()
-    assert d["meetings"] == max(46, d["v1_basis"]["meetings"]) and d["scope"]["level"] == "state"
+    assert d["meetings"] == 46 and d["scope"]["level"] == "state"
+
+
+#: Test stand-ins for the map's rows (/api/topics/{id}/places): a county government, a city in it, a city elsewhere and a
+#: school district, which belongs to no county.
+MAP_ROWS = [
+    {"jurisdiction_name": "Loudoun County", "jurisdiction_type": "county", "geoid": "51107", "meetings": 12},
+    {"jurisdiction_name": "Leesburg", "jurisdiction_type": "town", "geoid": "5144984", "meetings": 5},
+    {"jurisdiction_name": "Richmond", "jurisdiction_type": "city", "geoid": "5167000", "meetings": 9},
+    {"jurisdiction_name": "Loudoun County Public Schools", "jurisdiction_type": "school_district", "geoid": "5102250", "meetings": 3},
+    {"jurisdiction_name": "Ashburn", "jurisdiction_type": "city", "geoid": "5103000", "meetings": 0},
+]
+
+
+@pytest.mark.parametrize("topic", ["data-centers", "short-term-rentals"])
+def test_a_city_or_county_counts_what_the_map_counts(get, monkeypatch, topic):
+    """#5103: Tuscaloosa read 44 meetings in the caption and 47 on the map; its county read 0 and 53."""
+
+    async def places(conn, topic_id, state_code):
+        return 29, MAP_ROWS
+
+    async def county_of(conn, state_code):
+        return {"5144984": "51107", "5167000": "51760"}
+
+    monkeypatch.setattr(tcf, "_fetch_topic_places", places)
+    monkeypatch.setattr(tcf, "fetch_county_of", county_of)
+
+    def conn() -> _Conn:
+        c = dc_v4_conn() if topic == "data-centers" else v4_conn(LEAN_ROW)
+        c.routes = {tcf.COUNTY_NAME_SQL: [{"county": "Loudoun County"}], **c.routes}
+        c.fail = ("FROM jurisdiction_county ",)  # a copy without that table still answers (it was a 503)
+        return c
+
+    city = get(conn(), topic, {"state": "VA", "city": "Leesburg"}).json()
+    county = get(conn(), topic, {"state": "VA", "county_geoid": "51107"}).json()
+    assert city["meetings"] == 5 and city["place"] == "Leesburg"
+    assert county["place"] == "Loudoun County"
+    assert county["meetings"] == 12 + 5 and county["scope"]["level"] == "county"
+    # The list behind the count is a whole state's, so neither offers it.
+    assert city["meetings_listed"] is False and county["meetings_listed"] is False
 
 
 def test_data_centers_honour_side_and_proposition(get):

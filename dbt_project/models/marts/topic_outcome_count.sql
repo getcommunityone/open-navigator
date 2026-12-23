@@ -18,8 +18,8 @@
     because Postgres primary keys cannot include nullable columns.
 
     Steps and labels:
-      - meetings:        label = 'total' (data-centers from data_center_meeting_mention minus student_event_video;
-                         other topics from topic_meeting_year)
+      - meetings:        label = 'total' (every topic from topic_meeting_year, the map's count, #5103;
+                         national = the sum of the states)
       - public_lean:     label in ('against', 'for', 'split', 'silent', 'other') using PUBLIC_STANCE_SQL (#1705)
       - official_action: label = raw outcome (dc_outcome for data-centers, outcome_group for other topics),
                          excluding excluded_no_item (and no_data_center_item for data-centers)
@@ -38,45 +38,25 @@ with dc_topic as (
 ),
 
 -- 1. Meetings
-dc_meetings_base as (
-    select
-        dc.topic_id,
-        k.video_id,
-        nullif(trim(k.state_code), '')::char(2) as state_code
-    from {{ ref('data_center_meeting_mention') }} k
-    cross join dc_topic dc
-    where not exists (
-        select 1 from {{ ref('student_event_video') }} sv
-        where sv.video_id = k.video_id
-    )
+-- Every topic, data centers included, counts topic_meeting_year, so the figure is the map's (#5103). The nation is the sum
+-- of the states, as the map's title states it: a meeting with no state is in no state's count, so it is not here either.
+state_meetings as (
+    select k.topic_id::integer as topic_id, nullif(trim(k.state_code), '')::char(2) as state_code,
+           sum(k.meetings)::integer as n
+    from {{ ref('topic_meeting_year') }} k
+    join {{ ref('civicsearch_topic') }} t on t.topic_id = k.topic_id
+    where nullif(trim(k.state_code), '') is not null
+    group by k.topic_id, nullif(trim(k.state_code), '')::char(2)
 ),
 
 meetings_counts as (
     select topic_id, null::char(2) as state_code, 'meetings'::text as step, 'total'::text as label,
-           count(distinct video_id)::integer as n
-    from dc_meetings_base
+           sum(n)::integer as n
+    from state_meetings
     group by topic_id
     union all
-    select topic_id, state_code, 'meetings'::text, 'total'::text,
-           count(distinct video_id)::integer
-    from dc_meetings_base
-    where state_code is not null
-    group by topic_id, state_code
-    union all
-    select k.topic_id::integer, null::char(2), 'meetings'::text, 'total'::text,
-           coalesce(sum(k.meetings), 0)::integer
-    from {{ ref('topic_meeting_year') }} k
-    join {{ ref('civicsearch_topic') }} t on t.topic_id = k.topic_id
-    where k.topic_id is distinct from (select topic_id from dc_topic)
-    group by k.topic_id
-    union all
-    select k.topic_id::integer, nullif(trim(k.state_code), '')::char(2), 'meetings'::text, 'total'::text,
-           coalesce(sum(k.meetings), 0)::integer
-    from {{ ref('topic_meeting_year') }} k
-    join {{ ref('civicsearch_topic') }} t on t.topic_id = k.topic_id
-    where k.topic_id is distinct from (select topic_id from dc_topic)
-      and nullif(trim(k.state_code), '') is not null
-    group by k.topic_id, nullif(trim(k.state_code), '')::char(2)
+    select topic_id, state_code, 'meetings'::text, 'total'::text, n
+    from state_meetings
 ),
 
 -- 2. Public lean (PUBLIC_STANCE_SQL, #1705)

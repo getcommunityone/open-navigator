@@ -14,7 +14,8 @@ one topic and one scope (national, state or city). This route only gathers the r
   topic. Every optional read is wrapped on its own: a missing table or column gives null, never a 500, and never a 0
   that would read as "none".
 
-Meeting counts: data centers read the v4 proposition readings and the same meeting counts as the maps (``topic_meeting_year``,
+Meeting counts: ``meetings`` is always the count the map shows for the same topic and place, at every level: nation,
+state, county and city (AGENTS.md, "Our numbers match", #5103). Data centers read the v4 proposition readings and the same meeting counts as the maps (``topic_meeting_year``,
 the figure the story's map title states, #2077), with side and proposition honoured as for any topic; the v1 speaker, vote
 and comment fields stay, labelled by ``v1_basis`` (the wider ``data_center_meeting_mention`` set, with its own meeting
 count). A data-centers topic with no v4 readings keeps the v1 count and lean. Every other topic reads the browse transcript-count marts, which equal the distinct meetings in
@@ -41,6 +42,8 @@ from api.routes.topics import (
     _fetch_topic_state_counts,
     _from_topic_meeting_year,
     _parse_keywords,
+    county_geoid_of,
+    fetch_county_of,
 )
 from api.topic_readings import TopicSide
 
@@ -383,6 +386,11 @@ DC_COUNTY_SQL = (
     "SELECT count(DISTINCT m.video_id)::int AS n FROM data_center_meeting_mention m "
     "WHERE m.state_code = $1 AND m.jurisdiction_id IN ("
     "SELECT jurisdiction_id FROM jurisdiction_county WHERE county_geoid = $2)"
+)
+
+COUNTY_NAME_SQL = (
+    "SELECT coalesce(j.display_name, j.name) AS county FROM jurisdictions j "
+    "WHERE j.jurisdiction_type = 'county' AND j.geoid = $1 LIMIT 1"
 )
 
 # --- every other topic: the browse transcript-count marts -----------------------------------------------------------
@@ -812,11 +820,11 @@ async def topic_top_concern(
     )
 
 
-def meetings_listed(city: str | None, meetings: int | None, map_count: bool, state_rows: list[Any]) -> bool:
+def meetings_listed(place: str | None, meetings: int | None, map_count: bool, state_rows: list[Any]) -> bool:
     """#1292: whether ``meetings`` is ``sum(topic_meeting_year.meetings)`` for the nation or a state, the count
-    ``/counted-meetings`` lists. Not under a city (another source), not for data centers without v4 readings (the
+    ``/counted-meetings`` lists. Not under a city or county (it lists whole states), not for data centers without v4 readings (the
     mention set), and not when ``_fetch_topic_state_counts`` fell back to the transcript links or the browse marts."""
-    if city or meetings is None or not map_count or not state_rows:
+    if place or meetings is None or not map_count or not state_rows:
         return False
     return _from_topic_meeting_year(state_rows[0])
 
@@ -912,21 +920,27 @@ async def topic_caption_facts(
                 )
                 place_rows: list[Any] | None = None
                 city_rows: list[Any] | None = None
+                # #5103: a city or county counts its meetings from the map's own rows (/api/topics/{id}/places).
+                map_rows: list[Any] = []
+                if (city_clean or county_clean) and (dc_v4 or not is_dc):
+                    _total, fetched = await _fetch_topic_places(conn, topic_id, state_code)
+                    map_rows = [r for r in (fetched or []) if int(r["meetings"] or 0) > 0]
                 if city_clean:
-                    if dc_v4:
-                        _total, v4_places = await _fetch_topic_places(conn, topic_id, state_code)
+                    if map_rows:
                         place_rows = [
                             {"name": r["jurisdiction_name"], "meetings": r["meetings"]}
-                            for r in (v4_places or [])
+                            for r in map_rows
                             if r["jurisdiction_name"]
                         ]
+                    if dc_v4:
                         city_rows = await _optional(conn, "data_center_meeting_mention", DC_CITY_SQL, state_code, city_like)
                         if v1_rows is not None:
                             v1_rows[0]["city"] = city_rows
                     elif is_dc:
                         place_rows = await conn.fetch(DC_PLACES_SQL, state_code)
                         city_rows = await conn.fetch(DC_CITY_SQL, state_code, city_like)
-                    else:
+                    elif not map_rows:
+                        # A theme with no map rows keeps the browse mart.
                         place_rows = await conn.fetch(TOPIC_PLACES_SQL, tid, state_code)
                 speaker_rows = (
                     await _optional(conn, "data_center_meeting_position", SPEAKERS_SQL, state_code, city_like)
@@ -953,14 +967,23 @@ async def topic_caption_facts(
                     lean_sql, lean_params = build_lean_sql(topic_id, state_code, city_like, county_clean)
                 county_rows = None
                 county_name = None
-                if county_clean and is_dc:
-                    county_rows = await _optional(
-                        conn, "data_center_meeting_mention", DC_COUNTY_SQL, state_code, county_clean
-                    )
-                    county_name = await conn.fetchval(
-                        "SELECT county FROM jurisdiction_county WHERE county_geoid = $1 LIMIT 1",
-                        county_clean,
-                    )
+                county_meetings: int | None = None
+                if county_clean:
+                    if is_dc:
+                        county_rows = await _optional(
+                            conn, "data_center_meeting_mention", DC_COUNTY_SQL, state_code, county_clean
+                        )
+                    if dc_v4 or not is_dc:
+                        county_of = await fetch_county_of(conn, state_code)
+                        county_meetings = sum(
+                            int(r["meetings"])
+                            for r in map_rows
+                            if county_geoid_of(r["jurisdiction_type"], r["geoid"], county_of) == county_clean
+                        )
+                    elif county_rows:
+                        county_meetings = int(county_rows[0]["n"] or 0)
+                    name_rows = await _optional(conn, "county name", COUNTY_NAME_SQL, county_clean)
+                    county_name = name_rows[0]["county"] if name_rows else None
                 lean_rows = await _optional(conn, "meeting lean", lean_sql, *lean_params)
                 wider_rows: list[tuple[str, str | None, list[Any] | None, CaptionVotes | None]] = []
                 for w_level, w_state in wider_scopes(state_code, city_like):
@@ -1007,7 +1030,7 @@ async def topic_caption_facts(
     places: list[CaptionPlaceCount] | None = None
     place: str | None = None
     if county_clean:
-        meetings = int(county_rows[0]["n"] or 0) if county_rows else 0
+        meetings = county_meetings
         place = county_name
     elif city_clean:
         places = [CaptionPlaceCount(name=r["name"], meetings=int(r["meetings"])) for r in (place_rows or [])]
@@ -1082,7 +1105,6 @@ async def topic_caption_facts(
         ]
 
     v1_basis: CaptionV1Basis | None = None
-    used_wider_dc_count = False
     if dc_v4 and v1_rows is not None:
         v1 = v1_rows[0]
         v1_meetings: int | None
@@ -1099,10 +1121,7 @@ async def topic_caption_facts(
         else:
             v1_meetings = int(v1["national"][0]["n"] or 0) if v1["national"] and v1["national"][0]["n"] is not None else None
         v1_basis = CaptionV1Basis(meetings=v1_meetings)
-        # Owner decision (2026-12-19, #4750): use the larger data-center meeting count when both are available.
-        if v1_meetings is not None and (meetings is None or v1_meetings > meetings):
-            meetings = v1_meetings
-            used_wider_dc_count = True
+        # Never `meetings`: that is the map's count, so the same figure shows everywhere (#5103, replacing #4750).
 
     return TopicCaptionFacts(
         topic=query_id,
@@ -1116,7 +1135,9 @@ async def topic_caption_facts(
             county=county_name if county_clean else None,
         ),
         meetings=meetings,
-        meetings_listed=False if used_wider_dc_count else meetings_listed(city_clean, meetings, choice is not None or not is_dc, state_rows),
+        meetings_listed=meetings_listed(
+            city_clean or county_clean, meetings, choice is not None or not is_dc, state_rows
+        ),
         phrases=phrases,
         states=states,
         top_state=top_state,
