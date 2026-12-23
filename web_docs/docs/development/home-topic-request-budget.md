@@ -57,8 +57,12 @@ at 20 s (`REQUEST_TIMEOUT_MS`), and API workers died mid-request (`Child process
   `EXISTS (SELECT 1 FROM topic_transcript_link l WHERE l.topic_id = c.topic_id)` uses the `(topic_id, state_code)`
   index-only scan (`0.006 ms × 67` curated loops = **`0.4 ms`** warm, **`56 ms`** cold), cutting `yoy_sql` from
   `53.7 s` to **`8.8 s` cold / `0.40 s` warm** with the identical `68` `has_story=true` rows.
-- **Still open on #3479:** cold SQL latency on `GET /api/topics/data-centers/caption-facts` (`14.44 s`) under load
-  average ~20, plus a full 40-parallel cold multi-worker uvicorn run confirming zero `Child process … died` events.
+- **40-parallel load test (#3479, 2026-12-23).** Against the local multi-worker API (load average ~5 on 8 cores),
+  two bursts of 40 parallel mixed home calls (`/api/topics/yoy`, `caption-facts`, `/api/topics/100001/states`,
+  `yoy?source=curated`, `/api/health`) returned **40 of 40 HTTP `200`**: the first (cold) burst in up to `4.5 s`, the
+  second in up to `0.09 s`. `logs/api.log` holds **0** `Child process … died` lines. The load average was below the core
+  count, so the 50 s+ cold case from 2026-12-13 was not re-created; the blocking work it came from is offloaded
+  (PRs #4836, #4842).
 
 ## Read first
 
