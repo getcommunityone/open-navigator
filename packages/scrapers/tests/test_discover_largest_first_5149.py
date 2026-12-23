@@ -105,7 +105,10 @@ def test_skip_search_runs_neither_search(monkeypatch: pytest.MonkeyPatch) -> Non
         monkeypatch.setattr(d, "_search_youtube_api", api)
         monkeypatch.setattr(d, "_search_vidnavigator", vidnav)
         monkeypatch.setattr(d, "_vidnav_can_search", lambda: True)
-        await d.discover_channels(city_name="Alpha", state_code="AL", skip_search=skip)
+        # No website and no guessed handles: nothing here may reach YouTube.
+        await d.discover_channels(
+            city_name="Alpha", state_code="AL", skip_handle_patterns=True, skip_search=skip
+        )
         await d.client.aclose()
         return ran
 
