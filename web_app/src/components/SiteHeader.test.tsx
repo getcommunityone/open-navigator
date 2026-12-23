@@ -131,12 +131,27 @@ describe('the phone bar (#4138)', () => {
   })
 })
 
-describe('story topic chip row (#4774)', () => {
+describe('story topic chip row (#4774, #5117)', () => {
   it('hides the redundant .sh-trend row whenever [data-story-bar] is present, not only on phones', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/stories/data-centers')
     expect(html).toContain('body:has([data-story-bar]) .site-header .sh-trend { display: none; }')
     expect(html).not.toMatch(/@media\s*\(max-width:\s*767px\)\s*\{\s*body:has\(\[data-story-bar\]\)/)
+  })
+
+  it('hides the single-chip .sh-trend row on phones on Data Stories (.stories-hub) as well as Home (#5117)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/stories?state=AL&city=Tuscaloosa')
+    expect(html).toContain('body:has(#data-stories, .stories-hub) .site-header .sh-trend { display: none; }')
+  })
+
+  it('renders plain topic pill labels on /stories with no trailing plus sign (#5117)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/stories?state=AL&city=Tuscaloosa')
+    expect(html).not.toContain('sh-pill-plus')
+    expect(html).toContain('>Data centers</a>')
   })
 })
