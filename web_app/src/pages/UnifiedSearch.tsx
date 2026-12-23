@@ -2526,6 +2526,24 @@ function UnifiedSearchInner() {
                   />
                 </div>
 
+                {/* City (#5123): the city chip is gone, so the drawer names the city and widens it to the whole state in
+                    one click (web_app/CLAUDE.md: broaden city → state → national in place). */}
+                {selectedCity && (
+                  <div data-testid="search-city-filter">
+                    <p className="block text-sm font-medium text-gray-700 mb-2">City</p>
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2">
+                      <span className="min-w-0 truncate text-gray-900">{selectedCity}</span>
+                      <button
+                        type="button"
+                        onClick={removeCity}
+                        className="shrink-0 text-sm font-medium text-primary-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                      >
+                        {selectedState ? `Search all of ${expandStateName(selectedState) || selectedState}` : 'Remove city'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Body filter: appears once a state and city are chosen (#2823) */}
                 <BodyFilterView
                   state={selectedState}

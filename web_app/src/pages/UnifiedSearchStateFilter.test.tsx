@@ -57,6 +57,14 @@ describe('Filters in use (#4267, #5123)', () => {
     expect(html).not.toMatch(/<span>Filters<\/span>\s*<span[^>]*>\d+<\/span>/)
   })
 
+  it('still lets the reader widen the city to the whole state from the Filters drawer (#5123)', () => {
+    const city = /<div data-testid="search-city-filter">[\s\S]*?<\/button>/.exec(page('?q=housing&state=AL&city=Tuscaloosa'))
+    expect(city, 'the city row in the Filters drawer').not.toBeNull()
+    expect(city![0]).toContain('Tuscaloosa')
+    expect(city![0]).toContain('Search all of Alabama')
+    expect(page('?q=housing&state=AL')).not.toContain('data-testid="search-city-filter"')
+  })
+
   it('omits the Ask meetings header link and Datamuse related-searches strip (#5123)', () => {
     const html = page('?q=housing&state=AL&city=Tuscaloosa')
     expect(html).not.toContain('Ask meetings')

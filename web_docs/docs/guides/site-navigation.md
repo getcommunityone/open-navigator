@@ -111,8 +111,8 @@ back to page 1.
 - **Chips.** Non-place filters in force (dates, body, document type, result types, topic, cause, county broaden, sort,
   and so on) appear as removable buttons under the search box with **Clear all**, and increment the **Filters** badge
   ([#5123](https://github.com/getcommunityone/open-navigator/issues/5123)). Active state/city scope stays in the shared
-  header place toggle (`[Town ▾ | National]`), the results summary line, and the **Filters** drawer so the town is not
-  repeated three times. The words searched for stay.
+  header place toggle (`[Town ▾ | National]`), the results summary line, and the **Filters** drawer (its State list, and
+  a City row whose **Search all of [state]** button widens the town to its state) so the town is not repeated three times. The words searched for stay.
 - **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
   listed the search covers all of them, and `types=none` means none is ticked. On phones, the horizontal result-type tab
   bar (`SearchResultTabsMobile`) uses the same scroll-edge fade and prev/next chevron buttons as a town's tabs (`#4568`,
