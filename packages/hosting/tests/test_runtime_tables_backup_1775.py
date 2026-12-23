@@ -18,12 +18,18 @@ TODAY = date(2026, 12, 16)
 
 
 class FakeRunner:
-    def __init__(self, returncode: int = 0) -> None:
+    def __init__(self, returncode: int = 0, held=rt.REQUIRED_TABLES) -> None:
         self.returncode = returncode
+        self.held = held
+        self.env: dict[str, str] = {}
         self.calls: list[list[str]] = []
 
-    def __call__(self, cmd, check=False):
+    def __call__(self, cmd, env=None, **_kw):
+        if "--list" in cmd:  # reading the new dump back
+            held = "".join(f"1; 0 1 TABLE DATA public {t} app\n" for t in self.held)
+            return subprocess.CompletedProcess(cmd, 0, stdout=held)
         self.calls.append(cmd)
+        self.env = env or {}
         if self.returncode == 0:
             Path(cmd[cmd.index("--file") + 1]).write_bytes(b"PGDMP")
         return subprocess.CompletedProcess(cmd, self.returncode)
@@ -133,7 +139,7 @@ def test_dry_run_runs_nothing_and_deletes_nothing(tmp_path):
 
 def test_keep_days_must_be_positive(tmp_path):
     with pytest.raises(ValueError):
-        rt.expired_files(tmp_path, 0, TODAY)
+        rt.expired_files(tmp_path, 0, TODAY, "prod")
 
 
 def test_prod_is_the_live_database_and_never_falls_back_to_the_old_one():
@@ -238,3 +244,59 @@ def test_the_timer_runs_the_live_backup_daily_outside_the_repository():
     assert "--out %h/projects/open-navigator-private-backup/runtime" in service
     timer = (units / "runtime-backup.timer").read_text()
     assert "OnCalendar=*-*-* 12:20:00" in timer and "Persistent=true" in timer
+
+
+def _run_prod(tmp_path, runner):
+    out = tmp_path / "private"
+    out.mkdir(exist_ok=True)
+    return rt.run(
+        "prod",
+        out,
+        today=TODAY,
+        runner=runner,
+        env={"LAKEBASE_DATABASE_URL": URL},
+        repo_root=tmp_path / "repo",
+    )
+
+
+def test_a_live_dump_without_a_required_table_fails_and_deletes_nothing(tmp_path):
+    out = tmp_path / "private"
+    out.mkdir()
+    (out / OLD).write_bytes(b"x")
+    runner = FakeRunner(held=rt.REQUIRED_TABLES - {"stance_response"})
+    with pytest.raises(SystemExit, match="has no stance_response"):
+        _run_prod(tmp_path, runner)
+    assert [p.name for p in out.iterdir()] == [OLD]
+
+
+def test_every_required_table_is_one_the_app_owns():
+    assert rt.REQUIRED_TABLES <= RUNTIME_OWNED
+
+
+def test_a_hang_or_a_stop_leaves_no_part_written_file(tmp_path):
+    for stop in (subprocess.TimeoutExpired("pg_dump", 1), SystemExit("Stopped")):
+
+        def hang(cmd, _stop=stop, **_kw):
+            Path(cmd[cmd.index("--file") + 1]).write_bytes(b"half")
+            raise _stop
+
+        with pytest.raises(type(stop)):
+            _run_prod(tmp_path, hang)
+        assert not list((tmp_path / "private").iterdir())
+
+
+def test_a_dev_dump_never_deletes_the_live_sites(tmp_path):
+    (tmp_path / OLD).write_bytes(b"x")
+    assert rt.expired_files(tmp_path, 30, TODAY, "dev") == []
+    assert [p.name for p in rt.expired_files(tmp_path, 30, TODAY, "prod")] == [OLD]
+
+
+def test_the_password_is_not_on_the_command_line(tmp_path):
+    runner = FakeRunner()
+    _run_prod(tmp_path, runner)
+    assert not any("s3cret" in part for part in runner.calls[0])
+    assert runner.env["PGPASSWORD"] == "s3cret"
+    assert rt.split_password("postgresql://a:p%40s@h/db") == (
+        "postgresql://a@h/db",
+        {"PGPASSWORD": "p@s"},
+    )

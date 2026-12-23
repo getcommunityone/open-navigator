@@ -79,6 +79,8 @@ python -m hosting.backup.runtime_tables --target prod --out /path/to/private/fol
   file and deletes nothing.
 - It then deletes only its own files (`runtime_tables_*.dump`) in that folder dated more than `--keep-days` ago. It
   never touches any other file.
+- A live dump is read back before it counts. If a table the live site is known to have is missing (`REQUIRED_TABLES`), the
+  run fails and keeps and deletes nothing. A dump of one database never deletes another's files.
 - It only reads the database, and never prints the password.
 - **The file holds names, emails and phone numbers.** The command refuses a folder inside the repository checkout, so
   the file can't be committed by mistake. Keep it in a private place only the owner can open, never in a shared or

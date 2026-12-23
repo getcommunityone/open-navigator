@@ -19,7 +19,8 @@ Run it::
 - It uses the newest ``pg_dump`` installed, because ``pg_dump`` refuses a server newer than itself (the live one is
   Postgres 17). ``--pg-dump`` or ``PG_DUMP`` picks another.
 - It writes ``runtime_tables_<target>_<YYYY-MM-DD>.dump`` (``pg_dump -Fc``, no owner, no privileges) and then deletes
-  this module's own files in that folder older than ``--keep-days`` (default 30). It never deletes any other file.
+  this module's own files for that target in that folder older than ``--keep-days`` (default 30). It never deletes any other file.
+- A live dump without one of ``REQUIRED_TABLES`` fails, and nothing is deleted: it is the wrong database or incomplete.
 - It only reads the database: ``pg_dump`` takes a snapshot and changes nothing.
 - The file holds names, emails and phone numbers. It refuses to write inside this repository's checkout (so it can't
   be committed by mistake), and it never prints the database password.
@@ -54,11 +55,12 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import unquote, urlparse, urlunparse
 
 from loguru import logger
 
@@ -74,6 +76,27 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 DRIVE_DIR_ENV = "RUNTIME_BACKUP_DRIVE_DIR"
 #: An rclone folder (``remote:folder``) rather than a path on this machine.
 RCLONE_RE = re.compile(r"^[A-Za-z0-9][\w-]*:[^/\\].*$")
+#: Live since before 2026-12-23. A dump without one of them is the wrong database or an incomplete copy, so it fails.
+#: The rest of RUNTIME_OWNED belongs to features that may not be live yet.
+REQUIRED_TABLES = frozenset(
+    {
+        "user",
+        "user_lens_prefs",
+        "user_locations",
+        "user_signal_prefs",
+        "social_follows",
+        "contact_submission",
+        "stance_response",
+        "stance_choice_response",
+        "person_claim",
+        "person_profile_edit",
+        "proximity_alerts",
+        "job_application_link",
+    }
+)
+#: Both end well before the timer's own limit (20 minutes), so a hang fails here, where it is cleaned up and alerted.
+DUMP_TIMEOUT_S = 8 * 60
+RCLONE_TIMEOUT_S = 2 * 60
 PG_BIN_ROOT = Path("/usr/lib/postgresql")
 #: Google Drive's upload limit per account per day: 750 GB.
 DRIVE_DAILY_LIMIT_BYTES = 750 * 1000**3
@@ -122,6 +145,34 @@ def resolve_url(
     return direct_url(url)
 
 
+def split_password(url: str) -> tuple[str, dict[str, str]]:
+    """The URL without its password, and the environment that carries it: a command line is visible to other programs."""
+    parts = urlparse(url)
+    if not parts.password:
+        return url, {}
+    netloc = parts.netloc.replace(f":{parts.password}@", "@")
+    return urlunparse(parts._replace(netloc=netloc)), {
+        "PGPASSWORD": unquote(parts.password)
+    }
+
+
+def missing_tables(
+    dump: Path, pg_dump: str = "pg_dump", runner=subprocess.run
+) -> list[str]:
+    """The REQUIRED_TABLES whose rows aren't in ``dump``. ``pg_dump`` succeeds when only some named tables exist."""
+    done = runner(
+        [str(Path(pg_dump).with_name("pg_restore")), "--list", str(dump)],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=RCLONE_TIMEOUT_S,
+    )
+    if done.returncode != 0:
+        raise SystemExit("The new dump can't be read back; nothing was deleted.")
+    held = set(re.findall(r" TABLE DATA public (\S+) ", done.stdout))
+    return sorted(REQUIRED_TABLES - held)
+
+
 def file_name(target: str, day: date) -> str:
     return f"runtime_tables_{target}_{day.isoformat()}.dump"
 
@@ -146,15 +197,23 @@ def check_out_dir(out_dir: Path, repo_root: Path = REPO_ROOT) -> Path:
     return resolved
 
 
-def expired_files(out_dir: Path, keep_days: int, today: date) -> list[Path]:
-    """This module's own dumps in ``out_dir`` dated more than ``keep_days`` before ``today``. Nothing else."""
+def expired_files(
+    out_dir: Path, keep_days: int, today: date, target: str
+) -> list[Path]:
+    """This module's own dumps of ``target`` in ``out_dir`` dated more than ``keep_days`` before ``today``. Nothing else:
+    a dev dump never deletes the live site's."""
     if keep_days < 1:
         raise ValueError(f"--keep-days must be at least 1, got {keep_days}")
     cutoff = today - timedelta(days=keep_days)
     old: list[Path] = []
     for path in sorted(out_dir.iterdir()) if out_dir.is_dir() else []:
         m = FILE_RE.match(path.name)
-        if m and path.is_file() and date.fromisoformat(m.group("day")) < cutoff:
+        if (
+            m
+            and m.group("target") == target
+            and path.is_file()
+            and date.fromisoformat(m.group("day")) < cutoff
+        ):
             old.append(path)
     return old
 
@@ -166,7 +225,13 @@ def drive_dir_is_set(env: dict[str, str] | None = None) -> bool:
 
 def _rclone(args: list[str], runner=subprocess.run) -> str:
     """One rclone command's output. A failure stops the run without quoting rclone's message."""
-    done = runner(["rclone", *args], capture_output=True, text=True, check=False)
+    done = runner(
+        ["rclone", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=RCLONE_TIMEOUT_S,
+    )
     if done.returncode != 0:
         raise SystemExit(f"rclone {args[0]} failed with exit code {done.returncode}.")
     return done.stdout
@@ -210,9 +275,14 @@ def upload_with_rclone(
         )
     logger.success("Copied {} to Drive ({:,} bytes, checked there)", dump.name, size)
     cutoff = today - timedelta(days=keep_days)
+    target = FILE_RE.match(dump.name).group("target")
     for item in json.loads(rclone(["lsjson", "--files-only", remote]) or "[]"):
         m = FILE_RE.match(item["Name"])
-        if m and date.fromisoformat(m.group("day")) < cutoff:
+        if (
+            m
+            and m.group("target") == target
+            and date.fromisoformat(m.group("day")) < cutoff
+        ):
             rclone(["deletefile", f"{remote}/{item['Name']}"])
             logger.info(
                 "Deleted {} from Drive (older than {} days)", item["Name"], keep_days
@@ -243,10 +313,15 @@ def upload_to_drive(
         return upload_with_rclone(dump, drive_dir, keep_days=keep_days, today=today)
     dest = drive_dir / dump.name
     partial = dest.with_name(dest.name + ".partial")
-    shutil.copyfile(dump, partial)
-    partial.replace(dest)
+    try:
+        shutil.copyfile(dump, partial)
+        partial.replace(dest)
+    finally:
+        partial.unlink(missing_ok=True)
     logger.success("Copied {} to Drive ({:,} bytes)", dest, size)
-    for path in expired_files(drive_dir, keep_days, today):
+    for path in expired_files(
+        drive_dir, keep_days, today, FILE_RE.match(dump.name).group("target")
+    ):
         path.unlink()
         logger.info("Deleted {} from Drive (older than {} days)", path.name, keep_days)
     return dest
@@ -282,27 +357,40 @@ def run(
     )
     if dry_run:
         logger.info("Dry run: {}", " ".join(cmd[:-1] + [redact(url)]))
-        for path in expired_files(out_dir, keep_days, day):
+        for path in expired_files(out_dir, keep_days, day, label):
             logger.info("Dry run: would delete {}", path.name)
         if drive_dir is not None:
             logger.info("Dry run: would copy {} to {}", out_file.name, drive_dir)
         if isinstance(drive_dir, Path):
-            for path in expired_files(drive_dir, keep_days, day):
+            for path in expired_files(drive_dir, keep_days, day, label):
                 logger.info("Dry run: would delete {} from Drive", path.name)
         return out_file
     out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     partial = out_file.with_suffix(".dump.partial")
-    cmd = dump_command(url, partial, pg_dump)
-    result = runner(cmd, check=False)
-    if result.returncode != 0:
-        partial.unlink(missing_ok=True)
-        raise SystemExit(
-            f"pg_dump failed with exit code {result.returncode}; nothing was written or deleted."
+    bare_url, secret = split_password(url)
+    try:
+        result = runner(
+            dump_command(bare_url, partial, pg_dump),
+            check=False,
+            env={**os.environ, **secret},
+            timeout=DUMP_TIMEOUT_S,
         )
-    partial.chmod(0o600)  # names and emails: this user only
-    partial.replace(out_file)
+        if result.returncode != 0:
+            raise SystemExit(
+                f"pg_dump failed with exit code {result.returncode}; nothing was written or deleted."
+            )
+        partial.chmod(0o600)  # names and emails: this user only
+        if target == "prod" and not database_url:
+            missing = missing_tables(partial, pg_dump, runner)
+            if missing:
+                raise SystemExit(
+                    f"The dump has no {', '.join(missing)}: wrong database or incomplete. Nothing was kept or deleted."
+                )
+        partial.replace(out_file)
+    finally:
+        partial.unlink(missing_ok=True)  # it holds personal data
     logger.success("Wrote {} ({:,} bytes)", out_file, out_file.stat().st_size)
-    for path in expired_files(out_dir, keep_days, day):
+    for path in expired_files(out_dir, keep_days, day, label):
         path.unlink()
         logger.info("Deleted {} (older than {} days)", path.name, keep_days)
     if drive_dir is not None:
@@ -392,6 +480,8 @@ def main(argv: list[str] | None = None) -> int:
             logger.warning(
                 "{} is not set: the dump stays on this machine only", DRIVE_DIR_ENV
             )
+    # A stop from systemd becomes an exception, so the part-written file is removed and the alert goes out.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("Stopped before it finished."))
     try:
         run(
             args.target,

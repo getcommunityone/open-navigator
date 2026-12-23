@@ -19,7 +19,12 @@ class FakeRunner:
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
 
-    def __call__(self, cmd, check=False):
+    def __call__(self, cmd, **_kw):
+        if "--list" in cmd:  # reading the new dump back
+            held = "".join(
+                f"1; 0 1 TABLE DATA public {t} app\n" for t in rt.REQUIRED_TABLES
+            )
+            return subprocess.CompletedProcess(cmd, 0, stdout=held)
         self.calls.append(cmd)
         Path(cmd[cmd.index("--file") + 1]).write_bytes(b"PGDMP" * 10)
         return subprocess.CompletedProcess(cmd, 0)
@@ -46,7 +51,16 @@ def _run(out: Path, drive: Path | None, repo: Path, **kw) -> tuple[Path, FakeRun
     if drive is not None:
         env[rt.DRIVE_DIR_ENV] = str(drive)
     runner = FakeRunner()
-    written = rt.run("prod", out, today=TODAY, runner=runner, env=env, repo_root=repo, upload_drive=True, **kw)
+    written = rt.run(
+        "prod",
+        out,
+        today=TODAY,
+        runner=runner,
+        env=env,
+        repo_root=repo,
+        upload_drive=True,
+        **kw,
+    )
     return written, runner
 
 
