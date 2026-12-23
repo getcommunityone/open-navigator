@@ -33,7 +33,8 @@ governs an address. A link opens Meetings only when its words say meetings or do
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
-photo with its credit, the date, the name, the tabs, then Get Our Town Weekly and Save. It looks the place up
+photo with its credit, the date, the name, the tabs, then Get Our Town Weekly, Read the latest edition (when the town has
+one; the edition left the tab row in #5166) and Save. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 - **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): "Get Our Town Weekly" opens the box at the end of
@@ -53,7 +54,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 - The banner comes in once, when the page opens, not on each tab. With reduced motion nothing moves.
 - "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
-- A town with no weekly edition: no Our Town Weekly tab or link.
+- A town with no weekly edition: no Read the latest edition link.
 - A nickname shows as "Around [nickname]" under the name, linked to its Wikidata item, whenever Wikidata has
   one ([Place nicknames](../data-sources/wikidata-place-nicknames.md), #4212, #4425). Our Town Weekly's pages sit under the same
   masthead.

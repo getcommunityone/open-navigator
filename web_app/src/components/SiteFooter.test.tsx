@@ -71,3 +71,12 @@ it('carries a town page place onto footer links when cached (#5166)', () => {
   expect(townFooter).toMatch(/<a[^>]*href="\/how-it-works\?state=AL&amp;city=Tuscaloosa"[^>]*>How it works<\/a>/)
   expect(townFooter).toMatch(/<a[^>]*href="\/stories\?state=AL&amp;city=Tuscaloosa"[^>]*>Topics \/ Stories<\/a>/)
 })
+
+it('subscribes to the town place cache instead of reading it once (#5166 review)', async () => {
+  // No DOM test environment here, so the guard reads the source: the header fills ['place', id] after the footer first
+  // draws, and a one-time getQueryData would leave the footer's links without the town until the next navigation.
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('./SiteFooter.tsx', import.meta.url), 'utf8')
+  expect(src).toMatch(/useSyncExternalStore\(\s*subscribe/)
+  expect(src).toMatch(/getQueryCache\(\)\.subscribe/)
+})

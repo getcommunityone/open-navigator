@@ -261,7 +261,10 @@ describe('the masthead', () => {
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
     expect(html).toMatch(/text-teal-800 underline[^>]*href="\/jurisdictions\?state=AL"/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
-    expect(html).not.toContain('/this-week/')
+    // The edition left the tab row (#5166) but stays one click away, beside the subscribe action.
+    expect(html).not.toMatch(/<nav[^>]*town-tabs[\s\S]*?\/this-week\/[\s\S]*?<\/nav>/)
+    expect(html).toMatch(/data-testid="town-read-weekly"[^>]*>Read the latest edition</)
+    expect(html).toContain('href="/this-week/testville_0100001"')
     expect(html).toContain('flex-wrap')
     expect(html).toContain('bg-[#0f766e] text-white sm:bg-transparent')
     expect(html).not.toContain('town-tabs-prev')

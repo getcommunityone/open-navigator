@@ -125,14 +125,23 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
-        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page; the edition itself
-            is the Our Town Weekly tab. */}
+        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page. The edition
+            itself left the tab row (#5166), so it is linked here, beside the subscribe action, on every town page. */}
         <Link
           to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
         >
           <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
         </Link>
+        {weekly && (
+          <Link
+            to={`/this-week/${encodeURIComponent(id)}`}
+            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950"
+            data-testid="town-read-weekly"
+          >
+            Read the latest edition
+          </Link>
+        )}
         {/* One subscribe action (release review 2026-12-18): Follow is offered in the box "Get Our Town Weekly" opens, and
             topic alerts are linked under it. Save stays: it is a bookmark, not a subscription. */}
         <div className="flex flex-wrap items-start gap-3 sm:ml-auto">

@@ -2,7 +2,7 @@
  * Minimal site footer: Chat & Contact, legal links (YouTube API audit expects
  * these on the public homepage) + CommunityOne social icons (same URLs as docs).
  */
-import { useContext, type ReactNode } from 'react'
+import { useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useLocation, useMatch } from 'react-router-dom'
 import { QueryClientContext } from '@tanstack/react-query'
 import type { PlaceIdentity } from '../api/places'
@@ -112,7 +112,11 @@ export default function SiteFooter() {
   const townMatch = useMatch('/jurisdiction/:jurisdictionId/*')
   const weekMatch = useMatch('/this-week/:jurisdictionId/*')
   const pageJurisdictionId = townMatch?.params.jurisdictionId ?? weekMatch?.params.jurisdictionId
-  const cachedPlace = pageJurisdictionId && queryClient ? queryClient.getQueryData<PlaceIdentity | null>(['place', pageJurisdictionId]) : null
+  // The header's place query fills this cache after the footer first draws, so the footer subscribes to it rather than
+  // reading it once: on a town page opened directly, the footer's links pick up the town as soon as it loads (#5166 review).
+  const subscribe = useCallback((onChange: () => void) => (queryClient ? queryClient.getQueryCache().subscribe(onChange) : () => {}), [queryClient])
+  const readPlace = () => (pageJurisdictionId && queryClient ? (queryClient.getQueryData<PlaceIdentity | null>(['place', pageJurisdictionId]) ?? null) : null)
+  const cachedPlace = useSyncExternalStore(subscribe, readPlace, readPlace)
   const pagePlace = pagePlaceOf(cachedPlace)
   // The same place the header carries (#5143 review, #5166): a story's path URL (/stories/guns/alabama), a drilled home
   // state, or a town page's own place count, and Newsletters follows the header's place, saved town included.
