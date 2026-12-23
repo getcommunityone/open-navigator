@@ -16,11 +16,11 @@ const html = (town: Parameters<typeof HomeHero>[0]['town']) =>
   ).replace(/\s+/g, ' ')
 
 describe('HomeHero', () => {
-  it('renders nothing on National view so home opens straight onto the map with no ZIP wall', () => {
+  it('renders nothing on National view so home opens straight onto the tile map with no ZIP wall', () => {
     expect(html(null)).toBe('')
   })
 
-  it("shows the reader's town when one is saved", () => {
-    expect(html({ stateCode: 'AL', name: 'Testville' })).toContain('data-testid="home-your-town"')
+  it('renders nothing when a town is saved so Your Town never hijacks the top of / with an empty week', () => {
+    expect(html({ stateCode: 'GA', name: 'Atlanta' })).toBe('')
   })
 })
