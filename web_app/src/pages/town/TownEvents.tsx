@@ -45,7 +45,8 @@ export default function TownEvents() {
             {isError && <LoadError what="events" onRetry={() => void refetch()} />}
             {data && data.events.length === 0 && (
               <p className="rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-events">
-                We have no upcoming events for {place.name} yet. We read only a few calendars so far.
+                We have no upcoming local events (shows, festivals, city or nonprofit calendars) for {place.name} yet.
+                We have noted this gap so we can add local calendars here. Public meetings are listed separately under Meetings.
               </p>
             )}
             {data && data.events.length > 0 && (

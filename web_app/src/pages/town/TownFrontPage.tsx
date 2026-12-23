@@ -57,8 +57,8 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   leadNews?: NewsItem | null
   /** Kicker / scope label for leadNews (e.g. 'News' or 'GA news'). */
   newsLabel?: string
-  /** Optional top-right upcoming events count badge that drills down to Events without listing them inline. */
-  eventsBadge?: { count: number; to: string; label?: string } | null
+  /** Optional top-right local events count badge that drills down to Events without listing them inline. */
+  eventsBadge?: { count: number; to: string; label?: string; title?: string } | null
 }) {
   const stories = topStories(edition)
   const pills = weeks.length > 1 && onPick
@@ -81,14 +81,15 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
         <h2 id="top-stories" className="text-lg font-bold text-gray-900">
           Top stories
         </h2>
-        {eventsBadge && (
+        {eventsBadge && eventsBadge.count > 0 && (
           <Link
             to={eventsBadge.to}
             data-testid="upcoming-events-badge"
+            title={eventsBadge.title}
             className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100"
           >
             <CalendarIcon className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
-            <span>{eventsBadge.label ?? 'Upcoming events'}</span>
+            <span>{eventsBadge.label ?? 'Local events'}</span>
             <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#0f766e] px-1.5 py-0.5 text-[11px] font-bold text-white">
               {eventsBadge.count.toLocaleString()}
             </span>
@@ -179,6 +180,7 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
           </span>
         )}
       </div>
+      <p className="mt-0.5 text-sm text-gray-600">Public meetings</p>
       <ul className="mt-3 space-y-3">
         {visible.map((m) => {
           const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
@@ -614,11 +616,16 @@ export default function TownFrontPage() {
               onPick={setPicked}
               leadNews={hasNews ? news.data?.items[0] ?? null : null}
               newsLabel="Local news"
-              eventsBadge={{
-                count: events.data?.total ?? 0,
-                to: townPath(id, 'events'),
-                label: 'Upcoming events',
-              }}
+              eventsBadge={
+                events.isSuccess && (events.data?.total ?? 0) > 0
+                  ? {
+                      count: events.data.total,
+                      to: townPath(id, 'events'),
+                      label: 'Local events',
+                      title: 'Shows, festivals, city and nonprofit events. Public meetings are listed separately under Meetings.',
+                    }
+                  : null
+              }
             />
           )}
           <div className="space-y-8">

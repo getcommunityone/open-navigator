@@ -126,11 +126,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
               onPick={setPicked}
               leadNews={hasNews ? news.data?.items[0] ?? null : null}
               newsLabel="Local news"
-              eventsBadge={{
-                count: events.data?.total ?? 0,
-                to: townPath(place.data.jurisdiction_id, 'events'),
-                label: 'Upcoming events',
-              }}
+              eventsBadge={
+                events.isSuccess && (events.data?.total ?? 0) > 0
+                  ? {
+                      count: events.data.total,
+                      to: townPath(place.data.jurisdiction_id, 'events'),
+                      label: 'Local events',
+                      title: 'Shows, festivals, city and nonprofit events. Public meetings are listed separately under Meetings.',
+                    }
+                  : null
+              }
             />
           )}
           {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
