@@ -39,6 +39,12 @@ _LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
 
 
 RECENT_MEETING_DAYS = 30
+# A title that names a meeting; a parade, a podcast or a mural unveiling isn't one.
+_MEETING_TITLE = r"title ~* '\y(council|commission|board|committee|meeting|hearing|session|planning|zoning)'"
+# One government with two rows: meetings filed under the first count for the second too (#5110).
+UNIFIED_GOVERNMENT_ROWS: dict[str, str] = {
+    "clarke_13059": "athens_clarke_county_unified_government_balance__1303440",
+}
 RECENT_MEETING_MIN_DATES = 2
 
 # (tables the leg reads, SELECT jurisdiction_id, meeting_date) for the recent-meetings rule (#5051).
@@ -61,10 +67,21 @@ _RECENT_LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
         # A loaded video whose title names a meeting, by publish date, so a city counts without a dbt build (#5079).
         (
             "SELECT jurisdiction_id, published_at::date AS meeting_date FROM bronze.bronze_event_youtube"
-            r" WHERE title ~* '\y(council|commission|board|committee|meeting|hearing|session|planning|zoning)'"
+            f" WHERE {_MEETING_TITLE}"
+        ),
+    ),
+    (
+        ("bronze.bronze_platform_meeting",),
+        # A meeting platform's own video (Vimeo, Swagit, ...); an agenda with no video isn't a recording (#5110).
+        (
+            "SELECT jurisdiction_id, meeting_date FROM bronze.bronze_platform_meeting"
+            f" WHERE NULLIF(video_url, '') IS NOT NULL AND {_MEETING_TITLE}"
         ),
     ),
 )
+
+
+_ANY_VIDEO_COUNTS = {"bronze.bronze_event_youtube", "bronze.bronze_platform_meeting"}
 
 
 def recent_only_cohort(cohort: str | None) -> bool:
@@ -81,12 +98,17 @@ def recent_meetings_sql(present: set[str]) -> str | None:
     legs = [sql for names, sql in _RECENT_LEGS if set(names) <= present]
     if not legs:
         return None
-    return " UNION ".join(
+    found = " UNION ".join(
         f"SELECT jurisdiction_id FROM ({leg}) r"
         f" WHERE jurisdiction_id IS NOT NULL AND meeting_date >= CURRENT_DATE - {RECENT_MEETING_DAYS}"
         f" AND meeting_date <= CURRENT_DATE"
         f" GROUP BY jurisdiction_id HAVING COUNT(DISTINCT meeting_date) >= {RECENT_MEETING_MIN_DATES}"
         for leg in legs
+    )
+    rows = " ".join(f"WHEN '{a}' THEN ARRAY['{a}', '{b}']" for a, b in UNIFIED_GOVERNMENT_ROWS.items())
+    return (
+        f"SELECT DISTINCT unnest(CASE jurisdiction_id::text {rows} ELSE ARRAY[jurisdiction_id::text] END)"
+        f" AS jurisdiction_id FROM ({found}) f"
     )
 
 
@@ -100,8 +122,8 @@ def held_places_sql(conn: Any, *, recent_only: bool = False) -> str:
         cur.execute("SELECT t FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL", (tables,))
         present = {str(r[0]) for r in cur.fetchall()}
     legs = [] if recent_only else [sql for names, sql in _LEGS if set(names) <= present]
-    # Without recent_only any loaded YouTube video already counts, so its recent-meetings leg adds nothing.
-    recent = recent_meetings_sql(present if recent_only else present - {"bronze.bronze_event_youtube"})
+    # Without recent_only any loaded or linked video already counts, so these recent-meetings legs add nothing.
+    recent = recent_meetings_sql(present if recent_only else present - _ANY_VIDEO_COUNTS)
     if recent:
         legs.append(recent)
     if not legs:
