@@ -252,8 +252,8 @@ def test_order_of_work_and_summary_logging() -> None:
     assert adapter.events == [
         ("new_check", "UC1"),
         ("new_check", "UC2"),
-        ("caption", "new1"),
         ("caption", "new2"),
+        ("caption", "new1"),
         ("caption", "h_2026"),
         ("caption", "h_2025"),
         ("caption", "h_promo"),
@@ -629,3 +629,37 @@ def test_systemd_unit_template_and_cli_help() -> None:
     )
     for flag in ("--once", "--pass-hours", "--states", "--dry-run", "--lock-path"):
         assert flag in proc.stdout
+
+
+def test_new_captions_stop_when_the_next_pass_is_due() -> None:
+    """A catch-up lists more videos than one pass can caption: meetings go first and the pass still ends."""
+    clock = _FakeClock()
+    videos = [c.VideoCandidate(video_id="parade", channel_id="UC1", title="Holiday Parade")] + [
+        c.VideoCandidate(video_id=f"m{i}", channel_id="UC1", title=f"City Council Meeting {i}") for i in range(500)
+    ]
+    channel = c.ChannelRef(
+        channel_id="UC1", jurisdiction_id="a_1", jurisdiction_name="A", jurisdiction_type="city", state_code="AL"
+    )
+    adapter = _FakeAdapter(channels=[channel], new_results={"UC1": c.NewCheckResult(new_videos=videos)})
+    stats = c.run_pass(
+        adapter,
+        pass_hours=1,
+        caption_delay_seconds=60,
+        history_api_budget=0,
+        max_history_captions=0,
+        vpn_guard=lambda: None,
+        clock=clock,
+        sleep=clock.advance,
+    )
+    fetched = [vid for kind, vid in adapter.events if kind == "caption"]
+    assert stats.new_videos == 501
+    assert 0 < len(fetched) <= 61
+    assert "parade" not in fetched
+
+
+def test_daily_timer_runs_one_bounded_pass() -> None:
+    units = Path(__file__).resolve().parents[1] / "systemd"
+    service = (units / "youtube-new-videos.service").read_text(encoding="utf-8")
+    assert "scrapers.youtube.continuous --once" in service
+    assert "--history-api-budget 0" in service and "--max-history-captions 0" in service
+    assert "OnCalendar=*-*-* 02:15:00 America/Chicago" in (units / "youtube-new-videos.timer").read_text(encoding="utf-8")
