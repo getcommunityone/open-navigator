@@ -3,6 +3,7 @@
         materialized='incremental',
         incremental_strategy='merge',
         unique_key='topic_transcript_link_id',
+        pre_hook=["set local statement_timeout = '{{ var('statement_timeout', '3h') }}'"],
         post_hook=["{{ topic_link_sync() }}"],
         indexes=[
           {'columns': ["topic_id, state_code"], 'type': 'btree'},
@@ -58,6 +59,9 @@ INCREMENTAL (#2510): an incremental run cuts quotes only for links new to this t
 int_transcript_keyword_topic run (its _scanned_at); topic_link_sync() removes links that left and refreshes place and
 hit counts. Run this model after int_transcript_keyword_topic in the same nightly build; if a run is skipped, use
 --vars '{full_run: true}' to cut every quote again.
+
+TIME (#1495): about 28 ms a link, so a catch-up of 77,000 links takes roughly 40 minutes; the limit is 3 hours because a
+missed night doubles the next one. full_run cuts all 1.76 million again, about 14 hours: add statement_timeout: 20h to --vars.
 
 PERF (#2050): an index on video_id. The served meeting_comment view filters on video_id IN (SELECT video_id FROM
 topic_transcript_link); without it the topic meetings list rescanned all ~556k rows per comment (30-60 s a page).
@@ -192,19 +196,41 @@ cross join lateral (
 -- caption with the next, used only when no single caption holds a keyword. Null without timings: the card then plays from the start, never a guess.
 cross join lateral (
     -- The first caption that holds a keyword by itself; only when none does, the first pair it spans.
+    -- #1495: captions are read in time order and the search stops at the first match, and pairs are built only when no
+    -- caption matched. Testing every caption twice was 94% of this model's time and ran past its time limit.
+    -- "offset 0" keeps the sort below the keyword test, so LIMIT 1 can stop early.
     select coalesce(
-        min(c.cue_start) filter (where c.own_text ~* q.kw_regex),
-        min(c.cue_start) filter (where c.pair_text ~* q.kw_regex)
+        (
+            select o.cue_start
+            from (
+                select
+                    (e.value->>'start')::numeric as cue_start,
+                    e.value->>'text' as own_text
+                from jsonb_array_elements(
+                    case when jsonb_typeof(d.segments) = 'array' then d.segments else '[]'::jsonb end
+                ) as e(value)
+                order by 1
+                offset 0
+            ) o
+            where o.own_text ~* q.kw_regex
+            limit 1
+        ),
+        (
+            select r.cue_start
+            from (
+                select
+                    (e.value->>'start')::numeric as cue_start,
+                    coalesce(e.value->>'text', '') || ' ' || coalesce(lead(e.value->>'text') over (order by e.ordinality), '') as pair_text
+                from jsonb_array_elements(
+                    case when jsonb_typeof(d.segments) = 'array' then d.segments else '[]'::jsonb end
+                ) with ordinality as e(value, ordinality)
+                order by 1
+                offset 0
+            ) r
+            where r.pair_text ~* q.kw_regex
+            limit 1
+        )
     ) as start_seconds
-    from (
-        select
-            (e.value->>'start')::numeric as cue_start,
-            coalesce(e.value->>'text', '') as own_text,
-            coalesce(e.value->>'text', '') || ' ' || coalesce(lead(e.value->>'text') over (order by e.ordinality), '') as pair_text
-        from jsonb_array_elements(
-            case when jsonb_typeof(d.segments) = 'array' then d.segments else '[]'::jsonb end
-        ) with ordinality as e(value, ordinality)
-    ) c
 ) st
 )
 

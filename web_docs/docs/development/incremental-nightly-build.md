@@ -224,6 +224,9 @@ highlighted quote) are incremental too.
 - **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
   (`_scanned_at`). `topic_link_sync()` removes links that left and refreshes place and hit counts. Build it after
   `int_transcript_keyword_topic` in the same run.
+  Most of its time goes on finding the caption where the topic first comes up. On 21 December 2026 that step ran past the
+  60-minute limit on a catch-up of about 77,000 links and failed. It now stops at the first caption that matches (#1495),
+  and the limit is 3 hours. `--vars '{full_run: true, statement_timeout: 20h}'` cuts all 1.76 million again: about 14 hours.
 - **Place must match the keyword table (#3462, 2026-12-13).** 3,472 links (852 meetings) kept a stale place, so
   Alabama counted 135 meetings from Indiana, Michigan, Georgia and Tennessee counties with the same names. The
   incremental strategy is now `merge`, which updates a link in place: the old `delete+insert` deleted rows that
