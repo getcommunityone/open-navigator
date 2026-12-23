@@ -71,3 +71,26 @@ def test_without_video_ids_the_query_is_unchanged() -> None:
     conn = _Conn()
     bt.get_events_missing_transcripts(conn)
     assert "u.video_id = ANY" not in conn.cur.sql
+
+
+def test_animal_board_meetings_sort_ahead_of_the_general_queue_4333() -> None:
+    conn = _Conn()
+    bt.get_events_missing_transcripts(conn)
+    sql = conn.cur.sql
+    assert "ORDER BY (a.video_id IS NOT NULL)," in sql
+    assert sql.index("animal|shelter") < sql.index("u.source_priority ASC")
+
+
+def test_animal_board_title_regex_uses_whole_words_4333() -> None:
+    import re
+
+    def hit(title: str) -> bool:
+        # Python \b stands in for Postgres \m / \M
+        rx = bt.ANIMAL_BOARD_TITLE_RE.replace(r"\m", r"\b").replace(r"\M", r"\b")
+        promo = bt.ANIMAL_BOARD_PROMO_RE.replace(r"\m", r"\b").replace(r"\M", r"\b")
+        return bool(re.search(rx, title, re.I)) and not re.search(promo, title, re.I)
+
+    assert hit("Animal Shelter Advisory Committee 12/09/2026")
+    assert hit("Wilson County Animal Control Committee - November 3, 2026")
+    assert not hit("Adoptable pets highlights from the shelter")
+    assert not hit("City Council Christmas tree lighting")
