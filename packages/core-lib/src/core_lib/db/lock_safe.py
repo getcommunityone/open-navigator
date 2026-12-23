@@ -52,7 +52,7 @@ def _with_retry(cur, sql: str, *, what: str, sleep=time.sleep) -> bool:
             cur.execute(f"SET lock_timeout = {LOCK_TIMEOUT_MS}")
             cur.execute(sql)
             return True
-        except Exception as exc:  # noqa: BLE001 - psycopg2 LockNotAvailable; re-raised unless a lock timeout
+        except Exception as exc:
             if "lock timeout" not in str(exc).lower():
                 raise
             conn = getattr(cur, "connection", None)
