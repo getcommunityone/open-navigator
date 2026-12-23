@@ -259,11 +259,12 @@ Two changes made the nightly build possible (#4582):
 - **The scan-coverage test warns while batching.** `assert_keyword_scan_covers_every_transcript` fails when any
   transcript is missing from the scan log. With `keyword_scan_batch` set, a run covers part of the backlog by design, so
   the test is a warning; a full run without a batch keeps the error.
-- **A link a speaker row points at stays.** `topic_link_sync` removes links no longer in
-  `int_transcript_keyword_topic`, but `meeting_passage_speaker` (protected, not rebuilt nightly) holds a foreign key to
-  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build, so
-  the hook keeps such a link. It can stay for good: the speaker table rescans a recording only when its input changes,
-  and that input is built from the links. Removing both is #4667, waiting on the owner.
+- **An outdated link goes with the speaker rows on it (#4667, owner's yes of 2026-12-23).** `topic_link_sync` removes
+  links no longer in `int_transcript_keyword_topic`. `meeting_passage_speaker` isn't rebuilt nightly and holds a foreign
+  key to them, so the hook first removes its rows on those links, and those recordings' `meeting_passage_speaker_scan`
+  rows. The next speaker build reads the recordings again and brings back every passage that still holds. On 2026-12-23
+  that was 11 of 115,186 speaker rows. If more than 1,000 rows and more than 5% of the table would go, the hook removes
+  no speaker row and keeps their links, and the test `assert_no_outdated_topic_link` warns: check the keyword scan first.
 
 Two failures in the run of 2026-12-23 led to two more (#5127):
 
