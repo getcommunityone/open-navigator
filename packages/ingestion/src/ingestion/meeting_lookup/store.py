@@ -29,7 +29,6 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_lookup_answer (
     matched_at timestamptz,
     topic text
 );
-ALTER TABLE bronze.bronze_meeting_lookup_answer ADD COLUMN IF NOT EXISTS topic text;
 CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_lookup_meeting (
     meeting_lookup_id bigserial PRIMARY KEY,
     answer_id bigint NOT NULL REFERENCES bronze.bronze_meeting_lookup_answer (answer_id),
@@ -48,10 +47,15 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_lookup_meeting (
     already_read boolean NOT NULL DEFAULT false,
     proposition_slug text
 );
-ALTER TABLE bronze.bronze_meeting_lookup_meeting ADD COLUMN IF NOT EXISTS proposition_slug text;
 CREATE INDEX IF NOT EXISTS bronze_meeting_lookup_meeting_answer_idx
     ON bronze.bronze_meeting_lookup_meeting (answer_id);
 """
+
+#: Columns added after the first release; added by the lock-safe helper, never by the DDL (#2345).
+ADDED_COLUMNS = {
+    "bronze.bronze_meeting_lookup_answer": {"topic": "text"},
+    "bronze.bronze_meeting_lookup_meeting": {"proposition_slug": "text"},
+}
 
 PLACES_SQL = """
 SELECT jurisdiction_id, name, jurisdiction_type FROM public.jurisdictions
@@ -127,6 +131,11 @@ def connect(dsn: str | None = None):
 def ensure_tables(conn) -> None:
     with conn.cursor() as cur:
         cur.execute(DDL)
+    conn.commit()
+    from core_lib.db.lock_safe import ensure_columns
+
+    for table, columns in ADDED_COLUMNS.items():
+        ensure_columns(conn, table, columns)
 
 
 VOID = "void"  # an answer set aside (#3438): kept, but no longer counted anywhere
