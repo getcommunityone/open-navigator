@@ -1,0 +1,47 @@
+version: 2
+
+# Alabama Secretary of State city-county lookup (https://www.sos.alabama.gov/city-county-lookup), #2554. The bronze table
+# is declared in _staging.yml.
+
+models:
+  - name: stg_al_sos__office
+    description: >
+      One row per named Alabama county officeholder and office (county x office_title x full_name): judge of probate,
+      circuit clerk, absentee election manager and sheriff. The lookup's duplicate copies of an office are collapsed, and
+      offices that name nobody are left out. Feeds contact_official.
+    columns:
+      - name: office_id
+        description: "Primary key: the loader's hash of the kept row (page, office title, county and address)."
+        tests: [unique, not_null]
+      - name: office_title
+        description: "The office as the state lists it, e.g. 'Sheriff'. Jefferson County's divisions are named in it."
+        tests: [not_null]
+      - name: full_name
+        description: "The officeholder's name as the state lists it (a public officeholder)."
+        tests: [not_null]
+      - name: county
+        description: "County name without the word County, e.g. 'Autauga'."
+        tests: [not_null]
+      - name: jurisdiction_name
+        description: "County name as jurisdictions has it, e.g. 'Autauga County'."
+      - name: phone
+        description: "The office's phone as the state prints it, extension included."
+      - name: source_url
+        description: "The state page the row was read from."
+      - name: state_code
+        description: "Always 'AL'."
+        tests: [not_null]
+      - name: state
+        description: "Always 'Alabama'."
+      - name: office
+        description: "Always 'county' (the kind of office, for contact_official)."
+        tests:
+          - accepted_values:
+              values: ['county']
+      - name: is_current
+        description: "Always true: the lookup lists current officeholders."
+      - name: fetched_at
+        description: "When the loader read the page."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [county, office_title, full_name]

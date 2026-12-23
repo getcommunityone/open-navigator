@@ -38,6 +38,9 @@ page is one list.
 
 An office shown on both an aggregate page and its county page is kept once per page (the page is part of the key).
 
-## Not done yet
+## Where it shows
 
-No `contact_official` leg: it waits for dbt to be free. Tracked as a follow-up on #2538.
+`stg_al_sos__office` keeps one row per person and office, and `contact_official` serves them with ids that start `al_sos:`
+(#2554): judges of probate, circuit clerks, absentee election managers and sheriffs, with the office phone and the county's
+website. Offices that name nobody, which is every Board of Registrars, aren't served as people. The courthouse addresses
+stay in bronze. `assert_al_sos_offices_served` checks that each one is served once, under a county we list.

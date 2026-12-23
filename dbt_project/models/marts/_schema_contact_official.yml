@@ -21,6 +21,8 @@ models:
       school-board officeholders (id 'civicpatch:<membership_id>'; office county | government | school_board).
       TEXAS LEG (#2520): also unions Texas Municipal League directory city officials (id 'tml:<individual_id>';
       office government; city hall phone, no email).
+      ALABAMA LEG (#2554): also unions the Alabama Secretary of State's county officeholders (id 'al_sos:<office_id>';
+      office county; office phone, no email): judges of probate, circuit clerks, absentee election managers, sheriffs.
     config:
       materialized: table
       on_schema_change: fail
