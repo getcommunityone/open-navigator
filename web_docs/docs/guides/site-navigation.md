@@ -108,10 +108,15 @@ The search page's address holds every filter, and nothing else does
 address opens the same view, and Back and Forward step through tabs, pages and filters. Any change but a page change goes
 back to page 1.
 
-- **Chips.** Every filter in force is a button under the search box that takes it off, with **Clear all**. The words searched
-  for stay.
+- **Chips.** Non-place filters in force (dates, body, document type, result types, topic, cause, county broaden, sort,
+  and so on) appear as removable buttons under the search box with **Clear all**, and increment the **Filters** badge
+  ([#5123](https://github.com/getcommunityone/open-navigator/issues/5123)). Active state/city scope stays in the shared
+  header place toggle (`[Town ▾ | National]`), the results summary line, and the **Filters** drawer so the town is not
+  repeated three times. The words searched for stay.
 - **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
-  listed the search covers all of them, and `types=none` means none is ticked.
+  listed the search covers all of them, and `types=none` means none is ticked. On phones, the horizontal result-type tab
+  bar (`SearchResultTabsMobile`) uses the same scroll-edge fade and prev/next chevron buttons as a town's tabs (`#4568`,
+  `#5123`).
 - **Dates** ([#4268](https://github.com/getcommunityone/open-navigator/issues/4268)): Any time, Past 30 days, This year, or two
   dates of the reader's own. The days themselves go in the address (`date_from`, `date_to`), so a copied link doesn't drift.
   Only meetings, decisions, meeting videos, agendas and minutes, bills and news have dates. The other kinds are left out while

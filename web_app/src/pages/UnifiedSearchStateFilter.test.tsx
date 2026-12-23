@@ -41,13 +41,27 @@ describe('Search state filter', () => {
   })
 })
 
-describe('Filters in use (#4267)', () => {
+describe('Filters in use (#4267, #5123)', () => {
   const chips = (search: string) => [...page(search).matchAll(/aria-label="Remove ([^"]+)"/g)].map((m) => m[1])
 
-  it('names every filter in the address, each with its own way off', () => {
+  it('names non-place filters in the address without repeating state/city from the header', () => {
     expect(
       chips('?q=zoning&state=AL&city=Tuscaloosa&cause_id=environment&document_type=minutes&types=bills,meetings&full_text=true&sort=date_desc&org_type=nonprofit'),
-    ).toEqual(['Alabama', 'Tuscaloosa', 'Showing: Bills and Meetings', 'Documents: Minutes', 'Cause: Environment', 'Full text', 'Sorted: Newest first'])
+    ).toEqual(['Showing: Bills and Meetings', 'Documents: Minutes', 'Cause: Environment', 'Full text', 'Sorted: Newest first'])
+  })
+
+  it('keeps state and city out of FilterChips and the Filters button count badge (#5123)', () => {
+    const html = page('?q=housing&state=AL&city=Tuscaloosa')
+    expect(chips('?q=housing&state=AL&city=Tuscaloosa')).toEqual([])
+    expect(html).not.toContain('data-testid="filter-chips"')
+    expect(html).not.toMatch(/<span>Filters<\/span>\s*<span[^>]*>\d+<\/span>/)
+  })
+
+  it('omits the Ask meetings header link and Datamuse related-searches strip (#5123)', () => {
+    const html = page('?q=housing&state=AL&city=Tuscaloosa')
+    expect(html).not.toContain('Ask meetings')
+    expect(html).not.toContain('via Datamuse')
+    expect(html).not.toContain('Related searches:')
   })
 
   it('a filter that can’t search on its own still leaves something to do', () => {
@@ -64,9 +78,10 @@ describe('Filters in use (#4267)', () => {
     expect(page('?q=zoning')).not.toContain('dates-note')
   })
 
-  it('reads the state from an older place link', () => {
+  it('reads the state from an older place link into the state filter without duplicating chips', () => {
     const details = encodeURIComponent(JSON.stringify([{ type: 'City', name: 'Tuscaloosa' }, { type: 'State', name: 'Alabama' }]))
-    expect(chips(`?jurisdiction_details=${details}`).slice(0, 2)).toEqual(['Alabama', 'Tuscaloosa'])
+    expect(stateFilter(`?jurisdiction_details=${details}`)).toMatch(/<option value="AL" selected="">Alabama<\/option>/)
+    expect(chips(`?jurisdiction_details=${details}`)).toEqual(['2 levels of government', 'Showing: Organizations'])
   })
 
   it('offers searches and lookups before a search, and not over results', () => {
