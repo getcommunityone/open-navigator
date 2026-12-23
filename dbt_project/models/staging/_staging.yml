@@ -2099,6 +2099,16 @@ sources:
             description: "public.data_center_site key."
           - name: structure_uuid
             description: "bronze_usa_structure key."
+      - name: bronze_hospital_structure_candidate
+        description: >
+          Every (HIFLD hospital, nearby building) pair the USA Structures loader found (#2564), landed by
+          `python -m ingestion.structures.near_points --points hospital`. Primary key (hifld_hospital_id, structure_uuid).
+          dbt picks one per hospital.
+        columns:
+          - name: hifld_hospital_id
+            description: "HIFLD record id (care_location_id is 'hifld:' plus this)."
+          - name: structure_uuid
+            description: "bronze_usa_structure key."
       - name: bronze_osm_data_center_footprint
         description: >
           OpenStreetMap ways and relations tagged building=data_center or telecom=data_center (#2642), one row per

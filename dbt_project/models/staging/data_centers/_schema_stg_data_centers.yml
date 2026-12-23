@@ -189,6 +189,21 @@ models:
       - name: fetched_at
         description: "When the loader found the pair."
 
+  - name: stg_hospital_structure_candidate
+    description: "Every (HIFLD hospital, nearby building) pair the loader found (#2564). Empty until the hospital fetch has run."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [hifld_hospital_id, structure_uuid]
+    columns:
+      - name: hifld_hospital_id
+        description: "The HIFLD record id (stg_hifld__location.source_id, source_dataset 'hospitals')."
+      - name: structure_uuid
+        description: "The building's UUID (stg_usa_structure)."
+      - name: radius_m
+        description: "Search radius in metres the loader used around the hospital's point."
+      - name: fetched_at
+        description: "When the loader found the pair."
+
   - name: stg_data_center_news_item
     description: >
       News and company-announcement items about data centers (#532), from bronze_data_center_news_item (python -m

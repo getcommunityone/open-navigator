@@ -113,7 +113,7 @@ Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad
 - **Other point sets (#2564):** `python -m ingestion.structures.near_points --points <set>` is the general form: the
   same query and building table for any point set it names (`data_center_site`, `hospital`). Each set has its own
   candidate table (`bronze.bronze_hospital_structure_candidate` for HIFLD hospitals, keyed by `hifld_hospital_id`).
-  Hospital points come from `staging.stg_hifld__location`. The loader keeps every candidate; the mart picks.
+  Hospital points come from `staging.stg_hifld__location`. The loader keeps every candidate; the mart picks (`hospital_structure`, one row per hospital, keyed by `care_location_id`).
 - **Why no data center class:** USA Structures files data centers under Industrial ("High Technology" or "Light") or
   Commercial. So the match uses the site's position, not the building's class.
 - **Where it shows:** the satellite view of a single site draws the outline (#2663, below).
