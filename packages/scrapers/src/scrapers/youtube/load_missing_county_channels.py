@@ -30,6 +30,7 @@ import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable, Iterable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
@@ -101,7 +102,10 @@ DEFAULT_MAX_VIDEOS = 5
 DEFAULT_DAYS = 30
 # Launch set (#3563): every county, and every city of this many people or more, in public.jurisdictions.
 DEFAULT_LAUNCH_MIN_POPULATION = 10_000
-ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first")
+ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first", "largest-first")
+# --order largest-first (#5149): each band runs over every state before the next one starts.
+POPULATION_BANDS: tuple[int, ...] = (100_000, 50_000, 25_000, 10_000, 0)
+PHASES: tuple[str, ...] = ("sites", "search")
 LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
 # Census status of places with no working government: S = statistical (census designated places), I = inactive,
 # N = nonfunctioning. They hold no meetings, so they have no channel to find (#3905).
@@ -160,6 +164,7 @@ def missing_jurisdictions_sql(
     with_cohort: bool,
     recheck_after_days: int,
     launch: str | None = None,
+    population_band: bool = False,
 ) -> str:
     """SQL for counties or municipalities Discover should search this run (#1591, #1593).
 
@@ -176,6 +181,9 @@ def missing_jurisdictions_sql(
 
     ``launch`` (#3563): ``"only"`` keeps the launch set (counties and cities of 10,000+), ``"exclude"`` keeps the
     rest, ``None`` keeps both.
+
+    ``population_band`` (#5149) keeps places from ``%(min_pop)s`` people up to, not including, ``%(max_pop)s`` (null =
+    no ceiling). A place with no population counts as 0.
     """
     if launch is not None and launch not in LAUNCH_FILTERS:
         raise ValueError(f"Unknown launch filter {launch!r}; expected one of {', '.join(LAUNCH_FILTERS)}")
@@ -201,15 +209,14 @@ def missing_jurisdictions_sql(
             p.population,
             s.channel_checked_at
         FROM intermediate.int_jurisdictions j
-        LEFT JOIN LATERAL (
-            SELECT iw.website_url
+        LEFT JOIN (
+            -- One pass over the websites: the table has no index, so a lookup per place scanned it each time (#5149).
+            SELECT DISTINCT ON (iw.jurisdiction_id) iw.jurisdiction_id, iw.website_url
             FROM intermediate.int_jurisdiction_websites iw
-            WHERE iw.jurisdiction_id = j.jurisdiction_id
-              AND iw.website_url IS NOT NULL
+            WHERE iw.website_url IS NOT NULL
               AND BTRIM(iw.website_url) <> ''
-            ORDER BY iw.website_source NULLS LAST, iw.website_url
-            LIMIT 1
-        ) w ON true
+            ORDER BY iw.jurisdiction_id, iw.website_source NULLS LAST, iw.website_url
+        ) w ON w.jurisdiction_id = j.jurisdiction_id
         LEFT JOIN {scraped_table} s
           ON s.usps = j.state_code
          AND s.geoid = j.geoid{launch_join}
@@ -236,6 +243,11 @@ def missing_jurisdictions_sql(
         sql += f"          AND ({launch_set_sql('p')})\n"
     elif launch == "exclude":
         sql += f"          AND NOT COALESCE(({launch_set_sql('p')}), false)\n"
+    if population_band:
+        sql += (
+            "          AND COALESCE(p.population, 0) >= %(min_pop)s"
+            " AND (%(max_pop)s::bigint IS NULL OR COALESCE(p.population, 0) < %(max_pop)s)\n"
+        )
     # Best first (#4586): never-checked before rechecks, then the most people first, so a run that stops early has
     # done the places that matter. Ties (and places with no population) keep the old oldest-check, then name order.
     sql += (
@@ -315,6 +327,7 @@ def fetch_missing_jurisdictions(
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
+    band: tuple[int, int | None] | None = None,
 ) -> list[dict[str, Any]]:
     recheck = max(0, int(recheck_after_days))
     key = (entity or "").strip().lower()
@@ -326,12 +339,15 @@ def fetch_missing_jurisdictions(
         with_cohort=data_center_jids is not None,
         recheck_after_days=recheck,
         launch=launch,
+        population_band=band is not None and key != "special_districts",
     )
     params: dict[str, Any] = {
         "state": state_code,
         "recheck_days": recheck,
         "launch_pop": int(launch_min_population),
     }
+    if band is not None:
+        params["min_pop"], params["max_pop"] = band
     if data_center_jids is not None:
         params["jids"] = list(data_center_jids)
 
@@ -840,6 +856,14 @@ async def _run_with_vpn_wait(
                 raise
 
 
+def needs_site_read(row: dict[str, Any], recheck_after_days: int) -> bool:
+    """True when a place's website, or a channel its scraped row already lists, is still to be read (#5149)."""
+    if row.get("scraped_youtube_channels"):
+        return True
+    has_website = bool(str(row.get("website_url") or "").strip())
+    return has_website and not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+
+
 async def discover_channels(
     rows: list[dict[str, Any]],
     state_code: str,
@@ -853,8 +877,13 @@ async def discover_channels(
     site_pool_size: int | None = DEFAULT_SITE_POOL,
     found_batch: FoundBatch | None = None,
     timer: DiscoverTimer | None = None,
+    sites_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
+
+    ``sites_only`` (#5149) reads websites and guessed handles and spends no YouTube search: a place left without a
+    channel gets ``site_checked_at`` only, so the search phase picks it up. Places that need only the search are
+    left out.
 
     Each place's own website is read first, and up to ``site_pool_size`` upcoming places' websites are read at once,
     one request at a time per host (#4586). A channel the website gives ends the place: no guessed handles and no
@@ -873,6 +902,8 @@ async def discover_channels(
     end of ``rows``, and for the next run if the keys are still out then (#4108).
     """
     out: list[dict[str, Any]] = []
+    # Passed only when set, so a caller's own discovery class need not know it.
+    search_option: dict[str, Any] = {"skip_search": True} if sites_only else {}
 
     def _report(callback: Callable[[dict[str, Any]], Any] | None, row: dict[str, Any]) -> None:
         if callback is None:
@@ -1199,6 +1230,7 @@ async def discover_channels(
                                 skip_handle_patterns=skip_site or not ws,
                                 site=sr,
                                 is_own_channel=own_channel,
+                                **search_option,
                             )
                         ),
                     )
@@ -1283,7 +1315,9 @@ async def discover_channels(
                     if site_finished and stored:
                         # The website and guessed handles are done: a rerun needs only the search (#3693, #4586).
                         report_site_checked(row)
-                    if quota_skipped and not top and not vidnav_searched:
+                    if sites_only and not out[-1].get("channel_id"):
+                        pass  # the search phase still has this place to do
+                    elif quota_skipped and not top and not vidnav_searched:
                         # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
                         # and the next run (after the reset) tries the search again (#3563). The website check, when
                         # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
@@ -1434,6 +1468,8 @@ def discover_one_state(
     timer: DiscoverTimer | None = None,
     offload_leased_hosts: frozenset[str] | None = None,
     skip_jids: frozenset[str] = frozenset(),
+    band: tuple[int, int | None] | None = None,
+    sites_only: bool = False,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1445,6 +1481,7 @@ def discover_one_state(
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     ``issues``, when set, collects operator blocks and noise for the run summary (#710).
     ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
+    ``band`` keeps places in a population range and ``sites_only`` spends no YouTube search (#5149).
     """
     if issues is not None:
         issues.note_state(state_code)
@@ -1459,6 +1496,7 @@ def discover_one_state(
             recheck_after_days=recheck_after_days,
             launch=launch,
             launch_min_population=launch_min_population,
+            **({"band": band} if band is not None else {}),
         )
         scope = f" ({'launch set' if launch == 'only' else 'outside the launch set'})" if launch else ""
         if skip_jids:
@@ -1466,6 +1504,8 @@ def discover_one_state(
         logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
         missing.extend(entity_rows)
     missing = best_first(missing)
+    if sites_only:
+        missing = [r for r in missing if needs_site_read(r, recheck_after_days)]
     if offload_leased_hosts:
         from scrapers.youtube.discover_offload import is_youtube_url, site_host
 
@@ -1564,6 +1604,7 @@ def discover_one_state(
                 site_pool_size=site_pool_size,
                 found_batch=found_batch,
                 timer=timer,
+                **({"sites_only": True} if sites_only else {}),
             )
         )
     finally:
@@ -1663,7 +1704,18 @@ def main() -> int:
         help=(
             "checked (default): each state in turn, never-checked first, then oldest check. "
             "launch-first: the launch set (counties and cities of --launch-min-population+) in every state first, "
-            "then everything else (#3563)"
+            "then everything else (#3563). "
+            "largest-first: the biggest places in every state first, by population band, reading every website in a "
+            "band before spending a YouTube search on it (#5149)"
+        ),
+    )
+    p.add_argument(
+        "--min-population",
+        type=int,
+        default=0,
+        help=(
+            "With --order largest-first, skip places under this many people (default: 0 = none skipped). School and "
+            "special districts have no population, so any floor leaves them out (#5149)"
         ),
     )
     p.add_argument(
@@ -1800,9 +1852,17 @@ def main() -> int:
     timer = DiscoverTimer()
     install_stop_handler()
     try:
-        for launch, state_code, pass_entities in plan_passes(
-            states, entities, order=args.order, launch_only=bool(args.launch_only)
-        ):
+        if args.order == "largest-first":
+            passes = largest_first_passes(states, entities, min_population=int(args.min_population))
+        else:
+            passes = [
+                DiscoverPass(state, ents, launch=launch)
+                for launch, state, ents in plan_passes(
+                    states, entities, order=args.order, launch_only=bool(args.launch_only)
+                )
+            ]
+        for step in passes:
+            state_code = step.state_code
             wait_until_vpn_up(f"discover {state_code}")
             discover_one_state(
                 state_code,
@@ -1816,9 +1876,9 @@ def main() -> int:
                 max_videos=int(args.max_videos),
                 min_duration_seconds=int(args.min_duration_seconds),
                 recheck_after_days=int(args.recheck_after_days),
-                entities=pass_entities,
+                entities=step.entities,
                 days=int(args.days),
-                launch=launch,
+                launch=step.launch,
                 launch_min_population=int(args.launch_min_population),
                 issues=issues,
                 site_pool_size=args.site_pool,
@@ -1827,6 +1887,8 @@ def main() -> int:
                 timer=timer,
                 offload_leased_hosts=offload_leased_hosts or None,
                 skip_jids=recent_jids,
+                band=step.band,
+                sites_only=step.sites_only,
             )
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
@@ -1869,6 +1931,57 @@ def plan_passes(
             late = tuple(e for e in wanted if e in late_pass)
             if late:
                 passes += [(None, st, late) for st in states]
+    return passes
+
+
+@dataclass(frozen=True)
+class DiscoverPass:
+    """One call of :func:`discover_one_state`."""
+
+    state_code: str
+    entities: tuple[str, ...]
+    launch: str | None = None
+    band: tuple[int, int | None] | None = None
+    sites_only: bool = False
+
+
+def population_bands(min_population: int = 0) -> list[tuple[int, int | None]]:
+    """``[(from, up to), ...]``, biggest first, stopping at ``min_population`` (#5149)."""
+    floor = max(0, int(min_population))
+    bands: list[tuple[int, int | None]] = []
+    ceiling: int | None = None
+    for start in POPULATION_BANDS:
+        if ceiling is not None and ceiling <= floor:
+            break
+        bands.append((max(start, floor), ceiling))
+        ceiling = start
+    return bands
+
+
+def largest_first_passes(
+    states: list[str], entities: Iterable[str], *, min_population: int = 0
+) -> list[DiscoverPass]:
+    """The biggest places in every state first, and websites before searches (#5149).
+
+    Each population band runs over every state twice: once reading websites, which is free, then once spending
+    YouTube searches on the places still without a channel. School and special districts have no population: with no
+    floor they keep their late passes (#4937, #4557), and a floor leaves them out.
+    """
+    wanted = tuple(entities)
+    first = tuple(e for e in wanted if e not in LATE_ENTITIES)
+    passes: list[DiscoverPass] = []
+    if first:
+        passes += [
+            DiscoverPass(st, first, band=band, sites_only=phase == "sites")
+            for band in population_bands(min_population)
+            for phase in PHASES
+            for st in states
+        ]
+    if min_population <= 0:
+        for late_pass in LATE_PASSES:
+            late = tuple(e for e in wanted if e in late_pass)
+            if late:
+                passes += [DiscoverPass(st, late) for st in states]
     return passes
 
 
