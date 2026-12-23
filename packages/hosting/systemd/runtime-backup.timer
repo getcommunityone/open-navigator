@@ -1,0 +1,11 @@
+# 12:20 p.m. Central, when the machine is usually awake (#1775).
+[Unit]
+Description=Back up the live app's own tables once a day (#1775)
+
+[Timer]
+OnCalendar=*-*-* 12:20:00 America/Chicago
+# If the machine was off or asleep at 12:20, the run starts when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

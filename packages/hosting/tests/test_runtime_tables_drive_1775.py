@@ -42,7 +42,7 @@ def warnings():
 
 
 def _run(out: Path, drive: Path | None, repo: Path, **kw) -> tuple[Path, FakeRunner]:
-    env = {"NEON_DATABASE_URL": URL}
+    env = {"LAKEBASE_DATABASE_URL": URL}
     if drive is not None:
         env[rt.DRIVE_DIR_ENV] = str(drive)
     runner = FakeRunner()
@@ -106,7 +106,7 @@ def test_dry_run_copies_nothing(dirs) -> None:
 def test_without_the_flag_nothing_goes_to_drive(dirs) -> None:
     out, drive, repo = dirs
     rt.run("prod", out, today=TODAY, runner=FakeRunner(),
-           env={"NEON_DATABASE_URL": URL, rt.DRIVE_DIR_ENV: str(drive)}, repo_root=repo)  # fmt: skip
+           env={"LAKEBASE_DATABASE_URL": URL, rt.DRIVE_DIR_ENV: str(drive)}, repo_root=repo)  # fmt: skip
     assert not list(drive.iterdir())
 
 

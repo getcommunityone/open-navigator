@@ -1,13 +1,13 @@
 ---
 sidebar_position: 17
 title: Backups
-description: What each backup command copies, where the file goes, how long it is kept, how to restore it, and and the private command for the tables the live app writes.
+description: What each backup command copies, where the file goes, how long it is kept, how to restore it, and the private command for the tables the live app writes.
 ---
 
 # Backups
 
 This page says what is backed up today, where each file goes, how long it is kept and how to restore it. It also says
-what is **not** backed up yet: the tables the live app writes. The commands are the `backup*` and `restore*` targets
+what is backed up apart from the rest: the tables the live app writes. The commands are the `backup*` and `restore*` targets
 in the [`Makefile`](https://github.com/getcommunityone/open-navigator/blob/main/Makefile); the
 [quickstart](../quickstart.md#database-backups) covers the one-time Drive setup. Tracking issue:
 [#1775](https://github.com/getcommunityone/open-navigator/issues/1775).
@@ -42,8 +42,8 @@ include accounts and other app tables. It stays there, outside `CommunityOne` (o
 
 ## How long it is kept
 
-Nothing deletes old `make backup-*` dumps, and nothing runs on a schedule. Every dump is made by hand and stays in the
-Drive folder until a person removes it. The app-tables command below keeps 30 days of its own files.
+Nothing deletes old `make backup-*` dumps, and none of them runs on a schedule. Each is made by hand and stays in the
+Drive folder until a person removes it. The app's own tables, below, are backed up once a day and kept for 30 days.
 
 ## How to restore
 
@@ -54,8 +54,6 @@ Each restore goes into a **local** database, never production:
 - `make restore-public VERSION=<label>` restores the local `public` schema; its views read `gold`, so restore the full
   backup first if `gold` is missing.
 - `make restore VERSION=<label>` restores the full warehouse (development only).
-
-A restore of one day's file into an empty database has not been tried and written down yet (#1775).
 
 ## The app's own tables: a private backup command
 
@@ -73,8 +71,10 @@ python -m hosting.backup.runtime_tables --target prod --out /path/to/private/fol
 python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --keep-days 30
 ```
 
-- `--target prod` reads `NEON_DATABASE_URL`, `--target dev` reads `NEON_DATABASE_URL_DEV`, and `--database-url`
-  overrides both. The pooler host is swapped for the direct one, as `backup-neon` does.
+- `--target prod` reads `LAKEBASE_DATABASE_URL`, the [live site's database](lakebase-production.md) since 7 December
+  2026. Until 23 December 2026 it read `NEON_DATABASE_URL`, the old one, so it would have backed up the wrong database.
+  It never falls back to it. `--target dev` reads `NEON_DATABASE_URL_DEV`, and `--database-url` overrides both.
+- It uses the newest `pg_dump` installed. The live server is Postgres 17, and an older `pg_dump` refuses it.
 - It writes `runtime_tables_<target>_<YYYY-MM-DD>.dump` (`pg_dump -Fc`, no owners or grants). A failed dump leaves no
   file and deletes nothing.
 - It then deletes only its own files (`runtime_tables_*.dump`) in that folder dated more than `--keep-days` ago. It
@@ -86,17 +86,40 @@ python -m hosting.backup.runtime_tables --target prod --out /path/to/private/fol
 
 ### Restoring the app's tables
 
-Into an empty local database, never production:
+Into an empty Postgres of its own, never production and not the warehouse server. This makes one in a temporary folder:
 
 ```bash
-createdb -h localhost -p 5433 runtime_restore_check
-pg_restore --no-owner --no-privileges -h localhost -p 5433 -d runtime_restore_check \
-  /path/to/private/folder/runtime_tables_prod_2026-12-16.dump
-psql -h localhost -p 5433 -d runtime_restore_check -c 'SELECT count(*) FROM public.stance_choice_response'
-dropdb -h localhost -p 5433 runtime_restore_check   # when done: it holds personal data
+W=$(mktemp -d); PG=/usr/lib/postgresql/16/bin
+$PG/initdb -D $W/data -A trust -U check
+$PG/pg_ctl -D $W/data -o "-k $W -c listen_addresses=''" -l $W/log -w start
+/usr/lib/postgresql/17/bin/pg_restore --no-owner --no-privileges -d "host=$W user=check dbname=postgres" \
+  ~/projects/open-navigator-private-backup/runtime/runtime_tables_prod_2026-12-23.dump
+psql "host=$W user=check dbname=postgres" -c 'SELECT count(*) FROM public.stance_choice_response'
+$PG/pg_ctl -D $W/data -m fast -w stop
 ```
 
-The views over these tables (`follow_daily_count`, `email_subscription_daily_count`) are restored with them.
+Then delete the temporary folder (`echo $W` shows it): it holds personal data.
+
+On a Postgres 16 server, `pg_restore` reports one error, `unrecognized configuration parameter "transaction_timeout"`.
+It is harmless: that setting is new in Postgres 17, and the tables are restored.
+
+**Tried on 23 December 2026** with that day's file from the live database (51 KB, 7 seconds to make): 13 tables were
+restored, and each had the same number of rows as the live site. The other tables on the list belong to features that
+weren't live yet, so they had nothing to back up. The views over these tables (`follow_daily_count`,
+`email_subscription_daily_count`) are restored with them once they exist there.
+
+### The daily run
+
+`runtime-backup.timer` runs at 12:20 p.m. Central on the owner's machine, or when the machine is next awake. It writes
+to `~/projects/open-navigator-private-backup/runtime`, which only the owner's user can open, and keeps 30 days. A
+failed run sends a [job alert](../development/job-alerts.md).
+
+```bash
+python -m core_lib.systemd_units install runtime-backup   # install and turn on
+systemctl --user start runtime-backup.service             # run now
+journalctl --user -u runtime-backup.service -n 20         # what happened
+systemctl --user disable --now runtime-backup.timer       # turn off
+```
 
 ### Copying it to Google Drive (owner's choice, 16 December 2026)
 
@@ -110,6 +133,11 @@ RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/open-navigator-private"
 python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --upload-drive
 ```
 
+- **Where the folder isn't mounted**, set an rclone folder instead: `gdrive-work:open-navigator-private`. The copy's
+  size is then checked on Google's server, and old files are deleted only after that. The folder must exist: the job
+  never makes it, so a login switched to another account stops the run.
+- The timer uses `--upload-drive-if-set`: it copies when the setting is there, and otherwise warns and keeps the local
+  file.
 - `--upload-drive` copies the finished dump into `RUNTIME_BACKUP_DRIVE_DIR` (through a `.partial` file), then deletes
   this command's own files there older than `--keep-days` (30). Drive for Desktop syncs the folder off the machine,
   the same way `make backup` works. The Drive sign-in stays in the Drive app; the command reads only the folder path,
@@ -122,9 +150,6 @@ python -m hosting.backup.runtime_tables --target prod --out /path/to/private/fol
 
 ## Still open on #1775
 
-Each needs the owner's machine or the live database:
-
-- **The daily schedule** that runs the command above with `--upload-drive` on the owner's machine, with
-  `RUNTIME_BACKUP_DRIVE_DIR` set.
-- **One restore of a real day's file** into an empty database, following the steps above, with the date and result
-  added to this page. The steps have not been run on a real file yet.
+- **The Google Drive copy.** The owner says which Google account holds `open-navigator-private`; then the folder is made
+  and `RUNTIME_BACKUP_DRIVE_DIR` is set. Until then the daily file is on the owner's machine only, which is already
+  apart from the live database's host.

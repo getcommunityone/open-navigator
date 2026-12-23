@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from datetime import date
 from pathlib import Path
@@ -49,7 +50,7 @@ def test_dump_command_names_only_runtime_tables_and_reads_only():
 
 
 def test_target_reads_its_env_and_swaps_the_pooler_host():
-    url = rt.resolve_url("prod", None, {"NEON_DATABASE_URL": URL})
+    url = rt.resolve_url("prod", None, {"LAKEBASE_DATABASE_URL": URL})
     assert "-pooler" not in url and url.startswith("postgresql://app:")
     with pytest.raises(SystemExit, match="NEON_DATABASE_URL_DEV is not set"):
         rt.resolve_url("dev", None, {"NEON_DATABASE_URL": URL})
@@ -83,7 +84,7 @@ def test_run_writes_a_dated_file_and_prunes_only_its_own_old_files(tmp_path):
         keep_days=30,
         today=TODAY,
         runner=runner,
-        env={"NEON_DATABASE_URL": URL},
+        env={"LAKEBASE_DATABASE_URL": URL},
         repo_root=tmp_path / "repo",
     )
     assert (
@@ -105,7 +106,7 @@ def test_failed_dump_writes_nothing_and_deletes_nothing(tmp_path):
             out,
             today=TODAY,
             runner=FakeRunner(1),
-            env={"NEON_DATABASE_URL": URL},
+            env={"LAKEBASE_DATABASE_URL": URL},
             repo_root=tmp_path / "r",
         )
     assert old.exists() and not (out / "runtime_tables_prod_2026-12-16.dump").exists()
@@ -133,3 +134,107 @@ def test_dry_run_runs_nothing_and_deletes_nothing(tmp_path):
 def test_keep_days_must_be_positive(tmp_path):
     with pytest.raises(ValueError):
         rt.expired_files(tmp_path, 0, TODAY)
+
+
+def test_prod_is_the_live_database_and_never_falls_back_to_the_old_one():
+    with pytest.raises(SystemExit, match="LAKEBASE_DATABASE_URL is not set"):
+        rt.resolve_url("prod", None, {"NEON_DATABASE_URL": URL})
+
+
+def test_the_newest_installed_pg_dump_is_used(tmp_path):
+    assert rt.newest_pg_dump(tmp_path) == "pg_dump"
+    for version in ("9", "16", "17"):
+        (tmp_path / version / "bin").mkdir(parents=True)
+        (tmp_path / version / "bin" / "pg_dump").touch()
+    assert rt.newest_pg_dump(tmp_path) == str(tmp_path / "17" / "bin" / "pg_dump")
+
+
+class FakeRclone:
+    """An rclone folder in memory. ``short`` stores one byte less than it was given."""
+
+    def __init__(self, names=(), short=False):
+        self.files = {n: 1 for n in names}
+        self.short = short
+        self.calls = []
+
+    def __call__(self, args):
+        self.calls.append(args)
+        if args[0] == "copyto":
+            self.files[args[2].rsplit("/", 1)[1]] = (
+                Path(args[1]).stat().st_size - self.short
+            )
+        elif args[:2] == ["lsjson", "--stat"]:
+            return json.dumps({"Size": self.files[args[2].rsplit("/", 1)[1]]})
+        elif args[0] == "lsjson":
+            return json.dumps([{"Name": n, "Size": z} for n, z in self.files.items()])
+        elif args[0] == "deletefile":
+            del self.files[args[1].rsplit("/", 1)[1]]
+        return ""
+
+
+REMOTE = "gdrive-work:open-navigator-private"
+OLD = "runtime_tables_prod_2026-11-01.dump"
+
+
+def _dump(tmp_path):
+    dump = tmp_path / "runtime_tables_prod_2026-12-16.dump"
+    dump.write_bytes(b"PGDMP")
+    return dump
+
+
+def test_rclone_copy_is_checked_on_the_server_and_prunes_only_our_old_files(tmp_path):
+    drive = FakeRclone([OLD, "neon_serving_v1_20261101_abc.dump"])
+    rt.upload_with_rclone(
+        _dump(tmp_path), REMOTE, keep_days=30, today=TODAY, rclone=drive
+    )
+    assert set(drive.files) == {
+        "runtime_tables_prod_2026-12-16.dump",
+        "neon_serving_v1_20261101_abc.dump",
+    }
+
+
+def test_a_short_copy_on_the_server_fails_and_deletes_nothing(tmp_path):
+    drive = FakeRclone([OLD], short=True)
+    with pytest.raises(SystemExit, match="not whole on Drive"):
+        rt.upload_with_rclone(
+            _dump(tmp_path), REMOTE, keep_days=30, today=TODAY, rclone=drive
+        )
+    assert OLD in drive.files
+
+
+def test_a_missing_rclone_folder_stops_the_run_and_is_never_created():
+    def missing(args):
+        raise SystemExit("rclone lsjson failed with exit code 3.")
+
+    with pytest.raises(SystemExit, match="lsjson failed"):
+        rt.resolve_drive_dir({rt.DRIVE_DIR_ENV: REMOTE}, rclone=missing)
+    drive = FakeRclone()
+    assert rt.resolve_drive_dir({rt.DRIVE_DIR_ENV: REMOTE}, rclone=drive) == REMOTE
+    assert drive.calls == [["lsjson", REMOTE]]
+
+
+def test_a_failed_run_alerts_without_the_error_text(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        "core_lib.job_watch.send_ntfy",
+        lambda title, text, urgent: sent.append((title, text)) or True,
+    )
+    monkeypatch.delenv("LAKEBASE_DATABASE_URL", raising=False)
+    monkeypatch.delenv(rt.DRIVE_DIR_ENV, raising=False)
+    args = ["--target", "prod", "--out", str(tmp_path / "o"), "--upload-drive-if-set"]
+    with pytest.raises(SystemExit, match="LAKEBASE_DATABASE_URL is not set"):
+        rt.main(args)
+    assert sent == []
+    with pytest.raises(SystemExit):
+        rt.main([*args, "--alert"])
+    assert len(sent) == 1 and "LAKEBASE" not in sent[0][1]
+
+
+def test_the_timer_runs_the_live_backup_daily_outside_the_repository():
+    units = Path(rt.__file__).resolve().parents[3] / "systemd"
+    service = (units / "runtime-backup.service").read_text()
+    for part in ("--target prod", "--keep-days 30", "--alert", "--upload-drive-if-set"):
+        assert part in service
+    assert "--out %h/projects/open-navigator-private-backup/runtime" in service
+    timer = (units / "runtime-backup.timer").read_text()
+    assert "OnCalendar=*-*-* 12:20:00" in timer and "Persistent=true" in timer
