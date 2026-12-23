@@ -143,7 +143,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         topicId={def.topicId}
         mapState={mapState ?? null}
         onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
+        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} showBack={mapOnly} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
         {...buildTopicMapProps({
           slug: def.slug,
           subject: topicNoun.toLowerCase(),

@@ -151,7 +151,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         topicId={topic.topic_id}
         mapState={mapState}
         onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+        bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} showBack={mapOnly} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
         {...buildTopicMapProps({
           slug: topic.slug,
           subject,
@@ -175,7 +175,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         textKey={topic.slug}
         head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
-        <h2 className="sr-only">{plainTitle}</h2>
+        <h1 className="sr-only">{plainTitle}</h1>
         <div id="home-story-dc" className="font-display home-story-headline" data-sentence-controls="">
           {none ? (
             <>No recorded meeting in {placeBlank} has discussed {topicWord} in {yearLabel}.</>
