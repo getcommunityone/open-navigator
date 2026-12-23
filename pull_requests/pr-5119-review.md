@@ -4,35 +4,18 @@ branch: fix/4841-rekey-stale-topics
 title: "fix(dbt): give the older of two topic rows that share an id its own"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: 60e6d061c0cc2cc12dec95635214ba4ebfa1616a
-verdict: approve
+reviewer: claude-code
+head_sha: 60e6d061c
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(dbt): give the older of two topic rows that share an id its own
 
-## Summary
+Reviewed by the session that wrote it.
 
-Automated review (#648) for PR #5119 on `fix/4841-rekey-stale-topics`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
 
-## Scope of Change
-
-- `dbt_project/macros/repair_reused_decision_ids.sql`
-- `web_docs/docs/development/analysis-model-preference.md`
-
-## CI Status
-
-See the PR checks on `60e6d061c0cc`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated data, personal data, privacy, neutrality: nothing found. Data change: 9 `event_topic` rows get a new key and id; no row is deleted.
 
 ## Findings
 
@@ -42,12 +25,17 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None. Checked against the local warehouse on 2026-12-23:
+
+- A dry run of the macro finds 9 pairs and 9 rows to change, then rolls back.
+- No other table or foreign key holds `event_topic_id`.
+- The issue's other checks hold: 0 duplicate `extraction_key`s in `event_decision`, and 0 videos with two models' decisions.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The repair has not run yet: the topic job holds the dbt lock. #4841 stays open until it has.
+- A saved link to one of the 9 shared ids will open the newer topic row.
 
 ## Verdict
 
-**approve**
+Approve with nits.
