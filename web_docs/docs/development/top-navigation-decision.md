@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: The site header has three items, Your Town, Data Stories and Search, each opening its own page; How it works is in the footer.
+description: The site header and phone bar share four destinations (Your Town, Topics / Stories, Maps / Explore, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
 ---
 
 # Top navigation decision
@@ -8,6 +8,25 @@ description: The site header has three items, Your Town, Data Stories and Search
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## Decision of 23 December 2026 (approved target sitemap A & E, #5104, #5143)
+
+On 2026-12-23 the owner approved the updated target sitemap (items A–G, [#5104](https://github.com/getcommunityone/open-navigator/issues/5104)),
+which supersedes the 16 December three-item bar and the 8 December "No Open data item" rule (#672):
+
+| Header item | Opens | Lit on |
+|---|---|---|
+| **Your Town** | `/your-town`, then the town's page | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
+| **Topics / Stories** | `/stories` | `/stories*`, `/challenge*` |
+| **Maps / Explore** | `/data-explorer/map/us/2024/median_household_income` | `/data-explorer*` |
+| **Search** | `/search` | `/search` |
+| **Sign in** | Account dropdown (authentication and signed-in controls only) | — |
+
+- **Desktop and phone match.** `PhoneNav` shows the exact same four destinations (`Your Town`, `Topics / Stories`, `Maps / Explore`, `Search`) in the same order as the desktop top bar. The `C1 CommunityOne Navigator` brand link in the header goes home on every width and carries `aria-current="page"` on `/`.
+- **Account button holds authentication and signed-in controls only (items A & E).** The guest button reads `Sign in` and lists sign-in providers only. `Maps / Explore` moves to the top nav; `Newsletters`, `Your alerts`, and `Chat & Contact` live in the footer (with alerts and newsletters also under the signed-in account menu and Settings).
+- **Topic pill row omitted on `/` and `/stories`.** Home opens on the national map (#5116) and `/stories` already lists every topic as a card, so `.sh-trend` does not repeat the cards above them on desktop while hidden on phone (#5143). On topic drill-down pages (`/browse-topics`, `/challenge/*`, and `/stories/:id` when no story bar is present), every topic pill navigates directly to `/stories/:id` (item B).
+
+"Your town, not Our town" (#4213) and keeping **How it works** in the footer still hold. The earlier decisions below are kept as a record.
 
 ## Decision of 16 December 2026 (#4138)
 

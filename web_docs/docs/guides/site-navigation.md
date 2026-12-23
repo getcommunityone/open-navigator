@@ -15,22 +15,21 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 | Link | Goes to | Lit on |
 | --- | --- | --- |
 | Your Town | `/your-town` | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
-| Data Stories | `/stories` | `/stories*`, `/challenge*` |
+| Topics / Stories | `/stories` | `/stories*`, `/challenge*` |
+| Maps / Explore | `/data-explorer/map/us/2024/median_household_income` | `/data-explorer*` |
 | Search | `/search` | `/search` |
 
-- Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)). Why:
+- Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138), [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143)). Why:
   [Top navigation decision](../development/top-navigation-decision.md).
-- **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
-  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics**
-  (`/browse-topics`) and **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
+- **Sign in** holds authentication only when signed out (and signed-in account controls — profile, settings, alerts, newsletters, sign out — when signed in).
+- **Newsletters**, **Your alerts**, **Chat & Contact**, **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
+  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
 - Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
   (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
-- **Explore community data** (the Data explorer) lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
-- Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
+- Every internal header and footer link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
   (CLAUDE.md, scope label rule).
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` for the main nav and `isDataExplorerPath(pathname)` for Data explorer in the
-  profile/account menu. The lit item has `aria-current="page"`.
+  `activeNavKey(pathname)` lights the brand home mark on `/` and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`.
 
 ## Section names
 
@@ -206,17 +205,16 @@ There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/op
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
 
-- **Phones (below 640px):** one row at the top: the C1 mark, the State/National toggle, and the profile button on the right.
-  **Home, Your Town, Data Stories and Search** are in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138), and the
-  three links are also at the top of the profile menu. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
+- **Phones (below 640px):** one row at the top: the C1 mark (home), the State/National toggle, and the `Sign in` / profile button on the right.
+  **Your Town, Topics / Stories, Maps / Explore and Search** sit in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5143), matching the desktop header in label and order. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
   screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
   because it has its own.
-- **Tablets (640–1023px):** the top row has the brand, the three links and the account control on
+- **Tablets (640–1023px):** the top row has the brand, the four links and the `Sign in` / account control on
   the right. The place toggle takes a second row under it.
-- **Desktop (1024px and up):** a single row: brand, place toggle, links, account.
+- **Desktop (1024px and up):** a single row: brand, place toggle, four links, `Sign in` / account.
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
-- On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
+- Story sound is controlled in Settings.
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
 
