@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { PLACE_PICK_STATE } from '../hooks/usePlacePick'
-import { phonePlaceState, placePickRemounts, searchForScope, type HeaderPlace } from '../utils/headerPlace'
+import { nationalPathFromTown, phonePlaceState, placePickRemounts, searchForScope, type HeaderPlace } from '../utils/headerPlace'
 import { PlaceScopeToggle } from './PlaceScopeToggle'
 
 /**
@@ -26,6 +26,11 @@ export default function HeaderPlaceScope({ onPickPlace, pagePlace = null }: { on
   useEffect(() => setBack(null), [saved])
 
   const toggle = (target: 'place' | 'national') => {
+    if (target === 'national' && pagePlace) {
+      setBack({ state: pagePlace.stateCode, city: pagePlace.city })
+      navigate(nationalPathFromTown(pagePlace))
+      return
+    }
     if (target === 'national') {
       const st = (search.get('state') ?? '').trim().toUpperCase()
       if (st) setBack({ state: st, city: (search.get('city') ?? '').trim() || null })

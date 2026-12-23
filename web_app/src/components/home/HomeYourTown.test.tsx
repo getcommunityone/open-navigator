@@ -24,10 +24,13 @@ const draw = (found: typeof place | null, editions: object[]) => {
 }
 const edition = { jurisdiction_id: 't_1', week_start: '2026-12-07', week_end: '2026-12-13', item_count: 3 }
 
-describe('Our Town Weekly on home (#4278)', () => {
-  it('a town with an edition: one address field, and a way to read it first', () => {
+describe('Our Town Weekly on home (#4278, #5131)', () => {
+  it('a town with an edition: consistent Your Town and Our Town Weekly labels, one address field, and a way to read it first', () => {
     const html = draw(place, [edition])
-    expect(html).toContain('Get Testville’s week by email')
+    expect(html).toContain('Open Your Town')
+    expect(html).not.toContain('Open Testville’s page')
+    expect(html).toContain('Get Our Town Weekly')
+    expect(html).not.toContain('Get Testville’s week by email')
     expect(html.match(/type="email"/g)).toHaveLength(1)
     expect(html).toContain('href="/this-week/t_1"')
   })

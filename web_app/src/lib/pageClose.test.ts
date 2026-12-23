@@ -52,6 +52,8 @@ describe('showsPageClose', () => {
     expect(showsPageClose('/stories/data-centers/alabama')).toBe(false)
     expect(showsPageClose('/')).toBe(false)
     expect(showsPageClose('/settings')).toBe(false)
+    expect(showsPageClose('/jurisdiction/tuscaloosa_0177256')).toBe(false)
+    expect(showsPageClose('/jurisdiction/tuscaloosa_0177256/')).toBe(false)
   })
   it('skips the hubs reached from the site menu or the footer (#4568, #4594)', () => {
     for (const p of [
