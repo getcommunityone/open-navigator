@@ -150,6 +150,11 @@ class StageReportRow(BaseModel):
     # Discover only (#4228): ``failed`` split into places searched with nothing found and places not searched yet.
     searched_none: int = 0
     not_searched: int = 0
+    # Discover only (#5149): a channel on file but no recent meetings (large cities Filter), and the places checked in
+    # the last 24 hours under any Filter, which the ETA's pace uses.
+    needs_channel: int = 0
+    pace_search_24h: int = 0
+    pace_site_24h: int = 0
     # Discover only (#4593): places whose search finished in the last 24 hours and since midnight Pacific, and the
     # ETA for ``not_searched`` at the last 24 hours' pace (api/batch_jobs/discover_eta.py). ``eta_hours`` is null
     # when there is no pace to go on, and ``eta_note`` says why.
@@ -1361,6 +1366,10 @@ def _launch_operator_signals(
     }
 
 
+# #5149: about 200 YouTube searches a day can't reach the smallest places, so a page launch leaves them out.
+DISCOVER_MIN_POPULATION = 10_000
+
+
 def _discover_argv(states: List[str], cohort: str) -> List[str]:
     """Argv for the Discover CLI (channel candidates). Raises ValueError if missing."""
     if not states:
@@ -1379,9 +1388,13 @@ def _discover_argv(states: List[str], cohort: str) -> List[str]:
         ",".join(states),
         "--load",
     ]
+    # #5149: the biggest places in every state first, and every website in a size band before its searches.
+    argv += ["--order", "largest-first"]
     if cohort in JURISDICTION_COHORTS:
         # #5051: a place cohort (data centers, cities of 100,000+) limits the run to its places.
         argv += ["--cohort", cohort]
+    else:
+        argv += ["--min-population", str(DISCOVER_MIN_POPULATION)]
     return argv
 
 

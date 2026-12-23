@@ -264,6 +264,7 @@ class YouTubeChannelDiscovery:
         skip_handle_patterns: bool = False,
         site: SiteRead | None = None,
         is_own_channel: Callable[[dict[str, Any]], bool] | None = None,
+        skip_search: bool = False,
     ) -> List[Dict]:
         """
         Discover ALL YouTube channels for a jurisdiction.
@@ -281,6 +282,7 @@ class YouTubeChannelDiscovery:
             is_own_channel: When given, the search ends at the first channel it accepts (#4586): a channel the
                 website gives skips the guessed handles and the API search, and an accepted guessed handle skips
                 the API search. ``None`` runs every strategy, as before.
+            skip_search: Read the website and guessed handles only; spend no YouTube or VidNavigator search (#5149).
 
         The order is website, guessed handles, API name search, API domain search (#4586).
             
@@ -492,10 +494,10 @@ class YouTubeChannelDiscovery:
         phase_seconds["handles"] += time.monotonic() - started
 
         started = time.monotonic()
-        run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own
+        run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own and not skip_search
         domain_host = re.sub(r"^www\.", "", (urlparse(homepage_url).netloc or "").lower()) if homepage_url else ""
         use_domain_search = run_api and bool(domain_host and "." in domain_host)
-        run_vidnav = not found_own and self._vidnav_can_search()
+        run_vidnav = not found_own and not skip_search and self._vidnav_can_search()
 
         async def google_search() -> list[dict]:
             # #4686: spend at most one YouTube search per place. A place with a usable website host gets the

@@ -56,6 +56,33 @@ Smaller cities, townships, school districts and special districts stay in the Pr
 before. Reading websites in Azure as well (#4687) waits until the goal widens past these cities: their websites take
 minutes to read from this machine.
 
+## Biggest places first, websites before searches (#5149)
+
+On 2026-12-23 an all-places run spent the day's YouTube searches (about 200) on small places, state by state, while
+Yonkers, Allentown and Richardson waited. About 82,000 places were not searched: over a year at that pace. A run started
+from the page now uses `--order largest-first`:
+
+- **By size, in every state.** 100,000+ people first, then 50,000+, 25,000+ and 10,000+. Each size band covers every
+  state before the next one starts.
+- **Websites first.** Within a band, every website is read in every state before any YouTube search is spent on it.
+  A place still without a channel keeps its website check and waits for the band's search phase.
+- **Places under 10,000 people are left out** (`--min-population 10000`, `DISCOVER_MIN_POPULATION` in
+  `api/routes/batch_jobs.py`), and so are school and special districts, which have no population. Of the counties, cities
+  and towns of 10,000+, 3,363 were not searched on 2026-12-23. The "large cities" and "data centers" Filters set their
+  own places, so they have no floor. Run the command with no floor to include everything.
+
+**The ETA** uses the places checked in the last 24 hours under any Filter. It used to count only the Filter's own, so it
+grew as the list emptied: 4 cities left read as 16 hours. It counts on no more than the 200 YouTube searches a day our
+two keys allow, because VidNavigator's monthly credits can add thousands in one day and then run out. With fewer than 20 checked in a day there is no ETA, and with
+today's searches used up it is never sooner than midnight Pacific.
+
+**"With a channel but no recent meetings"** is its own count. Discover skips a place with a channel on file, so Austin,
+Huntsville, Provo and Vancouver were shown as not checked and never would have been. They need the right channel or
+another source.
+
+**The place lookup** joins the websites once. `int_jurisdiction_websites` has no index, so looking up each place scanned
+100,600 rows every time.
+
 ## Which jurisdictions a run searches
 
 A county or municipality is searched only when all of these hold:
@@ -75,8 +102,8 @@ A county or municipality is searched only when all of these hold:
 Within each state, jurisdictions come **best first** (#4586, #4686): never-searched before rechecks; then
 **counties, cities, school districts, towns/townships, and special districts**; then the most people first
 (`public.jurisdictions.population`). States still run one after another, so the biggest city of the second state waits for every place in the first,
-small townships included. The dashboard runs Discover that way (`--states ...`, default `--order checked`).
-`--order launch-first` (below) is the closest to a nationwide order: it takes every state's counties and cities at or
+small townships included. The command does this by default (`--order checked`); the dashboard uses
+`--order largest-first` (above). `--order launch-first` (below) takes every state's counties and cities at or
 above `--launch-min-population` first, but not its school districts. A place
 with no population (most townships) comes after those with one. Special districts, which have no population, come
 website first, then by full-time staff (`public.special_districts.full_time_employees`). Before #4586 the queue was in
