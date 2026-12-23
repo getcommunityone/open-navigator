@@ -115,4 +115,4 @@ request ([#4127](https://github.com/getcommunityone/open-navigator/issues/4127))
 
 `bronze.bronze_meeting_audio` holds one row per `(source, source_id)`: blob URL, bytes, codec, bitrate, `fetched_at`,
 `status` and `error`. `scrapers.youtube.download_meeting_audio` upserts a `stored` row after each verified upload
-(migration `117_create_bronze_meeting_audio.sql`). Duration, `meeting_id` and the non-YouTube sources are still to come.
+(migration `140_create_bronze_meeting_audio.sql`). Duration, `meeting_id` and the non-YouTube sources are still to come.
