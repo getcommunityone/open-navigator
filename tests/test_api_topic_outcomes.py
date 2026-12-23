@@ -252,14 +252,9 @@ def test_live_counts_match_marts(monkeypatch, topic: str, state: str | None) -> 
             async with pool.acquire() as c:
                 try:
                     tid = await c.fetchval("SELECT topic_id FROM civicsearch_topic WHERE query_id = $1", topic)
-                    if topic == "data-centers":
-                        meetings = await c.fetchval(
-                            "SELECT count(DISTINCT video_id) FROM data_center_meeting_mention"
-                            " WHERE ($1::text IS NULL OR state_code = $1)", state)
-                    else:
-                        meetings = await c.fetchval(
-                            "SELECT coalesce(sum(meetings), 0) FROM topic_meeting_year WHERE topic_id = $1"
-                            " AND ($2::text IS NULL OR state_code = $2)", tid, state)
+                    meetings = await c.fetchval(
+                        "SELECT coalesce(sum(meetings), 0) FROM topic_meeting_year WHERE topic_id = $1 AND state_code IS NOT NULL"
+                        " AND ($2::text IS NULL OR state_code = $2)", tid, state)
                     bills = await c.fetchval(
                         "SELECT count(*) FROM topic_legislation_bill WHERE topic_id = $1"
                         " AND ($2::text IS NULL OR state_code = $2)", tid, state)
@@ -340,6 +335,17 @@ def test_outcomes_answer_is_reused_for_a_minute(monkeypatch) -> None:
     assert a.status_code == b.status_code == 200
     assert a.json() == b.json()
     assert len(conn.calls) == n
+
+
+def test_the_outcome_table_counts_every_topic_as_the_map_does() -> None:
+    """Our numbers match (AGENTS.md, #5103): one source for the meetings step, the nation being the sum of the states."""
+    from pathlib import Path
+
+    sql = (Path(__file__).resolve().parents[1] / "dbt_project/models/marts/topic_outcome_count.sql").read_text()
+    meetings = sql.split("state_meetings as (", 1)[1].split("-- 2. Public lean", 1)[0]
+    assert "ref('topic_meeting_year')" in meetings and "data_center_meeting_mention" not in meetings
+    assert "from state_meetings\n    group by topic_id" in meetings
+    assert "k.state_code IS NOT NULL" in to._MEETINGS_SQL
 
 
 def test_outcomes_meetings_reads_topic_meeting_year_and_falls_back(monkeypatch) -> None:
