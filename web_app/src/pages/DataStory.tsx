@@ -8,7 +8,6 @@ import '../styles/folio.css'
 import '../styles/stance.css'
 import { errorStatus, fetchChoiceResults, fetchStancePack, postStanceChoice, type ChoiceMoment, type ChoiceResults } from '../api/stance'
 import StoryNextButton from '../components/stance/StoryNextButton'
-import ProgressPips from '../components/stance/ProgressPips'
 import PlaceControl from '../components/stance/PlaceControl'
 import ScopeBar from '../components/stance/ScopeBar'
 import ScopeNote from '../components/stance/ScopeNote'
@@ -670,9 +669,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         stateName={stateName}
         city={city}
         current={screens[active]?.eyebrow ?? ''}
-        // One progress indicator per device (#1192): wide screens, these segments (a button per screen); phones, the bottom bar.
+        // #5146: keep only the clean primary tab bar (`shortcuts`); remove the redundant 16-step second row.
         shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
-        progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}
         onApply={applyPlace}
