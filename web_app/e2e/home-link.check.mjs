@@ -1,10 +1,13 @@
 // Verify the compact shared header, scoped home link and search and account controls at mobile and desktop widths.
-//   node e2e/home-link.check.mjs [--base http://localhost:5173] [--shots <dir>]
+//   node e2e/home-link.check.mjs [--base http://localhost:5173] [--shots <dir>] [--width 360|412|1440]
 import { chromium } from 'playwright'
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d }
 const base = arg('base', 'http://localhost:5173')
 const shots = arg('shots', null)
+const only = arg('width', null)
+const sizes = [[360, 740], [412, 915], [1440, 900]].filter(([w]) => !only || w === Number(only))
+if (!sizes.length) throw new Error(`--width ${only}: use 360, 412 or 1440`)
 let failures = 0
 const ok = (c, m) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) failures++ }
 /** True once `test` holds, or false after ten seconds: these parts change a moment after the page's address does. */
@@ -18,7 +21,7 @@ const soon = async (test) => {
 const browser = await chromium.launch()
 const saved = { state: 'AL', city: 'Tuscaloosa' }
 
-for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
+for (const [w, h] of sizes) {
   console.log(`\n${w}x${h}`)
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' })
   const page = await ctx.newPage()
@@ -80,7 +83,8 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     ok(items === 'Your Town|Topics / Stories|Maps / Explore|Search', `the bar matches desktop: Your Town, Topics / Stories, Maps / Explore and Search (${items})`)
     ok((await bar.locator('a[aria-current=page]').innerText()).trim() === 'Search', 'and marks Search as the current page')
   }
-  const searchBox = page.getByRole('search').getByRole('textbox')
+  // The box suggests as you type, so its role is combobox (#4921).
+  const searchBox = page.getByRole('search').getByRole('combobox')
   ok((await searchBox.boundingBox()).width >= 180, 'the search box is wide enough to type in')
   await searchBox.fill('data centers')
   await searchBox.press('Enter')
@@ -107,26 +111,23 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const u = new URL(page.url())
   ok(u.pathname === '/' && u.searchParams.get('state') === 'AL' && u.searchParams.get('city') === 'Tuscaloosa', `the mark goes to / and keeps the place (${u.pathname}${u.search})`)
   const trend = header.locator('.sh-trend')
-  if (phone) ok(!(await trend.isVisible()), 'a phone\u2019s home has no topic row')
+  ok(!(await trend.isVisible()), 'home has no topic row')
   if (w >= 1024) {
-    const selectedTopic = trend.locator('.sh-pill[aria-current=true]')
-    const headline = page.locator('#home-story-dc')
-    await headline.waitFor()
-    const beforeTopic = await headline.innerText()
-    const pill = trend.locator('.sh-pill:not([aria-current])').first()
-    const nextTopic = new URL(await pill.getAttribute('href'), page.url()).searchParams.get('topic')
+    // Home and /stories have no row at any width (#5116, #5143); the topic browse page keeps it.
+    await page.goto(`${base}/browse-topics?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
+    // A topic chip always opens the topic's own page (#5116), and the page's own bar then replaces the row (#4774).
+    const pill = trend.locator('.sh-pill[href^="/stories/"]').first()
+    await pill.waitFor()
+    const topicPath = new URL(await pill.getAttribute('href'), page.url()).pathname
     await pill.click()
-    await page.waitForURL((url) => url.pathname === '/' && url.searchParams.get('topic') === nextTopic)
-    await page.waitForFunction((previous) => {
-      const text = document.querySelector('#home-story-dc')?.textContent?.trim()
-      return text && text !== previous.trim()
-    }, beforeTopic)
+    await page.waitForURL((url) => url.pathname === topicPath)
     const topicUrl = new URL(page.url())
-    ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home story and keeps the place')
-    ok(await soon(async () => await selectedTopic.count() === 1 && await selectedTopic.evaluate((p) => Number(getComputedStyle(p).fontWeight) >= 700)), 'the selected home topic is bold')
+    // A story's address holds the state in its path: /stories/data-centers/alabama?city=Tuscaloosa.
+    ok(topicPath.endsWith('/alabama') && topicUrl.searchParams.get('city') === 'Tuscaloosa', `a topic chip opens the topic's page and keeps the place (${topicUrl.pathname}${topicUrl.search})`)
+    ok(await soon(async () => !(await trend.isVisible())), "the topic's page has no second topic row")
   }
   if (w === 360) {
-    await page.goto(`${base}/stories?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${base}/browse-topics?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
     const row = header.locator('.sh-trend')
     const scroller = row.locator('.sh-trend-scroll')
     await scroller.evaluate((el) => { el.scrollLeft = 0 })
