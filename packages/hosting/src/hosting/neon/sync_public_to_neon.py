@@ -128,6 +128,9 @@ RUNTIME_OWNED = frozenset(
         # claims of a person page and the edits a claimant makes (#2416: written by the running app)
         "person_claim",
         "person_profile_edit",
+        # an organization's claim and the edits a claimant proposes (#4316: written by the running app)
+        "organization_claim",
+        "organization_profile_edit",
         # a resident's claim, correction, hide or removal request on their quoted comment (#1064)
         "speaker_claim",
         # a signed-in user's alerts for decisions near their places (#2416: written by the running app)

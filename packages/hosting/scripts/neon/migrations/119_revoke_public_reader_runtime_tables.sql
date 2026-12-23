@@ -54,6 +54,8 @@ DECLARE
         'user_neighborhood',
         -- #3912: a government's claim on its hosted community page (tied to a user).
         'community_site_claim',
+        'organization_claim',
+        'organization_profile_edit',
         -- #3912: a government's own links and description, written under a verified claim.
         'community_site_statement',
         -- #4768: hashed partner data-access API keys.

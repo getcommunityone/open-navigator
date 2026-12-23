@@ -100,3 +100,38 @@
 
     {%- do run_query('rollback' if dry_run else 'commit') -%}
 {% endmacro %}
+
+
+{#
+  The same repair for event_topic (#4841): 9 topic rows from May and June 2026 share their extraction_key and
+  event_topic_id with a row about a different meeting, loaded in November or December 2026. The older row of each pair gets
+  its own key and id, in the form the decisions use; the newer one keeps them. Nothing is deleted, and no other table
+  stores event_topic_id. A second run finds no pair and changes nothing.
+
+  Usage:
+    dbt run-operation repair_reused_topic_ids                     # dry run: counts only
+    dbt run-operation repair_reused_topic_ids --args '{dry_run: false}'
+#}
+{% macro repair_reused_topic_ids(dry_run=true) %}
+    {%- set topic = ref('event_topic') -%}
+    {%- do run_query('begin') -%}
+    {%- do run_query(
+        'create temporary table reused_topic_id on commit drop as'
+        ~ ' select o.extraction_key as old_key, o.extracted_at as old_at, o.analysis_id as old_analysis_id,'
+        ~ ' o.extraction_key || \'@\' || o.analysis_id as new_key'
+        ~ ' from ' ~ topic ~ ' o join ' ~ topic ~ ' n on n.extraction_key = o.extraction_key'
+        ~ ' and n.extracted_at > o.extracted_at and n.analysis_id is distinct from o.analysis_id') -%}
+    {%- set pairs = run_query('select count(*), count(distinct old_key), count(distinct new_key) from reused_topic_id').rows[0] -%}
+    {{ log('pairs: ' ~ pairs[0], info=true) }}
+    {%- if pairs[0] != pairs[1] or pairs[0] != pairs[2] -%}
+        {{ exceptions.raise_compiler_error('A key is shared by more than two topic rows; this repair handles pairs only.') }}
+    {%- endif -%}
+
+    {%- set match = ' r.old_key = t.extraction_key and r.old_at = t.extracted_at and r.old_analysis_id = t.analysis_id' -%}
+    {%- do _repair_attribution_step(dry_run, 'event_topic',
+        'select count(*) from ' ~ topic ~ ' t join reused_topic_id r on' ~ match,
+        'update ' ~ topic ~ ' t set extraction_key = r.new_key, event_topic_id = md5(r.new_key)'
+        ~ ' from reused_topic_id r where' ~ match) -%}
+
+    {%- do run_query('rollback' if dry_run else 'commit') -%}
+{% endmacro %}

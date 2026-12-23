@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import OrganizationFunding from '../components/OrganizationFunding'
+import ClaimOrganization from '../components/ClaimOrganization'
+import FromOrganization from '../components/FromOrganization'
 import RecordActions from '../components/actions/RecordActions'
 import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -164,6 +166,8 @@ export default function OrganizationPage() {
         )}
       </dl>
 
+      <FromOrganization masterOrgId={o.master_org_id} orgName={o.name} />
+
       {o.company_source && (
         <figure className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
           <blockquote className="italic text-stone-700">“{readableCase(o.company_source.excerpt)}”</blockquote>
@@ -239,6 +243,8 @@ export default function OrganizationPage() {
       {/* #4210: give to the nonprofit through Every.org, only with a 9-digit EIN, while giving is switched on,
           and never to a religious or political organization, or one whose kind we can't tell (#4319). */}
       <RecordActions kind="organization" canGive={o.can_give === true} ein={o.ein} orgName={o.name} stateCode={o.state_code} isCompany={o.company_roles.length > 0 || o.org_type === 'company'} />
+
+      <ClaimOrganization masterOrgId={o.master_org_id} />
     </div>
   )
 }

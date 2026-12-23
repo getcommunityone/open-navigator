@@ -672,6 +672,11 @@ app.include_router(reports_routes.router)
 app.include_router(topic_caption_facts_routes.router)
 app.include_router(topic_reading_meetings_routes.router)
 app.include_router(topic_counted_meetings_routes.router)
+# Organization claims (#4316): "/api/organizations/claim" must be registered BEFORE the organization page's
+# "/api/organizations/{master_org_id}", or "claim" is read as an organization id.
+from api.routes import organization_claims as organization_claims_routes
+
+app.include_router(organization_claims_routes.router, prefix="/api")
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
 app.include_router(organizations_routes.router)
 # Prefix ("/api/money-and-talk") baked into the router — include with NO extra prefix.
