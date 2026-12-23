@@ -1,24 +1,22 @@
-import type { MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, House, MapPin, Search } from 'lucide-react'
+import { BookOpen, Map, MapPin, Search } from 'lucide-react'
 import type { NavKey } from '../utils/navActive'
 import './PhoneNav.css'
 
-/** Home, Your Town, Data Stories and Search, one tap away on every phone page (#4138). */
-export default function PhoneNav({ homeHref, onHome, carried, searchHref, active }: {
-  homeHref: string
-  /** The header mark's own click, so the bar's Home does the same: keep the place and go to the top. */
-  onHome: () => void
+/** Your Town, Topics / Stories, Maps / Explore and Search — matching the desktop top bar on every phone page (#4138, #5143). */
+export default function PhoneNav({ carried, exploreHref, searchHref, active }: {
   /** The place in the address, as a query string, carried to every section. */
   carried: string
+  /** Maps / Explore (Data Explorer) entry path. */
+  exploreHref: string
   /** Search, starting at the place the header names. */
   searchHref: string
   active: NavKey | null
 }) {
   const items = [
-    { key: 'home', label: 'Home', to: homeHref, Icon: House },
     { key: 'places', label: 'Your Town', to: `/your-town${carried}`, Icon: MapPin },
-    { key: 'stories', label: 'Data Stories', to: `/stories${carried}`, Icon: BookOpen },
+    { key: 'stories', label: 'Topics / Stories', to: `/stories${carried}`, Icon: BookOpen },
+    { key: 'explore', label: 'Maps / Explore', to: exploreHref, Icon: Map },
     { key: 'search', label: 'Search', to: searchHref, Icon: Search },
   ] as const
   return (
@@ -28,18 +26,9 @@ export default function PhoneNav({ homeHref, onHome, carried, searchHref, active
           key={key}
           to={to}
           aria-current={active === key ? 'page' : undefined}
-          onClick={
-            key === 'home'
-              ? (e: MouseEvent<HTMLAnchorElement>) => {
-                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-                  e.preventDefault()
-                  onHome()
-                }
-              : undefined
-          }
         >
-          <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
-          {label}
+          <Icon size={20} strokeWidth={1.9} aria-hidden="true" />
+          <span>{label}</span>
         </Link>
       ))}
     </nav>

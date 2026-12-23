@@ -112,26 +112,54 @@ describe('SiteHeader brand logo (#3287)', () => {
   })
 })
 
-describe('the phone bar (#4138)', () => {
-  it('has Home, Your Town, Data Stories and Search, carries the place, and marks the open one', async () => {
+describe('desktop and phone navigation parity (#4138, #5104, #5143)', () => {
+  it('renders the exact same four links in the desktop header and phone bar, carries the place, and marks the open one', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/search?state=AL&city=Tuscaloosa')
-    const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
-    const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
     const q = '?state=AL&amp;city=Tuscaloosa'
-    expect(links).toEqual([
-      ['Home', `/${q}`],
+    const expected = [
       ['Your Town', `/your-town${q}`],
-      ['Data Stories', `/stories${q}`],
+      ['Topics / Stories', `/stories${q}`],
+      ['Maps / Explore', '/data-explorer/map/us/2024/median_household_income'],
       ['Search', `/search${q}`],
+    ]
+
+    const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
+    expect(desktopLinks).toEqual(expected)
+    expect(desktopNav.match(/aria-current="page"/g)).toHaveLength(1)
+
+    const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const phoneLinks = [...phoneBar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [
+      m[2],
+      /href="([^"]+)"/.exec(m[1])![1],
     ])
-    expect(bar.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(phoneLinks).toEqual(expected)
+    expect(phoneBar.match(/aria-current="page"/g)).toHaveLength(1)
     expect(html).not.toContain('Open search filters')
+  })
+
+  it('marks the visible brand home link current on / and leaves PhoneNav unmarked there (#5143)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/')
+    expect(html).toMatch(/aria-current="page"[^>]*data-testid="header-home-link"|data-testid="header-home-link"[^>]*aria-current="page"/)
+    const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    expect(phoneBar).not.toContain('aria-current="page"')
+  })
+
+  it('labels the guest account button "Sign in" rather than "Register/Login" (#5104, #5143)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/')
+    expect(html).toContain('aria-label="Sign in"')
+    expect(html).toContain('>Sign in</span>')
+    expect(html).not.toContain('Register/Login')
   })
 })
 
-describe('story topic chip row (#4774, #5117)', () => {
+describe('story topic chip row (#4774, #5117, #5143)', () => {
   it('hides the redundant .sh-trend row whenever [data-story-bar] is present, not only on phones', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
@@ -140,17 +168,17 @@ describe('story topic chip row (#4774, #5117)', () => {
     expect(html).not.toMatch(/@media\s*\(max-width:\s*767px\)\s*\{\s*body:has\(\[data-story-bar\]\)/)
   })
 
-  it('hides the single-chip .sh-trend row on phones on Data Stories (.stories-hub) as well as Home (#5117)', async () => {
+  it('omits the duplicate .sh-trend row on /stories on both desktop and phone (#5143)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/stories?state=AL&city=Tuscaloosa')
-    expect(html).toContain('body:has(#data-stories, .stories-hub) .site-header .sh-trend { display: none; }')
+    expect(html).not.toContain('aria-label="Trending topics"')
   })
 
-  it('renders plain topic pill labels on /stories with no trailing plus sign (#5117)', async () => {
+  it('renders plain topic pill labels on topic drill-down pages with no trailing plus sign (#5117)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
-    const html = render('/stories?state=AL&city=Tuscaloosa')
+    const html = render('/browse-topics?state=AL&city=Tuscaloosa')
     expect(html).not.toContain('sh-pill-plus')
     expect(html).toContain('>Data centers</a>')
   })

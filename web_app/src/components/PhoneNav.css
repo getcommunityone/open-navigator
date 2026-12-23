@@ -40,13 +40,15 @@
     justify-content: center;
     gap: 3px;
     min-width: 0;
+    padding: 0 2px;
     border-top: 3px solid transparent;
     color: #44403c;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     line-height: 1.1;
     text-align: center;
     text-decoration: none;
+    white-space: nowrap;
   }
   .phone-nav a[aria-current='page'] {
     border-top-color: #0f766e;
