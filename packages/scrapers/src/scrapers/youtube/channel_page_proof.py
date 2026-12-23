@@ -15,20 +15,30 @@ YouTube's robots.txt allows; its search pages and video feed are not. A 403 or 4
 
 from __future__ import annotations
 
+import json
 import re
+import time
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any
 
 import requests
 from core_lib.http import USER_AGENT
+from loguru import logger
 
 from scrapers.discovery.channel_government_mismatch import STATE_NAMES
 from scrapers.youtube.channel_about_links import parse_channel_about_page
 from scrapers.youtube.vpn_guard import require_vpn_for_url
 
 METHOD = "channel_page_proof"
+# The search gate's reason for refusing a right-name channel; only these are worth a page read.
+NEEDS_PROOF = "nothing_ties_it_to_the_state_or_website"
+PAGES_FILE = "youtube_channel_pages.jsonl"  # in data/cache
+PAGES_KEPT_S = 7 * 86_400
+PAUSE_S = 1.0
+MAX_UNREAD_IN_A_ROW = 5
 _COUNTRY_RE = re.compile(r'"country":\s*(?:\{"simpleText":\s*)?"([^"]{2,60})"')
 _AGE_RE = re.compile(r'"(?:Streamed )?(\d+) (minute|hour|day|week|month|year)s? ago"')
 _DAYS = {"minute": 0, "hour": 0, "day": 1, "week": 7, "month": 30, "year": 365}
@@ -194,3 +204,85 @@ def judge(
     if only_state:
         return True, "only_government_with_that_name"
     return False, "nothing_ties_it_to_the_state_or_website"
+
+
+class PageStore:
+    """Channel pages read in the last week, so a second run (or ``--apply`` after a dry run) reads none of them again."""
+
+    def __init__(self, path: Path, *, now: float | None = None) -> None:
+        self._path = path
+        self._pages: dict[str, ChannelPage] = {}
+        cutoff = (now if now is not None else time.time()) - PAGES_KEPT_S
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                if row["read_at"] >= cutoff:
+                    self._pages[row["channel_id"]] = ChannelPage(**row["page"])
+
+    def get(self, channel_id: str) -> ChannelPage | None:
+        return self._pages.get(channel_id)
+
+    def add(self, channel_id: str, page: ChannelPage) -> None:
+        self._pages[channel_id] = page
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        with self._path.open("a", encoding="utf-8") as out:
+            out.write(json.dumps({"channel_id": channel_id, "read_at": time.time(), "page": asdict(page)}) + "\n")
+
+
+class PageProver:
+    """Judges channels from their own pages, one read at a time, for the recovery command and for Discover."""
+
+    def __init__(self, index: NameIndex, store: PageStore, *, pause_s: float = PAUSE_S) -> None:
+        self._index = index
+        self._store = store
+        self._pause_s = pause_s
+        self._session = requests.Session()
+        self._unread_in_a_row = 0
+        self._refused = ""
+        self.pages_read = 0
+
+    def _page(self, channel_id: str) -> ChannelPage | None:
+        page = self._store.get(channel_id)
+        if page is not None:
+            return page
+        if self._refused:
+            raise PageRefused(self._refused)
+        try:
+            page = read_channel_page(channel_id, self._session)
+        except PageRefused as exc:
+            self._refused = str(exc)  # no more reads for the rest of the run
+            raise
+        except requests.RequestException as exc:
+            logger.warning("Channel page {} not read: {}", channel_id, type(exc).__name__)
+            page = None
+        self.pages_read += 1
+        time.sleep(self._pause_s)
+        if self.pages_read % 50 == 0:
+            logger.info("{} channel page(s) read so far", self.pages_read)
+        if page is None:
+            self._unread_in_a_row += 1
+            if self._unread_in_a_row >= MAX_UNREAD_IN_A_ROW:
+                self._refused = f"{self._unread_in_a_row} pages in a row came back incomplete"
+                raise PageRefused(self._refused)
+            return None
+        self._unread_in_a_row = 0
+        self._store.add(channel_id, page)
+        return page
+
+    def check(
+        self, channel_id: str, *, name: str, state_code: str, kind: str, website_url: str, title: str, exact_title: bool
+    ) -> tuple[bool, str, ChannelPage | None]:
+        """``(accepted, reason, page)``; ``kind`` is ``city``, ``town`` or ``county``. Raises :class:`PageRefused`."""
+        page = self._page(channel_id)
+        if page is None:
+            return False, "page_not_read", None
+        ok, why = judge(
+            page,
+            name=name,
+            state_code=state_code,
+            website_url=website_url,
+            exact_title=exact_title,
+            only_state=self._index.only_state(name, state_code, is_county=kind == "county"),
+            shared_in_state=self._index.shared_in_state(name, state_code, kind, title),
+        )
+        return ok, why, page

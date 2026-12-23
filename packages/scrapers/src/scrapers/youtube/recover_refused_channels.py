@@ -15,25 +15,23 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 from collections import Counter, defaultdict
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import psycopg2
-import requests
 from core_lib.paths import repo_root
 from loguru import logger
 
 from scrapers.youtube import load_missing_county_channels as discover
 from scrapers.youtube.channel_page_proof import (
     METHOD,
-    ChannelPage,
+    NEEDS_PROOF,
+    PAGES_FILE,
     NameIndex,
+    PageProver,
     PageRefused,
-    judge,
-    read_channel_page,
+    PageStore,
 )
 from scrapers.youtube.vidnavigator_search import (
     VidNavigatorSearch,
@@ -42,10 +40,6 @@ from scrapers.youtube.vidnavigator_search import (
 )
 from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn
 
-NEEDS_PROOF = "nothing_ties_it_to_the_state_or_website"
-PAUSE_S = 1.0
-PAGES_KEPT_S = 7 * 86_400
-MAX_UNREAD_IN_A_ROW = 5
 _PLACES_SQL = """
     SELECT p.jurisdiction_id, p.name, p.state_code, p.jurisdiction_type, COALESCE(p.population, 0),
            COALESCE(p.website_url, '')
@@ -75,29 +69,6 @@ def refused_for_proof(
     return refused
 
 
-class PageStore:
-    """Channel pages read in the last week, so a second run (or ``--apply`` after a dry run) reads none of them again."""
-
-    def __init__(self, path: Path, *, now: float | None = None) -> None:
-        self._path = path
-        self._pages: dict[str, ChannelPage] = {}
-        cutoff = (now if now is not None else time.time()) - PAGES_KEPT_S
-        if path.exists():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                row = json.loads(line)
-                if row["read_at"] >= cutoff:
-                    self._pages[row["channel_id"]] = ChannelPage(**row["page"])
-
-    def get(self, channel_id: str) -> ChannelPage | None:
-        return self._pages.get(channel_id)
-
-    def add(self, channel_id: str, page: ChannelPage) -> None:
-        self._pages[channel_id] = page
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        with self._path.open("a", encoding="utf-8") as out:
-            out.write(json.dumps({"channel_id": channel_id, "read_at": time.time(), "page": asdict(page)}) + "\n")
-
-
 @exit_if_vpn_off
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -117,13 +88,11 @@ def main(argv: list[str] | None = None) -> int:
         places = cur.fetchall()
         index = NameIndex.load(conn)
     saved = VidNavigatorSearch.from_env()
-    session = requests.Session()
     outcome: Counter[str] = Counter()
     accepted: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     taken: set[str] = set()
     decisions: list[dict[str, Any]] = []
-    pages = unread = 0
-    store = PageStore(saved.cache_dir.parent / "youtube_channel_pages.jsonl")
+    prover = PageProver(index, PageStore(saved.cache_dir.parent / PAGES_FILE))
     try:
         for jid, name, state, kind, population, website in places:
             videos = saved._cached(meeting_query(name, state, is_county=kind == "county"), 20)
@@ -132,33 +101,13 @@ def main(argv: list[str] | None = None) -> int:
             for channel in refused_for_proof(
                 videos, name=name, jurisdiction_type=_TYPE[kind], state_code=state, website_url=website
             ):
-                if args.limit and pages >= args.limit:
+                if args.limit and prover.pages_read >= args.limit:
                     raise StopIteration
                 title, cid = str(channel["channel_title"]), str(channel["channel_id"])
-                page = store.get(cid)
-                if page is None:
-                    page = read_channel_page(cid, session)
-                    pages += 1
-                    time.sleep(PAUSE_S)
-                    if page is None:
-                        unread += 1
-                        if unread >= MAX_UNREAD_IN_A_ROW:
-                            raise PageRefused(f"{unread} pages in a row came back incomplete")
-                    else:
-                        unread = 0
-                        store.add(cid, page)
-                    if pages % 50 == 0:
-                        logger.info("{} page(s) read so far, {} accepted", pages, len(taken))
-                if page is None:
-                    ok, why = False, "page_not_read"
-                else:
-                    ok, why = judge(
-                        page, name=name, state_code=state, website_url=website,
-                        exact_title=discover._only_names_government(title, name, state)
-                        or discover._run_together_name(title, "", name, _TYPE[kind]),
-                        only_state=index.only_state(name, state, is_county=kind == "county"),
-                        shared_in_state=index.shared_in_state(name, state, kind, title),
-                    )
+                ok, why, page = prover.check(
+                    cid, name=name, state_code=state, kind=kind, website_url=website, title=title,
+                    exact_title=discover.names_only_the_government(title, name, state, _TYPE[kind]),
+                )
                 if ok and cid in taken:
                     ok, why = False, "already_given_to_another_place"
                 outcome[why] += 1
@@ -180,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     except PageRefused as exc:
         logger.error("YouTube refused a page ({}); stopping", exc)
     found = sum(len(v) for v in accepted.values())
-    logger.info("{} channel page(s) read, {} accepted: {}", pages, found, dict(outcome.most_common()))
+    logger.info("{} channel page(s) read, {} accepted: {}", prover.pages_read, found, dict(outcome.most_common()))
     if args.report:
         args.report.write_text("".join(json.dumps(d) + "\n" for d in decisions), encoding="utf-8")
     if not args.apply:

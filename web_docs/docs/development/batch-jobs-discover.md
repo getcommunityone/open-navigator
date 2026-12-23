@@ -274,6 +274,43 @@ finds, not a list of old channels to delete: many good older channels have title
 
 Tests: `packages/scrapers/tests/test_searched_channel_gate_3905.py`.
 
+### A right-name channel is judged from its own page (#5162)
+
+A search result rarely shows the state, so step 3 refused most right-name channels: 1,003 places in five states on
+2026-12-23, "Village of Oak Park" included. When that is the only reason (`nothing_ties_it_to_the_state_or_website`),
+Discover now reads the channel's own `/about` and `/videos` pages (`scrapers.youtube.channel_page_proof`):
+
+| The page | Result |
+|---|---|
+| names another country, or another state | refused |
+| the name fits several governments in the same state (a city and a township) | refused, unless the title says which |
+| shows no upload in the last year | refused |
+| links the place's own website | kept |
+| names the place's state, and the title is only the government's name | kept |
+| names no state, but only one state has a government of that name (or the others are under 1/20 of a city of 100,000+), and the title is only the government's name | kept |
+| anything else | refused, with the reason in `rejected_candidates` |
+
+"Only the government's name" keeps out groups such as "Community Foundation of Whitley County". A kept channel has
+`discovery_method = 'channel_page_proof'`.
+
+YouTube's robots.txt allows those two pages and not its search pages or video feed, so only they are read: through the
+VPN, one at a time, a second apart, as `open-navigator`. A 403 or 429, or five unreadable pages in a row, ends the page
+reads for the run, and places that needed one stay in the queue. A page is kept for a week in
+`data/cache/youtube_channel_pages.jsonl`.
+
+To re-check the answers already paid for, without a new search (a dry run unless `--apply` is given):
+
+```bash
+python -m scrapers.youtube.recover_refused_channels --min-population 10000
+python -m scrapers.youtube.recover_refused_channels --min-population 10000 --apply
+```
+
+Measured on 2026-12-23 on 13 channels that governments' sites link and the search gate refuses, against every place of
+the same name (366 pairs): 3 pairs were kept. All 3 were right by the channel's own links (Salem OH, Salem OR and
+Aberdeen SD), and our records had credited them to another Salem or Aberdeen (#526).
+
+Tests: `packages/scrapers/tests/test_channel_page_proof_5162.py`.
+
 ## When a run needs a person (#710)
 
 At the end of a Discover run, and again the moment the first operator block happens, the run writes
