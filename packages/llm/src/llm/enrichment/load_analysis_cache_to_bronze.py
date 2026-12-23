@@ -181,18 +181,15 @@ def transcript_source_from_meta(meta: Optional[dict[str, Any]]) -> Optional[str]
     return src or None
 
 
-_PROVENANCE_COLUMNS_SQL = """
-ALTER TABLE bronze.bronze_events_analysis_ai
-    ADD COLUMN IF NOT EXISTS analysis_tier VARCHAR(10),
-    ADD COLUMN IF NOT EXISTS transcript_source TEXT
-"""
+#: Nullable provenance columns (migration 115), added by the lock-safe helper (#2345).
+_PROVENANCE_COLUMNS = {"analysis_tier": "VARCHAR(10)", "transcript_source": "TEXT"}
 
 
 def ensure_provenance_columns(conn) -> None:
     """Add the two nullable provenance columns when a database predates them (migration 115)."""
-    with conn.cursor() as cur:
-        cur.execute(_PROVENANCE_COLUMNS_SQL)
-    conn.commit()
+    from core_lib.db.lock_safe import ensure_columns
+
+    ensure_columns(conn, "bronze.bronze_events_analysis_ai", _PROVENANCE_COLUMNS)
 
 
 def upsert_row(conn, *, event_id: int, video_id: str, ai_model: str,
