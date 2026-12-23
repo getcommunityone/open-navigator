@@ -71,6 +71,7 @@ installed copies differ from the repo (#4897).
 | `gemini-free-daily` | 12:30 a.m. Pacific | Gemini audio pass on the free keys' daily quota, then loads the new turns (#3973) | `batch-jobs-stage-counts.md`, "The timer" |
 | `coverage-report` | 7:30 a.m. Central | Builds the day's coverage snapshot and emails it; with `EMAIL_TRANSPORT` unset it only logs the email (#4445) | `coverage-daily-report.md` |
 | `ntfy-daily-brief` | 7:05 a.m. Central | Sends a low-priority ntfy morning update with a local frontend screenshot (#4904) | `job-alerts.md` |
+| `runtime-backup` | 12:20 p.m. Central | Copies the live app's own tables (accounts, readers' answers) to a private folder and keeps 30 days; it only reads the live database (#1775) | `web_docs/docs/deployment/backups.md` |
 | `job-watch` | every 15 minutes | Sends a phone alert when a long job ends or stalls | `job-alerts.md` |
 
 Check every timer against the repo, and install what is missing or changed:

@@ -19,7 +19,12 @@ class FakeRunner:
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
 
-    def __call__(self, cmd, check=False):
+    def __call__(self, cmd, **_kw):
+        if "--list" in cmd:  # reading the new dump back
+            held = "".join(
+                f"1; 0 1 TABLE DATA public {t} app\n" for t in rt.REQUIRED_TABLES
+            )
+            return subprocess.CompletedProcess(cmd, 0, stdout=held)
         self.calls.append(cmd)
         Path(cmd[cmd.index("--file") + 1]).write_bytes(b"PGDMP" * 10)
         return subprocess.CompletedProcess(cmd, 0)
@@ -42,11 +47,20 @@ def warnings():
 
 
 def _run(out: Path, drive: Path | None, repo: Path, **kw) -> tuple[Path, FakeRunner]:
-    env = {"NEON_DATABASE_URL": URL}
+    env = {"LAKEBASE_DATABASE_URL": URL}
     if drive is not None:
         env[rt.DRIVE_DIR_ENV] = str(drive)
     runner = FakeRunner()
-    written = rt.run("prod", out, today=TODAY, runner=runner, env=env, repo_root=repo, upload_drive=True, **kw)
+    written = rt.run(
+        "prod",
+        out,
+        today=TODAY,
+        runner=runner,
+        env=env,
+        repo_root=repo,
+        upload_drive=True,
+        **kw,
+    )
     return written, runner
 
 
@@ -106,7 +120,7 @@ def test_dry_run_copies_nothing(dirs) -> None:
 def test_without_the_flag_nothing_goes_to_drive(dirs) -> None:
     out, drive, repo = dirs
     rt.run("prod", out, today=TODAY, runner=FakeRunner(),
-           env={"NEON_DATABASE_URL": URL, rt.DRIVE_DIR_ENV: str(drive)}, repo_root=repo)  # fmt: skip
+           env={"LAKEBASE_DATABASE_URL": URL, rt.DRIVE_DIR_ENV: str(drive)}, repo_root=repo)  # fmt: skip
     assert not list(drive.iterdir())
 
 
