@@ -300,8 +300,9 @@ What we do about each:
   backup aside instead of waiting.
 - **Loader helper (#2345).** `core_lib.db.lock_safe` has `ensure_columns` and `ensure_index`. Both read the catalog
   first and run no DDL (so take no lock) when nothing is missing; otherwise they use a 5 s `lock_timeout` with retries,
-  and indexes are built `CREATE INDEX CONCURRENTLY`. `llm.enrichment.load_meeting_transcripts` uses it first; the other
-  loaders move over under the same issue.
+  and indexes are built `CREATE INDEX CONCURRENTLY`. `llm.enrichment.load_meeting_transcripts` uses it first, then
+  `ingestion.irs.bmf_refresh`, `llm.votes.extract_votes` and `llm.claude.load_pass2`; the other
+  loaders (about 26 modules) move over under the same issue.
 - **Still open on #2345:**
   - A swap backup's FK constraints should be dropped, with a short timeout, before its removal (needs a rebuild hold).
   - The other loaders still run `CREATE INDEX IF NOT EXISTS` (SHARE lock, blocks writes) and
