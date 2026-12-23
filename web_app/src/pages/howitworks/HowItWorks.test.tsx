@@ -18,9 +18,14 @@ const render = (path: string) =>
   )
 
 describe('How it works pages (#4239)', () => {
-  it('lists every guide once, linked to its own address', () => {
-    const html = render('/how-it-works')
+  it('lists every guide once, linked to its own address, with a Home breadcrumb and nav-aligned titles (#5166)', () => {
+    const html = render('/how-it-works?state=AL&city=Tuscaloosa')
     expect(GUIDE_GROUPS.flatMap((g) => g.slugs).sort()).toEqual(GUIDES.map((g) => g.slug).sort())
+    expect(html).toContain('data-testid="how-it-works-crumbs"')
+    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
+    expect(html).toContain('aria-current="page"')
+    expect(html).toContain('How to use Topics / Stories')
+    expect(html).toContain('How to use Your Town')
     for (const g of GUIDES) expect(html).toContain(`href="/how-it-works/${g.slug}"`)
     for (const to of ['/about', '/corrections', '/explore', '/developers', '/chat']) expect(html).toContain(`href="${to}"`)
   })
