@@ -1,3 +1,6 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
 
@@ -34,10 +37,84 @@ export function homeTown(
   return stateCode.length === 2 && name ? withId({ stateCode, name }, saved) : null
 }
 
+const EXAMPLE_QUERIES = [
+  'data centers',
+  'rezoning',
+  'traffic safety',
+  'short-term rentals',
+] as const
+
 /**
- * Home (`/`) always opens directly on the live tile map (#5116) — neither forcing a ZIP-code entry wall
- * nor hijacking the first screen with the saved town's weekly block (which lives on Your Town).
+ * Search-first front door for home (#5138, matching the Hamlet/OpenPublica-inspired mockup):
+ * opens on a calm universal question + search bar instead of defaulting the entire app to Data centers
+ * or hijacking `/` with an empty weekly block.
  */
-export default function HomeHero(_props: { town: HomeTown | null; query?: string }) {
-  return null
+export default function HomeHero({ town, query = '' }: { town: HomeTown | null; query?: string }) {
+  const [term, setTerm] = useState('')
+  const navigate = useNavigate()
+
+  // Keep `/` focused on search/map even when a town is saved; the town's own full page lives under Your Town.
+  if (town) return null
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const trimmed = term.trim()
+    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : `/search${query}`)
+  }
+
+  return (
+    <section
+      className="border-b border-stone-200 bg-[#fafaf9]"
+      aria-labelledby="home-search-hero-h"
+      data-testid="home-hero"
+    >
+      <div className="mx-auto max-w-3xl px-4 py-8 text-center sm:px-6 sm:py-10">
+        <h1
+          id="home-search-hero-h"
+          className="font-display text-balance text-3xl font-bold leading-tight text-stone-900 sm:text-5xl"
+        >
+          What is your local government deciding?
+        </h1>
+        <p className="mx-auto mt-2.5 max-w-2xl text-pretty text-base leading-snug text-stone-600 sm:text-lg">
+          Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.
+        </p>
+
+        <form
+          onSubmit={onSubmit}
+          role="search"
+          aria-label="Search local government records"
+          className="mx-auto mt-6 flex max-w-2xl items-center gap-2 rounded-xl border border-stone-300 bg-white p-1.5 shadow-sm focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20"
+        >
+          <Search className="ml-2.5 h-5 w-5 shrink-0 text-stone-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Search a town, official, meeting, or issue…"
+            aria-label="Search a town, official, meeting, or issue"
+            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-1"
+          >
+            Search
+          </button>
+        </form>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-600" data-testid="home-search-examples">
+          <span className="font-medium text-stone-500">Try:</span>
+          {EXAMPLE_QUERIES.map((example) => (
+            <Link
+              key={example}
+              to={`/search?q=${encodeURIComponent(example)}`}
+              className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 no-underline transition-colors hover:border-teal-700 hover:text-teal-800"
+            >
+              {example}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
 }
