@@ -23,4 +23,6 @@ Reviewed against `.claude/review-rubric.md` by the authoring agent (no separate 
 - 🔵 Rules can't fix a title that is unclear in the record ("Distance waiver removal for vape shop legislation").
 - 🔵 A split vote doesn't yet lift a decision to the top of its card: the meeting list has no tallies.
 
+The automated review (#648) also ran on this branch and found nothing.
+
 No blocking findings.
