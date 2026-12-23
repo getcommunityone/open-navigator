@@ -45,6 +45,7 @@ from loguru import logger
 from scrapers.platforms import boardbook, eboard, granicus, legistar, powerdms, public_portals, public_video
 from scrapers.platforms.discover import (
     PortalTarget,
+    landed_targets,
     load_candidates,
     load_survey_rows,
     probe_legistar,
@@ -407,6 +408,12 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             if key not in seen_keys:
                 targets.append(reg)
                 seen_keys.add(key)
+        # A portal we hold meetings from stays on the list, however it was found (#5160).
+        for landed in landed_targets(cur, state_code=args.state_code, platforms=args.platform):
+            key = _portal_dedup_key(landed)
+            if key not in seen_keys:
+                targets.append(landed)
+                seen_keys.add(key)
     for client in args.legistar_client or []:
         targets.append(PortalTarget("legistar", client, args.jurisdiction_id, args.state_code, found_via="manual"))
     for host in args.granicus_host or []:
@@ -495,7 +502,7 @@ def build_parser() -> argparse.ArgumentParser:
     # #3180: the survey table holds every known meeting portal (not only data center governments), so the flag that
     # reads it is named for that. --data-center is the old name, kept so existing commands still work.
     p.add_argument("--known-sources", "--data-center", dest="data_center", action="store_true",
-                   help="read every known meeting portal in bronze_jurisdiction_meeting_source that has a reader")
+                   help="read every known meeting portal: the survey's, the registered ones and those we hold meetings from")
     p.add_argument("--platform", action="append", help="with --known-sources, only this platform (repeatable)")
     p.add_argument("--pattern-target", type=int, default=0, help="find this many more Legistar portals by URL pattern")
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
