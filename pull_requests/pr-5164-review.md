@@ -4,53 +4,44 @@ branch: fix/5162-channel-page-proof
 title: "fix(discover): keep a right-name channel when its own page shows whose it is"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: 1cb89ca3c2c277181df02a217e24ed4b5a428636
-verdict: approve
+reviewer: claude-code
+head_sha: 2373cf27771310d0725d27c848661cf13d74684b
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(discover): keep a right-name channel when its own page shows whose it is
 
+Self-review by the agent that wrote the change.
+
 ## Summary
 
-Automated review (#648) for PR #5164 on `fix/5162-channel-page-proof`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Discover refused most right-name channels because a search result doesn't show the state. It now reads the channel's own
+page and keeps the channel when the page, or a name no other state has, settles whose it is.
 
-## Scope of Change
+## Scans
 
-- `packages/scrapers/src/scrapers/youtube/channel_page_proof.py`
-- `packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py`
-- `packages/scrapers/src/scrapers/youtube/recover_refused_channels.py`
-- `packages/scrapers/tests/test_channel_page_proof_5162.py`
-- `web_docs/docs/development/batch-jobs-discover.md`
+No secrets, no fabricated data, no private personal data, no destructive data change. Only public government channel
+pages are read.
 
-## CI Status
+## Checked
 
-See the PR checks on `1cb89ca3c2c2`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Scraping rules: `/about` and `/videos` are allowed by YouTube's robots.txt; reads go through the VPN guard, name
+  `open-navigator`, run one at a time with a pause, and stop for the run on a 403, a 429 or five unreadable pages in a row.
+- A place whose page read was cut short is not stamped as searched.
+- Tests: 1,727 passed in `packages/scrapers`; the 15 new ones never reach YouTube.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+- `recover_refused_channels` uses the private `VidNavigatorSearch._cached` and `_searched_channel_rejection`.
+- `youtube_channel_pages.jsonl` only grows; pages older than a week are ignored, not removed.
+- "Only state with that name" relies on `public.jurisdictions` being complete.
 
 ## Verdict
 
-**approve**
+Approve with nits.
