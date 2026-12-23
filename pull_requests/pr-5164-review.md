@@ -28,7 +28,8 @@ pages are read.
 - Scraping rules: `/about` and `/videos` are allowed by YouTube's robots.txt; reads go through the VPN guard, name
   `open-navigator`, run one at a time with a pause, and stop for the run on a 403, a 429 or five unreadable pages in a row.
 - A place whose page read was cut short is not stamped as searched.
-- Tests: 1,727 passed in `packages/scrapers`; the 15 new ones never reach YouTube.
+- Tests: 1,734 passed in `packages/scrapers`; the new ones never reach YouTube. Channels kept in the full dry run were read by hand: four
+  that aren't governments ("Tama County Against Turbines") led to checking the whole title, not only its start
 
 ## Findings
 

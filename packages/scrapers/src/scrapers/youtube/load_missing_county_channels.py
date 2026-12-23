@@ -724,7 +724,7 @@ def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: s
 _GOVERNMENT_WORDS = frozenset(
     ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
 )
-_FILLER_WORDS = frozenset(["of", "the", "municipal", "official", "channel", "tv", "live", "video", "videos", "and"])
+_FILLER_WORDS = frozenset(["of", "the", "municipal", "public", "youtube", "official", "channel", "tv", "live", "video", "videos", "and"])
 
 
 def _state_name(state_code: str) -> str:
@@ -813,7 +813,19 @@ def choose_searched_channel(
 
 def names_only_the_government(title: str, name: str, state_code: str, jurisdiction_type: str) -> bool:
     """True for "City of Irvine" or "CityofModesto", not "Community Foundation of Whitley County"."""
-    return _only_names_government(title, name, state_code) or _run_together_name(title, "", name, jurisdiction_type)
+    if _only_names_government(title, name, state_code):
+        return True
+    base, _, last = name.rpartition(" ")
+    if jurisdiction_type == "county" and base and _only_names_government(title, f"{last} of {base}", state_code):
+        return True
+    words = _plain_words(title).split()
+    state = {(state_code or "").lower(), *_state_name(state_code).split()}
+    # The whole title counts: "Tama County Against Turbines" starts like the county and isn't it.
+    return any(
+        _run_together_name(word, "", name, jurisdiction_type)
+        and set(words[:i] + words[i + 1 :]) <= _GOVERNMENT_WORDS | _FILLER_WORDS | state
+        for i, word in enumerate(words)
+    )
 
 
 _KIND_OF_TYPE = {"county": "county", "municipality": "city", "city": "city", "township": "town", "town": "town"}

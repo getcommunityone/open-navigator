@@ -75,6 +75,23 @@ def test_a_group_in_the_county_is_not_the_county() -> None:
     assert _judge(page, "Whitley County", "IN", title="Whitley County Government", kind="county")[0]
 
 
+@pytest.mark.parametrize(
+    ("title", "own"),
+    [
+        ("Tama County", True),
+        ("Tama County Board Meetings", True),
+        ("County Of Tama", True),
+        ("TamaCounty Official", True),
+        ("Tama County Against Turbines", False),
+        ("Tama County Social Hour", False),
+        ("Tama County's Bell-Times-Courier", False),
+        ("TamaCountyWatchman Live News", False),
+    ],
+)
+def test_the_whole_title_is_read_not_only_its_start(title: str, own: bool) -> None:
+    assert mod.names_only_the_government(title, "Tama County", "IA", "county") is own
+
+
 def test_several_governments_of_that_name_in_the_state() -> None:
     page = ChannelPage(description="Franklin, IN", newest_days=1)
     assert _judge(page, "Franklin County", "IN", title="Franklin County Government", kind="county")[0]
