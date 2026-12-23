@@ -606,3 +606,10 @@ Facebook and Instagram.
   with `ingestion.manual_recording.facebook` (`AGENTS.md`, #3465, #3510).
 - A private group, and a resident's, campaign or news post, is never a source, even when it shows the meeting.
 - Where Facebook is all there is, the site shows no recording rather than a guess.
+
+## Swagit: bare host versus view page (#5113)
+
+A bare Swagit address (`https://<city>.new.swagit.com/`) can answer with a demo listing from 2014. The source survey now keeps the
+`/views/<id>` address when the government's site links one, and the reader, given a bare host that links view pages, reads those
+views and not the home listing. Tests: `test_platforms.py` (`*_5113`). Rows already stored from the demo listing are removed
+by the owner's data cleanup, not by this change.

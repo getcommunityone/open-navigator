@@ -184,9 +184,20 @@ def _vendor_subdomain(domain: str) -> Callable[[str], Optional[str]]:
     return match
 
 
+_SWAGIT_VIEW_PATH = re.compile(r"^/views/\d+", re.I)
+
+
 def _swagit(url: str) -> Optional[str]:
+    """The Swagit host root, or its ``/views/<id>`` page when the link names one (#5113).
+
+    A bare host can answer with a demo listing; the view page is the city's real one.
+    """
     host = _host(url)
-    return _host_root(url) if _sub_of(host, "swagit.com") else None
+    if not _sub_of(host, "swagit.com"):
+        return None
+    root = _host_root(url)
+    view = _SWAGIT_VIEW_PATH.match(_path(url) or "")
+    return root.rstrip("/") + view.group(0) if root and view else root
 
 
 def _boxcast(url: str) -> Optional[str]:
