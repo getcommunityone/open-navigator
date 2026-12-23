@@ -1553,11 +1553,41 @@ select.stance-blank {
   border-top: 1px solid var(--rule);
 }
 .stance-side-title {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
+  font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--ink-2);
+}
+.stance-side-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: currentColor;
+}
+/* Match the map's side tokens (#5116): teal/green for "for", red for "against". */
+.stance-side--for .stance-side-title {
+  color: var(--for, #0f766e);
+  border-bottom-color: var(--for, #0f766e);
+}
+.stance-side--against .stance-side-title {
+  color: var(--against, #b91c1c);
+  border-bottom-color: var(--against, #b91c1c);
+}
+.stance-side--for .qcard--list {
+  border-left: 3px solid var(--for, #0f766e);
+  background: rgba(15, 118, 110, 0.05);
+}
+.stance-side--against .qcard--list {
+  border-left: 3px solid var(--against, #b91c1c);
+  background: rgba(185, 28, 28, 0.05);
 }
 .stance-side-list {
   margin: 0;
