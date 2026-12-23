@@ -143,6 +143,11 @@ run on the local warehouse; step 5, and the Azure side of step 3, are the owner'
 2. **Move the tables, migration 127** ([#4170](https://github.com/getcommunityone/open-navigator/issues/4170)): `ALTER TABLE ... SET SCHEMA ops` for the request, admin-kept, published and
    send-log groups; update `api/models.py` (`__table_args__ = {"schema": "ops"}`), the raw SQL that names them, the
    Neon sync's runtime-table list, and the approved-action views.
+   **Part 1 ready:** `packages/hosting/scripts/neon/migrations/127_move_admin_tables_to_ops.sql` moves the 16 tables
+   idempotently, creates `ops.speaker_claim_approved_action (public_comment_id, action)` (granted to `api_public` and
+   `api_admin` only; nothing for `PUBLIC` or `public_reader`), and `tests/db/test_ops_schema_migration_127_4170.py`
+   verifies idempotency, schema placement, grants, and `remove`-wins semantics. Apply only together with Part 2
+   (`api/models.py`, raw SQL, and `sync_public_to_neon.py`).
 3. **A separate admin API** ([#4171](https://github.com/getcommunityone/open-navigator/issues/4171)): the app factory
    flag that mounts only the admin routers or only the public ones, the test that keeps them apart, and the admin API's
    deployment next to the agile-navigator app (#3634).
