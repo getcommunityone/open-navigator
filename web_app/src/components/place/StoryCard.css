@@ -110,7 +110,7 @@
   line-height: 1.3;
   color: rgba(255, 255, 255, 0.94);
 }
-/* The outcome's colour is on its chip, never on the title (#5093). Dark words on light chips: at least 7 to 1. */
+/* The outcome's colour is on its chip, never on the title (#5093). Dark words on light chips: at least 6.9 to 1. */
 .story-card__outcome,
 .story-card__counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; }
 .story-card__counts { margin-top: 4px; }
