@@ -300,6 +300,15 @@ PARENT_STAMP_SQL = """
 """
 
 
+#: Titles of animal shelter / animal control board meetings, fetched ahead of the general queue (#4333).
+#: Whole words only (Postgres ``\\m``/``\\M``), so "pet" does not match "carpet"; promo clips are left out.
+ANIMAL_BOARD_TITLE_RE = (
+    r"(\m(animal|shelter|humane|spca)\M.*\m(board|committee|commission|council|meeting|advisory)\M"
+    r"|\m(board|committee|commission|council|meeting|advisory)\M.*\m(animal|shelter|humane|spca)\M)"
+)
+ANIMAL_BOARD_PROMO_RE = r"\m(promo|adoptable|adopt a|highlights?)\M"
+
+
 def read_video_ids_file(path: str | Path) -> List[str]:
     """Read YouTube ids, one per line, for ``--video-ids-file`` (#1809).
 
@@ -447,8 +456,12 @@ def get_events_missing_transcripts(
         #     int_events_union).
         #  3. Newest meetings first, then event_id — recent uploads are likelier
         #     to carry (auto-)captions than decades-old municipal videos.
+        #  Within the never-attempted videos, animal shelter / animal control board
+        #     meetings go first, in every state (#4333).
         query += (
             " ORDER BY (a.video_id IS NOT NULL),"
+            f" NOT (COALESCE(u.event_title, '') ~* '{ANIMAL_BOARD_TITLE_RE}'"
+            f" AND COALESCE(u.event_title, '') !~* '{ANIMAL_BOARD_PROMO_RE}'),"
             " u.source_priority ASC,"
             " u.event_date DESC NULLS LAST, u.event_id ASC"
         )
