@@ -1,0 +1,17 @@
+# Daily private backup of the tables the live app writes: accounts, readers' answers, contact messages (#1775).
+# Reads the live database, changes nothing there. Restore steps: web_docs/docs/deployment/backups.md.
+# Install with: python -m core_lib.systemd_units install runtime-backup
+[Unit]
+Description=Back up the live app's own tables to a private folder (#1775)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+UMask=0077
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.backup.runtime_tables --target prod --out %h/projects/open-navigator-private-backup/runtime --keep-days 30 --upload-drive-if-set --alert
+Nice=10
+TimeoutStartSec=20min
