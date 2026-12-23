@@ -95,7 +95,6 @@ def test_topics_step_leaves_out_only_checks_against_tables_it_does_not_rebuild()
     excluded = topics[topics.index("--exclude") + 1 : topics.index("--vars")]
     not_rebuilt = {
         "assert_trending_meeting_base_matches_recorded_year": "int_trending_term__meeting",
-        "assert_topic_place_meeting_within_topic_meeting_year": "topic_place_meeting",
         "assert_topic_meeting_lean_within_topic_meeting_year": "topic_meeting_lean",
     }
     assert set(excluded) == set(not_rebuilt)
@@ -104,6 +103,16 @@ def test_topics_step_leaves_out_only_checks_against_tables_it_does_not_rebuild()
         assert f"ref('{model}')" in (tests / f"{test}.sql").read_text()
         # Once the nightly job rebuilds the other side, the check has to run again.
         assert model not in tn.NIGHTLY_MODELS
+
+
+def test_per_government_counts_are_checked_and_current_each_morning():
+    """#5155: the question maps count topic_meeting by meeting_video_jurisdiction, so both are rebuilt and checked."""
+    check = "assert_topic_place_meeting_within_topic_meeting_year"
+    assert check not in tn.TOPICS_EXCLUDED_TESTS
+    sql = (Path(tn.__file__).resolve().parents[4] / "dbt_project" / "tests" / f"{check}.sql").read_text()
+    for model in ("topic_meeting", "meeting_video_jurisdiction", "topic_meeting_year"):
+        assert f"ref('{model}')" in sql
+        assert model in tn.NIGHTLY_MODELS
 
 
 def test_topic_definitions_are_not_rebuilt_nightly():
