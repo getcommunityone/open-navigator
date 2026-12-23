@@ -5,7 +5,6 @@ import '../styles/folio.css'
 import '../styles/stance.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
-import PlaceControl from '../components/stance/PlaceControl'
 import PositionsBlock from '../components/stance/PositionsBlock'
 import StatRow from '../components/stance/StatRow'
 import { useStoryData } from '../components/stance/useStoryData'
@@ -17,7 +16,6 @@ import {
   positionsLoaded,
   scopeQuery,
   statsScopeNote,
-  storyPlaceDisplay,
   storyScopeLabel,
   storyStats,
   type StoryScope,
@@ -54,7 +52,6 @@ export default function DataStories() {
   const label = storyScopeLabel(scope)
   const q = scopeQuery(scope)
   useDocumentTitle(stateCode ? `All data stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'All data stories')
-  const [placeOpen, setPlaceOpen] = useState(false)
 
   const applyPlace = useCallback(
     (code: string | null, community: string | null) => {
@@ -100,29 +97,17 @@ export default function DataStories() {
         <h1 className="stories-title" data-testid="stories-scope-title">
           All data stories · {label}
         </h1>
-        <div className="stories-scope">
-          <p className="stance-scope" data-testid="stance-scope">
-            Showing: <b>{label}</b>
-            {city && stateName && (
+        {/* Town switching and National live in the shared header place control (#5117); only the city → state broaden step sits here. */}
+        {city && stateName && (
+          <div className="stories-scope">
+            <p className="stance-scope" data-testid="stance-scope">
+              Showing: <b>{label}</b>
               <button type="button" className="folio-link-btn" onClick={() => applyPlace(stateCode ?? null, null)}>
                 All of {stateName}
               </button>
-            )}
-            {stateName && (
-              <button type="button" className="folio-link-btn" onClick={() => applyPlace(null, null)}>
-                National
-              </button>
-            )}
-          </p>
-          <PlaceControl
-            display={storyPlaceDisplay(scope)}
-            stateCode={stateCode}
-            city={city}
-            open={placeOpen}
-            onOpenChange={setPlaceOpen}
-            onApply={applyPlace}
-          />
-        </div>
+            </p>
+          </div>
+        )}
         {catalogFailed && (
           <p className="stance-note" role="status">
             The list of topic stories could not be loaded right now, so only the data center story is shown.
