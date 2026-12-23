@@ -48,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).parents[5]))
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_batch
 from loguru import logger
+from core_lib.db.lock_safe import ensure_index
 
 from llm.prompt_version import prompt_sha256, prompt_version_label
 from dotenv import load_dotenv
@@ -166,17 +167,21 @@ class MeetingTranscriptAnalyzer:
             
             UNIQUE(event_id, analysis_type, ai_model)
         );
-        
-        CREATE INDEX IF NOT EXISTS idx_events_ai_event_id ON bronze.bronze_events_analysis_ai(event_id);
-        CREATE INDEX IF NOT EXISTS idx_events_ai_video_id ON bronze.bronze_events_analysis_ai(video_id);
-        CREATE INDEX IF NOT EXISTS idx_events_ai_created ON bronze.bronze_events_analysis_ai(created_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_events_ai_analysis_type ON bronze.bronze_events_analysis_ai(analysis_type);
         """
         
         with psycopg2.connect(self.database_url) as conn:
             with conn.cursor() as cur:
                 cur.execute(create_table_sql)
             conn.commit()
+            # Indexes are checked in the catalog first and built CONCURRENTLY, so a start-up
+            # never queues readers behind a table lock (#2345).
+            for name, cols in (
+                ("idx_events_ai_event_id", "(event_id)"),
+                ("idx_events_ai_video_id", "(video_id)"),
+                ("idx_events_ai_created", "(created_at DESC)"),
+                ("idx_events_ai_analysis_type", "(analysis_type)"),
+            ):
+                ensure_index(conn, "bronze.bronze_events_analysis_ai", name, cols)
         
         logger.info("✅ bronze_events_analysis_ai table created/verified")
     
