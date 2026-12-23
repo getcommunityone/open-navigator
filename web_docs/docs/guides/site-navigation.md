@@ -218,7 +218,8 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
 - Story sound is controlled in Settings.
 
-Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
+Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px; `--width 360` runs one of them) and
+`node web_app/e2e/phone-place-header.check.mjs`.
 
 ## Sign-in recovery
 
