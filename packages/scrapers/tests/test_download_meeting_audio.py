@@ -551,3 +551,38 @@ def test_no_cookies_file_means_no_second_try(tmp_path, monkeypatch):
     with pytest.raises(dma.Blocked):
         dma.download_audio("https://www.youtube.com/watch?v=x", tmp_path / "x", 24, None, transcode=False)
     assert sent == [False]
+
+
+class _RecordingCursor:
+    def __init__(self, log):
+        self.log = log
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        self.log.append((sql, params))
+
+
+class _RecordingConn:
+    def __init__(self):
+        self.log = []
+
+    def cursor(self):
+        return _RecordingCursor(self.log)
+
+    def commit(self):
+        pass
+
+
+def test_a_stored_recording_is_upserted_into_bronze_meeting_audio():
+    conn = _RecordingConn()
+    dma._write_audio_row(conn, "aaaaaaaaaaa", "azure://meeting-audio/x.opus", 1234, kbps=24)
+    inserts = [p for sql, p in conn.log if "INSERT INTO bronze.bronze_meeting_audio" in sql]
+    assert inserts == [("youtube", "aaaaaaaaaaa", "aaaaaaaaaaa", "azure://meeting-audio/x.opus", 1234, 24)]
+    sql = next(s for s, _ in conn.log if "INSERT INTO bronze.bronze_meeting_audio" in s)
+    assert "ON CONFLICT (source, source_id)" in sql
+    assert "PRIMARY KEY (source, source_id)" in dma.AUDIO_DDL
