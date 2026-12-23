@@ -52,11 +52,12 @@ Keep three items, named by the reader's task:
 - **No "My money and help" item.** The tax estimate and help tools are reached from a town's page, where they are about
   that town. They get a header item only once they serve every town.
 
-- **"Your town", not "Our town" (owner, 2026-12-16, #4213; extended #5131).** The weekly newsletter is named Our Town Weekly
-  (so both Home and town pages use `Get Our Town Weekly`), while the nav, town masthead eyebrow, document title, and
-  Home town link all say `Your Town` to match `Find your town`. "Our town" there could mean CommunityOne's own town.
-  Town front pages also follow the approved target sitemap (Item D, #5104): keeping `Top stories` + `Coming up` without
-  repeating the generic chamber placeholder image across consecutive `Coming up` cards.
+- **"Your town", not "Our town" (owner, 2026-12-16, #4213).** The weekly newsletter is named Our Town Weekly, but the header
+  speaks to the reader and matches the "Find your town" button. "Our town" there could mean CommunityOne's own town.
+  - 2026-12-23, #5131 (applied by an agent, not a new owner decision): the town masthead eyebrow, document title and
+    Home's town link now say `Your Town` like the header, and the newsletter button on Home and on town pages says
+    `Get Our Town Weekly`. Town front pages follow the target sitemap (item D, #5104): `Top stories` + `Coming up`, with
+    date tiles instead of the same chamber placeholder photo on each `Coming up` card.
 
 ## Why
 
