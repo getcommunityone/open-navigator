@@ -66,6 +66,10 @@ nothing was deleted. `dbt run-operation repair_reused_decision_ids` does it in o
 - its places, speakers, topics, causes, policy-question rows and past weekly edition lines move to the new id;
 - a link saved with the shared id now opens the newer decision.
 
+`event_topic` had 9 pairs of the same kind (topic rows from May and June 2026, and newer rows about other meetings).
+`dbt run-operation repair_reused_topic_ids` gives the older row of each pair its own `extraction_key` and
+`event_topic_id` in the same form. No other table stores that id, so nothing else changes.
+
 ## Known gap
 
 A child mart only receives rows newer than its incremental watermark. If a better analysis is older than the
