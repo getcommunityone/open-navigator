@@ -104,9 +104,17 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
     City, Blount). One open question: the Fremont channel is Fremont, Nebraska's, but its recording is served in
     California. The new rows reach bronze and the append-only marts when the owner runs
     `repair_youtube_channel_attribution` with `dry_run: false` (the dry run counts 2,702 bronze video rows, 1,608
-    events and 1,466 event documents to change); until then `assert_event_follows_youtube_override` lists them. No
-    state joins `other_state_check_states` yet: the false positives would fail it, so the next step is a way to
-    record a reviewed false positive.
+    events and 1,466 event documents to change); until then `assert_event_follows_youtube_override` lists them.
+  - **Every state is checked now (#3329, 2026-12-23).** A second test,
+    `assert_recording_not_named_for_another_state_elsewhere`, runs the same rule over every state except Alabama. It
+    warns and never fails a build, because a meeting that talks about another state's city is flagged too. Reviewed
+    false alarms go in the seed `reviewed_other_state_mention`: 66 recordings, and three places whose own name or main
+    street is a state's name (Delaware County, Indiana; Reno; North Kansas City). A flag that isn't in either seed is
+    new and needs a look.
+  - The first full run flagged 103 recordings and found four whole channels in the wrong state, 1,899 videos: the City of
+    Lowell, Michigan (filed under Arkansas, 869 videos), Washington County, Arkansas (under Washington, DC, 486),
+    Sunbury, Pennsylvania (under Ohio, 421) and Commerce, Texas (under Commerce City, Colorado, 123). Each has a
+    channel-wide seed row with its caption counts.
   - The served tables take the seed through `event_youtube_with_jurisdiction`, so a rebuild of bronze can't bring the
     old filing back. The run-operation only writes the same answer back into bronze and the append-only marts.
 - **Retired place ids (#2924).** Bronze still stores ids from before places were keyed
