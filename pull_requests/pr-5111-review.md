@@ -4,7 +4,7 @@ branch: feat/4444-daily-new-videos
 title: "feat(youtube): list new videos on every known channel once a day (#4444)"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
+reviewer: github-actions, then coordinator (the authoring session; no separate reviewer)
 head_sha: 977473ded7802bb85dbbc63603ce5df2ba8d9553
 verdict: approve
 ---
@@ -54,3 +54,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator notes (2026-12-23)
+- New captions stop when the next pass is due, meetings first. A test with 501 new videos fails without the change.
+- Units: at most about 8,600 of 20,000 a day. One pass, no history listing.
+- The unit starts from the jobs checkout, like `topic-nightly`. It has not run against YouTube yet, because another job holds the shared lock.
+- Nit: a run that can't get the lock ends with code 75 and shows as failed until the next day.
