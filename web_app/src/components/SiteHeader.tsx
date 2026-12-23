@@ -109,7 +109,6 @@ const HEADER_CSS = `
 .site-header .sh-pill { scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
-.site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
 .site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
 .site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; overflow: hidden; background: #fff; }
 .site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
@@ -138,8 +137,8 @@ const HEADER_CSS = `
    bar, and keeps the chips. */
 body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 @media (max-width: 767px) {
-  /* #4138: on a phone's home page the row showed one chip; the map's own title has the topic menu. */
-  body:has(#data-stories) .site-header .sh-trend { display: none; }
+  /* #4138, #5117: on a phone the row showed one chip beside empty space; Home has the topic menu and Data Stories lists every topic as a card. */
+  body:has(#data-stories, .stories-hub) .site-header .sh-trend { display: none; }
 }
 @media (max-width: 760px) {
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
@@ -574,7 +573,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                     onClick={homeTopics ? () => scrollToStoryForTopic(document, reducedMotion) : undefined}
                   >
                     {pill.title}
-                    {!homeTopics && <span className="sh-pill-plus" aria-hidden="true">+</span>}
                   </Link>
                 )
               })}
