@@ -129,10 +129,6 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_officials_scraped (
     synced_at         TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Backfill the biography column on warehouses created before it was added
--- (CREATE TABLE IF NOT EXISTS above won't alter an existing table).
-ALTER TABLE bronze.bronze_officials_scraped ADD COLUMN IF NOT EXISTS biography TEXT;
-
 CREATE UNIQUE INDEX IF NOT EXISTS uq_bronze_officials_scraped_membership
     ON bronze.bronze_officials_scraped (ocd_membership_id);
 CREATE INDEX IF NOT EXISTS idx_bronze_officials_scraped_state
@@ -140,10 +136,18 @@ CREATE INDEX IF NOT EXISTS idx_bronze_officials_scraped_state
 """
 
 
+#: Columns added after the first release (CREATE TABLE IF NOT EXISTS won't alter an existing table).
+#: Added by the lock-safe helper, never by the DDL (#2345).
+ADDED_COLUMNS = {"biography": "TEXT"}
+
+
 def ensure_target_table(conn) -> None:
     with conn.cursor() as cur:
         cur.execute(CREATE_TABLE_SQL)
     conn.commit()
+    from core_lib.db.lock_safe import ensure_columns
+
+    ensure_columns(conn, "bronze.bronze_officials_scraped", ADDED_COLUMNS)
 
 
 def upsert(conn, batch_id: str, members: list[CouncilMember]) -> int:
