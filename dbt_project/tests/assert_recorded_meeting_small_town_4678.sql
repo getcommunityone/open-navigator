@@ -74,5 +74,13 @@ checks as (
       and d.state_code = 'CO'
       and d.jurisdiction_name = 'Montezuma'
       and p.jurisdiction_id = 'montezuma_0851690'
+    union all
+    -- Three regional channels (Somervell County TX, Sac County IA, Woods County OK) were filed under one tiny town each.
+    -- Every reviewed row counts here, including videos only LocalView holds, which the override table above leaves out.
+    select 'reviewed_row_ignored:' || r.video_id as check_name
+    from {{ ref('int_recorded_meeting') }} as r
+    inner join {{ ref('youtube_channel_attribution_override') }} as s on s.video_id = r.video_id
+    where s.issue::text = '4678'
+      and r.jurisdiction_id is distinct from nullif(trim(s.jurisdiction_id), '')
 )
 select * from checks
