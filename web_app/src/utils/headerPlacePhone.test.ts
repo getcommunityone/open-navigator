@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { phonePlaceState, searchForScope } from './headerPlace'
+import { nationalPathFromTown, phonePlaceState, searchForScope } from './headerPlace'
 
 // #1301: the phone header's location selector. Saved places here are test stand-ins, not anyone's data.
 const sp = (s: string) => new URLSearchParams(s)
@@ -67,15 +67,20 @@ describe('searchForScope: one tap there and back, no retyping', () => {
   })
 })
 
-describe('phonePlaceState with the page town (#4576)', () => {
-  it('a town page names its own town, with no National side, over a saved town or none', () => {
+describe('phonePlaceState with the page town (#4576, #5131)', () => {
+  it('a town page names its own town and keeps the National toggle, over a saved town or none', () => {
     const salem = { stateCode: 'MA', city: 'Salem' }
     expect(phonePlaceState('/jurisdiction/123', sp(''), tus, salem)).toEqual({
-      mode: 'toggle', place: 'Salem, MA', active: 'place', canToggle: false,
+      mode: 'toggle', place: 'Salem, MA', active: 'place', canToggle: true,
     })
     expect(phonePlaceState('/this-week/123', sp(''), null, salem)).toEqual({
-      mode: 'toggle', place: 'Salem, MA', active: 'place', canToggle: false,
+      mode: 'toggle', place: 'Salem, MA', active: 'place', canToggle: true,
     })
+  })
+
+  it('builds the home National URL from a town page, preserving the town for a one-tap return (#5131)', () => {
+    expect(nationalPathFromTown({ stateCode: 'AL', city: 'Tuscaloosa' })).toBe('/?state=AL&city=Tuscaloosa&scope=national')
+    expect(nationalPathFromTown({ stateCode: 'AL', city: null })).toBe('/?state=AL&scope=national')
   })
 
   it('no page town: unchanged', () => {

@@ -135,7 +135,7 @@ export function shortDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
-/** Readable fallback heading from a route `jurisdictionId` while the place record loads (e.g. "tuscaloosa_al_01125" -> "Our Town: Tuscaloosa"). */
+/** Readable fallback heading from a route `jurisdictionId` while the place record loads (e.g. "tuscaloosa_al_01125" -> "Your Town: Tuscaloosa"). */
 export function townPlaceholderTitle(jurisdictionId: string): string {
   let raw = ''
   try {
@@ -143,13 +143,13 @@ export function townPlaceholderTitle(jurisdictionId: string): string {
   } catch {
     raw = (jurisdictionId || '').trim()
   }
-  if (!raw || /^\d+$/.test(raw)) return 'Our Town'
+  if (!raw || /^\d+$/.test(raw)) return 'Your Town'
   const name = raw
     .replace(/_\d+$/, '')
     .replace(/_[a-z]{2}$/i, '')
     .replace(/[_-]+/g, ' ')
     .trim()
-  if (!name) return 'Our Town'
+  if (!name) return 'Your Town'
   const titled = name.replace(/\b[a-z]/g, (c) => c.toUpperCase())
-  return `Our Town: ${titled}`
+  return `Your Town: ${titled}`
 }

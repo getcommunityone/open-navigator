@@ -191,6 +191,7 @@ On a phone narrower than 520px the "CommunityOne Navigator" name is hidden; the 
 | No town saved or in the URL | `📍 [ZIP] Go`: a 5-digit field (numeric keyboard). The ZIP resolves through the same `resolveZipToChoices` as the picker; a ZIP that spans places lists its real choices; an unknown ZIP says so |
 | A town, scope-aware page | `[📍 Tuscaloosa, AL \| National]`. The pressed side is the page's scope: the town writes `?state=&city=`, National clears them |
 | A town, Home | The same toggle. National sets `?scope=national` (#1285), and the town side removes it |
+| A town, town page (`/jurisdiction/*`, `/this-week/*`) | The same `[📍 Tuscaloosa, AL \| National]` toggle (#5131). Clicking National opens Home at `/?state=…&city=…&scope=national` so one tap returns to that town |
 | A town, a page with no place scope | `📍 Tuscaloosa, AL` only (nothing to toggle) |
 
 One tap switches sides and the saved town is kept, so going back needs no retyping. Going to National remembers the place just left for the rest of the visit (not saved), so a deep link like `/search?state=GA` with no saved town still has a one-tap way back, and the way back is the place the page had, not a different saved town. Tapping the pressed town side opens
@@ -235,7 +236,7 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | `/stories/:id` | `<Topic> — Data story \| CommunityOne Navigator`, e.g. `Guns — Data story \| CommunityOne Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| CommunityOne Navigator` |
 | `/jurisdictions` | `All places \| CommunityOne Navigator` |
-| `/jurisdiction/:id` | `Our Town: <Place, State> \| CommunityOne` |
+| `/jurisdiction/:id` | `Your Town: <Place, State> \| CommunityOne` |
 | `/jurisdiction/:id/meetings` (and `government`, `money`, `community`) | `Meetings: <Place, State> \| CommunityOne` |
 
 The story route takes the topic's name from the story registry or the topic catalog. It does not use the story's
