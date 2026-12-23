@@ -25,6 +25,12 @@ python -m scrapers.platforms.run --legistar-client dakota --jurisdiction-id dako
 python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
 ```
 
+**What `--known-sources` reads.** Three lists, each portal once: the portals the website survey found, the ones registered
+in `discover.REGISTERED_PORTALS`, and every Legistar, Granicus and CivicClerk portal we already hold meetings from
+(#5160). The third list matters when a government's own site refuses the survey or doesn't link its portal: until December
+23, 2026, nine such portals (Milwaukee, Pittsburgh, Mesa, Cleveland and Newark among them) had not been read since
+November 17.
+
 | Module | Reads |
 |---|---|
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |
