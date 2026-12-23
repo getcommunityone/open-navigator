@@ -4,8 +4,8 @@ branch: fix/5127-topic-nightly-weekly-lines
 title: "fix(dbt): add the weekly edition's lines without running out of temporary space"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: 9f6ff2a33116e5aecdb2e9a5bfb3c9ce928a4a3a
+reviewer: claude-code
+head_sha: 9f6ff2a33
 verdict: approve
 ---
 
@@ -13,28 +13,25 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #5128 on `fix/5127-topic-nightly-weekly-lines`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The topic nightly stopped on 2026-12-23 because `weekly_edition_item` hit the 5 GB temporary-file limit and because
+`str_alliance` was compared with links rebuilt without it. The query now joins in an order that stays small, and
+`str_alliance` is rebuilt after the links. This review was written by the session that wrote the change.
 
 ## Scope of Change
 
-- `dbt_project/models/marts/weekly_edition_item.sql`
-- `packages/hosting/src/hosting/topic_nightly.py`
-- `packages/hosting/tests/test_topic_nightly_4582.py`
+- `dbt_project/models/marts/weekly_edition_item.sql`: incremental branch only; columns, grain and keys unchanged
+- `packages/hosting/src/hosting/topic_nightly.py`: one model added to `NIGHTLY_MODELS`
+- `packages/hosting/tests/test_topic_nightly_4582.py`: its order is tested
 - `web_docs/docs/development/nightly-rebuild-guard.md`
 
-## CI Status
+## Evidence (local warehouse, 2026-12-23)
 
-See the PR checks on `9f6ff2a33116`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Same rows:** the old and new queries match on 34 sampled places (1,664 rows), late lines and counties included.
+- **Build:** both tables built together in 134 seconds, no temporary-file error; all their tests passed.
+- **Rows added:** 196,036, the total the select gave beforehand. The week of 2026-12-14 went from 0 lines to 20,718.
+- **Empty editions:** 1,868 of that week's 4,045 editions have no lines; all are quiet weeks with every count at zero.
+  No edition published by this run has meetings or topics and no lines.
+- **Tests:** 30 nightly tests pass, and 93 that touch these models passed before the order test was added.
 
 ## Findings
 
@@ -44,11 +41,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The equivalence check is a sample, not every place: the old query can't finish on all of them.
 
 ## Verdict
 
