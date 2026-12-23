@@ -2150,7 +2150,7 @@ models:
       stg_meeting_comment_segment. All rules are seed keyword lists matched with Postgres regex on the lowercased
       text: topics (curated_topics), concerns (comment_concern_terms), companies, people and AI mentions
       (comment_entity_terms), and speaker roles (comment_role_terms, matched on the self-introduction only). Also
-      flags possible minors and the first question the commenter asks. Private: comment_text stays in this table;
+      flags possible minors and the first question the commenter asks. Incremental by recording (#2996): only recordings with newly loaded comment rows are re-flagged; a seed change needs `--vars '{full_run: true}'`. Private: comment_text stays in this table;
       marts carry no text.
     columns:
       - name: comment_segment_id
@@ -2179,6 +2179,8 @@ models:
         description: "TRUE when the segment lies inside an opened public-comment section of the meeting."
       - name: segmenter_version
         description: "Version of the comment segmenter (ingestion.meetings.comment_segments) that produced the row."
+      - name: loaded_at
+        description: "When the comment row was loaded into bronze. The incremental run re-flags every recording that has a row newer than the newest one here (#2996)."
       - name: topic_ids
         description: "Array of curated_topics topic ids whose keywords appear (word-bounded) in the comment; empty when none."
       - name: topic_query_ids
