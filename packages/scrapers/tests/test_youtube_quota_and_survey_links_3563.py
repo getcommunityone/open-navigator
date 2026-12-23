@@ -468,8 +468,8 @@ def test_catalog_loader_forwards_days_to_each_jurisdiction_load(monkeypatch, tmp
     monkeypatch.setattr(catalog.subprocess, "run", lambda cmd: cmds.append(cmd) or type("R", (), {"returncode": 0})())
     monkeypatch.setattr(sys, "argv", ["x", "--input", str(csv_path), "--state", "AL"])
     assert catalog.main() == 0
-    assert cmds[0][cmds[0].index("--days") + 1] == "30"
-    assert cmds[0][cmds[0].index("--max-videos") + 1] == "5"
+    assert cmds[0][cmds[0].index("--days") + 1] == "45"
+    assert cmds[0][cmds[0].index("--max-videos") + 1] == "20"
 
 
 def test_missing_sql_launch_filters():
