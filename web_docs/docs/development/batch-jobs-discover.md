@@ -13,8 +13,8 @@ description: Which governments a Discover run searches for a YouTube channel (ci
 (the jurisdiction website first, then guessed handles, then the YouTube API; see [How a place is searched](#how-a-place-is-searched-4586)),
 then catalogs the matches into bronze with the matching jurisdiction type.
 
-Each `--load` catalogs only the **5 most recent videos from the last 30 days** per channel (`--max-videos 5 --days 30`,
-#3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
+Each `--load` catalogs only the **20 most recent videos from the last 45 days** per channel (`--max-videos 20 --days 45`,
+#5170; 5 in 30 days until 2026-12-23, #3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
 uploads list stops at the first video older than the cutoff. API keys rotate and a spent key is set aside for the
 day: see [YouTube quota and survey links](youtube-discover-quota-and-survey-links.md).
 
@@ -36,7 +36,8 @@ about 210 days. The owner narrowed the launch goal:
   loaded counts by its publish date when its title names a meeting. So does a video on a city's meeting platform
   (#5110); an agenda with no video doesn't. Meetings filed under Clarke County, GA also count for Athens, because they
   are one unified government. The other Filters still count a channel.
-- **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 30 days, from any
+- **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 45 days (owner, 2026-12-23,
+  #5170; 30 days before, too short around the holidays: 282 of 318 cities passed at 30 and 290 at 45), from any
   source we hold (`intermediate.int_recorded_meeting`: YouTube, documents, Open Publica; and
   `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media, only items a government made or
   matched to the place's own meeting video), is found for launch. The row

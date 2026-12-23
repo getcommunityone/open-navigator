@@ -437,15 +437,15 @@ def test_survey_links_sql_filters_unchanneled_places_and_orders_launch_first():
 
 
 # -- Discover CLI defaults and launch order -----------------------------------------------------------------
-def test_discover_defaults_recheck_60_days_and_loads_5_videos_from_30_days(monkeypatch, tmp_path):
+def test_discover_defaults_recheck_60_days_and_loads_20_videos_from_45_days(monkeypatch, tmp_path):
     from scrapers.youtube import load_channel_candidates_to_catalog as catalog
     from scrapers.youtube import load_missing_county_channels as lmc
     from scrapers.youtube import load_youtube_for_jurisdiction as lyj
 
     assert lmc.DEFAULT_RECHECK_AFTER_DAYS == 60
-    assert (lmc.DEFAULT_MAX_VIDEOS, lmc.DEFAULT_DAYS) == (5, 30)
-    assert (catalog.DEFAULT_MAX_VIDEOS, catalog.DEFAULT_DAYS) == (5, 30)
-    assert (lyj.DEFAULT_MAX_VIDEOS, lyj.DEFAULT_DAYS) == (5, 30)
+    assert (lmc.DEFAULT_MAX_VIDEOS, lmc.DEFAULT_DAYS) == (20, 45)
+    assert (catalog.DEFAULT_MAX_VIDEOS, catalog.DEFAULT_DAYS) == (20, 45)
+    assert (lyj.DEFAULT_MAX_VIDEOS, lyj.DEFAULT_DAYS) == (20, 45)
 
     seen: list[list[str]] = []
     csv_path = tmp_path / "c.csv"
@@ -453,8 +453,8 @@ def test_discover_defaults_recheck_60_days_and_loads_5_videos_from_30_days(monke
     monkeypatch.setattr(lmc.subprocess, "run", lambda argv, cwd=None, check=False: seen.append(argv) or type("R", (), {"returncode": 0})())
     assert lmc.load_candidates_for_state(csv_path, "AL", python="py") == 0
     argv = seen[0]
-    assert argv[argv.index("--max-videos") + 1] == "5"
-    assert argv[argv.index("--days") + 1] == "30"
+    assert argv[argv.index("--max-videos") + 1] == "20"
+    assert argv[argv.index("--days") + 1] == "45"
 
 
 def test_catalog_loader_forwards_days_to_each_jurisdiction_load(monkeypatch, tmp_path):
@@ -468,8 +468,8 @@ def test_catalog_loader_forwards_days_to_each_jurisdiction_load(monkeypatch, tmp
     monkeypatch.setattr(catalog.subprocess, "run", lambda cmd: cmds.append(cmd) or type("R", (), {"returncode": 0})())
     monkeypatch.setattr(sys, "argv", ["x", "--input", str(csv_path), "--state", "AL"])
     assert catalog.main() == 0
-    assert cmds[0][cmds[0].index("--days") + 1] == "30"
-    assert cmds[0][cmds[0].index("--max-videos") + 1] == "5"
+    assert cmds[0][cmds[0].index("--days") + 1] == "45"
+    assert cmds[0][cmds[0].index("--max-videos") + 1] == "20"
 
 
 def test_missing_sql_launch_filters():

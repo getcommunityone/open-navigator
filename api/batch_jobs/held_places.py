@@ -5,7 +5,7 @@ soon as its video is loaded, without a dbt build. The sources are the Videos row
 name a place: YouTube, Open Publica and hand-saved recordings. Meetings read from a platform count only with a video
 link: many of those rows hold an agenda and no recording.
 
-A place with meetings on 2 or more different dates in the last 30 days, from any source we hold (recorded meetings,
+A place with meetings on 2 or more different dates in the last 45 days, from any source we hold (recorded meetings,
 documents, Open Publica, or the Internet Archive's Community Media), counts as found too: for launch, a place whose
 recent meetings we already have doesn't need a YouTube channel (owner, 2026-12-21, #5051).
 """
@@ -38,7 +38,8 @@ _LEGS: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 
 
-RECENT_MEETING_DAYS = 30
+# Was 30. Councils meet less often around the holidays, so a working source showed one date (owner, 2026-12-23, #5170).
+RECENT_MEETING_DAYS = 45
 # A title that names a meeting; a parade, a podcast or a mural unveiling isn't one.
 _MEETING_TITLE = r"title ~* '\y(council|commission|board|committee|meeting|hearing|session|planning|zoning)'"
 # One government with two rows: meetings filed under the first count for the second too (#5110).
@@ -90,7 +91,7 @@ def recent_only_cohort(cohort: str | None) -> bool:
 
 
 def recent_meetings_sql(present: set[str]) -> str | None:
-    """A SELECT of ``jurisdiction_id`` with meetings on 2+ dates in the last 30 days, over ``present`` tables.
+    """A SELECT of ``jurisdiction_id`` with meetings on 2+ dates in the last 45 days, over ``present`` tables.
 
     The dates are counted within one source: a meeting held Tuesday in one source and published Wednesday in another
     is one meeting, not two (#5079).
@@ -133,7 +134,7 @@ def held_places_sql(conn: Any, *, recent_only: bool = False) -> str:
 
 
 def recent_meeting_jurisdiction_ids(conn: Any) -> set[str]:
-    """Places with meetings on 2+ dates in the last 30 days (#5051); empty when no source table exists."""
+    """Places with meetings on 2+ dates in the last 45 days (#5051); empty when no source table exists."""
     tables = sorted({t for names, _ in _RECENT_LEGS for t in names})
     with conn.cursor() as cur:
         cur.execute("SELECT t FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL", (tables,))
