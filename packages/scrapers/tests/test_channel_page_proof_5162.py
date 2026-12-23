@@ -131,11 +131,16 @@ def _no_vpn_check(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(proof, "require_vpn_for_url", lambda _url: None)
 
 
-def test_only_the_two_allowed_pages_are_read_and_a_cut_down_page_is_unread() -> None:
+def test_only_allowed_pages_are_read_and_a_cut_down_page_is_unread() -> None:
     whole = _Response('{"channelMetadataRenderer":{"description":"x"}} "3 days ago"')
     session = _Session(whole)
     assert proof.read_channel_page("UC1", session).newest_days == 3
     assert [u.rsplit("/", 1)[1] for u in session.urls] == ["about", "videos"]
+    old = _Response('{"channelMetadataRenderer":{}} "2 years ago"')
+    live = _Response('{"channelMetadataRenderer":{}} "Streamed 5 days ago"')
+    streamer = _Session(old, old, live)
+    assert proof.read_channel_page("UC1", streamer).newest_days == 5  # meetings are on the Live tab only
+    assert streamer.urls[-1].endswith("/streams")
     assert proof.read_channel_page("UC1", _Session(_Response("<html>Before you continue</html>"))) is None
     with pytest.raises(PageRefused):
         proof.read_channel_page("UC1", _Session(_Response("", 429)))

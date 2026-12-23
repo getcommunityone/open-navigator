@@ -9,7 +9,7 @@ included. This module looks at two more things:
 - **The channel's page.** Its links and description often name the state (``princeton-il.com``,
   ``georgetownky.gov``) or the place's own website. Another state or country there refuses the channel.
 
-A channel with no upload in the last year is refused either way. Only ``/about`` and ``/videos`` are read, which
+A channel with no upload in the last year is refused either way. Only ``/about``, ``/videos`` and ``/streams`` are read, which
 YouTube's robots.txt allows; its search pages and video feed are not. A 403 or 429 stops the run.
 """
 
@@ -45,6 +45,7 @@ _DAYS = {"minute": 0, "hour": 0, "day": 1, "week": 7, "month": 30, "year": 365}
 _KIND_TAIL_RE = re.compile(r" (?:city|town|township|village|borough|county|parish)$")
 # A namesake this many times smaller doesn't make a big place's name ambiguous.
 BIG_PLACE = 100_000
+MAX_AGE_DAYS = 365
 FAR_BIGGER = 20
 _CODES = "|".join(sorted(c.lower() for c in STATE_NAMES))
 
@@ -115,24 +116,35 @@ class ChannelPage:
     description: str = ""
     country: str = ""
     newest_days: int | None = None  # days since the newest upload; None when the page lists none
+    streams_read: bool = False  # the Live tab was read too
+
+    @property
+    def looks_dead(self) -> bool:
+        return self.newest_days is None or self.newest_days >= MAX_AGE_DAYS
+
+
+def _newest_days(html: str) -> int | None:
+    return min((int(n) * _DAYS[unit] for n, unit in _AGE_RE.findall(html or "")), default=None)
 
 
 def parse_channel_page(about_html: str, videos_html: str) -> ChannelPage:
     about = parse_channel_about_page(about_html)
     country = _COUNTRY_RE.search(about_html or "")
-    ages = [int(n) * _DAYS[unit] for n, unit in _AGE_RE.findall(videos_html or "")]
     return ChannelPage(
         links=[str(row.get("url") or "") for row in about.links or [] if row.get("url")],
         description=about.channel_description or "",
         country=country.group(1) if country else "",
-        newest_days=min(ages) if ages else None,
+        newest_days=_newest_days(videos_html),
     )
 
 
 def read_channel_page(channel_id: str, session: requests.Session, *, timeout_s: float = 20.0) -> ChannelPage | None:
-    """The channel's About and Videos pages, or ``None`` when either can't be read."""
-    html: list[str] = []
-    for tab in ("about", "videos"):
+    """The channel's About and Videos pages, or ``None`` when either can't be read.
+
+    Live-streamed meetings are on the Live tab only, so that is read too when Videos shows nothing in the last year.
+    """
+
+    def tab_html(tab: str) -> str | None:
         url = f"https://www.youtube.com/channel/{channel_id}/{tab}"
         require_vpn_for_url(url)  # YouTube only through the VPN (#488)
         response = session.get(url, timeout=timeout_s, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US"})
@@ -142,8 +154,21 @@ def read_channel_page(channel_id: str, session: requests.Session, *, timeout_s: 
             return None
         if '"channelMetadataRenderer"' not in response.text:
             return None  # a consent, error or cut-down page says nothing about the channel
-        html.append(response.text)
-    return parse_channel_page(html[0], html[1])
+        return response.text
+
+    about = tab_html("about")
+    videos = tab_html("videos") if about is not None else None
+    if about is None or videos is None:
+        return None
+    page = parse_channel_page(about, videos)
+    if page.looks_dead:
+        streams = tab_html("streams")
+        if streams is None:
+            return None
+        ages = [age for age in (page.newest_days, _newest_days(streams)) if age is not None]
+        page.newest_days = min(ages, default=None)
+        page.streams_read = True
+    return page
 
 
 def states_named(page: ChannelPage, name: str) -> set[str]:
@@ -180,7 +205,7 @@ def judge(
     exact_title: bool,
     only_state: bool,
     shared_in_state: bool = False,
-    max_age_days: int = 365,
+    max_age_days: int = MAX_AGE_DAYS,
 ) -> tuple[bool, str]:
     """``(accepted, reason)`` for a channel whose title already names this government."""
     if page.country and page.country.lower() not in ("united states", "usa", "us"):
@@ -216,8 +241,10 @@ class PageStore:
         if path.exists():
             for line in path.read_text(encoding="utf-8").splitlines():
                 row = json.loads(line)
-                if row["read_at"] >= cutoff:
-                    self._pages[row["channel_id"]] = ChannelPage(**row["page"])
+                page = ChannelPage(**row["page"])
+                # A dead-looking page saved before the Live tab was read is read again.
+                if row["read_at"] >= cutoff and (page.streams_read or not page.looks_dead):
+                    self._pages[row["channel_id"]] = page
 
     def get(self, channel_id: str) -> ChannelPage | None:
         return self._pages.get(channel_id)

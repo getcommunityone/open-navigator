@@ -141,7 +141,9 @@ def main(argv: list[str] | None = None) -> int:
     for (state, jtype), rows in sorted(accepted.items()):
         path = out_dir / f"recovered_channels_{state}_{jtype}.csv"
         discover.write_csv(path, rows)
-        if discover.load_candidates_for_state(path, state, python=sys.executable, jurisdiction_type=jtype) != 0:
+        if discover.load_candidates_for_state(
+            path, state, python=sys.executable, jurisdiction_type=jtype, results_path=path.with_suffix(".json")
+        ) != 0:
             failed += 1
             logger.error("Loading {} {} channel(s) for {} failed; the list is kept at {}", len(rows), jtype, state, path)
     return 1 if failed else 0

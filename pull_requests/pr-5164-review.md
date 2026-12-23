@@ -25,11 +25,12 @@ pages are read.
 
 ## Checked
 
-- Scraping rules: `/about` and `/videos` are allowed by YouTube's robots.txt; reads go through the VPN guard, name
+- Scraping rules: `/about`, `/videos` and `/streams` are allowed by YouTube's robots.txt; reads go through the VPN guard, name
   `open-navigator`, run one at a time with a pause, and stop for the run on a 403, a 429 or five unreadable pages in a row.
 - A place whose page read was cut short is not stamped as searched.
 - Tests: 1,734 passed in `packages/scrapers`; the new ones never reach YouTube. Channels kept in the full dry run were read by hand: four
-  that aren't governments ("Tama County Against Turbines") led to checking the whole title, not only its start
+  that aren't governments ("Tama County Against Turbines") led to checking the whole title, not only its start.
+- Loading Concord NC showed that streamed meetings are on the Live tab only; it is now read before a channel is called dead.
 
 ## Findings
 

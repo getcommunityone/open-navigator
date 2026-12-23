@@ -278,7 +278,8 @@ Tests: `packages/scrapers/tests/test_searched_channel_gate_3905.py`.
 
 A search result rarely shows the state, so step 3 refused most right-name channels: 1,003 places in five states on
 2026-12-23, "Village of Oak Park" included. When that is the only reason (`nothing_ties_it_to_the_state_or_website`),
-Discover now reads the channel's own `/about` and `/videos` pages (`scrapers.youtube.channel_page_proof`):
+Discover now reads the channel's own `/about` and `/videos` pages (`scrapers.youtube.channel_page_proof`), and `/streams`
+when `/videos` shows nothing in the last year, because live-streamed meetings are listed only there:
 
 | The page | Result |
 |---|---|
@@ -293,7 +294,7 @@ Discover now reads the channel's own `/about` and `/videos` pages (`scrapers.you
 "Only the government's name" keeps out groups such as "Community Foundation of Whitley County". A kept channel has
 `discovery_method = 'channel_page_proof'`.
 
-YouTube's robots.txt allows those two pages and not its search pages or video feed, so only they are read: through the
+YouTube's robots.txt allows those pages and not its search pages or video feed, so only they are read: through the
 VPN, one at a time, a second apart, as `open-navigator`. A 403 or 429, or five unreadable pages in a row, ends the page
 reads for the run, and places that needed one stay in the queue. A page is kept for a week in
 `data/cache/youtube_channel_pages.jsonl`.
