@@ -104,6 +104,12 @@ Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad
   - The non-residential building the point falls inside (`contains_point`).
   - Otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m (`nearest_large`).
   - Otherwise none, and the site keeps its point. A guessed outline would be worse than a point.
+- **OpenStreetMap outlines (#2642):** `python -m ingestion.osm.data_center_footprints` runs one Overpass query for U.S. ways and
+  relations tagged `building=data_center` or `telecom=data_center` into `bronze.bronze_osm_data_center_footprint` (1,739 outlines on
+  2026-12-23). dbt `data_center_site_footprint` (one row per site; PK `data_center_site_id`, FK to `data_center_site`) picks the outline
+  that contains the site's point (`contains_point`), else the nearest within 200 m (`nearest`, `match_meters`). It fills where USA
+  Structures has no match. 448 sites matched on 2026-12-23 (351 contain the point). Credit "© OpenStreetMap contributors" (ODbL)
+  wherever an outline shows. Drawing it on the site's satellite view is still to do.
 - **Other point sets (#2564):** `python -m ingestion.structures.near_points --points <set>` is the general form: the
   same query and building table for any point set it names (`data_center_site`, `hospital`). Each set has its own
   candidate table (`bronze.bronze_hospital_structure_candidate` for HIFLD hospitals, keyed by `hifld_hospital_id`).

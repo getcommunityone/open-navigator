@@ -2099,6 +2099,14 @@ sources:
             description: "public.data_center_site key."
           - name: structure_uuid
             description: "bronze_usa_structure key."
+      - name: bronze_osm_data_center_footprint
+        description: >
+          OpenStreetMap ways and relations tagged building=data_center or telecom=data_center (#2642), one row per
+          (osm_type, osm_id), landed by `python -m ingestion.osm.data_center_footprints`. ODbL: credit
+          "© OpenStreetMap contributors".
+        columns:
+          - name: osm_id
+            description: "OpenStreetMap element id; with osm_type the primary key."
       - name: bronze_data_center_facility_public_evidence
         config:
           loaded_at_field: last_seen_at
