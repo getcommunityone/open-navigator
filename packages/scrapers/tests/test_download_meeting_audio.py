@@ -586,3 +586,8 @@ def test_a_stored_recording_is_upserted_into_bronze_meeting_audio():
     sql = next(s for s, _ in conn.log if "INSERT INTO bronze.bronze_meeting_audio" in s)
     assert "ON CONFLICT (source, source_id)" in sql
     assert "PRIMARY KEY (source, source_id)" in dma.AUDIO_DDL
+
+
+def test_open_publica_ids_are_recorded_under_their_own_source():
+    assert dma.audio_source("openpublica:123") == "openpublica"
+    assert dma.audio_source("aaaaaaaaaaa") == "youtube"

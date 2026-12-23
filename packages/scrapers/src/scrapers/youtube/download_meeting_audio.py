@@ -844,7 +844,12 @@ def _record(conn, video_id: str, path: str, size_bytes: int) -> None:
         )
     conn.commit()
     _write_inventory(conn, [(video_id, "target", path, size_bytes)])
-    _write_audio_row(conn, video_id, path, size_bytes)
+    _write_audio_row(conn, video_id, path, size_bytes, source=audio_source(video_id))
+
+
+def audio_source(video_id: str) -> str:
+    """``openpublica`` for ``openpublica:<meeting_id>`` ids (#4127), else ``youtube``."""
+    return "openpublica" if video_id.startswith("openpublica:") else "youtube"
 
 
 def _write_audio_row(
