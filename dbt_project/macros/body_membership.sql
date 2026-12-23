@@ -34,3 +34,15 @@ coalesce((
     ) as _pnw
 )
 {%- endmacro %}
+
+{#- #5152: does this title hold a seat on the place's own governing body (council, select board, town commission, village
+    trustees)? Officials data also lists staff, judges and members of other boards. A title that fits no seat pattern is
+    false: it is left out, never guessed. Someone who holds a seat and a staff post in one title is left out too. -#}
+{% macro holds_governing_seat(title) -%}
+{%- set key = "btrim(regexp_replace(lower(coalesce(" ~ title ~ ", '')), '[^a-z0-9]+', ' ', 'g'))" -%}
+{%- set part = "( (place|position|pos|district|dist|ward|seat|precinct|at large|no|number|[0-9]).*)?$" -%}
+(
+    {{ key }} ~ '^((city|town|village) )?((vice|deputy|acting|interim) )?mayor( |$)|(^| )council ?(member|man|woman|person|or|lor)s?( |$)|^((city|town|village|common|municipal) )?council( (president|chair|vice|pro tem).*)?$|^((city|town|village) )?council{{ part }}|(^| )alder(man|woman|men|person|or)( |$)|(^| )select ?(board|man|woman|men|person)( |$)|^((city|town|village) )?commissioner{{ part }}|^(village|town) trustee( |$)|^village president( |$)|^town supervisor$'
+    and {{ key }} !~ '^mayor s |(^| )(secretary|clerk|attorney|assistant|asst|aide|manager|liaison|director|administrator|coordinator|chief|judge|court|library|committee|staff|office|specialist|analyst|treasurer|marshal|area|appointed by)( |$)'
+)
+{%- endmacro %}
