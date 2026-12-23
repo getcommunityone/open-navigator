@@ -37,24 +37,39 @@ export function homeTown(
   return stateCode.length === 2 && name ? withId({ stateCode, name }, saved) : null
 }
 
-const EXAMPLE_QUERIES = [
-  'data centers',
-  'rezoning',
-  'traffic safety',
-  'short-term rentals',
-] as const
+export interface HomeHeroTopic {
+  slug: string
+  title: string
+}
+
+const EXAMPLE_QUERIES: HomeHeroTopic[] = [
+  { slug: 'data-centers', title: 'Data centers' },
+  { slug: 'homelessness-and-shelters', title: 'Homelessness and shelters' },
+  { slug: 'traffic-safety', title: 'Traffic safety' },
+  { slug: 'short-term-rentals', title: 'Short-term rentals' },
+]
 
 /**
  * Search-first front door for home (#5138, matching the Hamlet/OpenPublica-inspired mockup):
  * opens on a calm universal question + search bar instead of defaulting the entire app to Data centers
  * or hijacking `/` with an empty weekly block.
  */
-export default function HomeHero({ town, query = '' }: { town: HomeTown | null; query?: string }) {
+export default function HomeHero({
+  town,
+  query = '',
+  topics,
+}: {
+  town: HomeTown | null
+  query?: string
+  topics?: readonly HomeHeroTopic[]
+}) {
   const [term, setTerm] = useState('')
   const navigate = useNavigate()
 
   // Keep `/` focused on search/map even when a town is saved; the town's own full page lives under Your Town.
   if (town) return null
+
+  const chips = (topics && topics.length > 0 ? topics : EXAMPLE_QUERIES).slice(0, 6)
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -104,13 +119,13 @@ export default function HomeHero({ town, query = '' }: { town: HomeTown | null; 
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-600" data-testid="home-search-examples">
           <span className="font-medium text-stone-500">Try:</span>
-          {EXAMPLE_QUERIES.map((example) => (
+          {chips.map((topic) => (
             <Link
-              key={example}
-              to={`/search?q=${encodeURIComponent(example)}`}
+              key={topic.slug}
+              to={`/search?q=${encodeURIComponent(topic.title)}`}
               className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 no-underline transition-colors hover:border-teal-700 hover:text-teal-800"
             >
-              {example}
+              {topic.title}
             </Link>
           ))}
         </div>
