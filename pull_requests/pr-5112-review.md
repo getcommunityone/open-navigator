@@ -4,7 +4,7 @@ branch: fix/5110-platform-video-athens
 title: "fix(discover): count Springfield MO platform video and Athens GA meetings as found (#5110)"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
+reviewer: github-actions, then coordinator (the authoring session; no separate reviewer)
 head_sha: 34b8b5f5512e84a7169b3db3e0ef90d91beba0c9
 verdict: approve
 ---
@@ -52,3 +52,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator notes (2026-12-23)
+- Platform videos need both a video link and a meeting title. Agenda-only rows still don't count.
+- The legs left out for the other Filters add nothing there: any loaded or linked video already counts.
+- Checked read-only on the local warehouse: 276 of 319 before new Swagit loads, 282 after them.
+- Nit: the Clarke County pair is a code constant. Move it to the alias seed if a second pair appears.
