@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: meeting_date_backfill
+    description: >
+      Weekday-confirmed meeting dates recovered from opening transcripts (int_event_meeting__spoken_date)
+      for event_meeting rows whose stored meeting_date is null or implausible. Keeps append-only
+      event_meeting untouched while giving serving layers a safe coalesce fallback with provenance.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [event_meeting_id]
+      - type: foreign_key
+        columns: [event_meeting_id]
+        to: ref('event_meeting')
+        to_columns: [event_meeting_id]
+    columns:
+      - name: event_meeting_id
+        data_type: integer
+        description: "event_meeting.event_meeting_id whose stored date is missing/implausible. Primary key."
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: video_id
+        data_type: text
+        description: "Video id used to match the opening transcript."
+        constraints:
+          - type: not_null
+      - name: backfilled_meeting_date
+        data_type: date
+        description: "Spoken meeting date confirmed by its spoken weekday."
+        constraints:
+          - type: not_null
+      - name: spoken_weekday
+        data_type: text
+        description: "Lowercase weekday spoken before the date in the transcript opening."
+        constraints:
+          - type: not_null
+      - name: date_source
+        data_type: text
+        description: "Provenance tag for the recovered date ('spoken_transcript')."
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['spoken_transcript']
+
+unit_tests:
+  - name: meeting_date_backfill_requires_weekday_confirmation
+    description: >
+      Only null/implausible event_meeting dates with a spoken_meeting_date whose weekday matches the
+      calendar weekday are backfilled. Existing valid dates and unconfirmed spoken dates are skipped.
+    model: meeting_date_backfill
+    given:
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: v_ok, meeting_date: null, meeting_id: null}
+          - {event_meeting_id: 2, video_id: v_bad_wd, meeting_date: null, meeting_id: null}
+          - {event_meeting_id: 3, video_id: v_has_date, meeting_date: '2026-06-01', meeting_id: null}
+      - input: ref('int_event_meeting__spoken_date')
+        rows:
+          - {video_id: v_ok, spoken_meeting_date: '2026-12-21', spoken_weekday: monday}
+          - {video_id: v_bad_wd, spoken_meeting_date: '2026-12-21', spoken_weekday: tuesday}
+          - {video_id: v_has_date, spoken_meeting_date: '2026-06-02', spoken_weekday: tuesday}
+    expect:
+      rows:
+        - {event_meeting_id: 1, video_id: v_ok, backfilled_meeting_date: '2026-12-21', spoken_weekday: monday, date_source: spoken_transcript}
