@@ -57,11 +57,11 @@ models:
         data_type: text
       - name: jurisdiction_id
         description: >
-          Foreign key to public.jurisdictions (nullable). Soft-resolved by
-          state_code + normalized place name (same match contact_official uses for
-          the website), so every non-null value is a real jurisdictions PK. NULL
-          for legislators (committee, not a place) and for any local leader whose
-          place does not normalize to a known jurisdiction.
+          Foreign key to public.jurisdictions (nullable). Local officials (offices
+          government, county, school_board) are matched by state, kind of government
+          and normalized name (#4479). NULL for state offices and legislature
+          committees, and for a local official whose place we can't tell for certain
+          (see jurisdiction_match_method).
         data_type: text
         constraints:
           - type: foreign_key
@@ -123,3 +123,20 @@ models:
         data_type: boolean
         constraints:
           - type: not_null
+      - name: jurisdiction_match_method
+        description: >
+          How a local official was linked to a government, or why not.
+          state_and_name = the only government of that kind and name in the state;
+          state_and_exact_name = several share the name, one matches it exactly;
+          state_name_and_place_type = a city and a town share the name, and the source's
+          "Town of" / "City of" (Vermont) or the title Mayor (states whose townships have none) decides;
+          unmatched_several_places = more than one government fits, so none is chosen;
+          unmatched_no_such_place = no government of that kind has the name.
+          NULL for state offices and legislature committees.
+        data_type: text
+        tests:
+          - accepted_values:
+              values: [state_and_name, state_and_exact_name, state_name_and_place_type, unmatched_several_places, unmatched_no_such_place]
+      - name: jurisdiction_match_confidence
+        description: "0.95 for state_and_name, 0.90 for the two tie-breaking methods; NULL when not linked."
+        data_type: numeric(3, 2)
