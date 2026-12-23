@@ -699,7 +699,7 @@ def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: s
 _GOVERNMENT_WORDS = frozenset(
     ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
 )
-_FILLER_WORDS = frozenset(["of", "the", "official", "channel", "tv", "live", "video", "videos", "and"])
+_FILLER_WORDS = frozenset(["of", "the", "municipal", "official", "channel", "tv", "live", "video", "videos", "and"])
 
 
 def _state_name(state_code: str) -> str:
