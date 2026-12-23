@@ -254,18 +254,19 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the Your Town eyebrow, date, styled breadcrumbs, mobile pill tabs without duplicate weekly tab, and one subscribe action (#4213, #5131, #5166)', () => {
+  it('has the Your Town eyebrow, date, Home breadcrumb, single-row scrollable mobile tabs, and one subscribe action (#4213, #5131, #5166, #5177)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
     expect(html).toContain('<p class="place-banner__eyebrow">Your Town</p>')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
+    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Testville"[^>]*>Home<\/a>/)
     expect(html).toMatch(/text-teal-800 underline[^>]*href="\/jurisdictions\?state=AL"/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     // The edition left the tab row (#5166) but stays one click away, beside the subscribe action.
     expect(html).not.toMatch(/<nav[^>]*town-tabs[\s\S]*?\/this-week\/[\s\S]*?<\/nav>/)
     expect(html).toMatch(/data-testid="town-read-weekly"[^>]*>Read the latest edition</)
     expect(html).toContain('href="/this-week/testville_0100001"')
-    expect(html).toContain('flex-wrap')
+    expect(html).toContain('flex-nowrap items-center gap-1.5 overflow-x-auto')
     expect(html).toContain('bg-[#0f766e] text-white sm:bg-transparent')
     expect(html).not.toContain('town-tabs-prev')
     expect(html).not.toContain('town-tabs-next')

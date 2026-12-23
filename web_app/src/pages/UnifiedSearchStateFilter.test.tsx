@@ -96,4 +96,15 @@ describe('Filters in use (#4267, #5123)', () => {
     expect(page('')).toContain('href="/who-governs"')
     expect(page('?q=zoning')).not.toContain('href="/who-governs"')
   })
+
+  it('renders a uniform Home / Search / State / City breadcrumb that carries and broadens scope (#5177)', () => {
+    const html = page('?q=housing&state=AL&city=Tuscaloosa')
+    expect(html).toContain('data-testid="search-crumbs"')
+    expect(html).toContain('aria-label="Breadcrumb"')
+    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/search\?q=housing"[^>]*>Search<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/search\?q=housing&amp;state=AL"[^>]*>Alabama<\/a>/)
+    expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
+    expect(html).not.toContain('Back to home')
+  })
 })

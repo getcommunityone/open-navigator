@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
+import PageBreadcrumb from '../../components/PageBreadcrumb'
 import { carriedPlace } from '../../utils/headerPlace'
 import { GUIDE_GROUPS, guideBySlug } from './guides'
 
@@ -20,21 +21,13 @@ export default function HowItWorks() {
     : ''
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 text-slate-800 sm:px-6">
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-slate-600" data-testid="how-it-works-crumbs">
-        <ol className="flex flex-wrap items-center gap-x-2">
-          <li>
-            <Link to={`/${carried}`} className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950">
-              Home
-            </Link>
-          </li>
-          <li className="flex items-center gap-x-2">
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" className="font-semibold text-slate-900">
-              How it works
-            </span>
-          </li>
-        </ol>
-      </nav>
+      <PageBreadcrumb
+        testId="how-it-works-crumbs"
+        items={[
+          { label: 'Home', to: `/${carried}` },
+          { label: 'How it works' },
+        ]}
+      />
       <h1 className="text-3xl font-bold text-slate-900">How it works</h1>
       <p className="mt-3 max-w-2xl text-lg">
         We read the meetings most people can't get to, and show what was said, what was decided and how to have your say.
@@ -49,7 +42,7 @@ export default function HowItWorks() {
               return (
                 <li key={slug}>
                   <Link
-                    to={`/how-it-works/${slug}`}
+                    to={`/how-it-works/${slug}${carried}`}
                     className="block h-full rounded-xl border border-stone-200 bg-white p-4 no-underline hover:border-teal-600"
                   >
                     <span className="block font-bold text-teal-800">{guide.title}</span>
@@ -66,7 +59,7 @@ export default function HowItWorks() {
         <ul className="flex flex-wrap gap-x-6 gap-y-2">
           {MORE.map((item) => (
             <li key={item.to}>
-              <Link to={item.to} className="font-medium text-teal-800 underline">
+              <Link to={`${item.to}${carried}`} className="font-medium text-teal-800 underline">
                 {item.label}
               </Link>
             </li>
