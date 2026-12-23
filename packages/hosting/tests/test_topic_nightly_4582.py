@@ -72,6 +72,40 @@ def test_named_list_no_plus_and_in_build_order():
     )  # the town page's week so far (#4600)
 
 
+def test_topic_and_recorded_meeting_counts_are_rebuilt_after_what_they_read():
+    """Nothing refreshed these, so the maps showed 7,685 data center meetings when the record held 9,590 (#5103)."""
+    order = tn.NIGHTLY_MODELS.index
+    assert (
+        order("topic_transcript_link")
+        < order("int_recorded_meeting")
+        < order("meeting_source_map")
+        < order("topic_meeting")
+        < order("topic_meeting_year")
+        < order("topic_outcome_count")
+    )
+    assert (
+        order("meeting_source_map")
+        < order("recorded_meeting_year")
+        < order("recorded_meeting_county")
+    )
+
+
+def test_topics_step_leaves_out_only_checks_against_tables_it_does_not_rebuild():
+    topics = dict(tn.build_steps(10))["topics"]
+    excluded = topics[topics.index("--exclude") + 1 : topics.index("--vars")]
+    not_rebuilt = {
+        "assert_trending_meeting_base_matches_recorded_year": "int_trending_term__meeting",
+        "assert_topic_place_meeting_within_topic_meeting_year": "topic_place_meeting",
+        "assert_topic_meeting_lean_within_topic_meeting_year": "topic_meeting_lean",
+    }
+    assert set(excluded) == set(not_rebuilt)
+    tests = Path(tn.__file__).resolve().parents[4] / "dbt_project" / "tests"
+    for test, model in not_rebuilt.items():
+        assert f"ref('{model}')" in (tests / f"{test}.sql").read_text()
+        # Once the nightly job rebuilds the other side, the check has to run again.
+        assert model not in tn.NIGHTLY_MODELS
+
+
 def test_topic_definitions_are_not_rebuilt_nightly():
     # An edit would remove a topic's links on every transcript while a batch re-scans only part of them.
     assert not set(tn.TOPIC_DEFINITION_MODELS) & set(tn.NIGHTLY_MODELS)
@@ -101,7 +135,10 @@ def test_meetings_step_leaves_out_checks_on_tables_the_topics_step_builds():
     import yaml
 
     dbt = Path(tn.__file__).resolve().parents[4] / "dbt_project"
-    by_name = {s["name"]: s for s in yaml.safe_load((dbt / "selectors.yml").read_text())["selectors"]}
+    by_name = {
+        s["name"]: s
+        for s in yaml.safe_load((dbt / "selectors.yml").read_text())["selectors"]
+    }
     excluded = {
         e["value"]
         for u in by_name[tn.MEETINGS_SELECTOR]["definition"]["union"]

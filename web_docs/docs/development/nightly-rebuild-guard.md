@@ -62,7 +62,7 @@ disappeared. A table that was empty or missing before can't shrink, and a new ta
 
 - **Tag.** The 316 protected models carry the dbt tag `protected_after_drop`, set in `dbt_project/dbt_project.yml`
   under each model's folder, one line per model. The list is the one in the
-  [Bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md). A test
+  [Bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md), less the models released since. A test
   (`packages/hosting/tests/test_protected_after_drop_tags_1825.py`) fails if the tags and the plan's list differ. To
   take a model off the list once its bronze inputs are complete, remove its line in both places.
 - **Selector.** `dbt build --selector nightly_safe` (`dbt_project/selectors.yml`) is step 4's selection (the ancestors of
@@ -242,9 +242,14 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
    The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,
-   `int_recorded_meeting`, `meeting_source_map`), the weekly edition models and `str_alliance` (#5127). `weekly_edition`
-   appends only a finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the
-   local `public` views.
+   `int_recorded_meeting`, `meeting_source_map`), the counts the maps and shares read (`topic_meeting`,
+   `topic_meeting_year`, `recorded_meeting_year`, `recorded_meeting_county`, `topic_outcome_count`; #5103), the weekly
+   edition models and `str_alliance` (#5127). `weekly_edition` appends only a finished week, so Monday's run adds last
+   week with its topics. The on-run-end hook republishes the local `public` views. Three tests are
+   left out, because each compares the counts with a table this job doesn't rebuild:
+   `assert_trending_meeting_base_matches_recorded_year` (the trending terms are
+   [rebuilt by hand](trending-terms-and-hot-words.md)), `assert_topic_place_meeting_within_topic_meeting_year` and
+   `assert_topic_meeting_lean_within_topic_meeting_year` (both tables are still protected).
 5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
    `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
 6. Moves the local API's data version (`hosting.warm_api`).
@@ -279,6 +284,13 @@ to a topic's phrases removes that topic's links on every transcript, and a batch
 links would be missing until the batches reached every transcript, for weeks while the backlog lasts. Apply an edit
 after the backlog is logged (about 2027-01-22): then every transcript is in the scan log, and one run of those two
 tables and the three released models, through `hosting.dbt_guard`, re-scans the edited topic on all of them.
+
+**The counts are rebuilt each morning (#5103).** No scheduled job refreshed them before, so on 2026-12-23 the data
+center map showed 7,685 meetings when the record held 9,590, and Alabama showed 73 instead of 96. The owner took
+`topic_meeting_year` and `recorded_meeting_year` off `protected_after_drop` that day: their inputs, the topic links and
+the meeting list, are rebuilt every morning, so holding them back only left the maps behind the record. A rebuild that
+day took `topic_meeting_year` from 458,432 to 476,972 rows. The five tables took about 5 minutes. `topic_place_meeting`,
+the per-government count behind the county dots, is still protected and still falls behind.
 
 **Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
 from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy
