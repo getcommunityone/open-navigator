@@ -34,6 +34,10 @@ RELEASED_TOPIC = {
     "int_transcript_keyword_scan",
     "topic_transcript_link",
 }
+# #5103 (owner, 2026-12-23): the counts every map and share reads. Their inputs (the topic links and the meeting list)
+# are rebuilt every morning, so holding these two back only left the maps behind the record. hosting.topic_nightly
+# builds them by name; its row-count check fails the run if either loses more than 10% of its rows.
+RELEASED_COUNTS = {"topic_meeting_year", "recorded_meeting_year"}
 NIGHTLY_END_MODELS = {
     "meeting_browse",
     "event_decision",
@@ -73,7 +77,9 @@ def tagged_models() -> set[str]:
 def test_every_model_on_the_plan_is_tagged_and_nothing_else():
     names = plan_list()
     assert len(names) == len(set(names)) == 316
-    assert tagged_models() == set(names) - RETIRED - RELEASED - RELEASED_TOPIC
+    assert tagged_models() == (
+        set(names) - RETIRED - RELEASED - RELEASED_TOPIC - RELEASED_COUNTS
+    )
 
 
 def test_nightly_safe_is_the_nightly_selection_minus_the_tag():
@@ -107,3 +113,10 @@ def test_released_topic_models_are_built_by_the_topic_nightly():
     assert RELEASED_TOPIC <= set(NIGHTLY_MODELS)
     assert not (RELEASED_TOPIC & tagged_models())
     assert not (set(NIGHTLY_MODELS) & tagged_models())
+
+
+def test_released_meeting_counts_are_built_by_the_topic_nightly():
+    from hosting.topic_nightly import NIGHTLY_MODELS
+
+    assert RELEASED_COUNTS <= set(NIGHTLY_MODELS)
+    assert not (RELEASED_COUNTS & tagged_models())

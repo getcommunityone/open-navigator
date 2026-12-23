@@ -399,7 +399,6 @@ models:
       question_instance: {+tags: [protected_after_drop]}
       question_transcript_link: {+tags: [protected_after_drop]}
       recent_transcribed_meeting: {+tags: [protected_after_drop]}
-      recorded_meeting_year: {+tags: [protected_after_drop]}
       rpt_bill_map_aggregate: {+tags: [protected_after_drop]}
       segmented_meeting: {+tags: [protected_after_drop]}
       serving_grant: {+tags: [protected_after_drop]}
@@ -413,7 +412,6 @@ models:
       topic_heat_year: {+tags: [protected_after_drop]}
       topic_legislation_bill: {+tags: [protected_after_drop]}
       topic_meeting_lean: {+tags: [protected_after_drop]}
-      topic_meeting_year: {+tags: [protected_after_drop]}
       topic_money_and_talk: {+tags: [protected_after_drop]}
       topic_organization: {+tags: [protected_after_drop]}
       topic_organization_count: {+tags: [protected_after_drop]}
