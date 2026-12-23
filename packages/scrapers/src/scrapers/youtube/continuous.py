@@ -845,9 +845,11 @@ def run_pass(
                 newly_listed.append(video)
         stats.new_videos = len(newly_listed)
 
-    # 2. Captions for those newly listed videos.
+    # 2. Captions for those newly listed videos, meetings first. A catch-up can list thousands, so this stops when the
+    # next pass is due; what is left is an ordinary listed video with no captions, which the history step takes.
+    newly_listed = sort_history_videos(newly_listed)
     for idx, video in enumerate(newly_listed):
-        if stop_event is not None and stop_event.is_set():
+        if clock() >= next_pass_at or (stop_event is not None and stop_event.is_set()):
             break
         try:
             vpn_guard()

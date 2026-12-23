@@ -112,6 +112,24 @@ with `pass_summary=` containing `channels_checked`, `new_videos`,
 `blocks`, `history_left`, `history_channels_left`, `projected_days_left`,
 `api_units_used`, `paused_for_block`, `paused_reason`, and `paused_until`.
 
+## The daily pass
+
+`packages/scrapers/systemd/youtube-new-videos.timer` runs one pass a day at 2:15 a.m. Central, after YouTube's allowance
+resets: new videos on every known channel, then their captions, meetings first. It lists no history and ends after 3
+hours. Without it, listings go stale and the "Cities 100,000+" count falls, because that count covers only the last 30 days.
+
+- **Cost:** one unit per channel, plus one for each channel with new videos: at most about 8,600 units for 4,295
+  channels (2026-12-23). On that date the four configured keys were two distinct ones, so the allowance is 20,000 units
+  a day, not the 40,000 in the baseline. Four full passes a day with the default history budget would pass it.
+- **Lock:** it waits 30 minutes for the shared YouTube lock, then gives up with exit code 75 until the next day.
+
+```bash
+python -m core_lib.systemd_units install youtube-new-videos
+systemctl --user list-timers youtube-new-videos.timer
+journalctl --user -u youtube-new-videos.service | grep pass_summary= | tail -n 5
+systemctl --user disable --now youtube-new-videos.timer   # stop it
+```
+
 ## Install, start, stop, and read logs
 
 The unit template lives at

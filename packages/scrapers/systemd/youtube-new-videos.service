@@ -1,0 +1,17 @@
+# Lists the day's new videos on every known channel and fetches their captions, in one bounded pass (#4444).
+# How to install, check and stop it: web_docs/docs/development/youtube-continuous-crawl.md
+[Unit]
+Description=YouTube new videos: one daily pass over every known channel (#4444)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+# About one API unit a channel (4,295 on 2026-12-23), of the 20,000 a day our two keys have. No history: that would
+# spend the rest. The pass ends after 3 hours, before the 5:30 topic nightly.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m scrapers.youtube.continuous --once --pass-hours 3 --history-api-budget 0 --max-history-captions 0 --wait-lock-seconds 1800 --no-wait-vpn
+Nice=10
+TimeoutStartSec=4h
+KillSignal=SIGINT
