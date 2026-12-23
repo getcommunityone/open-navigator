@@ -67,7 +67,7 @@ schema:
     name: jurisdiction_id
     logicalType: string
     physicalType: text
-    description: Foreign key to public.jurisdictions (nullable). Soft-resolved by state_code + normalized place name (same match contact_official uses for the website), so every non-null value is a real jurisdictions PK. NULL for legislators (committee, not a place) and for any local leader whose place does not normalize to a known jurisdiction.
+    description: Foreign key to public.jurisdictions (nullable). Local officials (offices government, county, school_board) are matched by state, kind of government and normalized name (#4479). NULL for state offices and legislature committees, and for a local official whose place we can't tell for certain (see jurisdiction_match_method).
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
