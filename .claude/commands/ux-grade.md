@@ -18,7 +18,7 @@ edit code, commit, or open pull requests or issues. Run it as a subagent when th
 5. **Compare** with the previous round's images in `.playwright-mcp/r<N-1>/` and the Rounds table in the doc.
 6. **Report**, in under 500 words:
    - a table: view, A, B, C, D, score, previous score;
-   - `mapTop` for P1, P2 and P3 against the 380 px target;
+   - `mapTop` for P1, P2 and P3 against the last round's (it should never go up);
    - the top 5 problems by cost to the score, each with the view, what's wrong as seen, and a fix that removes, merges
      or re-lays out (never one that adds);
    - what needs data or an API change rather than layout;
