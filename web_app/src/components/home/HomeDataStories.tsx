@@ -47,6 +47,7 @@ import { topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
+import HomeWorkforceFunders from './HomeWorkforceFunders'
 import { storyHref } from '../../utils/storyPath'
 
 
@@ -488,6 +489,10 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
         <HomeOutcomesScroller {...factsProps} />
         )}
         {/* #2835: open workforce grants for nonprofits, on the Jobs and workforce story only, below the numbers card. */}
+        {/* #2838: who funds these nonprofits, once a state is picked. */}
+        {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && stateCode && stateName && (
+          <HomeWorkforceFunders stateCode={stateCode} stateName={stateName} />
+        )}
         {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && <HomeNonprofitGrants />}
       </div>
     </section>

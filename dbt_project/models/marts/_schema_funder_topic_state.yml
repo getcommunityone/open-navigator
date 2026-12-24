@@ -1,0 +1,112 @@
+version: 2
+
+# #2838. Docs: web_docs/docs/data-sources/workforce-funders.md
+models:
+  - name: funder_topic_state
+    description: >
+      Who funds job and workforce nonprofits, by recipient state (#2838): one row per funder EIN, topic and state, from the
+      grants reported on IRS Forms 990 and 990-PF for the three most recent tax years held. The newest years are only
+      partly filed. Serves GET /api/funding/funders.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'grants', 'jobs']
+    constraints:
+      - type: primary_key
+        columns: [grantor_ein, topic_slug, grantee_state_code]
+      - type: foreign_key
+        columns: [grantor_master_org_id]
+        to: ref('mdm_organization')
+        to_columns: [master_org_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [grantor_ein, topic_slug, grantee_state_code]
+    columns:
+      - name: grantor_ein
+        description: "The funder's 9-digit EIN. Part of the primary key."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: topic_slug
+        description: "The topic the grants are about; jobs-and-workforce. Part of the primary key."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['jobs-and-workforce']}
+      - name: grantee_state_code
+        description: "2-letter code of the state the recipient is in. Part of the primary key."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: grantee_state
+        description: "Full name of that state."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: grantor_master_org_id
+        description: "The funder's organization (FK to mdm_organization)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: grantor_name
+        description: "The funder's name on its newest filing."
+        data_type: text
+      - name: total_amount
+        description: "Sum of the cash grants, in dollars, as reported."
+        data_type: numeric
+        constraints: [{type: not_null}]
+      - name: grant_count
+        description: "Number of grants in the sum."
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: first_tax_year
+        description: "Earliest tax year among them."
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: latest_tax_year
+        description: "Latest tax year among them."
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: sample_source_url
+        description: "One filing that lists such a grant: the newest, then the largest."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: as_of
+        description: "Date the newest of these grants was loaded."
+        data_type: date
+
+unit_tests:
+  - name: funders_match_and_leave_out_own_transfers_2838
+    model: funder_topic_state
+    description: "What counts as a job grant, and which transfers stay inside one organization (#2838)."
+    given:
+      - input: ref('mdm_organization_nonprofit')
+        rows:
+          - {ein: 'J1', ntee_code: J22}
+          - {ein: 'J2', ntee_code: J30}
+          - {ein: 'B1', ntee_code: B40}
+      - input: ref('jurisdictions')
+        rows:
+          - {name: Black Hills, state_code: AL, state_name: Alabama}
+      - input: ref('grant')
+        rows:
+          # counted: the recipient is a job nonprofit, or the purpose names job training
+          - {grant_id: a, grantor_ein: F1, grantor_master_org_id: m1, grantor_name: HILL FOUNDATION, grantee_name: Jobs Now, grantee_ein: J1, grantee_state_code: AL, amount: 100, tax_year: 2025, purpose: General support, source_url: u1}
+          - {grant_id: b, grantor_ein: F1, grantor_master_org_id: m1, grantor_name: HILL FOUNDATION, grantee_name: A College, grantee_ein: null, grantee_state_code: AL, amount: 50, tax_year: 2023, purpose: WORKFORCE DEVELOPMENT, source_url: u2}
+          - {grant_id: c, grantor_ein: F2, grantor_master_org_id: m2, grantor_name: BLACK HILLS FOUNDATION, grantee_name: Black Hills Works, grantee_ein: J1, grantee_state_code: AL, amount: 7, tax_year: 2024, purpose: null, source_url: u3}
+          # not about jobs, too old, or no amount
+          - {grant_id: d, grantor_ein: F3, grantor_master_org_id: m3, grantor_name: OAK FUND, grantee_name: Homes, grantee_ein: B1, grantee_state_code: AL, amount: 9, tax_year: 2025, purpose: Workforce housing, source_url: u4}
+          - {grant_id: e, grantor_ein: F3, grantor_master_org_id: m3, grantor_name: OAK FUND, grantee_name: Jobs Now, grantee_ein: J1, grantee_state_code: AL, amount: 9, tax_year: 2022, purpose: Job training, source_url: u5}
+          - {grant_id: f, grantor_ein: F3, grantor_master_org_id: m3, grantor_name: OAK FUND, grantee_name: Jobs Now, grantee_ein: J1, grantee_state_code: AL, amount: 0, tax_year: 2025, purpose: Job training, source_url: u6}
+          # one organization's own money
+          - {grant_id: g, grantor_ein: F4, grantor_master_org_id: m4, grantor_name: GOODWILL STORES INC, grantee_name: Goodwill of the Gulf, grantee_ein: J2, grantee_state_code: AL, amount: 900, tax_year: 2025, purpose: null, source_url: u7}
+          - {grant_id: h, grantor_ein: F5, grantor_master_org_id: m5, grantor_name: OPPORTUNITY LANE FOUNDATION, grantee_name: Opportunity Lane ARC, grantee_ein: J2, grantee_state_code: AL, amount: 800, tax_year: 2025, purpose: null, source_url: u8}
+          - {grant_id: i, grantor_ein: J1, grantor_master_org_id: m6, grantor_name: Jobs Now, grantee_name: Skills Arm, grantee_ein: J2, grantee_state_code: AL, amount: 700, tax_year: 2025, purpose: null, source_url: u9}
+          - {grant_id: j, grantor_ein: J2, grantor_master_org_id: m7, grantor_name: Skills Arm, grantee_name: Jobs Now, grantee_ein: J1, grantee_state_code: AL, amount: 600, tax_year: 2025, purpose: null, source_url: u10}
+          - {grant_id: k, grantor_ein: F6, grantor_master_org_id: m8, grantor_name: AMERICAN WELDING SOCIETY INC, grantee_name: AWS FOUNDATION INCORPORATED, grantee_ein: J2, grantee_state_code: AL, amount: 500, tax_year: 2025, purpose: null, source_url: u11}
+          # a private company
+          - {grant_id: l, grantor_ein: F6, grantor_master_org_id: m8, grantor_name: AMERICAN WELDING SOCIETY INC, grantee_name: Staffing Holdings Corp, grantee_ein: null, grantee_state_code: AL, amount: 400, tax_year: 2025, purpose: Job training, source_url: u12}
+    expect:
+      rows:
+        - {grantor_ein: F1, grantee_state: Alabama, total_amount: 150, grant_count: 2, first_tax_year: 2023, latest_tax_year: 2025, sample_source_url: u1}
+        - {grantor_ein: F2, grantee_state: Alabama, total_amount: 7, grant_count: 1, first_tax_year: 2024, latest_tax_year: 2024, sample_source_url: u3}

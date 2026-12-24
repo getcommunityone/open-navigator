@@ -5,6 +5,9 @@ Open Grants.gov opportunities a nonprofit can apply for that are about jobs and 
 a funding category of ELT or BC, a Department of Labor agency (code ``DOL*``), Assistance Listing ``17.*``, or a title with a
 phrase from ``public.grants_workforce_keyword``. ``match_reason`` says which applied first (category, agency, aln, keyword),
 so the tile can show why it is listed. Only the public schema is read.
+
+``GET /api/funding/funders?topic=jobs-and-workforce&state=XX`` (#2838): who funds job and workforce nonprofits in a state, from
+``public.funder_topic_state`` (IRS Forms 990 and 990-PF, the three most recent tax years held).
 """
 
 from __future__ import annotations
@@ -103,3 +106,92 @@ async def funding_grants(
         ]
         span.set_attribute("funding.items", len(items))
         return FundingGrants(as_of=as_of.isoformat() if as_of else None, items=items)
+
+
+FUNDERS_LIMIT = 10
+#: Below this many funders in a state we give the counts and no ranking.
+MIN_FUNDERS = 5
+
+_FUNDERS_SQL = """
+    SELECT grantor_ein, grantor_name, total_amount, grant_count, latest_tax_year, sample_source_url,
+           count(*) OVER () AS funder_count,
+           sum(grant_count) OVER () AS all_grants,
+           min(first_tax_year) OVER () AS first_year,
+           max(latest_tax_year) OVER () AS last_year,
+           max(as_of) OVER () AS as_of
+    FROM funder_topic_state
+    WHERE topic_slug = $1 AND grantee_state_code = $2
+    ORDER BY total_amount DESC, grantor_ein
+    LIMIT $3
+"""
+
+
+class Funder(BaseModel):
+    grantor_ein: str
+    grantor_name: str | None = None
+    # Dollars, the sum of the grants as reported.
+    total_amount: float
+    grant_count: int
+    # A bare year is a string on the wire.
+    latest_tax_year: str
+    # One IRS filing that lists such a grant.
+    source_url: str
+
+
+class Funders(BaseModel):
+    # When the filings were last loaded (ISO date), or None when we hold none for the state.
+    as_of: str | None = None
+    # The tax years the grants run from and to; the newest years are only partly filed.
+    first_tax_year: str | None = None
+    latest_tax_year: str | None = None
+    # Every funder and grant found, not only those listed.
+    funder_count: int = 0
+    grant_count: int = 0
+    # Largest total first, at most 10; empty when fewer than 5 funders were found.
+    items: list[Funder] = []
+
+
+@router.get("/funders", response_model=Funders)
+async def funding_funders(
+    topic: Literal["jobs-and-workforce"] = Query(..., description="The topic. Only 'jobs-and-workforce'."),
+    state: str = Query(..., pattern="^[A-Za-z]{2}$", description="2-letter code of the state the grants went to."),
+) -> Funders:
+    """Who funds job and workforce nonprofits in a state, largest total first, from grants reported to the IRS."""
+    with tracer.start_as_current_span("funding.funders") as span:
+        span.set_attribute("funding.topic", topic)
+        span.set_attribute("funding.state", state.upper())
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_FUNDERS_SQL, topic, state.upper(), FUNDERS_LIMIT)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("funding funders: relation not published yet ({})", e)
+            return Funders()
+        except Exception as exc:
+            logger.exception("funding funders failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Funders are unavailable right now.") from exc
+        if not rows:
+            return Funders()
+        first = rows[0]
+        enough = first["funder_count"] >= MIN_FUNDERS
+        return Funders(
+            as_of=first["as_of"].isoformat() if first["as_of"] else None,
+            first_tax_year=str(first["first_year"]),
+            latest_tax_year=str(first["last_year"]),
+            funder_count=first["funder_count"],
+            grant_count=first["all_grants"],
+            items=[
+                Funder(
+                    grantor_ein=r["grantor_ein"],
+                    grantor_name=r["grantor_name"],
+                    total_amount=float(r["total_amount"]),
+                    grant_count=r["grant_count"],
+                    latest_tax_year=str(r["latest_tax_year"]),
+                    source_url=r["sample_source_url"],
+                )
+                for r in rows
+            ]
+            if enough
+            else [],
+        )
