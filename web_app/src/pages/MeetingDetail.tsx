@@ -14,6 +14,7 @@ import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import RecordActions from '../components/actions/RecordActions'
 import DiscussionBreakdown from '../components/meeting/DiscussionBreakdown'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
+import { outcomeTone } from '../utils/decisionOutcome'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import MeetingSummarySection, {
   OpenPublicaSummarySection,
@@ -89,10 +90,11 @@ function money(value?: number | null): string {
 }
 
 function outcomeColor(outcome?: string | null): string {
-  const o = (outcome || '').toLowerCase()
-  if (/(approv|pass|adopt|grant)/.test(o)) return 'bg-green-100 text-green-800'
-  if (/(defer|table|postpon|continu|hold)/.test(o)) return 'bg-yellow-100 text-yellow-800'
-  if (/(den|reject|fail|veto|withdraw)/.test(o)) return 'bg-red-100 text-red-800'
+  // The same reading as the breakdown card above it, so "Not approved" is never green.
+  const tone = outcomeTone(outcome)
+  if (tone === 'approved') return 'bg-green-100 text-green-800'
+  if (tone === 'held') return 'bg-yellow-100 text-yellow-800'
+  if (tone === 'denied' || /withdraw/i.test(outcome || '')) return 'bg-red-100 text-red-800'
   return 'bg-gray-100 text-gray-800'
 }
 

@@ -40,12 +40,32 @@ export function meetingBreakdown(decisions: readonly BreakdownDecision[]) {
   const topics = Array.from(counts.entries())
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([label, count]) => ({ label, count, pct: Math.round((count / total) * 100) }))
-  return { topics, total, ids: kept.map((d) => d.event_decision_id), ...outcomes }
+  return { topics, total, skipped: decisions.length - total, ids: kept.map((d) => d.event_decision_id), ...outcomes }
+}
+
+/** A recorded count: a whole number, or a string of one. Anything else is not on record, never zero. */
+function voteCount(v: unknown): number | null {
+  return /^\d+$/.test(String(v ?? '')) ? Number(v) : null
+}
+
+/** Adds only the tallies that record both sides, and says how many decisions that covers. */
+export function voteTotals(tallies: readonly (DecisionVoteLite['vote_tally'] | undefined)[]) {
+  const sum = { yes: 0, no: 0, counted: 0 }
+  for (const t of tallies) {
+    const yes = voteCount(t?.yes)
+    const no = voteCount(t?.no)
+    if (yes === null || no === null) continue
+    sum.yes += yes
+    sum.no += no
+    sum.counted += 1
+  }
+  return sum
 }
 
 export function breakdownTitle({ topics, total }: ReturnType<typeof meetingBreakdown>): string {
   const [first, second] = topics
-  if (first && first.count > (second?.count ?? 0)) return `${first.label} came up most: ${first.count} of ${total} decisions at this meeting`
+  // "Other" is the decisions with no topic on record, so it never leads.
+  if (first && first.label !== 'Other' && first.count > (second?.count ?? 0)) return `${first.label} came up most: ${first.count} of ${total} decisions at this meeting`
   return 'What this meeting decided, by topic'
 }
 
@@ -63,8 +83,9 @@ export default function DiscussionBreakdown({ decisions }: { decisions: readonly
 
   if (!show) return null
 
-  const yes = votes.reduce((n, v) => n + Number(v.data?.vote_tally?.yes ?? 0), 0)
-  const no = votes.reduce((n, v) => n + Number(v.data?.vote_tally?.no ?? 0), 0)
+  // No total until every request has answered: a partial one would read as the whole.
+  const votesRead = votes.every((v) => v.isSuccess)
+  const { yes, no, counted } = voteTotals(votesRead ? votes.map((v) => v.data?.vote_tally) : [])
 
   return (
     <ChartFrame
@@ -72,7 +93,7 @@ export default function DiscussionBreakdown({ decisions }: { decisions: readonly
       title={breakdownTitle(data)}
       titleClassName="text-lg font-bold text-gray-900"
       className="bg-white rounded-lg shadow-sm p-6 mb-6"
-      caption="Share of this meeting's decisions"
+      caption={`Share of this meeting's decisions${data.skipped > 0 ? '. Votes on the agenda and minutes are left out' : ''}`}
       legend={[{ key: 'share', label: 'Decisions on the topic', color: BAR }]}
       controls={<HowCalculated caption={{ basis: null, method: METHOD }} />}
       rootProps={{ 'data-testid': 'discussion-breakdown' }}
@@ -96,9 +117,9 @@ export default function DiscussionBreakdown({ decisions }: { decisions: readonly
           </li>
         ))}
       </ul>
-      {yes + no > 0 && (
+      {counted > 0 && (
         <p className="mt-4 border-t border-stone-200 pt-3 text-sm text-stone-700">
-          Recorded votes on these decisions: {yes.toLocaleString()} yes · {no.toLocaleString()} no
+          Votes recorded on {counted} of {data.total} decisions: {yes.toLocaleString()} yes · {no.toLocaleString()} no
         </p>
       )}
     </ChartFrame>

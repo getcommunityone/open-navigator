@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import DiscussionBreakdown, { breakdownTitle, meetingBreakdown } from './DiscussionBreakdown'
+import DiscussionBreakdown, { breakdownTitle, meetingBreakdown, voteTotals } from './DiscussionBreakdown'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn() } }))
 
@@ -39,8 +39,21 @@ describe("one meeting's discussion breakdown (#5280)", () => {
   it('names the meeting, not the town, and shows votes only when a tally is recorded', () => {
     const none = render(DECISIONS)
     expect(none).toContain('at this meeting')
-    expect(none).not.toContain('Recorded votes')
-    expect(render(DECISIONS, { a: { yes: 5, no: 2 } })).toContain('Recorded votes')
+    expect(none).not.toContain('Votes recorded')
+    expect(none).toContain('Votes on the agenda and minutes are left out')
+    // One tally of three still loading: no total yet.
+    expect(render(DECISIONS, { a: { yes: 5, no: 2 } })).not.toContain('Votes recorded')
+    const all = { a: { yes: 5, no: 2 }, b: { yes: 1, no: 4 }, c: { yes: 3, no: 0 } }
+    expect(render(DECISIONS, all)).toContain('Votes recorded on 3 of 3 decisions: 9 yes · 6 no')
+  })
+
+  it('never reads a missing count as zero', () => {
+    expect(voteTotals([{ yes: 5, no: null }, { yes: 4, no: 0 }, undefined])).toEqual({ yes: 4, no: 0, counted: 1 })
+  })
+
+  it('never says "Other" came up most', () => {
+    const none = DECISIONS.slice(0, 2).map((d) => ({ ...d, primary_theme: '' }))
+    expect(breakdownTitle(meetingBreakdown(none))).toBe('What this meeting decided, by topic')
   })
 
   it('is hidden with fewer than two decisions', () => {
