@@ -14,7 +14,7 @@ const show = (n: number | null | undefined) => (typeof n === 'number' ? n.toLoca
 function Group({ title, note, rows }: { title: string; note?: string; rows: [string, number | null | undefined][] }) {
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-3" aria-label={title}>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      <h3 className="text-xs font-semibold text-slate-500">{title}</h3>
       <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-col-reverse">

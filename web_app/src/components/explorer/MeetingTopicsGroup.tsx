@@ -56,9 +56,9 @@ function TopicRow({ t, topic, question, onPick }: Props & { t: MeetingTopic }) {
                     type="button"
                     aria-current={selected ? 'true' : undefined}
                     onClick={() => onPick(t.slug, x.slug)}
-                    className={`block w-full rounded-md px-2 py-1.5 text-left text-[13px] leading-snug first-letter:uppercase ${selected ? 'bg-indigo-100 font-medium text-indigo-900' : 'text-slate-600 hover:bg-slate-100'}`}
+                    className={`block w-full rounded-md px-2 py-1.5 text-left text-[13px] leading-snug ${selected ? 'bg-indigo-100 font-medium text-indigo-900' : 'text-slate-600 hover:bg-slate-100'}`}
                   >
-                    {x.label}?
+                    {x.label.charAt(0).toUpperCase() + x.label.slice(1)}?
                   </button>
                 </li>
               )
