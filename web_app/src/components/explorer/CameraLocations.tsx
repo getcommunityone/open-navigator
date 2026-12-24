@@ -9,6 +9,7 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
 
 /** The metric panel's "Flock and license plate readers" group (#5286): where cameras are, not what meetings said. */
 export function CameraGroup({ active, onPick }: { active: boolean; onPick: () => void }) {
@@ -86,56 +87,63 @@ export function CameraMapView() {
   ]
   const failed = states.isError || counties.isError || statesTopo.isError
 
+  const level = mapState ? 'state' : 'nation'
+  const map = failed ? (
+    <p className="p-4 text-sm text-slate-600">The map could not be loaded right now.</p>
+  ) : (
+    <ChartFrame title={title} caption={`Flock and license plate readers: cameras mapped, by ${mapState ? 'county' : 'state'}`} legend={legend}>
+      <CensusDrilldownStage
+        view={mapState ? 'state' : 'nation'}
+        statesTopo={statesTopo.data ?? null}
+        countiesTopo={countiesTopo.data ?? null}
+        selectedStateFips={mapState ? CODE_TO_FIPS[mapState] ?? null : null}
+        selectedCountyGeoid={null}
+        stateDisplayById={mapState ? {} : display}
+        countyDisplayByGeoid={mapState ? display : {}}
+        stateChoroExtent={range}
+        countyChoroExtent={range}
+        stateBubbleExtent={NONE}
+        countyBubbleExtent={NONE}
+        scale="sqrt"
+        viz="filled"
+        onPickState={(fips) => {
+          setHover(null)
+          drill.open(STATE_FIPS_TO_CODE[fips] ?? null)
+        }}
+        onPickCounty={noop}
+        onResetToNation={() => drill.open(null)}
+        onHoverInfo={setHover}
+      />
+    </ChartFrame>
+  )
+
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <h2 className="text-lg font-semibold text-slate-900">Flock and license plate readers: camera locations</h2>
-      <div className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
-        {mapState ? (
-          <button type="button" className="mb-1 text-sm font-medium text-blue-700 underline" onClick={() => drill.open(null)}>
-            Back to the United States
-          </button>
-        ) : null}
-        {failed ? (
-          <p className="p-4 text-sm text-slate-600">The map could not be loaded right now.</p>
-        ) : (
-          <ChartFrame title={title} caption={`Cameras mapped, by ${mapState ? 'county' : 'state'}. A count of what volunteers have mapped, so the real number is likely higher.`} legend={legend}>
-            <CensusDrilldownStage
-              view={mapState ? 'state' : 'nation'}
-              statesTopo={statesTopo.data ?? null}
-              countiesTopo={countiesTopo.data ?? null}
-              selectedStateFips={mapState ? CODE_TO_FIPS[mapState] ?? null : null}
-              selectedCountyGeoid={null}
-              stateDisplayById={mapState ? {} : display}
-              countyDisplayByGeoid={mapState ? display : {}}
-              stateChoroExtent={range}
-              countyChoroExtent={range}
-              stateBubbleExtent={NONE}
-              countyBubbleExtent={NONE}
-              scale="sqrt"
-              viz="filled"
-              onPickState={(fips) => {
-                setHover(null)
-                drill.open(STATE_FIPS_TO_CODE[fips] ?? null)
-              }}
-              onPickCounty={noop}
-              onResetToNation={() => drill.open(null)}
-              onHoverInfo={setHover}
-            />
-          </ChartFrame>
-        )}
-        {hover ? (
-          <p className="mt-1 text-sm text-slate-800" aria-live="polite">
-            <strong>{hover.name}:</strong> {hover.value != null ? `${count(hover.value)} mapped` : 'none mapped'}
+    <ExplorerMapLayout
+      map={map}
+      level={level}
+      status={mapState ? `${place} · ${rows.length} counties with mapped cameras` : `${rows.length} states · click any to drill in`}
+      onReset={() => {
+        setHover(null)
+        drill.open(null)
+      }}
+      aside={
+        <>
+          <RegionDetails name={hover?.name ?? null} level={level} showing="mapped license plate reader cameras">
+            {hover ? (
+              <p className="mt-1 text-sm text-slate-800" aria-live="polite">
+                {hover.value != null ? `${count(hover.value)} mapped` : 'None mapped'}
+              </p>
+            ) : null}
+          </RegionDetails>
+          <p className="text-[11px] leading-snug text-slate-600">
+            A count of what volunteers have mapped, so the real number is likely higher. Camera locations:{' '}
+            <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              © OpenStreetMap contributors
+            </a>{' '}
+            and DeFlock (ODbL).
           </p>
-        ) : null}
-        <p className="mt-1 text-xs text-slate-600">
-          Camera locations:{' '}
-          <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-            © OpenStreetMap contributors
-          </a>{' '}
-          and DeFlock (ODbL).
-        </p>
-      </div>
-    </div>
+        </>
+      }
+    />
   )
 }

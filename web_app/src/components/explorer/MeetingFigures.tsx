@@ -45,7 +45,7 @@ export default function MeetingFigures({ cameUp, totals, measure, onMeasure }: P
   const silent = t ? Math.max(0, t.meetings_read - t.public_for - t.public_against - t.public_both) : null
   const g = { measure, onMeasure }
   return (
-    <div className="grid gap-2 lg:grid-cols-[1fr_2.4fr_1.2fr]">
+    <div className="flex flex-col gap-2">
       <Group {...g} title="Meetings" note={t ? `${show(t.meetings_read)} read for this question.` : undefined} rows={[['came_up', 'came up', cameUp]]} />
       <Group
         {...g}

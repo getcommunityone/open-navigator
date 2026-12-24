@@ -18,6 +18,7 @@ import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, ty
 import type { MeetingTopic } from '../../utils/meetingTopics'
 import MeetingFigures from './MeetingFigures'
 import MeetingTrend from './MeetingTrend'
+import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
 
 interface PeriodCompare {
   from_year: string
@@ -135,88 +136,99 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
       { replace: true, preventScrollReset: true },
     )
 
+  const level = mapState ? 'state' : 'nation'
+  const areas = Object.keys(shares).length
+  const map =
+    reads.isError || statesTopo.isError ? (
+      <p className="p-4 text-sm text-slate-600">The map could not be loaded right now.</p>
+    ) : noShare ? (
+      <p className="p-4 text-sm text-slate-600">We can't compare counties on "came up" yet. Pick a public comment or vote figure.</p>
+    ) : (
+      <ChartFrame title={title} caption={`${topic.label}${data?.question_label ? `: ${data.question_label}?` : ''} · ${meta.label}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
+        <CensusDrilldownStage
+          view={mapState ? 'state' : 'nation'}
+          statesTopo={statesTopo.data ?? null}
+          countiesTopo={countiesTopo.data ?? null}
+          selectedStateFips={mapState ? CODE_TO_FIPS[mapState] ?? null : null}
+          selectedCountyGeoid={null}
+          stateDisplayById={mapState ? {} : display}
+          countyDisplayByGeoid={mapState ? display : {}}
+          stateChoroExtent={range}
+          countyChoroExtent={range}
+          stateBubbleExtent={NO_EXTENT}
+          countyBubbleExtent={NO_EXTENT}
+          scale="linear"
+          viz="filled"
+          onPickState={(fips) => {
+            setHover(null)
+            drill.open(STATE_FIPS_TO_CODE[fips] ?? null)
+          }}
+          onPickCounty={noop}
+          onResetToNation={() => drill.open(null)}
+          // The last area pointed at stays, so the reader can reach its video.
+          onHoverInfo={(info) => info && setHover(info)}
+        />
+      </ChartFrame>
+    )
+
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <h2 className="text-lg font-semibold text-slate-900">
-        {topic.label}
-        {data?.question_label ? `: ${data.question_label}?` : ''}
-      </h2>
-      <p className="text-xs text-slate-600">{NEUTRAL_LINE}</p>
-      <MeetingFigures cameUp={facts.data?.meetings} totals={data?.totals} measure={measure} onMeasure={set} />
-      <div className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
-        {mapState ? (
-          <button type="button" className="mb-1 text-sm font-medium text-blue-700 underline" onClick={() => drill.open(null)}>
-            Back to the United States
-          </button>
-        ) : null}
-        {reads.isError || statesTopo.isError ? (
-          <p className="p-4 text-sm text-slate-600">The map could not be loaded right now.</p>
-        ) : noShare ? (
-          <p className="p-4 text-sm text-slate-600">We can't compare counties on "came up" yet. Pick a public comment or vote figure.</p>
-        ) : (
-          <ChartFrame title={title} caption={`${meta.label}, share of ${meta.of}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
-            <div className="mb-1 flex justify-end">
+    <ExplorerMapLayout
+      map={map}
+      level={level}
+      status={mapState ? `${place} · ${areas} counties with meetings read` : `${areas} states · click any to drill in`}
+      onReset={() => {
+        setHover(null)
+        drill.open(null)
+      }}
+      aside={
+        <>
+          <RegionDetails
+            name={hover?.name ?? null}
+            level={level}
+            showing={`${meta.label.toLowerCase()}, as a share of ${meta.of}`}
+            help={
               <InfoHelpTrigger
                 topic={meta.label}
-                align="left"
+                align="right"
                 help={`Each area is coloured by ${meta.label.toLowerCase()} as a share of its ${meta.of}, from meeting records and recordings. An area needs ${meta.needs}. Our recordings don't cover every government.`}
               />
-            </div>
-            <CensusDrilldownStage
-              view={mapState ? 'state' : 'nation'}
-              statesTopo={statesTopo.data ?? null}
-              countiesTopo={countiesTopo.data ?? null}
-              selectedStateFips={mapState ? CODE_TO_FIPS[mapState] ?? null : null}
-              selectedCountyGeoid={null}
-              stateDisplayById={mapState ? {} : display}
-              countyDisplayByGeoid={mapState ? display : {}}
-              stateChoroExtent={range}
-              countyChoroExtent={range}
-              stateBubbleExtent={NO_EXTENT}
-              countyBubbleExtent={NO_EXTENT}
-              scale="linear"
-              viz="filled"
-              onPickState={(fips) => {
-                setHover(null)
-                drill.open(STATE_FIPS_TO_CODE[fips] ?? null)
-              }}
-              onPickCounty={noop}
-              onResetToNation={() => drill.open(null)}
-              // The last area pointed at stays, so the reader can reach its video.
-              onHoverInfo={(info) => info && setHover(info)}
-            />
-          </ChartFrame>
-        )}
-        {hover ? (
-          <div className="mt-2" aria-live="polite">
-            <p className="text-sm text-slate-800">
-              <strong>{hover.name}:</strong>{' '}
-              {hovered ? `${pct(hovered.value)} (${hovered.n.toLocaleString('en-US')} of ${hovered.of.toLocaleString('en-US')} ${meta.of})` : 'too little on record to compare'}
-              {change && compare.data
-                ? ` · ${compare.data.from_year}: ${pct(change.earlier_share * 100)}, ${compare.data.to_year}: ${pct(change.later_share * 100)}`
-                : ''}
-            </p>
-            {quote ? (
-              <QuoteCard
-                key={`${quote.video_id}-${quote.start_seconds}`}
-                compact
-                speakerFirst
-                layout="media-meta-quote"
-                inlineVideo
-                place={quote.jurisdiction_name ?? hover.name}
-                date={null}
-                quote={quote.quote}
-                side={quote.side}
-                speakerName={quote.speaker_display ?? null}
-                videoId={quote.video_id}
-                startSeconds={quote.start_seconds ?? null}
-                url={quote.video_url ?? null}
-              />
+            }
+          >
+            {hover ? (
+              <div aria-live="polite">
+                <p className="mt-1 text-sm text-slate-800">
+                  {hovered ? `${pct(hovered.value)} (${hovered.n.toLocaleString('en-US')} of ${hovered.of.toLocaleString('en-US')} ${meta.of})` : 'Too little on record to compare'}
+                  {change && compare.data
+                    ? ` · ${compare.data.from_year}: ${pct(change.earlier_share * 100)}, ${compare.data.to_year}: ${pct(change.later_share * 100)}`
+                    : ''}
+                </p>
+                {quote ? (
+                  <div className="mt-2">
+                    <QuoteCard
+                      key={`${quote.video_id}-${quote.start_seconds}`}
+                      compact
+                      speakerFirst
+                      inlineVideo
+                      place={quote.jurisdiction_name ?? hover.name}
+                      date={null}
+                      quote={quote.quote}
+                      side={quote.side}
+                      speakerName={quote.speaker_display ?? null}
+                      videoId={quote.video_id}
+                      startSeconds={quote.start_seconds ?? null}
+                      url={quote.video_url ?? null}
+                    />
+                  </div>
+                ) : null}
+              </div>
             ) : null}
-          </div>
-        ) : null}
-      </div>
+          </RegionDetails>
+          <MeetingFigures cameUp={facts.data?.meetings} totals={data?.totals} measure={measure} onMeasure={set} />
+          <p className="text-[11px] leading-snug text-slate-600">{NEUTRAL_LINE}</p>
+        </>
+      }
+    >
       <MeetingTrend topic={topic.slug} stateCode={mapState} place={place} />
-    </div>
+    </ExplorerMapLayout>
   )
 }
