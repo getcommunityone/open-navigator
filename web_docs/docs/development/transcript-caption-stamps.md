@@ -85,6 +85,14 @@ rule, on every build of `topic_transcript_link`. In a sample of 1,500 quotes, 3 
 before and 1,886 after. Cutting them all again would have taken about two hours. Rebuild `meeting_passage_speaker` afterwards.
 `assert_topic_evidence_no_inline_timestamps` reports any left.
 
+*2026-12-24:* taking a stamp out can join up words the sensitive-topic screen
+([Privacy and data ethics](privacy-and-data-ethics.md)) had not seen side by side: "i'm [0:04:20] homeless" passed it when
+the quote was cut. 24 of 109,378 saved quotes on the five sensitive topics came to name a speaker's own status this way, and
+`assert_topic_transcript_link_no_first_person_status` stopped the nightly build. `topic_quote_screen_sync()` now runs last
+on every build and screens every saved quote on those topics as it reads after the clean-up. Such a quote is removed and the
+tile shows none. The rule also reads the words around a quote when it is cut; quotes cut from a stamped transcript get that
+wider check when the topic tagger scans the transcript again.
+
 ## What changes for readers
 
 More meetings match a name, a topic or a phrase, mostly in past years, because that is what LocalView covers. Counts for
