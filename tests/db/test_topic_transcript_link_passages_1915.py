@@ -38,6 +38,7 @@ def test_topic_transcript_link_does_not_double_stem_passages(seeded_db: str) -> 
         with conn.cursor() as cur:
             cur.execute(
                 """
+                CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
                 CREATE TEMP TABLE tmp_civicsearch_topic (
                     topic_id integer,
                     source text,

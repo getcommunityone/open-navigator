@@ -46,6 +46,7 @@ def cur(seeded_db: str):
         with conn.cursor() as c:
             c.execute(
                 """
+                create temp table tmp_int_transcript_place_correction (video_id text, state_code text, state text);
                 create temp table tmp_civicsearch_topic (topic_id integer, source text, keyword_stats jsonb);
                 insert into tmp_civicsearch_topic values
                     (1, 'curated', '["data center"]'), (2, 'curated', '["pickleball"]'), (3, 'curated', '["trestle"]');
