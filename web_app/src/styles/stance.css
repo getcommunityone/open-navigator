@@ -1067,6 +1067,18 @@ a.stance-dot {
   overflow: hidden;
   text-wrap: balance;
 }
+.stories-map {
+  margin: 0;
+}
+.stories-map a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .stories-scope {
   display: flex;
   flex-wrap: wrap;

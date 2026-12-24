@@ -11,7 +11,7 @@ describe('PageBreadcrumb (#5177)', () => {
           testId="test-crumbs"
           items={[
             { label: 'Home', to: '/?state=AL&city=Tuscaloosa' },
-            { label: 'Topics / Stories', to: '/stories' },
+            { label: 'Data Stories', to: '/stories' },
             { label: 'Alabama', to: '/stories?state=AL' },
             { label: 'Tuscaloosa' },
           ]}
@@ -21,11 +21,11 @@ describe('PageBreadcrumb (#5177)', () => {
     expect(html).toContain('aria-label="Breadcrumb"')
     expect(html).toContain('data-testid="test-crumbs"')
     expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Topics \/ Stories<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Data Stories<\/a>/)
     expect(html).toMatch(/<a[^>]*href="\/stories\?state=AL"[^>]*>Alabama<\/a>/)
     expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
     expect(html.match(/aria-current="page"/g)).toHaveLength(1)
-    // A chevron separates levels, so the section name `Topics / Stories` doesn't read as two levels.
+    // A chevron separates levels, so the section name `Data Stories` doesn't read as two levels.
     expect(html.match(/<span aria-hidden="true"[^>]*>›<\/span>/g)).toHaveLength(3)
   })
 
