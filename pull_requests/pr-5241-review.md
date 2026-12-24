@@ -4,59 +4,35 @@ branch: fix/3010-copies-in-comment-marts
 title: "fix(meetings): count comments and data center meetings from one recording (#3010)"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 125d3310e22361c028fabc24634d45bf311a3448
-verdict: approve
+reviewer: Claude Opus 5.6 (local session)
+head_sha: ba229a4ebb950cc6e140ee1c56185afb9fd3da38
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(meetings): count comments and data center meetings from one recording (#3010)
 
 ## Summary
+A meeting recorded twice now gives its comments and data center passages from one recording.
 
-Automated review (#648) for PR #5241 on `fix/3010-copies-in-comment-marts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/models/intermediate/_schema_int_meeting_copy.yml`
-- `dbt_project/models/intermediate/int_meeting_copy__youtube_direct.sql`
-- `dbt_project/models/marts/_schema_data_center_meeting_lean.yml`
-- `dbt_project/models/marts/_schema_data_center_meeting_mention.yml`
-- `dbt_project/models/marts/data_center_meeting_lean.sql`
-- `dbt_project/models/marts/data_center_meeting_mention.sql`
-- `dbt_project/models/marts/meeting_comment.sql`
-- `dbt_project/models/marts/student_event_video.sql`
-- `dbt_project/tests/assert_comments_and_data_center_meetings_counted_once_3010.sql`
-- `pull_requests/pr-5241-review.md`
-- `web_docs/docs/development/trend-measures.md`
-
-## CI Status
-
-See the PR checks on `125d3310e223`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Checked
+- Rebuilt locally with every table that reads them. The last runs had no failures (59, 29 and 57 steps passed). An earlier
+  run failed the new check on two pairs in `meeting_comment`, which had been built before the pairs were last refreshed;
+  the rebuild cleared them.
+- Comments: 216,974 before, 212,128 after. Data center meetings: 10,517 recordings before, 10,335 after; 182 left and none
+  was added.
+- The four Homewood pairs reported in #3010 now show one recording each in both tables.
+- Tests: 755 of 757 passed at first. The two failures compared topic counts not yet rebuilt; both pass after the rebuild.
+- ODCS contracts: no change.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### Nits
+- The check is a warning, not an error, because the pairs refresh nightly and these two tables are rebuilt by hand. The unit
+  tests hold the rule.
+- About 235 Open Publica recordings that match a YouTube one are still in `data_center_meeting_mention` (said in the PR).
+- The two tables choose separately, so for one Homewood meeting the comments come from one copy and the data center passages
+  from the other. Neither is counted twice.
 
 ## Verdict
-
-**approve**
+**approve-with-nits**
