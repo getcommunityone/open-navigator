@@ -1444,7 +1444,9 @@ Only headlines are held, and a headline is served only when all three tests pass
      victim, family, a health condition, a religion, an immigration status, and so on; whole words, any case; `ICE` in capitals only);
    - a **given name** is in it (seed `news_given_names`, the aggregate first-name list in `core_lib.privacy.given_names`;
      hyphens are split, any case, so Title Case and ALL-CAPS headlines are covered; words that are also ordinary
-     words, seed `news_given_name_ordinary_words`, do not count). The exception is a name that starts a full name
+     words, seed `news_given_name_ordinary_words`, do not count; nor do the words inside a reviewed business or building
+     name, seed `news_non_person_names`, such as "Rural King", though the same word elsewhere in the headline still
+     does). The exception is a name that starts a full name
      ("first last") of a roster official of the story's state (the mart) or place (the API), or a reviewed public figure
      (`trending_term_public_figure`). A story that names no place has no official to excuse the name, so it is withheld;
    - an **initial** before a space ("J. Smith", "John A. Smith"; not "U.S." or "D.C.");
