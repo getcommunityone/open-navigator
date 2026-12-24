@@ -10,16 +10,22 @@ Issue [#5250](https://github.com/getcommunityone/open-navigator/issues/5250), st
 
 ## What is on the page, in order
 
-1. The breadcrumb and the title, which names the place in the address.
+The look follows the owner's design (December 24, 2026): dark picture tiles, four across on a computer and one across
+on a phone.
+
+1. The title: "Data Stories" for the whole country, "Data Stories · Alabama" when a place is chosen.
 2. The **Data Maps Explorer** tile, which opens the map.
-3. One tile per topic. The whole tile opens the topic, with the place kept in the address. There are no pills or buttons.
-4. "What the data center records cover", the full topic list and the nonprofit line.
+3. Eight picture tiles, one per topic. The whole tile opens the topic, with the place kept in the address.
+4. **Coming soon**, then a link to every topic.
+5. **More ways to look across the country**: compare communities, the decisions map, state bills and all places.
+6. The picture credit and the nonprofit line.
 
 ## What a topic tile shows
 
-- **Its name.**
-- **One real count of the thing itself**, where we hold one, with an ⓘ that says where it comes from and what it leaves out.
-- **A small meetings line** at the bottom: the meetings on record for the place in the title.
+- **Its name**, over the topic's picture.
+- **One real count of the thing itself**, where we hold one, with its source under it and an ⓘ that says what it leaves out.
+- **A small meetings line**: the meetings on record for the place in the title.
+- **What you can do there**, such as "Find clinics and care".
 
 Counts of things are kept by state. On a town's page the tile says the state's name ("12 shelters in Alabama"), while the
 meetings line still names the town.
@@ -30,7 +36,7 @@ meetings line still names the town.
 | License plate cameras | Mapped cameras | `/api/alpr-cameras/states` |
 | Homelessness and shelters | Shelters with a public address | `/api/homeless-resources/shelter-states` |
 | Traffic safety | Deadly crashes, with the years covered | `/api/traffic-safety/crash-states` |
-| Entertainment | Music venues and arenas | `/api/entertainment/location-states` |
+| Things to do | Parks and venues | `/api/entertainment/location-states` |
 | Parks funding | Parks | `/api/entertainment/location-states` |
 | Access to health care | Health centers | `/api/health/center-states` |
 | Jobs and workforce | American Job Centers | `/api/job-resources/points` |

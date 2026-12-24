@@ -86,7 +86,8 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(html.indexOf('Data Maps Explorer')).toBeLessThan(html.indexOf('data-testid="stories-index"'))
     const tile = /<li data-story-card="dc"[\s\S]*?<\/li>/.exec(html)![0]
     expect(tile.match(/<a /g)).toHaveLength(1)
-    expect(tile).toMatch(/<a[^>]*href="\/stories\/data-centers[^"]*"[^>]*aria-label="Data centers: Explore local decisions"/)
+    expect(tile).toMatch(/<a[^>]*href="\/stories\/data-centers/)
+    expect(tile).toContain('aria-label="Data centers: Explore local decisions"')
     expect(tile).toContain('data-story-picture="data-centers"')
     expect(tile).toMatch(/alabama|state=AL/)
     expect(tile).not.toContain('folio-btn')
