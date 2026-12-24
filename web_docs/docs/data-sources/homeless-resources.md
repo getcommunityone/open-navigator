@@ -34,6 +34,14 @@ progress is saved. It keeps only the organization's own listing fields. Visitors
 are never read. Each street address is shown only as an image, which keeps it from being copied. We respect that, so
 the image is never read and `address` stays null. City, state, ZIP and phone are kept.
 
+transitionalhousing.org (#2288) is read the same way, with one difference: its robots.txt sets `Crawl-delay: 10`
+and disallows `/li/` (the detail pages). The loader waits 10 seconds between requests, never requests `/li/`, and
+reads the listings from the schema.org `LocalBusiness` JSON-LD on each city page (name, street, city, state, ZIP,
+phone, image, description). The `/li/<slug>` links beside each block give the listing its id
+(`bronze.bronze_transitionalhousing_listing`, PK `listing_slug`). A city page whose links and blocks differ in
+number is skipped and retried on the next run. No email is kept. About 1,800 pages, so about 5 hours.
+Dbt staging, the `th:` rows in `homeless_resource` and the cross-source duplicate link are the next steps on #2288.
+
 Credit the source in the row's `attribution` column wherever a row is shown. Feed America asks for
 "Data from Feed America, feedam.org, EIN 92-1761881", linked to https://feedam.org.
 
@@ -92,8 +100,9 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 - **Pet-friendly shelter directories** (Pets of the Homeless, My Dog Is My Home, Safe Havens for Pets, Pet Help
   Finder, DomesticShelters.org). We link to them and don't load them. Their terms and our data requests (#2569, #2574)
   are listed in [citations](citations.md#pet-friendly-shelters-linked-not-loaded).
-- **foodpantries.org, transitionalhousing.org, shelterlistings.org**. These are sister directories of
-  womenshelters.org (now loaded). They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
+- **foodpantries.org, shelterlistings.org**. Sister directories of womenshelters.org. They are follow-up work:
+  [#2288](https://github.com/getcommunityone/open-navigator/issues/2288). transitionalhousing.org now lands in bronze
+  (see above) and is not yet in `homeless_resource`.
 
 ## Geocoded addresses
 
@@ -238,6 +247,7 @@ python -m ingestion.shelters.hrsa
 python -m ingestion.shelters.hsds --source feedam   # about 30 minutes, one request a second
 python -m ingestion.shelters.open_data              # 26 layers, about a minute
 python -m ingestion.shelters.womenshelters          # resumes; about 4 hours at 2 s a page
+python -m ingestion.shelters.transitionalhousing    # resumes; about 5 hours at the site's 10 s Crawl-delay
 cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site stg_hsds__service_location stg_womenshelters__listing homeless_resource
 ```
 
