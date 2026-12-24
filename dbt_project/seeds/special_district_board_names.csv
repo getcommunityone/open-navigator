@@ -1,0 +1,156 @@
+state_code,function_codes,name_pattern,body_name,name_basis,report_heading
+AK,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+AL,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+AR,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+AR,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+AR,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+AZ,40,\m(hospital|health ?care)\M,Board of Directors,census_2022,Hospital Districts
+CA,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+CA,40,\m(hospital|health ?care)\M,Board of Directors,census_2022,Hospital Districts
+CA,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+CA,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+CA,61,\m(parks?|recreation)\M,Board of Directors,census_2022,Park and Recreation Districts
+CA,64,\mirrigation\M,Board of Directors,census_2022,Irrigation Districts
+CA,80,\m(sanitation|sewer)\M,Board of Directors,census_2022,Sanitation and Sewer Districts
+CA,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+CA,94,\mtransit\M,Board of Directors,census_2022,Transit Districts
+CA,99,\mcommunity services? dist(rict)?\M,Board of Directors,census_2022,Community Service Districts
+CO,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+CO,50,\mhousing\M,Board of Directors,census_2022,Housing Authorities
+CO,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+CO,61,\m(parks?|recreation)\M,Board of Directors,census_2022,Park and Recreation Districts
+CO,80|91|98,\m(water|sewer|sanitation)\M,Board of Directors,census_2022,Water and Sewer Districts
+CO,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+CO,99,\mmetropolitan dist(rict)?\M,Board of Directors,census_2022,Metropolitan Districts
+CT,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+DE,52,\mlibrar(y|ies)\M,Board of Commissioners,census_2022,District Libraries
+FL,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+FL,99,\mcommunity development\M,Board of Supervisors,census_2022,Community Development Districts
+GA,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+GA,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+HI,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+IA,24|96,\mfire\M,Board of Trustees,census_2022,Fire Protection Districts
+IA,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+IA,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+IA,80,\m(sanitary|sewer) dist(rict)?\M,Board of Trustees,census_2022,Sanitary Districts
+IA,88,\mconservation\M,Board of Commissioners,census_2022,Soil and Water Conservation Districts
+IA,91,\mrural water\M,Board of Directors,census_2022,Rural Water Districts
+ID,24|96,\mfire\M,Board of Commissioners,census_2022,Fire Protection Districts
+ID,40,\m(hospital|health ?care)\M,Board of Trustees,census_2022,Hospital Districts
+ID,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+ID,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+ID,61,\m(parks?|recreation)\M,Board of Directors,census_2022,Park and Recreation Districts
+ID,80|91|98,\m(water|sewer|sanitation)\M,Board of Directors,census_2022,Water and Sewer Districts
+ID,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+IL,01,\mairport\M,Board of Commissioners,census_2022,Airport Authorities
+IL,24|96,\mfire\M,Board of Trustees,census_2022,Fire Protection Districts
+IL,40,\m(hospital|health ?care)\M,Board of Directors,census_2022,Hospital Districts
+IL,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+IL,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+IL,80,\m(sanitary|sewer) dist(rict)?\M,Board of Trustees,census_2022,Sanitary Districts
+IL,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+IL,94,\mtransit\M,Board of Trustees,census_2022,Transit Districts
+IN,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+IN,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+KS,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+KS,91,\mwater\M,Board of Directors,census_2022,Water Districts
+KY,24|96,\mfire\M,Board of Trustees,census_2022,Fire Protection Districts
+KY,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+KY,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+KY,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+KY,91,\mwater dist(rict)?\M,Board of Commissioners,census_2022,Water Districts
+MA,80,\msewer dist(rict)?\M,Board of Commissioners,census_2022,Sewer Districts
+MD,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+MD,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+ME,50,\mhousing\M,Board of Directors,census_2022,Housing Authorities
+ME,80,\m(sanitary|sewer) dist(rict)?\M,Board of Trustees,census_2022,Sanitary Districts
+ME,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+ME,91,\mwater dist(rict)?\M,Board of Trustees,census_2022,Water Districts
+MI,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+MN,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+MN,59|63|88|97|51,\mwatershed\M,Board of Managers,census_2022,Watershed Districts
+MN,61,\m(parks?|recreation)\M,Board of Commissioners,census_2022,Park Districts
+MN,80,\msanitary dist(rict)?\M,Board of Managers,census_2022,Sanitary Districts
+MN,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+MN,91,\mrural water\M,Board of Directors,census_2022,Rural Water Districts
+MO,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+MO,40,\m(hospital|health ?care)\M,Board of Directors,census_2022,Hospital Districts
+MO,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+MO,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+MO,91,\mwater\M,Board of Directors,census_2022,Water Districts
+MT,24|96,\mfire\M,Board of Trustees,census_2022,Fire Protection Districts
+MT,40,\m(hospital|health ?care)\M,Board of Trustees,census_2022,Hospital Districts
+MT,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+MT,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+MT,80|91|98,\m(water|sewer|sanitation)\M,Board of Directors,census_2022,Water and Sewer Districts
+MT,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+NC,40,\m(hospital|health ?care)\M,Board of Commissioners,census_2022,Hospital Districts
+NC,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+NC,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+ND,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+ND,40,\m(hospital|health ?care)\M,Board of Directors,census_2022,Hospital Districts
+ND,61,\m(parks?|recreation)\M,Board of Commissioners,census_2022,Park Districts
+ND,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+ND,91,\mwater\M,Board of Directors,census_2022,Water Districts
+NE,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+NE,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+NE,80,\m(sanitary|sewer) dist(rict)?\M,Board of Trustees,census_2022,Sanitary Districts
+NE,91,\mwater\M,Board of Directors,census_2022,Water Districts
+NH,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+NJ,24|96,\mfire\M,Board of Commissioners,census_2022,Fire Protection Districts
+NJ,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+NM,40,\m(hospital|health ?care)\M,Board of Trustees,census_2022,Hospital Districts
+NM,80|91|98,\m(water|sewer|sanitation)\M,Board of Directors,census_2022,Water and Sewer Districts
+NM,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+NY,24,\mfire\M,Board of Fire Commissioners,census_2022,Fire Districts
+NY,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+OH,24|96,\mfire\M,Board of Trustees,census_2022,Fire Protection Districts
+OH,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+OH,61,\mpark dist(rict)?\M,Board of Park Commissioners,census_2022,Park Districts
+OH,80,\msanitary dist(rict)?\M,Board of Directors,census_2022,Sanitary Districts
+OH,80|91|98,\m(water|sewer)\M,Board of Trustees,census_2022,Regional Water and Sewer Districts
+OH,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+OK,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+OK,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+OK,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+OK,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+OR,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+OR,64,\mirrigation\M,Board of Directors,census_2022,Irrigation Districts
+OR,80,\msanitary dist(rict)?\M,Board of Directors,census_2022,Sanitary Districts
+OR,91,\mwater (supply )?district\M,Board of Commissioners,census_2022,Domestic Water Supply Districts
+RI,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+RI,91,\mwater\M,Board of Directors,census_2022,Water Districts
+SC,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+SC,88,\mconservation\M,Board of Commissioners,census_2022,Soil and Water Conservation Districts
+SD,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+SD,40,\m(hospital|health ?care)\M,Board of Trustees,census_2022,Hospital Districts
+SD,80,\m(sanitary|sewer) dist(rict)?\M,Board of Trustees,census_2022,Sanitary Districts
+SD,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+SD,91,\mwater\M,Board of Directors,census_2022,Water Districts
+TN,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+TN,80|91|98|99|93,\mutility dist(rict)?\M,Board of Commissioners,census_2022,Utility Districts
+TN,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+TX,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+TX,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+TX,80|91|98|99,\m(municipal utility|water control and improvement)\M,Board of Directors,census_2022,Municipal Utility Districts
+TX,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+TX,89,\memergency services\M,Board of Commissioners,census_2022,Emergency Services Districts
+UT,24|96,\mfire\M,Board of Trustees,census_2022,Fire Protection Districts
+UT,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+UT,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+VA,88,\mconservation\M,Board of Directors,census_2022,Soil and Water Conservation Districts
+VT,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+VT,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+WA,40,\m(hospital|health ?care)\M,Board of Commissioners,census_2022,Hospital Districts
+WA,52,\mlibrar(y|ies)\M,Board of Trustees,census_2022,Library Districts
+WA,61,\m(parks?|recreation)\M,Board of Commissioners,census_2022,Park Districts
+WA,80|91|98,\m(water|sewer) dist(rict)?\M,Board of Commissioners,census_2022,Water-Sewer Districts
+WI,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+WV,50,\mhousing\M,Board of Commissioners,census_2022,Housing Authorities
+WV,80,\m(sanitary|sewer) dist(rict)?\M,Board of Trustees,census_2022,Sanitary Districts
+WV,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts
+WY,24|96,\mfire\M,Board of Directors,census_2022,Fire Protection Districts
+WY,40,\m(hospital|health ?care)\M,Board of Trustees,census_2022,Hospital Districts
+WY,61,\m(parks?|recreation)\M,Board of Trustees,census_2022,Recreation Districts
+WY,80|91|98,\m(water|sewer|sanitation)\M,Board of Directors,census_2022,Water and Sewer Districts
+WY,88,\mconservation\M,Board of Supervisors,census_2022,Soil and Water Conservation Districts

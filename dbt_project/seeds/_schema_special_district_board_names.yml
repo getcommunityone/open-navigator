@@ -1,0 +1,40 @@
+version: 2
+
+# #2877: usual board names of special districts. Docs: web_docs/docs/data-sources/special-district-boards.md
+
+seeds:
+  - name: special_district_board_names
+    description: >
+      The usual name of a special district's board, one row per state x Census function(s) x words in the district's
+      name. Read by hand from the Census Bureau's Individual State Descriptions: 2022. A state and kind whose section
+      names more than one kind of board, or none, has no row.
+    config:
+      column_types:
+        function_codes: text
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [state_code, function_codes, name_pattern]
+    columns:
+      - name: state_code
+        description: "2-letter state code."
+        data_tests: [not_null]
+      - name: function_codes
+        description: "Census function codes the row covers, joined with |, e.g. 80|91|98 (sewerage, water supply, both)."
+        data_tests: [not_null]
+      - name: name_pattern
+        description: "Case-insensitive Postgres pattern the district's name must match."
+        data_tests: [not_null]
+      - name: body_name
+        description: "The usual name of the board."
+        data_tests: [not_null]
+      - name: name_basis
+        description: "census_2022: Census Bureau, Individual State Descriptions: 2022."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['census_2022']
+      - name: report_heading
+        description: "The kind of district the report describes, near the words of its section heading."
+        data_tests: [not_null]
