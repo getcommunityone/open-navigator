@@ -4,6 +4,8 @@
 case
     when {{ col }} is null then null
     when {{ col }} ~* '^\W*(n\W*/?\W*a|none|no|not applicable|same|various|see (the )?(attach|statement|stmt|above|below|part|note|supplement|schedule|footnote|line|additional)\w*.*)\W*$' then null
+    when {{ col }} ~* '^\W*(\w{1,3}|none noted|none specific|varies|details available (up)?on request|see (application|misc|exhibit|in \w+|\W).*)\W*$'
+        or {{ col }} ~* '^\W*see\M.{0,30}\mabove\W*$' then null
     when {{ col }} ~* '\m(see|refer to|per) (the )?(attached|attachment|statement|stmt|footnote|federal footnote)' then null
     when {{ col }} ~* '\mfootnotes?\M' then null
     when {{ col }} ~ '@' then null

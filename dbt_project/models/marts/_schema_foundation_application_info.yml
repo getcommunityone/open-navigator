@@ -71,6 +71,7 @@ unit_tests:
           - {grantor_ein: PERSON}
           - {grantor_ein: TWO}
           - {grantor_ein: STUDENT}
+          - {grantor_ein: JUNK}
       - input: ref('stg_givingtuesday__pf_application')
         rows:
           - {foundation_ein: OPEN, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: NONE, restriction_text: LIMITED TO MAINE, application_form_text: A letter}
@@ -82,6 +83,7 @@ unit_tests:
           - {foundation_ein: TWO, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: March 1, restriction_text: Ohio only, application_form_text: Letter}
           - {foundation_ein: TWO, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: June 1, restriction_text: Ohio only, application_form_text: Letter}
           - {foundation_ein: STUDENT, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: March 1 of senior year of student applicant, restriction_text: null, application_form_text: null}
+          - {foundation_ein: JUNK, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: SEE EXHIBIT 1, restriction_text: SEE (B) ABOVE., application_form_text: 'YES'}
     expect:
       rows:
         - {foundation_ein: OPEN, foundation_master_org_id: m1, accepts_unsolicited: true, deadline_text: No deadline, restriction_text: LIMITED TO MAINE}
@@ -92,3 +94,4 @@ unit_tests:
         - {foundation_ein: PERSON, foundation_master_org_id: null, accepts_unsolicited: true, deadline_text: null, restriction_text: null}
         - {foundation_ein: TWO, foundation_master_org_id: null, accepts_unsolicited: true, deadline_text: null, restriction_text: Ohio only}
         - {foundation_ein: STUDENT, foundation_master_org_id: null, accepts_unsolicited: true, deadline_text: null, restriction_text: null}
+        - {foundation_ein: JUNK, foundation_master_org_id: null, accepts_unsolicited: null, deadline_text: null, restriction_text: null}
