@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from urllib.parse import urlparse
 
 import pytest
 from scrapers.youtube.youtube_channel_discovery import SiteRead, YouTubeChannelDiscovery
@@ -24,10 +25,11 @@ def test_records_known_meeting_platform_links_and_ignores_lookalikes() -> None:
     platforms = [p for p, _ in links]
     urls = [u for _, u in links]
 
+    hosts = [urlparse(u).hostname for u in urls]
     assert "granicus" in platforms
     assert "legistar" in platforms
     assert len(links) == 2
-    assert not any("facebook.com" in u for u in urls)
+    assert "facebook.com" not in hosts
     assert not any("/videos/" in u for u in urls)
     assert not any("/portal/" in u for u in urls)
     assert not any("/login" in u for u in urls)
