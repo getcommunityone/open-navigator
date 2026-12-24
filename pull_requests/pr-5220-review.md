@@ -5,7 +5,7 @@ title: "feat(dbt): start Open Publica quotes where the topic is said"
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: claude-code
-head_sha: e7aeb9aba5dc06f18d042c48d8ab67e4f8438dc6
+head_sha: 9584f9a6656f8fdbeaf6aa8beb8b3ce6e5625c56
 verdict: approve-with-nits
 ---
 
@@ -25,6 +25,7 @@ quote again. Reviewed by the session that wrote it, not an independent reviewer.
   (test).
 - **Nightly time.** On 525 Open Publica links the model took 22.2 seconds against 8.7 before, about 0.03 seconds more a link.
   A night of 10,000 Open Publica transcripts would add about half an hour, inside the job's 4-hour limit.
+- **Related tests.** All 454 tests in files that name `topic_transcript_link` pass; one needed the new input table.
 - **Privacy.** Only the start and text of a segment are read. Speaker names are not carried.
 
 ## Nits
