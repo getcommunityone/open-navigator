@@ -22,6 +22,7 @@ and {{ video_column }} in (
       and not exists (
           select 1 from {{ scan_log }} sl
           where sl.video_id = b.video_id and sl.doc_created_at >= b.created_at
+            and sl.content_length = b.content_length
       )
     group by b.video_id
     order by max(b.created_at) desc, b.video_id

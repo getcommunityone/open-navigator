@@ -262,6 +262,10 @@ limit, writes the run's line in `data/cache/topic_nightly/runs.jsonl` and then s
 
 Two changes made the nightly build possible (#4582):
 
+- **Cleaned transcripts are scanned again (#5193).** The scan log keeps each transcript's length. When a clean-up
+  changes the text, the length no longer matches and the next batches scan that transcript again; nobody has to remove
+  log rows. The 6,961 LocalView transcripts scanned before their caption stamps were gone (24 December 2026) have no
+  length on record, so they are scanned again the same way.
 - **The scan-coverage test warns while batching.** `assert_keyword_scan_covers_every_transcript` fails when any
   transcript is missing from the scan log. With `keyword_scan_batch` set, a run covers part of the backlog by design, so
   the test is a warning; a full run without a batch keeps the error.
