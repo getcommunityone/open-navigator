@@ -972,6 +972,7 @@ async def discover_channels(
     sites_only: bool = False,
     page_prover: PageProver | None = None,
     site_reads: SharedSiteReads[Any] | None = None,
+    on_meeting_links: Callable[[dict[str, Any], list[tuple[str, str]]], Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
@@ -1329,6 +1330,9 @@ async def discover_channels(
                         )
                         timer.add("site_wait", time.monotonic() - waited)
                         timer.add("site_read", float(getattr(site_read, "seconds", 0.0) or 0.0))
+                        found_platform_links = list(getattr(site_read, "meeting_links", None) or [])
+                        if found_platform_links and on_meeting_links is not None:
+                            on_meeting_links(row, found_platform_links)
                     channels = await _run_with_vpn_wait(
                         f"discover {county_name}, {state_code}",
                         lambda cn=county_name, ws=website, muni=is_municipality, skip_site=reuse_site, sr=site_read: (
