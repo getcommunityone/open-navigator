@@ -49,7 +49,7 @@ def test_merge_renumbers_items_and_joins_summaries():
     }
     b = {
         "summary": {"title": "Second half", "text": "They voted.", "stated_outcomes": []},
-        "meeting": {"place_heard": "Council chamber"},
+        "meeting": {"place_heard": "Council chamber", "date_heard": "2026-04-23", "date_heard_turn": "T10"},
         "items": [{"item_id": "I1", "turn_id": "T10", "title": "Budget"}],
         "votes": [{"item_id": "I1", "turn_id": "T11", "result": "passed", "ayes": 5, "nays": 0}],
         "sides": [],
@@ -64,6 +64,8 @@ def test_merge_renumbers_items_and_joins_summaries():
     assert merged["summary"]["stated_outcomes"][0]["item_id"] == "I1"
     assert merged["meeting"]["body_heard"] == "City Council"
     assert merged["meeting"]["place_heard"] == "Council chamber"
+    # the date said in a later part is kept, with the turn it was said in (#3345)
+    assert merged["meeting"]["date_heard"] == "2026-04-23" and merged["meeting"]["date_heard_turn"] == "T10"
     assert len(merged["sides"]) == 1 and merged["flags"][0]["turn_id"] == "T12"
     assert merged["_chunked"]["chunks"] == 2
 

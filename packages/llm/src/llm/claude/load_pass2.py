@@ -1,6 +1,6 @@
 """Load the Pass 2 meeting reads and their transcript turns into bronze (#3076, plan #3040 section 7).
 
-``python -m llm.gemini.audio_extract analyze`` writes ``data/cache/gemini_audio/<video_id>/pass2-v1-<stamp>-report.json``
+``python -m llm.gemini.audio_extract analyze`` writes ``data/cache/gemini_audio/<video_id>/pass2-v<n>-<stamp>-report.json``
 next to the Pass 1 transcript it read. dbt can't read files, so this copies each report whole, and the transcript's
 turns, into two bronze tables:
 

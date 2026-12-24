@@ -7,7 +7,7 @@ sidebar_label: Meeting reading tables
 # Meeting reading tables (#3076)
 
 Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042; its sides are re-read by `python -m llm.claude.meeting_pass2 sides`, #3255) reads a stored transcript on Claude and writes
-`data/cache/gemini_audio/<video_id>/pass2-v1-<stamp>-report.json`. These tables put those reads in the warehouse so the
+`data/cache/gemini_audio/<video_id>/pass2-v<n>-<stamp>-report.json`. These tables put those reads in the warehouse so the
 home maps and topic pages can use them. Plan: [topic sentiment and diarization](topic-sentiment-diarization-plan.md)
 section 7.
 
@@ -448,6 +448,33 @@ Rows exist only for topics Pass 2 asks questions about (`topic_question`). A vot
 dropped from `topic_place_reading`, so it can't make a row whose `meetings_read` reads as measured when nothing was
 asked: before #3167, 12 votes under Local taxation (no questions) made 4 `all` rows in Alabama. A dbt `relationships`
 test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in `meeting_reading_vote`.
+
+## Does the place and date heard fit the record? (#3345)
+
+A read writes down the public body, the place and, from `pass2-v5` (Claude) and `audio-v3` (Gemini) on, the date said in
+the meeting. `meeting_metadata_check` compares them with the government and date we file the meeting under, one row per
+read. It is a review list: no page shows it, and it moves nothing by itself.
+
+| `place_check` | Meaning |
+|---|---|
+| `agrees` | The body or place heard is the government on file, a town in the county on file, or the county of the city on file |
+| `differs` | Another place, a misheard name, or another kind of government (a city council filed under a county) |
+| `not_a_place` | Only a room or building was heard ("Council Chambers") |
+| `not_heard` | No place was heard |
+| `not_placed` | We file the meeting under no government |
+
+`date_check` is `agrees` within one day, `differs`, or `not_heard` when either date is missing. Every read made before
+`pass2-v5` is `not_heard`, because it wasn't asked. Those reads are not paid for again to fill it.
+
+The test `assert_meeting_metadata_reviewed_3345` fails while a `differs` row has no review. Open the recording, then:
+
+- **We filed it wrong:** add a row to the seed `youtube_channel_attribution_override` (the channel when every video is
+  that government's, else the one video) and rebuild.
+- **We filed it right**, or it can't be moved there: add a row to the seed `reviewed_meeting_metadata` with the evidence.
+
+On 2026-12-24 the first run over 610 reads led to 81 corrections. Among them: Boston, Florence (AL) and Oklahoma City
+council meetings filed under another government, the York County (SC) and Beaufort County (NC) channels filed under a city
+of the same name, and one Douglas County (NE) meeting filed under Omaha.
 
 ## Which topic a question belongs to (#3077)
 
