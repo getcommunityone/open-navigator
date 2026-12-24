@@ -32,8 +32,9 @@ One should-fix doesn't block. Places whose stored link is accepted now get a web
   - 845e20bb1 docs(pr-5186): auto-write rubric review [skip review]
   - 5878f7aa1 fix(discover): read ahead the websites of places with a stored channel link (#5185)
   - 6d7cf1f20 docs(pr-5186): auto-write rubric review [skip review]
-  - (reviewer) test(scrapers): check the quick place comes before the slow one (#5185), plus this review
-- Range reviewed: `bcad7f234..6d7cf1f20`, plus the reviewer's one-line test addition
+  - 8e7346201 test(scrapers): check the quick place comes before the slow one, and review PR 5186 (#5185)
+  - (reviewer) test(scrapers): drop the arrival-order check, batch order is not fixed (#5185)
+- Range reviewed: `bcad7f234..6d7cf1f20`. The reviewer's own commits change only this file; the test is back as the author wrote it.
 
 ## CI Status
 
@@ -90,9 +91,10 @@ None.
 ### 🔵 Nits / suggestions (Minor)
 
 - `packages/scrapers/tests/test_browser_wait_5185.py`, second test.
-  - It didn't check that the quick place comes before the slow stored-link place.
-  - **Fixed by the reviewer:** `assert order.index("quick") < order.index("stored")`.
-  - The test still reads the private `shared._pool._tasks`. Acceptable for a test.
+  - It reads the private `shared._pool._tasks`. Acceptable for a test.
+  - Its real check holds: each place's read is done before the place is handed on.
+  - The reviewer added a check that "quick" comes before "stored", and it failed in CI on 8e7346201. Taken out again.
+  - Why it can't hold: with two places waiting, `wait_ready(at_least=min(ARRIVALS_AT_ONCE, 2))` waits for both reads. They come back as one set, and `best_first` keeps that set's arbitrary order between equal places.
 - The PR body's "What changes" lists only the timeout fix. The stored-link read-ahead is in the commits and in `batch-jobs-discover.md`, but not in the body.
 - Issue #5185's Done when asks for timeouts to be counted before and after in a real run. That can only happen after merge, so it moves to #5194.
 - The wait for a browser is now unbounded by itself: with one browser and N pages in line, about N × 60 s. This is what the issue asks for. Each render is still capped, so the line always drains.
