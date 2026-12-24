@@ -4,7 +4,7 @@ branch: fix/5193-screen-cleaned-quotes
 title: "fix(topics): screen saved quotes again once their caption stamps are gone (#5193)"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
+reviewer: Claude Opus 5.6 (local session)
 head_sha: 58c0295d490e90cecf56ec8847a2e9a44f58e440
 verdict: approve
 ---
@@ -12,44 +12,20 @@ verdict: approve
 # PR Review: fix(topics): screen saved quotes again once their caption stamps are gone (#5193)
 
 ## Summary
+A saved quote is now screened for a speaker's own status after its caption stamps are removed, not only when it is cut.
 
-Automated review (#648) for PR #5235 on `fix/5193-screen-cleaned-quotes`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/macros/sensitive_topic_evidence.sql`
-- `dbt_project/models/marts/topic_transcript_link.sql`
-- `tests/db/test_topic_quote_screen_after_stamps_5193.py`
-- `web_docs/docs/development/transcript-caption-stamps.md`
-
-## CI Status
-
-See the PR checks on `58c0295d490e`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Checked
+- Built locally: `topic_transcript_link` merged 55,384 rows in 1,255 s (1,299 s before the change). The sensitive-topic check
+  went from 24 rows to 0, and all 24 were LocalView quotes, as the cause predicts.
+- The new test fails without the step: the stamped quote passes the screen, and the joined-up one is removed. Policy talk and
+  other topics keep their quotes. A second run changes nothing.
+- It reads only the five sensitive topics (about 110,000 rows).
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### Left on #5193
+Quotes cut from a stamped transcript get the wider check of the words around them when the topic tagger scans it again.
 
 ## Verdict
-
 **approve**
