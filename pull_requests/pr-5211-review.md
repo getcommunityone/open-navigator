@@ -6,7 +6,7 @@ author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
 head_sha: 487dda1110643b4ac37d29689398a6e7b9028bcc
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(nav): one Your Town | National switch and Search in the header, no Data Stories link (#5205)
@@ -55,6 +55,7 @@ See the PR checks on `487dda111064`.
 
 ## Strengths
 
+- Checked by hand (author's own session, not an independent reviewer): tsc, eslint and the production build pass; 32 header unit tests pass; `phone-place-header` and `home-link` (412 and 1440) browser checks pass; click-through at 320, 390, 800 and 1440px, with and without a saved town, had no page errors and no sideways scroll.
 - Automated scans found no secret/credential patterns in added lines.
 
 ## Findings
@@ -65,12 +66,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- While National loads from a town page, the switch keeps Your Town lit until the page swaps (about a second on a cold load), as every header link does.
+- On a 320px phone the town's name is cut to "Your Town …"; the full name is in the link's title and on the page.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
