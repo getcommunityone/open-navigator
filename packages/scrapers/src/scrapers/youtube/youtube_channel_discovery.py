@@ -265,6 +265,7 @@ class YouTubeChannelDiscovery:
         site: SiteRead | None = None,
         is_own_channel: Callable[[dict[str, Any]], bool] | None = None,
         skip_search: bool = False,
+        page_prover: Any | None = None,
     ) -> List[Dict]:
         """
         Discover ALL YouTube channels for a jurisdiction.
@@ -493,6 +494,29 @@ class YouTubeChannelDiscovery:
                 break
         phase_seconds["handles"] += time.monotonic() - started
 
+        # Strategy 2b (#5172): look up guessed handles via channels.list?forHandle (1 unit each) before any 100-unit
+        # search, with or without a website. A handle is kept only when its own page proves it belongs to this place.
+        if not found_own and self.api_key and self.key_pool.has_keys:
+            started = time.monotonic()
+            handle_hits = await self.lookup_handles_via_api(
+                resolved_city_name,
+                state_code,
+                county_name,
+                website_url=homepage_url or "",
+                page_prover=page_prover,
+                include_city_patterns=bool(city_name or not county_name),
+            )
+            for channel in handle_hits:
+                url = channel["channel_url"]
+                if url not in tested_urls:
+                    tested_urls.add(url)
+                    discovered.append(channel)
+                    logger.success("✓ Found via handle_lookup: {}", url)
+                    if is_own(channel):
+                        found_own = True
+                        break
+            phase_seconds["handles"] += time.monotonic() - started
+
         started = time.monotonic()
         run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own and not skip_search
         domain_host = re.sub(r"^www\.", "", (urlparse(homepage_url).netloc or "").lower()) if homepage_url else ""
@@ -607,6 +631,93 @@ class YouTubeChannelDiscovery:
         
         return unique_channels
     
+    async def lookup_handles_via_api(
+        self,
+        city_name: str,
+        state_code: str,
+        county_name: Optional[str] = None,
+        *,
+        website_url: str = "",
+        page_prover: Any | None = None,
+        include_city_patterns: bool = True,
+        max_handles: int = 5,
+    ) -> List[Dict[str, Any]]:
+        """Look up guessed handles through ``channels.list?forHandle`` (1 unit each) before any search (#5172).
+
+        Works with or without a website. When ``page_prover`` is given, a handle is kept only if its own channel page
+        proves it belongs to this place. When every key is out of quota, stops early with ``api_calls_skipped`` bumped
+        so the caller leaves the place in the queue.
+        """
+        if not self.api_key or not self.key_pool.has_keys or not callable(getattr(self.key_pool, "current", None)):
+            return []
+        patterns = self._generate_handle_patterns(
+            city_name,
+            state_code,
+            county_name,
+            include_city_patterns=include_city_patterns,
+        )[:max_handles]
+        if not patterns:
+            return []
+
+        is_county = bool(county_name and not include_city_patterns)
+        place_name = (county_name if is_county else city_name) or county_name or city_name
+        kind = "county" if is_county else "city"
+        found: List[Dict[str, Any]] = []
+
+        for handle in patterns:
+            data = await self._youtube_api_get(
+                "channels",
+                {"part": "snippet,statistics", "forHandle": f"@{handle}"},
+                what=f"handle @{handle} for {place_name}, {state_code}",
+            )
+            if data is None:
+                if self.key_pool.current() is None:
+                    break
+                continue
+            items = data.get("items") or []
+            if not items:
+                continue
+            for item in items:
+                channel_id = str(item.get("id") or "").strip()
+                if not channel_id:
+                    continue
+                snippet = item.get("snippet") or {}
+                stats = item.get("statistics") or {}
+                title = str(snippet.get("title") or "").strip()
+                if page_prover is not None:
+                    ok, reason, _page = await asyncio.to_thread(
+                        page_prover.check,
+                        channel_id,
+                        name=place_name,
+                        state_code=state_code,
+                        kind=kind,
+                        website_url=website_url,
+                        title=title,
+                        exact_title=bool(place_name and place_name.lower() in title.lower()),
+                    )
+                    if not ok:
+                        logger.info("handle_lookup refused @{} ({}): {}", handle, channel_id, reason)
+                        continue
+                custom_url = str(snippet.get("customUrl") or "").strip()
+                channel_url = (
+                    f"https://www.youtube.com/{custom_url}"
+                    if custom_url.startswith("@")
+                    else f"https://www.youtube.com/channel/{channel_id}"
+                )
+                channel = {
+                    "channel_id": channel_id,
+                    "channel_url": channel_url,
+                    "channel_title": title,
+                    "video_count": int(stats.get("videoCount") or 0),
+                    "subscriber_count": int(stats.get("subscriberCount") or 0),
+                    "view_count": int(stats.get("viewCount") or 0),
+                    "discovery_method": "handle_lookup",
+                    "confidence": 0.9,
+                }
+                found.append(channel)
+                return found
+        return found
+
     def _generate_handle_patterns(
         self,
         city_name: str,
