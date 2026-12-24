@@ -5,7 +5,7 @@ title: "fix(topics): count a meeting under its reviewed state on topic pages (#5
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: c2da40dc113d283d29c17f3ba3b020603b142ffb
+head_sha: 972c6858878230cda7d43615b327ca7749e2b093
 verdict: approve
 ---
 
@@ -27,13 +27,14 @@ Automated review (#648) for PR #5238 on `fix/5237-topic-place-corrections`. Heur
 - `dbt_project/models/marts/topic_transcript_link.sql`
 - `dbt_project/tests/assert_topic_meeting_state_matches_recorded.sql`
 - `packages/hosting/src/hosting/topic_nightly.py`
+- `pull_requests/pr-5238-review.md`
 - `tests/db/test_keyword_topic_incremental_2510.py`
 - `tests/db/test_topic_link_sync_4667.py`
 - `web_docs/docs/development/trend-measures.md`
 
 ## CI Status
 
-See the PR checks on `c2da40dc113d`.
+See the PR checks on `972c68588782`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
