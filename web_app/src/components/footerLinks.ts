@@ -6,7 +6,7 @@ import { PLAIN_NAMES } from '../utils/plainNames'
  * 2026-12-18, #4588): the topic list is linked from /stories, not from the footer.
  */
 export const EXPLORE_LINKS: ReadonlyArray<{ label: string; href: string }> = [
-  { label: 'Topics / Stories', href: '/stories' },
+  { label: 'Data Stories', href: '/stories' },
   { label: PLAIN_NAMES.allPlaces, href: '/jurisdictions' },
   { label: 'Decisions map', href: '/decisions-map' },
   { label: PLAIN_NAMES.issues, href: '/policy-questions' },

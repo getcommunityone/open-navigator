@@ -28,40 +28,40 @@ const draw = (path: string) =>
   )
 
 describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
-  it('uses a real Home › Topics / Stories › State › City breadcrumb at city scope without a fake eyebrow or duplicate scope bar', () => {
+  it('uses a real Home › Data Stories › State › City breadcrumb at city scope without a fake eyebrow or duplicate scope bar', () => {
     const html = draw('/stories?state=AL&city=Tuscaloosa')
     expect(html).toContain('data-testid="stories-crumbs"')
     expect(html).toContain('aria-label="Breadcrumb"')
     expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Topics \/ Stories<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Data Stories<\/a>/)
     expect(html).toMatch(/<a[^>]*href="\/stories\?state=AL"[^>]*>Alabama<\/a>/)
     expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
-    expect(html).toContain('Topics / Stories · Tuscaloosa, Alabama')
+    expect(html).toContain('Data Stories · Tuscaloosa, Alabama')
     // The section keeps the top nav's name (#5166); only the old unlinked eyebrow is gone.
-    expect(html).not.toContain('<p class="folio-eyebrow">Topics / Stories</p>')
+    expect(html).not.toContain('<p class="folio-eyebrow">Data Stories</p>')
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toContain('Choose your town')
     expect(html).not.toContain('Change town')
     expect(html).not.toMatch(/>National<\/button>/)
   })
 
-  it('uses Home › Topics / Stories › State at state scope with Topics / Stories broadening to national', () => {
+  it('uses Home › Data Stories › State at state scope with Data Stories broadening to national', () => {
     const html = draw('/stories?state=AL')
     expect(html).toContain('data-testid="stories-crumbs"')
     expect(html).toMatch(/<a[^>]*href="\/\?state=AL"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Topics \/ Stories<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Data Stories<\/a>/)
     expect(html).toMatch(/aria-current="page"[^>]*>Alabama<\/span>/)
-    expect(html).toContain('Topics / Stories · Alabama')
+    expect(html).toContain('Data Stories · Alabama')
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toMatch(/>National<\/button>/)
   })
 
-  it('uses Home › Topics / Stories at national scope', () => {
+  it('uses Home › Data Stories at national scope', () => {
     const html = draw('/stories')
     expect(html).toContain('data-testid="stories-crumbs"')
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/aria-current="page"[^>]*>Topics \/ Stories<\/span>/)
-    expect(html).toContain('Topics / Stories · National')
+    expect(html).toMatch(/aria-current="page"[^>]*>Data Stories<\/span>/)
+    expect(html).toContain('Data Stories · National')
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toContain('Choose your town')
   })

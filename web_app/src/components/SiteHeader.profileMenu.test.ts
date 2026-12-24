@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-// Target sitemap items A & E (#5104, #5143): top nav carries Your Town, Topics / Stories,
+// Target sitemap items A & E (#5104, #5143): top nav carries Your Town, Data Stories,
 // Maps / Explore, Search, and Sign in; guest Sign in dropdown holds authentication only,
 // and signed-in dropdown holds account controls only.
 const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
@@ -13,10 +13,10 @@ describe('SiteHeader navItems approved target sitemap (#5104, #5143)', () => {
     expect(navMatch).not.toBeNull()
   })
 
-  it('has Your Town, Topics / Stories, Maps / Explore and Search in that order', () => {
+  it('has Your Town, Data Stories, Maps / Explore and Search in that order', () => {
     expect([...navMatch![0].matchAll(/label: '([^']+)'/g)].map((m) => m[1])).toEqual([
       'Your Town',
-      'Topics / Stories',
+      'Data Stories',
       'Maps / Explore',
       'Search',
     ])
