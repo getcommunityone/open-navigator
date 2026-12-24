@@ -535,6 +535,14 @@ seeds:
         body_group: text
         body_subtype: text
       +post-hook: "{{ gold_pk_post_hook('body_type') }}"
+    governing_body_default_names:
+      # #2536: the usual name of a government's main body, by state, type and form (US = every state without a row).
+      +column_types:
+        state_code: text
+        jurisdiction_type: text
+        government_form: text
+        body_name: text
+        name_basis: text
     body_role_rule:
       # #1443: title -> member role rules, tried by priority (Python twin: ingestion.governance.roles).
       +column_types:
