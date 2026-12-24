@@ -16,6 +16,8 @@
     categories on the reference list (in_reference_list, the categories the comparison uses).
     Known misses: comments without a self-introduction or chair call; meetings without timed
     captions; a period where the project is never called a data center.
+    county_fips (#1260) is the county of the government whose meeting it was: its own for a county or a town, and the one
+    holding a city's centre for a city. Null when the government is unknown. It links a comment to county_political_context.
 */
 
 {%- set dc_topic_id = 100001 %}
@@ -59,15 +61,26 @@ scored as (
         end                                                                                   as match_basis
     from c
     inner join blocks as b on b.video_id = c.video_id and b.block_index = c.block_index
+),
+
+-- Grain of jurisdiction_county_crosswalk: one row per city, so neither join can repeat a comment.
+county as (
+    select j.jurisdiction_id, k.county_fips
+    from {{ ref('jurisdictions') }} as j
+    left join {{ ref('jurisdiction_county_crosswalk') }} as x
+        on j.jurisdiction_category = 'municipality' and x.geoid = j.geoid
+    inner join {{ ref('county_political_context') }} as k
+        on k.county_fips = case when j.jurisdiction_category in ('county', 'township') then left(j.geoid, 5) else x.county_fips end
 )
 
 select
-    meeting_comment_id::text                as data_center_comment_id,
+    s.meeting_comment_id::text              as data_center_comment_id,
     meeting_comment_id::text                as meeting_comment_id,
     video_id::text                          as video_id,
     meeting_date::date                      as meeting_date,
-    jurisdiction_id::text                   as jurisdiction_id,
+    s.jurisdiction_id::text                 as jurisdiction_id,
     jurisdiction_name::text                 as jurisdiction_name,
+    county.county_fips::text                as county_fips,
     state_code::text                        as state_code,
     state::text                             as state,
     start_seconds::numeric(12, 3)           as start_seconds,
@@ -86,6 +99,7 @@ select
     meeting_speaker_id::text                as meeting_speaker_id,
     stance_shape::text                      as stance_shape,
     shape_cue_text::text                    as shape_cue_text
-from scored
+from scored as s
+left join county on county.jurisdiction_id = s.jurisdiction_id
 where match_basis = 'own_words'
    or (match_basis = 'same_block' and cardinality(dc_concern_keys) > 0)

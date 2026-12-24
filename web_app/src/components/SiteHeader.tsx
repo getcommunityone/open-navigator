@@ -463,11 +463,11 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               <button
                 type="button"
                 className="sh-btn sh-btn-solid sh-account-login"
-                aria-label="Sign in"
+                aria-label="Sign in / Register"
                 aria-expanded={showLoginMenu}
                 onClick={() => setShowLoginMenu(!showLoginMenu)}
               >
-                <span className="sh-account-label">Sign in</span>
+                <span className="sh-account-label">Sign in / Register</span>
                 <ChevronDown size={14} className="sh-account-caret" aria-hidden="true" />
                 <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>

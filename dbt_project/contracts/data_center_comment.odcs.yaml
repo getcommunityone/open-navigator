@@ -74,6 +74,11 @@ schema:
     logicalType: string
     physicalType: text
     description: Name of that government (city, county, etc.), copied from meeting_comment.
+  - id: county_fips
+    name: county_fips
+    logicalType: string
+    physicalType: text
+    description: The 5-digit county FIPS of that government (FK to county_political_context); a city takes the county its centre is in. Null when the government is unknown (#1260).
   - id: state_code
     name: state_code
     logicalType: string

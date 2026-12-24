@@ -511,6 +511,12 @@ How it works: [Starting and stopping the local app](web_docs/docs/development/st
   "running locally" instead (for example, "the local Discover run" or "the local dev server"), and reserve "live" for
   production deployments.
 
+## "Ship it" means production, never local-only work
+
+- **Never call local work, a commit, or opening a PR "ship it" / "shipping it"** (owner, 2026-12-23, #5097).
+  "Ship it" means deployed and running in production. For local dev copies, branches, commits, or PRs, say exactly
+  what will happen (for example, "commit and open a PR" or "merge to `main`").
+
 ## Big jobs: do the arithmetic first
 
 On 2026-12-16 an agent started a download that managed about 7 meetings an hour. We list about 498,000. It could never
