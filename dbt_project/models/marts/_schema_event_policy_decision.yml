@@ -68,7 +68,7 @@ models:
       - name: state
         description: "Full state name, from event_youtube_with_jurisdiction by video_id."
       - name: event_date
-        description: "Meeting date, from event_youtube_with_jurisdiction by video_id."
+        description: "Meeting date by video_id: from event_youtube_with_jurisdiction, else the date on the video's transcript (event_documents)."
       - name: headline
         description: "Short headline for the decision written by the AI."
       - name: outcome
@@ -81,3 +81,40 @@ models:
         description: "Name of the AI model that wrote the analysis."
       - name: extracted_at
         description: "When the row was written to bronze.bronze_policy_decisions (the persist time of the analysis)."
+
+unit_tests:
+  - name: event_policy_decision_date_and_place_fallbacks
+    description: >
+      The catalog's date wins; a video with none takes its transcript's date when plausible, and otherwise stays
+      undated (#2049). A video whose place is blank in the catalog takes the one the meetings list gives it. A video
+      neither holds keeps its decision, with no place.
+    model: event_policy_decision
+    given:
+      - input: ref('stg_policy_decisions')
+        rows:
+          - {source_event_id: 1, decision_id: D001, source_ai_model: m, video_id: catalog_date}
+          - {source_event_id: 2, decision_id: D001, source_ai_model: m, video_id: transcript_date}
+          - {source_event_id: 3, decision_id: D001, source_ai_model: m, video_id: typo_date}
+          - {source_event_id: 4, decision_id: D001, source_ai_model: m, video_id: not_in_catalog}
+      - input: ref('event_youtube_with_jurisdiction')
+        rows:
+          - {video_id: catalog_date, jurisdiction_id: a_1, state_code: AA, event_date: '2026-04-03'}
+          - {video_id: transcript_date, jurisdiction_id: a_1, event_date: null}
+          - {video_id: typo_date, jurisdiction_id: null, event_date: null}
+      - input: ref('int_recorded_meeting')
+        rows:
+          - {video_id: catalog_date, jurisdiction_id: b_2, state_code: BB}
+          - {video_id: typo_date, jurisdiction_id: c_3, state_code: CC}
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select 'catalog_date'::text as video_id, date '2026-04-01' as event_date
+          union all select 'transcript_date', date '2025-05-06'
+          union all select 'typo_date', date '2926-03-16'
+          union all select 'not_in_catalog', date '2024-01-02'
+    expect:
+      rows:
+        - {video_id: catalog_date, jurisdiction_id: a_1, state_code: AA, event_date: '2026-04-03'}
+        - {video_id: transcript_date, jurisdiction_id: a_1, state_code: null, event_date: '2025-05-06'}
+        - {video_id: typo_date, jurisdiction_id: c_3, state_code: CC, event_date: null}
+        - {video_id: not_in_catalog, jurisdiction_id: null, state_code: null, event_date: '2024-01-02'}
