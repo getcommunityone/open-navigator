@@ -191,7 +191,8 @@ all 163 places queued as cities in Hawaii.
 1. **The government's own website, first.** Up to `--site-pool` places' websites are read at once, ahead
    of the place being searched, never more than one request at a time to one host. The read is the same as before:
    the `open-navigator` user agent, the VPN guard, the one home-line retry, and a 403 or 429 means stop for that host.
-   Browser renders (Playwright) run one at a time. `--site-pool 0` reads one place at a time.
+   Browser renders (Playwright) run one at a time. `YOUTUBE_PLAYWRIGHT_CONCURRENCY` allows more. The 60 s
+   limit on a render starts when the page gets its browser, not while it waits in line (#5185). `--site-pool 0` reads one place at a time.
 
    **How many at once (#4684).** `--site-pool auto` (the default) sizes the pool from the machine's free resources
    when the run starts and checks again every 50 places. A read is mostly a wait on the network, so the rule is:
