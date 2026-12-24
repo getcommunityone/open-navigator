@@ -1668,6 +1668,13 @@ sources:
             description: "Row number in the source sheet (with state_code, the primary key)."
           - name: expenditures
             description: "Expenditures in dollars as text; blank when not yet reported."
+      - name: bronze_business_program
+        description: |
+          Government programs that help people start or grow a business, one row per program, from the agencies' own pages.
+          Landed by `python -m ingestion.business_programs.load` (#2836). fetched_at is when the page was last confirmed.
+        columns:
+          - name: program_id
+            description: "Our key for the program (primary key)."
       - name: bronze_hud_coc_area
         description: |
           HUD Continuum of Care areas, one row per CoC code, with simplified polygons (SRID 4326). Landed by

@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: business_program
+    description: >
+      Government programs that help people start or grow a business (#2836), one row per program_id: federal programs from
+      each agency's own page, and each state's Manufacturing Extension Partnership center from NIST's list. A listing is
+      not an endorsement.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [program_id]
+    columns:
+      - name: program_id
+        data_type: text
+        description: "Our key for the program. Primary key."
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: name
+        data_type: text
+        description: "The program's name on its official page."
+        constraints: [{type: not_null}]
+      - name: agency
+        data_type: text
+        description: "The federal agency that runs the program, or that lists the state's center."
+        constraints: [{type: not_null}]
+      - name: level
+        data_type: text
+        description: "federal, or state for a program that serves one state."
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['federal', 'state']
+      - name: state_code
+        data_type: varchar(2)
+        description: "2-letter code of the state served. Null for a federal program."
+      - name: description
+        data_type: text
+        description: "What the program is. For a federal program, a sentence from its official page, word for word."
+        constraints: [{type: not_null}]
+      - name: website_url
+        data_type: text
+        description: "The program's own page."
+        constraints: [{type: not_null}]
+      - name: source_url
+        data_type: text
+        description: "The official page the row was read from."
+        constraints: [{type: not_null}]
+      - name: fetched_at
+        data_type: timestamptz
+        description: "When the official page was last confirmed."
+        constraints: [{type: not_null}]
+
+unit_tests:
+  - name: business_program_drops_unconfirmed_2836
+    description: A program whose page has not been confirmed for 180 days leaves the list; one missed on the last load stays.
+    model: business_program
+    given:
+      - input: source('bronze', 'bronze_business_program')
+        rows:
+          - {program_id: 'new', name: 'A', agency: 'X', level: 'federal', description: 'd', website_url: 'u', source_url: 'u', fetched_at: '2026-12-24 12:00+00'}
+          - {program_id: 'missed', name: 'B', agency: 'X', level: 'state', state_code: 'AL', description: 'd', website_url: 'u', source_url: 'u', fetched_at: '2026-10-01 12:00+00'}
+          - {program_id: 'gone', name: 'C', agency: 'X', level: 'federal', description: 'd', website_url: 'u', source_url: 'u', fetched_at: '2026-01-01 12:00+00'}
+    expect:
+      rows:
+        - {program_id: 'new', state_code: null}
+        - {program_id: 'missed', state_code: 'AL'}
