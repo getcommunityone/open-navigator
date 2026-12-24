@@ -93,6 +93,7 @@ class SiteRead:
     channels: list[str] = field(default_factory=list)
     status: str = ""
     embedded_video_ids: list[str] = field(default_factory=list)
+    meeting_links: list[tuple[str, str]] = field(default_factory=list)
     seconds: float = 0.0
 
 
@@ -1150,18 +1151,51 @@ class YouTubeChannelDiscovery:
         return site.channels, site.status
 
     async def read_site(self, url: str) -> SiteRead:
-        """Read a government website for YouTube links and embedded videos, keeping no per-instance state (#4586).
+        """Read a government website for YouTube links, meeting platform links, and embedded videos (#4586, #5154).
 
         Safe to run for several sites at once on one instance (the Discover read pool keeps it to one read per host).
         """
         started = time.monotonic()
         embeds: list[str] = []
-        channels, status = await self._read_site_links(url, embeds)
+        meeting_links: list[tuple[str, str]] = []
+        channels, status = await self._read_site_links(url, embeds, meeting_links)
         return SiteRead(
-            channels=channels, status=status, embedded_video_ids=embeds, seconds=time.monotonic() - started
+            channels=channels,
+            status=status,
+            embedded_video_ids=embeds,
+            meeting_links=meeting_links,
+            seconds=time.monotonic() - started,
         )
 
-    async def _read_site_links(self, url: str, embeds: list[str]) -> tuple[list[str], str]:
+    @staticmethod
+    def extract_meeting_platform_links(html: str, base_url: str) -> list[tuple[str, str]]:
+        """Extract ``(platform, canonical_url)`` pairs for known meeting platforms from already-fetched HTML (#5154)."""
+        if not html:
+            return []
+        from scrapers.meeting_pages.find import _detect_vendor_platform
+
+        soup = BeautifulSoup(html, "html.parser")
+        out: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for tag in soup.find_all(["a", "iframe"]):
+            raw = tag.get("href") if tag.name == "a" else tag.get("src")
+            if not raw or not isinstance(raw, str):
+                continue
+            href = raw.strip()
+            if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")):
+                continue
+            full = urljoin(base_url, href)
+            if not full.startswith(("http://", "https://")):
+                continue
+            hit = _detect_vendor_platform(full, base_url)
+            if hit is not None and hit not in seen:
+                seen.add(hit)
+                out.append(hit)
+        return out
+
+    async def _read_site_links(
+        self, url: str, embeds: list[str], meeting_links: list[tuple[str, str]] | None = None
+    ) -> tuple[list[str], str]:
         """Scrape a website for YouTube channel links; the embedded video ids go on ``embeds``.
 
         Returns ``(channels, homepage_error)``. ``homepage_error`` is ``""`` when the
@@ -1184,6 +1218,13 @@ class YouTubeChannelDiscovery:
                 if vid not in embeds:
                     embeds.append(vid)
 
+        def add_meeting_links(html: str, page_url: str) -> None:
+            if meeting_links is None:
+                return
+            for hit in self.extract_meeting_platform_links(html, page_url):
+                if hit not in meeting_links:
+                    meeting_links.append(hit)
+
         def add_channels(items: list[str]) -> None:
             for item in items:
                 if item and item not in seen:
@@ -1199,6 +1240,7 @@ class YouTubeChannelDiscovery:
         if homepage_html:
             add_channels(self._extract_youtube_links_from_html(homepage_html, base_url=url))
             add_embeds(homepage_html)
+            add_meeting_links(homepage_html, url)
         elif is_blocked_reason(home_err):
             # The host refuses automated access: record it and move on (issue #443).
             return channels, home_status
@@ -1224,6 +1266,7 @@ class YouTubeChannelDiscovery:
                     continue
                 add_channels(self._extract_youtube_links_from_html(page_html, base_url=follow_url))
                 add_embeds(page_html)
+                add_meeting_links(page_html, follow_url)
                 if channels:
                     logger.info(
                         "YouTube channel(s) from follow-up page {follow} (seed {seed})",
