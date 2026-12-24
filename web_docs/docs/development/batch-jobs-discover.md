@@ -60,8 +60,9 @@ minutes to read from this machine.
 **The bar counts places searched (#5216).** The Discover row's headline and bar count the places searched: those with a video
 or channel, those searched with nothing found, and those with a channel but no recent meetings. The line under the bar still
 names each count. Until 2026-12-23 the bar counted only places with a video or channel, so the 318 cities of 100,000+ read
-"290 / 318" all night after every one of them was searched. When every place in the Filter is searched and the run goes on
-to other places, the row says "Every place in this filter is searched. The run is working on other places." The header's
+"290 / 318" all night after every one of them was searched. When every place in the Filter is searched and the run is still going (it may
+be on other places, or rechecking these), the row says "Every place in this filter is searched." The per-type counts under the
+bar, and in the per-state table, still count places with a video or channel, and say so. The header's
 "last activity" also follows the running Discover's log, as the row does (#4593). The per-state table uses the same count.
 
 ## Biggest places first, websites before searches (#5149)

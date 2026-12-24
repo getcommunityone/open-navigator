@@ -1847,7 +1847,7 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'counties, cities, towns, school districts and special districts (searched last). Counts a place once we hold a meeting video or know its channel',
+                sub: 'counties, cities, towns, school districts and special districts (searched last). The bar counts places searched; the line under it says how many have a meeting video or channel (#5216)',
                 pill: true,
                 drill: openDiscoverMisses,
                 failTitle: 'Governments with no meeting video or channel yet — tap to see which',
@@ -2499,7 +2499,7 @@ export default function BatchJobStatusPage() {
                         ) : null}
                         {st.stage === 'discover' && r && running && discoverAllSearched(r) ? (
                           <div className="mt-0.5 text-[11px] font-medium text-emerald-700" data-testid="discover-all-searched">
-                            Every place in this filter is searched. The run is working on other places.
+                            Every place in this filter is searched.
                           </div>
                         ) : null}
                         {st.stage === 'discover' && discoverNote ? (
@@ -2509,6 +2509,10 @@ export default function BatchJobStatusPage() {
                         ) : null}
                         {(r?.breakdown?.length ?? 0) > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                            {st.stage === 'discover' ? (
+                              // #5216: these count places with a video or channel, not places searched like the bar.
+                              <span className="text-slate-600">With a video or channel:</span>
+                            ) : null}
                             {r!.breakdown!.map((b) =>
                               countOnly(st.stage, b.entity) ? (
                                 <span
@@ -2875,6 +2879,7 @@ export default function BatchJobStatusPage() {
                                   </div>
                                   {bd.length > 0 ? (
                                     <div className="mt-0.5 space-y-px">
+                                      <div className="text-[10px] text-slate-500">with a video or channel</div>
                                       {bd.map((b) => (
                                         <div
                                           key={b.entity}
