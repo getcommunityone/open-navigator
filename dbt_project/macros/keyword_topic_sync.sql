@@ -86,8 +86,31 @@ create table if not exists {{ this.schema }}.int_transcript_keyword_scan (
     topic_keyword_hash text not null,
     doc_created_at timestamp not null,
     scanned_at timestamptz not null,
+    content_length integer,
     primary key (video_id, topic_keyword_hash)
-)
+);
+
+{#- #5193: a log made before content_length existed gets the column once, filled from the transcripts. LocalView
+    transcripts scanned before their caption stamps were cleaned out (#4305, finished 2026-12-24 00:41 UTC) stay empty,
+    so they are scanned again. -#}
+do $$
+begin
+    if not exists (
+        select 1 from pg_attribute
+        where attrelid = '{{ this.schema }}.int_transcript_keyword_scan'::regclass
+          and attname = 'content_length' and not attisdropped
+    ) then
+        alter table {{ this.schema }}.int_transcript_keyword_scan add column content_length integer;
+        update {{ this.schema }}.int_transcript_keyword_scan s
+        set content_length = d.content_length
+        from {{ ref('event_documents') }} d
+        where d.video_id = s.video_id
+          and d.document_type = 'transcript'
+          and d.created_at <= s.doc_created_at
+          and not (d.document_source = 'localview' and s.scanned_at < '2026-12-24 00:41:00+00'::timestamptz);
+    end if;
+end
+$$
 {%- endmacro %}
 
 {% macro keyword_scan_sync() -%}
