@@ -206,3 +206,6 @@ Each step is its own pull request under #2297 (`Refs #2297`). The last one close
 4. The three MCP tools, with the official-contacts-only test.
 5. Write, Call and Attend on the meeting page, upcoming-meeting cards and topic stories, sending the events.
 6. `conversion_event_daily` here, and its mirror plus the funnel page in agile-navigator (decided 2026-12-15, above).
+   - 6a (done): the `conversion_event_daily` dbt model, its `bronze_conversion_event` source and its contract. Build it
+     once rows exist (`dbt run --select conversion_event_daily`).
+   - 6b (open): the mirror table and the funnel page, both in agile-navigator.
