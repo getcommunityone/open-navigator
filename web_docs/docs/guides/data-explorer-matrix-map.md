@@ -1,12 +1,12 @@
 ---
 title: Explore census figures
 sidebar_label: Explore census figures
-description: The Analysis tab in Data explorer (Explore census figures) is one scrolling report over the ACS bundle, in five groups and twelve screens, each headed by a sentence computed from the data in view, paged with Continue and Back or the keyboard, every screen sized to fit the window, with data tables under every figure, the CommunityOne Navigator house theme, and a URL for every view.
+description: The Analysis page of the Data explorer (Explore census figures) is one scrolling report over the ACS bundle, in five groups and twelve screens, each headed by a sentence computed from the data in view, paged with Continue and Back or the keyboard, every screen sized to fit the window, with data tables under every figure, the CommunityOne Navigator house theme, and a URL for every view.
 ---
 
 # Data explorer: Explore census figures
 
-The **Analysis** tab (`/data-explorer/matrix`; the address keeps its old name) sits next to Map view and Scorecard. It reads the
+**Analysis** (`/data-explorer/matrix`; the address keeps its old name) is not a Data explorer tab: admins open it from the Admin section of the profile menu. It reads the
 same published American Community Survey (ACS) 5-year bundle as the map: Census Bureau figures for every state. It is **analysis,
 not a story**: census figures have no video or transcripts, so nothing on this page is framed as a story, a chapter or a game.
 It is **one report of twelve screens**, one chart type per screen, in **five groups**, with a closing screen of action links.
@@ -132,7 +132,7 @@ title is smaller, and the action buttons stack. A tablet (768 to 1023 px) stacks
 
 ## Getting back to the top
 
-The site header stays pinned while you scroll, but the Data explorer title and its tabs (Map view, Analysis, Scorecard, Data
+The site header stays pinned while you scroll, but the Data explorer title and its tabs (Map view, Scorecard, Data
 quality) and the page heading scroll away. The section bar therefore carries two controls:
 
 - **Top** (an up arrow and the word, at the left end; accessible name "Back to the top and the main menu"; at least 44 px on a
@@ -358,7 +358,7 @@ table), `off` (hidden legend series). The Columns Absolute / Share toggle is not
 
 ## When the Data explorer shows no data
 
-Map view and the Analysis tab both read the census bundle from `/data/census-map/` (in the repository,
+Map view and the Analysis page both read the census bundle from `/data/census-map/` (in the repository,
 `web_app/public/data/census-map/`). The bundle is generated and git-ignored, so a fresh checkout, or a machine where
 that folder was cleaned, does not have it. Both tabs then say **No map data available** and name the command that
 creates the files:

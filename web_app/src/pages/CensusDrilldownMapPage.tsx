@@ -1368,7 +1368,8 @@ export default function CensusDrilldownMapPage() {
         }`}
       >
         {/* left unit: display rail + persistent metric browser */}
-        <div className="hidden xl:flex xl:sticky xl:top-4 xl:h-[calc(100vh-2rem)] xl:gap-2">
+        <div className="hidden xl:flex xl:items-start xl:gap-2 xl:self-stretch">
+          <div className="sticky top-20 flex">
           <CensusMapLeftRail
             activeSection={advancedMapOptionsOpen ? railSection : null}
             yearBadge={displayVintage}
@@ -1390,6 +1391,7 @@ export default function CensusDrilldownMapPage() {
             onToggleMetricPanel={() => setMetricPanelOpen((v) => !v)}
             metricPanelOpen={metricPanelOpen}
           />
+          </div>
           {metricPanelOpen ? (
             <CensusMetricBrowserPanel
               metrics={selectableMetrics}
