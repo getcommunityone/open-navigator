@@ -4,53 +4,28 @@ branch: feat/4366-quoted-name-moment
 title: "feat(search): open a quoted name's result where the name is said"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 7d7e8bc54ff3f56e6c944940c9e7ee64f4360c82
-verdict: approve
+reviewer: claude-code
+head_sha: 46aa17eceabb46c7ad8d2c2b8640127b98fd06ed
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(search): open a quoted name's result where the name is said
+# PR Review: open a quoted name's result where the name is said
 
 ## Summary
 
-Automated review (#648) for PR #5226 on `feat/4366-quoted-name-moment`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+After a quoted search, the captions of the listed results are read once to find the name, and the link gets its second.
+Reviewed by the session that wrote it, not an independent reviewer.
 
-## Scope of Change
+## Checked
 
-- `api/routes/search_postgres.py`
-- `tests/test_search_quoted_name_moment_4366.py`
-- `web_app/src/components/search/NothingFound.test.tsx`
-- `web_app/src/components/search/NothingFound.tsx`
-- `web_docs/docs/development/businesses-search.md`
+- **Right moment.** The name must match whole words in order; the second is that of the caption it starts in (tests).
+- **Never blocks a search.** One read by video id for the rows on the page. If it fails, the results open at the start.
+- **Links.** The meeting, video and Open Publica pages all read `?t=`. The link stays on our own site.
+- **Wording.** The count is of transcripts (`count_documents`), and the line now says so.
+- **Privacy.** No new text or name is shown.
+- **Tests.** 504 search tests and the zero-result page test pass.
 
-## CI Status
+## Nits
 
-See the PR checks on `7d7e8bc54ff3`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- Most LocalView and Open Publica transcripts have no times in the served table, so many results still open at the start.
+- "Dentals" is matched by the search and here, but other word endings the search's stemming allows get no moment.
