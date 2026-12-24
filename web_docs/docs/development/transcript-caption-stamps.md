@@ -73,10 +73,21 @@ speaking. Cleaning the text moves every position, so an old position could put a
 videos) before rebuilding `meeting_passage_speaker`. The extractor follows the text `event_documents` serves at that
 moment, stamps or not, so running it before a row is rewritten is safe too.
 
-`assert_event_documents_no_inline_timestamps` reports how many are left (warn until the count is 0).
+*2026-12-23:* finished. No served transcript opens with stamps, and `assert_event_documents_no_inline_timestamps` is now an
+error, so a stamped transcript stops the build.
+
+## Quotes saved before the clean-up
+
+`topic_transcript_link` cuts each quote once, so 250,063 quotes from 58,741 transcripts still held the stamps after their
+transcript was clean (#5193). They no longer matched its words, and 5,586 of them lost their speaker in
+`meeting_passage_speaker`. The post-hook `topic_quote_stamp_sync()` takes the stamps out of the saved quotes with the same
+rule, on every build of `topic_transcript_link`. In a sample of 1,500 quotes, 3 of 1,890 parts matched the clean transcript
+before and 1,886 after. Cutting them all again would have taken about two hours. Rebuild `meeting_passage_speaker` afterwards.
+`assert_topic_evidence_no_inline_timestamps` reports any left.
 
 ## What changes for readers
 
 More meetings match a name, a topic or a phrase, mostly in past years, because that is what LocalView covers. Counts for
 those years go up without anyone talking about a topic more, so comparisons stay on the share of recorded meetings
-([Trend measures](trend-measures.md)). Topic links change only when the topic tagger scans these transcripts again (#2620).
+([Trend measures](trend-measures.md)). Topic links change only when the topic tagger scans these transcripts again (#2620): the morning batches
+reach the ones not in the scan log by about 2027-01-22.
