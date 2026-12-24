@@ -240,3 +240,12 @@ def test_routes_registered_on_the_app():
     paths = set(app.openapi()["paths"])
     assert "/api/jurisdictions/{jurisdiction_id}/bodies" in paths
     assert "/api/bodies/{governing_body_id}" in paths
+
+
+def test_bodies_say_where_the_name_comes_from_and_skip_unseen_ones(client, monkeypatch):
+    """#2536: name_source is served, null on an older copy; a body no record names is left out by the query."""
+    monkeypatch.setitem(COUNCIL, "name_source", "default")
+    council, pz = client.get("/api/jurisdictions/0177256/bodies").json()["bodies"]
+    assert council["name_source"] == "default" and pz["name_source"] is None
+    assert client.get("/api/bodies/g-council").json()["body"]["name_source"] == "default"
+    assert "sources <> ''" in gb._BODIES_SQL
