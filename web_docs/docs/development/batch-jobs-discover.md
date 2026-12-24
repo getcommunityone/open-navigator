@@ -202,6 +202,13 @@ all 163 places queued as cities in Hawaii.
    Browser renders (Playwright) run one at a time. `YOUTUBE_PLAYWRIGHT_CONCURRENCY` allows more. The 60 s
    limit on a render starts when the page gets its browser, not while it waits in line (#5185). `--site-pool 0` reads one place at a time.
 
+   **Guessed handle lookup before search (#5172).** Before spending a 100-unit YouTube search, Discover looks up up
+   to 5 guessed handles through `channels.list?forHandle` (1 unit each), with or without a website. Found channels
+   carry `discovery_method = 'handle_lookup'`. When a `PageProver` is active, a handle is kept only when its own
+   channel page proves it belongs to the place (#5162). If every API key is out of quota, the place stays in the
+   queue. Measured on 2026-12-23 across 60 places of 10,000+: 5 guesses each found the known channel for **8 of 60
+   (13%)** at about 5 units a place (versus 87/789 = 11% from paid searches the same day).
+
    **How many at once (#4684).** `--site-pool auto` (the default) sizes the pool from the machine's free resources
    when the run starts and checks again every 50 places. A read is mostly a wait on the network, so the rule is:
    32 at once on an idle machine, scaled down by the 1-minute load measured against 1.5 times the cores (16 at half

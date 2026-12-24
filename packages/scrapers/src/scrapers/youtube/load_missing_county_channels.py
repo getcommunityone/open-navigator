@@ -1342,6 +1342,7 @@ async def discover_channels(
                                 skip_handle_patterns=skip_site or not ws,
                                 site=sr,
                                 is_own_channel=own_channel,
+                                **({"page_prover": page_prover} if page_prover is not None else {}),
                                 **search_option,
                             )
                         ),
