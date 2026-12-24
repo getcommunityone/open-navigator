@@ -25,6 +25,36 @@ def _routes(body):
     return BASE_ROUTES + [("/api/homeless-resources", {}, body)]
 
 
+COC_PATH = "/api/homeless-resources/continuum-of-care"
+COC = {"coc_code": "XX-500", "coc_name": "Example City & County CoC", "state_code": "AL", "contact_title": "Coordinator",
+       "contact_phone": "(555) 555-0100", "contact_phone_ext": "7", "contact_email": "help@example.gov",
+       "contact_year": "2021", "share_of_place": 1.0, "source_url": "https://example.gov/layer"}
+
+
+@pytest.mark.parametrize("total", [0, 1])
+def test_shelter_always_gives_the_local_contact_and_its_year(total):
+    """#5239: with or without listings, and never without saying how old the contact is."""
+    routes = [(COC_PATH, {}, {"available": True, "continuum_of_care": COC})]
+    ctx, _ = ctx_for(routes + _routes({"available": True, "total": total, "items": [SHELTER][:total]}))
+    contact = h.find_help(ctx, "tuscaloosa_0177256", "shelter")["local_contact"]
+    assert contact["name"] == "Example City & County CoC" and contact["phone"] == "(555) 555-0100 ext. 7"
+    assert contact["as_of"] == "2021" and "2021" in contact["what"] and contact["source_url"]
+
+
+@pytest.mark.parametrize("body", [{"available": False, "continuum_of_care": None}, None,
+                                  {"available": True, "continuum_of_care": {**COC, "contact_phone": None, "contact_email": None}}])
+def test_no_local_contact_is_null_not_invented(body):
+    ctx, _ = ctx_for([(COC_PATH, {}, body)] + _routes({"available": True, "total": 1, "items": [SHELTER]}))
+    out = h.find_help(ctx, "tuscaloosa_0177256", "shelter")
+    assert out["local_contact"] is None and out["total"] == 1
+
+
+def test_other_needs_do_not_ask_for_the_homelessness_contact():
+    ctx, api = ctx_for(_routes({"available": True, "total": 1, "items": [SHELTER]}))
+    assert "local_contact" not in h.find_help(ctx, "tuscaloosa_0177256", "food")
+    assert COC_PATH not in [p for p, _ in api.calls]
+
+
 def test_shelter_by_place_returns_real_rows_with_source():
     ctx, api = ctx_for(_routes({"available": True, "total": 2, "items": [SHELTER, DV]}))
     out = h.find_help(ctx, "tuscaloosa_0177256", "shelter")

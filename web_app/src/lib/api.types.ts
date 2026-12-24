@@ -3620,6 +3620,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/homeless-resources/continuum-of-care": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Continuum Of Care
+         * @description The place's Continuum of Care, the local body for homelessness help, with HUD's referral contact (#5239).
+         *
+         *     ``available`` is false when HUD's map puts the place in none, or the tables aren't published yet.
+         */
+        get: operations["continuum_of_care_api_homeless_resources_continuum_of_care_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/homeless-resources/shelter-points": {
         parameters: {
             query?: never;
@@ -9947,6 +9969,32 @@ export interface components {
             message: string;
             /** Success */
             success: boolean;
+        };
+        /**
+         * ContinuumOfCare
+         * @description The local homelessness planning body and HUD's referral contact for it. No staff name is carried.
+         */
+        ContinuumOfCare: {
+            /** Coc Code */
+            coc_code: string;
+            /** Coc Name */
+            coc_name: string;
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Contact Phone Ext */
+            contact_phone_ext?: string | null;
+            /** Contact Title */
+            contact_title?: string | null;
+            /** Contact Year */
+            contact_year?: string | null;
+            /** Share Of Place */
+            share_of_place: number;
+            /** Source Url */
+            source_url: string;
+            /** State Code */
+            state_code: string;
         };
         /**
          * ConversionEventIn
@@ -17487,6 +17535,15 @@ export interface components {
              * @description Those decisions as a percent of all themed decisions.
              */
             decision_share_pct?: number | null;
+        };
+        /** PlaceContinuumOfCare */
+        PlaceContinuumOfCare: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            continuum_of_care?: components["schemas"]["ContinuumOfCare"] | null;
         };
         /** PlaceDecisionItem */
         PlaceDecisionItem: {
@@ -31160,6 +31217,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resources"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continuum_of_care_api_homeless_resources_continuum_of_care_get: {
+        parameters: {
+            query: {
+                /** @description A city, county or township jurisdiction_id. */
+                jurisdiction_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceContinuumOfCare"];
                 };
             };
             /** @description Validation Error */

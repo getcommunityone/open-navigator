@@ -18,7 +18,7 @@ from navigator_mcp.actions import directions_url, trip_plan
 from navigator_mcp.api import APIError
 from navigator_mcp.scripts import know_before_you_go
 
-FIND_HELP_VERSION = "1.1.0"
+FIND_HELP_VERSION = "1.2.0"
 
 # need -> the service tag in homeless_resource.service_tags
 NEED_TAGS: dict[str, str] = {
@@ -129,6 +129,31 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _local_homeless_contact(ctx, jurisdiction_id: str) -> dict[str, Any] | None:
+    """HUD's referral contact for the place's Continuum of Care (#5239); None when there is none or it can't be read."""
+    try:
+        body = ctx.api.get_json("/api/homeless-resources/continuum-of-care", {"jurisdiction_id": jurisdiction_id})
+    except APIError:
+        return None
+    coc = (body or {}).get("continuum_of_care") or {}
+    phone, email = coc.get("contact_phone"), coc.get("contact_email")
+    if not coc.get("coc_name") or not (phone or email):
+        return None
+    year = coc.get("contact_year")
+    return {
+        "name": coc["coc_name"],
+        "kind": "homelessness_referral",
+        "role": coc.get("contact_title"),
+        "phone": f"{phone} ext. {coc['contact_phone_ext']}" if phone and coc.get("contact_phone_ext") else phone,
+        "email": email,
+        "what": "The local group that coordinates homelessness help. Ask where to start for shelter or housing."
+        + (f" This contact is from HUD's {year} list and may have changed; 211 can also connect you." if year else ""),
+        "as_of": year,
+        "source": "U.S. Department of Housing and Urban Development (HUD)",
+        "source_url": coc.get("source_url"),
+    }
+
+
 def find_help(
     ctx,
     place: str,
@@ -156,6 +181,8 @@ def find_help(
         "items": [],
         "hotlines": _hotlines(need),
     }
+    if need == "shelter":
+        out["local_contact"] = _local_homeless_contact(ctx, where.jurisdiction_id)
 
     if need in NOT_YET:
         out["note"] = (
