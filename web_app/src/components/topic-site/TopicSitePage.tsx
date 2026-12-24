@@ -15,6 +15,7 @@ import { TopicSiteCareBefore, TopicSiteCareNear, TopicSiteCarePaying } from './T
 import TopicSiteDecisionSearch from './TopicSiteDecisionSearch'
 import TopicSiteEvents from './TopicSiteEvents'
 import TopicSiteHelp from './TopicSiteHelp'
+import TopicSiteJobCenters from './TopicSiteJobCenters'
 import TopicSiteRules from './TopicSiteRules'
 import TopicSiteState from './TopicSiteState'
 import { PickTown, TopicSiteTown, TopicSiteWhoDecides } from './TopicSiteTown'
@@ -123,6 +124,7 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'care-near' && <TopicSiteCareNear />}
       {section?.extra === 'care-paying' && <TopicSiteCarePaying site={site} sectionId={section.id} stateCode={asked.stateCode} />}
       {section?.extra === 'care-before' && <TopicSiteCareBefore stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'job-centers' && asked.stateCode && asked.city && <TopicSiteJobCenters stateCode={asked.stateCode} city={asked.city} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (

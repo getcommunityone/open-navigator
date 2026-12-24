@@ -10,3 +10,11 @@ export async function fetchJobResourcePoints(params: { state?: string } = {}): P
   const res = await api.get<JobResourcePoints>('/job-resources/points', { params: params.state ? { state: params.state } : {} })
   return res.data
 }
+
+/** The American Job Centers nearest a place (#2356). Help finding a job, never a job listing. */
+export type JobsNearPlace = components['schemas']['JobsNearPlace']
+
+export async function fetchJobCentersNear(jurisdictionId: string): Promise<JobsNearPlace> {
+  const res = await api.get<JobsNearPlace>('/jobs', { params: { jurisdiction_id: jurisdictionId } })
+  return res.data
+}

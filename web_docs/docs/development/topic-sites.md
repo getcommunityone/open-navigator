@@ -164,6 +164,22 @@ At `/stories/access-to-health-care` ([#5266](https://github.com/getcommunityone/
 - The 911 line comes first on every page that sends a reader to care, and the pages say they aren't medical advice.
 - The ZIP code stays in the page's memory only: never in the address, storage or analytics.
 
+## The jobs menu
+
+At `/stories/jobs-and-workforce` ([#5267](https://github.com/getcommunityone/open-navigator/issues/5267)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| Job services | `services` | What a job center does, then the ones nearest the town |
+| Job centers | `centers` | The map, open on job centers (`layer=jobs`) |
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Tax incentives | `incentives` | Local decisions that name a tax incentive or abatement, newest first |
+| More decisions | `decisions` | Decisions on the topic, then votes read from transcripts |
+| State laws | `laws` | State bills, then ballot measures |
+
+- **We list no job openings.** `GET /api/jobs` gives job centers, not jobs.
+- **Layoff notices** and **After a layoff** are left out: they have no source yet.
+
 ## Add a topic
 
 1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.
