@@ -625,7 +625,7 @@ function TextInput({
   )
 }
 
-/** "Play sound in stories" (#1319): a device setting kept in localStorage, off until chosen. Stories and the site menu follow it live. */
+/** "Play sound in stories" (#1319, #5158): a device setting kept in localStorage, off until chosen. Stories follow it live. */
 function StorySoundSetting() {
   const [on, setOn] = useState(() => readSoundSetting())
   useEffect(() => {
