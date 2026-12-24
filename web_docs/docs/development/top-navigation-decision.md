@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: The site header and phone bar share three destinations (Your Town, Data Stories, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
+description: The site header and phone bar share three destinations (Your Town, National, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
 ---
 
 # Top navigation decision
@@ -9,7 +9,26 @@ Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), fr
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
 
-## Three links: owner's decision of 23 December 2026 (#5174)
+## One switch and Search: owner's decision of 23 December 2026 (#5205)
+
+The header is the C1 mark, one switch **Your Town · town ▾ | National**, then **Search** and **Sign in**. The owner approved
+it on a mockup ("this top nav looks correct yes") because Data Stories as a top menu item "was a problem", and chose the
+words "Your Town" over "Place".
+
+- **Each half opens its own front page.** Your Town opens the reader's town, or asks which one. National opens `/stories`,
+  every topic nationwide. `▾` changes the town. Before, National changed the place of the page the reader was on.
+- **A state is part of National.** The reader reaches a state by drilling into the country, so a state page lights National,
+  and its title and breadcrumb name the state. This replaces the header naming a drilled state (#2719). The links and
+  searches the header carries still keep that state.
+- **A page about no place lights neither half** (chat, settings).
+- **Widening a page in place** is done on the page: the breadcrumb on `/stories` and `/search`, and **← United States map**
+  on a place-scoped Home, which is back (#5166 had removed it because the National half did that job).
+- **The page itself is still called Data Stories** in its heading, breadcrumb and footer link. Only the menu item is gone.
+- The phone bar is Your Town, National, Search.
+
+This replaces the three links below, which are kept as a record.
+
+## Earlier on 23 December 2026: three links (#5174)
 
 The header and the phone bar are **Your Town · Data Stories · Search**, plus the place switch and Sign in. This replaces
 the four links set earlier the same day, which are kept lower down as a record.

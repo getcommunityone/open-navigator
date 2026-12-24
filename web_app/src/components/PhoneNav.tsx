@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, MapPin, Search } from 'lucide-react'
+import { Globe, MapPin, Search } from 'lucide-react'
 import type { NavKey } from '../utils/navActive'
+import { NATIONAL_HREF } from '../utils/headerPlace'
 import './PhoneNav.css'
 
-/** Your Town, Data Stories and Search — matching the desktop top bar on every phone page (#4138, #5174). */
+/** Your Town, National and Search: the header's switch and its one link, on every phone page (#4138, #5205). */
 export default function PhoneNav({ carried, searchHref, active }: {
   /** The place in the address, as a query string, carried to every section. */
   carried: string
@@ -13,7 +14,7 @@ export default function PhoneNav({ carried, searchHref, active }: {
 }) {
   const items = [
     { key: 'places', label: 'Your Town', to: `/your-town${carried}`, Icon: MapPin },
-    { key: 'stories', label: 'Data Stories', to: `/stories${carried}`, Icon: BookOpen },
+    { key: 'stories', label: 'National', to: NATIONAL_HREF, Icon: Globe },
     { key: 'search', label: 'Search', to: searchHref, Icon: Search },
   ] as const
   return (
