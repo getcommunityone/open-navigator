@@ -50,7 +50,7 @@ import {
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
 import { batchRowsStale } from '../lib/pipelineHeader'
-import { discoverSplit } from '../lib/discoverSplit'
+import { discoverAllSearched, discoverSearched, discoverSplit } from '../lib/discoverSplit'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
 import { savedSummaryNote } from '../lib/savedSummaryNote'
 import { LinkifiedText } from '../utils/linkifiedText'
@@ -1847,7 +1847,7 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'counties, cities, towns, school districts and special districts (searched last). Counts a place once we hold a meeting video or know its channel',
+                sub: 'counties, cities, towns, school districts and special districts (searched last). The bar counts places searched; the line under it says how many have a meeting video or channel (#5216)',
                 pill: true,
                 drill: openDiscoverMisses,
                 failTitle: 'Governments with no meeting video or channel yet — tap to see which',
@@ -2043,8 +2043,12 @@ export default function BatchJobStatusPage() {
               return null
             }
             // Header "last activity" = freshest stage stamp (parsed time, not string).
-            const freshestIso = STAGE_LIST
-              .map((s) => rowFor(scope, s)?.last_at || '')
+            // #5216: a running Discover's log counts too, as in its stage row (#4593); the Filter's own places can all be
+            // searched while the run works on others, and the header then said "1h ago" beside a row saying "2s ago".
+            const freshestIso = [
+              ...STAGE_LIST.map((s) => rowFor(scope, s)?.last_at || ''),
+              discoverStep?.state === 'running' ? discoverStep.last_at || '' : '',
+            ]
               .filter(Boolean)
               .reduce<(string | null)>((best, iso) => {
                 if (!best) return iso
@@ -2346,7 +2350,8 @@ export default function BatchJobStatusPage() {
                 </div>
                 {defs.map((st, idx) => {
                   const r = rowFor(scope, st.stage)
-                  const done = r?.done ?? 0
+                  // #5216: Discover's bar counts the places searched, found or not, so a finished Filter reaches 100%.
+                  const done = st.stage === 'discover' && r ? discoverSearched(r) : r?.done ?? 0
                   const total = r?.total ?? 0
                   const failed = r?.failed ?? 0
                   const pct = total ? (done / total) * 100 : 0
@@ -2492,6 +2497,11 @@ export default function BatchJobStatusPage() {
                             {discoverSplit(r)}
                           </div>
                         ) : null}
+                        {st.stage === 'discover' && r && running && discoverAllSearched(r) ? (
+                          <div className="mt-0.5 text-[11px] font-medium text-emerald-700" data-testid="discover-all-searched">
+                            Every place in this filter is searched.
+                          </div>
+                        ) : null}
                         {st.stage === 'discover' && discoverNote ? (
                           <div className="mt-0.5 text-[11px] text-amber-700" data-testid="discover-note">
                             {discoverNote}
@@ -2499,6 +2509,10 @@ export default function BatchJobStatusPage() {
                         ) : null}
                         {(r?.breakdown?.length ?? 0) > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                            {st.stage === 'discover' ? (
+                              // #5216: these count places with a video or channel, not places searched like the bar.
+                              <span className="text-slate-600">With a video or channel:</span>
+                            ) : null}
                             {r!.breakdown!.map((b) =>
                               countOnly(st.stage, b.entity) ? (
                                 <span
@@ -2853,7 +2867,8 @@ export default function BatchJobStatusPage() {
                             <td className="px-4 py-2 font-semibold text-slate-800">{stCode}</td>
                             {STAGE_LIST.map((s) => {
                               const r = rowFor(stCode, s)
-                              const done = r?.done ?? 0
+                              // The same searched count as the stage row above (#5216, #5103).
+                              const done = s === 'discover' && r ? discoverSearched(r) : r?.done ?? 0
                               const total = r?.total ?? 0
                               const bd = s === 'discover' ? r?.breakdown ?? [] : []
                               return (
@@ -2864,6 +2879,7 @@ export default function BatchJobStatusPage() {
                                   </div>
                                   {bd.length > 0 ? (
                                     <div className="mt-0.5 space-y-px">
+                                      <div className="text-[10px] text-slate-500">with a video or channel</div>
                                       {bd.map((b) => (
                                         <div
                                           key={b.entity}
