@@ -4,55 +4,30 @@ branch: feat/2733-openpublica-start-times
 title: "feat(dbt): start Open Publica quotes where the topic is said"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: bea555537b25a73d3a9d2c08700701aebc7ffbe2
-verdict: approve
+reviewer: claude-code
+head_sha: e7aeb9aba5dc06f18d042c48d8ab67e4f8438dc6
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(dbt): start Open Publica quotes where the topic is said
+# PR Review: start Open Publica quotes where the topic is said
 
 ## Summary
 
-Automated review (#648) for PR #5220 on `feat/2733-openpublica-start-times`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A macro fills empty start times from Open Publica's stored segments, and the model reads the same segments when it cuts a
+quote again. Reviewed by the session that wrote it, not an independent reviewer.
 
-## Scope of Change
+## Checked
 
-- `dbt_project/macros/recut_openpublica_start_seconds.sql`
-- `dbt_project/models/marts/topic_transcript_link.sql`
-- `tests/db/test_openpublica_start_seconds_2733.py`
-- `tests/db/test_topic_link_first_person_status_1135.py`
-- `tests/db/test_topic_transcript_link_passages_1915.py`
-- `web_docs/docs/data-sources/openpublica.md`
-- `web_docs/docs/development/quote-start-times.md`
+- **Right moment.** 196 of 200 random quotes have their words between 30 seconds before and 60 seconds after the start.
+- **Only empty values are filled.** Links that already had a start are not touched (test). The list of links that were empty
+  is saved in `data/cache/batch_jobs/openpublica_start_2733/null_start_ids.csv.gz`, so the run can be undone.
+- **Other sources.** The fallback applies to `openpublica:` videos only; a LocalView transcript without timings stays empty
+  (test).
+- **Nightly time.** On 525 Open Publica links the model took 22.2 seconds against 8.7 before, about 0.03 seconds more a link.
+  A night of 10,000 Open Publica transcripts would add about half an hour, inside the job's 4-hour limit.
+- **Privacy.** Only the start and text of a segment are read. Speaker names are not carried.
 
-## CI Status
+## Nits
 
-See the PR checks on `bea555537b25`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- 4 of the 200 sampled quotes start at an earlier mention of the topic, not at the quoted words.
+- A second run tries the 16,332 links without a match again, at a few minutes' cost.
