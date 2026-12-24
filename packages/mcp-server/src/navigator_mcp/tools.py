@@ -668,7 +668,8 @@ def get_meeting_participation(ctx: Ctx, government_id: str) -> dict[str, Any]:
     """Official in-person attendance, parking, and advance written-comment instructions for a place's meetings (#4934)."""
     place = _place(ctx, government_id)
     try:
-        data = ctx.api.get(f"/api/places/{place.jurisdiction_id}/meeting-participation")
+        # None for a 404: the API has no such place, or is older than this route.
+        data = ctx.api.get_json(f"/api/places/{place.jurisdiction_id}/meeting-participation") or {}
     except APIError as err:
         raise ToolError(str(err)) from err
     notes: list[str] = []
