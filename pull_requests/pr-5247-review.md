@@ -4,57 +4,34 @@ branch: fix/5193-rescan-cleaned
 title: "fix(topics): scan a transcript again when its text was cleaned (#5193)"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
+reviewer: Claude Opus 5.6 (local session)
 head_sha: 536afbaa487f74c9c73d8dd0a9b296b5d2d87a6b
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(topics): scan a transcript again when its text was cleaned (#5193)
 
 ## Summary
+The topic scan log now holds each transcript's length, so a transcript whose text was cleaned in place is scanned once more.
 
-Automated review (#648) for PR #5247 on `fix/5193-rescan-cleaned`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/macros/keyword_scan_batch.sql`
-- `dbt_project/macros/keyword_topic_sync.sql`
-- `dbt_project/models/intermediate/_schema_int_transcript_keyword_scan.yml`
-- `dbt_project/models/intermediate/int_transcript_keyword_scan.sql`
-- `dbt_project/models/intermediate/int_transcript_keyword_topic.sql`
-- `dbt_project/tests/assert_keyword_scan_covers_every_transcript.sql`
-- `tests/db/test_keyword_topic_incremental_2510.py`
-- `web_docs/docs/development/incremental-nightly-build.md`
-- `web_docs/docs/development/nightly-rebuild-guard.md`
-
-## CI Status
-
-See the PR checks on `536afbaa487f`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Checked
+- The same length test is in all five places that ask "was this scanned?": both legs of the topic model, the batch
+  macro, the log model and the coverage test. If one lacked it, the two models would pick different videos.
+- `event_documents` has one transcript per video (370,938 rows, 370,938 videos, none without a length), so a second,
+  shorter transcript can't keep a video in the queue for ever.
+- Local warehouse, batch of 200: 51 seconds, 24 of 24 checks pass. The log's empty lengths went from 6,961 to 6,761 and
+  all 200 videos were LocalView ones.
+- `tests/db` and the nightly job tests: 313 pass, 1 skipped. The new tests cover a cleaned transcript, and an older log
+  gaining the column twice without a change the second time.
+- Scans: no secrets, no personal data, no made-up figures, nothing served changes shape.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### Nits
+- A clean-up that makes a text lose a topic phrase would leave that old link in place, because only a newer
+  `created_at` removes links. Taking out caption stamps only joins phrases, so it doesn't happen here.
+- A clean-up that leaves the length exactly the same would not be noticed.
 
 ## Verdict
-
-**approve**
+**approve-with-nits**
