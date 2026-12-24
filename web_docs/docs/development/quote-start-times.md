@@ -79,3 +79,18 @@ LocalView transcripts have text but no timings, so a quote from one plays from 0
   647 of 676 links got a start time (150,226 to 150,873 of 762,431).
 - **Backlog:** 246,302 LocalView transcripts have no segments. At about 4 a minute that is 43 days of continuous
   fetching; at 1,000 a night (about 4 hours) it is 246 nights. Only the quoted videos are fetched; the rest of the backlog is out of scope (owner, 2026-12-09, #2742).
+
+## Open Publica quotes (#2733)
+
+Open Publica's transcripts are timed, but only 1,830 of 63,343 `event_documents` rows carried the segments on 2026-12-23,
+so 400,470 of 412,495 Open Publica links had no start time. The macro `recut_openpublica_start_seconds` reads the segments
+from `stg_openpublica__transcript` and leaves the 32 GB `event_documents` table alone.
+
+- **Rule:** the start of the first caption where one of the topic's keywords begins, a phrase split over two captions
+  included. The captions are joined once per meeting and searched in one pass. A link whose keyword isn't in the captions
+  keeps no start time, and its recording plays from the beginning.
+- **Run it:** `dbt run-operation recut_openpublica_start_seconds --args '{dry_run: true}'` counts first. A run takes the
+  newest meetings first and commits every batch (`batch`, default 250 meetings; `max_batches`, default all), so it can
+  stop and go on later.
+- **It stays filled:** when the nightly job cuts a link again, `topic_transcript_link` reads the same segments.
+- **Measured:** RESULT_2733
