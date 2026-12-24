@@ -40,7 +40,9 @@ export function cameUpShare(meetings: number, recorded: number | null | undefine
 /** A place's share for every measure but "came up". */
 export function readShare(c: ReadCounts, measure: MeasureId): Share | null {
   const read = c.meetings_read
-  const votes = c.votes_passed + c.votes_failed
+  const passed = c.votes_passed ?? 0
+  const failed = c.votes_failed ?? 0
+  const votes = passed + failed
   switch (measure) {
     case 'for':
       return share(c.public_for, read, MIN_READ)
@@ -51,9 +53,9 @@ export function readShare(c: ReadCounts, measure: MeasureId): Share | null {
     case 'none':
       return share(Math.max(0, read - c.public_for - c.public_against - c.public_both), read, MIN_READ)
     case 'passed':
-      return share(c.votes_passed, votes, MIN_READ)
+      return share(passed, votes, MIN_READ)
     case 'failed':
-      return share(c.votes_failed, votes, MIN_READ)
+      return share(failed, votes, MIN_READ)
     default:
       return null
   }

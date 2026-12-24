@@ -8,6 +8,7 @@ import CensusDrilldownStage, { type StageHoverInfo } from '../CensusDrilldownSta
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import QuoteCard from '../stance/QuoteCard'
 import { InfoHelpTrigger } from '../InfoHelpTrigger'
+import { prefersStillMedia } from '../../utils/touchOnly'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
@@ -210,7 +211,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
                       <>
                         <KpiSparkline points={years.map((y) => ({ x: Number(y.year), y: y.share }))} width={240} height={44} />
                         <p className="text-[11px] leading-snug text-slate-500">
-                          Came up in {pct(years[0]!.share * 100)} of recorded meetings in {years[0]!.year}, {pct(years.at(-1)!.share * 100)} in {years.at(-1)!.year}
+                          Came up in {pct(years[0]!.share * 100)} of recorded meetings in {years[0]!.year}, {pct(years[years.length - 1]!.share * 100)} in {years[years.length - 1]!.year}
                         </p>
                       </>
                     ) : (
@@ -224,7 +225,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
                       key={`${quote.video_id}-${quote.start_seconds}`}
                       compact
                       speakerFirst
-                      inlineVideo
+                      inlineVideo={prefersStillMedia() ? 'click' : 'autoplay'}
                       place={quote.jurisdiction_name ?? hover.name}
                       date={null}
                       quote={quote.quote}
