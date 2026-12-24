@@ -1,4 +1,5 @@
 import api from '../lib/api'
+import type { components } from '../lib/api.types'
 
 /**
  * Local help listings for a place (#2314): `GET /api/homeless-resources` (#2289). Typed here by hand, mirroring the
@@ -49,7 +50,10 @@ export const HELP_TAGS = [
   { tag: 'pets_allowed', label: 'Pets allowed' },
 ] as const
 
-export type HelpTag = (typeof HELP_TAGS)[number]['tag']
+/** Listed on the homelessness topic site's Housing page (#5262), not on the town page's buttons. */
+const HOUSING = { tag: 'transitional_housing', label: 'Transitional housing' } as const
+
+export type HelpTag = (typeof HELP_TAGS)[number]['tag'] | (typeof HOUSING)['tag']
 export const DEFAULT_HELP_TAG: HelpTag = 'shelter'
 export const HELP_LIMIT = 200
 
@@ -59,7 +63,7 @@ export function parseHelpTag(value: string | null | undefined): HelpTag {
 }
 
 export function helpTagLabel(tag: HelpTag): string {
-  return HELP_TAGS.find((t) => t.tag === tag)!.label
+  return [...HELP_TAGS, HOUSING].find((t) => t.tag === tag)!.label
 }
 
 /** The request's query string parameters: the place and the one active tag. */
@@ -156,5 +160,13 @@ export async function fetchWorshipPlaces(jurisdictionId: string): Promise<HelpRe
   const res = await api.get<HelpResources>('/homeless-resources', {
     params: { jurisdiction_id: jurisdictionId, place_of_worship: true, limit: HELP_LIMIT },
   })
+  return res.data
+}
+
+/** The local body for homelessness help and HUD's referral contact for it (#5239). */
+export type PlaceContinuumOfCare = components['schemas']['PlaceContinuumOfCare']
+
+export async function fetchContinuumOfCare(jurisdictionId: string): Promise<PlaceContinuumOfCare> {
+  const res = await api.get<PlaceContinuumOfCare>('/homeless-resources/continuum-of-care', { params: { jurisdiction_id: jurisdictionId } })
   return res.data
 }

@@ -108,6 +108,28 @@ At `/stories/traffic-safety` ([#5260](https://github.com/getcommunityone/open-na
 - **One street** never gives a crash's day, hour or anything about who was in it. See
   [Deadly crashes layer](deadly-crashes-layer.md).
 
+## The homelessness menu
+
+At `/stories/homelessness-and-shelters` ([#5262](https://github.com/getcommunityone/open-navigator/issues/5262)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| Shelter tonight | `shelter` | 211 first, then the town's shelters |
+| Shelters | `shelters` | The map, open on shelters (`layer=shelters`) |
+| Food | `food` | 211 first, then the town's food pantries |
+| Housing | `housing` | 211 first, the local office for homelessness help, then transitional housing |
+| How to help | `help` | The nonprofits that work on it |
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Local decisions | `decisions` | Decisions, then votes read from transcripts |
+| Your state | `state` | One state's shelters, meetings, local votes and state bills |
+| Conferences | `conferences` | Conferences on the topic |
+
+- **Rent** is left out: we have no source for rent help.
+- The help pages draw the town page's own list (`GetHelpView`), so an address a shelter keeps private stays hidden: no address,
+  no pin, and none in the words to send. Never draw these listings any other way.
+- They never say a shelter has room. We don't know that.
+- The one count at the top of a state page (cameras, crashes, shelters) comes from `web_app/src/topicSites/mappedCounts.ts`.
+
 ## Add a topic
 
 1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.

@@ -91,6 +91,7 @@ Explore the issues shaping communities.
 - 🟡 **License plate cameras topic site** `/stories/license-plate-readers`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
 - 🟡 **Short-term rentals topic site** `/stories/short-term-rentals`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
 - 🟡 **Traffic safety topic site** `/stories/traffic-safety`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Homelessness topic site** `/stories/homelessness-and-shelters`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
 - ✅ **Data centers: 16 screens** `/stories/data-centers`
   - ✅ Overview
   - ✅ Coming up

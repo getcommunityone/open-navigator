@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { fetchAlprCameraStates } from '../../api/alprCameras'
-import { fetchCrashStates } from '../../api/deadlyCrashes'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../../api/topicPolicy'
 import { fetchTopicStates } from '../../api/topics'
 import { STATE_CODES } from '../../lib/usStates'
 import { siteHref, type TopicSite } from '../../topicSites/topicSites'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import { fetchMappedCount, hasMappedCount } from '../../topicSites/mappedCounts'
 import { STATUS_LABEL, actionLabels, shadeStates } from '../../utils/topicPolicy'
 import InlineSkeleton from '../loading/InlineSkeleton'
 
@@ -56,37 +55,30 @@ function FactTile({ fact, href }: { fact: Fact; href: string | null }) {
 /** One state's record on the topic (#5254): each figure is the one its own page shows, from the same request. */
 function StateFacts({ site, code, city }: { site: TopicSite; code: string; city: string | null | undefined }) {
   const name = STATE_CODE_TO_NAME[code] ?? code
-  const cameras = site.slug === 'license-plate-readers'
-  const crashes = site.slug === 'traffic-safety'
   // The story's own query keys, so a figure here and on its page is one answer.
   const statesQ = useQuery({ queryKey: ['topic-story', site.topicId, 'states', 0], queryFn: () => fetchTopicStates(site.topicId, { quotes_per_state: 0 }), staleTime: 5 * 60_000 })
   const billsQ = useQuery({ queryKey: ['topic-legislation', site.slug], queryFn: () => fetchTopicLegislation(site.slug), staleTime: 10 * 60_000, retry: 1 })
   const votesQ = useQuery({ queryKey: ['topic-local-actions', site.slug, code], queryFn: () => fetchTopicLocalActions(site.slug, code), staleTime: 5 * 60_000, retry: 1 })
-  const camerasQ = useQuery({ queryKey: ['alpr-camera-states'], queryFn: fetchAlprCameraStates, staleTime: 30 * 60_000, retry: 1, enabled: cameras })
-  const crashesQ = useQuery({ queryKey: ['deadly-crashes', 'states'], queryFn: fetchCrashStates, staleTime: 30 * 60_000, retry: 1, enabled: crashes })
+  const mappedQ = useQuery({ queryKey: ['topic-site', 'mapped', site.slug, code], queryFn: () => fetchMappedCount(site.slug, code), staleTime: 30 * 60_000, retry: 1, enabled: hasMappedCount(site.slug) })
   const sectionOf = (screen: string) => site.sections.find((s) => s.screens.includes(screen) && !s.town)?.id ?? null
 
   const here = statesQ.data?.states.find((s) => s.state_code === code)
   const bills = billsQ.data?.available ? shadeStates(billsQ.data.summary, { sinceYear: null, category: null }).find((s) => s.state_code === code) : undefined
   const votes = votesQ.data?.available ? votesQ.data : undefined
   const words = actionLabels(site.slug)
-  const cam = camerasQ.data?.available ? (camerasQ.data.states.find((s) => s.state_code === code)?.cameras ?? 0) : null
-  const crash = crashesQ.data?.available ? crashesQ.data : null
+  const mapped = mappedQ.data ?? null
   const of = <T,>(q: { isPending: boolean }, v: T | null): T | null | undefined => (q.isPending ? undefined : v)
 
   const facts: Fact[] = [
-    ...(cameras
-      ? [{ id: 'cameras', value: of(camerasQ, cam == null ? null : fmt(cam)), label: `cameras on the map in ${name}`, detail: 'Put there by volunteers, so there may be more.', section: sectionOf('overview') }]
-      : []),
-    ...(crashes
-      ? [{ id: 'crashes', value: of(crashesQ, crash && fmt(crash.states.find((s) => s.state_code === code)?.crashes ?? 0)), label: `deadly crashes mapped in ${name}`, detail: crash?.first_year ? `${crash.first_year} to ${crash.last_year}. From the federal record.` : null, section: sectionOf('overview') }]
+    ...(hasMappedCount(site.slug)
+      ? [{ id: 'mapped', value: of(mappedQ, mapped && fmt(mapped.count)), label: `${mapped?.label ?? 'places on the map'} in ${name}`, detail: mapped?.detail, section: sectionOf('overview') }]
       : []),
     {
       id: 'meetings',
       value: of(statesQ, statesQ.data ? fmt(here?.meetings ?? 0) : null),
       label: `meetings in ${name} where it came up`,
       detail: here ? stateShareLine(here.meetings, here.recorded_meetings) : null,
-      section: cameras || crashes ? null : sectionOf('overview'),
+      section: hasMappedCount(site.slug) ? null : sectionOf('overview'),
     },
     {
       id: 'votes',
