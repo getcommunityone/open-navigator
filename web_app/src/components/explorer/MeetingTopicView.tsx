@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { fetchQuestionReadings, type ReadQuote } from '../../api/questionReadings'
-import api from '../../lib/api'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO } from '../../lib/dotMatrix'
 import CensusDrilldownStage, { type StageHoverInfo } from '../CensusDrilldownStage'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
@@ -17,14 +16,9 @@ import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
 import type { MeetingTopic } from '../../utils/meetingTopics'
 import MeetingFigures from './MeetingFigures'
-import MeetingTrend from './MeetingTrend'
+import MeetingTrend, { useMeetingYears } from './MeetingTrend'
+import KpiSparkline from '../KpiSparkline'
 import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
-
-interface PeriodCompare {
-  from_year: string
-  to_year: string
-  rows: { key: string; earlier_share: number; later_share: number }[]
-}
 
 const fetchTopo = async (url: string) => (await fetch(url)).json()
 const stale = 10 * 60_000
@@ -58,12 +52,6 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const facts = useQuery({
     queryKey: ['meeting-topic-facts', topic.slug, mapState ?? ''],
     queryFn: () => fetchTopicCaptionFacts(topic.slug, mapState ?? undefined),
-    staleTime: stale,
-    retry: 1,
-  })
-  const compare = useQuery({
-    queryKey: ['meeting-topic-period-compare', topic.slug],
-    queryFn: async () => (await api.get<PeriodCompare>(`/topics/${topic.slug}/period-compare`)).data,
     staleTime: stale,
     retry: 1,
   })
@@ -122,9 +110,13 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   ]
 
   const hovered = hover ? shares[hover.id] : null
-  const change = hover && !mapState && measure === 'came_up' ? compare.data?.rows.find((r) => r.key === STATE_FIPS_TO_CODE[hover.id]) : null
   const sided = measure === 'for' || measure === 'against' ? measure : null
   const quote = hover ? (quotes[hover.id] ?? []).find((q) => q.speaker_group === 'public' && (!sided || q.side === sided)) : undefined
+
+  // The pointed-at state's own trend; counties have no yearly figures.
+  const hoverState = hover && !mapState ? STATE_FIPS_TO_CODE[hover.id] ?? null : null
+  const { years, isLoading: yearsLoading } = useMeetingYears(topic.slug, hoverState, Boolean(hoverState))
+  const rank = hovered ? Object.values(shares).filter((s) => s && s.value > hovered.value).length + 1 : null
 
   const set = (m: MeasureId) =>
     setSp(
@@ -196,12 +188,36 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           >
             {hover ? (
               <div aria-live="polite">
-                <p className="mt-1 text-sm text-slate-800">
-                  {hovered ? `${pct(hovered.value)} (${hovered.n.toLocaleString('en-US')} of ${hovered.of.toLocaleString('en-US')} ${meta.of})` : 'Too little on record to compare'}
-                  {change && compare.data
-                    ? ` · ${compare.data.from_year}: ${pct(change.earlier_share * 100)}, ${compare.data.to_year}: ${pct(change.later_share * 100)}`
-                    : ''}
-                </p>
+                {hovered ? (
+                  <>
+                    <div className="mt-1 flex items-start justify-between gap-2">
+                      <span className="text-3xl font-bold tabular-nums text-slate-900">{pct(hovered.value)}</span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        #{rank} of {values.length}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-700">{meta.label}</p>
+                    <p className="text-xs text-slate-500">
+                      {hovered.n.toLocaleString('en-US')} of {hovered.of.toLocaleString('en-US')} {meta.of}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-800">Too little on record to compare</p>
+                )}
+                {hoverState ? (
+                  <div className="mt-2" data-testid="meeting-hover-trend">
+                    {years.length > 1 ? (
+                      <>
+                        <KpiSparkline points={years.map((y) => ({ x: Number(y.year), y: y.share }))} width={240} height={44} />
+                        <p className="text-[11px] leading-snug text-slate-500">
+                          Came up in {pct(years[0]!.share * 100)} of recorded meetings in {years[0]!.year}, {pct(years.at(-1)!.share * 100)} in {years.at(-1)!.year}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-slate-500">{yearsLoading ? 'Loading the trend…' : 'Not enough years on record to show a trend.'}</p>
+                    )}
+                  </div>
+                ) : null}
                 {quote ? (
                   <div className="mt-2">
                     <QuoteCard
