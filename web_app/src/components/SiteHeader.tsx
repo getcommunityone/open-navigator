@@ -15,7 +15,7 @@ import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPath
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
-import { askedStory, DEFAULT_STORY, showsTopicRow } from '../utils/homeTopic'
+import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { activeNavKey, isDataExplorerPath, type NavKey } from '../utils/navActive'
@@ -560,14 +560,17 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           <div className="sh-trend-scroll" ref={trendScroll}>
             <div className="sh-trend-track" ref={trendTrack}>
               {rowPills.map((pill) => {
-                // Approved sitemap (#5116): topic pills always open the topic page (never scroll-jump on /).
-                const href = pill.live ? storyHref(pill.id, null, carried) : searchHref(pill.title)
+                const href = homeTopics
+                  ? { pathname: '/', search: withStory(searchParams, pill.id).toString() }
+                  : pill.live ? storyHref(pill.id, null, carried) : searchHref(pill.title)
                 return (
                   <Link
                     key={pill.id}
                     to={href}
                     className="sh-pill"
                     aria-current={currentTopic === pill.id ? true : undefined}
+                    preventScrollReset
+                    onClick={homeTopics ? () => scrollToStoryForTopic(document, reducedMotion) : undefined}
                   >
                     {pill.title}
                   </Link>
