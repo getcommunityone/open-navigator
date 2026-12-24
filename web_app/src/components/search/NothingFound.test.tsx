@@ -39,10 +39,10 @@ describe('Nothing found (#4267)', () => {
     expect(out).toContain('href="/chat"')
   })
 
-  it('quoted zero-result search: states how many meetings were searched (#4366)', () => {
+  it('quoted zero-result search: states how many transcripts were searched (#4366)', () => {
     const out = html({ q: '"Metopio"', meetingsSearched: 365421 })
-    expect(out).toContain('No mentions found in 365,421 meetings we searched.')
-    expect(html({ q: 'Metopio', meetingsSearched: 365421 })).not.toContain('meetings we searched')
-    expect(html({ q: '"Metopio"', meetingsSearched: 0 })).not.toContain('meetings we searched')
+    expect(out).toContain('No mentions found in 365,421 meeting transcripts we searched.')
+    expect(html({ q: 'Metopio', meetingsSearched: 365421 })).not.toContain('transcripts we searched')
+    expect(html({ q: '"Metopio"', meetingsSearched: 0 })).not.toContain('transcripts we searched')
   })
 })
