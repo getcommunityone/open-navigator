@@ -4,64 +4,28 @@ branch: feat/2838-jobs-funders
 title: "feat(jobs): list who funds job and workforce nonprofits in each state (#2838)"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 91b8e0e13695adf15d71ad0a2801b860f05b6089
-verdict: approve
+reviewer: Claude Opus 5.6 (the author's own session)
+head_sha: 63eda054b722db1bfc002b441f29a4ebf219a830
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(jobs): list who funds job and workforce nonprofits in each state (#2838)
+# PR 5231 review
 
-## Summary
-
-Automated review (#648) for PR #5231 on `feat/2838-jobs-funders`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `api/routes/funding_grants.py`
-- `dbt_project/contracts/funder_topic_state.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_funder_topic_state.yml`
-- `dbt_project/models/marts/funder_topic_state.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/hosting/tests/test_serving_grants_keyword_2884.py`
-- `tests/test_api_funding_funders_2838.py`
-- `web_app/src/api/fundingGrants.ts`
-- `web_app/src/components/home/HomeDataStories.tsx`
-- `web_app/src/components/home/HomeWorkforceFunders.tsx`
-- `web_app/src/components/home/WorkforceFundersList.test.tsx`
-- `web_app/src/components/home/WorkforceFundersList.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/data-sources/workforce-funders.md`
-
-## CI Status
-
-See the PR checks on `91b8e0e13695`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
+## Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+## Checked
 
-None from automated heuristics.
+- **Real figures only.** Every sum comes from `grant` (Forms 990 and 990-PF) and links to a filing. A state with no rows says so; fewer than 5 funders gives a count and no ranking.
+- **No trend or comparison across years.** The ⓘ says the newest years are only partly filed.
+- **Transfers inside one organization.** Left out by name, by initials, Goodwill to Goodwill, and pairs that fund each other. The unit test covers each rule, a private company, "workforce housing", and a place name that must stay.
+- **Giving and neutrality rules.** No give link, no endorsement wording, and donor-advised funds appear as the filing names them.
+- **Tests.** Table build PASS=21. 159 publishing, contract and API tests pass, and 4 page tests.
+- **Page.** Opened on this branch for Alabama with the local warehouse: 46 funders, 10 listed, no sideways scroll at desktop width.
 
-### 🔵 Nit (Minor)
+## Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- Affiliates with unrelated names can still appear as funders. The ⓘ says "as far as the names show it".
+- Names in capitals are re-cased by rule, so a trade name like TradesFutures shows as "Tradesfutures".
+- The table is not in the nightly job; rebuild it after `grant` changes.
