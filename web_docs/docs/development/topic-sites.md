@@ -8,7 +8,7 @@ description: A topic's own small site, with a front page and a menu, built from 
 Issue: [#5254](https://github.com/getcommunityone/open-navigator/issues/5254). Part of the owner's new layout.
 
 A topic site gives one topic a front page and a menu, at the address its story has today. Data centers is the first, at
-`/stories/data-centers`. Its pages show the story's own screens, so a number is the same in both.
+`/stories/data-centers`; license plate cameras is the second. Its pages show the story's own screens, so a number is the same in both.
 
 ## Turn one on or off
 
@@ -52,8 +52,31 @@ the story, which holds the screens no page shows, such as the vote and the nonpr
   and Who decides never step up: they show the town asked for, or say we hold nothing.
 - **Who decides** lists every body on file for the town. Our records don't say which one handles a topic, and the page says so.
 
+## The license plate cameras menu
+
+At `/stories/license-plate-readers` ([#5257](https://github.com/getcommunityone/open-navigator/issues/5257)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| Check your state | `state` | One state's cameras, meetings, local votes and state bills, then a list of the other states |
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Ask your town | `ask` | The next meetings, the officials to contact, and the nonprofits |
+| Votes | `votes` | Votes read from transcripts, then decisions |
+| Camera map | `map` | The map, open on the cameras (`layer=cameras`) |
+| What happened | `outcomes` | What happened after the meetings |
+| State laws | `laws` | State bills, then statewide ballot measures |
+| One town's file | `file` | One town over the years: how often it came up, what was said, what was decided |
+
+- **Check your state** asks for the same data as the pages it links to, so the figures match. A figure we can't load says "No
+  data available".
+- **One town's file** needs at least 5 meetings in the town where the topic came up, as the story does. Below that it says so
+  and asks for another town. We don't pick a town for the reader.
+
 ## Add a topic
 
 1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.
 2. Leave out a page that has no real source yet, and list it in the pull request.
-3. Give the topic's story page the `site` prop, as `DataStory.tsx` has.
+3. Say what else the page needs: `extra` (a town, state or news part), `town` (it needs a town), `names` (the menu shows the
+   reader's town or state), `layer` (the map layer it opens on), and `line` (its tile's words on the front page).
+
+`DataStory.tsx` and `TopicStory.tsx` draw their sites through one component, `components/topic-site/TopicSitePage.tsx`.

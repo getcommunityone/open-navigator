@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TOPIC_STORY_SCREENS } from '../utils/topicStoryScreens'
 import { DATA_CENTER_STORY } from '../utils/dataStory'
 import { buildStoryShareUrl } from '../lib/storyShareUrl'
 import { TOPIC_SITES, activeSite, sectionOfScreen, siteHref, siteIsOn } from './topicSites'
@@ -48,5 +49,29 @@ describe('the data centers menu', () => {
     expect(href).toBe('/stories/data-centers/alabama?city=Tuscaloosa&section=map')
     expect(siteHref('data-centers', null, {})).toBe('/stories/data-centers')
     expect(buildStoryShareUrl('https://x.test', '/stories/data-centers', '?section=map&utm_source=a')).toBe('https://x.test/stories/data-centers?section=map')
+  })
+})
+
+describe('the topic stories’ menus', () => {
+  const MENUS: Record<string, string[]> = {
+    'license-plate-readers': ['Check your state', 'Your town', 'Ask your town', 'Votes', 'Camera map', 'What happened', 'State laws', 'One town’s file'],
+  }
+  it('have the pages the owner asked for, in order', () => {
+    expect(Object.keys(TOPIC_SITES).filter((s) => s !== 'data-centers').sort()).toEqual(Object.keys(MENUS).sort())
+    for (const [slug, menu] of Object.entries(MENUS)) expect(TOPIC_SITES[slug]!.sections.map((s) => s.label)).toEqual(menu)
+  })
+  it('name only screens the story has, and every page has something to show and a line on the front page', () => {
+    const story = TOPIC_STORY_SCREENS.map((s) => s.id as string)
+    for (const site of Object.values(TOPIC_SITES).filter((s) => s.slug !== 'data-centers')) {
+      expect(new Set(site.sections.map((s) => s.id)).size).toBe(site.sections.length)
+      for (const s of site.sections) {
+        for (const id of s.screens) expect(story).toContain(id)
+        expect(Boolean(s.extra) || s.screens.length > 0).toBe(true)
+        expect(s.extra === 'town' || Boolean(s.line) || s.screens.length > 0).toBe(true)
+      }
+    }
+  })
+  it('open the map on the topic’s own places', () => {
+    expect(siteHref('license-plate-readers', 'map', { stateCode: 'AL' })).toBe('/stories/license-plate-readers/alabama?section=map&layer=cameras')
   })
 })

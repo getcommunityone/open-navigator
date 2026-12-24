@@ -4,9 +4,10 @@ import NeutralLineNote from '../NeutralLineNote'
 import PageBreadcrumb from '../PageBreadcrumb'
 import PlaceControl from '../stance/PlaceControl'
 import StoryShare from '../stance/StoryShare'
-import { siteHref, type ActiveSite, type SitePlace } from '../../topicSites/topicSites'
+import { siteHref, type ActiveSite, type SitePlace, type SiteSection } from '../../topicSites/topicSites'
 import { scopeQuery } from '../../utils/dataStory'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { storyHref } from '../../utils/storyPath'
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   place: SitePlace
   /** The reader's town, when we know it: the town page's name in the menu, and the place it opens on. */
   town: { stateCode: string; city: string } | null
+  /** The page's own heading, when it names a place; the section's title otherwise. */
+  title?: string
   /** Exactly what the page's data covers: "National", "Alabama", "Tuscaloosa, Alabama". */
   scopeLabel: string
   /** Why the page shows a wider place than the one asked for. */
@@ -32,8 +35,15 @@ const TAB = 'block whitespace-nowrap px-1 py-1.5 text-[13px] font-semibold sm:px
 const ON = 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]'
 const OFF = 'text-gray-600 hover:text-gray-900'
 
+/** The menu's word for a page: the reader's own town or state, once we know it. */
+export function sectionLabel(s: SiteSection, place: SitePlace, town: { city: string } | null): string {
+  if (s.names === 'town' && town) return town.city
+  if (s.names === 'state' && place.stateCode) return STATE_CODE_TO_NAME[place.stateCode] ?? s.label
+  return s.label
+}
+
 /** The frame every page of a topic site shares (#5254): the way back, the place, the menu, the heading and the neutral line. */
-export default function TopicSiteFrame({ active, place, town, scopeLabel, note, headline, share, placeOpen, onPlaceOpenChange, onApply, children }: Props) {
+export default function TopicSiteFrame({ active, place, town, title, scopeLabel, note, headline, share, placeOpen, onPlaceOpenChange, onApply, children }: Props) {
   const { site, section } = active
   const query = new URLSearchParams({ screen: 'overview' })
   if (place.stateCode && place.city) query.set('city', place.city)
@@ -44,7 +54,7 @@ export default function TopicSiteFrame({ active, place, town, scopeLabel, note, 
         items={[
           { label: 'National', to: `/stories${scopeQuery({ stateCode: place.stateCode ?? undefined, city: place.city ?? null })}` },
           { label: site.name, to: section ? siteHref(site.slug, null, place) : null },
-          ...(section ? [{ label: section.id === 'town' && town ? town.city : section.label }] : []),
+          ...(section ? [{ label: sectionLabel(section, place, town) }] : []),
         ]}
       />
       <nav aria-label={`${site.name} pages`} className="border-y-2 border-gray-900" data-testid="topic-site-menu">
@@ -56,11 +66,10 @@ export default function TopicSiteFrame({ active, place, town, scopeLabel, note, 
           </li>
           {site.sections.map((s) => {
             const here = section?.id === s.id
-            const named = s.id === 'town' && town
             return (
               <li key={s.id}>
-                <Link to={siteHref(site.slug, s.id, named ? town : place)} aria-current={here ? 'page' : undefined} className={`${TAB} ${here ? ON : OFF}`}>
-                  {named ? town.city : s.label}
+                <Link to={siteHref(site.slug, s.id, s.names === 'town' && town ? town : place)} aria-current={here ? 'page' : undefined} className={`${TAB} ${here ? ON : OFF}`}>
+                  {sectionLabel(s, place, town)}
                 </Link>
               </li>
             )
@@ -69,7 +78,7 @@ export default function TopicSiteFrame({ active, place, town, scopeLabel, note, 
       </nav>
       <header className="mt-6 flex items-start justify-between gap-x-4">
         <div className="min-w-0 max-w-3xl flex-1">
-          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{!section ? headline : section.id === 'town' && place.city ? `${site.name} in ${place.city}` : section.title}</h1>
+          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{section ? (title ?? section.title) : headline}</h1>
           {/* The label says exactly what the page covers, and changes it (web_app/CLAUDE.md). A div: the picker's dialog is one. */}
           <div className="folio topic-site-bit text-base text-gray-700" style={HOUSE_STYLE} data-testid="topic-site-scope">
             Showing{' '}

@@ -25,7 +25,7 @@ function useSitePlace(stateCode: string | null | undefined, city: string | null 
   })
 }
 
-function PickTown({ why, onAskPlace }: { why: string; onAskPlace: () => void }) {
+export function PickTown({ why, onAskPlace }: { why: string; onAskPlace: () => void }) {
   return (
     <div className="mt-8" data-testid="topic-site-pick-town">
       <p className="text-base text-gray-700">{why}</p>
