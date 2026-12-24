@@ -91,3 +91,17 @@ never loses results already paid for. At the cap the search stops, logs one warn
 | `VIDNAVIGATOR_SEARCH_STATE_FILE` | `data/cache/vidnavigator_search_state.json` | Where the spend is kept |
 
 Tests never spend credits: the root `conftest.py` sets `VIDNAVIGATOR_SEARCH=0` for every test.
+
+## Fallback: `yt-dlp` flat search (#5197)
+
+When **neither** the YouTube Data API (`search.list`) **nor** VidNavigator can search for a place, channel discovery
+falls back to `yt-dlp` (`scrapers.youtube.ytdlp_search`) using `ytsearch15:<query>` with `extract_flat=True`. It
+reuses `meeting_query()` and `channels_from_videos()` from `vidnavigator_search.py`, runs directly with **no proxy
+rotation**, stops for the rest of the run after 5 consecutive failures, and marks kept candidates with
+`discovery_method` = `ytdlp_search`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `YTDLP_CHANNEL_SEARCH` | on | `0` (`false`/`no`/`off`) turns the `yt-dlp` channel-search fallback off |
+
+`conftest.py` also sets `YTDLP_CHANNEL_SEARCH=0` so unit tests never contact YouTube.
