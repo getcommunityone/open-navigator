@@ -131,6 +131,23 @@ jobs:
           fi
           echo "✅ Frontend build successful"
 
+      - name: Install Playwright Chromium
+        run: |
+          cd web_app
+          npx playwright install --with-deps chromium
+
+      - name: Axe walk with mocked API (#1177)
+        run: |
+          cd web_app
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          for i in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:4173/; then
+              break
+            fi
+            sleep 1
+          done
+          A11Y_MOCK=1 A11Y_BASE_URL=http://127.0.0.1:4173 npx playwright test e2e/a11y.e2e.ts --grep "axe:" --trace off
+
   # Test 2: Documentation Site Build
   # CRITICAL: This catches Docusaurus config errors (like duplicate gtag) before HuggingFace deployment
   docs-build:

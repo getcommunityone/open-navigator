@@ -6,6 +6,8 @@ import fs from 'node:fs'
  * Accessibility checks (#1146). Run against a dev server that is up:
  *   A11Y_BASE_URL=http://localhost:5173 npx playwright test
  * A11Y_REPORT=<file> writes each page's violations (id, impact, node count, a few examples) as JSON.
+ * A11Y_MOCK=1 answers every /api call in the browser so CI can run the axe walk with no warehouse (#1177). Every call but the
+ * topic list fails, so it checks the pages' frame, menus, maps and "not available" states, not tiles filled with data.
  */
 
 const PAGES = [
@@ -14,6 +16,25 @@ const PAGES = [
   { name: 'topic story (guns)', path: '/stories/guns' },
   { name: 'search', path: '/search?q=fluoride' },
 ]
+
+/** Catalog rows the mocked walk needs so a story route can open. meeting_count is 1 so the story is live; it is not a served figure. */
+const MOCK_TOPICS = [
+  { topic_id: 100001, name: 'Data centers', query_id: 'data-centers', keywords: [], transcript_occurrences: 0, source: 'curated', meeting_count: 1, status: 'active' },
+  { topic_id: 100002, name: 'Guns', query_id: 'guns', keywords: [], transcript_occurrences: 0, source: 'curated', meeting_count: 1, status: 'active' },
+]
+
+async function mockApi(page: Page) {
+  if (process.env.A11Y_MOCK !== '1') return
+  // 503, never an empty 200: the pages handle a failed call, and an empty body crashes them to a blank page.
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/topics') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_TOPICS) })
+      return
+    }
+    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"detail":"mocked"}' })
+  })
+}
 
 const report: Record<string, { id: string; impact: string | null | undefined; nodes: number; examples: { target: string; html: string; why: string }[] }[]> = {}
 
@@ -32,11 +53,19 @@ async function settle(page: Page) {
   await page.waitForTimeout(1500)
 }
 
+// A service worker answers calls before page.route sees them.
+test.use({ serviceWorkers: process.env.A11Y_MOCK === '1' ? 'block' : 'allow' })
+
 for (const p of PAGES) {
   test(`axe: ${p.name} has no serious or critical violations (WCAG 2.2 AA)`, async ({ page }) => {
+    await mockApi(page)
+    const crashes: string[] = []
+    page.on('pageerror', (e) => crashes.push(e.message))
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(p.path)
     await settle(page)
+    await page.locator('h1').first().waitFor({ timeout: 20_000 })
+    expect(crashes, 'the page threw').toEqual([]) // a blank page has no violations, so a crash must fail here
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
     report[p.name] = results.violations.map((v) => ({
       id: v.id,
@@ -49,6 +78,13 @@ for (const p of PAGES) {
     expect(
       blocking.map((v) => `${v.impact} ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`),
     ).toEqual([])
+    // #1177: home and the data center story also have no moderate violations.
+    if (p.path === '/' || p.path === '/stories/data-centers') {
+      const moderate = results.violations.filter((v) => v.impact === 'moderate')
+      expect(
+        moderate.map((v) => `${v.impact} ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`),
+      ).toEqual([])
+    }
   })
 }
 
