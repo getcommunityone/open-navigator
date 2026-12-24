@@ -52,8 +52,6 @@ export interface HomeReads {
   /** The national map's controls: the Question menu and the plain-words headline with its ⓘ. */
   control: ReactNode
   shape: ShapeReads
-  /** #5286: the read totals for the place shown (the drilled state, else the country); null while loading. */
-  totals?: TopicQuestionReadings['totals'] | null
   /** The question shown (`all` or a slug), null while loading. */
   question: string | null
   /**
@@ -280,7 +278,6 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     shapeLoading: ownStateOnly ? scoped.isLoading || surveyPending : loading,
     positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null, sideWords },
     control,
-    totals: (mapState ? stateData : nationalData)?.totals ?? null,
     shape: { data: stateData, subject, sideWords, menu, layer, spoke: askedSpoke, onSpoke },
     question,
     sides,

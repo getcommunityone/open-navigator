@@ -458,14 +458,20 @@ A small cue at the bottom of the window ("Scroll", or "Swipe up" on a touch scre
 ## In a meeting: topics and questions
 
 On the map (`/data-explorer/map`), the **Metrics** panel has an **In a meeting** group. Open a topic, then pick one of
-its questions. The page then shows the home page's topic map for that question: hover an area to read a quote and watch
-the recording, and click a state to see its counties. The address keeps the choice
-(`?meeting=<topic>&proposition=<question>`).
+its questions. Choose a figure to colour the map by it; the legend gives the range. Point at a state to read a quote and
+watch the recording, and click it to see its counties. The line chart shows, by year, the share of recorded meetings
+where the topic came up. The address keeps the choice (`?meeting=<topic>&proposition=<question>&show=<figure>`).
 
-| Figures | What they count |
-| --- | --- |
-| Meetings | Meetings where the topic came up, and how many we have read |
-| Public comments | Read meetings where the public spoke for, against, both ways, or took no side on the question |
-| Votes on agenda items | Votes passed and failed across the whole topic. A passed vote is not a vote "for" |
+| Figure | The map colours each place by | Needs |
+| --- | --- | --- |
+| Came up | Share of recorded meetings where the topic came up (states only) | 20 recorded, 3 on the topic |
+| Spoke for, against, both ways, no side | Share of the meetings read for the question | 5 meetings read |
+| Votes passed, failed | Share of the votes on the topic's agenda items. A passed vote is not a vote "for" | 5 votes |
 
-A figure that is not on record shows a dash. Picking a census measure goes back to the census map.
+A figure that is not on record shows a dash, and a place with too little on record is left pale.
+
+## Flock and license plate readers: camera locations
+
+A separate group in the panel (`?cameras=1`) colours each state, or each county of a state, by the number of license
+plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap (ODbL). These are counts of mapped cameras,
+not meetings, and the real number is likely higher.

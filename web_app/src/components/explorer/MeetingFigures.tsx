@@ -1,52 +1,71 @@
 import type { ReadCounts } from '../../api/questionReadings'
+import type { MeasureId } from '../../utils/meetingMeasures'
 
 interface Props {
   /** Meetings the topic came up in, for the place shown (the home page's count); null when not on record. */
   cameUp: number | null | undefined
   /** The reads' totals for the question and place shown; null while loading. */
   totals: ReadCounts | null | undefined
-  /** False under "All questions", where one question's "for" can be another's "against". */
-  oneQuestion: boolean
+  /** The measure the map is coloured by. */
+  measure: MeasureId
+  onMeasure: (m: MeasureId) => void
 }
+
+type Row = [MeasureId, string, number | null | undefined]
 
 const show = (n: number | null | undefined) => (typeof n === 'number' ? n.toLocaleString('en-US') : '—')
 
-function Group({ title, note, rows }: { title: string; note?: string; rows: [string, number | null | undefined][] }) {
+function Group({ title, note, rows, measure, onMeasure }: { title: string; note?: string; rows: Row[] } & Pick<Props, 'measure' | 'onMeasure'>) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-3" aria-label={title}>
-      <h3 className="text-xs font-semibold text-slate-500">{title}</h3>
-      <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-col-reverse">
-            <dt className="text-xs text-slate-600">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums text-slate-900">{show(value)}</dd>
-          </div>
+    <section className="rounded-lg border border-slate-200 bg-white p-2" aria-label={title}>
+      <h3 className="px-1 text-xs font-semibold text-slate-500">{title}</h3>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {rows.map(([id, label, value]) => (
+          <button
+            key={id}
+            type="button"
+            data-measure={id}
+            aria-pressed={id === measure}
+            onClick={() => onMeasure(id)}
+            className={`rounded-md border px-2 py-1 text-left ${id === measure ? 'border-blue-700 bg-blue-50' : 'border-transparent hover:bg-slate-100'}`}
+          >
+            <span className="block text-xl font-semibold tabular-nums text-slate-900">{show(value)}</span>
+            <span className="block text-xs text-slate-600">{label}</span>
+          </button>
         ))}
-      </dl>
-      {note ? <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{note}</p> : null}
+      </div>
+      {note ? <p className="mt-1 px-1 text-[11px] leading-snug text-slate-500">{note}</p> : null}
     </section>
   )
 }
 
-/** The chosen question's figures (#5286), all from the responses the map draws from. */
-export default function MeetingFigures({ cameUp, totals, oneQuestion }: Props) {
+/** The chosen question's figures (#5286), in meetings; each one colours the map. */
+export default function MeetingFigures({ cameUp, totals, measure, onMeasure }: Props) {
   const t = totals ?? null
-  const side = (n: number | undefined) => (t && oneQuestion ? (n ?? 0) : null)
-  const silent = t ? Math.max(0, t.meetings_read - t.public_for - t.public_against - t.public_both) : undefined
+  const silent = t ? Math.max(0, t.meetings_read - t.public_for - t.public_against - t.public_both) : null
+  const g = { measure, onMeasure }
   return (
-    <div className="grid gap-2 lg:grid-cols-[1fr_2fr_1fr]">
-      <Group title="Meetings" rows={[['came up', cameUp], ['read', t?.meetings_read]]} />
+    <div className="grid gap-2 lg:grid-cols-[1fr_2.4fr_1.2fr]">
+      <Group {...g} title="Meetings" note={t ? `${show(t.meetings_read)} read for this question.` : undefined} rows={[['came_up', 'came up', cameUp]]} />
       <Group
+        {...g}
         title="Public comments (meetings)"
-        note={oneQuestion ? undefined : 'Pick one question to see for and against.'}
         rows={[
-          ['spoke for', side(t?.public_for)],
-          ['spoke against', side(t?.public_against)],
-          ['spoke both ways', side(t?.public_both)],
-          ['no side taken', side(silent)],
+          ['for', 'spoke for', t?.public_for],
+          ['against', 'spoke against', t?.public_against],
+          ['both', 'spoke both ways', t?.public_both],
+          ['none', 'no side taken', silent],
         ]}
       />
-      <Group title="Votes on agenda items" note="Across the whole topic, not one question." rows={[['passed', t?.votes_passed], ['failed', t?.votes_failed]]} />
+      <Group
+        {...g}
+        title="Votes on agenda items"
+        note="Across the whole topic, not one question."
+        rows={[
+          ['passed', 'passed', t?.votes_passed],
+          ['failed', 'failed', t?.votes_failed],
+        ]}
+      />
     </div>
   )
 }

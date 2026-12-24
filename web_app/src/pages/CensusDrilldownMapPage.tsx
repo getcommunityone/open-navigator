@@ -48,6 +48,7 @@ import CensusMapLeftRail, { type CensusMapRailSection } from '../components/Cens
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
 import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
+import { CameraGroup, CameraMapView } from '../components/explorer/CameraLocations'
 import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   type DrilldownView,
@@ -489,7 +490,7 @@ export default function CensusDrilldownMapPage() {
     (slug: string) => {
       // #5286: picking a census measure leaves the meeting map.
       const next = new URLSearchParams(searchParams)
-      if (next.has(MEETING_PARAM)) for (const k of [MEETING_PARAM, 'proposition', 'map_state', 'map_county', 'spoke']) next.delete(k)
+      if (next.has(MEETING_PARAM) || next.has('cameras')) for (const k of [MEETING_PARAM, 'cameras', 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
       navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${next.toString()}`)
     },
     [navigate, displayVintage, searchParams],
@@ -498,14 +499,27 @@ export default function CensusDrilldownMapPage() {
   const onPickMeeting = useCallback(
     (topic: string, question: string | null) => {
       const next = new URLSearchParams(searchParams)
-      if (next.get(MEETING_PARAM) !== topic) for (const k of ['map_state', 'map_county', 'spoke', 'proposition']) next.delete(k)
+      if (next.get(MEETING_PARAM) !== topic) for (const k of ['map_state', 'map_county', 'proposition']) next.delete(k)
+      next.delete('cameras')
       next.set(MEETING_PARAM, topic)
       if (question) next.set('proposition', question)
       setSearchParams(next)
     },
     [searchParams, setSearchParams],
   )
-  const meetingGroup = <MeetingTopicsGroup topic={meeting?.slug ?? null} question={searchParams.get('proposition')} onPick={onPickMeeting} />
+  const cameras = searchParams.get('cameras') === '1'
+  const onPickCameras = useCallback(() => {
+    const next = new URLSearchParams(searchParams)
+    for (const k of [MEETING_PARAM, 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
+    next.set('cameras', '1')
+    setSearchParams(next)
+  }, [searchParams, setSearchParams])
+  const meetingGroup = (
+    <>
+      <CameraGroup active={cameras} onPick={onPickCameras} />
+      <MeetingTopicsGroup topic={meeting?.slug ?? null} question={searchParams.get('proposition')} onPick={onPickMeeting} />
+    </>
+  )
   const onVintageChange = useCallback(
     (year: string) => navigate(`/data-explorer/map/us/${year}/${metricSlug}?${searchParams.toString()}`),
     [navigate, metricSlug, searchParams],
@@ -1280,7 +1294,7 @@ export default function CensusDrilldownMapPage() {
     </nav>
   )
 
-  if (meeting) {
+  if (meeting || cameras) {
     return (
       <div className="mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[auto_minmax(0,1fr)]">
         <div className="hidden xl:block">
@@ -1299,9 +1313,10 @@ export default function CensusDrilldownMapPage() {
               Topic{' '}
               <select
                 className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-                value={meeting.slug}
+                value={meeting?.slug ?? ''}
                 onChange={(e) => onPickMeeting(e.target.value, null)}
               >
+                {meeting ? null : <option value="">Camera locations</option>}
                 {MEETING_TOPICS.map((t) => (
                   <option key={t.slug} value={t.slug}>
                     {t.label}
@@ -1313,7 +1328,7 @@ export default function CensusDrilldownMapPage() {
               Census measures
             </button>
           </div>
-          <MeetingTopicView topic={meeting} />
+          {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
         </div>
       </div>
     )

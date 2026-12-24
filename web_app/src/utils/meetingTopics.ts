@@ -11,7 +11,7 @@ export interface MeetingTopic {
 
 export const MEETING_TOPICS: MeetingTopic[] = [
   { slug: 'data-centers', label: 'Data centers', subject: 'a data center' },
-  { slug: 'license-plate-readers', label: 'License plate readers', subject: 'license plate readers' },
+  { slug: 'license-plate-readers', label: 'Flock and license plate readers', subject: 'license plate readers' },
   { slug: 'access-to-health-care', label: 'Access to health care', subject: 'access to health care' },
   { slug: 'homelessness-and-shelters', label: 'Homelessness and shelters', subject: 'homelessness' },
   { slug: 'jobs-and-workforce', label: 'Jobs and workforce', subject: 'jobs and workforce' },
