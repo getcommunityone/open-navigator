@@ -270,7 +270,6 @@ Search and browse the records.
 - ✅ **Search box** `/search`
   - ✅ Search in: result type
   - ✅ Location level
-  - ✅ Trending questions
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
 - ✅ **Browse**
