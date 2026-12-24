@@ -115,8 +115,8 @@ back to page 1.
   a range is set, and the page says so (`DateFilter.tsx`, `searchDates.ts`).
 - **Nothing found** names the place and filters, and offers a wider place, each filter to take off, the town's page, topics
   and the meeting chat (`NothingFound.tsx`).
-- **Before a search** the page offers words to try and the lookups that aren't a word search: who governs a home,
-  community data and comparing communities (`SearchStart.tsx`).
+- **Before a search** the page offers words to try (`SearchStart.tsx`) and four lists to browse: questions, topics, causes
+  and places (`SearchBrowse.tsx`).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 

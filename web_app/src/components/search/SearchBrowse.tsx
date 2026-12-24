@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../lib/api'
 
-// What the Search page offers before a search (#4138): the questions being discussed most and the four browse lists, each
-// with its own real counts. Both were on the home page until home became three doors.
+// What the Search page offers before a search (#4138): the four browse lists, each with its own real counts.
+// They were on the home page until home became three doors.
 
 const TEAL = '#0f766e'
 const TEAL_DARK = '#115e59'
@@ -154,42 +154,6 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
   return (
     <div className="search-browse mb-6" data-testid="search-browse">
       <style>{CSS}</style>
-      {/* ── Trending questions (#151): the concrete, named policy questions
-          lead the page — reviewers found them a stronger hook than the money
-          banner. Same REAL /api/browse/top-items data as the Browse
-          questions flyout; the row is hidden when there are none, and its
-          label names the scope actually applied (state or nationwide). ── */}
-      {(() => {
-        const trending = (browseTopItems?.question ?? []).filter((q) => !!q.entity_name).slice(0, 5)
-        if (trending.length === 0) return null
-        return (
-          <div className="v9-trending" style={{ maxWidth: 760, margin: '14px auto 0', textAlign: 'left' }}>
-            <div className="font-mono-x" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#c2410c', marginBottom: 8 }}>
-              <span aria-hidden="true">🔥 </span>Trending questions · {stateCode ? stateCode : 'Nationwide'}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {trending.map((q) => {
-                // Carry exactly the scope the label names: the list comes
-                // from a state-scoped query, so the link carries the state
-                // (never the saved city) — a "Nationwide" row carries none.
-                const p = new URLSearchParams()
-                if (stateCode) p.set('state', stateCode)
-                p.set('question_id', q.entity_id)
-                return (
-                  <Link
-                    key={q.entity_id}
-                    to={`/policy-questions?${p.toString()}`}
-                    style={{ display: 'inline-block', padding: '8px 14px', borderRadius: 999, background: '#fff', border: '1px solid #fed7aa', color: INK, fontSize: 14, fontWeight: 600, lineHeight: 1.35, textDecoration: 'none' }}
-                  >
-                    {q.entity_name}
-                  </Link>
-                )
-              })}
-            </div>
-          </div>
-        )
-      })()}
-
       {/* ── Browse pills: dropdown flyout previews, right under the search.
           Each pill previews its top ~5 items (questions/topics/causes) from
           the warehouse — no fabricated rows. ── */}

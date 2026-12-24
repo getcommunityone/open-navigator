@@ -92,9 +92,9 @@ describe('Filters in use (#4267, #5123)', () => {
     expect(chips(`?jurisdiction_details=${details}`)).toEqual(['2 levels of government', 'Showing: Organizations'])
   })
 
-  it('offers searches and lookups before a search, and not over results', () => {
-    expect(page('')).toContain('href="/who-governs"')
-    expect(page('?q=zoning')).not.toContain('href="/who-governs"')
+  it('offers searches before a search, and not over results', () => {
+    expect(page('')).toContain('data-testid="search-start"')
+    expect(page('?q=zoning')).not.toContain('data-testid="search-start"')
   })
 
   it('renders a uniform Home / Search / State / City breadcrumb that carries and broadens scope (#5177)', () => {
