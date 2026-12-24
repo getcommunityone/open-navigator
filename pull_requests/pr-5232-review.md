@@ -5,7 +5,7 @@ title: "ci(a11y): run the axe walk on every frontend PR, and name each story sec
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: d68a94bdac93a444c8785506f7897be73080a4e5
+head_sha: 5e5b7f594410b7ca108a8770981a027a856a1ad0
 verdict: approve
 ---
 
@@ -19,14 +19,16 @@ Automated review (#648) for PR #5232 on `ci/1177-axe-in-ci`. Heuristic rubric sc
 ## Scope of Change
 
 - `.github/workflows/ci-build-test.yml`
+- `pull_requests/pr-5232-review.md`
 - `web_app/e2e/a11y.e2e.ts`
+- `web_app/playwright.config.ts`
 - `web_app/src/components/stance/StoryStatement.tsx`
 - `web_app/src/pages/TopicStory.tsx`
 - `web_docs/docs/development/accessibility.md`
 
 ## CI Status
 
-See the PR checks on `d68a94bdac93`.
+See the PR checks on `5e5b7f594410`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
