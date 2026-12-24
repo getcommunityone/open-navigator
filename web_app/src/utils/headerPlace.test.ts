@@ -131,6 +131,17 @@ describe('where the header’s Search starts (#4267)', () => {
     expect(start('/stories')).toBe('')
     expect(start('/', 'scope=national')).toBe('')
   })
+
+  it("starts on the topic of a topic's page, with its place (#5252)", () => {
+    const state = headerPlaceState('/stories/homelessness-and-shelters', new URLSearchParams('state=AL&city=Tuscaloosa'), null)
+    expect(searchStartQuery(state, 100018)).toBe('?topic_id=100018&state=AL&city=Tuscaloosa')
+    expect(searchStartQuery({ kind: 'national' }, 100018)).toBe('?topic_id=100018')
+  })
+
+  it('starts on the town of a town page (#5252)', () => {
+    const page = headerPlaceState('/jurisdiction/testville_1', new URLSearchParams(), saved, { stateCode: 'GA', city: 'Testville' })
+    expect(searchStartQuery(page)).toBe('?state=GA&city=Testville')
+  })
 })
 
 describe('a page about one place names it (release review 2026-12-18)', () => {

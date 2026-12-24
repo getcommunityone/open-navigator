@@ -35126,7 +35126,7 @@ export interface operations {
             query?: {
                 /** @description Search query (optional - browse by filters if omitted) */
                 q?: string | null;
-                /** @description Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons' */
+                /** @description Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters,public_help,events. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons' */
                 types?: string | null;
                 /** @description Filter by state (2-letter code) */
                 state?: string | null;
@@ -35180,7 +35180,7 @@ export interface operations {
                 counts_only?: boolean;
                 /** @description When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories. */
                 per_type?: boolean;
-                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
+                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news, newsletters (by week) and events dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
                 date_from?: string | null;
                 /** @description Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from. */
                 date_to?: string | null;

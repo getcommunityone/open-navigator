@@ -31,7 +31,7 @@ vi.mock('../hooks/useHotTopics', () => ({
 }))
 
 vi.mock('../hooks/useTopicStories', () => ({
-  useTopicStories: () => ({ topics: undefined, stories: [], live: [], pending: false, failed: false }),
+  useTopicStories: () => ({ topics: [{ topic_id: 100018, query_id: 'homelessness-and-shelters' }], stories: [], live: [], pending: false, failed: false }),
 }))
 
 vi.mock('../hooks/usePrefersReducedMotion', () => ({
@@ -184,5 +184,13 @@ describe('story topic chip row (#4774, #5117, #5143)', () => {
     const html = render('/browse-topics?state=AL&city=Tuscaloosa')
     expect(html).not.toContain('sh-pill-plus')
     expect(html).toContain('>Data centers</a>')
+  })
+})
+
+describe('Search starts on the page’s topic (#5252)', () => {
+  it('carries a topic page’s topic and place, and no topic elsewhere', async () => {
+    SiteHeaderLazy = (await import('./SiteHeader')).default
+    expect(render('/stories/homelessness-and-shelters?state=AL&city=Tuscaloosa')).toContain('href="/search?topic_id=100018&amp;state=AL&amp;city=Tuscaloosa"')
+    expect(render('/stories?state=AL')).toContain('href="/search?state=AL"')
   })
 })
