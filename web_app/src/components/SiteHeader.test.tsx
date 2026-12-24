@@ -152,12 +152,12 @@ describe('desktop and phone navigation parity (#4138, #5174)', () => {
     expect(phoneBar).not.toContain('aria-current="page"')
   })
 
-  it('labels the guest account button "Sign in" rather than "Register/Login" (#5104, #5143)', async () => {
+  it('labels the guest account button "Sign in / Register" rather than "Register/Login" (#5104, #5143)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/')
-    expect(html).toContain('aria-label="Sign in"')
-    expect(html).toContain('>Sign in</span>')
+    expect(html).toContain('aria-label="Sign in / Register"')
+    expect(html).toContain('>Sign in / Register</span>')
     expect(html).not.toContain('Register/Login')
   })
 })

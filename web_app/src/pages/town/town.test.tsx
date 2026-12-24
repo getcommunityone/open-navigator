@@ -492,16 +492,14 @@ describe('the front page', () => {
     location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
   }) // prettier-ignore
 
-  it('lists posted meetings as compact date-tile cards without repeated chamber photos, with time and room (#5131, Target Sitemap D)', () => {
+  it('lists posted meetings as picture cards, with their time, or "Time not posted", and their room', () => {
     const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
     const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
     expect(html).toContain('22 December 2026 · Time not posted')
     expect(html).toContain('Council Chamber')
     expect(html).toContain('29 December 2026 · 5:30 PM')
     expect(html).toContain('href="https://example.gov/notice"')
-    expect(html).toContain('>Dec<')
-    expect(html).toContain('>22<')
-    expect(html).not.toContain('data-story-picture')
+    expect(html).toContain('Tue, Dec 22')
     expect(TIME_NOT_POSTED).toBe('Time not posted')
   })
 
