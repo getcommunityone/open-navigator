@@ -181,7 +181,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   if (status?.status === 'inactive') {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16" data-testid="topic-inactive">
-        <p className="text-stone-700">This topic isn't published yet.</p>
+        <h1 className="text-2xl font-bold text-stone-900">This topic isn't published yet.</h1>
         <Link to="/browse-topics" className="text-teal-700 underline">
           Browse the published topics
         </Link>
@@ -217,7 +217,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   if (statusQ.isError && (statusQ.error as { response?: { status?: number } })?.response?.status === 404) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <p className="text-stone-700">That story isn't available.</p>
+        <h1 className="text-2xl font-bold text-stone-900">That story isn't available.</h1>
         <Link to="/stories" className="text-teal-700 underline">
           See all data stories
         </Link>
@@ -234,7 +234,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   if (!def) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <p className="text-stone-700">{topicStories.failed ? 'This story could not be loaded right now.' : "That story isn't available."}</p>
+        <h1 className="text-2xl font-bold text-stone-900">{topicStories.failed ? 'This story could not be loaded right now.' : "That story isn't available."}</h1>
         <Link to="/stories" className="text-teal-700 underline">
           See all data stories
         </Link>

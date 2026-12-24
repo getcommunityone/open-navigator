@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 /**
  * Accessibility checks (#1146; web_docs/docs/development/accessibility.md): axe on the key pages and a keyboard-only walk.
  * They run against a dev server that is already up (A11Y_BASE_URL, default the usual Vite on 5173). Files end in `.e2e.ts`
- * so vitest leaves them alone.
+ * so vitest leaves them alone. A11Y_CHANNEL=chrome uses the installed Chrome (CI) instead of Playwright's own browser.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -18,5 +18,5 @@ export default defineConfig({
     viewport: { width: 1280, height: 900 },
     trace: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, channel: process.env.A11Y_CHANNEL } }],
 })
