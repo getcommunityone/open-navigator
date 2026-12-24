@@ -63,6 +63,7 @@ import TimelineChart, { useScopeCityLabel } from '../components/stance/TimelineC
 import HeatYearBoxes from '../components/stance/HeatYearBoxes'
 import DumbbellChart from '../components/stance/DumbbellChart'
 import PlaceControl from '../components/stance/PlaceControl'
+import ProgressPips from '../components/stance/ProgressPips'
 import StoryClose from '../components/stance/StoryClose'
 import { useBoxFlight } from '../components/stance/BoxFlightProvider'
 import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransition'
@@ -1126,8 +1127,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         stateName={stateName}
         city={city}
         current={screens[active]?.eyebrow ?? ''}
-        // #5146: keep only the clean primary tab bar (`shortcuts`); remove the redundant second step row.
         shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
+        progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}
         onApply={applyPlace}
