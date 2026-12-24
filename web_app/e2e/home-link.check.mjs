@@ -63,7 +63,7 @@ for (const [w, h] of sizes) {
   const bar = page.locator('.phone-nav')
   if (!phone) {
     const names = await header.locator('.sh-nav a').allInnerTexts()
-    ok(names.map((n) => n.trim()).join('|') === 'Your Town|Data Stories|Search', `the header links are Your Town, Data Stories and Search (${names.join(', ')})`)
+    ok(names.map((n) => n.trim()).join('|') === 'Your Town|Topics / Stories|Maps / Explore|Search', `the header links are Your Town, Topics / Stories, Maps / Explore and Search (${names.join(', ')})`)
   }
   ok(await soon(async () => !(await bar.isVisible())), 'a story has its own bottom bar, so the phone bar is hidden there')
   await account.click()
@@ -80,9 +80,7 @@ for (const [w, h] of sizes) {
   ok(await soon(async () => phone === await bar.isVisible()), 'phones, and only phones, have the bottom bar')
   if (phone) {
     const items = (await bar.locator('a').allInnerTexts()).map((n) => n.trim()).join('|')
-    ok(items === 'Your Town|Data Stories|Search', `the bar matches desktop: Your Town, Data Stories and Search (${items})`)
-    const last = await bar.locator('a').last().boundingBox()
-    ok(Math.abs(last.x + last.width - w) <= 1, 'and its links fill the bar from edge to edge (#5174)')
+    ok(items === 'Your Town|Topics / Stories|Maps / Explore|Search', `the bar matches desktop: Your Town, Topics / Stories, Maps / Explore and Search (${items})`)
     ok((await bar.locator('a[aria-current=page]').innerText()).trim() === 'Search', 'and marks Search as the current page')
   }
   // The box suggests as you type, so its role is combobox (#4921).

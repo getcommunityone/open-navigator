@@ -5,7 +5,7 @@ describe('activeNavKey', () => {
   it('lights Home on home', () => {
     expect(activeNavKey('/')).toBe('home')
   })
-  it('lights Data Stories on the hub and every story', () => {
+  it('lights Topics / Stories on the hub and every story', () => {
     expect(activeNavKey('/stories')).toBe('stories')
     expect(activeNavKey('/stories/')).toBe('stories')
     expect(activeNavKey('/stories/data-centers')).toBe('stories')

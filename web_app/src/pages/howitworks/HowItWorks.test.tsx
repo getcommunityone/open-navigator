@@ -24,7 +24,7 @@ describe('How it works pages (#4239)', () => {
     expect(html).toContain('data-testid="how-it-works-crumbs"')
     expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
     expect(html).toContain('aria-current="page"')
-    expect(html).toContain('How to use Data Stories')
+    expect(html).toContain('How to use Topics / Stories')
     expect(html).toContain('How to use Your Town')
     for (const g of GUIDES) expect(html).toContain(`href="/how-it-works/${g.slug}?state=AL&amp;city=Tuscaloosa"`)
     for (const to of ['/about', '/corrections', '/explore', '/developers', '/chat']) {

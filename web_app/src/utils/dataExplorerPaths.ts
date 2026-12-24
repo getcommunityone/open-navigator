@@ -42,6 +42,3 @@ export function resolveMapLegacyRedirect(pathname: string, search = ''): string 
   const rest = pathname.replace(/^\/data-explorer\/map-legacy\/?/i, '').replace(/\/+$/, '')
   return rest ? `${DATA_EXPLORER_MAP_BASE}/${rest}${q}` : `${DATA_EXPLORER_MAP_BASE}${q}`
 }
-
-/** Where a plain "explore the map" link opens: household income by county, nationwide. */
-export const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-// Top nav: Your Town, Data Stories, Search and Sign in (owner, 2026-12-23, #5174); guest Sign in dropdown holds authentication only,
+// Target sitemap items A & E (#5104, #5143): top nav carries Your Town, Topics / Stories,
+// Maps / Explore, Search, and Sign in; guest Sign in dropdown holds authentication only,
 // and signed-in dropdown holds account controls only.
 const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
 
@@ -12,10 +13,11 @@ describe('SiteHeader navItems approved target sitemap (#5104, #5143)', () => {
     expect(navMatch).not.toBeNull()
   })
 
-  it('has Your Town, Data Stories and Search, and no map link, in that order', () => {
+  it('has Your Town, Topics / Stories, Maps / Explore and Search in that order', () => {
     expect([...navMatch![0].matchAll(/label: '([^']+)'/g)].map((m) => m[1])).toEqual([
       'Your Town',
-      'Data Stories',
+      'Topics / Stories',
+      'Maps / Explore',
       'Search',
     ])
   })
@@ -23,7 +25,7 @@ describe('SiteHeader navItems approved target sitemap (#5104, #5143)', () => {
   it('opens a page of its own from each link, never a home section', () => {
     expect(navMatch![0]).toContain('href: `/your-town${carried}`')
     expect(navMatch![0]).toContain('href: `/stories${carried}`')
-    expect(navMatch![0]).not.toContain('data-explorer')
+    expect(navMatch![0]).toContain('href: DATA_EXPLORER_ENTRY')
     expect(navMatch![0]).toContain("href: searchHref('')")
     expect(navMatch![0]).not.toMatch(/[`']\/[^`']*#/)
   })

@@ -25,7 +25,7 @@ it('names the About section Our aims, still at #impact', () => {
 
 it('names the place list All places and aligns section links with the top nav (#4588, #5166)', () => {
   expect(html).toContain('All places')
-  expect(html).toContain('Data Stories')
+  expect(html).toContain('Topics / Stories')
   expect(html).toContain('Maps / Explore')
   expect(html).not.toContain('href="/browse-topics"')
 })
@@ -69,7 +69,7 @@ it('carries a town page place onto footer links when cached (#5166)', () => {
     </QueryClientProvider>,
   )
   expect(townFooter).toMatch(/<a[^>]*href="\/how-it-works\?state=AL&amp;city=Tuscaloosa"[^>]*>How it works<\/a>/)
-  expect(townFooter).toMatch(/<a[^>]*href="\/stories\?state=AL&amp;city=Tuscaloosa"[^>]*>Data Stories<\/a>/)
+  expect(townFooter).toMatch(/<a[^>]*href="\/stories\?state=AL&amp;city=Tuscaloosa"[^>]*>Topics \/ Stories<\/a>/)
 })
 
 it('subscribes to the town place cache instead of reading it once (#5166 review)', async () => {

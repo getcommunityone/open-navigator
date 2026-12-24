@@ -21,7 +21,6 @@ import {
   storyStats,
   type StoryScope,
 } from '../utils/dataStory'
-import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { PLAIN_NAMES } from '../utils/plainNames'
 import { storyStartLabel } from '../utils/storyCaption'
@@ -52,15 +51,15 @@ export default function DataStories() {
   const scope: StoryScope = { stateCode, stateName, city }
   const label = storyScopeLabel(scope)
   const q = scopeQuery(scope)
-  useDocumentTitle(stateCode ? `Data Stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'Data Stories')
+  useDocumentTitle(stateCode ? `Topics / Stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'Topics / Stories')
 
-  // Uniform Home › Data Stories › <State> › <City> breadcrumb (section named as in the top nav, #5166) (#5177): replaces the unlinked eyebrow and duplicate inline
+  // Uniform Home › Topics / Stories › <State> › <City> breadcrumb (section named as in the top nav, #5166) (#5177): replaces the unlinked eyebrow and duplicate inline
   // scope bar while keeping one-click city → state → national broadening (web_app/CLAUDE.md scope rule).
   const crumbs: BreadcrumbItem[] = [
     { label: 'Home', to: `/${q}` },
     ...(stateCode && stateName
       ? [
-          { label: 'Data Stories', to: '/stories' },
+          { label: 'Topics / Stories', to: '/stories' },
           ...(city
             ? [
                 { label: stateName, to: `/stories?state=${encodeURIComponent(stateCode)}` },
@@ -68,7 +67,7 @@ export default function DataStories() {
               ]
             : [{ label: stateName }]),
         ]
-      : [{ label: 'Data Stories' }]),
+      : [{ label: 'Topics / Stories' }]),
   ]
 
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()
@@ -94,14 +93,8 @@ export default function DataStories() {
         <PageBreadcrumb items={crumbs} testId="stories-crumbs" className="mb-1 text-sm text-stone-600" />
         {/* The scope label (CLAUDE.md): the place every card below is read for. */}
         <h1 className="stories-title" data-testid="stories-scope-title">
-          Data Stories · {label}
+          Topics / Stories · {label}
         </h1>
-        {/* The map left the header (owner, #5174), so this is the way to it. It sets its own geography, so no place is carried. */}
-        <p className="stories-map">
-          <Link to={DATA_EXPLORER_ENTRY} data-testid="stories-map-link">
-            Explore the map <span aria-hidden="true">→</span>
-          </Link>
-        </p>
         {catalogFailed && (
           <p className="stance-note" role="status">
             The list of topic stories could not be loaded right now, so only the data center story is shown.
