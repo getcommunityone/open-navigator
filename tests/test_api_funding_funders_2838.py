@@ -53,6 +53,8 @@ def _row(funders: int) -> dict[str, Any]:
         "grantor_ein": "000000001", "grantor_name": "A FOUNDATION", "total_amount": 100, "grant_count": 2,
         "latest_tax_year": 2024, "sample_source_url": "https://example.org/filing.xml", "funder_count": funders,
         "all_grants": 9, "first_year": 2023, "last_year": 2025, "as_of": date(2026, 12, 1),
+        "accepts_unsolicited": True, "deadline_text": "No deadline", "restriction_text": None,
+        "application_tax_year": 2024, "application_source_url": "https://example.org/pf.xml",
     }
 
 
@@ -63,7 +65,9 @@ def test_funders_come_back_with_years_as_strings(monkeypatch):
     assert (body["first_tax_year"], body["latest_tax_year"], body["as_of"]) == ("2023", "2025", "2026-12-01")
     assert body["items"] == [
         {"grantor_ein": "000000001", "grantor_name": "A FOUNDATION", "total_amount": 100.0, "grant_count": 2,
-         "latest_tax_year": "2024", "source_url": "https://example.org/filing.xml"}
+         "latest_tax_year": "2024", "source_url": "https://example.org/filing.xml",
+         "accepts_unsolicited": True, "deadline_text": "No deadline", "restriction_text": None,
+         "application_source_url": "https://example.org/pf.xml", "application_tax_year": "2024"}
     ]
 
 
