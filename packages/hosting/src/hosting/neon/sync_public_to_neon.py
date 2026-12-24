@@ -314,6 +314,7 @@ CIVIC_SERVING = frozenset(
         "funder_topic_state",
         # #5230: how to apply to those of them that are private foundations; one row per foundation.
         "foundation_application_info",
+        "business_program",  # government programs that help businesses (#2836)
         "rpt_bill_map_aggregate",
         "item_interestingness",
         "item_flags",
@@ -529,7 +530,6 @@ LAKEBASE_SERVING = frozenset(
         "homeless_resource",
         "continuum_of_care",  # the local homelessness contact for a place (#5239)
         "continuum_of_care_jurisdiction",
-        "business_program",  # government programs that help businesses (#2836)
         "public_service_link",
         # resident incentives, programs and licenses for /api/money-programs (#5022)
         "resident_money_program",
