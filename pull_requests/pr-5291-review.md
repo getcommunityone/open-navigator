@@ -5,7 +5,7 @@ title: "docs(agents): leave full test runs to GitHub"
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: bc22b699c1c67a99cfee1ed3e65b645744388ce6
+head_sha: cb618ebb956ea1b24eb6f631c4780bc3f8694883
 verdict: approve
 ---
 
@@ -20,10 +20,12 @@ Automated review (#648) for PR #5291 on `docs/5290-tests-run-in-github`. Heurist
 
 - `AGENTS.md`
 - `CLAUDE.md`
+- `pull_requests/pr-5291-review.md`
+- `web_app/package.json`
 
 ## CI Status
 
-See the PR checks on `bc22b699c1c6`.
+See the PR checks on `cb618ebb956e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
