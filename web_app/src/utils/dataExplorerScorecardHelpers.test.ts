@@ -1,6 +1,6 @@
 // #5243: the scorecard opens from the site's own links (?state=AL&city=Tuscaloosa), not only from FIPS numbers.
 import { describe, expect, it } from 'vitest'
-import { placeGeoid7ForCity, stateFipsFromParam } from './dataExplorerScorecardHelpers'
+import { newestVintageWithFigures, placeGeoid7ForCity, stateFipsFromParam } from './dataExplorerScorecardHelpers'
 
 const STATES = [
   { fips: '01', code: 'AL' },
@@ -33,5 +33,19 @@ describe('placeGeoid7ForCity', () => {
     expect(placeGeoid7ForCity('Twin', trends, '01')).toBeNull()
     expect(placeGeoid7ForCity('Nowhere', trends, '01')).toBeNull()
     expect(placeGeoid7ForCity('Tuscaloosa', null, '01')).toBeNull()
+  })
+})
+
+describe('newestVintageWithFigures', () => {
+  const years = ['2011', '2012', '2013', '2022', '2023', '2024']
+  it('keeps the latest year when the area has a figure for it', () => {
+    expect(newestVintageWithFigures({ NAME: 'A', income: { '2022': 1, '2024': 2 } }, years, '2024')).toBe('2024')
+  })
+  it('goes back to the newest year the area has any figure for', () => {
+    expect(newestVintageWithFigures({ NAME: 'A', income: { '2012': 1, '2022': 2 }, age: { '2012': 3 } }, years, '2024')).toBe('2022')
+  })
+  it('stays on the latest year when there are no figures, or no area', () => {
+    expect(newestVintageWithFigures({ NAME: 'A', income: { '2022': null } }, years, '2024')).toBe('2024')
+    expect(newestVintageWithFigures(undefined, years, '2024')).toBe('2024')
   })
 })

@@ -21,6 +21,8 @@ import {
   paceVsBenchOneLiner,
   placeGeoid7ForCity,
   placeGeoid7FromParam,
+  newestVintageWithFigures,
+  primarySeriesRowForScorecard,
   primaryValueForSlug,
   trendArrowMagnitude,
   windowPctForSlug,
@@ -695,11 +697,18 @@ export default function DataExplorerScorecardPage() {
     return uniq
   }, [manifest?.vintages, stateTrends?.vintages, scoreSub.level, countyTrends?.vintages, placeTrends?.vintages])
 
-  const displayVintage = useMemo(() => {
+  const latestVintage = useMemo(() => {
     const mv = manifest?.vintage != null ? String(manifest.vintage).trim() : ''
     if (mv && vintages.includes(mv)) return mv
     return vintages.length ? String(vintages[vintages.length - 1]!).trim() : '2024'
   }, [manifest?.vintage, vintages])
+
+  // A county or city whose file stops earlier shows its own newest year, and the page says which (#5243).
+  const displayVintage = useMemo(() => {
+    if (!locationFips || !stateTrends || scoreSub.level === 'state') return latestVintage
+    const row = primarySeriesRowForScorecard(stateTrends, countyTrends, placeTrends, locationFips, scoreSub)
+    return newestVintageWithFigures(row, vintages, latestVintage)
+  }, [locationFips, stateTrends, countyTrends, placeTrends, scoreSub, vintages, latestVintage])
 
   const manifestSlugSet = useMemo(() => new Set((manifest?.metrics ?? []).map((m) => m.slug)), [manifest?.metrics])
 
@@ -1133,6 +1142,11 @@ export default function DataExplorerScorecardPage() {
                 <h2 className="mt-1 font-serif text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                   {selectedPlaceLabel}
                 </h2>
+                {displayVintage !== latestVintage && (
+                  <p className="mt-2 text-sm leading-snug text-slate-700" data-testid="scorecard-older-year">
+                    The newest figures we hold for {selectedPlaceLabel} are from {displayVintage}.
+                  </p>
+                )}
                 <p className="mt-3 text-sm leading-snug text-slate-600">
                   {trendPanorama.total === 0 ? (
                     <span>

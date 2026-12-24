@@ -128,6 +128,17 @@ export function seriesValue(
   return trendCell(ser, vy)
 }
 
+/**
+ * The year the scorecard shows for this area: the latest published one, or, when the area has no figure for it, the
+ * newest year it has any (#5243: Alabama's city file stops at 2022 while the bundle's latest year is 2024, so every
+ * city's page was blank). With no figures at all the latest year stays.
+ */
+export function newestVintageWithFigures(row: Record<string, unknown> | undefined, vintages: readonly string[], latest: string): string {
+  const has = (vy: string) => row != null && Object.keys(row).some((slug) => seriesValue(row, slug, vy) != null)
+  if (!row || has(latest)) return latest
+  return [...vintages].sort((a, b) => Number(b) - Number(a)).find((vy) => Number(vy) < Number(latest) && has(vy)) ?? latest
+}
+
 export function primarySeriesRow(
   trends: TrendsLite | null | undefined,
   stateFips: string | null,
