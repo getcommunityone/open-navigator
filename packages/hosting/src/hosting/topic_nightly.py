@@ -59,6 +59,10 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "topic_transcript_link",  # incremental: the served quote links
     "student_event_video",
     "int_recorded_meeting",
+    # Two YouTube videos of one meeting (#3272): the candidates, the pairs not scored yet, and the matches.
+    "int_meeting_copy__youtube_group",
+    "int_meeting_copy__youtube_pair",
+    "int_meeting_copy__youtube",
     "meeting_source_map",
     # The counts every map and share reads (#5103). They used to refresh only by hand, so the maps fell behind.
     "topic_meeting",

@@ -98,8 +98,9 @@ date it by `meeting_source_map.meeting_date`.
 
 Search (`/api/search`, `meetings` and `documents`) lists and counts one result per key too (#3271, see [Unified search](../guides/unified-search.md)).
 
-**The rule: no match beats a wrong merge.** Only an Open Publica copy is ever merged, and only onto a YouTube or platform
-copy, on evidence:
+**The rule: no match beats a wrong merge.** Two YouTube videos merge only by the rule under
+[Two YouTube videos of one meeting](#two-youtube-videos-of-one-meeting-3272). An Open Publica copy is merged only onto a
+YouTube or platform copy, on evidence:
 
 1. **Same recording.** Open Publica's own source is our YouTube video.
 2. **Same clip.** Open Publica's source is the Granicus clip (portal and `clip_id`) whose captions we hold.
@@ -143,6 +144,40 @@ a correction by itself, because they write most titles from the same date.
 - **Dates corrected.** 676 Open Publica meetings take a different date than Open Publica's corrected `meeting_date`
   (Alabama 9): 589 from the matched YouTube copy and 87 from the Granicus clip. Against Open Publica's raw date, 861
   (Alabama 10).
+
+### Two YouTube videos of one meeting (#3272)
+
+A meeting can be on YouTube twice: uploaded again, clipped, or posted as "Part 1" and "Part 2". Candidates are videos of
+the same government on the same date whose titles match once the part number, "re-upload" and the language are taken out
+(`int_meeting_copy__youtube_group`). Then `int_meeting_copy__youtube` merges them by one of two rules:
+
+- **Same words (`same_title_overlap`).** 60 passages of 40 characters, evenly spaced through the shorter transcript, are
+  looked for word for word in the longer one (`int_meeting_copy__youtube_pair`). At least 40% must be there. The longest
+  video is the main one. A transcript under 1,500 characters proves nothing.
+- **Different part numbers (`same_meeting_part`).** The titles say "Part 1" and "Part 2", or "1 of 3" and "2 of 3". The
+  lowest part is the main one. A video with no number is the first part only when no other video is numbered 1. A group
+  with one part number twice, and different words, is left alone.
+
+**Why the title and date aren't enough.** Of 4,661 pairs with the same title and date (2026-12-23), 2,645 share almost no
+words (under 5% of passages): two boards under one title, a wrong date on one copy, or a second half nobody labelled. The
+other pairs fall clearly on one side: 1,792 share 40% or more, and only 224 lie between. Those 224 stay apart.
+
+**Checked by hand.** In 120 merged pairs, 70 of them scoring 40% to 60%, the shared passages come in the same order in
+both videos (in 117 pairs at least 9 in 10 do; the lowest is 77%), and the openings of the lowest five are the same
+speech, so all 120 are one recording. Different meetings share set phrases, not an order. All 70 part groups sampled
+name one meeting. `assert_meeting_copy_youtube_known_pairs_3272` holds 14 of the closest matches and 12 pairs that
+are different meetings.
+
+**Parts are one meeting, not one recording.** They count once, and a topic heard in any part counts for the meeting. Each
+part keeps its own page, its own search result and its own transcript, and the paid read may still read each part.
+Mentions per meeting and trending words read the part the count keeps, so words said only in another part are not in them.
+
+RESULT_LINE
+
+**Left unmatched on purpose.** Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
+and a score between 0.02 and 0.05. Read by hand, some are the same meeting (Tuscaloosa, Plano) and some are not (a San
+Francisco board meeting and a news clip), so no rule is safe. Open Publica meetings with no transcript match by
+recording or clip only; they are never counted as recorded meetings, so they don't move a share.
 
 ## Mentions per meeting: how a mention is counted (#2559)
 

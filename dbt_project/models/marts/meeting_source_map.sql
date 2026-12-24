@@ -23,8 +23,13 @@
     PK : source_id.  meeting_key is the source_id of the meeting's main copy, so every key is itself a row.
     FK : jurisdiction_id -> jurisdictions.
 
-    THE RULE. Only an Open Publica copy is ever merged, and only onto a YouTube or platform copy (the one we play and
-    read). No match beats a wrong merge: an Open Publica meeting that nothing proves is a copy stays its own meeting.
+    THE RULE. No match beats a wrong merge: a copy that nothing proves is a copy stays its own meeting.
+    Two YouTube videos (#3272, int_meeting_copy__youtube), of the same government, date and title:
+      a. same_title_overlap: the shorter one's words are in the longer one, passage for passage; or
+      b. same_meeting_part: the titles give different part numbers ("Part 1", "Part 2"). The lowest part is the main
+         one. The parts are one meeting but not one recording: don't read or show one in place of another.
+    An Open Publica copy, only onto a YouTube or platform copy (the one we play and read), and then onto that copy's
+    own main video when a or b gives it one:
       1. same_recording: Open Publica's own recording is the YouTube video (their source_url names it).
       2. same_clip: Open Publica's source_url is the same Granicus clip (portal and clip_id) whose captions we hold.
       3. transcript_overlap: the two transcripts share the same spoken lines (int_meeting_copy__overlap). Both are cut
@@ -170,6 +175,13 @@ recording_date as (
     from recording as r
 ),
 
+-- #3272: YouTube videos that belong to another YouTube video's meeting. main_id never has a row of its own there.
+youtube_copy as (
+    select y.video_id, y.main_id, y.match_rule, y.match_score
+    from {{ ref('int_meeting_copy__youtube') }} as y
+    join recording as r on r.source_id = y.main_id
+),
+
 op_clip_date as (
     select o.source_id, min(c.clip_date) as clip_date
     from op as o
@@ -204,10 +216,10 @@ source as (
 
 select
     s.source_id::text                                                       as source_id,
-    coalesce(m.rec_id, s.source_id)::text                                   as meeting_key,
+    coalesce(yk.main_id, m.rec_id, s.source_id)::text                       as meeting_key,
     s.source::text                                                          as source,
-    coalesce(m.match_rule, 'own')::text                                     as match_rule,
-    m.score::numeric                                                        as match_score,
+    coalesce(m.match_rule, yk.match_rule, 'own')::text                      as match_rule,
+    case when m.op_id is null then yk.match_score else m.score end::numeric  as match_score,
     coalesce(rd_key.meeting_date, oc.clip_date, s.source_meeting_date)::date as meeting_date,
     s.source_meeting_date::date                                             as source_meeting_date,
     s.is_recorded::boolean                                                  as is_recorded,
@@ -217,5 +229,6 @@ select
     s.jurisdiction_name::text                                               as jurisdiction_name
 from source as s
 left join matched as m on m.op_id = s.source_id
-left join recording_date as rd_key on rd_key.source_id = coalesce(m.rec_id, s.source_id)
+left join youtube_copy as yk on yk.video_id = coalesce(m.rec_id, s.source_id)
+left join recording_date as rd_key on rd_key.source_id = coalesce(yk.main_id, m.rec_id, s.source_id)
 left join op_clip_date as oc on oc.source_id = s.source_id

@@ -329,7 +329,8 @@ _MEETING_OPENPUBLICA_SQL = """
     SELECT o.meeting_id, o.title, o.meeting_date, o.summary, o.topics, o.openpublica_url
     FROM meeting_source_map k
     JOIN meeting_openpublica o ON 'openpublica:' || o.meeting_id = k.source_id
-    WHERE k.meeting_key = $1 AND k.source = 'openpublica' AND NULLIF(btrim(o.summary), '') IS NOT NULL
+    WHERE k.meeting_key = (SELECT meeting_key FROM meeting_source_map WHERE source_id = $1)
+      AND k.source = 'openpublica' AND NULLIF(btrim(o.summary), '') IS NOT NULL
     ORDER BY CASE k.match_rule WHEN 'same_recording' THEN 0 WHEN 'same_clip' THEN 1 ELSE 2 END,
              k.match_score DESC NULLS LAST, o.meeting_id
     LIMIT 1
@@ -707,7 +708,9 @@ async def get_meeting_by_video(
             async with pool.acquire() as conn:
                 key = video_id
                 try:
-                    key = (await conn.fetchval(_MEETING_KEY_SQL, video_id)) or video_id
+                    # Open Publica ids only: a "Part 2" video shares its meeting's key but keeps its own page (#3272).
+                    if is_op:
+                        key = (await conn.fetchval(_MEETING_KEY_SQL, video_id)) or video_id
                 except Exception as k_err:  # noqa: BLE001 - map not published: the recording is its own meeting
                     logger.warning("meeting_source_map lookup failed for {}: {}", video_id, k_err)
                 emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, key) if _VIDEO_ID_RE.match(key) else None

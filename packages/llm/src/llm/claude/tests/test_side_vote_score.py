@@ -316,6 +316,9 @@ def test_candidates_read_one_copy_per_meeting() -> None:
     sql = " ".join(svs.CANDIDATES_SQL.split())
     assert "left join gold.meeting_source_map k on k.source_id = l.video_id" in sql
     assert "where k2.meeting_key = l.meeting_key" in sql
+    # #3272: "Part 2" holds words Part 1 doesn't, so neither part stands in for the other.
+    assert "when k.match_rule = 'same_meeting_part' then l.video_id" in sql
+    assert "k2.match_rule <> 'same_meeting_part'" in sql
     assert "y.video_id = l.meeting_key and y.topic_id = l.topic_id" in sql
     assert sql.count("%s") == 4
 

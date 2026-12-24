@@ -392,7 +392,8 @@ async def get_openpublica_meeting_by_video(video_id: str) -> Optional[OpenPublic
                     row = await conn.fetchrow(
                         f"""SELECT {_DETAIL_COLS} FROM meeting_source_map k
                             JOIN meeting_openpublica m ON 'openpublica:' || m.meeting_id = k.source_id
-                            WHERE k.meeting_key = $1 AND k.source = 'openpublica'
+                            WHERE k.meeting_key = (SELECT meeting_key FROM meeting_source_map WHERE source_id = $1)
+                              AND k.source = 'openpublica'
                             ORDER BY CASE k.match_rule WHEN 'same_recording' THEN 0 WHEN 'same_clip' THEN 1 ELSE 2 END,
                                      k.match_score DESC NULLS LAST, m.meeting_id
                             LIMIT 1""",
