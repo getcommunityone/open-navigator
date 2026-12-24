@@ -29,11 +29,15 @@ unit_tests:
           - {video_id: 'no_state', document_type: 'transcript', state_code: 'TX', content_length: 900}
           - {video_id: 'agenda', document_type: 'agenda', state_code: 'IL', content_length: 900}
       - input: ref('int_recorded_meeting__placed')
-        rows:
-          - {video_id: 'moved', state_code: 'IN', state: 'Indiana'}
-          - {video_id: 'same', state_code: 'AL', state: 'Alabama'}
-          - {video_id: 'no_state', state_code: null, state: null}
-          - {video_id: 'agenda', state_code: 'IN', state: 'Indiana'}
+        format: sql  # an ephemeral model takes its fixture as SQL
+        rows: |
+          select 'moved'::text as video_id, 'IN'::text as state_code, 'Indiana'::text as state
+          union all
+          select 'same', 'AL', 'Alabama'
+          union all
+          select 'no_state', null, null
+          union all
+          select 'agenda', 'IN', 'Indiana'
     expect:
       rows:
         - {video_id: 'moved', state_code: 'IN', state: 'Indiana'}
