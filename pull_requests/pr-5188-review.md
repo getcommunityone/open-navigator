@@ -3,36 +3,30 @@ pr: 5188
 branch: fix/5183-mcp-participation-get
 title: "fix(mcp): get_meeting_participation calls the client method that exists"
 author: jcbowyer
-reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 30a3d8d3c21c6295905cc1836990898ed55a5db2
+reviewed_at: 2026-12-23
+reviewer: claude-code
+head_sha: 1934498ea829a10b981178b0f2d4adb8e4d2c8e8
 verdict: approve
 ---
 
-# PR Review: fix(mcp): get_meeting_participation calls the client method that exists
+# PR Review: get_meeting_participation calls the client method that exists
 
 ## Summary
 
-Automated review (#648) for PR #5188 on `fix/5183-mcp-participation-get`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #5183. One call in the MCP server changes from a method that doesn't exist to `get_json`, with a 404 handled. This
+review was written by the session that wrote the change.
 
-## Scope of Change
+## Evidence
 
-- `packages/mcp-server/src/navigator_mcp/tools.py`
-- `packages/mcp-server/tests/test_meeting_participation.py`
+- `packages/mcp-server/tests`: 134 passed. The three participation tests fail on the old code with `AttributeError`.
+- Run against the local API, the tool returns Tuscaloosa's checked instructions.
 
-## CI Status
+## Checks
 
-See the PR checks on `30a3d8d3c21c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Contract:** same tool name and output keys. A 404 gives `available: false` and a note.
+- **Tests:** the real `NavigatorAPI` over a stubbed network replaces the fake that hid the bug.
+- **Fabricated data, privacy, neutrality:** no text or data changes; the address served is the city clerk's official one.
+- **Docs:** none needed; the documented behaviour is what now works.
 
 ## Findings
 
@@ -42,11 +36,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
