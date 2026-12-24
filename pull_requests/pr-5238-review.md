@@ -5,7 +5,7 @@ title: "fix(topics): count a meeting under its reviewed state on topic pages (#5
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: Claude Opus 5.6 (local session)
-head_sha: 972c6858878230cda7d43615b327ca7749e2b093
+head_sha: 97601d484528d31fafa04c7b1c867470e43571ff
 verdict: approve-with-nits
 ---
 
@@ -23,6 +23,8 @@ Topic links and topic counts now use the reviewed state of a recording, as the r
 - The first full run left 11, all data center meetings corrected in the YouTube catalog, not the transcripts. That topic now
   takes the recorded meeting's state, which covers both.
 - Cost: about 2 minutes more a night for the correction table.
+- All 271 database tests were run on a throwaway database: 270 passed and 1 failed only for want of the table in its setup,
+  since fixed and passing.
 - Tests: new links, saved links, the state's full name, and a correction taken back, on a throwaway database.
 
 ## Findings
