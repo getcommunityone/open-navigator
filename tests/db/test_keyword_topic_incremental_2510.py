@@ -151,6 +151,7 @@ INSERT INTO tmp_event_documents VALUES
     ('v_old', 'transcript', 'AL', 'Calera',  500, to_tsvector('english', 'ordinance on firearms'), '2026-01-01'),
     ('v_new', 'transcript', 'AL', 'Auburn',  500, to_tsvector('english', 'debate about firearms'), '2026-12-01'),
     ('v_off', 'transcript', 'AL', 'Athens',  500, to_tsvector('english', 'roads and sewers'),       '2026-12-01');
+CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
 -- The table as an earlier run left it: v_old linked under hash h1, plus a link whose transcript has since left.
 CREATE TEMP TABLE tmp_this (
     video_id text, topic_id text, topic_name text, state_code text, jurisdiction_name text, n_phrase_hits integer,
@@ -188,6 +189,30 @@ def test_incremental_run_scans_only_new_transcripts_and_drops_departed_ones(seed
             assert {r[0] for r in cur.fetchall()} == {"v_new"}  # v_old was scanned before; v_off has no phrase
             _merge_and_sync(cur, _model(cur, incremental=True))
             assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}  # v_gone left event_documents
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_reviewed_state_reaches_new_links_and_saved_ones(seeded_db: str) -> None:
+    """#5237: Hammond, Indiana meetings kept counting for Illinois, because a link took its transcript's state."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            cur.execute(
+                "INSERT INTO tmp_int_transcript_place_correction VALUES ('v_old', 'GA', 'Georgia'), ('v_new', 'IN', 'Indiana')"
+            )
+            _merge_and_sync(cur, _model(cur, incremental=True))
+            cur.execute("SELECT video_id, state_code, jurisdiction_name FROM tmp_this")
+            assert set(cur.fetchall()) == {("v_old", "GA", "Calera"), ("v_new", "IN", "Auburn")}
+            # Corrections that no longer name these recordings: the transcript's own state comes back.
+            cur.execute("UPDATE tmp_int_transcript_place_correction SET video_id = 'another_' || video_id")
+            cur.execute(_hook())
+            cur.execute("SELECT DISTINCT state_code FROM tmp_this")
+            assert cur.fetchall() == [("AL",)]
     finally:
         conn.close()
 

@@ -1,0 +1,51 @@
+{
+  "name": "site-nav-ux",
+  "title": "Site navigation & approved sitemap UX goal",
+  "target_score": 9.0,
+  "max_rounds": 8,
+  "plateau_rounds": 2,
+  "base_url": "http://localhost:5173",
+  "screenshot_dir": ".playwright-mcp",
+  "schema_path": "goals/ux-grade.schema.json",
+  "doc_path": "web_docs/docs/development/target-sitemap-and-ux-goals.md",
+  "remote_control_url": "https://antigravity.google.com",
+  "capture_command": [
+    "node",
+    "e2e/ux-grade-shots.mjs",
+    "{base_url}",
+    "{round_dir}",
+    "grade"
+  ],
+  "capture_cwd": "web_app",
+  "allowed_edit_paths": [
+    "web_app/",
+    "web_docs/docs/development/"
+  ],
+  "views": [
+    "D1",
+    "D2",
+    "D3",
+    "P1",
+    "P2",
+    "P3"
+  ],
+  "must_pass_checks": [
+    "Top nav contains Your Town, Topics/Stories, Maps/Explore, Search, and auth-only Sign in (decision A & E).",
+    "Clicking a topic pill always navigates to /stories/:id and never scroll-jumps on / (decision B).",
+    "Desktop home (1440x900) shows a compact headline + inline town finder with the interactive map above the fold and no duplicate 3-column links (decision C).",
+    "Phone map top edge stays under 380 px with a visible colour legend on the first screen.",
+    "Town front page (D2/P2) does not repeat the same generic council-chamber placeholder image on consecutive Coming up cards (decision D).",
+    "SidesBlock pro/con quotes visually distinguish for (teal/green) and against (red) using the same tokens as the map (decision F).",
+    "No 'Loading...', clipped labels, or overlapping cards visible in any viewport."
+  ],
+  "critics": [
+    {
+      "name": "antigravity",
+      "kind": "agy"
+    },
+    {
+      "name": "claude",
+      "kind": "claude"
+    }
+  ]
+}

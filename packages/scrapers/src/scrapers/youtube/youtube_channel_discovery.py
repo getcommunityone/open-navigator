@@ -47,6 +47,7 @@ from scrapers.youtube.youtube_api_keys import (
     is_quota_error,
 )
 from scrapers.youtube.vidnavigator_search import VidNavigatorSearch, channels_from_videos, meeting_query
+from scrapers.youtube.ytdlp_search import YtDlpSearch
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 YOUTUBE_OEMBED_URL = "https://www.youtube.com/oembed"
@@ -151,8 +152,15 @@ class YouTubeChannelDiscovery:
     
     #: VidNavigator search (#4887); ``None`` (an object built without ``__init__``) means off.
     vidnav: VidNavigatorSearch | None = None
+    #: yt-dlp ``ytsearch:`` fallback (#5197); ``None`` means off.
+    ytdlp_search: YtDlpSearch | None = None
 
-    def __init__(self, youtube_api_key: str | None = None, vidnavigator: VidNavigatorSearch | None = None):
+    def __init__(
+        self,
+        youtube_api_key: str | None = None,
+        vidnavigator: VidNavigatorSearch | None = None,
+        ytdlp_search: YtDlpSearch | None = None,
+    ):
         """
         Initialize YouTube discovery.
         
@@ -167,10 +175,14 @@ class YouTubeChannelDiscovery:
         self.api_calls_skipped = 0
         # #5051: VidNavigator searches that answered (a cached answer counts); a failed call doesn't.
         self.vidnav_searches_finished = 0
+        # #5197: yt-dlp flat-search fallback calls that answered; a failed call doesn't.
+        self.ytdlp_searches_finished = 0
         # Set once the API answers 429 or every key is out of quota: later searches are skipped for the run (#3689).
         self.api_search_stopped = False
         # VidNavigator's YouTube search, run alongside the API search (#4887); no key leaves it off.
         self.vidnav = vidnavigator if vidnavigator is not None else VidNavigatorSearch.from_env()
+        # yt-dlp flat search fallback when neither Google nor VidNavigator can search (#5197).
+        self.ytdlp_search = ytdlp_search if ytdlp_search is not None else YtDlpSearch.from_env()
         # #772: video ids embedded on the pages the last website scrape read (page order, no repeats)
         self.last_embedded_video_ids: list[str] = []
         # Each dict: channel_url, checked_at (UTC ISO), discovery_method,
@@ -544,6 +556,14 @@ class YouTubeChannelDiscovery:
         # Both searches at once (#4887); each logs its own failures and returns [] for them.
         google_channels, vidnav_channels = await asyncio.gather(google_search(), vidnav_search())
 
+        current_for_search = getattr(self.key_pool, "current_for_search", None)
+        google_available = run_api and (current_for_search is None or current_for_search() is not None)
+        ytdlp_channels: list[dict] = []
+        if not found_own and not skip_search and not google_available and not run_vidnav and self._ytdlp_can_search():
+            ytdlp_channels = await self._search_ytdlp(
+                j_display_name, state_code, is_county=bool(county_name and not city_name)
+            )
+
         if use_domain_search:
             domain_channels = google_channels
             if domain_channels:
@@ -564,6 +584,7 @@ class YouTubeChannelDiscovery:
                             break
         name_hits = [] if use_domain_search else [(c, "API") for c in google_channels]
         name_hits += [(c, "VidNavigator") for c in vidnav_channels]
+        name_hits += [(c, "yt-dlp") for c in ytdlp_channels]
         seen_ids = {str(c.get('channel_id') or '') for c in discovered if c.get('channel_id')}
         for channel, source in name_hits:
             url = channel['channel_url']
@@ -1713,12 +1734,38 @@ class YouTubeChannelDiscovery:
             return data
 
     def searches_spent(self) -> bool:
-        """True when no search can run now: every key is out of searches (#4108) and VidNavigator can't search (#4887)."""
+        """True when no search can run now: Google, VidNavigator (#4887) and yt-dlp (#5197) are all unavailable."""
         google_spent = bool(self.api_key and self.key_pool.has_keys and self.key_pool.current_for_search() is None)
-        return google_spent and not self._vidnav_can_search()
+        return google_spent and not self._vidnav_can_search() and not self._ytdlp_can_search()
 
     def _vidnav_can_search(self) -> bool:
         return self.vidnav is not None and self.vidnav.can_search()
+
+    def _ytdlp_can_search(self) -> bool:
+        return self.ytdlp_search is not None and self.ytdlp_search.can_search()
+
+    async def _search_ytdlp(self, name: str, state_code: str, *, is_county: bool) -> list[dict]:
+        """Fallback channel search through ``yt-dlp`` ``ytsearch:`` when Google and VidNavigator cannot search (#5197)."""
+        query = meeting_query(name, state_code, is_county=is_county)
+        videos = await self.ytdlp_search.search_videos(query) if self.ytdlp_search is not None else None
+        if videos is None:
+            return []
+        self.ytdlp_searches_finished += 1
+        grouped = channels_from_videos(videos)
+        logger.info("yt-dlp search {!r}: {} video(s), {} channel(s)", query, len(videos), len(grouped))
+        channels: list[dict] = []
+        for hit in grouped:
+            channels.append({
+                **hit,
+                "channel_description": "",
+                "video_count": 0,
+                "subscriber_count": 0,
+                "view_count": 0,
+                "discovery_method": "ytdlp_search",
+                "confidence": 0.75,
+                "ytdlp_query": query,
+            })
+        return channels
 
     async def _search_vidnavigator(self, name: str, state_code: str, *, is_county: bool) -> list[dict]:
         """Channels behind a place's meeting videos on YouTube, found through VidNavigator (#4887).

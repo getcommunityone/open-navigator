@@ -187,6 +187,9 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
                 """
                 CREATE TEMP TABLE tmp_student_event_video (video_id text, reason text);
                 CREATE TEMP TABLE tmp_civicsearch_topic (topic_id int, query_id text, name text);
+                -- #5237: a data center meeting takes its reviewed state; with none it keeps its own
+                CREATE TEMP TABLE tmp_int_recorded_meeting (video_id text, state_code text, state text);
+                CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
                 CREATE TEMP TABLE tmp_data_center_meeting_mention (
                     video_id text, state_code text, state text, jurisdiction_name text, meeting_date date
                 );
