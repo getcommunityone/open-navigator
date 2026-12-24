@@ -23,18 +23,20 @@ l as materialized (
       and video_id in ({{ video_sql }})
 ),
 v as materialized (
-    select distinct video_id, split_part(video_id, ':', 2) as meeting_id from l
+    -- One lookup by key per meeting. A join to this view reads and cuts all ~66,000 transcripts for every batch.
+    select u.video_id,
+        (select s.segments from {{ ref('stg_openpublica__transcript') }} s where s.meeting_id = split_part(u.video_id, ':', 2)) as segments
+    from (select distinct video_id from l) u
 ),
 cap as materialized (
     select v.video_id, e.ordinality as n, (e.value ->> 'start')::numeric as cue_start, coalesce(e.value ->> 'text', '') as own_text
     from v
-    join {{ ref('stg_openpublica__transcript') }} s on s.meeting_id = v.meeting_id
-    cross join lateral jsonb_array_elements(s.segments) with ordinality as e(value, ordinality)
+    cross join lateral jsonb_array_elements(v.segments) with ordinality as e(value, ordinality)
 ),
 pos as materialized (
-    -- The character each caption starts at in the joined text.
-    select video_id, cue_start, sum(length(own_text) + 1) over (partition by video_id order by n) - length(own_text) as starts_at
-    from cap
+    -- The characters each caption covers in the joined text, the space after it included.
+    select video_id, cue_start, ends_at - length(own_text) as starts_at, ends_at
+    from (select *, sum(length(own_text) + 1) over (partition by video_id order by n) as ends_at from cap) c
 ),
 body as materialized (
     select video_id, string_agg(own_text, ' ' order by n) as full_text from cap group by video_id
@@ -45,13 +47,13 @@ hit as materialized (
     join q on q.topic_id = l.topic_id
     join body on body.video_id = l.video_id
 )
-select h.topic_transcript_link_id,
-    (select p.cue_start from pos p where p.video_id = h.video_id and p.starts_at <= h.at order by p.starts_at desc limit 1) as start_seconds
+select h.topic_transcript_link_id, p.cue_start as start_seconds
 from hit h
+join pos p on p.video_id = h.video_id and h.at between p.starts_at and p.ends_at
 where h.at > 0
 {%- endmacro %}
 
-{% macro recut_openpublica_start_seconds(batch=250, max_batches=0, dry_run=false) -%}
+{% macro recut_openpublica_start_seconds(batch=100, max_batches=0, dry_run=false) -%}
 {#-
     #2733: give Open Publica topic links with no start time the second their topic comes up, from Open Publica's own
     timed segments, so the quote's recording plays from the quote. Newest meetings first, `batch` meetings at a time,
@@ -72,6 +74,8 @@ where h.at > 0
         {{ log("recut_openpublica_start_seconds (dry run): " ~ res.rows[0][1] ~ " links in " ~ res.rows[0][0] ~ " meetings have no start time", info=true) }}
     {%- else -%}
         {%- do run_query("create temp table openpublica_start_todo as " ~ todo_sql) -%}
+        {%- do run_query("create unique index on openpublica_start_todo (n)") -%}
+        {%- do run_query("analyze openpublica_start_todo") -%}
         {%- do run_query("commit") -%}
         {%- set total = run_query("select count(*) from openpublica_start_todo").rows[0][0] | int -%}
         {%- set batches = (total / (batch | int)) | round(0, 'ceil') | int -%}

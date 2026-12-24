@@ -90,7 +90,7 @@ from `stg_openpublica__transcript` and leaves the 32 GB `event_documents` table 
   included. The captions are joined once per meeting and searched in one pass. A link whose keyword isn't in the captions
   keeps no start time, and its recording plays from the beginning.
 - **Run it:** `dbt run-operation recut_openpublica_start_seconds --args '{dry_run: true}'` counts first. A run takes the
-  newest meetings first and commits every batch (`batch`, default 250 meetings; `max_batches`, default all), so it can
+  newest meetings first and commits every batch (`batch`, default 100 meetings; `max_batches`, default all), so it can
   stop and go on later.
 - **It stays filled:** when the nightly job cuts a link again, `topic_transcript_link` reads the same segments.
 - **Measured:** RESULT_2733
