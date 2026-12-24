@@ -5,7 +5,7 @@ title: "feat(web_app): meeting topics, questions and camera locations on the dat
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: 68d50c95c2a155b7ee307fc21ff067ba6419b04f
+head_sha: c5cbd20f338087feea8f76c346ad83948a69ddac
 verdict: approve
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 ## Scope of Change
 
 - `pull_requests/pr-5289-review.md`
+- `web_app/src/api/rankings.ts`
 - `web_app/src/components/CensusMetricBrowserPanel.tsx`
 - `web_app/src/components/KpiSparkline.tsx`
 - `web_app/src/components/explorer/CameraLocations.tsx`
@@ -28,6 +29,8 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 - `web_app/src/components/explorer/MeetingTopicView.tsx`
 - `web_app/src/components/explorer/MeetingTopicsGroup.tsx`
 - `web_app/src/components/explorer/MeetingTrend.tsx`
+- `web_app/src/components/explorer/TopPlaces.test.ts`
+- `web_app/src/components/explorer/TopPlaces.tsx`
 - `web_app/src/pages/CensusDrilldownMapPage.tsx`
 - `web_app/src/utils/meetingMeasures.ts`
 - `web_app/src/utils/meetingTopics.ts`
@@ -35,7 +38,7 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 
 ## CI Status
 
-See the PR checks on `68d50c95c2a1`.
+See the PR checks on `c5cbd20f3380`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
