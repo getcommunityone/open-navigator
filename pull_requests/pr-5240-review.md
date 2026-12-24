@@ -4,60 +4,29 @@ branch: feat/5239-shelter-local-contact
 title: "feat(help): give the local homelessness contact when someone asks for shelter (#5239)"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
+reviewer: Claude Opus 5.6 (local session)
 head_sha: 1edcc7e1855d6fd912f00f47a25fc25b4f063365
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(help): give the local homelessness contact when someone asks for shelter (#5239)
 
 ## Summary
+A place's homeless services lead agency contact is now served by the API and by `find_help` when the need is shelter.
 
-Automated review (#648) for PR #5240 on `feat/5239-shelter-local-contact`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `api/routes/homeless_resources.py`
-- `dbt_project/contracts/continuum_of_care.odcs.yaml`
-- `dbt_project/contracts/continuum_of_care_jurisdiction.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/mcp-server/src/navigator_mcp/help.py`
-- `packages/mcp-server/tests/test_help.py`
-- `tests/test_api_homeless_resources.py`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/data-sources/continuums-of-care.md`
-- `web_docs/docs/development/help-agent-design.md`
-
-## CI Status
-
-See the PR checks on `1edcc7e1855d`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Checked
+- Local build of the two tables and their tests: 24 of 24 steps passed, and the local public views were published.
+- The endpoint on a branch API with real places: Tuscaloosa gives AL-506; Russell County, AL gives GA-505, which covers
+  99.9% of it across the state line; Dixie County, FL gives `available: false`, because HUD's map has a gap there.
+- 160 tests pass. `find_help` was checked by its tests, not by a call to a running MCP server.
+- Privacy: these are official work contacts HUD publishes for each agency. No resident data is served.
+- The answer carries the contact's year (2021) and its source link.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### Nits
+- Every contact dates from 2021, so some will be out of date. The year is in the answer; a newer HUD list would be better.
 
 ## Verdict
-
-**approve**
+**approve-with-nits**
