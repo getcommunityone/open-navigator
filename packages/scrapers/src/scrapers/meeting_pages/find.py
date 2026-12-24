@@ -987,6 +987,55 @@ def load_candidates(
     return sites, total
 
 
+def record_meeting_links_from_site_read(
+    conn: Any,
+    jurisdiction_id: str,
+    site_url: str,
+    meeting_links: Sequence[tuple[str, str]],
+) -> int:
+    """Persist ``SiteRead.meeting_links`` into ``bronze.bronze_meeting_page_found`` as ``kind='platform'`` (#5154)."""
+    if not meeting_links:
+        return 0
+    now = datetime.now(UTC)
+    findings = [
+        FoundMeetingPage(
+            jurisdiction_id=jurisdiction_id,
+            url=url,
+            kind="platform",
+            platform=platform,
+            found_on=site_url,
+            found_at=now,
+        )
+        for platform, url in meeting_links
+        if platform and url
+    ]
+    if not findings:
+        return 0
+    return upsert_findings(conn, findings)
+
+
+def has_recent_platform_meetings(
+    conn: Any,
+    jurisdiction_id: str,
+    *,
+    days: int = 30,
+    min_dates: int = 2,
+) -> bool:
+    """True when ``bronze.bronze_platform_meeting`` has meetings on ``min_dates``+ distinct dates in the last ``days`` days (#5154)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT COUNT(DISTINCT meeting_date)
+            FROM bronze.bronze_platform_meeting
+            WHERE jurisdiction_id = %s
+              AND meeting_date >= CURRENT_DATE - (%s * INTERVAL '1 day')
+            """,
+            (jurisdiction_id, days),
+        )
+        row = cur.fetchone()
+    return bool(row and int(row[0] or 0) >= min_dates)
+
+
 def upsert_findings(conn: Any, findings: Sequence[FoundMeetingPage]) -> int:
     """Create ``bronze.bronze_meeting_page_found`` if missing and upsert ``findings``."""
     with conn.cursor() as cur:
