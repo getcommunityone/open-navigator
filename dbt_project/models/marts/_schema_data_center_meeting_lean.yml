@@ -164,6 +164,8 @@ unit_tests:
                  null::text as jurisdiction_id, 'Tuscaloosa'::text as jurisdiction_name,
                  '2026-05-01'::date as meeting_date, 0::int as passage_index
           union all
+          select 'youtube', 'ytvid2', 'AL', null, 'Mobile', '2026-05-02'::date, 0
+          union all
           select 'openpublica', 'openpublica:m-against', 'AL', null, 'Mobile', '2026-06-01'::date, 0
           union all
           select 'openpublica', 'openpublica:m-official-only', 'AL', null, 'Mobile', '2026-06-02'::date, 0
@@ -176,6 +178,12 @@ unit_tests:
           union all select 'm-official-only', null, '2026-06-02 00:00:00+00'::timestamptz
           union all select 'm-tie', null, '2026-06-03 00:00:00+00'::timestamptz
           union all select 'm-on-youtube', 'ytvid1', '2026-06-04 00:00:00+00'::timestamptz
+          union all select 'm-on-copy', 'ytcopy', '2026-06-04 00:00:00+00'::timestamptz
+      # #3010: ytcopy is the shorter recording of ytvid2's meeting; an Open Publica meeting filmed there reads as ytvid2.
+      - input: ref('int_meeting_copy__youtube_direct')
+        format: sql
+        rows: |
+          select 'ytcopy'::text as video_id, 'ytvid2'::text as other_id, true as is_shorter
       - input: ref('openpublica_meeting_vote')
         format: sql
         rows: |
@@ -195,9 +203,11 @@ unit_tests:
           union all select 'm-tie', 'against', false, 'Ed F. opposed the data center.', null, 'c6'
           union all select 'm-tie', 'for', false, 'Flo G. supported the data center.', null, 'c7'
           union all select 'm-on-youtube', 'against', false, 'Gus H. opposed the data center.', null, 'c8'
+          union all select 'm-on-copy', 'against', false, 'Hal I. opposed the data center.', null, 'c9'
     expect:
       rows:
         - {video_id: ytvid1, public_lean: mostly_supported, reading_source: jev, public_against: false}
+        - {video_id: ytvid2, public_lean: mostly_opposed, reading_source: openpublica_comments, public_against: true}
         - {video_id: "openpublica:m-against", public_lean: mostly_opposed, reading_source: openpublica_comments,
            public_against: false}
         - {video_id: "openpublica:m-tie", public_lean: mixed, reading_source: openpublica_comments,

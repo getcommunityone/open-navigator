@@ -11,16 +11,23 @@
     event, its passages are handled by the school-district given-name rule at serve time). A test in
     tests/test_student_passages.py fails when this file and that module drift.
 
-    Read-only over topic_transcript_link and data_center_meeting_mention: it never rebuilds either (both are protected,
-    bronze-rebuild-plan-2026-11-30). Build with `dbt run --select student_event_video` only.
+    Read-only over topic_transcript_link: it never rebuilds it (protected, bronze-rebuild-plan-2026-11-30). Build with `dbt run --select student_event_video` only.
 */
 
 with titles as (
     select video_id::text as video_id, event_title::text as title from {{ ref('topic_transcript_link') }}
     where video_id is not null and event_title is not null
     union
-    select video_id::text, meeting_title::text from {{ ref('data_center_meeting_mention') }}
-    where video_id is not null and meeting_title is not null
+    -- The titles data_center_meeting_mention takes, read from its sources (#3010): that model leaves out copies of a
+    -- meeting, and which videos are copies depends on int_recorded_meeting, which reads this one.
+    select video_id::text, title::text from {{ ref('event_youtube_with_jurisdiction') }}
+    where title is not null and video_id in (select video_id from {{ ref('int_data_center_transcript__passage') }})
+    union
+    select video_id::text, event_title::text from {{ ref('event_documents') }}
+    where document_type = 'transcript' and event_title is not null and video_id in (select video_id from {{ ref('int_data_center_transcript__passage') }})
+    union
+    select 'openpublica:' || meeting_id, title::text from {{ ref('meeting_openpublica') }}
+    where title is not null and meeting_id in (select meeting_id from {{ ref('int_data_center_openpublica__passage') }})
 ),
 
 marked as (

@@ -72,17 +72,28 @@ youtube_keys as (
     select distinct video_id from {{ ref('data_center_meeting_mention') }} where source = 'youtube'
 ),
 
+-- #3010: a recording left out as a copy, and the recording of the same meeting that is kept.
+copy_of as (
+    select distinct on (d.video_id) d.video_id, d.other_id
+    from {{ ref('int_meeting_copy__youtube_direct') }} as d
+    where d.other_id in (select video_id from youtube_keys)
+      and d.video_id not in (select video_id from youtube_keys)
+    order by d.video_id, d.is_shorter desc, d.other_id
+),
+
 -- #2904: sided public comments on a data center, per meeting key (the YouTube video_id when we also read that
 -- recording, else 'openpublica:' || meeting_id). Officials are never counted as the public.
 op_comment as (
     select
         case when mo.video_id in (select video_id from youtube_keys) then mo.video_id
+             when co.other_id is not null then co.other_id
              else 'openpublica:' || c.meeting_id end                        as video_id,
         -- #4040: the side on data centers where the comment was read against the data-centers questions
         count(*) filter (where {{ openpublica_side_on_centers('c.side', 'ds') }} = 'for')     as comments_for,
         count(*) filter (where {{ openpublica_side_on_centers('c.side', 'ds') }} = 'against') as comments_against
     from {{ ref('openpublica_meeting_comment') }} as c
     inner join {{ ref('meeting_openpublica') }} as mo on mo.meeting_id = c.meeting_id
+    left join copy_of as co on co.video_id = mo.video_id
     left join {{ ref('openpublica_meeting_vote') }} as v on v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
     left join {{ ref('int_openpublica_comment__data_center_side') }} as ds
         on ds.openpublica_meeting_comment_id = c.openpublica_meeting_comment_id
