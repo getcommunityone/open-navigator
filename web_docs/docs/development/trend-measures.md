@@ -199,6 +199,14 @@ full recording, all the parts take the full recording's key (North Miami, FL).
 346,225 to 340,497 (1.7% fewer: 2.2% in 2018, 1.4% in 2025, 0.8% in 2026). Topic meetings fall 1.0%. No meeting that was
 already joined came apart.
 
+**Comments and data center meetings use one recording.** `meeting_comment` and `data_center_meeting_mention` leave out a
+recording when they hold another one with the same words (`int_meeting_copy__youtube_direct`), so a speaker is not counted
+twice. They keep the recording Jev has read, else the longer one. Parts of a meeting all stay: each has its own words.
+
+*Comments, local warehouse, 2026-12-24.* 216,974 comments become 212,177. The national count of heated turns on data
+centers goes from 1,186 to 1,018, and 14 of 56 top concerns no longer have the 20 speaker turns the rule asks for. The
+largest copies read almost the same number of speakers twice (Reno, NV on 2026-04-22: 71 and 68).
+
 #### Left unmatched on purpose
 
 Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
