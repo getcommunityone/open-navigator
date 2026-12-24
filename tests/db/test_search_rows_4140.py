@@ -36,7 +36,7 @@ FROM generate_series(1, 4) n;
 """
 
 
-def _run(dsn: str, setup: str = "") -> dict:
+def _run(dsn: str, setup: str = "", query: str = "zoning") -> dict:
     async def go():
         conn = await asyncpg.connect(dsn)
         try:
@@ -55,22 +55,24 @@ def _run(dsn: str, setup: str = "") -> dict:
 
             orig = search_postgres.get_db_pool
             search_postgres.get_db_pool = pool
-            search_postgres._stored_transcript_tsv = None
+            search_postgres._stored_transcript_tsv = search_postgres._stored_transcript_tsv_filled = None
             search._count_cache.clear()
             try:
-                kw = {"query": "zoning", "state": "AL"}
+                kw = {"query": query, "state": "AL"}
                 docs = await search_postgres.search_meeting_documents_pg(**kw)
                 return {
                     "meetings": [r.metadata["video_id"] for r in await search_postgres.search_events_pg(limit=25, **kw)],
                     "meetings_total": await search.count_events(**kw),
+                    "transcripts_total": await search.count_documents(**kw),
                     "transcripts": [r.metadata["video_id"] for r in await search_postgres.search_documents_pg(**kw)],
                     "stored": search_postgres._stored_transcript_tsv,
+                    "filled": search_postgres._stored_transcript_tsv_filled,
                     "documents": [(r.metadata["document_id"], "<mark>" in r.description) for r in docs],
                     "documents_total": await search.count_meeting_documents(**kw),
                 }
             finally:
                 search_postgres.get_db_pool = orig
-                search_postgres._stored_transcript_tsv = None
+                search_postgres._stored_transcript_tsv = search_postgres._stored_transcript_tsv_filled = None
                 search._count_cache.clear()
         finally:
             await conn.close()
@@ -100,3 +102,25 @@ def test_meeting_documents_are_ranked_and_the_match_is_shown_even_late_in_a_long
     assert out["documents_total"] == 3
     assert out["documents"][0] == ("d2", True)
     assert sorted(out["documents"]) == [("d1", True), ("d2", True), ("d3", True)]
+
+
+STORED = (
+    "ALTER TABLE event_documents ADD COLUMN content_tsv tsvector; "
+    "UPDATE event_documents SET content_tsv = to_tsvector('english', content){where};"
+)
+
+
+@pytest.mark.parametrize("query", ['"zoning hearing"', '"mention of zoning"', '"zoning roads"'])
+def test_a_quoted_name_finds_the_same_with_and_without_the_stored_column(seeded_db, query):
+    parsed = _run(seeded_db, query=query)
+    stored = _run(seeded_db, STORED.format(where=""), query=query)
+    partly = _run(seeded_db, STORED.format(where=" WHERE event_document_id <> 22"), query=query)
+    assert (stored["filled"], partly["filled"]) == (True, False)
+    for key in ("meetings", "meetings_total", "transcripts", "transcripts_total"):
+        assert parsed[key] == stored[key] == partly[key], key
+
+
+def test_a_quoted_name_is_looked_up_in_the_stored_column(seeded_db):
+    """The stored column answers, not the text (#4366): the text is changed after the column is filled."""
+    out = _run(seeded_db, STORED.format(where="") + "UPDATE event_documents SET content = 'x';", query='"mention of zoning"')
+    assert out["transcripts"] == ["yt_text"] and out["transcripts_total"] == out["meetings_total"] == 1

@@ -1,0 +1,4 @@
+video_id,check_kind,verdict,evidence
+g-knW-V2JoQ,place,filing_right,"Title: 03-17-2026 Cullman County Commission Meeting; the transcript misheard Cullman as Coleman"
+n4gZw5SIeOg,place,filing_right,"Same body and channel as g-knW-V2JoQ; the transcript misheard Cullman as Coleman"
+wlU4FGDBSbg,place,filing_wrong,"The body heard is the Russell County Commission (Phenix City is the county seat). Not in the YouTube list, so the override seed can't move it; it stays under Phenix City until its LocalView record is corrected"

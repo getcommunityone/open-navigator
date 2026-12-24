@@ -186,4 +186,21 @@ schema:
     name: sources
     logicalType: string
     physicalType: text
-    description: 'Comma list of where the body was found: youtube, platform, document, roster.'
+    description: 'Comma list of where the body was found: youtube, platform, document, roster, legistar, openstates, civicpatch. Empty when no record names it (#2536): a government has a main body by law, but we have not seen this one.'
+  - id: name_source
+    name: name_source
+    logicalType: string
+    physicalType: text
+    description: 'Where body_name comes from (#2536): observed (its meetings), source (a named source such as CivicPatch or Legistar) or default (the usual name for its state and type). Never show a default as observed.'
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - observed
+        - source
+        - default
+      mustBe: 0
+      dimension: conformity
+      severity: error

@@ -40,6 +40,8 @@ models:
         description: "Name of the meeting body as heard; null when not given."
       - name: place_heard
         description: "Name of the place as heard; null when not given."
+      - name: date_heard
+        description: "Date a speaker says this meeting is held on; null when none was said, when it isn't a real date, or when the read is older than pass2-v5, which first asked (#3345)."
       - name: is_public_meeting
         description: "The report's answer to whether the recording is a public government meeting."
       - name: turn_count

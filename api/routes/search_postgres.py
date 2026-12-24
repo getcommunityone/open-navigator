@@ -7,6 +7,7 @@ from urllib.parse import quote
 from loguru import logger
 import asyncio
 import asyncpg
+from bisect import bisect_right
 import csv
 from functools import lru_cache
 import json
@@ -177,6 +178,8 @@ _db_pool_lock: asyncio.Lock | None = None
 
 # Does event_documents have the stored content_tsv here? None until has_stored_transcript_tsv has looked.
 _stored_transcript_tsv: Optional[bool] = None
+# Is it filled for every transcript? None until phrase_on_stored_tsv has looked.
+_stored_transcript_tsv_filled: Optional[bool] = None
 
 
 def _parse_speaker_slugs(value: Any) -> List[str]:
@@ -2587,12 +2590,12 @@ async def search_events_pg(
 
         async with pool.acquire() as conn:
             try:
-                rows = await conn.fetch(events_sql(keyed=True), *params)
+                rows = await conn.fetch(await phrase_on_stored_tsv(conn, events_sql(keyed=True), q), *params)
             except Exception as map_err:  # only the missing map is retried, anything else re-raises
                 if not is_missing_meeting_source_map(map_err):
                     raise
                 logger.warning("meeting_source_map not published; meetings listed per copy: {}", map_err)
-                rows = await conn.fetch(events_sql(keyed=False), *params)
+                rows = await conn.fetch(await phrase_on_stored_tsv(conn, events_sql(keyed=False), q), *params)
             body_by_video = await attach_meeting_body_fields(conn, [r['video_id'] for r in rows])
 
             results = []
@@ -2671,6 +2674,7 @@ async def search_events_pg(
                         }
                     ))
 
+            await open_at_quoted_name(q, results)
             logger.info(f"📅 PostgreSQL events search: {len(results)} results")
             return results
 
@@ -2695,7 +2699,12 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
     typos that keep the leading letter, e.g. "flouride" -> "fluoride"). Any
     error (e.g. the lexicon table not yet built) yields None — fuzzy fallback
     is best-effort and never breaks the primary search.
+
+    A name in double quotes is never corrected (#4366): the reader asked for that exact name, so "CareJourney" must say
+    "no mentions", not list the meetings that say "Carney". Its known spellings come from ``expand_phrase_spellings``.
     """
+    if is_phrase_query(raw):
+        return None
     terms = re.findall(r"[a-zA-Z]{3,}", raw or "")
     if not terms:
         return None
@@ -2747,6 +2756,85 @@ async def has_stored_transcript_tsv(conn: Any) -> bool:
             logger.warning("content_tsv lookup skipped: {}", type(e).__name__)
             return False
     return _stored_transcript_tsv
+
+
+_PARSED_PHRASE_RE = re.compile(r"to_tsvector\('english', (b\.)?content\) @@ websearch_to_tsquery")
+
+
+async def phrase_on_stored_tsv(conn: Any, sql: str, query: str | None) -> str:
+    """``sql`` with a quoted name looked up in the stored ``content_tsv``, where every transcript has it (#4366).
+
+    An index knows which transcripts hold the words, not that they are side by side, so Postgres checks each one. On
+    ``to_tsvector('english', content)`` that parses the whole transcript again: "delta dental" took 61 s and every quoted
+    search timed out. ``content_tsv`` is the same vector, already parsed. Words without quotes need no check, so their SQL
+    is unchanged, and so is a database without the column.
+    """
+    global _stored_transcript_tsv_filled
+    if not is_phrase_query(query) or not await has_stored_transcript_tsv(conn):
+        return sql
+    if _stored_transcript_tsv_filled is None:
+        try:
+            _stored_transcript_tsv_filled = not await conn.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM event_documents WHERE content_tsv IS NULL AND content IS NOT NULL)"
+            )
+        except Exception as e:  # noqa: BLE001 - matching on the text always works
+            logger.warning("content_tsv check skipped: {}", type(e).__name__)
+            return sql
+    if not _stored_transcript_tsv_filled:
+        return sql
+    return _PARSED_PHRASE_RE.sub(lambda m: f"{m.group(1) or ''}content_tsv @@ websearch_to_tsquery", sql)
+
+
+def phrase_start_seconds(segments: Any, phrases: Sequence[str]) -> Optional[int]:
+    """The second a name is first said in timed captions (``[{"text", "start"}, ...]``), or None (#4366).
+
+    A name can run over two captions, so the captions are joined and the match is traced back to the one it starts in.
+    Words match whole and in order, with a plural or possessive ending allowed as the search itself allows it.
+    """
+    if isinstance(segments, str):
+        segments = json.loads(segments)
+    text, offsets, starts = "", [], []
+    for seg in segments or []:
+        if not isinstance(seg, dict) or seg.get("start") is None or not seg.get("text"):
+            continue
+        offsets.append(len(text))
+        starts.append(float(seg["start"]))
+        text += f"{seg['text']} "
+    found = []
+    for phrase in phrases:
+        words = re.findall(r"\w+", phrase)
+        if words:
+            m = re.search(r"\b" + r"\W+".join(map(re.escape, words)) + r"(?:'?s)?\b", text, re.IGNORECASE)
+            if m:
+                found.append(m.start())
+    return int(starts[bisect_right(offsets, min(found)) - 1]) if found else None
+
+
+async def open_at_quoted_name(query: str | None, results: List[SearchResult]) -> None:
+    """Make each result for a quoted name open where the name is said (#4366): ``?t=`` and ``metadata.start_seconds``.
+
+    Only transcripts with times can answer (YouTube captions, most Granicus ones). The others open at the start, as before.
+    Best-effort: a database without ``segments`` changes nothing.
+    """
+    phrases = re.findall(r'"([^"]+)"', expand_phrase_spellings(query or ""))
+    by_video = {r.metadata.get("video_id"): r for r in results if r.metadata.get("video_id") and r.url.startswith("/meetings/")}
+    if not phrases or not by_video:
+        return
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT video_id, segments FROM event_documents WHERE video_id = ANY($1::text[]) AND segments IS NOT NULL",
+                list(by_video),
+            )
+        for row in rows:
+            start = phrase_start_seconds(row["segments"], phrases)
+            result = by_video[row["video_id"]]
+            if start and "start_seconds" not in result.metadata:
+                result.metadata["start_seconds"] = start
+                result.url = f"{result.url}?t={start}"
+    except Exception as e:  # noqa: BLE001 - the result still opens, at the start
+        logger.warning("quoted name start times skipped: {}", type(e).__name__)
 
 
 async def suggest_corrected_query(raw: str | None) -> str | None:
@@ -3016,6 +3104,9 @@ async def search_documents_pg(
                 for s in (keyed_sql, plain_sql)
             )
 
+            keyed_sql = await phrase_on_stored_tsv(conn, keyed_sql, query)
+            plain_sql = await phrase_on_stored_tsv(conn, plain_sql, query)
+
             # The planner under-costs the content detoast and prefers a seq
             # scan over the GIN index; for the bounded candidate pool the index
             # is ~60x faster, so force it for this single-table query only
@@ -3098,6 +3189,8 @@ async def search_documents_pg(
                         'corrected_query': corrected_query,
                     }
                 ))
+
+            await open_at_quoted_name(query, results)
 
             # #552: a few passages from company-hosted meeting recordings, on the first page of a text search.
             if query and query.strip() and offset == 0 and not (county_fips and county_fips.strip()):

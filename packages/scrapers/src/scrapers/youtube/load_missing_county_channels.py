@@ -972,6 +972,7 @@ async def discover_channels(
     sites_only: bool = False,
     page_prover: PageProver | None = None,
     site_reads: SharedSiteReads[Any] | None = None,
+    on_meeting_links: Callable[[dict[str, Any], list[tuple[str, str]]], Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
@@ -1329,6 +1330,9 @@ async def discover_channels(
                         )
                         timer.add("site_wait", time.monotonic() - waited)
                         timer.add("site_read", float(getattr(site_read, "seconds", 0.0) or 0.0))
+                        found_platform_links = list(getattr(site_read, "meeting_links", None) or [])
+                        if found_platform_links and on_meeting_links is not None:
+                            on_meeting_links(row, found_platform_links)
                     channels = await _run_with_vpn_wait(
                         f"discover {county_name}, {state_code}",
                         lambda cn=county_name, ws=website, muni=is_municipality, skip_site=reuse_site, sr=site_read: (
@@ -1863,6 +1867,26 @@ def discover_one_state(
         # Without --load a found channel waits in the CSV for its loader, which marks the place checked.
         return False
 
+    def on_meeting_links(row: dict[str, Any], links: list[tuple[str, str]]) -> None:
+        if progress_conn is None or not links:
+            return
+        jid = str(row.get("jurisdiction_id") or "").strip()
+        site_url = str(row.get("website_url") or "").strip()
+        if not jid or not site_url:
+            return
+        try:
+            from scrapers.meeting_pages.find import record_meeting_links_from_site_read
+
+            saved = record_meeting_links_from_site_read(progress_conn, jid, site_url, links)
+            if saved:
+                logger.info("Recorded {} meeting platform link(s) for {}", saved, row.get("county_name") or jid)
+        except Exception as exc:  # noqa: BLE001 - never stop Discover because a platform link write failed
+            logger.warning("Could not record meeting platform links for {}: {}", jid, exc)
+            try:
+                progress_conn.rollback()
+            except Exception as rb_exc:  # noqa: BLE001 - best-effort rollback
+                logger.debug("Could not roll back after meeting platform link write failure for {}: {}", jid, rb_exc)
+
     try:
         results = asyncio.run(
             discover_channels(
@@ -1872,6 +1896,7 @@ def discover_one_state(
                 on_checked=on_checked,
                 on_site_checked=on_site_checked,
                 on_found=on_found,
+                on_meeting_links=on_meeting_links,
                 recheck_after_days=recheck_after_days,
                 issues=issues,
                 site_pool_size=site_pool_size,

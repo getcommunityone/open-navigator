@@ -202,6 +202,13 @@ all 163 places queued as cities in Hawaii.
    Browser renders (Playwright) run one at a time. `YOUTUBE_PLAYWRIGHT_CONCURRENCY` allows more. The 60 s
    limit on a render starts when the page gets its browser, not while it waits in line (#5185). `--site-pool 0` reads one place at a time.
 
+   **Meeting platform links (#5154).** While reading a government's already-fetched website HTML, `SiteRead.meeting_links`
+   also records `(platform, canonical_url)` pairs for known meeting platforms (reusing `scrapers.meeting_pages.find._detect_vendor_platform`,
+   ignoring look-alike same-host paths such as `/videos/` or `/portal/` and social links) with no extra page fetched.
+   `scrapers.meeting_pages.find.record_meeting_links_from_site_read` writes those rows to `bronze.bronze_meeting_page_found`
+   (`kind = 'platform'`, keyed by `(jurisdiction_id, url)`), and `has_recent_platform_meetings` checks whether the place
+   already has meetings on 2+ distinct dates in the last 30 days so the search phase can skip it.
+
    **Guessed handle lookup before search (#5172).** Before spending a 100-unit YouTube search, Discover looks up up
    to 5 guessed handles through `channels.list?forHandle` (1 unit each), with or without a website. Found channels
    carry `discovery_method = 'handle_lookup'`. When a `PageProver` is active, a handle is kept only when its own

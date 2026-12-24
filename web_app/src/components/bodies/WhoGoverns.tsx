@@ -9,6 +9,7 @@ import {
   memberCountLabel,
   officialsHeard,
   roleLabel,
+  USUAL_NAME_NOTE,
   type JurisdictionBodies,
 } from '../../lib/governingBodies'
 
@@ -46,6 +47,9 @@ export function WhoGoverns({ data }: { data: JurisdictionBodies }) {
                 <BuildingLibraryIcon aria-hidden="true" className="mt-0.5 h-5 w-5 flex-none text-teal-700" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-gray-900">{b.body_name}</span>
+                  {b.name_source === 'default' && (
+                    <span className="mt-0.5 block text-xs text-gray-600">{USUAL_NAME_NOTE}</span>
+                  )}
                   <span className="mt-0.5 block text-sm text-gray-600">
                     {meetingCountLabel(b.meeting_count)} · {memberCountLabel(b.member_count)}
                   </span>

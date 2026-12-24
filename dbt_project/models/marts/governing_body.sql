@@ -17,8 +17,14 @@
     Legistar office records, OpenStates chambers), so a place with a mayor or council members has a governing body
     even before we hold any of its meetings.
 
-    body_name: the multi-word name most meetings use for the body (ties: the longer name), else a default for the
-    body type.
+    Every government (county, city, town, school district) has one primary body (#2536), even when we hold no meeting
+    or roster for it: is_primary is true for exactly one row, and `sources` is empty when nothing but the law tells us
+    the body exists. A Census community with no government of its own gets none (governing_jurisdiction_id says who does).
+    body_name, first that has one (name_source):
+      observed  the multi-word name most meetings use for the body (ties: the longer name);
+      source    a named source: CivicPatch (int_governing_body__source_name), Legistar rosters, OpenStates chambers;
+      default   the usual name for its state and type (seed governing_body_default_names). Never show it as observed.
+    A school board's name is never 'observed': the title rules turn every spelling into "Board of Education".
     meeting_count: distinct meeting dates on file (re-uploads and the same meeting from two sources count once);
     undated meetings count once each.
     is_primary: the place's own legislative body (city council / county commission / a school district's board).
@@ -35,7 +41,14 @@ with meeting as (
 ),
 
 jur as (
-    select jurisdiction_id, name, jurisdiction_type, state_code, state_name
+    select jurisdiction_id, name, jurisdiction_type, state_code, state_name,
+           case when jurisdiction_type = 'city' then
+               case lsad when '25' then 'city' when '43' then 'town' when '47' then 'village' when '21' then 'borough' end
+           end as government_form,
+           -- the body a government must have: its main body, or the school board of a real district (F = not a district)
+           case when jurisdiction_type in ('county', 'city', 'town') and is_government then 'governing_body'
+                when jurisdiction_type = 'school_district' and funcstat is distinct from 'F' then 'school_board'
+           end as required_body_key
     from {{ ref('jurisdictions') }}
 ),
 
@@ -58,6 +71,7 @@ name_vote as (
         m.body_name
     from meeting as m
     where m.body_name is not null
+      and m.body_key <> 'school_board'
     group by m.jurisdiction_id, m.body_key, m.body_name
     -- A multi-word name ("City Council") beats a bare one ("Council") some sources use.
     order by m.jurisdiction_id, m.body_key, (position(' ' in m.body_name) > 0) desc, count(*) desc,
@@ -79,7 +93,7 @@ roster_body as (
     select
         c.jurisdiction_id,
         c.body_key,
-        max(c.body_name) as body_name,
+        max(c.body_name) filter (where c.body_key <> 'school_board') as body_name,
         max(c.body_type) as body_type,
         string_agg(distinct case when c.source in ('officials', 'council_roster') then 'roster' else c.source end, ','
                    order by case when c.source in ('officials', 'council_roster') then 'roster' else c.source end) as sources
@@ -92,6 +106,28 @@ body as (
     select jurisdiction_id, body_key from meeting_body_stats
     union
     select jurisdiction_id, body_key from roster_body
+    union
+    select jurisdiction_id, required_body_key from jur where required_body_key is not null
+),
+
+source_name as (
+    select * from {{ ref('int_governing_body__source_name') }}
+),
+
+-- The usual name by state, type and form: the state's own row beats the US row, a row for the form beats one without.
+default_name as (
+    select distinct on (b.jurisdiction_id, b.body_key)
+        b.jurisdiction_id,
+        b.body_key,
+        d.body_name
+    from body as b
+    join jur as j on j.jurisdiction_id = b.jurisdiction_id
+    join {{ ref('governing_body_default_names') }} as d
+        on d.jurisdiction_type = case when b.body_key = 'school_board' then 'school_district' else j.jurisdiction_type end
+       and d.state_code in (j.state_code, 'US')
+       and (d.government_form is null or d.government_form = j.government_form)
+    where b.body_key in ('governing_body', 'school_board')
+    order by b.jurisdiction_id, b.body_key, (d.state_code = 'US'), (d.government_form is null)
 ),
 
 typed as (
@@ -103,15 +139,16 @@ select
     b.body_key::text                                                         as body_key,
     coalesce(
         nv.body_name,
+        sn.body_name,
         r.body_name,
-        case
-            when b.body_key = 'school_board' then 'Board of Education'
-            when b.body_key = 'governing_body' and j.jurisdiction_type = 'county' then 'County Commission'
-            when b.body_key = 'governing_body' and j.jurisdiction_type = 'town' then 'Town Council'
-            when b.body_key = 'governing_body' then 'City Council'
-        end,
+        dn.body_name,
         initcap(replace(b.body_key, '_', ' '))
     )::text                                                                  as body_name,
+    (case
+        when nv.body_name is not null then 'observed'
+        when coalesce(sn.body_name, r.body_name) is not null then 'source'
+        else 'default'
+    end)::text                                                               as name_source,
     coalesce(
         tv.body_type,
         r.body_type,
@@ -126,13 +163,15 @@ select
     coalesce(s.meeting_count, 0)::integer                                    as meeting_count,
     s.first_meeting_date::date                                               as first_meeting_date,
     s.last_meeting_date::date                                                as last_meeting_date,
-    concat_ws(',', s.sources, r.sources)::text                               as sources
+    concat_ws(',', s.sources, r.sources, sn.source)::text                               as sources
 from body as b
 join jur as j on j.jurisdiction_id = b.jurisdiction_id
 left join meeting_body_stats as s on s.jurisdiction_id = b.jurisdiction_id and s.body_key = b.body_key
 left join name_vote as nv on nv.jurisdiction_id = b.jurisdiction_id and nv.body_key = b.body_key
 left join type_vote as tv on tv.jurisdiction_id = b.jurisdiction_id and tv.body_key = b.body_key
 left join roster_body as r on r.jurisdiction_id = b.jurisdiction_id and r.body_key = b.body_key
+left join source_name as sn on sn.jurisdiction_id = b.jurisdiction_id and sn.body_key = b.body_key
+left join default_name as dn on dn.jurisdiction_id = b.jurisdiction_id and dn.body_key = b.body_key
 ),
 
 -- #3092: the owner's kinds of local body. First match wins; the seed gives the default for the body_type.
@@ -198,5 +237,6 @@ select
     meeting_count,
     first_meeting_date,
     last_meeting_date,
-    sources
+    sources,
+    name_source
 from classified

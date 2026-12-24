@@ -72,6 +72,10 @@ text.
 - `meeting_body`: one row per matched meeting, with FKs to `governing_body`, `jurisdictions`, `platform_meeting` and
   `event_meeting`, the title, date, recording URL and which text and pattern matched.
 
+Since [#2536](https://github.com/getcommunityone/open-navigator/issues/2536), every government has one main body here, seen
+or not. `name_source` says whether its name was `observed`, came from a `source` or is a `default`, and `sources` is empty
+when no record names it. See [Governing body names](../data-sources/governing-body-names.md).
+
 ## Kinds of body (body_group, body_subtype)
 
 `governing_body` sorts each body into the owner's kinds of local body (#3092, 2026-12-10). The seed

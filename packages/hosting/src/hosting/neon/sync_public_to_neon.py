@@ -310,6 +310,10 @@ CIVIC_SERVING = frozenset(
         # #2884: the workforce phrases /api/funding/grants matches grant_opportunity against (a small seed, one row
         # per keyword); without it the route has nothing to match on in production.
         "grants_workforce_keyword",
+        # #2838: who funds job and workforce nonprofits by state (/api/funding/funders); one row per funder and state.
+        "funder_topic_state",
+        # #5230: how to apply to those of them that are private foundations; one row per foundation.
+        "foundation_application_info",
         "rpt_bill_map_aggregate",
         "item_interestingness",
         "item_flags",

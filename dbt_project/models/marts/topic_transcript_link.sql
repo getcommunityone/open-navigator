@@ -4,7 +4,7 @@
         incremental_strategy='merge',
         unique_key='topic_transcript_link_id',
         pre_hook=["set local statement_timeout = '{{ var('statement_timeout', '3h') }}'"],
-        post_hook=["{{ topic_link_sync() }}", "{{ topic_quote_stamp_sync() }}"],
+        post_hook=["{{ topic_link_sync() }}", "{{ topic_quote_stamp_sync() }}", "{{ topic_quote_screen_sync() }}"],
         indexes=[
           {'columns': ["topic_id, state_code"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'},

@@ -57,5 +57,5 @@ as a ranking of districts.
 
 ## Where it is used
 
-Meetings (#2875), decisions and ballot measures (#2876) and boards (#2877) start from the tracked districts, and the
+Meetings (#2875), decisions and ballot measures (#2876) and [boards](../data-sources/special-district-boards.md) (#2877) start from the tracked districts, and the
 districts join `jurisdictions` with this flag (#2880).

@@ -69,13 +69,26 @@ Two kinds of automated check live in `web_app/e2e/a11y.e2e.ts`, run with Playwri
   the home map opens a state story from the keyboard, and the story screens page with the arrow keys and move
   focus to the heading.
 
-The checks run against a dev server that's already up. They aren't part of CI yet, because they need the
-warehouse API behind the dev server.
+The checks run against a dev server that's already up. CI runs the axe walk on the production build
+(`vite preview`) with `A11Y_MOCK=1`, which answers every `/api` call in the browser so the walk does not need
+the warehouse (#1177). The keyboard walks still need a live API.
+In that mode every call but the topic list fails on purpose, so CI checks the pages' frame, headings, menus, maps and
+"not available" states. Tiles and map colours filled with real data are only checked by a run against a local API.
+With real data the data center story has about 14,000 elements, and a full scan can pass the 90-second limit on a busy
+machine: run that page on its own with `--timeout 240000`.
+
+A story that is missing, not published or could not load had no level-one heading; its message is now the heading. The
+"Where do you stand?" sections of a story are named by that question and their own statement, so a screen reader can tell
+them apart.
+The axe walk waits for an `h1` before it scans. Home and the data center story fail on moderate violations
+as well as serious and critical ones.
 
 ```bash
 cd web_app
 npx vite --port 5199 --strictPort &                 # or use the usual dev server on 5173
 A11Y_BASE_URL=http://localhost:5199 npx playwright test --trace off
+# CI / no warehouse:
+# A11Y_MOCK=1 A11Y_BASE_URL=http://localhost:4173 npx playwright test e2e/a11y.e2e.ts --grep "axe:" --trace off
 # Optional: A11Y_REPORT=/tmp/axe.json writes every violation (any impact) with example nodes;
 # A11Y_EXAMPLES=200 includes more example nodes per rule.
 ```

@@ -1,0 +1,146 @@
+version: 2
+
+# #3345. Docs: web_docs/docs/development/meeting-reading-tables.md, "Does the place and date heard fit the record?"
+
+models:
+  - name: meeting_metadata_check
+    description: >
+      Whether the place and date heard in a read meeting fit the government and date we file it under (#3345). One row per
+      (video_id, prompt_version). A check and a review list; no page shows it.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'meeting_reading', 'data_quality']
+    constraints:
+      - type: primary_key
+        columns: [video_id, prompt_version]
+      - type: foreign_key
+        columns: [video_id, prompt_version]
+        to: ref('meeting_reading')
+        to_columns: [video_id, prompt_version]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, prompt_version]
+    columns:
+      - name: video_id
+        description: "Recording id. Part of the primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: prompt_version
+        description: "Version of the prompt that read it. Part of the primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "The government we file the meeting under (FK to jurisdictions). Null when none."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of that government."
+        data_type: text
+      - name: state
+        description: "Full state name of that government."
+        data_type: text
+      - name: place_heard
+        description: "The place heard in the transcript."
+        data_type: text
+      - name: body_heard
+        description: "The public body heard in the transcript."
+        data_type: text
+      - name: place_check
+        description: "agrees, differs, not_a_place (a room or building), not_heard or not_placed (we file it under no government)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['agrees', 'differs', 'not_a_place', 'not_heard', 'not_placed']
+      - name: event_date
+        description: "The meeting date on file."
+        data_type: date
+      - name: date_heard
+        description: "The date a speaker says the meeting is held on (pass2-v5 on). Null when not said or not asked."
+        data_type: date
+      - name: date_check
+        description: "agrees (within 1 day), differs or not_heard (either date is missing)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['agrees', 'differs', 'not_heard']
+      - name: video_url
+        description: "Link to the recording."
+        data_type: text
+
+unit_tests:
+  - name: metadata_check_compares_place_and_date_3345
+    model: meeting_metadata_check
+    description: "Each place and date answer, one meeting each (#3345)."
+    given:
+      - input: ref('meeting_reading')
+        rows:
+          - {video_id: "agrees_city", prompt_version: v, jurisdiction_id: "j_city", place_heard: "Fairhope, AL", body_heard: "City Council"}
+          - {video_id: "twp", prompt_version: v, jurisdiction_id: "j_twp", place_heard: "Ypsilanti Township", body_heard: "Board of Trustees"}
+          - {video_id: "city_in_county", prompt_version: v, jurisdiction_id: "j_county", place_heard: "Florence", body_heard: "Florence City Council"}
+          - {video_id: "county_seat", prompt_version: v, jurisdiction_id: "j_county", place_heard: "Florence", body_heard: "Board"}
+          - {video_id: "county_in_city", prompt_version: v, jurisdiction_id: "j_city", place_heard: "Fairhope", body_heard: "Baldwin County Commission"}
+          - {video_id: "room", prompt_version: v, jurisdiction_id: "j_city", place_heard: "Council Chambers", body_heard: null}
+          - {video_id: "silent", prompt_version: v, jurisdiction_id: "j_city", place_heard: null, body_heard: null}
+          - {video_id: "misheard", prompt_version: v, jurisdiction_id: "j_county", place_heard: "Coleman County", body_heard: null}
+          - {video_id: "unfiled", prompt_version: v, jurisdiction_id: null, place_heard: "Fairhope", body_heard: null}
+      - input: ref('stg_meeting_pass2')
+        rows:
+          - {video_id: "agrees_city", prompt_version: v, is_latest_passed: true, date_heard: "2026-03-04"}
+          - {video_id: "twp", prompt_version: v, is_latest_passed: true, date_heard: "2026-03-05"}
+          - {video_id: "city_in_county", prompt_version: v, is_latest_passed: true, date_heard: null}
+          - {video_id: "county_seat", prompt_version: v, is_latest_passed: true, date_heard: null}
+          - {video_id: "county_in_city", prompt_version: v, is_latest_passed: true, date_heard: null}
+          - {video_id: "room", prompt_version: v, is_latest_passed: true, date_heard: null}
+          - {video_id: "silent", prompt_version: v, is_latest_passed: true, date_heard: null}
+          - {video_id: "misheard", prompt_version: v, is_latest_passed: true, date_heard: null}
+          - {video_id: "unfiled", prompt_version: v, is_latest_passed: true, date_heard: null}
+      - input: ref('event_youtube_with_jurisdiction')
+        rows:
+          - {video_id: "agrees_city", event_date: "2026-03-03"}
+          - {video_id: "twp", event_date: "2026-03-03"}
+          - {video_id: "city_in_county", event_date: "2026-03-03"}
+          - {video_id: "county_seat", event_date: "2026-03-03"}
+          - {video_id: "county_in_city", event_date: "2026-03-03"}
+          - {video_id: "room", event_date: "2026-03-03"}
+          - {video_id: "silent", event_date: "2026-03-03"}
+          - {video_id: "misheard", event_date: "2026-03-03"}
+          - {video_id: "unfiled", event_date: "2026-03-03"}
+      - input: ref('meeting_openpublica')
+        rows: []
+      - input: ref('stg_manual_recording')
+        rows: []
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: j_city, name: Fairhope, jurisdiction_type: city}
+          - {jurisdiction_id: j_twp, name: Ypsilanti charter, jurisdiction_type: town}
+          - {jurisdiction_id: j_county, name: Lauderdale County, jurisdiction_type: county}
+          - {jurisdiction_id: j_florence, name: Florence, jurisdiction_type: city}
+      - input: ref('place_county')
+        rows:
+          - {jurisdiction_id: j_florence, county_jurisdiction_id: j_county}
+    expect:
+      rows:
+        - {video_id: "agrees_city", place_check: "agrees", date_check: "agrees"}
+        - {video_id: "twp", place_check: "agrees", date_check: "differs"}
+        - {video_id: "city_in_county", place_check: "differs", date_check: "not_heard"}
+        - {video_id: "county_seat", place_check: "agrees", date_check: "not_heard"}
+        - {video_id: "county_in_city", place_check: "differs", date_check: "not_heard"}
+        - {video_id: "room", place_check: "not_a_place", date_check: "not_heard"}
+        - {video_id: "silent", place_check: "not_heard", date_check: "not_heard"}
+        - {video_id: "misheard", place_check: "differs", date_check: "not_heard"}
+        - {video_id: "unfiled", place_check: "not_placed", date_check: "not_heard"}

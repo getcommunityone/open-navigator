@@ -87,6 +87,9 @@ class Body(BaseModel):
     body_name: str
     body_type: str
     is_primary: bool
+    # #2536: where body_name comes from: observed (its meetings), source (a named source) or default (the usual name for
+    # its state and type, not confirmed for this place). Null on a served copy built before #2536.
+    name_source: Optional[str] = None
     meeting_count: int
     first_meeting_date: Optional[date] = None
     last_meeting_date: Optional[date] = None
@@ -123,6 +126,9 @@ class BodyHeader(BaseModel):
     body_name: str
     body_type: str
     is_primary: bool
+    # #2536: where body_name comes from: observed (its meetings), source (a named source) or default (the usual name for
+    # its state and type, not confirmed for this place). Null on a served copy built before #2536.
+    name_source: Optional[str] = None
     meeting_count: int
     first_meeting_date: Optional[date] = None
     last_meeting_date: Optional[date] = None
@@ -161,11 +167,13 @@ _JURISDICTION_SQL_PRE_GOVERNING = """
     LIMIT 1
 """
 
+# #2536: a body with empty `sources` exists by law but no record names it, so it is not listed. name_source is read
+# through to_jsonb so a served copy built before the column still answers (null).
 _BODIES_SQL = """
     SELECT governing_body_id, jurisdiction_id, body_name, body_type, is_primary, meeting_count,
-           first_meeting_date, last_meeting_date
+           first_meeting_date, last_meeting_date, to_jsonb(governing_body) ->> 'name_source' AS name_source
     FROM public.governing_body
-    WHERE jurisdiction_id = $1
+    WHERE jurisdiction_id = $1 AND sources <> ''
     ORDER BY is_primary DESC, meeting_count DESC, body_name
 """
 
@@ -214,7 +222,8 @@ _SPEAKERS_SQL = """
 
 _BODY_SQL = """
     SELECT g.governing_body_id, g.jurisdiction_id, g.body_name, g.body_type, g.is_primary, g.meeting_count,
-           g.first_meeting_date, g.last_meeting_date, j.name AS jurisdiction_name, j.state_code, j.state_name
+           g.first_meeting_date, g.last_meeting_date, to_jsonb(g) ->> 'name_source' AS name_source,
+           j.name AS jurisdiction_name, j.state_code, j.state_name
     FROM public.governing_body g
     JOIN public.jurisdictions j ON j.jurisdiction_id = g.jurisdiction_id
     WHERE g.governing_body_id = $1
@@ -302,6 +311,7 @@ def assemble_bodies(
                 body_name=b["body_name"],
                 body_type=b["body_type"],
                 is_primary=b["is_primary"],
+                name_source=b.get("name_source"),
                 meeting_count=b["meeting_count"],
                 first_meeting_date=b.get("first_meeting_date"),
                 last_meeting_date=b.get("last_meeting_date"),
@@ -375,6 +385,7 @@ async def get_body(governing_body_id: str, limit: int = Query(25, ge=1, le=25)) 
                 body_name=b["body_name"],
                 body_type=b["body_type"],
                 is_primary=b["is_primary"],
+                name_source=b.get("name_source"),
                 meeting_count=b["meeting_count"],
                 first_meeting_date=b.get("first_meeting_date"),
                 last_meeting_date=b.get("last_meeting_date"),
