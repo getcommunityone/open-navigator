@@ -130,6 +130,25 @@ models:
           arguments:
             combination_of_columns: [short_id, long_id]
 
+  - name: int_meeting_copy__youtube_direct
+    description: >
+      #3010: two YouTube videos that hold the same words of one meeting (0.40 or more of the shorter one's sampled word
+      runs), in both directions. The comment and data center marts keep one of the two. Parts of a meeting are not here.
+    columns:
+      - name: video_id
+        description: "One video of the pair."
+        data_tests: [not_null]
+      - name: other_id
+        description: "The other video of the pair."
+        data_tests: [not_null]
+      - name: is_shorter
+        description: "video_id has fewer sampled word runs than other_id."
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, other_id]
+
 unit_tests:
   - name: youtube_overlap_scores_clips_and_other_meetings
     description: "#3010: a clip shares all its runs with the full meeting; videos 4 days apart or of another government are never compared."

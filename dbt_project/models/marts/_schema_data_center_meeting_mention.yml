@@ -162,6 +162,14 @@ unit_tests:
         rows: |
           select null::text as data_center_site_id, null::text as site_name, null::text as state_code,
                  null::text as owner, null::text as project, null::text as source where false
+      - input: ref('int_meeting_copy__youtube_direct')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as other_id, null::boolean as is_shorter where false
+      - input: ref('stg_jev__transcript_screen')
+        format: sql
+        rows: |
+          select null::text as video_id, null::boolean as is_current_question_version where false
       - input: ref('int_data_center_site__jurisdiction')
         format: sql
         rows: |
@@ -208,3 +216,79 @@ unit_tests:
            video_id: "openpublica:op-only", video_url: "https://www.openpublica.com/meetings/op-only",
            meeting_title: Planning Board, state_code: AL, state: Alabama, passage_index: 0}
 
+  # #3010: one meeting on two channels keeps one recording: the longer one, unless Jev has read only the shorter.
+  - name: dc_mention_keeps_one_recording_of_a_meeting
+    model: data_center_meeting_mention
+    given:
+      - input: ref('int_data_center_transcript__passage')
+        format: sql
+        rows: |
+          select v::text as video_id, 0::int as passage_index, 30::numeric as start_seconds,
+                 'Residents spoke against the proposed data center on Elm Street.'::text as passage_text
+          from (values ('full'), ('clip'), ('unread'), ('read'), ('clipalone')) as t (v)
+      - input: ref('int_data_center_openpublica__passage')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::int as passage_index, null::numeric as start_seconds,
+                 null::text as passage_text where false
+      - input: ref('event_youtube_with_jurisdiction')
+        format: sql
+        rows: |
+          select v::text as video_id, null::text as video_url, 'Council meeting'::text as title, '2026-05-01'::date as event_date,
+                 null::text as jurisdiction_id, 'Tuscaloosa'::text as jurisdiction_name, 'AL'::text as state_code
+          from (values ('full'), ('clip'), ('unread'), ('read'), ('clipalone')) as t (v)
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::text as video_url, null::text as openpublica_url, null::text as title,
+                 null::date as meeting_date, null::text as jurisdiction_id, null::text as jurisdiction_name,
+                 null::text as state_code where false
+      - input: ref('data_center_site')
+        format: sql
+        rows: |
+          select null::text as data_center_site_id, null::text as site_name, null::text as state_code,
+                 null::text as owner, null::text as project, null::text as source where false
+      - input: ref('int_data_center_site__jurisdiction')
+        format: sql
+        rows: |
+          select null::text as jurisdiction_id, null::text as data_center_site_id where false
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select null::text as jurisdiction_id, null::text as name where false
+      - input: ref('int_school_board_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
+      - input: ref('int_not_a_meeting_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
+      - input: ref('int_recorded_meeting__placed')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as title, null::date as meeting_date, null::text as jurisdiction_id,
+                 null::text as jurisdiction_name, null::text as state_code where false
+      - input: source('bronze', 'bronze_event_youtube')
+        format: sql
+        rows: |
+          select null::text as video_id where false
+      - input: ref('int_youtube_gated_channel')
+        format: sql
+        rows: |
+          select null::text as channel_id where false
+      - input: ref('stg_jev__transcript_screen')
+        format: sql
+        rows: |
+          select 'read'::text as video_id, true as is_current_question_version
+      - input: ref('int_meeting_copy__youtube_direct')
+        format: sql
+        rows: |
+          select v::text as video_id, o::text as other_id, s::boolean as is_shorter
+          from (values ('clip', 'full', true), ('full', 'clip', false), ('read', 'unread', true), ('unread', 'read', false),
+                       ('clipalone', 'nodatacenter', true), ('nodatacenter', 'clipalone', false)) as t (v, o, s)
+    expect:
+      rows:
+        - {video_id: full}
+        - {video_id: read}
+        - {video_id: clipalone}

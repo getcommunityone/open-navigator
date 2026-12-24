@@ -14,6 +14,8 @@
     so junk/non-government channels are already gated out. A LocalView recording that isn't in that view takes them
     from int_recorded_meeting__placed, with the same gate (#2931).
 
+    A meeting recorded twice (two YouTube channels, or a clip of one item) has the passages of one recording (#3010).
+
     Site link (data_center_site_id, site_match_basis), best first:
       named_in_passage  the passage names a tracked site (site name or project, 6+ characters)
                         in the video's state;
@@ -204,6 +206,26 @@ with_evidence as (
 
 known_jurisdictions as (
     select jurisdiction_id, name as jurisdiction_name from {{ ref('jurisdictions') }}
+),
+
+-- #3010: one recording of a meeting posted twice (two channels, or a clip). The one Jev has read is kept, else the longer,
+-- so a paid reading is never lost with the copy.
+kept as (
+    select
+        e.video_id,
+        exists (
+            select 1 from {{ ref('stg_jev__transcript_screen') }} as j
+            where j.video_id = e.video_id and j.is_current_question_version
+        ) as is_read
+    from (select distinct video_id from with_evidence where evidence like '%<mark>%') as e
+),
+
+copy as (
+    select distinct d.video_id
+    from {{ ref('int_meeting_copy__youtube_direct') }} as d
+    join kept as a on a.video_id = d.video_id
+    join kept as b on b.video_id = d.other_id
+    where (b.is_read and not a.is_read) or (b.is_read = a.is_read and d.is_shorter)
 )
 
 select
@@ -230,3 +252,4 @@ select
 from with_evidence as e
 left join known_jurisdictions as j on j.jurisdiction_id = e.jurisdiction_id
 where e.evidence like '%<mark>%'
+  and not exists (select 1 from copy as c where c.video_id = e.video_id)
