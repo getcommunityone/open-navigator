@@ -72,3 +72,59 @@ models:
           - type: not_null
         data_tests:
           - not_null
+
+unit_tests:
+  - name: place_loc_name_right_place_4839
+    description: >
+      A heading in another state or country is left out. A town joins on its state and last five digits when its name matches
+      the heading and no other place has the code.
+    model: place_loc_name
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'city', geoid: '0105980', jurisdiction_category: 'municipality', name: 'Berry', state_code: 'AL', state_name: 'Alabama'}
+          - {jurisdiction_id: 'own', geoid: '0121184', jurisdiction_category: 'municipality', name: 'Dothan', state_code: 'AL', state_name: 'Alabama'}
+          - {jurisdiction_id: 'pueblo', geoid: '3500001', jurisdiction_category: 'municipality', name: 'Ohkay Owingeh', state_code: 'NM', state_name: 'New Mexico'}
+          - {jurisdiction_id: 'county', geoid: '54061', jurisdiction_category: 'county', name: 'Monongalia County', state_code: 'WV', state_name: 'West Virginia'}
+          - {jurisdiction_id: 'town', geoid: '5000562200', jurisdiction_category: 'township', name: 'St. Johnsbury', state_code: 'VT', state_name: 'Vermont'}
+          - {jurisdiction_id: 'mixed_up', geoid: '3904159010', jurisdiction_category: 'township', name: 'Oxford', state_code: 'OH', state_name: 'Ohio'}
+          - {jurisdiction_id: 'twice_a', geoid: '3902900001', jurisdiction_category: 'township', name: 'Perry', state_code: 'OH', state_name: 'Ohio'}
+          - {jurisdiction_id: 'twice_b', geoid: '3903100001', jurisdiction_category: 'township', name: 'Perry', state_code: 'OH', state_name: 'Ohio'}
+      - input: ref('stg_wikidata__place_loc_id')
+        format: sql
+        rows: |
+          select 'berry'::text as wikidata_id, 'berry'::text as loc_id, '0105980'::varchar(7) as geoid, 'city'::text as place_kind
+          union all
+          select 'dothan'::text as wikidata_id, 'dothan'::text as loc_id, '0121184'::varchar(7) as geoid, 'city'::text as place_kind
+          union all
+          select 'ohkay'::text as wikidata_id, 'ohkay'::text as loc_id, '3500001'::varchar(7) as geoid, 'city'::text as place_kind
+          union all
+          select 'mon'::text as wikidata_id, 'mon'::text as loc_id, '54061'::varchar(7) as geoid, 'county'::text as place_kind
+          union all
+          select 'stj'::text as wikidata_id, 'stj'::text as loc_id, '5062200'::varchar(7) as geoid, 'city'::text as place_kind
+          union all
+          select 'oxf'::text as wikidata_id, 'oxf'::text as loc_id, '3959010'::varchar(7) as geoid, 'city'::text as place_kind
+          union all
+          select 'per'::text as wikidata_id, 'per'::text as loc_id, '3900001'::varchar(7) as geoid, 'city'::text as place_kind
+      - input: ref('stg_loc__name_authority')
+        format: sql
+        rows: |
+          select 'berry'::text as loc_id, 'Berry (France)'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+          union all
+          select 'dothan'::text as loc_id, 'Dothan (Ala.)'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+          union all
+          select 'ohkay'::text as loc_id, 'Ohkay Owingeh, New Mexico'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+          union all
+          select 'mon'::text as loc_id, 'Monongalia County (W. Va.)'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+          union all
+          select 'stj'::text as loc_id, 'Saint Johnsbury (Vt. : Town)'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+          union all
+          select 'oxf'::text as loc_id, 'Washington (Delaware County, Ohio : Township)'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+          union all
+          select 'per'::text as loc_id, 'Perry (Columbiana County, Ohio : Township)'::text as loc_name, 'u'::text as loc_url, now() as fetched_at
+    expect:
+      rows:
+        - {jurisdiction_id: 'own', loc_name: 'Dothan (Ala.)'}
+        - {jurisdiction_id: 'pueblo', loc_name: 'Ohkay Owingeh, New Mexico'}
+        - {jurisdiction_id: 'county', loc_name: 'Monongalia County (W. Va.)'}
+        - {jurisdiction_id: 'town', loc_name: 'Saint Johnsbury (Vt. : Town)'}

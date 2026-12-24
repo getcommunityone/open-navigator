@@ -375,3 +375,42 @@ def test_get_json_429_logs_retry_after_and_body_without_chaining(monkeypatch):
         "Retry-After='120'" in m and "Please respect the rate limit retry later" in m
         for m in messages
     )
+
+
+def test_a_dropped_connection_gets_one_more_try_and_a_refusal_none(monkeypatch):
+    import http.client
+    import urllib.error
+    from io import BytesIO
+
+    asked: list[int] = []
+    slept: list[float] = []
+
+    def answers(*outcomes: Any) -> Any:
+        left = list(outcomes)
+
+        def urlopen(req: Any, timeout: int = 90) -> Any:
+            asked.append(1)
+            out = left.pop(0)
+            if isinstance(out, Exception):
+                raise out
+            return BytesIO(out)
+
+        return urlopen
+
+    drop = http.client.IncompleteRead(b"")
+    monkeypatch.setattr("urllib.request.urlopen", answers(drop, b'{"ok": 1}'))
+    assert ln._get_json("https://id.loc.gov/x", sleep=slept.append) == {"ok": 1}
+    assert len(asked) == 2 and slept == [ln.DROP_WAIT]
+
+    asked.clear()
+    monkeypatch.setattr("urllib.request.urlopen", answers(drop, drop))
+    with pytest.raises(http.client.IncompleteRead):
+        ln._get_json("https://id.loc.gov/x", sleep=slept.append)
+    assert len(asked) == 2
+
+    asked.clear()
+    refused = urllib.error.HTTPError("https://id.loc.gov/x", 403, "Forbidden", {}, BytesIO(b"no"))
+    monkeypatch.setattr("urllib.request.urlopen", answers(refused))
+    with pytest.raises(Blocked):
+        ln._get_json("https://id.loc.gov/x", sleep=slept.append)
+    assert len(asked) == 1
