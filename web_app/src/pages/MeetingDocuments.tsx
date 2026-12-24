@@ -7,7 +7,6 @@ import {
   ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { formatDateOnly } from '../lib/dates'
 import { withSpan } from '../instrumentation'
 import {
   DocumentViewerProvider,
@@ -49,7 +48,7 @@ interface MeetingDocumentsResponse {
   meetings: MeetingDocumentGroup[]
 }
 
-import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+import { agendaOrMinutesSummary, formatDate } from './meetingDocumentsSummary'
 export { agendaOrMinutesSummary }
 
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
@@ -63,11 +62,6 @@ function yearOf(docDate: string): string {
 function typeLabel(documentType: string): string {
   if (!documentType) return 'Document'
   return documentType.charAt(0).toUpperCase() + documentType.slice(1)
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function formatDate(docDate: string): string {
-  return formatDateOnly(docDate, { year: 'numeric', month: 'long', day: 'numeric' }) ?? docDate
 }
 
 /**

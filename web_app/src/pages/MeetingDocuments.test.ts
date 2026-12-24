@@ -9,8 +9,7 @@
  * Fix: use `document_count` with the label "agendas or minutes on file".
  */
 import { describe, expect, it } from 'vitest'
-import { formatDate } from './MeetingDocuments'
-import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+import { agendaOrMinutesSummary, formatDate } from './meetingDocumentsSummary'
 
 describe('agendaOrMinutesSummary (#3558)', () => {
   it('says "0 agendas or minutes on file" for a place with recordings but no documents', () => {
