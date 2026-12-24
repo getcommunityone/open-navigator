@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Self
 from urllib.parse import urlparse
 
 import pytest
@@ -53,3 +54,50 @@ def test_read_site_populates_meeting_links_with_no_extra_fetch(monkeypatch: pyte
     assert fetches == ["https://city.example.gov/"]
     assert any(p == "swagit" for p, _ in site.meeting_links)
     assert len(site.channels) == 1
+
+
+def test_record_meeting_links_from_site_read_writes_platform_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scrapers.meeting_pages import find
+
+    captured: list[find.FoundMeetingPage] = []
+
+    def fake_upsert(conn: object, findings: list[find.FoundMeetingPage]) -> int:
+        captured.extend(findings)
+        return len(findings)
+
+    monkeypatch.setattr(find, "upsert_findings", fake_upsert)
+    count = find.record_meeting_links_from_site_read(
+        object(),
+        "tuscaloosa_0177256",
+        "https://tuscaloosa.com/",
+        [("granicus", "https://tuscaloosa.granicus.com/ViewPublisher.php?view_id=1")],
+    )
+    assert count == 1
+    assert captured[0].kind == "platform"
+    assert captured[0].platform == "granicus"
+    assert captured[0].jurisdiction_id == "tuscaloosa_0177256"
+    assert captured[0].found_on == "https://tuscaloosa.com/"
+
+
+@pytest.mark.parametrize(("distinct_dates", "expected"), [(0, False), (1, False), (2, True), (5, True)])
+def test_has_recent_platform_meetings_threshold(distinct_dates: int, expected: bool) -> None:
+    from scrapers.meeting_pages.find import has_recent_platform_meetings
+
+    class _FakeCursor:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+            self.params = params
+
+        def fetchone(self) -> tuple[int]:
+            return (distinct_dates,)
+
+    class _FakeConn:
+        def cursor(self) -> _FakeCursor:
+            return _FakeCursor()
+
+    assert has_recent_platform_meetings(_FakeConn(), "j-1") is expected
