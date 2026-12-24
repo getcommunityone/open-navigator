@@ -4,57 +4,30 @@ branch: fix/5280-meeting-breakdown
 title: "fix(meetings): show the discussion breakdown per meeting, not per town"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: a6f0dc0425056d8c968d51dbb2730513fa1993a4
-verdict: approve
+reviewer: claude (read-only reviewers, findings fixed by the author)
+head_sha: 1ac4cb42af4963b6d5538f7c676ad7b78dc7485c
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(meetings): show the discussion breakdown per meeting, not per town
+# PR Review: discussion breakdown per meeting
 
-## Summary
+## Checks
 
-Automated review (#648) for PR #5282 on `fix/5280-meeting-breakdown`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- Scans (secrets, fabricated data, personal data, destructive data changes): clean.
+- Vitest (520 files, 4,096 tests) and `tsc --noEmit` pass locally.
+- Outcome rule compared, old against new, on all 3,348 wordings recorded on 12,840 local decisions.
 
-## Scope of Change
+## Found and fixed
 
-- `pull_requests/pr-5282-review.md`
-- `web_app/src/components/home/HomeYourTown.tsx`
-- `web_app/src/components/meeting/DiscussionBreakdown.test.tsx`
-- `web_app/src/components/meeting/DiscussionBreakdown.tsx`
-- `web_app/src/components/place/DiscussionBreakdown.tsx`
-- `web_app/src/pages/MeetingDetail.tsx`
-- `web_app/src/pages/town/TownFrontPage.tsx`
-- `web_app/src/utils/neutralLine.test.ts`
-- `web_docs/docs/development/design-system-decisions.md`
+- A missing "no" count showed as 0, and a partial vote total read as the whole.
+- The card's total could differ from the decision list with no visible reason.
+- "Carried over" and "Passed Over" counted as approved (also on town story cards).
+- "Discussion held" and "Public hearing held" counted as on hold.
+- Split outcomes ("Approved in part, Denied in part") showed as only one half.
+- "Other came up most", and "Not approved" with a green chip.
 
-## CI Status
+## Nits
 
-See the PR checks on `a6f0dc042505`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The card asks `GET /api/decision/{id}` once per decision to read the vote tally. Returning the tally from
+  `GET /api/meeting/{id}` would save the requests.
+- "Recommended for Denial" now shows grey, not red, on the meeting page: it is a recommendation, not a decision.
