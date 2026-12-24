@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_conversion_event
+        description: >
+          One identity-free row per Write, Call, Attend or Ask-a-city action step, appended by
+          POST /api/conversion-events (#2297, #3836). No name, email, location or letter text is ever stored;
+          received_at is truncated to the hour. Primary key bronze_conversion_event_id (random uuid).
