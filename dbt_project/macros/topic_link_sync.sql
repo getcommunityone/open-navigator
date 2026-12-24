@@ -8,7 +8,8 @@
          those recordings again, which brings back every passage that still holds.
          Safety stop: when more than 5% of the speaker rows (and more than 1,000) would go, something upstream is
          probably wrong. No speaker row is removed and their links stay too (assert_no_outdated_topic_link warns);
-      2. state_code, jurisdiction_name and n_keyword_hits follow int_transcript_keyword_topic.
+      2. state_code, jurisdiction_name and n_keyword_hits follow int_transcript_keyword_topic, and the state's full name
+         follows a reviewed correction (#5237).
     On a first (non-incremental) build both are no-ops.
 -#}
 {%- set speaker = adapter.get_relation(database=this.database, schema=this.schema, identifier='meeting_passage_speaker') %}
@@ -56,5 +57,12 @@ from {{ ref('int_transcript_keyword_topic') }} l
 where l.topic_id::integer = t.topic_id
   and l.video_id = t.video_id
   and (t.state_code, t.jurisdiction_name, t.n_keyword_hits)
-      is distinct from (l.state_code::text, l.jurisdiction_name::text, l.n_phrase_hits::integer)
+      is distinct from (l.state_code::text, l.jurisdiction_name::text, l.n_phrase_hits::integer);
+
+update {{ this }} t
+set state = pc.state
+from {{ ref('int_transcript_place_correction') }} pc
+where pc.video_id = t.video_id
+  and pc.state_code = t.state_code
+  and t.state is distinct from pc.state
 {%- endmacro %}

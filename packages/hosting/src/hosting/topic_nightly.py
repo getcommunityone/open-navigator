@@ -54,6 +54,7 @@ from hosting import dbt_guard, nightly_guard
 #: ``protected_after_drop``; the incremental topic models were released from it on #4582 (owner, option 1)
 #: and the two yearly counts on #5103 (owner).
 NIGHTLY_MODELS: tuple[str, ...] = (
+    "int_transcript_place_correction",  # the reviewed state of recordings filed under the wrong one (#5237)
     "int_transcript_keyword_topic",  # incremental: tags transcripts not yet in the scan log
     "int_transcript_keyword_scan",  # incremental: logs what was scanned, same run and same batch
     "topic_transcript_link",  # incremental: the served quote links

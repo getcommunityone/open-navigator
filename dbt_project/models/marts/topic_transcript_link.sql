@@ -157,10 +157,10 @@ select
     d.event_title::text                              as event_title,
     d.event_date::date                               as event_date,
     -- Place comes from the link model (the same place its state counts use);
-    -- state/city are only carried when the document agrees on the state.
+    -- state/city are only carried when the document agrees on the state, or a reviewed correction names it (#5237).
     l.state_code::text                               as state_code,
-    case when d.state_code = l.state_code then d.state end::text as state,
-    case when d.state_code = l.state_code then d.city end::text  as city,
+    case when d.state_code = l.state_code then d.state when pc.state_code = l.state_code then pc.state end::text as state,
+    case when l.state_code in (d.state_code, pc.state_code) then d.city end::text as city,
     l.jurisdiction_name::text                        as jurisdiction_name,
     d.video_url::text                                as video_url,
     l.n_phrase_hits::integer                         as n_keyword_hits,
@@ -181,6 +181,8 @@ select
 from link l
 join doc d
     on d.video_id = l.video_id
+left join {{ ref('int_transcript_place_correction') }} pc
+    on pc.video_id = l.video_id
 join topic_query q
     on q.topic_id = l.topic_id
 cross join lateral (
