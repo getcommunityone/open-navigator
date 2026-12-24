@@ -176,7 +176,27 @@ Mentions per meeting and trending words read the part the count keeps, so words 
 meetings go from 353,113 to 346,225 (2.0% fewer: 2.2% in 2018, 1.0% in 2025, 0.6% in 2026). Topic meetings fall 0.7%,
 less than recorded meetings, because most topics are heard in one part only. Shares rise slightly, most in older years.
 
-**Left unmatched on purpose.** Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
+#### Under two titles, or on two channels (#3010)
+
+A council and a local station can post the same meeting under different titles, and a city can post each agenda item as
+its own clip. `int_youtube_transcript_fingerprint` keeps a small sample of each transcript's 6-word runs (one in 16,
+chosen by hash), and `int_meeting_copy__youtube_overlap` compares every two videos of one government within 3 days. They
+are one meeting (`same_words`) when the shorter one shares with the longer one at least:
+
+- **50% of its runs, on the same date**; or
+- **90%, when the dates are 1 to 3 days apart** (one copy often carries its upload day).
+
+*Measured on 2026-12-23* on 490,109 pairs. On one date, 5,801 pairs the title rules had not merged score 60% or more, 636
+score 40% to 60% and 457 score 20% to 40%. Read by hand, those of 50% and over are second uploads and clips (San Bruno,
+Yuba City and Emeryville post one per agenda item). Under 40% many are different meetings: a closed and an open session,
+or two committees on one day. Days apart need 90% because a city channel can show the same filler before two different
+meetings (Atlanta, 58%). `assert_youtube_copies_counted_once_3010` fails when a 90% pair still counts twice.
+
+RESULT_3010
+
+#### Left unmatched on purpose
+
+Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
 and a score between 0.02 and 0.05. Read by hand, some are the same meeting (Tuscaloosa, Plano) and some are not (a San
 Francisco board meeting and a news clip), so no rule is safe. Open Publica meetings with no transcript match by
 recording or clip only; they are never counted as recorded meetings, so they don't move a share.
