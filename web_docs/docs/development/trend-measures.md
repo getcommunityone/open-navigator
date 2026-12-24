@@ -192,7 +192,12 @@ Yuba City and Emeryville post one per agenda item). Under 40% many are different
 or two committees on one day. Days apart need 90% because a city channel can show the same filler before two different
 meetings (Atlanta, 58%). `assert_youtube_copies_counted_once_3010` fails when a 90% pair still counts twice.
 
-RESULT_3010
+**One meeting is every video these links join.** Each copy points at one longer video. When a part is also a copy of the
+full recording, all the parts take the full recording's key (North Miami, FL).
+
+**Effect (local warehouse, 2026-12-24).** 5,728 more videos no longer count on their own, so recorded meetings go from
+346,225 to 340,497 (1.7% fewer: 2.2% in 2018, 1.4% in 2025, 0.8% in 2026). Topic meetings fall 1.0%. No meeting that was
+already joined came apart.
 
 #### Left unmatched on purpose
 
