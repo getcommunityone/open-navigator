@@ -214,6 +214,41 @@ unit_tests:
         - {video_id: part1, main_id: audio, match_rule: same_words}
         - {video_id: part2, main_id: audio, match_rule: same_meeting_part}
 
+  - name: youtube_copy_keeps_near_equal_videos_and_parts_together
+    description: >
+      #3010: three uploads of one length, where characters and sampled runs disagree on which is longer, keep one main
+      video (Cary, NC). When only Part 2 matches the full recording, Part 1 follows it there too (North Miami, FL).
+    model: int_meeting_copy__youtube
+    given:
+      - input: ref('int_meeting_copy__youtube_group')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, d::date as meeting_date, t::text as base_title, p::integer as part_no
+          from (values ('a', '2024-03-12', 'council', null), ('b', '2024-03-12', 'council', null),
+                       ('part1', '2024-05-01', 'board', 1), ('part2', '2024-05-01', 'board', 2)) as g (v, d, t, p)
+      - input: ref('int_meeting_copy__youtube_pair')
+        format: sql
+        rows: |
+          select 'a'::text as short_id, 'b'::text as long_id, 72183::int as short_chars, 72221::int as long_chars, 0.9::numeric as score
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, d::date as meeting_date
+          from (values ('a', '2024-03-12'), ('b', '2024-03-12'), ('c', '2024-03-12'),
+                       ('part1', '2024-05-01'), ('part2', '2024-05-01'), ('whole', '2024-05-01')) as t (v, d)
+      - input: ref('int_meeting_copy__youtube_overlap')
+        format: sql
+        rows: |
+          select s::text as short_id, l::text as long_id, sr::int as short_runs, lr::int as long_runs, n::int as shared_runs, x::numeric as score
+          from (values ('c', 'a', 827, 831, 779, 0.942), ('b', 'a', 823, 831, 769, 0.9344), ('b', 'c', 823, 827, 779, 0.9465),
+                       ('part1', 'whole', 300, 900, 143, 0.476), ('part2', 'whole', 400, 900, 380, 0.95)) as w (s, l, sr, lr, n, x)
+    expect:
+      rows:
+        - {video_id: b, main_id: a, match_rule: same_title_overlap}
+        - {video_id: c, main_id: a, match_rule: same_words}
+        - {video_id: part1, main_id: whole, match_rule: same_meeting_part}
+        - {video_id: part2, main_id: whole, match_rule: same_words}
+
   - name: int_meeting_copy_youtube_reads_part_numbers
     description: "#3272: titles group once the part number is out; Session 2 is not a part; a video alone has no row."
     model: int_meeting_copy__youtube_group
