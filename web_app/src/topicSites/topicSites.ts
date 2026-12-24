@@ -10,7 +10,7 @@ import type { HelpTag } from '../api/homelessResources'
 const ON_BY_DEFAULT: readonly string[] = []
 
 /** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
-export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help'
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help' | 'events' | 'decision-search'
 
 export interface SiteSection {
   /** The `?section=` value. */
@@ -33,6 +33,8 @@ export interface SiteSection {
   town?: 'asked' | 'counted'
   /** The kind of help listed on a `help` page. */
   help?: HelpTag
+  /** The words a `decision-search` page looks for in local decisions, as the reader would type them in Search. */
+  search?: { q: string; what: string }
   /** The map layer the page opens on (`?layer=`); the reader can change it. */
   layer?: string
 }
@@ -141,6 +143,22 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
       { id: 'decisions', label: 'Local decisions', title: 'What local bodies decided', screens: ['decided', 'actions'] },
       { id: 'state', label: 'Your state', title: 'Homelessness and shelters in your state', screens: [], extra: 'state', names: 'state', line: 'Shelters, meetings, local votes and state bills, for one state.' },
       { id: 'conferences', label: 'Conferences', title: 'Conferences on homelessness and housing', screens: ['conferences'] },
+    ],
+  },
+  entertainment: {
+    slug: 'entertainment',
+    name: 'Entertainment',
+    subject: 'entertainment',
+    topicId: 100146,
+    words: '"festival" or "ballpark"',
+    // "Park passes" is left out: we have no source for it.
+    sections: [
+      { id: 'town', label: 'Your town', title: 'Entertainment in your town', screens: [], extra: 'town', names: 'town' },
+      { id: 'go', label: 'Places to go', title: 'Things to do', screens: [], extra: 'events', town: 'asked', line: 'Shows, festivals and other events coming up in your town.' },
+      { id: 'places', label: 'Parks and places', title: 'Parks, venues and stadiums', screens: ['overview'], layer: 'venues', line: 'Music venues, arenas and parks on the map.' },
+      { id: 'funding', label: 'Funding', title: 'Public money for ballparks, courts and events', screens: ['positions', 'ballot'], line: 'What people said about spending public money on it, and what voters decided.' },
+      { id: 'state', label: 'Your state', title: 'Entertainment in your state', screens: [], extra: 'state', names: 'state', line: 'Parks and venues, meetings, local votes and state bills, for one state.' },
+      { id: 'festivals', label: 'Festival decisions', title: 'What local bodies decided about festivals', screens: [], extra: 'decision-search', search: { q: 'festival', what: 'festivals' }, line: 'Local decisions that name a festival, newest first.' },
     ],
   },
 }

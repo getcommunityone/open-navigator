@@ -11,6 +11,8 @@ import NewsBlock from '../stance/NewsBlock'
 import ScopeNote from '../stance/ScopeNote'
 import { TopicSiteCrashes, TopicSiteStreets } from './TopicSiteCrashes'
 import TopicSiteFrame, { TopicSiteTiles, sectionLabel } from './TopicSiteFrame'
+import TopicSiteDecisionSearch from './TopicSiteDecisionSearch'
+import TopicSiteEvents from './TopicSiteEvents'
 import TopicSiteHelp from './TopicSiteHelp'
 import TopicSiteRules from './TopicSiteRules'
 import TopicSiteState from './TopicSiteState'
@@ -57,7 +59,7 @@ export function tileLine(screens: readonly string[], lineOf: (id: string) => str
 
 /** What the page's label covers when it isn't the story's own place: the town, or the state, in the address. */
 function ownScope(s: SiteSection | null): 'town' | 'state' | null {
-  if (s?.extra === 'town' || s?.extra === 'who-decides' || s?.town === 'asked') return 'town'
+  if (s?.extra === 'town' || s?.extra === 'who-decides' || s?.extra === 'decision-search' || s?.town === 'asked') return 'town'
   return s?.extra === 'state' || s?.extra === 'rental-rules' || s?.extra === 'crashes' ? 'state' : null
 }
 
@@ -115,6 +117,8 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'crashes' && <TopicSiteCrashes site={site} sectionId={section.id} stateCode={asked.stateCode} />}
       {section?.extra === 'crash-streets' && asked.stateCode && asked.city && <TopicSiteStreets stateCode={asked.stateCode} city={asked.city} />}
       {section?.extra === 'help' && <TopicSiteHelp tag={section.help!} stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'events' && asked.stateCode && asked.city && <TopicSiteEvents stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'decision-search' && <TopicSiteDecisionSearch search={section.search!} stateCode={asked.stateCode} city={asked.city} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (

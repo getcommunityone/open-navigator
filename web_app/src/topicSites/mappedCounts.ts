@@ -1,6 +1,7 @@
 // The one count of the thing itself a topic's state page leads with (#5254): the number the topic's map draws from.
 import { fetchAlprCameraStates } from '../api/alprCameras'
 import { fetchCrashStates } from '../api/deadlyCrashes'
+import { fetchEntertainmentLocationStates } from '../api/entertainmentLocations'
 import { fetchShelterPoints } from '../api/shelters'
 
 export interface MappedCount {
@@ -25,6 +26,11 @@ const COUNTS: Record<string, (state: string) => Promise<MappedCount | null>> = {
     const d = await fetchShelterPoints({ state })
     if (!d.available) return null
     return { count: d.total ?? 0, label: 'shelters on the map', detail: 'Shelters that keep their location private are left out.' }
+  },
+  entertainment: async (state) => {
+    const d = await fetchEntertainmentLocationStates()
+    if (!d.available) return null
+    return { count: d.states.find((s) => s.state_code === state)?.total ?? 0, label: 'venues and parks on the map', detail: 'From OpenStreetMap, where volunteers add them, so there may be more.' }
   },
 }
 
