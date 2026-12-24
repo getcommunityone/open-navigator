@@ -1246,12 +1246,16 @@ async def count_events(
             pool = await search_postgres.get_db_pool()
             async with pool.acquire() as conn:
                 try:
-                    count = await conn.fetchval(count_sql(keyed=True), *params)
+                    count = await conn.fetchval(
+                        await search_postgres.phrase_on_stored_tsv(conn, count_sql(keyed=True), q), *params
+                    )
                 except Exception as map_err:  # only the missing map is retried
                     if not search_postgres.is_missing_meeting_source_map(map_err):
                         raise
                     logger.warning("meeting_source_map not published; meetings counted per copy: {}", map_err)
-                    count = await conn.fetchval(count_sql(keyed=False), *params)
+                    count = await conn.fetchval(
+                        await search_postgres.phrase_on_stored_tsv(conn, count_sql(keyed=False), q), *params
+                    )
 
             count = int(count or 0)
             span.set_attribute("search.count", count)
@@ -1567,12 +1571,22 @@ async def count_documents(
             pool = await search_postgres.get_db_pool()
             async with pool.acquire() as conn:
                 try:
-                    count = await conn.fetchval(f"SELECT count(*) FROM event_documents WHERE {keyed_where}", *params)
+                    count = await conn.fetchval(
+                        await search_postgres.phrase_on_stored_tsv(
+                            conn, f"SELECT count(*) FROM event_documents WHERE {keyed_where}", q
+                        ),
+                        *params,
+                    )
                 except Exception as map_err:  # only the missing map is retried
                     if not search_postgres.is_missing_meeting_source_map(map_err):
                         raise
                     logger.warning("meeting_source_map not published; transcripts counted per copy: {}", map_err)
-                    count = await conn.fetchval(f"SELECT count(*) FROM event_documents WHERE {where_sql}", *params)
+                    count = await conn.fetchval(
+                        await search_postgres.phrase_on_stored_tsv(
+                            conn, f"SELECT count(*) FROM event_documents WHERE {where_sql}", q
+                        ),
+                        *params,
+                    )
 
             count = int(count or 0)
             span.set_attribute("search.count", count)

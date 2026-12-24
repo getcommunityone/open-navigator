@@ -50,6 +50,8 @@ def conn(monkeypatch):
         return c
 
     monkeypatch.setattr(search_postgres, "get_db_pool", pool)
+    # A copy with no stored content_tsv: the one-time lookup for it is not one of the calls under test.
+    monkeypatch.setattr(search_postgres, "_stored_transcript_tsv", False)
     monkeypatch.setattr(search, "_count_cache", {})
     monkeypatch.setattr(search, "_count_cache_ttl", {})
     return c
