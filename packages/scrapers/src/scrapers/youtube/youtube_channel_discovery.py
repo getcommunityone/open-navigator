@@ -531,7 +531,8 @@ class YouTubeChannelDiscovery:
         # Both searches at once (#4887); each logs its own failures and returns [] for them.
         google_channels, vidnav_channels = await asyncio.gather(google_search(), vidnav_search())
 
-        google_available = run_api and self.key_pool.current_for_search() is not None
+        current_for_search = getattr(self.key_pool, "current_for_search", None)
+        google_available = run_api and (current_for_search is None or current_for_search() is not None)
         ytdlp_channels: list[dict] = []
         if not found_own and not skip_search and not google_available and not run_vidnav and self._ytdlp_can_search():
             ytdlp_channels = await self._search_ytdlp(

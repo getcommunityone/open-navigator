@@ -111,6 +111,7 @@ def test_discovery_uses_ytdlp_only_when_google_and_vidnav_unavailable(monkeypatc
 
 
 def test_discovery_does_not_call_ytdlp_when_vidnav_can_search(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_REQUIRE_VPN", "0")
     calls = 0
 
     def fake_extract(query: str, max_results: int) -> dict[str, Any]:
