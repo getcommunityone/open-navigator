@@ -5,7 +5,7 @@ title: "feat(web_app): \"In a meeting\" topics and questions on the data explore
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: 2b5a7aea7a37ea094d975a4c97050096298db05c
+head_sha: 48ffea53e22fe74ae417b1d1577d83805ab0e7ae
 verdict: approve
 ---
 
@@ -21,6 +21,7 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 - `pull_requests/pr-5289-review.md`
 - `web_app/src/components/CensusMetricBrowserPanel.tsx`
 - `web_app/src/components/explorer/CameraLocations.tsx`
+- `web_app/src/components/explorer/ExplorerMapLayout.tsx`
 - `web_app/src/components/explorer/MeetingFigures.test.tsx`
 - `web_app/src/components/explorer/MeetingFigures.tsx`
 - `web_app/src/components/explorer/MeetingTopicView.tsx`
@@ -33,7 +34,7 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 
 ## CI Status
 
-See the PR checks on `2b5a7aea7a37`.
+See the PR checks on `48ffea53e22f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
