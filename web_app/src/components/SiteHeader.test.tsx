@@ -113,20 +113,21 @@ describe('SiteHeader brand logo (#3287)', () => {
 })
 
 describe('desktop and phone navigation parity (#4138, #5174)', () => {
-  it('locks the exact three top nav links on desktop and phone, carries the place, and marks the open one', async () => {
+  it('has the Your Town | National switch and one Search link, the same three on the phone bar (#5205)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/search?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
     const expected = [
       ['Your Town', `/your-town${q}`],
-      ['Data Stories', `/stories${q}`],
+      ['National', '/stories'],
       ['Search', `/search${q}`],
     ]
 
     const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
-    expect(desktopLinks).toEqual(expected)
+    expect(desktopLinks).toEqual([expected[2]])
+    expect(html).not.toContain('Data Stories')
     expect(desktopNav.match(/aria-current="page"/g)).toHaveLength(1)
 
     const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]

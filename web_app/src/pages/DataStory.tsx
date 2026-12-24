@@ -10,6 +10,7 @@ import { errorStatus, fetchChoiceResults, fetchStancePack, postStanceChoice, typ
 import StoryNextButton from '../components/stance/StoryNextButton'
 import PlaceControl from '../components/stance/PlaceControl'
 import ScopeBar from '../components/stance/ScopeBar'
+import StorySoundToggle from '../components/stance/StorySoundToggle'
 import ScopeNote from '../components/stance/ScopeNote'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import HowCalculated from '../components/stance/HowCalculated'
@@ -313,7 +314,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     board.attach()
     return () => board.dispose()
   }, [board])
-  // Sound is set in Settings or the site menu (#1319); follow it live.
+  // Sound is set in Settings or on the story bar (#1319, #5158); follow it live.
   useEffect(() => {
     const on = (e: Event) => {
       const next = Boolean((e as CustomEvent<boolean>).detail)
@@ -619,6 +620,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             <ScopeNote short={placeScope.resolved.short ?? placeScope.resolved.reason} full={placeScope.resolved.reason} level={placeScope.resolved.level} />
           ) : undefined
         }
+        extra={<StorySoundToggle />}
         close={<StoryClose to={storyCloseHref(storyId, askedQuery)} escape={!dialogOpen} />}
         title={story.title}
         shareTitle={shareCopy.title}

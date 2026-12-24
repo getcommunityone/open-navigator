@@ -1,43 +1,39 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import type { HeaderModes } from '../utils/headerPlace'
 import { PlaceScopeToggle } from './PlaceScopeToggle'
 
-// #1331: the header's segmented place / National toggle, as markup. Places here are test stand-ins.
-const noop = () => {}
-const html = (state: Parameters<typeof PlaceScopeToggle>[0]['state']) =>
-  renderToStaticMarkup(<PlaceScopeToggle state={state} onPickPlace={noop} onSwitch={noop} />)
+// #5205: the header's Your Town | National switch, as markup. Places here are test stand-ins.
+const html = (modes: HeaderModes) =>
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <PlaceScopeToggle modes={modes} onPickPlace={() => {}} />
+    </MemoryRouter>,
+  )
+const half = (h: string, side: string) => new RegExp(`<a[^>]*data-side="${side}"[^>]*>`).exec(h)![0]
+const town = { stateCode: 'AL', city: 'Tuscaloosa' }
 
-describe('PlaceScopeToggle', () => {
-  it('with no town: names the national scope ("All U.S. ▾") without a duplicate pin icon, and opens the picker (#5189)', () => {
-    const h = html({ mode: 'zip' })
-    expect(h).toContain('All U.S.')
-    expect(h).toContain('▾')
-    expect(h).toContain('aria-haspopup="dialog"')
-    expect(h).toContain('aria-label="All U.S. — choose your town"')
-    expect(h).not.toContain('Find your town')
-    expect(h).not.toContain('📍')
-    expect(h).not.toContain('National')
+describe('PlaceScopeToggle (#5205)', () => {
+  it('with no town: both halves, Your Town asks which one, and there is no town to change', () => {
+    const h = html({ active: 'national', town: null })
+    expect(half(h, 'place')).toContain('href="/your-town"')
+    expect(h).toContain('>Your Town</span>')
+    expect(half(h, 'national')).toContain('href="/stories"')
+    expect(half(h, 'national')).toContain('aria-current="true"')
+    expect(h).not.toContain('Change town')
   })
 
-  it('place active: the town half is pressed and offers a change (▾)', () => {
-    const h = html({ mode: 'toggle', place: 'Tuscaloosa, AL', active: 'place', canToggle: true })
-    expect(h).toMatch(/data-side="place"[^>]*aria-pressed="true"/)
-    expect(h).toMatch(/data-side="national"[^>]*aria-pressed="false"/)
-    expect(h).toContain('▾')
-    expect(h).toContain('aria-label="Tuscaloosa, AL. Change town"')
+  it('with a town: names it, opens its page, and \u25be changes it', () => {
+    const h = html({ active: 'place', town })
+    expect(h).toContain('Your Town · Tuscaloosa, AL')
+    expect(half(h, 'place')).toContain('href="/your-town?state=AL&amp;city=Tuscaloosa"')
+    expect(half(h, 'place')).toContain('aria-current="true"')
+    expect(half(h, 'national')).not.toContain('aria-current')
+    expect(h).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-label="Change town"/)
   })
 
-  it('National active: the National half is pressed; the town half returns to the town (no picker, no ▾)', () => {
-    const h = html({ mode: 'toggle', place: 'Tuscaloosa, AL', active: 'national', canToggle: true })
-    expect(h).toMatch(/data-side="national"[^>]*aria-pressed="true"/)
-    expect(h).toMatch(/data-side="place"[^>]*aria-pressed="false"/)
-    expect(h).toContain('aria-label="Show Tuscaloosa, AL"')
-    expect(h).not.toContain('▾')
-  })
-
-  it('a page with no place scope: the town half only', () => {
-    const h = html({ mode: 'toggle', place: 'Tuscaloosa, AL', active: 'place', canToggle: false })
-    expect(h).toContain('Tuscaloosa, AL')
-    expect(h).not.toContain('National')
+  it('on a page about neither, lights neither half', () => {
+    expect(html({ active: null, town })).not.toContain('aria-current')
   })
 })

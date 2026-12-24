@@ -32,6 +32,7 @@ def test_start_seconds_comes_from_the_timed_caption_or_is_null(seeded_db: str) -
                 INSERT INTO tmp_int_transcript_keyword_topic VALUES
                     ('100123', 'v_timed', 'OH', 'Dayton', 1), ('100123', 'v_split', 'OH', 'Dayton', 1),
                     ('100123', 'v_untimed', 'OH', 'Dayton', 1);
+                CREATE TEMP TABLE tmp_stg_openpublica__transcript (meeting_id text, segments jsonb);
                 CREATE TEMP TABLE tmp_event_documents (
                     video_id text, document_type text, content text, content_length integer, content_tsv tsvector,
                     event_title text, event_date date, state_code text, state text, city text,

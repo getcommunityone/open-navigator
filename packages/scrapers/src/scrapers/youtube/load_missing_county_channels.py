@@ -1237,6 +1237,25 @@ async def discover_channels(
                             )
                         scraped_top = {}
                 if scraped_top:
+                    if pool is not None:
+                        key = row_key(row)
+                        taken.add(key)
+                        # Drop any queued or finished read-ahead so an accepted stored link leaves no read unused (#5194).
+                        if isinstance(pool, SharedSiteReads):
+                            inner_pool = pool._pool
+                            if inner_pool is not None and pool._loop is not None and not pool._loop.is_closed():
+                                def _drop(k: str = key, ip: SiteReadPool[Any] = inner_pool, sp: SharedSiteReads[Any] = pool) -> None:
+                                    sp._taken.add(k)
+                                    task = ip._tasks.pop(k, None)
+                                    if task is not None and not task.done():
+                                        task.cancel()
+                                    sp._feed()
+
+                                pool._call(_drop)
+                        elif isinstance(pool, SiteReadPool):
+                            task = pool._tasks.pop(key, None)
+                            if task is not None and not task.done():
+                                task.cancel()
                     out.append(
                         {
                             "jurisdiction_id": row["jurisdiction_id"],

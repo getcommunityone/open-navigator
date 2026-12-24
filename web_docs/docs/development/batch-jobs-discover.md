@@ -57,6 +57,14 @@ Smaller cities, townships, school districts and special districts stay in the Pr
 before. Reading websites in Azure as well (#4687) waits until the goal widens past these cities: their websites take
 minutes to read from this machine.
 
+**The bar counts places searched (#5216).** The Discover row's headline and bar count the places searched: those with a video
+or channel, those searched with nothing found, and those with a channel but no recent meetings. The line under the bar still
+names each count. Until 2026-12-23 the bar counted only places with a video or channel, so the 318 cities of 100,000+ read
+"290 / 318" all night after every one of them was searched. When every place in the Filter is searched and the run is still going (it may
+be on other places, or rechecking these), the row says "Every place in this filter is searched." The per-type counts under the
+bar, and in the per-state table, still count places with a video or channel, and say so. The header's
+"last activity" also follows the running Discover's log, as the row does (#4593). The per-state table uses the same count.
+
 ## Biggest places first, websites before searches (#5149)
 
 On 2026-12-23 an all-places run spent the day's YouTube searches (about 200) on small places, state by state, while
@@ -257,8 +265,9 @@ Tests: `packages/scrapers/tests/test_discover_speedup_4586.py`.
 **One website pool for a whole size band (#5176).** `--order largest-first` runs every state inside a size band, and each
 state used to open and close its own website pool. The median batch was 5 places, so most slots sat empty. Now one pool
 (`SharedSiteReads` in `discover_speed.py`) stays open across the band's states, and places are taken in the order their
-websites arrive, so one slow site doesn't hold up the rest. That includes places with a stored channel link, whose
-website is needed when the link is refused (#5185). A state is then worked in several rounds, and its found
+websites arrive, so one slow site doesn't hold up the rest. That includes places with a stored channel link (unless
+the site is already fresh or malformed), whose website is needed when the link is refused (#5185). When a stored link
+is accepted, its queued or finished website read is dropped immediately so no read stays unused (#5194). A state is then worked in several rounds, and its found
 channels wait across them (`WebsitePhase`) until the batch is full or old enough, not one loader process a round. One request at a time per host still holds. The VPN check
 also asks the address service that answered last time first: a dead one had made each check take about 20 s, against
 0.6 s now. It takes only an IPv4 answer, since the home address it is compared with is IPv4.

@@ -14,12 +14,13 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 
 | Link | Goes to | Lit on |
 | --- | --- | --- |
-| Your Town | `/your-town` | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
-| Data Stories | `/stories` | `/stories*`, `/challenge*` |
+| Your Town (left half of the switch) | the named town's page, or `/your-town` to ask which one | a city in the address, `/your-town`, `/jurisdiction/*`, `/this-week/*` |
+| National (right half of the switch) | `/stories` | topics, search and home at state or national scope |
 | Search | `/search` | `/search` |
 
 - Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138), [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143)). Why:
   [Top navigation decision](../development/top-navigation-decision.md).
+- The switch and Search are the whole menu (owner, 2026-12-23, #5205). `▾` beside the town changes it. A page with no place (chat, settings) lights neither half. The rule is `headerModes` in `web_app/src/utils/headerPlace.ts`.
 - The map has no header link (owner, 2026-12-23, #5174): it opens from **Explore the map** on `/stories` and from the footer.
 - **Sign in** holds authentication only when signed out (and signed-in account controls — profile, settings, alerts, newsletters, sign out — when signed in).
 - **Newsletters**, **Your alerts**, **Chat & Contact**, **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
@@ -198,16 +199,16 @@ There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/op
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
 
-- **Phones (below 640px):** one row at the top: the C1 `Home` mark, the State/National toggle, and the `Sign in` / profile button on the right.
-  **Your Town, Data Stories and Search** sit in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5143), matching the desktop header in label and order. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
+- **Phones (below 640px):** one row at the top: the C1 `Home` mark, the Your Town / National switch, and the `Sign in` / profile button on the right.
+  **Your Town, National and Search** sit in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5143), matching the desktop header in label and order. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
   screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
   because it has its own.
-- **Tablets (640–1023px):** the top row has the brand, the three links and the `Sign in` / account control on
+- **Tablets (640–1023px):** the top row has the brand, Search and the `Sign in` / account control on
   the right. The place toggle takes a second row under it.
-- **Desktop (1024px and up):** a single row: brand, place toggle, three links, `Sign in` / account.
+- **Desktop (1024px and up):** a single row: brand, Your Town / National switch, Search, `Sign in` / account.
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
-- Story sound is controlled in Settings.
+- Story sound is controlled in Settings or from the `Story sound` switch on each story's top bar (works signed out or signed in, #5158).
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px; `--width 360` runs one of them) and
 `node web_app/e2e/phone-place-header.check.mjs`.
