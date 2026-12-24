@@ -1,0 +1,36 @@
+version: 2
+
+seeds:
+  - name: reviewed_meeting_metadata
+    description: >
+      Reviewed differences between what a meeting says and the place or date we file it under (#3345), when no row in
+      youtube_channel_attribution_override settles it. Read only by the test assert_meeting_metadata_reviewed_3345.
+    config:
+      column_types:
+        video_id: text
+        check_kind: text
+        verdict: text
+        evidence: text
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, check_kind]
+    columns:
+      - name: video_id
+        description: "The reviewed recording."
+        data_tests: [not_null]
+      - name: check_kind
+        description: "place or date"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['place', 'date']
+      - name: verdict
+        description: "filing_right (what was heard is wrong) or filing_wrong (the record is wrong and can't be fixed yet; the evidence says why)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['filing_right', 'filing_wrong']
+      - name: evidence
+        description: "What the review found."
+        data_tests: [not_null]

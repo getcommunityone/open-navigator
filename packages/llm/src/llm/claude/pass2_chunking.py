@@ -146,7 +146,7 @@ def merge_pass2_answers(parts: Sequence[dict[str, Any]]) -> dict[str, Any]:
         flags.extend(f for f in _as_list(part.get("flags")) if isinstance(f, dict))
         missed.extend(m for m in _as_list(part.get("missed_items_audit")) if isinstance(m, dict))
         later_meeting = _as_dict(part.get("meeting"))
-        for key in ("body_heard", "place_heard"):
+        for key in ("body_heard", "place_heard", "date_heard"):
             if not meeting.get(key) and later_meeting.get(key):
                 meeting[key] = later_meeting[key]
                 meeting[f"{key}_turn"] = later_meeting.get(f"{key}_turn")
