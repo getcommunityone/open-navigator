@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '../../lib/api'
 import { MIN_RECORDED, MIN_TOPIC, pct } from '../../utils/meetingMeasures'
+import InlineSkeleton from '../loading/InlineSkeleton'
 
 interface Timeline {
   years: { year: string; meetings: number; all_recorded_meetings: number; share: number }[]
@@ -33,7 +34,9 @@ export default function MeetingTrend({ topic, stateCode, place }: { topic: strin
     <section className="rounded-lg border border-slate-200 bg-white p-3" aria-label="Trend by year">
       <h3 className="text-sm font-semibold text-slate-900">Share of recorded meetings where it came up, {place}</h3>
       {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+        <p className="text-sm text-slate-500">
+          <InlineSkeleton width="20ch" />
+        </p>
       ) : years.length < 2 ? (
         <p className="text-sm text-slate-500">Not enough years on record to show a trend.</p>
       ) : (
