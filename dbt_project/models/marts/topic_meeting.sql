@@ -35,14 +35,15 @@ dc_meetings as (
     select distinct on (m.video_id)
         dc.topic_id::integer                   as topic_id,
         m.video_id,
-        -- #5237: data_center_meeting_mention isn't rebuilt nightly, so a newer correction is applied here too
-        coalesce(pc.state_code, nullif(trim(m.state_code), '')) as state_code,
-        coalesce(pc.state, nullif(trim(m.state), ''))           as state,
+        -- #5237: data_center_meeting_mention isn't rebuilt nightly, so its state can be older than a reviewed
+        -- correction: take the recorded meeting's.
+        case when r.video_id is not null then r.state_code else nullif(trim(m.state_code), '') end as state_code,
+        case when r.video_id is not null then r.state else nullif(trim(m.state), '') end           as state,
         nullif(trim(m.jurisdiction_name), '')  as jurisdiction_name,
         m.meeting_date                         as event_date
     from {{ ref('data_center_meeting_mention') }} m
     cross join dc_topic dc
-    left join {{ ref('int_transcript_place_correction') }} pc on pc.video_id = m.video_id
+    left join {{ ref('int_recorded_meeting') }} r on r.video_id = m.video_id
     where m.meeting_date is not null
       and m.meeting_date <= current_date
       -- #2997: a meeting Jev read in full and found no data center item leaves the counts, as on the story (#2987).
