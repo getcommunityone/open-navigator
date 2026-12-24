@@ -17,6 +17,7 @@ import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
 import type { MeetingTopic } from '../../utils/meetingTopics'
 import MeetingFigures from './MeetingFigures'
+import TopPlaces from './TopPlaces'
 import MeetingTrend, { useMeetingYears } from './MeetingTrend'
 import KpiSparkline from '../KpiSparkline'
 import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
@@ -240,6 +241,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
               </div>
             ) : null}
           </RegionDetails>
+          <TopPlaces topic={topic} stateCode={mapState} place={place} />
           <MeetingFigures cameUp={facts.data?.meetings} totals={data?.totals} measure={measure} onMeasure={set} />
           <p className="text-[11px] leading-snug text-slate-600">{NEUTRAL_LINE}</p>
         </>

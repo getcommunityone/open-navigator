@@ -475,3 +475,10 @@ A figure that is not on record shows a dash, and a place with too little on reco
 **Camera locations**, in the **Flock and license plate readers** category (`?cameras=1`), colours each state, or each
 county of a state, by the number of license plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap
 (ODbL). These are counts of mapped cameras, not meetings, and the real number is likely higher.
+
+## Top places in the sidebar
+
+Beside a meeting topic's map, the sidebar lists up to five places where most public speakers spoke against, and up to five
+where most spoke for. It uses the same rankings as "Where towns stand" (all the topic's questions, the last 24 months,
+places with at least 10 speakers who took a side), and follows the state the map is drilled into. Places are ordered by
+the rankings score, which pulls a place with few speakers toward the national rate. Topics with no ranked place say so.
