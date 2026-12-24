@@ -1876,9 +1876,9 @@ def meeting_body_exists(video_col: str, body_idx: int) -> str:
 
 
 # One meeting, one result (#3271). public.meeting_source_map gives every copy of a meeting (a YouTube video, a
-# platform's captions, an Open Publica meeting 'openpublica:<id>') the meeting_key of its main copy (#3218). Only an
-# Open Publica copy is ever merged onto another copy, so these fragments look the key up for 'openpublica:%' rows
-# only: one primary-key probe per Open Publica row, never a scan of the map. Every other row is its own key.
+# platform's captions, an Open Publica meeting 'openpublica:<id>') the meeting_key of its main copy (#3218). These
+# fragments look the key up for 'openpublica:%' rows only (two YouTube videos of one meeting, #3272, are each listed: a
+# "Part 2" is another recording): one primary-key probe per Open Publica row, never a scan of the map. Every other row is its own key.
 _OPENPUBLICA_COPY = "'openpublica:%'"
 
 
