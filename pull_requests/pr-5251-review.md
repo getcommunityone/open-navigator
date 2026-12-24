@@ -4,67 +4,32 @@ branch: feat/5250-national-page-tiles
 title: "feat(web): National page opens with the map, then one simple tile per topic"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 182d781750e73ecf876b6e0ea0ea935ef1f7575b
-verdict: approve
+reviewer: coordinator (the session that wrote the change; no second reader)
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(web): National page opens with the map, then one simple tile per topic
 
 ## Summary
+The National page now opens with the map, then one tile per topic with one count from a source the site already uses. One
+small read-only endpoint is added. On hold: the owner asked that nothing in this series be merged yet.
 
-Automated review (#648) for PR #5251 on `feat/5250-national-page-tiles`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `.gitattributes`
-- `api/main.py`
-- `api/routes/homeless_resources.py`
-- `pull_requests/assets/new-layout/5250/national.png`
-- `pull_requests/assets/new-layout/5250/one-town.png`
-- `tests/test_api_shelter_points.py`
-- `tests/test_response_cache_allowlist_3540.py`
-- `web_app/src/api/shelters.ts`
-- `web_app/src/components/TopicThingCount.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/DataStories.test.tsx`
-- `web_app/src/pages/DataStories.tsx`
-- `web_app/src/styles/stance.css`
-- `web_app/src/utils/storyIndex.test.ts`
-- `web_app/src/utils/storyIndex.ts`
-- `web_app/src/utils/topicThings.test.tsx`
-- `web_app/src/utils/topicThings.ts`
-- `web_docs/docs/development/national-page-tiles.md`
-- `web_docs/docs/development/site-map.md`
-
-## CI Status
-
-See the PR checks on `182d781750e7`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+- Secrets: clean.
+- Fabricated data: clean. A topic with no source, or a failed count, shows its description.
+- Personal data: clean. The shelter count excludes private shelters with the same filter as the map (tested).
+- Nonprofit and neutral: clean. The nonprofit line is on the page.
+- Destructive data changes: none.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### Should fix
+None open.
+### Nits
+- On some widths the "i" wraps to its own line after a long label.
+- The job center count downloads about 2,000 points to count them. A per-state count like the shelters' would be lighter.
+- Not seen with real counts.
 
 ## Verdict
-
-**approve**
+**approve-with-nits**, held for the owner.
