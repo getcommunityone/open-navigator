@@ -4885,6 +4885,14 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   date and link, and link to the saved copy; no article text. Loader: `python -m ingestion.internet_archive.local_news`.
   Page: [Internet Archive local news](./internet-archive-local-news.md). Date reviewed: 20 Dec 2026.
 
+### HUD Continuums of Care (#2355)
+
+- **HUD Open Data**: the "Continuum of Care (CoC) Grantee Areas" and "Local Employment Dynamics (LED) for COC Grantee Areas"
+  layers, https://hudgis-hud.opendata.arcgis.com/ . Published by the U.S. Department of Housing and Urban Development with a
+  no-warranty notice and no restriction on use. The contacts are from HUD's 2021 list, and the year is shown with them.
+  Loader: `python -m ingestion.hud.continuum_of_care`. Page: [Continuums of Care](./continuums-of-care.md). Date reviewed:
+  24 Dec 2026.
+
 ### Library of Congress place names (#4756)
 
 - **Library of Congress Name Authority File**: https://id.loc.gov/authorities/names.html , each record read as

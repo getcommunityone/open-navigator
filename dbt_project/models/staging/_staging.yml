@@ -1668,6 +1668,20 @@ sources:
             description: "Row number in the source sheet (with state_code, the primary key)."
           - name: expenditures
             description: "Expenditures in dollars as text; blank when not yet reported."
+      - name: bronze_hud_coc_area
+        description: |
+          HUD Continuum of Care areas, one row per CoC code, with simplified polygons (SRID 4326). Landed by
+          `python -m ingestion.hud.continuum_of_care` (#2355). Rows not in the newest loaded_at are retired codes.
+        columns:
+          - name: coc_code
+            description: "HUD CoC number (primary key)."
+      - name: bronze_hud_coc_contact
+        description: |
+          HUD's Homeless Referral Contact for each CoC, one row per CoC code, as published. Landed by
+          `python -m ingestion.hud.continuum_of_care` (#2355). Staff names stay in bronze.
+        columns:
+          - name: coc_code
+            description: "HUD CoC number (primary key)."
       - name: bronze_hud_cdbg_activity
         description: |
           HUD CDBG activities (HUD Open Data), one row per OBJECTID. Landed by
@@ -4954,6 +4968,20 @@ models:
         description: "Compensation reported as deferred on a prior 990, from related organizations, dollars."
       - name: source_url
         description: "URL of the source filing."
+
+  - name: stg_hud__continuum_of_care_area
+    description: "HUD Continuum of Care areas from the newest load (#2355). One row per coc_code; for spatial joins, not served."
+    columns:
+      - name: coc_code
+        description: "HUD CoC number."
+        data_tests: [unique, not_null]
+
+  - name: stg_hud__continuum_of_care_contact
+    description: "HUD's referral contact for each Continuum of Care from the newest load (#2355), without staff names or personal mailboxes."
+    columns:
+      - name: coc_code
+        description: "HUD CoC number."
+        data_tests: [unique, not_null]
 
   - name: stg_hud_cdbg__activity
     description: >
