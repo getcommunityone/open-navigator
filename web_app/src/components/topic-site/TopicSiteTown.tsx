@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchTopicPlaceMeetings } from '../../api/topics'
 import { TopicMomentsBody } from '../../pages/town/TownTopicMoments'
-import type { TopicSite } from '../../topicSites/topicSites'
+import { sectionOfScreen, type TopicSite } from '../../topicSites/topicSites'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { townPath } from '../../utils/townPaths'
@@ -76,12 +76,14 @@ export function TopicSiteTown({ site, stateCode, city, onAskPlace }: Props) {
   const place = q.data
   if (!place) return <PickTown why={`We have no page for ${city}. Try another town.`} onAskPlace={onAskPlace} />
   const label = `${place.name}, ${STATE_CODE_TO_NAME[stateCode] ?? stateCode}`
+  // The page of the menu that lists what is coming up, else the story's own screen.
+  const calendar = sectionOfScreen(site, 'upcoming')
   const decisions = new URLSearchParams({ types: 'decisions', topic_id: String(site.topicId), sort: 'date_desc', state: stateCode, city })
   return (
     <div data-testid="topic-site-town">
       <TownSaid site={site} place={place} />
       <div className="folio topic-site-after stance-game stance-story topic-site-panels" data-mode="stacked" style={HOUSE_STYLE}>
-        <UpcomingPanel topic={site.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={site.subject} basePath={`/stories/${site.slug}`} widerQuery="section=calendar" />
+        <UpcomingPanel topic={site.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={site.subject} basePath={`/stories/${site.slug}`} widerQuery={calendar ? `section=${calendar.id}` : 'screen=upcoming'} />
       </div>
       <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
         <Link to={`/search?${decisions}`} className={LINK}>Search {place.name}’s decisions on {site.subject}</Link>
