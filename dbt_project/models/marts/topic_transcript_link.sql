@@ -52,7 +52,7 @@ GRAIN: one row per (topic_id, video_id).
 PK   : topic_transcript_link_id = md5(topic_id|video_id).
 FK   : topic_id -> civicsearch_topic (enforced).
 
-SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents.
+SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents, stg_openpublica__transcript (start times).
 TARGET : public.topic_transcript_link (served via publish_public_serving).
 
 INCREMENTAL (#2510): an incremental run cuts quotes only for links new to this table or re-scanned by the latest
@@ -133,7 +133,12 @@ doc as (
         d.city,
         d.jurisdiction_name,
         d.video_url,
-        d.segments
+        -- #2733: older Open Publica rows hold no segments here, so they are read from its own transcript.
+        case when d.segments is null and d.video_id like 'openpublica:%' then (
+            select t.segments
+            from {{ ref('stg_openpublica__transcript') }} t
+            where t.meeting_id = split_part(d.video_id, ':', 2)
+        ) else d.segments end as segments
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id in (select video_id from link)
@@ -191,8 +196,8 @@ cross join lateral (
         )), '')
     end as window_hl
 ) h
--- #2547: where in the recording the topic first comes up, from the timed captions (YouTube / Granicus transcripts
--- carry them; LocalView and Open Publica text does not). A phrase split across two captions is found by joining each
+-- #2547: where in the recording the topic first comes up, from the timed captions (YouTube, Granicus and Open Publica
+-- transcripts carry them; LocalView text does not). A phrase split across two captions is found by joining each
 -- caption with the next, used only when no single caption holds a keyword. Null without timings: the card then plays from the start, never a guess.
 cross join lateral (
     -- The first caption that holds a keyword by itself; only when none does, the first pair it spans.
