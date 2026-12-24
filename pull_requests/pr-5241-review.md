@@ -5,7 +5,7 @@ title: "fix(meetings): count comments and data center meetings from one recordin
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: c84a59dd1f5c87a6152c950b15ef11808a140927
+head_sha: 125d3310e22361c028fabc24634d45bf311a3448
 verdict: approve
 ---
 
@@ -27,11 +27,12 @@ Automated review (#648) for PR #5241 on `fix/3010-copies-in-comment-marts`. Heur
 - `dbt_project/models/marts/meeting_comment.sql`
 - `dbt_project/models/marts/student_event_video.sql`
 - `dbt_project/tests/assert_comments_and_data_center_meetings_counted_once_3010.sql`
+- `pull_requests/pr-5241-review.md`
 - `web_docs/docs/development/trend-measures.md`
 
 ## CI Status
 
-See the PR checks on `c84a59dd1f5c`.
+See the PR checks on `125d3310e223`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
