@@ -97,7 +97,7 @@ export default function DataStories() {
           Data Stories · {label}
         </h1>
         {/* The map left the header (owner, #5174), so this is the way to it. It sets its own geography, so no place is carried. */}
-        <p className="stance-note">
+        <p className="stories-map">
           <Link to={DATA_EXPLORER_ENTRY} data-testid="stories-map-link">
             Explore the map <span aria-hidden="true">→</span>
           </Link>
