@@ -131,3 +131,14 @@ def test_documents_corrected_on_their_own_do_not_count_as_typed_matches():
     )
     assert search._as_typed_total({"documents": 2, "bills": 0}, [doc]) == 0
     assert search._as_typed_total({"documents": 0, "bills": 1}, [doc]) == 1
+
+
+def test_a_quoted_name_is_never_corrected():
+    """#4366: "CareJourney" isn't in any meeting. It must not become "Carney" and list 2,335 of them."""
+
+    class _Conn:
+        async def fetchrow(self, *_a):
+            return {"word": "carney", "exact": False}
+
+    assert asyncio.run(search_postgres._suggest_corrected_query(_Conn(), "CareJourney")) == "carney"
+    assert asyncio.run(search_postgres._suggest_corrected_query(_Conn(), '"CareJourney"')) is None

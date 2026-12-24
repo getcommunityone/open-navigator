@@ -154,6 +154,13 @@ search match those words together, whole and in order. Without quotes nothing ch
   words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
   rows are cleaned, so a few are missed.
 
+- **A quoted name is never spell-corrected** (2026-12-24). `"CareJourney"` is in no meeting, and search answered with the
+  2,335 meetings that say "Carney". It now says there are no mentions.
+- **Where the check runs** (2026-12-24). An index knows which transcripts hold the words, not that they are side by side,
+  so Postgres checks each one. `phrase_on_stored_tsv` checks the stored `content_tsv` where every transcript has it. On the
+  text itself, `"delta dental"` took 61 seconds and every quoted search timed out; now each list and count takes under 4
+  seconds. A database without that column still checks the text, so a common quoted name can time out there.
+
 Still to do here: a dedicated mentions page (a private resident's name gets no mentions page, and results keep the
 "First L." rule).
 
