@@ -42,7 +42,7 @@ that figure is under Segmentation.
 | Elon Musk / Sam Altman / Peter Thiel | 96 / 28 / 23 | **21 / 3 / 3** (Bezos 7, Gates 3, Zuckerberg 3) | |
 | Any mention of AI | 2,046 (21%) | **501 (22%)** | the share matches |
 | Residents / property owners / union workers | 6,832 / 542 / 183 | **911 / 46 / 49** (+ advocacy groups 108, elected officials 73) | we read roles only from the introduction; many speakers give none |
-| Red vs blue, rural vs urban counties | splits given | **not counted** | no county 2024 vote or rural-urban codes in the warehouse (follow-up) |
+| Red vs blue, rural vs urban counties | splits given | counted by comments only | [County context](../data-sources/county-political-and-rural-context.md#the-splits); not yet split by position |
 | Mentions per meeting, 2022-Q1 to now | 22× | meetings mentioning data centers: 22 → 646 (2026-Q2), about **29×**; passages per mentioning meeting 1.5 → 5.0, about **3.3×** | ours isn't divided by all recorded meetings, so part of the growth is our 2026 collection being denser |
 | Places named (phase 1b, ours only) | not reported | towns/cities 1,799 · counties 680 · roads 375 · neighborhoods 366 · districts 141 · schools 134 · sites 119 comments | |
 
@@ -187,7 +187,8 @@ exists, the red/blue and rural/urban splits. It runs only when the owner lifts t
 ## Follow-ups (separate issues)
 
 - [#1260](https://github.com/getcommunityone/open-navigator/issues/1260): county 2024 presidential results and USDA
-  rural-urban codes, for the red/blue and rural/urban splits. Neither is in the warehouse.
+  rural-urban codes, for the red/blue and rural/urban splits. Done: each comment has its county, and the counts are on the
+  [county context](../data-sources/county-political-and-rural-context.md#the-splits) page.
 - [#1261](https://github.com/getcommunityone/open-navigator/issues/1261): done. Segmenter 1.3.0 splits a second
   speaker inside a comment. The 2026 data-center average is 375.1 words (2,504 comments, 939,221 words, measured
   2026-12-15), against 722 words on 2026-11-27.

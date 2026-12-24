@@ -243,6 +243,10 @@ models:
         columns: [jurisdiction_id]
         to: ref('jurisdictions')
         to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_fips]
+        to: ref('county_political_context')
+        to_columns: [county_fips]
     columns:
       - name: data_center_comment_id
         description: "Primary key (= meeting_comment_id)."
@@ -268,6 +272,11 @@ models:
       - name: jurisdiction_name
         description: "Name of that government (city, county, etc.), copied from meeting_comment."
         data_type: text
+      - name: county_fips
+        description: "The 5-digit county FIPS of that government (FK to county_political_context); a city takes the county its centre is in. Null when the government is unknown (#1260)."
+        data_type: text
+        tests:
+          - relationships: {to: ref('county_political_context'), field: county_fips}
       - name: state_code
         description: "2-letter state code of the meeting's jurisdiction."
         data_type: text
