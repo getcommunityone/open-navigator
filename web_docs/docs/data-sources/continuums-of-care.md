@@ -19,7 +19,7 @@ Both lists are public layers on HUD's own open map service. They carry a no-warr
 | What | HUD layer | How current |
 |---|---|---|
 | Codes, names and areas | [Continuum of Care (CoC) Grantee Areas](https://services.arcgis.com/VTyQ9soqVukalItT/arcgis/rest/services/Continuum_of_Care_Grantee_Areas/FeatureServer/0) | Edited 19 August 2025; 387 CoCs |
-| Referral contacts | [Local Employment Dynamics (LED) for COC Grantee Areas](https://services.arcgis.com/VTyQ9soqVukalItT/arcgis/rest/services/LED_for_COC_Grantee_Areas/FeatureServer/1) | HUD's 2021 list; 378 of its 385 CoCs have a contact |
+| Referral contacts | [Local Employment Dynamics (LED) for COC Grantee Areas](https://services.arcgis.com/VTyQ9soqVukalItT/arcgis/rest/services/LED_for_COC_Grantee_Areas/FeatureServer/1) | HUD's 2021 list; it gives a contact for 375 of the 387 current CoCs |
 
 The current areas layer has contact columns, but all of them are empty. The older layer is the only HUD list we found that
 gives these contacts (checked 24 December 2026). **The contact can be out of date, so anything that shows it must
@@ -45,7 +45,7 @@ districts are not matched.
 ## Privacy
 
 The contacts are staff acting in their role. We carry the office's title, phone and email. The person's name stays in the
-raw table, and an email at a personal mail service (15 of them) is left out.
+raw table, and an email at a personal mail service is left out (16 of the 375 contacts we carry).
 
 ## Reloading
 
