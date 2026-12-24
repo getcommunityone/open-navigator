@@ -207,6 +207,9 @@ twice. They keep the recording Jev has read, else the longer one. Parts of a mee
 centers goes from 1,186 to 1,018, and 14 of 56 top concerns no longer have the 20 speaker turns the rule asks for. The
 largest copies read almost the same number of speakers twice (Reno, NV on 2026-04-22: 71 and 68).
 
+*Data center meetings, local warehouse, 2026-12-24.* 10,517 recordings become 10,335: 182 copies leave and none is added.
+Open Publica recordings that match a YouTube one (about 235) are not covered here.
+
 #### Left unmatched on purpose
 
 Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
