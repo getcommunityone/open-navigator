@@ -17,8 +17,8 @@ inconsistent (25 Nov 2026). Measured in a browser, they were three different sit
 
 ## Decision: every main link opens its own page
 
-Since 23 December 2026 (owner, [#5205](https://github.com/getcommunityone/open-navigator/issues/5205); following [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143); expanding the 16 December split in [#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header and phone bar share three destinations:
-**Your Town** (`/your-town`) and **National** (`/stories`), the two halves of one switch in the header, and **Search** (`/search`), plus an authentication-only **Sign in** button. Each opens a page. The map opens from the Data Stories page and the footer. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
+Since 23 December 2026 (owner, [#5174](https://github.com/getcommunityone/open-navigator/issues/5174); following [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143); expanding the 16 December split in [#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header and phone bar share three identical links:
+**Your Town** (`/your-town`), **Data Stories** (`/stories`) and **Search** (`/search`), plus an authentication-only **Sign in** button. Each opens a page. The map opens from the Data Stories page and the footer. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
 bar and the place control: [Site navigation](../guides/site-navigation.md).
 
 Home answers three things, in this order: what the site is for, your town, and the story map.
@@ -26,7 +26,7 @@ Home answers three things, in this order: what the site is for, your town, and t
 - **The place travels with the link.** On a scoped page (`?state=&city=`) or a town page (`/jurisdiction/*`, `/this-week/*`, #5166), header and footer links carry that place. Home takes it ahead of
   the saved location, without overwriting it.
 - **The lit link comes from the page's address only** (`utils/navActive.ts`): `/` → brand home mark (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166); `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town; `/stories*` and
-  `/challenge*` → National; `/search` → Search. Nothing lights up while the
+  `/challenge*` → Data Stories; `/search` → Search. Nothing lights up while the
   reader scrolls home.
 - **A topic button in the header row** (Data centers, Jobs and workforce, …) opens `/stories/:id` directly (approved target sitemap item B, #5116). The row is hidden on `/` and `/stories` (whose cards already list every topic) so desktop and phone match (#5143).
 - **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections load their data, and

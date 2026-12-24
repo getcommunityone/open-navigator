@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { searchAfterPick, searchForNational } from './headerPlace'
+import { searchAfterPick, searchForNational, searchForScope } from './headerPlace'
 
 // #2337: the map's own drill (`map_state`, #2304) belongs to the place it was opened on. Any place or level change clears it,
 // so the map follows the place chosen instead of staying on the state the reader had zoomed into.
 const sp = (s: string) => new URLSearchParams(s)
+const saved = { state: 'AL', city: 'Tuscaloosa' } as Parameters<typeof searchForScope>[3]
 
 describe('a place change resets the map drill (#2337)', () => {
   it('a header or home pick drops map_state', () => {
@@ -15,6 +16,11 @@ describe('a place change resets the map drill (#2337)', () => {
   it('National, on home and on a story, drops map_state', () => {
     expect(searchForNational('/', sp('map_state=GA'), true)?.has('map_state')).toBe(false)
     expect(searchForNational('/stories/guns', sp('state=AL&map_state=GA'), true)?.toString()).toBe('')
+  })
+
+  it('the phone scope toggle drops map_state', () => {
+    expect(searchForScope('/', sp('map_state=GA'), 'national', saved).has('map_state')).toBe(false)
+    expect(searchForScope('/stories/guns', sp('map_state=GA'), 'place', saved).has('map_state')).toBe(false)
   })
 
   // /stories widens its place through breadcrumb links built from the place alone (#5177), so they carry no map_state;

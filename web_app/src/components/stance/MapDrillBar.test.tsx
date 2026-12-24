@@ -16,14 +16,26 @@ describe('MapDrillBar (#2393, #5166)', () => {
     expect(h).toContain('Read Washington’s story')
   })
 
-  it('keeps the way back to the U.S. map on a place-scoped Home, with no story link (#5205)', () => {
+  it('omits the duplicate United States map button when showBack is false and renders nothing without a county or story link (#5166)', () => {
     const h = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/?state=AL&city=Tuscaloosa']}>
-          <MapDrillBar county stateCode="AL" onCountry={() => {}} storyHref={null} />
+          <MapDrillBar county stateCode="AL" onCountry={() => {}} storyHref={null} showBack={false} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(h).toContain('United States map</button>')
+    expect(h).toBe('')
+  })
+
+  it('still renders the drill nav when showBack is false if a county is open in the URL (#4254, #5166)', () => {
+    const h = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/?state=AL&city=Tuscaloosa&county=01125']}>
+          <MapDrillBar county stateCode="AL" onCountry={() => {}} storyHref={null} showBack={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(h).toContain('data-map-drill="AL"')
+    expect(h).not.toContain('United States map')
   })
 })
