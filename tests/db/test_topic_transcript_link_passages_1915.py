@@ -51,6 +51,8 @@ def test_topic_transcript_link_does_not_double_stem_passages(seeded_db: str) -> 
                     (100133, 'curated', '["salary increase", "pay raise"]'::jsonb),
                     (100132, 'curated', '["property tax increase", "tax levy"]'::jsonb);
 
+                CREATE TEMP TABLE tmp_stg_openpublica__transcript (meeting_id text, segments jsonb);
+
                 CREATE TEMP TABLE tmp_int_transcript_keyword_topic (
                     topic_id text,
                     video_id text,

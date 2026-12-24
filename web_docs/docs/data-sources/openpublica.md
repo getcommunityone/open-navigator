@@ -68,11 +68,10 @@ recording from that second when Open Publica's recording is on YouTube (`TopicMe
 `meeting_openpublica.video_id`); the card's link stays the openpublica.com meeting page, the citation their terms ask for.
 Recordings on Granicus, CivicClerk or archive.org are not YouTube and open the citation page instead.
 
-Rows already in `event_documents` before this change hold no segments. Rewriting them costs about as much as a full
-rebuild (a 2,564-row incremental run took 14 minutes on 2026-12-09), so it is off by default: run
-`dbt run --select event_documents --vars '{openpublica_segments_batch: N}'` to read N of them again, then re-cut
-`topic_transcript_link.start_seconds` for those links (the #2550 backfill SQL). New meetings carry segments from the start.
-On a sample of 1,010 Open Publica topic links, 97.4% get a start time once their segments are carried.
+Most `event_documents` rows are older than that change and hold no segments. Rewriting them costs about as much as a full
+rebuild, so start times are read from Open Publica's own transcript instead (#2733): `topic_transcript_link` uses
+`stg_openpublica__transcript.segments` when the row has none, and `dbt run-operation recut_openpublica_start_seconds` fills
+links that have no start time. See [Quote start times](../development/quote-start-times.md).
 
 A reduced transcript is about 44 KB gzipped plus about 40 KB of text in Postgres, so all ~65k come to roughly 5.5 GB.
 The run checks free space on Windows C: (where the WSL disk image grows) and stops below `--min-free-gb` (default 15).
