@@ -153,3 +153,19 @@ models:
         description: "Purpose of the grant or assistance, as filed."
       - name: source_url
         description: "Link to the filing or datamart file the line came from."
+
+  - name: stg_givingtuesday__pf_application
+    description: >
+      One row per application entry on a foundation's newest Form 990-PF (Part XIV line 2, #5230), texts as filed with
+      spaces tidied. A filing with no entry has one row, entry_number 0. No contact details.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [foundation_ein, entry_number]
+    columns:
+      - name: foundation_ein
+        description: "9-digit EIN."
+        data_tests: [not_null]
+      - name: only_preselected
+        description: "The box saying the foundation gives only to preselected charities is ticked."
+        data_tests: [not_null]

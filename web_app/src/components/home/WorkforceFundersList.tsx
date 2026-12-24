@@ -1,5 +1,5 @@
 import HowCalculated from '../stance/HowCalculated'
-import type { Funders } from '../../api/fundingGrants'
+import type { Funder, Funders } from '../../api/fundingGrants'
 
 const RULE =
   'Grants charities and private foundations reported to the IRS on Forms 990 and 990-PF. ' +
@@ -7,7 +7,9 @@ const RULE =
   'placement, readiness, an apprenticeship or workforce development. ' +
   'Private foundations do not report a tax ID for the recipient, so their grants count only by purpose. ' +
   'Money moved between parts of the same organization is left out, as far as the names show it. ' +
-  'The state is where the recipient is.'
+  'The state is where the recipient is. ' +
+  'How to apply is what a private foundation wrote on its newest Form 990-PF we hold, so check with the foundation first. ' +
+  'Public charities do not report it.'
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const plural = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
@@ -18,6 +20,33 @@ export function funderName(name: string | null | undefined): string {
   if (name !== name.toUpperCase()) return name
   const small = new Set(['of', 'the', 'and', 'for', 'in'])
   return name.toLowerCase().split(' ').map((w, i) => (i > 0 && small.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ')
+}
+
+const MAX_WORDS = 160
+/** The filing's own words, cut at a space; the filing itself is one click away. */
+export function shortText(text: string): string {
+  if (text.length <= MAX_WORDS) return text
+  return `${text.slice(0, MAX_WORDS).replace(/\s+\S*$/, '')}…`
+}
+
+/** How to apply, from the foundation's Form 990-PF (#5230). Nothing when the filing doesn't say. */
+function HowToApply({ funder: f }: { funder: Funder }) {
+  if (f.accepts_unsolicited == null) return null
+  return (
+    <div className="mt-1 text-xs text-stone-600" data-how-to-apply="">
+      {f.accepts_unsolicited ? 'Accepts requests' : 'Gives only to charities it chooses'}
+      {f.accepts_unsolicited && f.deadline_text ? (f.deadline_text === 'No deadline' ? ' · No deadline' : ` · Deadline: “${shortText(f.deadline_text)}”`) : null}
+      {f.accepts_unsolicited && f.restriction_text ? <span className="block">Restrictions: “{shortText(f.restriction_text)}”</span> : null}
+      {f.application_source_url ? (
+        <>
+          {f.accepts_unsolicited && f.restriction_text ? null : ' · '}
+          <a href={f.application_source_url} target="_blank" rel="noopener noreferrer" className="underline decoration-stone-300 hover:decoration-stone-700">
+            From its {f.application_tax_year} filing
+          </a>
+        </>
+      ) : null}
+    </div>
+  )
 }
 
 export interface WorkforceFundersListProps {
@@ -60,6 +89,7 @@ export default function WorkforceFundersList({ stateName, data, isLoading, isErr
                     View an IRS filing ({f.latest_tax_year})
                   </a>
                 </div>
+                <HowToApply funder={f} />
               </li>
             ))}
           </ul>
