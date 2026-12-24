@@ -12,6 +12,8 @@ import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoCo
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import RecordActions from '../components/actions/RecordActions'
+import DiscussionBreakdown from '../components/meeting/DiscussionBreakdown'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import MeetingSummarySection, {
   OpenPublicaSummarySection,
@@ -289,6 +291,8 @@ function MeetingDetailBody() {
           </div>
         )}
 
+        <DiscussionBreakdown decisions={data.decisions} />
+
         {/* Financial items */}
         {data.financial_items.length > 0 && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
@@ -397,6 +401,7 @@ function MeetingDetailBody() {
 
         {/* The same "how this summary was made" drill-down as the decision page (#798, #1099). */}
         <AnalysisProvenance provenance={data.provenance} />
+        <p className="mt-4 text-xs text-gray-600">{NEUTRAL_LINE}</p>
       </div>
     </div>
   )

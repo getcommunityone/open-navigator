@@ -11,7 +11,6 @@ import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
 import StoryPicture from '../../components/StoryPicture'
-import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
@@ -34,6 +33,7 @@ import { townLabel, useTown } from './TownLayout'
 import { newsTopicLabel } from '../../components/place/PlaceNewsList'
 import { PublicSafetyNewsSection } from './TownPublicSafety'
 import { PLAIN_NAMES } from '../../utils/plainNames'
+import { NEUTRAL_LINE } from '../../utils/neutralLine'
 
 /**
  * A town's front page (#4204), in the order of the owner's site map (4.1): top stories with what's coming up beside them,
@@ -644,7 +644,7 @@ export default function TownFrontPage() {
         </div>
       )}
       {hasNews && <LatestNews data={news.data} place={place} />}
-      <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
+      <p className="mt-6 text-xs text-stone-600">{NEUTRAL_LINE}</p>
       {showingStateFallback && (
         <LatestNews
           data={stateNews.data}
