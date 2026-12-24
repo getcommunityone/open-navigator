@@ -37,7 +37,7 @@ def test_a_refusal_stops_that_host_and_a_dropped_connection_gets_one_more_try():
             return httpx.Response(403)
         if request.url.host == "check.gov":
             return httpx.Response(200, text="<title>Just a moment...</title>")
-        if len([u for u in asked if "drops.gov" in u]) == 1:
+        if asked.count("https://drops.gov/1") == 1:
             raise httpx.RemoteProtocolError("dropped")
         return httpx.Response(200, text="ok")
 
