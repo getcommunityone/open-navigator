@@ -38,3 +38,15 @@ case
     else {{ passage }}
 end
 {%- endmacro %}
+
+{% macro topic_quote_screen_sync() -%}
+{#- #5193: last post-hook of topic_transcript_link. A saved quote is screened when it is cut, but topic_quote_stamp_sync
+    changes it later: "i'm [0:04:20] homeless" passed the screen, and without the stamp it is a speaker's own status.
+    So every saved quote on the sensitive topics is screened again as it now reads. This also applies a change to the
+    rule to quotes already saved. A no-op when all are clean. -#}
+update {{ this }}
+set evidence_passage = null
+where topic_id in ({{ sensitive_topic_ids() }})
+  and evidence_passage is not null
+  and ({{ screen_first_person_status('evidence_passage', 'topic_id') }}) is null
+{%- endmacro %}
