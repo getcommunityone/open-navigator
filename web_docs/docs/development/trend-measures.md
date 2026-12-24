@@ -163,8 +163,8 @@ words (under 5% of passages): two boards under one title, a wrong date on one co
 other pairs fall clearly on one side: 1,792 share 40% or more, and only 224 lie between. Those 224 stay apart.
 
 **Checked by hand.** In 120 merged pairs, 70 of them scoring 40% to 60%, the shared passages come in the same order in
-both videos (in 117 pairs at least 9 in 10 do; the lowest is 77%), and the openings of the lowest five are the same
-speech, so all 120 are one recording. Different meetings share set phrases, not an order. All 70 part groups sampled
+both videos (in 117 pairs at least 9 in 10 do; the lowest is 77%), and the openings of the lowest three are the
+same speech, so we read all 120 as one recording. Different meetings share set phrases, not an order. All 70 part groups sampled
 name one meeting. `assert_meeting_copy_youtube_known_pairs_3272` holds 14 of the closest matches and 12 pairs that
 are different meetings.
 

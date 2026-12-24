@@ -3,51 +3,32 @@ pr: 5204
 branch: fix/3272-remaining-meeting-copies
 title: "fix(meetings): count two YouTube videos of one meeting once"
 author: jcbowyer
-reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: c5379eb9042c03b7f2c2123b0f58519ee97641ef
-verdict: approve
+reviewed_at: 2026-12-23
+reviewer: claude-code
+head_sha: 9c7b7d0b8e8447827970bee645da02b4ab30f586
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(meetings): count two YouTube videos of one meeting once
+# PR Review: count two YouTube videos of one meeting once
 
 ## Summary
 
-Automated review (#648) for PR #5204 on `fix/3272-remaining-meeting-copies`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Two new rules in `meeting_source_map` merge a re-upload, a clip or a later part of a meeting onto one `meeting_key`.
+Reviewed by the session that wrote it, not an independent reviewer.
 
-## Scope of Change
+## Checked
 
-- `api/routes/meetings.py`
-- `api/routes/openpublica_meetings.py`
-- `api/routes/search_postgres.py`
-- `dbt_project/contracts/meeting_source_map.odcs.yaml`
-- `dbt_project/models/intermediate/_schema_int_meeting_copy.yml`
-- `dbt_project/models/intermediate/int_meeting_copy__youtube.sql`
-- `dbt_project/models/intermediate/int_meeting_copy__youtube_group.sql`
-- `dbt_project/models/intermediate/int_meeting_copy__youtube_pair.sql`
-- `dbt_project/models/marts/_schema_meeting_source_map.yml`
-- `dbt_project/models/marts/meeting_source_map.sql`
-- `dbt_project/tests/assert_meeting_copy_youtube_known_pairs_3272.sql`
-- `packages/hosting/src/hosting/topic_nightly.py`
-- `packages/hosting/tests/test_topic_nightly_4582.py`
-- `packages/llm/src/llm/claude/side_vote_score.py`
-- `packages/llm/src/llm/claude/tests/test_side_vote_score.py`
-- `tests/test_api_meeting_summary.py`
-- `web_docs/docs/development/trend-measures.md`
-
-## CI Status
-
-See the PR checks on `c5379eb9042c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Wrong merges.** Title and date never merge alone. 120 merged pairs (70 near the cut-off) share their passages in the
+  same order. 12 same-title pairs that are different meetings stay apart, held by a dbt test.
+- **Keys.** No chains: every `meeting_key` is its own main copy (0 exceptions in the rebuilt table). A main video that is
+  no longer recorded leaves the copy on its own key (unit test).
+- **Both sides of the share.** `recorded_meeting_year` and `topic_meeting_year` read the same key. A topic heard only in
+  Part 2 still counts for the meeting, since `topic_meeting` keeps one row per topic and key.
+- **Pages.** A "Part 2" link keeps its own page (API test). Open Publica's copy is found from any part.
+- **Paid reads.** A part never stands in for another part, so none is skipped.
+- **Nightly job.** The three helper tables are built before the map. The pair table reads only new pairs; its first build
+  took 232 seconds.
+- **Tests.** dbt build PASS=69 with no failures; 101 related Python tests pass.
 
 ## Findings
 
@@ -57,12 +38,15 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Mentions per meeting and trending words read only the part the count keeps. The docs page says so.
+- `int_trending_term__meeting` was not rebuilt here, so `assert_trending_meeting_base_matches_recorded_year` will differ
+  until the trending terms are next rebuilt by hand. The nightly job already leaves that test out.
+- A pair is scored once, so a transcript replaced later keeps its first score.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
