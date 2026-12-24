@@ -42,6 +42,11 @@ own server about points in these places and it returned no area. They have no ma
 A place can belong to a CoC numbered under another state: Russell County, Alabama is in the Columbus, Georgia one. States and school
 districts are not matched.
 
+## Where it shows
+
+`GET /api/homeless-resources/continuum-of-care?jurisdiction_id=` gives a place's main CoC with its contact, and the help
+tool's `find_help(need="shelter")` adds it as `local_contact` (#5239). Both carry the contact's year.
+
 ## Privacy
 
 The contacts are staff acting in their role. We carry the office's title, phone and email. The person's name stays in the

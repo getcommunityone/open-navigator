@@ -284,6 +284,79 @@ async def homeless_resources(
         return Resources(available=True, total=total, items=items, note=note)
 
 
+class ContinuumOfCare(BaseModel):
+    """The local homelessness planning body and HUD's referral contact for it. No staff name is carried."""
+
+    coc_code: str
+    coc_name: str
+    state_code: str
+    contact_title: str | None = None
+    contact_phone: str | None = None
+    contact_phone_ext: str | None = None
+    contact_email: str | None = None
+    # The year of the HUD list the contact is from: show it with the contact, which can be out of date.
+    contact_year: str | None = None
+    share_of_place: float
+    source_url: str
+
+
+class PlaceContinuumOfCare(BaseModel):
+    available: bool = False
+    continuum_of_care: ContinuumOfCare | None = None
+
+
+# is_main is at most one row a place. HUD's map has gaps: a place in one has no row, and gets no neighbour's.
+_COC_SQL = """
+    SELECT c.coc_code, c.coc_name, c.state_code, c.contact_title, c.contact_phone, c.contact_phone_ext, c.contact_email,
+           c.contact_year, c.contact_source_url, c.area_source_url, j.share_of_place
+    FROM continuum_of_care_jurisdiction j
+    JOIN continuum_of_care c ON c.coc_code = j.coc_code
+    WHERE j.jurisdiction_id = $1 AND j.is_main
+"""
+
+
+@router.get("/continuum-of-care", response_model=PlaceContinuumOfCare)
+async def continuum_of_care(
+    jurisdiction_id: str = Query(..., description="A city, county or township jurisdiction_id."),
+) -> PlaceContinuumOfCare:
+    """The place's Continuum of Care, the local body for homelessness help, with HUD's referral contact (#5239).
+
+    ``available`` is false when HUD's map puts the place in none, or the tables aren't published yet.
+    """
+    if not _JID_RE.match(jurisdiction_id):
+        raise HTTPException(status_code=400, detail="jurisdiction_id is not valid.")
+    with tracer.start_as_current_span("homeless-resources.continuum-of-care") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_COC_SQL, jurisdiction_id)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("continuum of care: relation not published yet ({})", e)
+            return PlaceContinuumOfCare()
+        except Exception as exc:
+            logger.exception("continuum of care lookup failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Help listings are unavailable right now.") from exc
+    if not rows:
+        return PlaceContinuumOfCare()
+    r = rows[0]
+    return PlaceContinuumOfCare(
+        available=True,
+        continuum_of_care=ContinuumOfCare(
+            coc_code=r["coc_code"],
+            coc_name=r["coc_name"],
+            state_code=r["state_code"],
+            contact_title=r["contact_title"],
+            contact_phone=r["contact_phone"],
+            contact_phone_ext=r["contact_phone_ext"],
+            contact_email=r["contact_email"],
+            contact_year=str(r["contact_year"]) if r["contact_year"] is not None else None,
+            share_of_place=float(r["share_of_place"]),
+            source_url=r["contact_source_url"] or r["area_source_url"],
+        ),
+    )
+
+
 class ShelterPoint(BaseModel):
     id: str
     name: str
