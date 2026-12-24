@@ -253,6 +253,27 @@ it after the first hour; if it is far from the estimate, stop and say so.
 
 Tests: `packages/scrapers/tests/test_discover_speedup_4586.py`.
 
+**One website pool for a whole size band (#5176).** `--order largest-first` runs every state inside a size band, and each
+state used to open and close its own website pool. The median batch was 5 places, so most slots sat empty. Now one pool
+(`SharedSiteReads` in `discover_speed.py`) stays open across the band's states, and places are taken in the order their
+websites arrive, so one slow site doesn't hold up the rest. A state is then worked in several rounds, and its found
+channels wait across them (`WebsitePhase`) until the batch is full or old enough, not one loader process a round. One request at a time per host still holds. The VPN check
+also asks the address service that answered last time first: a dead one had made each check take about 20 s, against
+0.6 s now. It takes only an IPv4 answer, since the home address it is compared with is IPv4.
+
+Measured on 2026-12-23, website phase of the 100,000+ band and the start of the next:
+
+| | Places timed | Places per hour |
+|---|---|---|
+| Before | first 50 | 205 |
+| Before | next 50 | 413 |
+| After | 54 | 741 |
+
+These are different places, so this is an indication, not a controlled comparison. The search phase is limited by the
+daily YouTube searches, not by this. The largest cost left is guessed handles, one YouTube page at a time (#5172).
+
+Tests: `packages/scrapers/tests/test_shared_site_reads_5176.py`.
+
 ## A search hit is checked before it is saved (#3905)
 
 When a place's own website gives no channel, Discover searches YouTube. Until 2026-12-15 it saved the first hit, whatever
