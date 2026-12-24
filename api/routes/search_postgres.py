@@ -7,6 +7,7 @@ from urllib.parse import quote
 from loguru import logger
 import asyncio
 import asyncpg
+from bisect import bisect_right
 import csv
 from functools import lru_cache
 import json
@@ -2673,6 +2674,7 @@ async def search_events_pg(
                         }
                     ))
 
+            await open_at_quoted_name(q, results)
             logger.info(f"📅 PostgreSQL events search: {len(results)} results")
             return results
 
@@ -2781,6 +2783,58 @@ async def phrase_on_stored_tsv(conn: Any, sql: str, query: str | None) -> str:
     if not _stored_transcript_tsv_filled:
         return sql
     return _PARSED_PHRASE_RE.sub(lambda m: f"{m.group(1) or ''}content_tsv @@ websearch_to_tsquery", sql)
+
+
+def phrase_start_seconds(segments: Any, phrases: Sequence[str]) -> Optional[int]:
+    """The second a name is first said in timed captions (``[{"text", "start"}, ...]``), or None (#4366).
+
+    A name can run over two captions, so the captions are joined and the match is traced back to the one it starts in.
+    Words match whole and in order, with a plural or possessive ending allowed as the search itself allows it.
+    """
+    if isinstance(segments, str):
+        segments = json.loads(segments)
+    text, offsets, starts = "", [], []
+    for seg in segments or []:
+        if not isinstance(seg, dict) or seg.get("start") is None or not seg.get("text"):
+            continue
+        offsets.append(len(text))
+        starts.append(float(seg["start"]))
+        text += f"{seg['text']} "
+    found = []
+    for phrase in phrases:
+        words = re.findall(r"\w+", phrase)
+        if words:
+            m = re.search(r"\b" + r"\W+".join(map(re.escape, words)) + r"(?:'?s)?\b", text, re.IGNORECASE)
+            if m:
+                found.append(m.start())
+    return int(starts[bisect_right(offsets, min(found)) - 1]) if found else None
+
+
+async def open_at_quoted_name(query: str | None, results: List[SearchResult]) -> None:
+    """Make each result for a quoted name open where the name is said (#4366): ``?t=`` and ``metadata.start_seconds``.
+
+    Only transcripts with times can answer (YouTube captions, most Granicus ones). The others open at the start, as before.
+    Best-effort: a database without ``segments`` changes nothing.
+    """
+    phrases = re.findall(r'"([^"]+)"', expand_phrase_spellings(query or ""))
+    by_video = {r.metadata.get("video_id"): r for r in results if r.metadata.get("video_id") and r.url.startswith("/meetings/")}
+    if not phrases or not by_video:
+        return
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT video_id, segments FROM event_documents WHERE video_id = ANY($1::text[]) AND segments IS NOT NULL",
+                list(by_video),
+            )
+        for row in rows:
+            start = phrase_start_seconds(row["segments"], phrases)
+            result = by_video[row["video_id"]]
+            if start and "start_seconds" not in result.metadata:
+                result.metadata["start_seconds"] = start
+                result.url = f"{result.url}?t={start}"
+    except Exception as e:  # noqa: BLE001 - the result still opens, at the start
+        logger.warning("quoted name start times skipped: {}", type(e).__name__)
 
 
 async def suggest_corrected_query(raw: str | None) -> str | None:
@@ -3135,6 +3189,8 @@ async def search_documents_pg(
                         'corrected_query': corrected_query,
                     }
                 ))
+
+            await open_at_quoted_name(query, results)
 
             # #552: a few passages from company-hosted meeting recordings, on the first page of a text search.
             if query and query.strip() and offset == 0 and not (county_fips and county_fips.strip()):
