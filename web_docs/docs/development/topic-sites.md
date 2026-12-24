@@ -89,6 +89,25 @@ At `/stories/short-term-rentals` ([#5259](https://github.com/getcommunityone/ope
 **The rules** come from `place_law_area_rule`, one state at a time. Only Tuscaloosa, Alabama has been read so far. Any other
 place says that we haven't read its law yet. The page says it is our reading and not legal advice.
 
+## The traffic safety menu
+
+At `/stories/traffic-safety` ([#5260](https://github.com/getcommunityone/open-navigator/issues/5260)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| How safe is it? | `safe` | Deadly crashes and people who died, for the country or a state, then every state by name |
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Crash map | `map` | The map, open on deadly crashes (`layer=crashes`) |
+| Fixes | `fixes` | Votes read from transcripts, then decisions |
+| One street | `street` | A town's deadly crashes by road, then one road's crashes (`road=<name>`) |
+| Your state | `state` | One state's deadly crashes, meetings, local votes and state bills |
+| Raise a concern | `concern` | The next meetings, the officials to contact, and the nonprofits |
+
+- **What works** is left out: we have no source for it.
+- **How safe is it?** gives counts, never a rate or a ranking, and says that they don't show which state is safer.
+- **One street** never gives a crash's day, hour or anything about who was in it. See
+  [Deadly crashes layer](deadly-crashes-layer.md).
+
 ## Add a topic
 
 1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.

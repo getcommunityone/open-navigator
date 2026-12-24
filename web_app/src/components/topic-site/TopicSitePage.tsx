@@ -9,6 +9,7 @@ import InlineSkeleton from '../loading/InlineSkeleton'
 import { ActiveScreenContext, type ActiveScreenStore } from '../stance/ActiveScreen'
 import NewsBlock from '../stance/NewsBlock'
 import ScopeNote from '../stance/ScopeNote'
+import { TopicSiteCrashes, TopicSiteStreets } from './TopicSiteCrashes'
 import TopicSiteFrame, { TopicSiteTiles, sectionLabel } from './TopicSiteFrame'
 import TopicSiteRules from './TopicSiteRules'
 import TopicSiteState from './TopicSiteState'
@@ -56,7 +57,7 @@ export function tileLine(screens: readonly string[], lineOf: (id: string) => str
 /** What the page's label covers when it isn't the story's own place: the town, or the state, in the address. */
 function ownScope(s: SiteSection | null): 'town' | 'state' | null {
   if (s?.extra === 'town' || s?.extra === 'who-decides' || s?.town === 'asked') return 'town'
-  return s?.extra === 'state' || s?.extra === 'rental-rules' ? 'state' : null
+  return s?.extra === 'state' || s?.extra === 'rental-rules' || s?.extra === 'crashes' ? 'state' : null
 }
 
 /** One page of a topic site (#5254): the front page, or a menu page with the story's screens and what the site adds to them. */
@@ -110,6 +111,8 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'who-decides' && <TopicSiteWhoDecides site={site} stateCode={asked.stateCode} city={asked.city} onAskPlace={pick} />}
       {section?.extra === 'state' && <TopicSiteState site={site} stateCode={asked.stateCode} city={asked.city} />}
       {section?.extra === 'rental-rules' && <TopicSiteRules site={site} sectionId={section.id} stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'crashes' && <TopicSiteCrashes site={site} sectionId={section.id} stateCode={asked.stateCode} />}
+      {section?.extra === 'crash-streets' && asked.stateCode && asked.city && <TopicSiteStreets stateCode={asked.stateCode} city={asked.city} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (

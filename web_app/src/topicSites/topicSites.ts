@@ -9,7 +9,7 @@ import { stateSlug, storyHref } from '../utils/storyPath'
 const ON_BY_DEFAULT: readonly string[] = []
 
 /** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
-export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules'
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets'
 
 export interface SiteSection {
   /** The `?section=` value. */
@@ -102,6 +102,23 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
       { id: 'outcomes', label: 'What happened', title: 'What happened after the meetings', screens: ['outcomes', 'actions', 'decided'] },
       { id: 'laws', label: 'State laws', title: 'State bills on short-term rentals', screens: ['bills', 'ballot'] },
       { id: 'voices', label: 'Hosts and neighbors', title: 'What people said at the meetings', screens: ['positions', 'said', 'companies'] },
+    ],
+  },
+  'traffic-safety': {
+    slug: 'traffic-safety',
+    name: 'Traffic safety',
+    subject: 'traffic safety',
+    topicId: 100010,
+    words: '"traffic safety" or "speed limit"',
+    // "What works" is left out: we have no source for it.
+    sections: [
+      { id: 'safe', label: 'How safe is it?', title: 'How safe are the roads?', screens: [], extra: 'crashes', line: 'Deadly crashes on record, for the country and each state.' },
+      { id: 'town', label: 'Your town', title: 'Traffic safety in your town', screens: [], extra: 'town', names: 'town' },
+      { id: 'map', label: 'Crash map', title: 'Where deadly crashes happened', screens: ['overview'], layer: 'crashes', line: 'Every deadly crash with a location, from the federal record.' },
+      { id: 'fixes', label: 'Fixes', title: 'What local bodies decided', screens: ['actions', 'decided'] },
+      { id: 'street', label: 'One street', title: 'Deadly crashes, street by street', screens: [], extra: 'crash-streets', town: 'asked', line: 'Pick a town, then a street, to see its deadly crashes.' },
+      { id: 'state', label: 'Your state', title: 'Traffic safety in your state', screens: [], extra: 'state', names: 'state', line: 'Deadly crashes, meetings, local votes and state bills, for one state.' },
+      { id: 'concern', label: 'Raise a concern', title: 'Raise a concern about a street', screens: ['next-steps'], town: 'asked', line: 'Who to contact in your town, and the next meetings.' },
     ],
   },
 }

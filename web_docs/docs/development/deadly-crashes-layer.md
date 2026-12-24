@@ -69,6 +69,10 @@ No rising or falling claim is made from these counts. One would need a rate, suc
 - `GET /api/traffic-safety/crash-clusters?bbox=&zoom=&state=`: crashes in view, grouped in the database by map area and
   zoom. A group's number is crashes. From zoom 14 each crash stands alone.
 - `GET /api/traffic-safety/crash-states`: crashes and deaths per state, with bounds and the years covered.
+- `GET /api/traffic-safety/streets?state=&city=`: one town's crashes grouped by the road the source names, for the traffic
+  safety [topic site](topic-sites.md) (#5260). Each crash has only its year, month, deaths and whether someone outside a
+  moving vehicle was involved. Crashes with no road name are counted in `unnamed_crashes`. Cities are matched on letters and
+  digits only, so "St. Louis" finds "ST LOUIS".
 
 ## Refresh
 

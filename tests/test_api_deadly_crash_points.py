@@ -173,3 +173,69 @@ def test_states_give_counts_years_and_bounds(monkeypatch):
 def test_no_year_is_called_provisional_when_all_are_final(monkeypatch):
     d = _get(monkeypatch, _Conn([_state("GA", 30, 33, None)]), STATES).json()
     assert d["provisional_year"] is None
+
+
+STREETS = "/api/traffic-safety/streets"
+
+
+def _street(road, year=2024, deaths=1, **more):
+    return {
+        "first_year": 2020,
+        "last_year": 2024,
+        "provisional_year": 2024,
+        "road_name": road,
+        "crash_year": year,
+        "crash_month": 3,
+        "deaths": deaths,
+        "involved_nonmotorist": False,
+        **more,
+    }
+
+
+def test_a_town_s_crashes_are_grouped_by_road_and_add_up(monkeypatch):
+    conn = _Conn(
+        [
+            _street("SR-85", 2024, 2),
+            _street("Main St", 2023),
+            _street("SR-85", 2021),
+            _street(None, 2020),
+        ]
+    )
+    d = _get(
+        monkeypatch, conn, STREETS, {"state": "ga", "city": " Forest Park "}
+    ).json()
+    assert conn.calls[0][1] == ("GA", "Forest Park")
+    assert (d["crashes"], d["deaths"], d["unnamed_crashes"]) == (4, 5, 1)
+    assert [(r["road_name"], r["crashes"], r["deaths"]) for r in d["roads"]] == [
+        ("SR-85", 2, 3),
+        ("Main St", 1, 1),
+    ]
+    assert d["crashes"] == sum(r["crashes"] for r in d["roads"]) + d["unnamed_crashes"]
+    assert d["first_year"] == "2020" and d["provisional_year"] == "2024"
+
+
+def test_a_town_with_no_crash_still_says_the_years(monkeypatch):
+    row = _street(None, None, None)
+    d = _get(monkeypatch, _Conn([row]), STREETS, {"state": "GA", "city": "X"}).json()
+    assert d["available"] is True and d["crashes"] == 0 and d["roads"] == []
+    assert d["last_year"] == "2024"
+
+
+def test_a_street_crash_says_nothing_about_who_or_the_exact_time():
+    assert set(dc.StreetCrash.model_fields) == {
+        "year",
+        "month",
+        "deaths",
+        "involved_nonmotorist",
+    }
+
+
+def test_streets_need_a_place_and_tolerate_a_missing_table(monkeypatch):
+    assert _get(monkeypatch, _Conn(), STREETS, {"state": "GA"}).status_code == 422
+    r = _get(
+        monkeypatch,
+        _Conn(missing=True),
+        STREETS,
+        {"state": "GA", "city": "Forest Park"},
+    )
+    assert r.status_code == 200 and r.json()["available"] is False
