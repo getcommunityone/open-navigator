@@ -391,7 +391,7 @@ async def get_openpublica_meeting_by_video(video_id: str) -> Optional[OpenPublic
                     # the same spoken lines), best evidence first.
                     row = await conn.fetchrow(
                         f"""SELECT {_DETAIL_COLS} FROM meeting_source_map k
-                            JOIN meeting_openpublica m ON 'openpublica:' || m.meeting_id = k.source_id
+                            JOIN meeting_openpublica m ON m.meeting_id = substr(k.source_id, length('openpublica:') + 1)
                             WHERE k.meeting_key = (SELECT meeting_key FROM meeting_source_map WHERE source_id = $1)
                               AND k.source = 'openpublica'
                             ORDER BY CASE k.match_rule WHEN 'same_recording' THEN 0 WHEN 'same_clip' THEN 1 ELSE 2 END,
