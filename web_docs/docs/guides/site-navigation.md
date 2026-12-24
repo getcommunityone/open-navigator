@@ -73,11 +73,21 @@ pages are `/stories*`, `/search`, `/jurisdictions`, `/browse-topics`, `/browse-c
 
 | Page state | Control |
 | --- | --- |
-| No town saved or in the URL | `All U.S. ▾`, naming the active national scope and opening `LocationPickerDialog` (#5189) |
-| `?state=&city=` in the URL (or town page) | `[📍 Tuscaloosa, AL ▾ \| National]`: the town half opens `LocationPickerDialog` (which also offers one-click `Show all of <State>` broadening when a city is selected); `National` switches to national scope in one tap |
-| National chosen while a town is saved | `[📍 Tuscaloosa, AL \| National]`: `National` is active, and the town half returns to the town in one tap |
+| `?state=&city=` in the URL | `📍 Tuscaloosa, AL ▾`, which opens the picker |
+| No place in the URL, a town saved | `📍 National · Use Tuscaloosa, AL ▾`. **Use** applies the saved town in one click, and ▾ opens the picker |
+| No place in the URL, no town saved | `📍 National · Find your town ▾` |
 
-The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), opened from the header's place switcher and from the place in Home's headline (its inline town finder, target sitemap item C, #5104). The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`), offers one-click `Show all of <State>` broadening when scoped to a city, closes on Escape, the ✕ or a tap outside, and gives focus back to the control that opened it. Nothing is hard-coded. The rules are `headerPlaceState()` and `phonePlaceState()` in `web_app/src/utils/headerPlace.ts`.
+**Use** goes through `usePlacePick`. It writes `?state=&city=`, and the page remounts on the new address, so the label,
+the URL and the page's data change together.
+
+On home, which has its own City / State / National level picker, and on pages that don't read `?state=` (settings,
+profile, jurisdiction pages and so on), the control names the reader's town instead: the URL place, else the saved
+location, else **Find your town**. Nothing is hard-coded. The rule is one pure function, `headerPlaceState(pathname,
+search, saved)` in `web_app/src/utils/headerPlace.ts`, tested in `headerPlace.test.ts`.
+
+The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), the same dialog as the home page's
+**Find your town** button. The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`). (Home's first-visit box is `FindMyTown`, below.) It closes on
+Escape, the ✕ or a tap outside, and gives focus back to the control that opened it.
 
 A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 
@@ -105,10 +115,10 @@ back to page 1.
   header place toggle (`[Town ▾ | National]`), the results summary line, and the **Filters** drawer (its State list, and
   a City row whose **Search all of [state]** button widens the town to its state) so the town is not repeated three times. The words searched for stay.
 - **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
-  listed the search covers all of them, and `types=none` means none is ticked. On phones, the result-type tabs
-  (`SearchResultTabsMobile`, `#5189`) wrap compactly so every category (including Meetings and Bills) is visible without
-  mid-word clipping, `Filters` sits inline beside `Sort` once results are showing, and redundant per-tab count headings
-  above the result cards are omitted.
+  listed the search covers all of them, and `types=none` means none is ticked. On phones, the horizontal result-type tab
+  bar (`SearchResultTabsMobile`) uses compact spacing and the shared scroll-edge fade (`#4568`, `#5123`, `#5177`) so the
+  next category peeks into view, `Filters` sits inline beside `Sort` once results are showing, and redundant per-tab
+  count headings above the result cards are omitted.
 - **Dates** ([#4268](https://github.com/getcommunityone/open-navigator/issues/4268)): Any time, Past 30 days, This year, or two
   dates of the reader's own. The days themselves go in the address (`date_from`, `date_to`), so a copied link doesn't drift.
   Only meetings, decisions, meeting videos, agendas and minutes, bills and news have dates. The other kinds are left out while

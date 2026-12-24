@@ -254,27 +254,20 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the Your Town eyebrow, date, Home › Your Town › State › County breadcrumb, wrapped underlined tabs, and one subscribe action (#4213, #5131, #5166, #5177, #5189)', () => {
+  it('has the Your Town eyebrow, date, Home breadcrumb, single-row scrollable mobile tabs, and one subscribe action (#4213, #5131, #5166, #5177)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
-    const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
     expect(html).toContain('<p class="place-banner__eyebrow">Your Town</p>')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
-    expect(crumbs).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Testville"[^>]*>Home<\/a>/)
-    expect(crumbs).toMatch(/<a[^>]*href="\/your-town"[^>]*>Your Town<\/a>/)
-    // The state's places and the county's page stay one click up (#5177).
-    expect(crumbs).toMatch(/<a[^>]*href="\/jurisdictions\?state=AL"[^>]*>Alabama<\/a>/)
-    expect(crumbs).toContain('Test County')
-    expect(crumbs).toMatch(/aria-current="page"[^>]*>Testville<\/span>/)
+    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Testville"[^>]*>Home<\/a>/)
+    expect(html).toMatch(/text-teal-800 underline[^>]*href="\/jurisdictions\?state=AL"/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     // The edition left the tab row (#5166) but stays one click away, beside the subscribe action.
     expect(html).not.toMatch(/<nav[^>]*town-tabs[\s\S]*?\/this-week\/[\s\S]*?<\/nav>/)
     expect(html).toMatch(/data-testid="town-read-weekly"[^>]*>Read the latest edition</)
     expect(html).toContain('href="/this-week/testville_0100001"')
-    const tabsHtml = /<nav[^>]*data-testid="town-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
-    expect(tabsHtml).toContain('flex flex-wrap items-center')
-    expect(tabsHtml).not.toContain('flex-nowrap')
-    expect(tabsHtml).not.toContain('rounded-full')
+    expect(html).toContain('flex-nowrap items-center gap-1.5 overflow-x-auto')
+    expect(html).toContain('bg-[#0f766e] text-white sm:bg-transparent')
     expect(html).not.toContain('town-tabs-prev')
     expect(html).not.toContain('town-tabs-next')
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
@@ -282,13 +275,6 @@ describe('the masthead', () => {
     // Follow and topic alerts are in the box Get Our Town Weekly opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
-  })
-
-  it('shows Home › Your Town › … › Town › Section in the breadcrumb on section sub-pages (#5189)', () => {
-    const html = draw(<TownMasthead place={town} photo={null} front={false} today={at} />, '/jurisdiction/testville_0100001/meetings')
-    expect(html).toMatch(/<a[^>]*href="\/your-town"[^>]*>Your Town<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/jurisdiction\/testville_0100001"[^>]*>Testville<\/a>/)
-    expect(html).toMatch(/data-testid="town-crumbs"[\s\S]*?aria-current="page"[^>]*>Meetings<\/span>/)
   })
 
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {

@@ -2,15 +2,14 @@ import type { PhonePlaceState } from '../utils/headerPlace'
 
 export interface PlaceScopeToggleProps {
   state: PhonePlaceState
-  /** Open the place picker: from "All U.S.", or from the place half while it is already the active scope. */
+  /** Open the place picker: from "Find your town", or from the place half while it is already the active scope. */
   onPickPlace: () => void
   /** Switch scope: the place half while National is active, or the National half. */
   onSwitch: (target: 'place' | 'national') => void
 }
 
 /**
- * The header's one place control (#1331, #5189), on desktop and phones: with no town set it names the active national
- * scope ("All U.S. ▾") and opens the town picker; with a town it is a rounded pill with two halves, "📍 Town, ST ▾" and
+ * The header's one place control (#1331), on desktop and phones: a rounded pill with two halves, "📍 Town, ST" and
  * "National". The active half is filled teal; the inactive half is white with teal text. The place half, when already
  * active, opens the picker (hence the ▾); while National is active it returns to the saved place.
  */
@@ -24,14 +23,12 @@ export function PlaceScopeToggle({ state, onPickPlace, onSwitch }: PlaceScopeTog
           data-side="place"
           aria-pressed="false"
           aria-haspopup="dialog"
-          aria-label="All U.S. — choose your town"
-          title="All U.S. (choose your town)"
+          aria-label="Find your town"
+          title="Find your town"
           onClick={onPickPlace}
         >
-          <span className="sh-ptoggle-text">All U.S.</span>
-          <span aria-hidden="true" className="sh-ptoggle-caret">
-            ▾
-          </span>
+          <span aria-hidden="true">📍</span>
+          <span className="sh-ptoggle-text">Find your town</span>
         </button>
       </div>
     )

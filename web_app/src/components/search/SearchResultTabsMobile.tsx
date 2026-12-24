@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useScrollEdges } from '../../hooks/useScrollEdges'
 
 export interface MobileResultTabItem {
   key: string
@@ -8,9 +9,9 @@ export interface MobileResultTabItem {
 }
 
 /**
- * Compact wrapped result-type tabs shown below `lg` on `/search` (#5123, #5177, #5189). Wraps cleanly onto short
- * rows so every category (Meetings, Bills, Organizations, etc.) is visible without blind sideways scrolling or
- * mid-word clipping on narrow phones.
+ * Horizontal result-type tabs shown below `lg` on `/search` (#5123, #5177). Uses compact spacing and the shared
+ * scroll-edge fade (`useScrollEdges` + `index.css`, #4568) without opaque edge chevron blocks so the next category
+ * visibly peeks into view on narrow phones.
  */
 export default function SearchResultTabsMobile({
   tabs,
@@ -21,13 +22,28 @@ export default function SearchResultTabsMobile({
   activeKey: string
   onSelect: (key: string) => void
 }) {
+  const strip = useRef<HTMLElement>(null)
+  useScrollEdges(strip)
+  const tabKeys = tabs.map((t) => t.key).join(',')
+
+  useEffect(() => {
+    const nav = strip.current
+    if (!nav) return
+    const open = nav.querySelector<HTMLElement>('[aria-current="page"]')
+    if (open && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft +=
+        open.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - open.offsetWidth) / 2
+    }
+  }, [activeKey, tabKeys])
+
   return (
     <div
-      className="mb-3 border-b border-gray-200 pb-1.5 lg:hidden"
+      className="relative mb-3 flex items-center border-b border-gray-200 lg:hidden"
       data-testid="search-result-tabs"
     >
       <nav
-        className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
+        ref={strip}
+        className="-mb-px flex min-w-0 flex-1 gap-x-3 overflow-x-auto pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Result types"
       >
         {tabs.map(({ key, label, icon, count }) => {
@@ -38,19 +54,19 @@ export default function SearchResultTabsMobile({
               type="button"
               onClick={() => onSelect(key)}
               aria-current={isActive ? 'page' : undefined}
-              className={`group inline-flex items-center gap-1 whitespace-nowrap border-b-2 px-0.5 py-1 text-xs font-medium transition-colors sm:text-sm ${
+              className={`group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-1 py-2.5 text-sm font-medium transition-colors ${
                 isActive
-                  ? 'border-primary-600 font-semibold text-primary-700'
+                  ? 'border-primary-600 text-primary-700'
                   : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-800'
               }`}
             >
-              <span className={`hidden sm:inline-flex ${isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-600'}`}>
+              <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-600'}>
                 {icon}
               </span>
               {label}
               {count !== undefined && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                  className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                     isActive ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'
                   }`}
                 >

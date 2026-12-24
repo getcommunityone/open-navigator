@@ -1,5 +1,5 @@
 // Header place toggle check (#1301, #1331). At phone width the header always shows the place selector, outside the
-// menu: with no town, "All U.S. ▾" (opens the picker); with one, a [📍 town | National] toggle that switches both ways in one
+// menu: with no town, "📍 Find your town" (opens the picker); with one, a [📍 town | National] toggle that switches both ways in one
 // tap without retyping, on Home (?scope=national) and on a story (?state=&city=). A page with no place scope shows the
 // town only.
 //
@@ -32,7 +32,7 @@ const path = () => { const u = new URL(page.url()); return u.pathname + u.search
 console.log(`\niPhone 13 ${base}`)
 await page.goto(`${base}/`, { waitUntil: 'networkidle', timeout: 120_000 })
 ok(await page.locator(sel).isVisible(), 'the toggle is in the header, outside the menu')
-ok((await page.locator(`${sel} [data-side="place"]`).innerText()).includes('All U.S.'), 'with no town: the left half reads "All U.S."')
+ok((await page.locator(`${sel} [data-side="place"]`).innerText()).includes('Find your town'), 'with no town: the left half reads "Find your town"')
 await shot('1-find')
 await page.locator(`${sel} [data-side="place"]`).click()
 ok(await page.locator('[role="dialog"]').isVisible(), 'and it opens the place picker')

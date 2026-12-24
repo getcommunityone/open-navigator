@@ -470,4 +470,8 @@ From the release review of v1.0.0-rc.1:
   there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
 - **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
   for the fixed Next, with or without reduced motion (#1678).
-- **A sideways strip shows that more is there; phone sub-navigation wraps cleanly.** The home "What happens next" and "So far" cards and the story shortcuts scroll sideways on a phone with no scrollbar, fading the edge where more is hidden (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`). A town's section tabs (`TownLayout.tsx`, #5189) wrap cleanly as compact underlined tabs matching desktop (omitting the duplicate `Our Town Weekly` tab directly above `Get Our Town Weekly`, #5131, #5166), and phone search result-type tabs (`SearchResultTabsMobile`, #5189) wrap compactly so every category is visible without mid-word clipping.
+- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts,
+  a town's mobile section tabs (`TownLayout.tsx`, #5177), and the phone search result-type tabs (`SearchResultTabsMobile`, #5123, #5177) scroll sideways on a single compact row on a phone with no
+  scrollbar. The edge where more is hidden fades
+  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), letting the next tab peek cleanly without opaque arrow blocks or multi-row wrapping, and the fade goes
+  when the reader reaches that end. Nothing is added, so the phone layout keeps its height. Town tabs omit the duplicate `Our Town Weekly` tab directly above `Get Our Town Weekly` (#5131, #5166).
