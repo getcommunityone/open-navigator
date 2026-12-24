@@ -350,7 +350,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
             topicId={topicId}
             mapState={mapState ?? null}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} showBack={mapOnly} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
             {...buildTopicMapProps({
               slug: 'data-centers',
               subject: dcTopic,
@@ -403,7 +403,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
         <div id="home-story-panel">
         {resolving ? (
           <div className="home-story-card" data-scope-level={scopeLevel} aria-busy={!resolveTimeout.timedOut || undefined} style={{ minHeight: 320 }}>
-            <h1 className={RESOLVING_HEADLINE_CLASS}>{resolvingTitle}</h1>
+            <h2 className={RESOLVING_HEADLINE_CLASS}>{resolvingTitle}</h2>
             {resolveTimeout.timedOut ? (
               <LoadError
                 what="this story"

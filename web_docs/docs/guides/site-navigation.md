@@ -23,15 +23,15 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   [Top navigation decision](../development/top-navigation-decision.md).
 - **Sign in** holds authentication only when signed out (and signed-in account controls — profile, settings, alerts, newsletters, sign out — when signed in).
 - **Newsletters**, **Your alerts**, **Chat & Contact**, **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
-  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **Topics / Stories** (`/stories`), **Maps / Explore** (`/data-explorer/map/us/2024/median_household_income`), and **All places** (`/jurisdictions`) so footer labels match the top navigation (#5166).
+  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
 - Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
   (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
-- Every internal header and footer link carries the place in the address (`?state=&city=`) — including from `/jurisdiction/*` and `/this-week/*` pages via `pagePlace` (#5166) — so the destination keeps the reader's scope
-  (CLAUDE.md, scope label rule). The footer works the place out the same way the header does (a story's path URL and town page place count), and
+- Every internal header and footer link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
+  (CLAUDE.md, scope label rule). The footer works the place out the same way the header does (a story's path URL counts), and
   its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
   Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`. `/how-it-works` and its guides show a `Home / How it works` breadcrumb.
+  `activeNavKey(pathname)` lights the brand home mark on `/` and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`.
 
 ## Section names
 
@@ -207,7 +207,7 @@ There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/op
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
 
-- **Phones (below 640px):** one row at the top: the C1 `Home` mark, the State/National toggle, and the `Sign in` / profile button on the right.
+- **Phones (below 640px):** one row at the top: the C1 mark (home), the State/National toggle, and the `Sign in` / profile button on the right.
   **Your Town, Topics / Stories, Maps / Explore and Search** sit in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5143), matching the desktop header in label and order. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
   screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
   because it has its own.
@@ -233,7 +233,7 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | Page | Title |
 | --- | --- |
 | `/` | `CommunityOne Navigator \| Local government decisions` |
-| `/stories` | `Topics / Stories \| CommunityOne` (or `Topics / Stories · Tuscaloosa, AL \| …` with a place) |
+| `/stories` | `Data stories \| CommunityOne Navigator` (or `Data stories · Tuscaloosa, AL \| …` with a place) |
 | `/stories/:id` | `<Topic> — Data story \| CommunityOne Navigator`, e.g. `Guns — Data story \| CommunityOne Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| CommunityOne Navigator` |
 | `/jurisdictions` | `All places \| CommunityOne Navigator` |

@@ -140,14 +140,11 @@ describe('desktop and phone navigation parity (#4138, #5104, #5143)', () => {
     expect(html).not.toContain('Open search filters')
   })
 
-  it('marks the visible brand home link current on / with solid teal active styling and a phone Home label (#5143, #5166)', async () => {
+  it('marks the visible brand home link current on / and leaves PhoneNav unmarked there (#5143)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/')
     expect(html).toMatch(/aria-current="page"[^>]*data-testid="header-home-link"|data-testid="header-home-link"[^>]*aria-current="page"/)
-    expect(html).toContain('.site-header .sh-brand[aria-current=&quot;page&quot;] .sh-brand-badge { background: #0f766e; border-color: #0f766e; color: #fff; }')
-    expect(html).toContain('class="sh-brand-phone-home"')
-    expect(html).toContain('>Home</span>')
     const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     expect(phoneBar).not.toContain('aria-current="page"')
   })

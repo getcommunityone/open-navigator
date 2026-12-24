@@ -72,11 +72,8 @@ const HEADER_CSS = `
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
 .site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 3; background: #fff; }
-.site-header .sh-brand { position: relative; display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
-.site-header .sh-brand-badge { width: 34px; height: 34px; border-radius: 50%; border: 2px solid ${TEAL}; display: grid; place-items: center; font-weight: 800; color: ${TEAL_DARK}; font-size: 13px; background: #fff; transition: background-color 180ms linear, color 180ms linear, border-color 180ms linear; }
-.site-header .sh-brand[aria-current="page"] .sh-brand-badge { background: ${TEAL_DARK}; border-color: ${TEAL_DARK}; color: #fff; }
-.site-header .sh-brand[aria-current="page"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 3px; background: ${TEAL}; }
-.site-header .sh-brand-phone-home { display: none; }
+.site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
+.site-header .sh-brand[aria-current="page"] .sh-brand-badge { background: ${TEAL_TINT}; }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; margin-left: auto; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
 .site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
@@ -146,11 +143,6 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
    at the bottom of the screen, matching the desktop top bar. */
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { flex-wrap: nowrap; gap: 8px; }
-  .site-header .sh-brand { flex-direction: column; gap: 1px; padding: 1px 0; }
-  .site-header .sh-brand-badge { width: 28px; height: 28px; font-size: 11px; }
-  .site-header .sh-brand-phone-home { display: block; font-size: 10px; font-weight: 700; line-height: 1; color: #3f3f3a; }
-  .site-header .sh-brand[aria-current="page"] .sh-brand-phone-home { color: ${TEAL_DARK}; }
-  .site-header .sh-brand[aria-current="page"]::after { bottom: -4px; }
   .site-header .sh-brand-text { display: none; }
   .site-header .sh-place-slot { order: 0; flex: 1 1 auto; min-width: 0; padding-bottom: 0; }
   .site-header .sh-nav { display: none; }
@@ -302,7 +294,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // #2719: on home, a state the topic map is drilled into is the page's place, so it travels too.
   const carriedQuery = (): string => {
     const q = new URLSearchParams()
-    const place = carriedPlace(location.pathname, searchParams, pagePlace)
+    const place = carriedPlace(location.pathname, searchParams)
     if (place) {
       q.set('state', place.state)
       if (place.city) q.set('city', place.city)
@@ -398,12 +390,13 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         >
           {/* #4392: the name starts with what a phone shows, the C1 badge, so voice control can say it (WCAG 2.5.3). */}
           {/* #3287: circular C1 badge is part of the full brand mark on desktop and mobile alike. */}
-          <div className="font-mono-x sh-brand-badge" aria-hidden="true">
+          <div
+            className="font-mono-x sh-brand-badge"
+            aria-hidden="true"
+            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
+          >
             C1
           </div>{' '}
-          <span className="sh-brand-phone-home" aria-hidden="true">
-            Home
-          </span>{' '}
           <div className="sh-brand-text">
             {/* Owner, #4244: one name on two lines, "CommunityOne Navigator". Never "Open Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>

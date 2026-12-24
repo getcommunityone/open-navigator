@@ -307,7 +307,7 @@ How current "so far" is depends on the nightly rebuild (#4582), which must run f
 
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
-`/this-week/<jurisdiction_id>`. The edition is linked as "Read the latest edition" beside Get Our Town Weekly on every one of the place's pages (#5166; it was a tab before) ([Your town pages](./your-town-pages.md)); the picker
+`/this-week/<jurisdiction_id>`. The edition is the Our Town Weekly tab of the place's pages ([Your town pages](./your-town-pages.md)); the picker
 link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. Picking another town in the header on
 `/this-week/<jurisdiction_id>`, `/this-week/<jurisdiction_id>/<week_start>` or `/this-week/<jurisdiction_id>/archive`
 routes through `/your-town?state=&city=&tab=weekly` (`townPickPath` in `web_app/src/utils/townPaths.ts`, #4619), which

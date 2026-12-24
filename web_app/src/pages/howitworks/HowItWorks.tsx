@@ -1,5 +1,4 @@
-import { Link, useLocation } from 'react-router-dom'
-import { carriedPlace } from '../../utils/headerPlace'
+import { Link } from 'react-router-dom'
 import { GUIDE_GROUPS, guideBySlug } from './guides'
 
 /** The site's other pages that explain us or let you take part, all of which exist already. */
@@ -13,28 +12,8 @@ const MORE = [
 
 /** `/how-it-works` (#4239): the guides, grouped, each with its own address. */
 export default function HowItWorks() {
-  const { pathname, search } = useLocation()
-  const place = carriedPlace(pathname, new URLSearchParams(search))
-  const carried = place
-    ? `?${new URLSearchParams({ state: place.state, ...(place.city ? { city: place.city } : {}) }).toString()}`
-    : ''
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 text-slate-800 sm:px-6">
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-slate-600" data-testid="how-it-works-crumbs">
-        <ol className="flex flex-wrap items-center gap-x-2">
-          <li>
-            <Link to={`/${carried}`} className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950">
-              Home
-            </Link>
-          </li>
-          <li className="flex items-center gap-x-2">
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" className="font-semibold text-slate-900">
-              How it works
-            </span>
-          </li>
-        </ol>
-      </nav>
       <h1 className="text-3xl font-bold text-slate-900">How it works</h1>
       <p className="mt-3 max-w-2xl text-lg">
         We read the meetings most people can't get to, and show what was said, what was decided and how to have your say.

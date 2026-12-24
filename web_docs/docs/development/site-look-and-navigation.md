@@ -23,9 +23,9 @@ bar and the place control: [Site navigation](../guides/site-navigation.md).
 
 Home answers three things, in this order: what the site is for, your town, and the story map.
 
-- **The place travels with the link.** On a scoped page (`?state=&city=`) or a town page (`/jurisdiction/*`, `/this-week/*`, #5166), header and footer links carry that place. Home takes it ahead of
+- **The place travels with the link.** On a scoped page (`?state=&city=`), header and footer links carry that place. Home takes it ahead of
   the saved location, without overwriting it.
-- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/` → brand home mark (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166); `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town; `/stories*` and
+- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/` → brand home mark; `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town; `/stories*` and
   `/challenge*` → Topics / Stories; `/data-explorer*` → Maps / Explore; `/search` → Search. Nothing lights up while the
   reader scrolls home.
 - **A topic button in the header row** (Data centers, Jobs and workforce, …) opens `/stories/:id` directly (approved target sitemap item B, #5116). The row is hidden on `/` and `/stories` (whose cards already list every topic) so desktop and phone match (#5143).
@@ -151,7 +151,7 @@ meetings are the second count at the top of the panel.
 Drilling a home topic map into a state (the URL's `map_state`, #2304) makes that state the page's place while it lasts: the
 header's place control names it ("AL", with National not selected), the header and hero searches carry `?state=AL`, and the
 headline, scope line, numbers card and map all say Alabama. Drilling into a state other than the page's own drops the city; into
-the page's own state keeps it. "← United States map" (shown during a `map_state` drill, not duplicated when the page is already place-scoped beside the header's National toggle, #5166) and the browser's Back end the drill, and the place the page had before
+the page's own state keeps it. "← United States map" and the browser's Back end the drill, and the place the page had before
 (the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
 `?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
 
@@ -475,4 +475,4 @@ From the release review of v1.0.0-rc.1:
   scrollbar. The edge where more is hidden fades
   (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
   when the reader reaches that end. Nothing is added, so the phone home layout keeps its height. A town's section tabs
-  (`TownLayout.tsx`) wrap cleanly onto visible rows on phones with rounded pill active styling instead of a floating mid-stack underline or an overflow arrow, and omit the duplicate `Our Town Weekly` tab directly above `Get Our Town Weekly` (#5131, #5166).
+  (`TownLayout.tsx`) wrap cleanly onto visible rows on phones instead of clipping behind an overflow arrow (#5131).

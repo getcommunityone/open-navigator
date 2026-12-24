@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedPlace, headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -157,12 +157,5 @@ describe('a page about one place names it (release review 2026-12-18)', () => {
     expect(pagePlaceOf({ state_code: 'AL', name: 'Alabama', jurisdiction_type: 'state' })).toEqual({ stateCode: 'AL', city: null })
     expect(pagePlaceOf({ state_code: null, name: 'Nowhere' })).toBeNull()
     expect(pagePlaceOf(undefined)).toBeNull()
-  })
-
-  it('carries a town page place onto navigation links when the URL has no state query (#5166)', () => {
-    expect(carriedPlace('/jurisdiction/tuscaloosa_0177256', sp(''), tuscaloosa)).toEqual({ state: 'AL', city: 'Tuscaloosa' })
-    expect(carriedPlace('/this-week/tuscaloosa_0177256', sp(''), tuscaloosa)).toEqual({ state: 'AL', city: 'Tuscaloosa' })
-    expect(carriedPlace('/jurisdiction/tuscaloosa_0177256', sp('state=GA&city=Atlanta'), tuscaloosa)).toEqual({ state: 'GA', city: 'Atlanta' })
-    expect(carriedPlace('/how-it-works', sp(''), null)).toBeNull()
   })
 })

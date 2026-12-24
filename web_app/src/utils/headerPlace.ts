@@ -49,13 +49,9 @@ export function homeDrilledPlace(
   return base && base.stateCode === drilled ? base : { stateCode: drilled, city: null }
 }
 
-/** The place the address carries to the header's links and searches (#2719, #5166): ?state=&city=, on home the drilled state, or a town page's own place. */
-export function carriedPlace(
-  pathname: string,
-  search: URLSearchParams,
-  pagePlace?: HeaderPlace | null,
-): { state: string; city: string | null } | null {
-  const place = (isHome(pathname) ? homeDrilledPlace(search, null) : null) ?? headerPlace(search, null) ?? pagePlace ?? null
+/** The place the address carries to the header's links and searches (#2719): ?state=&city=, or on home the drilled state. */
+export function carriedPlace(pathname: string, search: URLSearchParams): { state: string; city: string | null } | null {
+  const place = (isHome(pathname) ? homeDrilledPlace(search, null) : null) ?? headerPlace(search, null)
   return place ? { state: place.stateCode, city: place.city } : null
 }
 

@@ -54,10 +54,10 @@ describe('HomeStoryTitle ⓘ', () => {
   })
 })
 
-// #4773, #5166: the real h1 holds only the plain sentence (sr-only); PlaceControl, TopicSelect (and its <option>s), and the ⓘ
+// #4773: the real h2 holds only the plain sentence (sr-only); PlaceControl, TopicSelect (and its <option>s), and the ⓘ
 // sit in a sibling div, matching components/stance/SentenceHeading (#2206).
-describe('HomeStoryTitle accessible heading (#4773, #5166)', () => {
-  it('renders a semantic h1 and keeps dropdown options, carets, place hint, and ⓘ out of it', () => {
+describe('HomeStoryTitle accessible heading (#4773)', () => {
+  it('keeps dropdown options, carets, place hint, and ⓘ out of the h2', () => {
     const control = {
       value: 'dc',
       options: [
@@ -83,16 +83,16 @@ describe('HomeStoryTitle accessible heading (#4773, #5166)', () => {
         topicControl={control}
       />,
     )
-    const h1 = html.match(/<h1[^>]*>(.*?)<\/h1>/)
-    expect(h1?.[1]).toBe('What America said about data centers.')
-    expect(h1?.[0]).toContain('class="sr-only"')
-    expect(h1?.[1]).not.toContain('▾')
-    expect(h1?.[1]).not.toContain('Choose a place')
-    expect(h1?.[1]).not.toContain('Pickleball')
-    expect(h1?.[1]).not.toContain('how-calculated')
-    expect(html.indexOf('<select')).toBeGreaterThan(html.indexOf('</h1>'))
-    expect(html.indexOf('how-calculated')).toBeGreaterThan(html.indexOf('</h1>'))
-    expect(html.indexOf('id="home-story-dc"')).toBeGreaterThan(html.indexOf('</h1>'))
+    const h2 = html.match(/<h2[^>]*>(.*?)<\/h2>/)
+    expect(h2?.[1]).toBe('What America said about data centers.')
+    expect(h2?.[0]).toContain('class="sr-only"')
+    expect(h2?.[1]).not.toContain('▾')
+    expect(h2?.[1]).not.toContain('Choose a place')
+    expect(h2?.[1]).not.toContain('Pickleball')
+    expect(h2?.[1]).not.toContain('how-calculated')
+    expect(html.indexOf('<select')).toBeGreaterThan(html.indexOf('</h2>'))
+    expect(html.indexOf('how-calculated')).toBeGreaterThan(html.indexOf('</h2>'))
+    expect(html.indexOf('id="home-story-dc"')).toBeGreaterThan(html.indexOf('</h2>'))
     expect(html).toContain('aria-label="Topic"')
   })
 })

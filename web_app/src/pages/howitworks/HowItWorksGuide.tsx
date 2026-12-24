@@ -1,16 +1,10 @@
-import { Link, useLocation, useParams } from 'react-router-dom'
-import { carriedPlace } from '../../utils/headerPlace'
+import { Link, useParams } from 'react-router-dom'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { GUIDE_GROUPS, guideBySlug } from './guides'
 
 /** `/how-it-works/:guide` (#4239): one guide, ending in one action. An unknown address says so and links back. */
 export default function HowItWorksGuide() {
   const { guide: slug } = useParams()
-  const { pathname, search } = useLocation()
-  const place = carriedPlace(pathname, new URLSearchParams(search))
-  const carried = place
-    ? `?${new URLSearchParams({ state: place.state, ...(place.city ? { city: place.city } : {}) }).toString()}`
-    : ''
   const guide = guideBySlug(slug)
   useDocumentTitle(guide?.title ?? 'Guide not found')
 
@@ -30,26 +24,10 @@ export default function HowItWorksGuide() {
   const siblings = (GUIDE_GROUPS.find((g) => g.slugs.includes(guide.slug))?.slugs ?? []).filter((s) => s !== guide.slug)
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 text-slate-800">
-      <nav aria-label="Breadcrumb" className="text-sm text-slate-600">
-        <ol className="flex flex-wrap items-center gap-x-2">
-          <li>
-            <Link to={`/${carried}`} className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950">
-              Home
-            </Link>
-          </li>
-          <li className="flex items-center gap-x-2">
-            <span aria-hidden="true">/</span>
-            <Link to={`/how-it-works${carried}`} className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950">
-              How it works
-            </Link>
-          </li>
-          <li className="flex items-center gap-x-2">
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" className="font-semibold text-slate-900">
-              {guide.title}
-            </span>
-          </li>
-        </ol>
+      <nav aria-label="Breadcrumb" className="text-sm">
+        <Link to="/how-it-works" className="font-medium text-teal-800 underline">
+          How it works
+        </Link>
       </nav>
       <h1 className="mt-3 text-3xl font-bold text-slate-900">{guide.title}</h1>
       <p className="mt-3 text-lg">{guide.summary}</p>

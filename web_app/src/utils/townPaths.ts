@@ -57,13 +57,13 @@ export interface TownTab {
 /**
  * The tabs a town shows. Local News shows only when we hold a story about the town (#4219), Events only when it has
  * upcoming ones (#4223), Schools only when it has public schools on file (#4221), and Public Safety only when it has a fire,
- * EMS or police station on file (#4225). Our Town Weekly is omitted from the tab bar because the primary "Get Our Town
- * Weekly" action sits directly underneath it (#5166); past editions remain linked from the footer and TownFollow.
- * The site map also names Public Notices: it is added here once we hold records for it, so no tab opens an empty page.
+ * EMS or police station on file (#4225). The site map also names Public Notices: it is added here once we hold records for
+ * it, so no tab opens an empty page.
  */
 export function townTabs(
   jurisdictionId: string,
   {
+    weekly = true,
     events = false,
     schools = false,
     publicSafety = false,
@@ -78,9 +78,11 @@ export function townTabs(
     { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
     { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
     { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
+    { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
   return tabs.filter(
     (t) =>
+      (t.key !== 'weekly' || weekly) &&
       (t.key !== 'events' || events) &&
       (t.key !== 'schools' || schools) &&
       (t.key !== 'public-safety' || publicSafety),
