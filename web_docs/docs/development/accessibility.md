@@ -74,6 +74,8 @@ The checks run against a dev server that's already up. CI runs the axe walk on t
 the warehouse (#1177). The keyboard walks still need a live API.
 In that mode every call but the topic list fails on purpose, so CI checks the pages' frame, headings, menus, maps and
 "not available" states. Tiles and map colours filled with real data are only checked by a run against a local API.
+With real data the data center story has about 14,000 elements, and a full scan can pass the 90-second limit on a busy
+machine: run that page on its own with `--timeout 240000`.
 
 A story that is missing, not published or could not load had no level-one heading; its message is now the heading. The
 "Where do you stand?" sections of a story are named by that question and their own statement, so a screen reader can tell
