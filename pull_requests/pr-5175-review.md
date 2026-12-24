@@ -1,39 +1,37 @@
 ---
 pr: 5175
 branch: fix/5174-lock-top-nav-labels
-title: "fix(nav): restore Your Town \u00b7 Data Stories \u00b7 Search top nav and lock in test"
+title: "fix(nav): three header links (Your Town, Data Stories, Search), map linked from Data Stories"
 author: jcbowyer
 reviewed_at: 2026-12-23
-reviewer: github-actions
-head_sha: 1f347e85b02c989b2cc96de872f306691f2a4279
+reviewer: claude-code
+head_sha: a37d4dc7942e301e2fbff8038434656d6a5c1cbb
 verdict: approve
 ---
 
-# PR Review: fix(nav): restore Your Town · Data Stories · Search top nav and lock in test
+# PR Review: three header links, with the map linked from Data Stories
 
 ## Summary
 
-Automated review (#648) for PR #5175 on `fix/5174-lock-top-nav-labels`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The owner's decision of 2026-12-23 (#5174): the header and phone bar are Your Town, Data Stories and Search. "Data Stories"
+replaces "Topics / Stories" on the page, breadcrumb, footer and guides. The map link leaves the header; it is on
+`/stories` ("Explore the map") and stays in the footer. Reviewed by the session that finished the PR, not an independent
+reviewer.
 
-## Scope of Change
+## Checked
 
-- `web_app/src/components/PhoneNav.tsx`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
+- Type check clean; ESLint clean on the changed TypeScript files (run before the last class-name change).
+- Tests that touch the changed files pass. Two in `SiteHeader.test.tsx` first hit the 5-second limit on a loaded machine
+  and passed on a rerun with a longer limit. The full unit suite timed out locally, so CI is its only full run.
+- `e2e/home-link.check.mjs` exits 0 at 360, 412 and 1440 px. 360 and 412 were rerun after the phone bar fix; 1440 was
+  run before it. An earlier 412 run stopped on a 30-second page load; the rerun passed.
+- Screenshots at 390 and 1440 px, and the map link followed at both.
 
-## CI Status
+## Found and fixed here
 
-See the PR checks on `1f347e85b02c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The phone bar kept four columns, so three links sat to the left with a gap. Columns now follow the number of links, and
+  the browser check asserts the links fill the bar.
+- The map link was 12px. It is now 16px, underlined, with a 44px tap height.
 
 ## Findings
 
@@ -43,11 +41,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The footer still says "Maps / Explore" while the Data Stories page says "Explore the map".
 
 ## Verdict
 
