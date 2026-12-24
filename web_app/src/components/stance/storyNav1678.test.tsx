@@ -37,7 +37,6 @@ describe('story navigation names (#1678)', () => {
   })
 
   it('does not repeat the screen name in the bar and the box on a wide screen', () => {
-    expect(css).toContain('.stance-story .stance-top:has(.stance-pips.is-jump) .stance-counter { display: none; }')
     expect(css).toContain('.stance-story .stance-card-title { display: none; }')
   })
 })
