@@ -401,17 +401,15 @@ On every page, and the front door.
 
 - ✅ **Header**
   - ✅ CommunityOne Navigator (the logo): home, keeping the chosen place
-  - ✅ Place or National
+  - ✅ Your Town or National (one switch, #5205): opens the town's page, or /stories
     - ✅ Find your town, by ZIP, city or county *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
-  - ✅ Your Town: opens /your-town
-  - ✅ Data Stories: opens /stories
   - ✅ Search: opens /search
   - ✅ Register/Login or profile
   - ✅ Row of topics under the header *(added)*
   - ✅ Phone menu *(added)*
-  - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
+  - ✅ Phone bar *(added)*: Your Town, National, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
   - ✅ Find your town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town

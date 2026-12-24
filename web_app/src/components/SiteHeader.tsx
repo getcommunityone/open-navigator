@@ -110,17 +110,19 @@ const HEADER_CSS = `
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
 .site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; overflow: hidden; background: #fff; }
-.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
+.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
 .site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid ${TEAL_BORDER}; }
-.site-header .sh-ptoggle-btn[aria-pressed="true"] { background: ${TEAL_DARK}; color: #fff; }
-.site-header .sh-place-slot { display: flex; min-width: 0; max-width: 240px; flex: none; }
-.site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 12em; }
+.site-header .sh-ptoggle-btn[aria-current="true"], .site-header .sh-ptoggle-btn[data-active] { background: ${TEAL_DARK}; color: #fff; }
+.site-header .sh-place-slot { display: flex; min-width: 0; max-width: 360px; flex: none; }
+.site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 20em; }
+.site-header .sh-ptoggle-btn[data-side="national"] { flex: none; }
+.site-header .sh-ptoggle-btn.sh-ptoggle-change { flex: none; padding: 0 10px 0 2px; border-left: none; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 .site-header .sh-ptoggle-btn:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: -4px; }
 @media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn { transition: none; } }
-.site-header .sh-ptoggle-btn[aria-pressed="true"]:focus-visible { outline-color: #fff; }
-.site-header .sh-ptoggle-btn:not([aria-pressed="true"]):hover { background: ${TEAL_TINT}; }
-@media (max-width: 379px) { .site-header .sh-ptoggle-text { max-width: 6.5em; } .site-header .sh-ptoggle-btn { padding: 0 8px; } }
+.site-header .sh-ptoggle-btn[aria-current="true"]:focus-visible { outline-color: #fff; }
+.site-header .sh-ptoggle-btn:not([aria-current="true"]):not([data-active]):hover { background: ${TEAL_TINT}; }
+@media (max-width: 379px) { .site-header .sh-ptoggle-btn { padding: 0 8px; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
@@ -140,8 +142,8 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
-/* Phones (#1566, #5143): one row of brand · State/National · account. The four main destinations live in PhoneNav
-   at the bottom of the screen, matching the desktop top bar. */
+/* Phones (#1566, #5143): one row of brand · Your Town/National · account. PhoneNav repeats the switch and Search
+   at the bottom of the screen. */
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { flex-wrap: nowrap; gap: 8px; }
   .site-header .sh-brand { flex-direction: column; gap: 1px; padding: 1px 0; }
@@ -333,9 +335,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return query ? `/search?${query}` : '/search'
   }
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    // The owner's three links (#5174), on desktop and phone. The map is linked from Data Stories and the footer.
-    { key: 'places', label: 'Your Town', href: `/your-town${carried}`, onClick: () => navigate(`/your-town${carried}`) },
-    { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => navigate(`/stories${carried}`) },
+    // One link (#5205, owner 2026-12-23): Your Town and National are the switch's two halves, not links beside it.
     { key: 'search', label: 'Search', href: searchHref(''), onClick: () => navigate(searchHref('')) },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
