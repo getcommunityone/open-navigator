@@ -24,12 +24,13 @@
     FK : jurisdiction_id -> jurisdictions.
 
     THE RULE. No match beats a wrong merge: a copy that nothing proves is a copy stays its own meeting.
-    Two YouTube videos (#3272, int_meeting_copy__youtube), of the same government, date and title:
+    Two YouTube videos of one government (#3272, #3010, int_meeting_copy__youtube), a and b with the same date and title:
       a. same_title_overlap: the shorter one's words are in the longer one, passage for passage; or
       b. same_meeting_part: the titles give different part numbers ("Part 1", "Part 2"). The lowest part is the main
          one. The parts are one meeting but not one recording: don't read or show one in place of another.
+      c. same_words: under any titles, most of the shorter one's words are in the other (a second channel, a clip).
     An Open Publica copy, only onto a YouTube or platform copy (the one we play and read), and then onto that copy's
-    own main video when a or b gives it one:
+    own main video when a, b or c gives it one:
       1. same_recording: Open Publica's own recording is the YouTube video (their source_url names it).
       2. same_clip: Open Publica's source_url is the same Granicus clip (portal and clip_id) whose captions we hold.
       3. transcript_overlap: the two transcripts share the same spoken lines (int_meeting_copy__overlap). Both are cut

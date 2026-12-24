@@ -10,7 +10,8 @@ models:
       'openpublica:<meeting_id>') plus every Open Publica meeting with no usable transcript. meeting_key is the
       source_id of the meeting's main copy, so counts of meetings count meeting_key, not source_id. A YouTube video is
       merged onto another of the same government, date and title when their words match (same_title_overlap) or their
-      titles give different part numbers (same_meeting_part; one meeting, but not one recording). An Open Publica copy
+      titles give different part numbers (same_meeting_part; one meeting, but not one recording), or under any titles
+      when most of the shorter one's words are in the other (same_words, #3010). An Open Publica copy
       is merged onto a YouTube or platform copy on evidence: its own recording is the YouTube video (same_recording), it is the same Granicus clip whose captions we
       hold (same_clip), or the two transcripts share the same spoken lines (transcript_overlap, score >= 0.05 with at
       least 15 shared rare 6-word runs (one run in four sampled by its hash) and a date within a day on both sides, or a score of at least 0.20 with 60 shared runs). A date, title or body alone never merges. The rule and its measurements:
@@ -58,16 +59,16 @@ models:
               arguments:
                 values: ['youtube', 'platform', 'openpublica']
       - name: match_rule
-        description: "own (nothing matched), same_recording, same_clip, transcript_overlap, same_title_overlap or same_meeting_part."
+        description: "own (nothing matched), same_recording, same_clip, transcript_overlap, same_title_overlap, same_words or same_meeting_part."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['own', 'same_recording', 'same_clip', 'transcript_overlap', 'same_title_overlap', 'same_meeting_part']
+                values: ['own', 'same_recording', 'same_clip', 'transcript_overlap', 'same_title_overlap', 'same_words', 'same_meeting_part']
       - name: match_score
-        description: "transcript_overlap: shared rare 6-word runs over the smaller transcript's runs. same_title_overlap: share of the shorter transcript's passages found in the longer one. 0-1, else null."
+        description: "transcript_overlap: shared rare 6-word runs over the smaller transcript's runs. same_title_overlap and same_words: share of the shorter transcript found in the longer one. 0-1, else null."
         data_type: numeric
       - name: meeting_date
         description: >

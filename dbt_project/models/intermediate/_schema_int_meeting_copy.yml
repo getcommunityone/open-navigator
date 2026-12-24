@@ -67,8 +67,9 @@ models:
 
   - name: int_meeting_copy__youtube
     description: >
-      #3272: YouTube videos that belong to another YouTube video's meeting: a copy or clip of it (same_title_overlap,
-      score of at least 0.40) or a later part of it (same_meeting_part). meeting_source_map gives them its key.
+      #3272, #3010: YouTube videos that belong to another YouTube video's meeting: a copy or clip of it with the same
+      title (same_title_overlap, score of at least 0.40) or any title (same_words, 0.50 on one date, 0.90 when 1 to 3
+      days apart), or a later part of it (same_meeting_part). meeting_source_map gives them its key.
     columns:
       - name: video_id
         description: "Primary key: the video that is not its meeting's main one."
@@ -77,15 +78,177 @@ models:
         description: "The meeting's main video: the longest copy, or the lowest part. Never a video_id here."
         data_tests: [not_null]
       - name: match_rule
-        description: "same_title_overlap or same_meeting_part."
+        description: "same_title_overlap, same_words or same_meeting_part."
         data_tests:
           - accepted_values:
               arguments:
-                values: ['same_title_overlap', 'same_meeting_part']
+                values: ['same_title_overlap', 'same_words', 'same_meeting_part']
       - name: match_score
-        description: "int_meeting_copy__youtube_pair.score for same_title_overlap, else null."
+        description: "The pair's score: int_meeting_copy__youtube_pair for same_title_overlap, int_meeting_copy__youtube_overlap for same_words, else null."
+
+  - name: int_youtube_transcript_fingerprint
+    description: >
+      #3010: a hash sample (one in 16) of each YouTube transcript's 6-word runs, for videos of a government with another
+      video within 3 days. Incremental, youtube_fingerprint_batch videos a run, newest meeting first.
+    columns:
+      - name: video_id
+        description: "Primary key: the YouTube video id (int_recorded_meeting)."
+        data_tests: [unique, not_null]
+      - name: words
+        description: "Words in the transcript."
+      - name: runs
+        description: "The sampled runs' hashes, without repeats."
+        data_tests: [not_null]
+      - name: fingerprinted_at
+        description: "When the transcript was read."
+        data_tests: [not_null]
+
+  - name: int_meeting_copy__youtube_overlap
+    description: >
+      #3010: pairs of YouTube videos of one government within 3 days that share at least 20% of the shorter one's
+      sampled word runs, whatever their titles. Incremental: a pair is scored once.
+    columns:
+      - name: short_id
+        description: "The video with fewer sampled runs."
+        data_tests: [not_null]
+      - name: long_id
+        description: "The video with more sampled runs."
+        data_tests: [not_null]
+      - name: short_runs
+        description: "Sampled runs in the shorter one."
+      - name: long_runs
+        description: "Sampled runs in the longer one."
+      - name: shared_runs
+        description: "Sampled runs both hold."
+      - name: score
+        description: "shared_runs over short_runs, 0.20 to 1."
+      - name: scored_at
+        description: "When the pair was scored."
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [short_id, long_id]
 
 unit_tests:
+  - name: youtube_overlap_scores_clips_and_other_meetings
+    description: "#3010: a clip shares all its runs with the full meeting; videos 4 days apart or of another government are never compared."
+    model: int_meeting_copy__youtube_overlap
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select 'full'::text as video_id, 'x_1'::text as jurisdiction_id, '2024-03-12'::date as meeting_date
+          union all select 'clip', 'x_1', '2024-03-13'::date
+          union all select 'other', 'x_1', '2024-03-12'::date
+          union all select 'late', 'x_1', '2024-03-17'::date
+          union all select 'elsewhere', 'x_2', '2024-03-12'::date
+      - input: ref('int_youtube_transcript_fingerprint')
+        format: sql
+        rows: |
+          select v::text as video_id, r::int[] as runs, now() as fingerprinted_at
+          from (values ('full', '{1,2,3,4,5,6,7,8,9,10}'), ('clip', '{4,5,6}'), ('other', '{10,21,22,23,24,25}'), ('late', '{1,2,3}'), ('elsewhere', '{1,2,3}')) as t (v, r)
+    expect:
+      rows:
+        - {short_id: clip, long_id: full, shared_runs: 3, score: '1.0000'}
+
+  - name: youtube_fingerprint_reads_videos_with_a_neighbour
+    description: "#3010: only videos with a neighbour within 3 days are read, and the word count is the transcript's."
+    model: int_youtube_transcript_fingerprint
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select 'a1'::text as video_id, 'x_1'::text as jurisdiction_id, '2024-03-12'::date as meeting_date
+          union all select 'a2', 'x_1', '2024-03-15'::date
+          union all select 'alone', 'x_1', '2024-03-19'::date
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select v::text as video_id, 'transcript'::text as document_type, 9::int as content_length, 'One, two three. Four five six seven!'::text as content
+          from (values ('a1'), ('a2'), ('alone')) as t (v)
+    expect:
+      rows:
+        - {video_id: a1, words: 7}
+        - {video_id: a2, words: 7}
+
+  - name: youtube_copy_merges_same_words_under_other_titles
+    description: >
+      #3010: a second channel's upload and an agenda-item clip merge onto the full meeting at 0.50 on one date. A closed
+      session at 0.48 and a next-day meeting that shares a channel's filler (0.58) stay apart; a next-day upload at 0.95
+      merges. When Part 1 is a copy of a video with another title, Part 2 follows it.
+    model: int_meeting_copy__youtube
+    given:
+      - input: ref('int_meeting_copy__youtube_group')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, '2024-05-01'::date as meeting_date, 'council'::text as base_title, p::integer as part_no
+          from (values ('part1', 1), ('part2', 2)) as g (v, p)
+      - input: ref('int_meeting_copy__youtube_pair')
+        format: sql
+        rows: |
+          select null::text as short_id, null::text as long_id, null::int as short_chars, null::int as long_chars, null::numeric as score where false
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, d::date as meeting_date
+          from (values ('full', '2024-03-12'), ('channel2', '2024-03-12'), ('item', '2024-03-12'), ('closed', '2024-03-12'),
+                       ('filler', '2024-03-13'), ('upload', '2024-03-13'), ('part1', '2024-05-01'), ('part2', '2024-05-01'), ('audio', '2024-05-01')) as t (v, d)
+      - input: ref('int_meeting_copy__youtube_overlap')
+        format: sql
+        rows: |
+          select s::text as short_id, 'full'::text as long_id, 100::int as short_runs, 900::int as long_runs, n::int as shared_runs, x::numeric as score
+          from (values ('channel2', 80, 0.8), ('item', 15, 0.5), ('closed', 48, 0.48), ('filler', 63, 0.58), ('upload', 95, 0.95)) as w (s, n, x)
+          union all select 'part1', 'audio', 100, 120, 90, 0.9
+    expect:
+      rows:
+        - {video_id: channel2, main_id: full, match_rule: same_words}
+        - {video_id: item, main_id: full, match_rule: same_words}
+        - {video_id: upload, main_id: full, match_rule: same_words}
+        - {video_id: part1, main_id: audio, match_rule: same_words}
+        - {video_id: part2, main_id: audio, match_rule: same_meeting_part}
+
+  - name: youtube_copy_keeps_near_equal_videos_and_parts_together
+    description: >
+      #3010: three uploads of one length, where characters and sampled runs disagree on which is longer, keep one main
+      video (Cary, NC). When only Part 2 matches the full recording, Part 1 follows it there too (North Miami, FL).
+    model: int_meeting_copy__youtube
+    given:
+      - input: ref('int_meeting_copy__youtube_group')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, d::date as meeting_date, t::text as base_title, p::integer as part_no
+          from (values ('a', '2024-03-12', 'council', null), ('b', '2024-03-12', 'council', null),
+                       ('part1', '2024-05-01', 'board', 1), ('part2', '2024-05-01', 'board', 2)) as g (v, d, t, p)
+      - input: ref('int_meeting_copy__youtube_pair')
+        format: sql
+        rows: |
+          select 'a'::text as short_id, 'b'::text as long_id, 72183::int as short_chars, 72221::int as long_chars, 0.9::numeric as score
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, d::date as meeting_date
+          from (values ('a', '2024-03-12'), ('b', '2024-03-12'), ('c', '2024-03-12'),
+                       ('part1', '2024-05-01'), ('part2', '2024-05-01'), ('whole', '2024-05-01')) as t (v, d)
+      - input: ref('int_meeting_copy__youtube_overlap')
+        format: sql
+        rows: |
+          select s::text as short_id, l::text as long_id, sr::int as short_runs, lr::int as long_runs, n::int as shared_runs, x::numeric as score
+          from (values ('c', 'a', 827, 831, 779, 0.942), ('b', 'a', 823, 831, 769, 0.9344), ('b', 'c', 823, 827, 779, 0.9465),
+                       ('part1', 'whole', 300, 900, 143, 0.476), ('part2', 'whole', 400, 900, 380, 0.95)) as w (s, l, sr, lr, n, x)
+    expect:
+      rows:
+        - {video_id: b, main_id: a, match_rule: same_title_overlap}
+        - {video_id: c, main_id: a, match_rule: same_words}
+        - {video_id: part1, main_id: whole, match_rule: same_meeting_part}
+        - {video_id: part2, main_id: whole, match_rule: same_words}
+
   - name: int_meeting_copy_youtube_reads_part_numbers
     description: "#3272: titles group once the part number is out; Session 2 is not a part; a video alone has no row."
     model: int_meeting_copy__youtube_group
@@ -155,6 +318,14 @@ unit_tests:
         rows: |
           select s::text as short_id, l::text as long_id, 2000::int as short_chars, 9000::int as long_chars, x::numeric as score
           from (values ('p2again', 'p2', 0.9), ('plan', 'library', 0.38), ('q1other', 'q1', 0.02), ('clip', 'long', 0.4), ('gone', 'long', 0.9)) as w (s, l, x)
+      - input: ref('int_meeting_copy__youtube_overlap')
+        format: sql
+        rows: |
+          select null::text as short_id, null::text as long_id, null::int as short_runs, null::int as long_runs, null::int as shared_runs, null::numeric as score where false
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as jurisdiction_id, null::date as meeting_date where false
     expect:
       rows:
         - {video_id: p2, main_id: p1, match_rule: same_meeting_part}
