@@ -79,4 +79,22 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(crumbs).toMatch(/href="\/stories"/)
     expect(crumbs).not.toContain('map_state')
   })
+
+  it('puts the Data Maps Explorer before the topics, and makes each tile one link with no buttons (#5250)', () => {
+    const html = draw('/stories?state=AL')
+    expect(html.indexOf('Data Maps Explorer')).toBeGreaterThan(0)
+    expect(html.indexOf('Data Maps Explorer')).toBeLessThan(html.indexOf('data-testid="stories-index"'))
+    const tile = /<li data-story-card="dc"[\s\S]*?<\/li>/.exec(html)![0]
+    expect(tile.match(/<a /g)).toHaveLength(1)
+    expect(tile).toMatch(/<a[^>]*href="\/stories\/data-centers[^"]*"[^>]*>Data centers<\/a>/)
+    expect(tile).toMatch(/alabama|state=AL/)
+    expect(tile).not.toContain('folio-btn')
+  })
+
+  it('keeps the coming-soon topics, the data center record and the topic list (#5250)', () => {
+    const html = draw('/stories')
+    expect(html).toContain('Coming soon')
+    expect(html).toContain('What the data center records cover')
+    expect(html).toMatch(/href="\/browse-topics"/)
+  })
 })

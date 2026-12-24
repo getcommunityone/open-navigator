@@ -5,7 +5,10 @@ import '../styles/folio.css'
 import '../styles/stance.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
+import InlineSkeleton from '../components/loading/InlineSkeleton'
+import NeutralLineNote from '../components/NeutralLineNote'
 import PageBreadcrumb, { type BreadcrumbItem } from '../components/PageBreadcrumb'
+import TopicThingCount from '../components/TopicThingCount'
 import PositionsBlock from '../components/stance/PositionsBlock'
 import StatRow from '../components/stance/StatRow'
 import { useStoryData } from '../components/stance/useStoryData'
@@ -24,9 +27,9 @@ import {
 import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { PLAIN_NAMES } from '../utils/plainNames'
-import { storyStartLabel } from '../utils/storyCaption'
-import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
+import { storyCardMeetings, storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
+import { TOPIC_THINGS } from '../utils/topicThings'
 import type { ChartKey } from '../utils/stanceGame'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
@@ -38,10 +41,10 @@ const DC_CHARTS: ChartKey[] = ['positions', ...COUNT_CHARTS]
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 /**
- * `/stories` (#1203): every data story, one card each, in the home Browse topics strip's order (Data centers first). A live
- * card shows the story's title from the shared caption picker for the page's place, its meetings on record there and Start;
- * a topic with no meetings yet reads "Coming soon". The place is the URL's `?state=&city=`, named in the header and carried
- * by every link.
+ * `/stories` (#1203, #5250): the National page. The Data Maps Explorer first, then one simple tile per topic, in the home
+ * Browse topics strip's order (Data centers first): its name, one real count of the thing itself (`TOPIC_THINGS`) and a
+ * small line with its meetings on record. The whole tile opens the topic. A topic with no meetings yet reads "Coming soon".
+ * The place is the URL's `?state=&city=`, named in the header and carried by every link.
  */
 export default function DataStories() {
   const [sp] = useSearchParams()
@@ -96,12 +99,6 @@ export default function DataStories() {
         <h1 className="stories-title" data-testid="stories-scope-title">
           Data Stories · {label}
         </h1>
-        {/* The map left the header (owner, #5174), so this is the way to it. It sets its own geography, so no place is carried. */}
-        <p className="stories-map">
-          <Link to={DATA_EXPLORER_ENTRY} data-testid="stories-map-link">
-            Explore the map <span aria-hidden="true">→</span>
-          </Link>
-        </p>
         {catalogFailed && (
           <p className="stance-note" role="status">
             The list of topic stories could not be loaded right now, so only the data center story is shown.
@@ -114,14 +111,27 @@ export default function DataStories() {
         )}
       </header>
 
+      {/* The map comes first (#5250). It sets its own geography, so no place is carried. */}
+      <article className="stories-card stories-tile stories-map-tile" aria-labelledby="stories-map-h">
+        <h2 className="stories-tile-title" id="stories-map-h">
+          Data Maps Explorer
+        </h2>
+        <p className="stance-lede">Income, housing, health insurance and more, by state, county and place.</p>
+        <p className="stories-map">
+          <Link className="stories-tile-link" to={DATA_EXPLORER_ENTRY} data-testid="stories-map-link">
+            Explore the map <span aria-hidden="true">→</span>
+          </Link>
+        </p>
+      </article>
+
       <ul className="stories-list" data-testid="stories-index">
         {cards.map((card) => {
           const headingId = `story-card-${card.key}`
           if (card.status !== 'live' || !card.story) {
             return (
               <li key={card.key} data-story-card={card.key} data-status="soon">
-                <article className="stories-card is-soon" aria-labelledby={headingId}>
-                  <h2 className="stories-card-title" id={headingId}>
+                <article className="stories-card stories-tile is-soon" aria-labelledby={headingId}>
+                  <h2 className="stories-tile-title" id={headingId}>
                     {card.title}
                   </h2>
                   <p className="stance-lede">{card.blurb}</p>
@@ -131,38 +141,41 @@ export default function DataStories() {
             )
           }
           const fq = factsFor(storyFactsSlug(card))
-          const pending = fq?.isPending ?? false
-          const title = storyCardTitle(card, fq?.data, scope)
           const meetings = storyCardMeetings(fq?.data, scope)
+          const thing = TOPIC_THINGS[card.story]
           return (
             <li key={card.key} data-story-card={card.key} data-status="live">
-              {/* Named by the topic too, so the card has a name while its title's place is held during loading. */}
-              <article className="stories-card" aria-labelledby={pending ? undefined : headingId} aria-label={pending ? card.title : undefined}>
-                <p className="folio-eyebrow">{card.title}</p>
-                {/* While the record loads the title's place is held (invisible), so the question doesn't flash first. */}
-                <h2 className="stories-card-title" id={headingId} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
-                  {title}
-                </h2>
-                {meetings != null ? (
-                  <p className="stance-note" data-testid="story-card-meetings">
-                    {fmt(meetings)} {meetings === 1 ? 'meeting' : 'meetings'} on record{label === 'National' ? ' nationally' : ` in ${label}`}
-                  </p>
-                ) : fq?.isSuccess && label !== 'National' ? (
-                  <p className="stance-note">No meetings on record in {label}.</p>
-                ) : !pending ? (
-                  <p className="stance-note">{card.blurb}</p>
-                ) : null}
-                <div className="stories-actions">
-                  <Link className="folio-btn stance-next stories-start" to={storyStartHref(card.story, q)}>
-                    {storyStartLabel(card.captionKey, label, card.title)} <span aria-hidden="true">→</span>
+              <article className="stories-card stories-tile" aria-labelledby={headingId}>
+                <h2 className="stories-tile-title" id={headingId}>
+                  {/* The link covers the whole tile (.stories-tile-link), so one tap anywhere opens the topic. */}
+                  <Link className="stories-tile-link" to={storyStartHref(card.story, q)}>
+                    {card.title}
                   </Link>
-                </div>
-                {card.story === 'data-centers' && <DataCenterDetail scope={scope} label={label} />}
+                </h2>
+                {thing ? (
+                  <TopicThingCount thing={thing} stateCode={stateCode} stateName={stateName} blurb={card.blurb} />
+                ) : (
+                  <p className="stance-lede">{card.blurb}</p>
+                )}
+                <p className="stories-meetings">
+                  {fq?.isPending ? (
+                    <InlineSkeleton width="14ch" />
+                  ) : meetings != null ? (
+                    <span data-testid="story-card-meetings">
+                      {fmt(meetings)} {meetings === 1 ? 'meeting' : 'meetings'} on record{label === 'National' ? ' nationally' : ` in ${label}`}
+                    </span>
+                  ) : fq?.isSuccess ? (
+                    `No meetings on record${label === 'National' ? ' yet' : ` in ${label}`}`
+                  ) : (
+                    'The meeting count could not be loaded'
+                  )}
+                </p>
               </article>
             </li>
           )
         })}
       </ul>
+      <DataCenterDetail scope={scope} label={label} />
       {/* Topics fold into Data stories (owner, 2026-12-18, #4588): the full topic list is reached from here, for this place. */}
       <p className="stance-note" data-testid="stories-all-topics">
         <Link to={`/browse-topics${q}`}>
@@ -170,13 +183,14 @@ export default function DataStories() {
           {label === 'National' ? '' : ` in ${label}`} <span aria-hidden="true">→</span>
         </Link>
       </p>
+      <NeutralLineNote className="stance-note" />
     </div>
   )
 }
 
 /**
- * The data center story's record at a glance (the former hub's counts row and Who spoke for and against), kept as the Data
- * centers card's detail. Loaded only when opened, so the index stays light.
+ * The data center story's record at a glance (the former hub's counts row and Who spoke for and against), kept under the
+ * tiles. Loaded only when opened, so the index stays light.
  */
 function DataCenterDetail({ scope, label }: { scope: StoryScope; label: string }) {
   const [open, setOpen] = useState(false)

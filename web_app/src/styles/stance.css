@@ -1090,10 +1090,10 @@ a.stance-dot {
 }
 .stories-list {
   list-style: none;
-  margin: 28px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   display: grid;
-  gap: 20px;
+  gap: 16px;
   max-width: 62rem;
 }
 .stories-card {
@@ -3508,13 +3508,7 @@ html.stance-snap .stance-intro {
   scroll-margin-top: 100vh;
 }
 
-/* The /stories index (#1203): one card per story, two columns on a wide screen; coming-soon cards are muted. */
-@media (min-width: 900px) {
-  .stories-hub .stories-list[data-testid='stories-index'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 72rem;
-  }
-}
+/* The /stories index (#1203): one card per story; coming-soon cards are muted. */
 .stories-card.is-soon {
   border-style: dashed;
 }
@@ -3536,6 +3530,78 @@ html.stance-snap .stance-intro {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+/* One simple tile per topic (#5250): a name, one count, and the meetings line at the bottom. The title's link covers the
+   tile, so a tap anywhere opens the topic; the "i" sits above it. */
+.stories-tile {
+  position: relative;
+  height: 100%;
+  gap: 6px;
+  padding: 16px 18px;
+  border-color: var(--rule, #d6d3d1);
+  border-radius: 10px;
+}
+.stories-tile-title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.stories-tile-title .stories-tile-link {
+  color: inherit;
+  text-decoration: none;
+}
+.stories-tile-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.stories-tile:not(.is-soon):hover {
+  border-color: var(--ink);
+}
+.stories-tile:has(.stories-tile-link:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.stories-count {
+  margin: 0;
+  line-height: 1.3;
+}
+.stories-count-num {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.stories-count-words {
+  font-size: 15px;
+}
+.stories-count-how {
+  position: relative;
+  z-index: 1;
+}
+.stories-meetings {
+  margin: auto 0 0;
+  padding-top: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stories-map-tile {
+  height: auto;
+  max-width: 72rem;
+  margin-top: 20px;
+}
+@media (min-width: 640px) {
+  .stories-hub .stories-list[data-testid='stories-index'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 72rem;
+  }
+}
+@media (min-width: 1100px) {
+  .stories-hub .stories-list[data-testid='stories-index'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 /* The index keeps its broaden controls on a phone (the story bar hides them for room). */
 .stories-scope .stance-scope .folio-link-btn {
