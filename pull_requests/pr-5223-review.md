@@ -4,59 +4,35 @@ branch: fix/3010-two-channel-copies
 title: "fix(meetings): count a meeting on two YouTube channels once"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 10559945f9b5be3f2c7debfe40c41ba49fdc4887
-verdict: approve
+reviewer: claude-code
+head_sha: bc06396094e60ac21543ae2c955db7f37bee3ae0
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(meetings): count a meeting on two YouTube channels once
+# PR Review: count a meeting on two YouTube channels once
 
 ## Summary
 
-Automated review (#648) for PR #5223 on `fix/3010-two-channel-copies`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Two new intermediate models compare transcripts by a sample of their words, and the match table joins videos that share
+most of them. Reviewed by the session that wrote it, not an independent reviewer.
 
-## Scope of Change
+## Checked
 
-- `dbt_project/contracts/meeting_source_map.odcs.yaml`
-- `dbt_project/models/intermediate/_schema_int_meeting_copy.yml`
-- `dbt_project/models/intermediate/int_meeting_copy__youtube.sql`
-- `dbt_project/models/intermediate/int_meeting_copy__youtube_overlap.sql`
-- `dbt_project/models/intermediate/int_youtube_transcript_fingerprint.sql`
-- `dbt_project/models/marts/_schema_meeting_source_map.yml`
-- `dbt_project/models/marts/meeting_source_map.sql`
-- `dbt_project/tests/assert_youtube_copies_counted_once_3010.sql`
-- `packages/hosting/src/hosting/topic_nightly.py`
-- `packages/hosting/tests/test_topic_nightly_4582.py`
-- `web_docs/docs/development/trend-measures.md`
+- **Wrong merges.** 22 pairs scoring 0.50 to 0.60, 22 on different dates and the 12 largest groups were read by hand on the
+  first build: each is one meeting. After the linking was rewritten, the largest groups and 20 indirect links were read
+  again by title and date.
+- **Nothing came apart.** All 6,888 old matches still share a key. A first version had separated nine; the cause is fixed
+  and has a unit test.
+- **No chains.** No main video has a row of its own (0 of 12,616).
+- **Counts.** Recorded meetings 346,225 to 340,497, topic meetings 2,204,862 to 2,182,889. The set of sources is unchanged,
+  so no video is dropped.
+- **Nightly time.** The match table takes about 5 seconds and the fingerprints read at most 5,000 new transcripts, about
+  57 ms each, so under 5 minutes on a full night.
+- **Tests.** dbt build PASS=70 for the changed marts and PASS=25 for the match table; 102 related Python tests pass.
+- **Privacy.** Fingerprints are hashes of words, kept in the intermediate schema and not served.
 
-## CI Status
+## Nits
 
-See the PR checks on `10559945f9b5`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- A transcript replaced later keeps its first fingerprint, and a video whose date is corrected later is only compared
+  again when a neighbour is new.
+- The comment marts still count by video. That is the second pull request, and #3010 stays open for it.
