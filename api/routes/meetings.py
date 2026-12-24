@@ -328,7 +328,7 @@ _MEETING_SQL = """
 _MEETING_OPENPUBLICA_SQL = """
     SELECT o.meeting_id, o.title, o.meeting_date, o.summary, o.topics, o.openpublica_url
     FROM meeting_source_map k
-    JOIN meeting_openpublica o ON 'openpublica:' || o.meeting_id = k.source_id
+    JOIN meeting_openpublica o ON o.meeting_id = substr(k.source_id, length('openpublica:') + 1)
     WHERE k.meeting_key = (SELECT meeting_key FROM meeting_source_map WHERE source_id = $1)
       AND k.source = 'openpublica' AND NULLIF(btrim(o.summary), '') IS NOT NULL
     ORDER BY CASE k.match_rule WHEN 'same_recording' THEN 0 WHEN 'same_clip' THEN 1 ELSE 2 END,
