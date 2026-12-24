@@ -1331,15 +1331,15 @@ class YouTubeChannelDiscovery:
         timeout_s = _PLAYWRIGHT_TOTAL_TIMEOUT_S
 
         async def _load() -> tuple[Optional[str], str, str]:
+            # The limit starts once this page has a browser: a page that waits in line is still opened (#5185).
             async with slots:
-                return await fetch_html_via_playwright(
-                    url,
-                    timeout_ms=20_000,
-                    user_agent=user_agent,
+                return await asyncio.wait_for(
+                    fetch_html_via_playwright(url, timeout_ms=20_000, user_agent=user_agent),
+                    timeout=timeout_s,
                 )
 
         try:
-            html, reason, _final = await asyncio.wait_for(_load(), timeout=timeout_s)
+            html, reason, _final = await _load()
         except TimeoutError:
             logger.warning("Playwright site-search timed out after {:.0f}s for {}", timeout_s, url)
             return None
