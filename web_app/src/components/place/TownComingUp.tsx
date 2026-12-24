@@ -47,13 +47,14 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
           const pill = datePillParts(m.date)
           const dayTime = [meetingDay(m.date), m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')
           const meta = [m.time ?? (m.tentative ? 'date expected, not yet posted' : TIME_NOT_POSTED), body, m.location].filter(Boolean).join(' · ')
+          // The list is as wide as its column, not the screen: a row's buttons drop under the title when they don't fit.
           return (
             <li
               key={m.upcoming_meeting_id}
-              className="flex flex-col gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70 lg:flex-row lg:items-center lg:justify-between lg:gap-4"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70"
               data-testid="town-coming-up-item"
             >
-              <div className="flex min-w-0 items-center gap-3 lg:min-w-[16rem] lg:flex-1">
+              <div className="flex min-w-0 grow basis-60 items-center gap-3">
                 {pill && (
                   <div
                     aria-hidden="true"
@@ -77,7 +78,7 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
                   <p className="mt-0.5 text-xs text-stone-600">{meta}</p>
                 </div>
               </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[60%] lg:justify-end">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {(m.agenda_url || m.source_url) && (
                   <a
                     href={m.agenda_url || m.source_url || undefined}

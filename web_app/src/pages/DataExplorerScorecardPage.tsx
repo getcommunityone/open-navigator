@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, type ReactElement, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Select, { type GroupBase, type SingleValue } from 'react-select'
@@ -477,9 +477,6 @@ export default function DataExplorerScorecardPage() {
     [setSp, sp],
   )
 
-  /** The place a link asked for that this bundle has no figures for; said on the page, never dropped in silence. */
-  const [missingPlace, setMissingPlace] = useState<string | null>(null)
-
   const setLocationFips = useCallback(
     (fips: string | '') => {
       const next = new URLSearchParams(sp)
@@ -491,7 +488,6 @@ export default function DataExplorerScorecardPage() {
       next.delete('county')
       next.delete('place')
       next.delete('city')
-      setMissingPlace(null)
       setSp(next, { replace: true })
     },
     [setSp, sp],
@@ -605,21 +601,10 @@ export default function DataExplorerScorecardPage() {
   }, [locationFips, countyParam, countyFetched, countyTrends, sp, setSp])
 
   useEffect(() => {
-    if (!locationFips || !placeFetched || !cityParam || placeParam || countyParam) return
-    const next = new URLSearchParams(sp)
-    next.delete('city')
-    const g7 = placeGeoid7ForCity(cityParam, placeTrends, locationFips)
-    if (g7) next.set('place', g7)
-    else setMissingPlace(cityParam)
-    setSp(next, { replace: true })
-  }, [locationFips, cityParam, placeParam, countyParam, placeFetched, placeTrends, sp, setSp])
-
-  useEffect(() => {
     if (!locationFips || !placeFetched || !placeParam) return
     if (!placeTrends) {
       const next = new URLSearchParams(sp)
       next.delete('place')
-      setMissingPlace(cityParam || 'that place')
       setSp(next, { replace: true })
       return
     }
@@ -627,19 +612,26 @@ export default function DataExplorerScorecardPage() {
     if (g7 && !placeTrends.byGeoid[g7]) {
       const next = new URLSearchParams(sp)
       next.delete('place')
-      setMissingPlace(cityParam || 'that place')
       setSp(next, { replace: true })
     }
-  }, [locationFips, placeParam, cityParam, placeFetched, placeTrends, sp, setSp])
+  }, [locationFips, placeParam, placeFetched, placeTrends, sp, setSp])
+
+  // A link by name (?state=AL&city=Tuscaloosa) opens that city; the address keeps it, so the menu and a refresh agree.
+  const cityGeoid7 = useMemo(
+    () => (locationFips && cityParam && !placeParam && !countyParam ? placeGeoid7ForCity(cityParam, placeTrends, locationFips) : null),
+    [locationFips, cityParam, placeParam, countyParam, placeTrends],
+  )
+  /** A city the link named that this bundle has no figures for; said on the page, never dropped in silence. */
+  const missingPlace = locationFips && cityParam && !placeParam && !countyParam && placeFetched && !cityGeoid7 ? cityParam : null
 
   const scoreSub: ScorecardSubGeography = useMemo(() => {
     if (!locationFips) return { level: 'state' }
-    const g7 = placeGeoid7FromParam(placeParam, locationFips)
+    const g7 = cityGeoid7 ?? placeGeoid7FromParam(placeParam, locationFips)
     if (g7 && placeTrends?.byGeoid?.[g7]) return { level: 'place', geoid7: g7 }
     const g5 = countyGeoid5FromParam(countyParam, locationFips)
     if (g5 && countyTrends?.byGeoid?.[g5]) return { level: 'county', geoid5: g5 }
     return { level: 'state' }
-  }, [locationFips, countyParam, placeParam, countyTrends, placeTrends])
+  }, [locationFips, countyParam, placeParam, cityGeoid7, countyTrends, placeTrends])
 
   const locOpts: ScorecardLocationOpts | null = useMemo(() => {
     if (!locationFips) return null
@@ -1098,6 +1090,7 @@ export default function DataExplorerScorecardPage() {
                           placeOptions={placeOptions}
                           onPick={(v) => {
                             const next = new URLSearchParams(sp)
+                            next.delete('city')
                             if (v === 'state') {
                               next.delete('county')
                               next.delete('place')

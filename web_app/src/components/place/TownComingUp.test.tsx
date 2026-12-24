@@ -92,11 +92,11 @@ describe('MeetingParticipationCard', () => {
 })
 
 describe('the row on a narrow column (#5243)', () => {
-  it('puts the buttons under the date and title until there is room beside them, and never cuts the title', () => {
+  it('puts the buttons under the date and title when they do not fit beside them, and never cuts the title', () => {
     const out = html([m()])
-    expect(out).toContain('lg:flex-row')
-    expect(out).not.toContain('sm:flex-row')
-    expect(out).not.toContain('sm:flex-nowrap')
+    expect(out).toContain('flex flex-wrap items-center justify-between')
+    expect(out).not.toContain('flex-nowrap')
+    expect(out).not.toContain('shrink-0 flex-wrap')
     expect(out).not.toContain('truncate')
   })
 })

@@ -802,7 +802,7 @@ export default function PolicyMap() {
             {/* Compact Map Description */}
             <div className="mb-4 pb-3 border-b border-gray-200">
               <p className="text-sm text-gray-600 leading-relaxed">
-                Click a state to see its bills{selectedTopic ? ' on this topic' : ''}. A coloured state has at least one in our records.
+                Click a state to see its bills{selectedTopic ? ' on this topic' : ''}. A colored state has at least one in our records.
               </p>
             </div>
 
