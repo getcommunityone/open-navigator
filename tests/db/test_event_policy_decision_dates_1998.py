@@ -122,6 +122,10 @@ def test_event_policy_decision_guards_future_and_pre1990_dates(seeded_db: str) -
                     ('6Ny1baTqiKI', DATE '1010-08-24'),
                     ('valid_vid', DATE '2026-03-15'),
                     ('bad_pub_vid', DATE '2026-03-16');
+                CREATE TEMP TABLE tmp_int_recorded_meeting (
+                    video_id text, jurisdiction_id text, jurisdiction_name text, jurisdiction_type text,
+                    state_code text, state text
+                );
                 CREATE TEMP TABLE tmp_stg_policy_decisions (
                     extraction_key text,
                     source_event_id text,
