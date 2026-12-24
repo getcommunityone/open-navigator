@@ -8,7 +8,7 @@ description: A topic's own small site, with a front page and a menu, built from 
 Issue: [#5254](https://github.com/getcommunityone/open-navigator/issues/5254). Part of the owner's new layout.
 
 A topic site gives one topic a front page and a menu, at the address its story has today. Data centers is the first, at
-`/stories/data-centers`; license plate cameras is the second. Its pages show the story's own screens, so a number is the same in both.
+`/stories/data-centers`; the others follow one at a time. Its pages show the story's own screens, so a number is the same in both.
 
 ## Turn one on or off
 
@@ -71,6 +71,23 @@ At `/stories/license-plate-readers` ([#5257](https://github.com/getcommunityone/
   data available".
 - **One town's file** needs at least 5 meetings in the town where the topic came up, as the story does. Below that it says so
   and asks for another town. We don't pick a town for the reader.
+
+## The short-term rentals menu
+
+At `/stories/short-term-rentals` ([#5259](https://github.com/getcommunityone/open-navigator/issues/5259)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| The rules | `rules` | What each town law we have read in the state says, on the map and then in words, with its section and a link |
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Your state | `state` | One state's meetings, local votes and state bills, then a list of the other states |
+| Other states | `others` | The map of where it came up |
+| What happened | `outcomes` | What happened after the meetings, votes read from transcripts, then decisions |
+| State laws | `laws` | State bills, then statewide ballot measures |
+| Hosts and neighbors | `voices` | Who spoke for and against, their words, then the platforms named |
+
+**The rules** come from `place_law_area_rule`, one state at a time. Only Tuscaloosa, Alabama has been read so far. Any other
+place says that we haven't read its law yet. The page says it is our reading and not legal advice.
 
 ## Add a topic
 

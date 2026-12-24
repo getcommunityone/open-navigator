@@ -10,6 +10,7 @@ import { ActiveScreenContext, type ActiveScreenStore } from '../stance/ActiveScr
 import NewsBlock from '../stance/NewsBlock'
 import ScopeNote from '../stance/ScopeNote'
 import TopicSiteFrame, { TopicSiteTiles, sectionLabel } from './TopicSiteFrame'
+import TopicSiteRules from './TopicSiteRules'
 import TopicSiteState from './TopicSiteState'
 import { PickTown, TopicSiteTown, TopicSiteWhoDecides } from './TopicSiteTown'
 
@@ -55,7 +56,7 @@ export function tileLine(screens: readonly string[], lineOf: (id: string) => str
 /** What the page's label covers when it isn't the story's own place: the town, or the state, in the address. */
 function ownScope(s: SiteSection | null): 'town' | 'state' | null {
   if (s?.extra === 'town' || s?.extra === 'who-decides' || s?.town === 'asked') return 'town'
-  return s?.extra === 'state' ? 'state' : null
+  return s?.extra === 'state' || s?.extra === 'rental-rules' ? 'state' : null
 }
 
 /** One page of a topic site (#5254): the front page, or a menu page with the story's screens and what the site adds to them. */
@@ -108,6 +109,7 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'town' && <TopicSiteTown site={site} stateCode={asked.stateCode} city={asked.city} onAskPlace={pick} />}
       {section?.extra === 'who-decides' && <TopicSiteWhoDecides site={site} stateCode={asked.stateCode} city={asked.city} onAskPlace={pick} />}
       {section?.extra === 'state' && <TopicSiteState site={site} stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'rental-rules' && <TopicSiteRules site={site} sectionId={section.id} stateCode={asked.stateCode} city={asked.city} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (
