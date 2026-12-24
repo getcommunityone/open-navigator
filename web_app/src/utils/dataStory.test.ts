@@ -1,3 +1,4 @@
+import { activeSiteCount } from './homeSignals'
 import { describe, expect, it } from 'vitest'
 import {
   namesDataCenter,
@@ -169,8 +170,10 @@ describe('screenText on a full fixture', () => {
 
   it('states only counts the fixture gives', () => {
     const by = Object.fromEntries(DATA_CENTER_STORY.map((s) => [s.id, screenText(s, full, ready, al)]))
-    expect(by.sites!.headline).toBe('Of 20 data center sites in Alabama, 10 are operating, and 6 more are planned or under construction.')
+    expect(by.sites!.headline).toBe('Of 19 data center sites in Alabama, 10 are operating, and 6 more are planned or under construction.')
     expect(by.sites!.context).toContain('1 no longer listed and 3 with no published status')
+    // The National tile and the home card count these same sites (#5103).
+    expect(activeSiteCount(full.sites as never)).toBe(19)
     expect(by.projects!.headline).toBe('Of 5 data center projects on record in Alabama, 3 are listed as planned and 1 listed as operating.')
     expect(by.jobs!.headline).toBe('Meetings in Alabama include 12 claims about construction jobs and 7 claims about operations jobs.')
     expect(by.jobs!.context).toContain('Construction claims outnumber operations claims by 5.')
