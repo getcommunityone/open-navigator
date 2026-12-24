@@ -33,3 +33,7 @@ models:
         description: "Start time of the dbt run that logged the scan (timestamptz)."
         data_tests:
           - not_null
+      - name: content_length
+        description: >
+          event_documents.content_length of the transcript when it was scanned (#5193). A different length, or none,
+          means the text changed after the scan (a clean-up keeps created_at), so the video is scanned again.
