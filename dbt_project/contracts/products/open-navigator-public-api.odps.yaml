@@ -455,6 +455,11 @@ outputPorts:
   contractId: open-navigator-public-continuum_of_care_jurisdiction
   type: table
   description: Which Continuum of Care covers each county, city and township (#2355).
+- name: business_program
+  version: 1.0.0
+  contractId: open-navigator-public-business_program
+  type: table
+  description: 'Government programs that help people start or grow a business (#2836), one row per program_id: federal programs from each agency''s own page, and each state''s Manufacturing Extension Partnership center from NIST''s list.'
 - name: care_location
   version: 1.0.0
   contractId: open-navigator-public-care_location

@@ -9,6 +9,9 @@ so the tile can show why it is listed. Only the public schema is read.
 ``GET /api/funding/funders?topic=jobs-and-workforce&state=XX`` (#2838): who funds job and workforce nonprofits in a state, from
 ``public.funder_topic_state`` (IRS Forms 990 and 990-PF, the three most recent tax years held), and how to apply to the
 private foundations among them, from ``public.foundation_application_info`` (#5230).
+
+``GET /api/funding/business-programs?state=XX`` (#2836): government programs that help people start or grow a business, from
+``public.business_program``: the federal ones, and the state's own when a state is given.
 """
 
 from __future__ import annotations
@@ -212,4 +215,55 @@ async def funding_funders(
             ]
             if enough
             else [],
+        )
+
+
+_BUSINESS_PROGRAMS_SQL = """
+    SELECT program_id, name, agency, level, description, website_url, max(fetched_at) OVER () AS as_of
+    FROM business_program
+    WHERE level = 'federal' OR state_code = $1
+    ORDER BY (level = 'state') DESC, agency, name, program_id
+"""
+
+
+class BusinessProgram(BaseModel):
+    program_id: str
+    name: str
+    # The federal agency that runs it, or that lists the state's center.
+    agency: str
+    level: Literal["federal", "state"]
+    # What the program is. For a federal program, a sentence from its official page.
+    description: str
+    website_url: str
+
+
+class BusinessPrograms(BaseModel):
+    # When the official pages were last confirmed (ISO), or None when there are no programs.
+    as_of: str | None = None
+    # The state's own first, then federal programs by agency and name. The order is not a ranking.
+    items: list[BusinessProgram] = []
+
+
+@router.get("/business-programs", response_model=BusinessPrograms)
+async def funding_business_programs(
+    state: str | None = Query(None, pattern="^[A-Za-z]{2}$", description="2-letter state code. Adds that state's programs."),
+) -> BusinessPrograms:
+    """Government programs that help people start or grow a business. A listing is not an endorsement."""
+    with tracer.start_as_current_span("funding.business_programs") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_BUSINESS_PROGRAMS_SQL, state.upper() if state else None)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("business programs: relation not published yet ({})", e)
+            return BusinessPrograms()
+        except Exception as exc:
+            logger.exception("business programs failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Business programs are unavailable right now.") from exc
+        if not rows:
+            return BusinessPrograms()
+        return BusinessPrograms(
+            as_of=rows[0]["as_of"].isoformat(),
+            items=[BusinessProgram(**{f: r[f] for f in BusinessProgram.model_fields}) for r in rows],
         )
