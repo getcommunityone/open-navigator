@@ -68,3 +68,4 @@ def test_a_place_with_a_stored_link_waits_for_its_website_like_the_others() -> N
     finally:
         shared.close()
     assert order[0] == "no site" and sorted(order) == ["no site", "quick", "stored"]
+    assert order.index("quick") < order.index("stored")  # the slow site holds up only its own place
