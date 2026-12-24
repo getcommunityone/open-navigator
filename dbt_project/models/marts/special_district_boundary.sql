@@ -32,8 +32,7 @@ matching each (state_code, norm_name) so overlapping datasets never inflate degr
   3. name_disambiguated_by_county — duplicate normalized name within best source, uniquely resolved 1:1 by
                                     intersecting the district's Census mailing county polygon.
 
-Note: NOT tagged 'serving' yet — stays local until additional priority states (WA, fresher TX) and
-zip_jurisdiction_overlap (#2927) integration are verified.
+Note: not served. The site reads zip_special_district_overlap, which is built from this and holds no polygons.
 */
 
 with county_geom as materialized (

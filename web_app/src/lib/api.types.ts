@@ -11774,6 +11774,24 @@ export interface components {
              */
             members?: components["schemas"]["DistrictMember"][];
         };
+        /**
+         * DistrictByBoundary
+         * @description A special district whose boundary holds some of the ZIP's people. Shares overlap; never a choice to make.
+         */
+        DistrictByBoundary: {
+            /** Covers Zip */
+            covers_zip: boolean;
+            /** Function */
+            function?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** Population Share */
+            population_share: number;
+            /** State Code */
+            state_code?: string | null;
+        };
         /** DistrictMember */
         DistrictMember: {
             /** Name */
@@ -24650,6 +24668,11 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /**
+             * Districts By Boundary
+             * @default []
+             */
+            districts_by_boundary: components["schemas"]["DistrictByBoundary"][];
             /**
              * Questions
              * @default []

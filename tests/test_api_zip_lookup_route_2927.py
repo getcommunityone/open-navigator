@@ -35,14 +35,26 @@ def _row(
 
 
 class _Conn:
-    def __init__(self, rows: list[dict] | Exception, districts: list[dict] | Exception | None = None):
+    def __init__(
+        self,
+        rows: list[dict] | Exception,
+        districts: list[dict] | Exception | None = None,
+        by_boundary: list[dict] | Exception | None = None,
+    ):
         self.rows = rows
+        self.by_boundary = by_boundary if by_boundary is not None else []
         self.districts = districts if districts is not None else []
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
+    def county_counts(self) -> int:
+        return sum("GROUP BY d.county_jurisdiction_id" in sql for sql, _ in self.calls)
+
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
-        out = self.districts if "special_districts" in sql else self.rows
+        if "zip_special_district_overlap" in sql:
+            out = self.by_boundary
+        else:
+            out = self.districts if "special_districts" in sql else self.rows
         if isinstance(out, Exception):
             raise out
         return out
@@ -69,8 +81,13 @@ class _Pool:
 
 @pytest.fixture
 def call(monkeypatch):
-    def make(rows: list[dict] | Exception, zip_code: str, districts: list[dict] | Exception | None = None):
-        conn = _Conn(rows, districts)
+    def make(
+        rows: list[dict] | Exception,
+        zip_code: str,
+        districts: list[dict] | Exception | None = None,
+        by_boundary: list[dict] | Exception | None = None,
+    ):
+        conn = _Conn(rows, districts, by_boundary)
 
         async def fake_pool():
             return _Pool(conn)
@@ -176,6 +193,7 @@ def test_zip_with_no_rows_is_available_and_empty(call) -> None:
         "resolved": [],
         "questions": [],
         "special_districts": [],
+        "districts_by_boundary": [],
     }
 
 
@@ -190,6 +208,7 @@ def test_missing_mart_is_unavailable_not_an_error(call) -> None:
         "resolved": [],
         "questions": [],
         "special_districts": [],
+        "districts_by_boundary": [],
     }
 
 
@@ -234,13 +253,13 @@ def test_a_zip_with_district_boundaries_gets_no_count(call) -> None:
     rows = [*_county_zip(), _row("special_district:fire", "fire_d1", "North Fire District", 1.0, jtype="special_district", zcta="35401")]
     r, conn = call(rows, "35401", [{"county_jurisdiction_id": "tuscaloosa_01125", "county_name": "x", "state_code": "AL", "count": 7}])
     assert r.json()["special_districts"] == []
-    assert len(conn.calls) == 1
+    assert conn.county_counts() == 0
 
 
 def test_no_county_row_means_no_district_query(call) -> None:
     r, conn = call([_row("place", "tuscaloosa_0177256", "Tuscaloosa", 0.99)], "35405")
     assert r.json()["special_districts"] == []
-    assert len(conn.calls) == 1
+    assert conn.county_counts() == 0
 
 
 def test_missing_special_districts_table_still_answers(call) -> None:
@@ -253,3 +272,33 @@ def test_missing_special_districts_table_still_answers(call) -> None:
 def test_a_failing_count_never_breaks_the_lookup(call) -> None:
     r, _ = call(_county_zip(), "35401", RuntimeError("boom"))
     assert r.status_code == 200 and r.json()["special_districts"] == []
+
+
+def _by_boundary(jid: str, name: str | None, share: float, function: str = "Local fire protection") -> dict:
+    return {"jurisdiction_id": jid, "name": name, "function": function, "state_code": "CO", "population_share": share}
+
+
+def test_districts_by_boundary_are_a_list_never_a_question(call) -> None:
+    found = [
+        _by_boundary("lib", "Example Library District", 1.0, "Libraries"),
+        _by_boundary("fire", "Example Fire District", 0.6),
+        _by_boundary("nameless", None, 0.5),
+    ]
+    counts = [{"county_jurisdiction_id": "tuscaloosa_01125", "county_name": "Tuscaloosa County", "state_code": "AL", "count": 7}]
+    r, conn = call(_county_zip(), "35401", counts, found)
+    body = r.json()
+    assert [(d["jurisdiction_id"], d["covers_zip"], d["population_share"]) for d in body["districts_by_boundary"]] == [
+        ("lib", True, 1.0),
+        ("fire", False, 0.6),
+    ]
+    assert body["questions"] == []
+    # Our boundaries are partial, so the county's own list is still offered.
+    assert [c["count"] for c in body["special_districts"]] == [7]
+    assert next(p for q, p in conn.calls if "zip_special_district_overlap" in q) == ("35401", 0.01)
+
+
+@pytest.mark.parametrize("error", [asyncpg.exceptions.UndefinedTableError("relation does not exist"), RuntimeError("boom")])
+def test_missing_or_failing_boundary_table_still_answers(call, error) -> None:
+    r, _ = call(_county_zip(), "35401", None, error)
+    assert r.status_code == 200
+    assert r.json()["districts_by_boundary"] == [] and len(r.json()["resolved"]) == 2
