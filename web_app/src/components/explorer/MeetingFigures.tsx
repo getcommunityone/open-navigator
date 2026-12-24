@@ -46,10 +46,11 @@ export default function MeetingFigures({ cameUp, totals, measure, onMeasure }: P
   const g = { measure, onMeasure }
   return (
     <div className="flex flex-col gap-2">
-      <Group {...g} title="Meetings" note={t ? `${show(t.meetings_read)} read for this question.` : undefined} rows={[['came_up', 'came up', cameUp]]} />
+      <Group {...g} title="Meetings" note="Every meeting where the words came up, even once." rows={[['came_up', 'mentioned it', cameUp]]} />
       <Group
         {...g}
         title="Public comments (meetings)"
+        note={t ? `From the ${show(t.meetings_read)} meetings we've read on this question so far.` : undefined}
         rows={[
           ['for', 'spoke for', t?.public_for],
           ['against', 'spoke against', t?.public_against],
