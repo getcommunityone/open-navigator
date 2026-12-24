@@ -7,7 +7,8 @@ phrase from ``public.grants_workforce_keyword``. ``match_reason`` says which app
 so the tile can show why it is listed. Only the public schema is read.
 
 ``GET /api/funding/funders?topic=jobs-and-workforce&state=XX`` (#2838): who funds job and workforce nonprofits in a state, from
-``public.funder_topic_state`` (IRS Forms 990 and 990-PF, the three most recent tax years held).
+``public.funder_topic_state`` (IRS Forms 990 and 990-PF, the three most recent tax years held), and how to apply to the
+private foundations among them, from ``public.foundation_application_info`` (#5230).
 """
 
 from __future__ import annotations
@@ -113,15 +114,18 @@ FUNDERS_LIMIT = 10
 MIN_FUNDERS = 5
 
 _FUNDERS_SQL = """
-    SELECT grantor_ein, grantor_name, total_amount, grant_count, latest_tax_year, sample_source_url,
+    SELECT f.grantor_ein, f.grantor_name, f.total_amount, f.grant_count, f.latest_tax_year, f.sample_source_url,
+           a.accepts_unsolicited, a.deadline_text, a.restriction_text, a.tax_year AS application_tax_year,
+           a.source_url AS application_source_url,
            count(*) OVER () AS funder_count,
            sum(grant_count) OVER () AS all_grants,
            min(first_tax_year) OVER () AS first_year,
            max(latest_tax_year) OVER () AS last_year,
-           max(as_of) OVER () AS as_of
-    FROM funder_topic_state
-    WHERE topic_slug = $1 AND grantee_state_code = $2
-    ORDER BY total_amount DESC, grantor_ein
+           max(f.as_of) OVER () AS as_of
+    FROM funder_topic_state f
+    LEFT JOIN foundation_application_info a ON a.foundation_ein = f.grantor_ein
+    WHERE f.topic_slug = $1 AND f.grantee_state_code = $2
+    ORDER BY f.total_amount DESC, f.grantor_ein
     LIMIT $3
 """
 
@@ -136,6 +140,15 @@ class Funder(BaseModel):
     latest_tax_year: str
     # One IRS filing that lists such a grant.
     source_url: str
+    # From a private foundation's newest Form 990-PF (#5230). True: it says how to apply. False: it gives only to charities
+    # it chooses. None: the filing says neither, or the funder files Form 990, which has no such section.
+    accepts_unsolicited: bool | None = None
+    # The filing's own words, or 'No deadline'. None when it gives none, or when the text holds a person's contact details.
+    deadline_text: str | None = None
+    restriction_text: str | None = None
+    # The filing those three come from, and its tax year (a bare year is a string on the wire).
+    application_source_url: str | None = None
+    application_tax_year: str | None = None
 
 
 class Funders(BaseModel):
@@ -189,6 +202,11 @@ async def funding_funders(
                     grant_count=r["grant_count"],
                     latest_tax_year=str(r["latest_tax_year"]),
                     source_url=r["sample_source_url"],
+                    accepts_unsolicited=r["accepts_unsolicited"],
+                    deadline_text=r["deadline_text"],
+                    restriction_text=r["restriction_text"],
+                    application_source_url=r["application_source_url"],
+                    application_tax_year=str(r["application_tax_year"]) if r["application_tax_year"] else None,
                 )
                 for r in rows
             ]

@@ -235,6 +235,11 @@ outputPorts:
   contractId: open-navigator-public-funder_topic_state
   type: table
   description: 'Who funds job and workforce nonprofits, by recipient state (#2838): one row per funder EIN, topic and state, from the grants reported on IRS Forms 990 and 990-PF for the three most recent tax years held.'
+- name: foundation_application_info
+  version: 1.0.0
+  contractId: open-navigator-public-foundation_application_info
+  type: table
+  description: 'How to ask a private foundation for money (#5230): one row per foundation on the funders list that files Form 990-PF, from Part XIV of its newest filing we hold.'
 - name: tag
   version: 1.0.0
   contractId: open-navigator-public-tag

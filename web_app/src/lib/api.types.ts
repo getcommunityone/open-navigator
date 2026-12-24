@@ -13102,6 +13102,14 @@ export interface components {
         };
         /** Funder */
         Funder: {
+            /** Accepts Unsolicited */
+            accepts_unsolicited?: boolean | null;
+            /** Application Source Url */
+            application_source_url?: string | null;
+            /** Application Tax Year */
+            application_tax_year?: string | null;
+            /** Deadline Text */
+            deadline_text?: string | null;
             /** Grant Count */
             grant_count: number;
             /** Grantor Ein */
@@ -13110,6 +13118,8 @@ export interface components {
             grantor_name?: string | null;
             /** Latest Tax Year */
             latest_tax_year: string;
+            /** Restriction Text */
+            restriction_text?: string | null;
             /** Source Url */
             source_url: string;
             /** Total Amount */

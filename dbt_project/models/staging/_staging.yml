@@ -953,6 +953,12 @@ sources:
           appended) by ingestion.givingtuesday.load --datamart pf_grants (#1074).
           Feeds stg_grants_gt990pf__grants -> the `grant` mart.
 
+      - name: bronze_990pf_application_info
+        description: >
+          How to apply to a private foundation, from its newest Form 990-PF we hold (#5230): one row per foundation EIN on
+          the funders list, the preselected-charities box and every application entry as filed (jsonb, contact names
+          included). Landed by python -m ingestion.givingtuesday.pf_application.
+
       - name: bronze_grants_gt990_schedule_i
         description: >
           GivingTuesday 990 Schedule I Part II datamart (ScheduleIPart2Grants):
