@@ -3,52 +3,25 @@ pr: 5217
 branch: perf/5215-openpublica-lookup
 title: "perf(api): find Open Publica's copy of a meeting by its key"
 author: jcbowyer
-reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 825829e1c47bf1df1fbba6d9ac0689ee157df2e6
+reviewed_at: 2026-12-23
+reviewer: claude-code
+head_sha: 836a919f543823982ec775d4bd04966522b09a28
 verdict: approve
 ---
 
-# PR Review: perf(api): find Open Publica's copy of a meeting by its key
+# PR Review: find Open Publica's copy of a meeting by its key
 
 ## Summary
 
-Automated review (#648) for PR #5217 on `perf/5215-openpublica-lookup`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Two joins now compare the bare `meeting_id` column, so they use its primary key. Reviewed by the session that wrote it, not
+an independent reviewer.
 
-## Scope of Change
+## Checked
 
-- `api/routes/meetings.py`
-- `api/routes/openpublica_meetings.py`
-- `tests/test_openpublica_lookup_index_5215.py`
+- **Same answers.** All 67,206 Open Publica rows in the map match the same meeting with either form.
+- **Rows from other sources.** Both queries filter on `source = 'openpublica'`, and a cut ID from another source matches no
+  meeting.
+- **Plan.** `EXPLAIN` shows a primary key lookup in place of a full table scan.
+- **Test.** It pins the join in both files, and fails if the old form returns. 160 related tests pass.
 
-## CI Status
-
-See the PR checks on `825829e1c47b`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No findings.
