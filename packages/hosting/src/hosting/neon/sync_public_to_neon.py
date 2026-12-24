@@ -529,6 +529,7 @@ LAKEBASE_SERVING = frozenset(
         "homeless_resource",
         "continuum_of_care",  # the local homelessness contact for a place (#5239)
         "continuum_of_care_jurisdiction",
+        "business_program",  # government programs that help businesses (#2836)
         "public_service_link",
         # resident incentives, programs and licenses for /api/money-programs (#5022)
         "resident_money_program",
