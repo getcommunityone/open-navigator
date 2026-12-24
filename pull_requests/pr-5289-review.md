@@ -5,7 +5,7 @@ title: "feat(web_app): \"In a meeting\" topics and questions on the data explore
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: b6000e627af994abb208e828d1fd2b18f5aee1eb
+head_sha: 2b5a7aea7a37ea094d975a4c97050096298db05c
 verdict: approve
 ---
 
@@ -20,18 +20,20 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 
 - `pull_requests/pr-5289-review.md`
 - `web_app/src/components/CensusMetricBrowserPanel.tsx`
+- `web_app/src/components/explorer/CameraLocations.tsx`
 - `web_app/src/components/explorer/MeetingFigures.test.tsx`
 - `web_app/src/components/explorer/MeetingFigures.tsx`
 - `web_app/src/components/explorer/MeetingTopicView.tsx`
 - `web_app/src/components/explorer/MeetingTopicsGroup.tsx`
-- `web_app/src/hooks/useQuestionReads.tsx`
+- `web_app/src/components/explorer/MeetingTrend.tsx`
 - `web_app/src/pages/CensusDrilldownMapPage.tsx`
+- `web_app/src/utils/meetingMeasures.ts`
 - `web_app/src/utils/meetingTopics.ts`
 - `web_docs/docs/guides/data-explorer-matrix-map.md`
 
 ## CI Status
 
-See the PR checks on `b6000e627af9`.
+See the PR checks on `2b5a7aea7a37`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
