@@ -74,9 +74,25 @@ def test_three_refusals_of_one_part_leave_the_meeting_out(tmp_path):
         save("server", f"2026122{i}T000000Z", "00000", _ended("UNAVAILABLE"))
         save("parts", f"2026122{i}T000000Z", f"0{i}800", _ended("recitation"))
         save("read", f"2026122{i}T000000Z", "00000", _ended("recitation"))
+        save("cut", f"2026122{i}T000000Z", "00000", {"status": "incomplete"})
     save("read", "20261224T000000Z", "00000", {"status": "completed"}, "raw")
-    rows = [{"video_id": v} for v in ("out", "server", "parts", "read", "new")]
-    assert [m["video_id"] for m in fd.drop_refused(rows, tmp_path)] == ["server", "parts", "read", "new"]
+    rows = [{"video_id": v} for v in ("out", "server", "parts", "read", "cut", "new")]
+    assert [m["video_id"] for m in fd.drop_refused(rows, tmp_path)] == ["server", "parts", "read", "cut", "new"]
+
+
+def test_two_runs_never_share_the_keys(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPEN_NAVIGATOR_ROOT", str(tmp_path))
+    monkeypatch.setenv("LLM_SKIP_DOTENV", "1")
+    monkeypatch.setattr(fd, "select_free_keys", lambda: KEY)
+    monkeypatch.setattr(K, "set_aside", lambda now=None: {})
+    read = []
+
+    def run():
+        return fd.main([], meeting_source=lambda: [{"video_id": "v"}], run_one=lambda r, m: read.append(1) or fd.OK)
+
+    with fd.take_run_lock(tmp_path / "data/cache/gemini_free_daily/run.lock"):
+        assert run() == 0 and read == []
+    assert run() == 0 and read == [1]
 
 
 def test_the_run_waits_for_the_connection():

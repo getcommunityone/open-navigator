@@ -35,6 +35,7 @@ key (``failures.billed_usd``).
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import multiprocessing
 import sys
@@ -43,7 +44,7 @@ from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from loguru import logger
 
@@ -194,7 +195,7 @@ def drop_transcribed(
 def refusals(folder: Path) -> int:
     """The most times Google refused one part of this meeting that was never read, from its saved ``-ended.json``.
 
-    A server error or a quota stop is not a refusal."""
+    A server error, a quota stop or a reply cut off at its length limit is not a refusal."""
     from llm.gemini import failures as fail
 
     counts: dict[str, int] = {}
@@ -204,7 +205,7 @@ def refusals(folder: Path) -> int:
             state = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if (fail.classify_ended(state) or fail.REFUSED) == fail.REFUSED:
+        if fail.classify_ended(state) == fail.REFUSED:
             counts[part] = counts.get(part, 0) + 1
     return max(
         (n for part, n in counts.items() if not any(folder.glob(f"transcribe-*-{part}-raw.json"))),
@@ -514,6 +515,20 @@ def outcome_of(code: int, reason: str | None, failure_class: str | None) -> str:
     return FAILED
 
 
+def take_run_lock(path: Path) -> IO[str] | None:
+    """The open lock file, or ``None`` while another run holds it. The lock ends with the process, however it ends.
+
+    The keys are used one at a time (owner, 2026-12-16), so a hand-started run and the timers' must not overlap."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    return handle
+
+
 def load_meetings(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
@@ -589,13 +604,20 @@ def main(
     if not keys:
         logger.error("No working free key: {}", key_state.all_set_aside_message())
         return 3
-    report = run_keys(
-        keys,
-        plan,
-        run_one or transcribe_one,
-        aside_reason=lambda name: key_state.set_aside().get(name, {}).get("reason"),
-        before_each=wait_online if run_one is None else lambda: None,
-    )
+    from llm.gemini import audio_extract as ae
+
+    lock = take_run_lock(ae._audio_root().parent / "gemini_free_daily" / "run.lock")
+    if lock is None:
+        logger.warning("Another free run is using the keys; nothing to do")
+        return 0
+    with lock:
+        report = run_keys(
+            keys,
+            plan,
+            run_one or transcribe_one,
+            aside_reason=lambda name: key_state.set_aside().get(name, {}).get("reason"),
+            before_each=wait_online if run_one is None else lambda: None,
+        )
     logger.success(
         "Free daily run: {} read, {} left", len(report["done"]), report["left"]
     )

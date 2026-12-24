@@ -251,7 +251,8 @@ model call. Install both timers with `python -m core_lib.systemd_units install`.
 | See how the last run went | `systemctl --user status gemini-free-daily.service` and `tail data/cache/gemini_free_daily/free_daily.log` |
 | Stop it | `systemctl --user disable --now gemini-free-daily.timer` |
 
-Don't run it beside a hand-started worker on the same keys: the keys are used one at a time (owner, 2026-12-16).
+The keys are used one at a time (owner, 2026-12-16): a second run started beside another ends at once, by a lock on
+`data/cache/gemini_free_daily/run.lock` (#5214).
 
 **Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
 
