@@ -288,7 +288,7 @@ morning. The list below is kept as written.
 
 **2026-12-23 (#2049):** `event_policy_decision` can be rebuilt by name again. A video with no date in the video catalog
 now takes the date on its own transcript (`event_documents`), so a rebuild no longer loses dates: 13,346 dated decisions
-became RESULT_2049. It stays on the list below because its decisions come from paid reads: compare the row count before and
+became 13,506. It stays on the list below because its decisions come from paid reads: compare the row count before and
 after.
 
 **2026-12-18 (#4589):** `platform_meeting` is released from protection and rebuilt every night. Its one input,
