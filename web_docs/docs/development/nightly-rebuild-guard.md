@@ -237,19 +237,20 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
 2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
    down), the run fails before building anything.
 3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
-   transcripts are in `event_documents`. The selector is `nightly_meetings` without seven tests that dbt's eager
-   test selection pulls in: three check the scan against the transcripts, and four check `int_recorded_meeting` (#5067).
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without nine tests that dbt's eager
+   test selection pulls in: three check the scan against the transcripts, four check `int_recorded_meeting` (#5067),
+   one reads `meeting_video_jurisdiction` (#5155) and one checks the quotes `topic_transcript_link` cleans (#5193).
    The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,
    `int_recorded_meeting`, `meeting_source_map`), the counts the maps and shares read (`topic_meeting`,
-   `topic_meeting_year`, `recorded_meeting_year`, `recorded_meeting_county`, `topic_outcome_count`; #5103), the weekly
-   edition models and `str_alliance` (#5127). `weekly_edition` appends only a finished week, so Monday's run adds last
-   week with its topics. The on-run-end hook republishes the local `public` views. Three tests are
+   `meeting_video_jurisdiction` (#5155), `topic_meeting_year`, `recorded_meeting_year`, `recorded_meeting_county`,
+   `topic_outcome_count`; #5103), the weekly edition models and `str_alliance` (#5127). `weekly_edition` appends only a finished week, so Monday's run adds last
+   week with its topics. The on-run-end hook republishes the local `public` views. Two tests are
    left out, because each compares the counts with a table this job doesn't rebuild:
    `assert_trending_meeting_base_matches_recorded_year` (the trending terms are
-   [rebuilt by hand](trending-terms-and-hot-words.md)), `assert_topic_place_meeting_within_topic_meeting_year` and
-   `assert_topic_meeting_lean_within_topic_meeting_year` (both tables are still protected).
+   [rebuilt by hand](trending-terms-and-hot-words.md)) and `assert_topic_meeting_lean_within_topic_meeting_year` (that
+   table is still protected).
 5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
    `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
 6. Moves the local API's data version (`hosting.warm_api`).
@@ -290,8 +291,18 @@ tables and the three released models, through `hosting.dbt_guard`, re-scans the 
 center map showed 7,685 meetings when the record held 9,590, and Alabama showed 73 instead of 96. The owner took
 `topic_meeting_year` and `recorded_meeting_year` off `protected_after_drop` that day: their inputs, the topic links and
 the meeting list, are rebuilt every morning, so holding them back only left the maps behind the record. A rebuild that
-day took `topic_meeting_year` from 458,432 to 476,972 rows. The five tables took about 5 minutes. `topic_place_meeting`,
-the per-government count behind the county dots, is still protected and still falls behind.
+day took `topic_meeting_year` from 458,432 to 476,972 rows. The five tables took about 5 minutes.
+
+**Counts per government come from `topic_meeting` (#5155).** `topic_place_meeting` is still protected, so no scheduled job
+rebuilds it. On 2026-12-23, 29,981 of its 88,788 (topic, government) counts differed from the record, and it held 851,151
+placed meetings against 905,290. Of the two fixes on #5155 (release the table, or count in the API), the API was chosen:
+the question maps' `meetings_found` (`_FOUND_PLACES` in `api/routes/topic_question_readings.py`) counts `topic_meeting`
+by the government `meeting_video_jurisdiction` gives each meeting. The job now rebuilds that small table too (about 15
+seconds). The story county map already counted from `topic_meeting_year`. `topic_place_meeting` still supplies the older
+AI readings and settles which of two same-named places is meant; its `meetings` column is used only when
+`topic_meeting_year` can't be read or has no rows for the topic. Where meetings were read, the larger of
+`topic_place_reading.meetings_discussed` and the live count is shown, so a place never shows more meetings read than
+found.
 
 **Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
 from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy

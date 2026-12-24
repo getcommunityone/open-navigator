@@ -13,8 +13,8 @@ description: Which governments a Discover run searches for a YouTube channel (ci
 (the jurisdiction website first, then guessed handles, then the YouTube API; see [How a place is searched](#how-a-place-is-searched-4586)),
 then catalogs the matches into bronze with the matching jurisdiction type.
 
-Each `--load` catalogs only the **5 most recent videos from the last 30 days** per channel (`--max-videos 5 --days 30`,
-#3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
+Each `--load` catalogs only the **20 most recent videos from the last 45 days** per channel (`--max-videos 20 --days 45`,
+#5170; 5 in 30 days until 2026-12-23, #3563); `--days 0` lifts the date limit. A launch status needs the latest meetings, not a channel's history, and the
 uploads list stops at the first video older than the cutoff. API keys rotate and a spent key is set aside for the
 day: see [YouTube quota and survey links](youtube-discover-quota-and-survey-links.md).
 
@@ -36,7 +36,8 @@ about 210 days. The owner narrowed the launch goal:
   loaded counts by its publish date when its title names a meeting. So does a video on a city's meeting platform
   (#5110); an agenda with no video doesn't. Meetings filed under Clarke County, GA also count for Athens, because they
   are one unified government. The other Filters still count a channel.
-- **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 30 days, from any
+- **Recent meetings count as found.** A place with meetings on 2 or more different dates in the last 45 days (owner, 2026-12-23,
+  #5170; 30 days before, too short around the holidays: 282 of 318 cities passed at 30 and 290 at 45), from any
   source we hold (`intermediate.int_recorded_meeting`: YouTube, documents, Open Publica; and
   `intermediate.int_internet_archive_meeting`: the Internet Archive's Community Media, only items a government made or
   matched to the place's own meeting video), is found for launch. The row
@@ -251,6 +252,27 @@ Every 50 places the log has a `Timing:` line (places per hour and seconds per pl
 it after the first hour; if it is far from the estimate, stop and say so.
 
 Tests: `packages/scrapers/tests/test_discover_speedup_4586.py`.
+
+**One website pool for a whole size band (#5176).** `--order largest-first` runs every state inside a size band, and each
+state used to open and close its own website pool. The median batch was 5 places, so most slots sat empty. Now one pool
+(`SharedSiteReads` in `discover_speed.py`) stays open across the band's states, and places are taken in the order their
+websites arrive, so one slow site doesn't hold up the rest. A state is then worked in several rounds, and its found
+channels wait across them (`WebsitePhase`) until the batch is full or old enough, not one loader process a round. One request at a time per host still holds. The VPN check
+also asks the address service that answered last time first: a dead one had made each check take about 20 s, against
+0.6 s now. It takes only an IPv4 answer, since the home address it is compared with is IPv4.
+
+Measured on 2026-12-23, website phase of the 100,000+ band and the start of the next:
+
+| | Places timed | Places per hour |
+|---|---|---|
+| Before | first 50 | 205 |
+| Before | next 50 | 413 |
+| After | 54 | 741 |
+
+These are different places, so this is an indication, not a controlled comparison. The search phase is limited by the
+daily YouTube searches, not by this. The largest cost left is guessed handles, one YouTube page at a time (#5172).
+
+Tests: `packages/scrapers/tests/test_shared_site_reads_5176.py`.
 
 ## A search hit is checked before it is saved (#3905)
 

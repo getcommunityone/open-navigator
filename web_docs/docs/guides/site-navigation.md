@@ -31,7 +31,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
   Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`. `/how-it-works` and its guides show a `Home / How it works` breadcrumb.
+  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
 
 ## Section names
 
@@ -116,8 +116,9 @@ back to page 1.
   a City row whose **Search all of [state]** button widens the town to its state) so the town is not repeated three times. The words searched for stay.
 - **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
   listed the search covers all of them, and `types=none` means none is ticked. On phones, the horizontal result-type tab
-  bar (`SearchResultTabsMobile`) uses the same scroll-edge fade and prev/next chevron buttons as a town's tabs (`#4568`,
-  `#5123`).
+  bar (`SearchResultTabsMobile`) uses compact spacing and the shared scroll-edge fade (`#4568`, `#5123`, `#5177`) so the
+  next category peeks into view, `Filters` sits inline beside `Sort` once results are showing, and redundant per-tab
+  count headings above the result cards are omitted.
 - **Dates** ([#4268](https://github.com/getcommunityone/open-navigator/issues/4268)): Any time, Past 30 days, This year, or two
   dates of the reader's own. The days themselves go in the address (`date_from`, `date_to`), so a copied link doesn't drift.
   Only meetings, decisions, meeting videos, agendas and minutes, bills and news have dates. The other kinds are left out while
@@ -218,7 +219,8 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
 - Story sound is controlled in Settings.
 
-Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
+Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px; `--width 360` runs one of them) and
+`node web_app/e2e/phone-place-header.check.mjs`.
 
 ## Sign-in recovery
 

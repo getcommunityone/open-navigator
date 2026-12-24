@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: conversion_event_daily
+    description: >
+      public.conversion_event_daily — daily counts of the Write, Call, Attend and Ask-a-city action steps
+      (#2297). One row per event_date x action x step x surface x topic_slug x state_code x jurisdiction_id.
+      Counts only; the source rows hold no identity. A step with no rows has no row (unavailable, not zero).
+      PK conversion_event_daily_id; FK jurisdiction_id -> jurisdictions (null when the event had none).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: conversion_event_daily_id
+        description: "Primary key. md5 of the grain columns."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: event_date
+        description: "UTC day of the event."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: action
+        description: "letter, call, attend or ask_city."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: step
+        description: "The step of the action, e.g. opened, drafted, copied, mailto_opened."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: surface
+        description: "site or mcp."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: topic_slug
+        description: "Topic the event came from; null when none."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code; null when none."
+        data_type: text
+      - name: state
+        description: "Full state name; null when state_code is null or unknown."
+        data_type: text
+      - name: jurisdiction_id
+        description: "Nullable FK -> jurisdictions.jurisdiction_id."
+        data_type: text
+      - name: event_count
+        description: "Number of events in the group."
+        data_type: integer
+        constraints:
+          - type: not_null

@@ -46,8 +46,8 @@ from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn  # noqa: E40
 from scrapers.youtube.youtube_api_keys import youtube_api_key
 
 # Discover loads only what a launch status needs: the last few meetings, not a channel's history (#3563).
-DEFAULT_MAX_VIDEOS = 5
-DEFAULT_DAYS = 30
+DEFAULT_MAX_VIDEOS = 20
+DEFAULT_DAYS = 45
 
 
 def _resolve_cookies_path(explicit: str | None) -> str | None:

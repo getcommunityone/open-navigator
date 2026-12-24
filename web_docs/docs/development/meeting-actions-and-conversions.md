@@ -93,6 +93,23 @@ Tests: time zones (including a date across a DST change), the all-day fallback, 
   makes an all-day entry: `TBD`, a phrase, a bare `7:00` or `10:00` with no am/pm, or a range whose start has no am/pm
   of its own (`6:00 to 8:00 PM`).
 
+**Built (step 4, 2026-12-23).** `packages/mcp-server/src/navigator_mcp/conversions.py`; tests in
+`packages/mcp-server/tests/test_conversions.py`. What the code settled:
+
+- **Arguments.** `draft_letter(place, meeting_id?, topic?, stance?, points?)` and `call_script(place, meeting_id?,
+  topic?)` need `place` plus a `meeting_id` or a `topic`; `attend_meeting(meeting_id)` needs only the id. `meeting_id`
+  is a `topic_upcoming_id` (32 hex) or an `event_meeting_id` (digits).
+- **Recipient.** Only from `/api/officials/contacts` (current officials with an official contact): the first with an
+  email for a letter, the first with a phone for a call. With none, `recipient` is null and `notes` says so. The
+  mailing address is always null, because no served column holds one yet.
+- **Attend.** Reads the API's own `calendar.ics` (so it has one source of truth with the site) and returns its date,
+  time, zone, location and URL, a directions link built from the venue text, and the `.ics`, Google and Outlook links.
+  `comment` is null: no served column holds public-comment rules or a deadline, so the notes send the reader to the
+  agenda.
+- **Events.** Each tool sends one `surface: mcp` event (`letter.drafted`, `call.script_viewed`, `attend.opened`) with
+  the closed attribute list only, through `NavigatorAPI.post_event`. It sends and forgets, never raises and never
+  retries. A test asserts no letter text, stance, name, email or phone appears in any event.
+
 ## Conversion events
 
 One event per action step, named `conversion.<action>.<step>`:
@@ -189,3 +206,6 @@ Each step is its own pull request under #2297 (`Refs #2297`). The last one close
 4. The three MCP tools, with the official-contacts-only test.
 5. Write, Call and Attend on the meeting page, upcoming-meeting cards and topic stories, sending the events.
 6. `conversion_event_daily` here, and its mirror plus the funnel page in agile-navigator (decided 2026-12-15, above).
+   - 6a (done): the `conversion_event_daily` dbt model, its `bronze_conversion_event` source and its contract. Build it
+     once rows exist (`dbt run --select conversion_event_daily`).
+   - 6b (open): the mirror table and the funnel page, both in agile-navigator.

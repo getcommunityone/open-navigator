@@ -60,8 +60,6 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     CONSTRAINT bronze_jurisdiction_meeting_source_history_status_chk
         CHECK (last_status IS NULL OR last_status IN ('ok', 'moved', 'blocked', 'empty', 'error'))
 );
-CREATE INDEX IF NOT EXISTS bronze_jurisdiction_meeting_source_history_jur_idx
-    ON {TABLE} (jurisdiction_id) WHERE ended_at IS NULL;
 """
 
 COLS = (
@@ -244,6 +242,13 @@ class MeetingSourceHistory:
     def ensure_table(self) -> None:
         with self._conn.cursor() as cur:
             cur.execute(DDL)
+        self._conn.commit()
+        from core_lib.db import lock_safe
+
+        lock_safe.ensure_index(
+            self._conn, TABLE, "bronze_jurisdiction_meeting_source_history_jur_idx",
+            "(jurisdiction_id) WHERE ended_at IS NULL",
+        )
 
     def rows(self, jurisdiction_id: str, *, current_only: bool = False) -> list[dict[str, Any]]:
         sql = f"SELECT {', '.join(COLS)} FROM {TABLE} WHERE jurisdiction_id = %s"

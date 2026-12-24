@@ -60,7 +60,6 @@ CREATE TABLE IF NOT EXISTS {BRONZE_TABLE} (
     extracted_at       timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT bronze_meeting_official_mention_pkey PRIMARY KEY (video_id, char_offset, member_name_key)
 );
-CREATE INDEX IF NOT EXISTS bronze_meeting_official_mention_jur_idx ON {BRONZE_TABLE} (jurisdiction_id);
 """
 
 # Titles the chair and clerk use, including the caption spellings we see ("councelor", "counselor").
@@ -253,6 +252,11 @@ def run(*, days: int, jurisdiction_ids: Sequence[str], dry_run: bool, database: 
         if not dry_run:
             with conn.cursor() as cur:
                 cur.execute(DDL)
+            from core_lib.db import lock_safe
+
+            lock_safe.ensure_index(
+                conn, BRONZE_TABLE, "bronze_meeting_official_mention_jur_idx", "(jurisdiction_id)"
+            )
         members = load_members(conn, days=days, jurisdiction_ids=jurisdiction_ids)
         stats["jurisdictions"] = len(members)
         conn.autocommit = False  # a server-side (named) cursor needs a transaction

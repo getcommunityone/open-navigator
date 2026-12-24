@@ -36,7 +36,21 @@ from typing import Callable, Optional
 import httpx
 from loguru import logger
 
-IP_ECHO_URLS = ("https://api.ipify.org", "https://ifconfig.me/ip")
+IP_ECHO_URLS = ("https://ifconfig.me/ip", "https://api.ipify.org")
+_answered_last: str = ""
+
+
+def ip_echo_urls() -> tuple[str, ...]:
+    """The address services, the one that answered last first (#5176).
+
+    On 2026-12-23 the first one was down: every VPN check waited out its timeout twice, about 20 s a check.
+    """
+    return tuple(sorted(IP_ECHO_URLS, key=lambda url: url != _answered_last))
+
+
+def note_ip_echo_answered(url: str) -> None:
+    global _answered_last
+    _answered_last = url
 
 
 @dataclass
@@ -65,13 +79,16 @@ def refresh_enabled() -> bool:
 
 def public_ip(timeout: float = 10.0) -> Optional[str]:
     """The current public IP over the default route (the VPN, when it's up)."""
-    for url in IP_ECHO_URLS:
+    for url in ip_echo_urls():
         try:
             resp = httpx.get(url, timeout=timeout, trust_env=False)
         except httpx.HTTPError:
             continue
         text = resp.text.strip()
+        if ":" in text:  # IPv6: the home lookup is IPv4 only, so the VPN check could not compare the two (#5176)
+            continue
         if resp.status_code == 200 and text and len(text) <= 45:
+            note_ip_echo_answered(url)
             return text
     return None
 

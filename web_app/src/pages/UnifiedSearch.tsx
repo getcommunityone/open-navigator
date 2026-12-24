@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
+import PageBreadcrumb, { type BreadcrumbItem } from '../components/PageBreadcrumb'
 import DateFilter from '../components/search/DateFilter'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import FilterChips from '../components/search/FilterChips'
@@ -30,7 +31,6 @@ import { sanitizeBody, meetingsScopeLabel } from '../lib/bodyFilter'
 import { fetchPolicyQuestions, type PolicyQuestionSummary } from '../api/policyQuestions'
 import { withSpan } from '../instrumentation'
 import {
-  ArrowLeftIcon,
   MagnifyingGlassIcon,
   UserIcon, 
   CalendarIcon,
@@ -554,15 +554,6 @@ function UnifiedSearchInner() {
   // DocumentViewerProvider; meeting-document tiles open the PDF here instead of
   // a raw new tab.
   const docViewer = useDocumentViewer()
-
-  // Whether the user arrived here from the home page (which has no sidebar/nav
-  // to get back). The Home search navigations tag the route with
-  // `state.fromHome`; we capture it ONCE on mount because subsequent
-  // setSearchParams calls (filters/pagination) drop location.state, which would
-  // otherwise make the back button vanish as soon as the user interacts.
-  const [cameFromHome] = useState<boolean>(
-    () => Boolean((routerLocation.state as { fromHome?: boolean } | null)?.fromHome),
-  )
 
   // Navigate to a result's detail page, but only when it has a url. Results
   // without a stable detail key (url == null) are rendered non-clickable, so
@@ -1881,24 +1872,49 @@ function UnifiedSearchInner() {
     )
   }
 
+  const homeParams = new URLSearchParams()
+  if (selectedState) {
+    homeParams.set('state', selectedState)
+    if (selectedCity) homeParams.set('city', selectedCity)
+  }
+  const homeTo = homeParams.toString() ? `/?${homeParams}` : '/'
+  const stateLabel = selectedState ? (expandStateName(selectedState) || selectedState) : ''
+  const nationalSearch = patchSearch(searchParams, { state: null, city: null, body: null, widen: null, jurisdiction_details: null }).toString()
+  const searchCrumbs: BreadcrumbItem[] = [
+    { label: 'Home', to: homeTo },
+    ...(selectedState
+      ? [
+          {
+            label: 'Search',
+            to: nationalSearch ? `/search?${nationalSearch}` : '/search',
+          },
+          ...(selectedCity
+            ? [
+                {
+                  label: stateLabel,
+                  to: `/search?${patchSearch(searchParams, { city: null, body: null, widen: null, jurisdiction_details: null })}`,
+                },
+                { label: selectedCity },
+              ]
+            : [{ label: stateLabel }]),
+        ]
+      : [{ label: 'Search' }]),
+  ]
+  // The phone Filters button moves beside Sort only where that row renders (it needs the tab counts); while the counts
+  // load or if they fail, the header button stays so Filters is never out of reach on a phone.
+  const showResultsHeaderFiltersInline = Boolean(
+    tabCountsData && !nothingFound && searchResults && searchResults.total_results !== undefined && searchResults.pagination,
+  )
+
   return (
     <div className="min-h-screen page-bg">
-      <div className="max-w-6xl mx-auto px-6 pb-6">
+      <div className="max-w-6xl mx-auto px-4 pt-3 pb-6 sm:px-6">
+        <PageBreadcrumb items={searchCrumbs} testId="search-crumbs" />
         {/* Search Header */}
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          {cameFromHome && (
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900"
-            >
-              <ArrowLeftIcon className="h-4 w-4" />
-              Back to home
-            </button>
-          )}
-          <h1 className="mb-4 text-3xl font-bold text-gray-900">Search</h1>
+        <div className="bg-white rounded-lg shadow-sm p-4 mb-4 sm:p-6 sm:mb-6">
+          <h1 className="mb-3 text-2xl font-bold text-gray-900 sm:mb-4 sm:text-3xl">Search</h1>
           
-          {/* Search bar and Filters share a row; on a phone Filters goes under it, so the box is wide enough to type in. */}
+          {/* Search bar and Filters share a row on sm+; on phones with results showing, Filters sits inline beside Sort (#5177). */}
           <div className="flex flex-col items-stretch gap-3 sm:flex-row">
           <form onSubmit={handleSearch} role="search" className="relative min-w-0 flex-1" ref={searchContainerRef}>
             <div className="flex items-stretch gap-3">
@@ -2401,12 +2417,13 @@ function UnifiedSearchInner() {
             )}
           </form>
 
-          {/* Keep Advanced Filters beside the search box. #4138: the header has no filters button of its own. */}
+          {/* Keep Advanced Filters beside the search box on sm+ (and below it on phones before results load). */}
           <button
+            type="button"
             onClick={() => setShowFilters(!showFilters)}
             aria-haspopup="dialog"
             aria-expanded={showFilters}
-            className={`flex min-h-[44px] flex-shrink-0 items-center justify-center gap-2 px-3 sm:px-4 py-3 rounded-lg border-2 transition-colors text-sm ${
+            className={`${showResultsHeaderFiltersInline ? 'hidden sm:flex' : 'flex'} min-h-[44px] flex-shrink-0 items-center justify-center gap-2 px-3 sm:px-4 py-3 rounded-lg border-2 transition-colors text-sm ${
               showFilters
                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                 : 'border-gray-300 text-gray-700 hover:border-gray-400 hover:bg-gray-50'
@@ -2812,11 +2829,11 @@ function UnifiedSearchInner() {
                     named for what it counts, never a sum across types, which
                     counts one meeting twice (#4567); the sub-line describes the
                     active tab's current page (pagination is per-tab). */}
-                <div className="mb-6">
+                <div className="mb-3 sm:mb-6">
                   {tabCountsData && (
-                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                   <div>
-                  <h2 className="text-xl font-semibold text-gray-900">
+                  <h2 className="text-lg sm:text-xl font-semibold text-gray-900">
                     {totalLabel(
                       countTotals?.[effectiveTab] ?? searchResults.total_results,
                       typeof countTotals?.[effectiveTab] !== 'number',
@@ -2833,7 +2850,28 @@ function UnifiedSearchInner() {
                     correctedFrom={searchResults.corrected_from}
                   />
                   </div>
-                  {/* Visible sort (#1009): tailored to the active tab, synced with Filters panel. */}
+                  {/* Visible sort (#1009) + compact phone Filters button inline (#5177) so the first result title fits above the fold. */}
+                  <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowFilters(!showFilters)}
+                    aria-haspopup="dialog"
+                    aria-expanded={showFilters}
+                    data-testid="search-filters-inline"
+                    className={`sm:hidden inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                      showFilters
+                        ? 'border-primary-500 bg-primary-50 text-primary-700'
+                        : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-50'
+                    }`}
+                  >
+                    <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden="true" />
+                    <span>Filters</span>
+                    {filterChips.length > 0 && (
+                      <span className="px-1.5 py-0.5 bg-primary-600 text-white text-xs rounded-full">
+                        {filterChips.length}
+                      </span>
+                    )}
+                  </button>
                   {(() => {
                     const tabSortOpts = sortOptionsForTab(effectiveTab)
                     const validSort = tabSortOpts.some((o) => o.value === sortBy) ? sortBy : 'relevance'
@@ -2855,6 +2893,7 @@ function UnifiedSearchInner() {
                       </label>
                     )
                   })()}
+                  </div>
                   </div>
                   )}
                   {searchResults.total_results > 0 && (
@@ -3133,10 +3172,6 @@ function UnifiedSearchInner() {
                   searchResults.results?.leaders &&
                   searchResults.results.leaders.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <UserIcon className="h-6 w-6 text-blue-600" />
-                      Officials ({searchResults.type_totals?.leaders?.toLocaleString() || searchResults.results.leaders.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.leaders.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3149,10 +3184,6 @@ function UnifiedSearchInner() {
                   searchResults.results?.persons &&
                   searchResults.results.persons.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <UserIcon className="h-6 w-6 text-sky-600" />
-                      People ({searchResults.type_totals?.persons?.toLocaleString() || searchResults.results.persons.length})
-                    </h3>
                     {(() => {
                       const persons = searchResults.results.persons
                       // Max revenue across the currently-rendered list, for bar widths.
@@ -3285,21 +3316,13 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'meetings' && searchResults.results?.meetings && searchResults.results.meetings.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <CalendarIcon className="h-6 w-6 text-green-600" />
-                      Meetings ({searchResults.type_totals?.meetings?.toLocaleString() || searchResults.results.meetings.length})
-                    </h3>
                     <StoryResultGrid results={searchResults.results.meetings} />
                   </div>
                 )}
 
                 {effectiveTab === 'documents' && searchResults.results?.documents && searchResults.results.documents.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <DocumentMagnifyingGlassIcon className="h-6 w-6 text-cyan-600" />
-                      Transcript passages ({searchResults.type_totals?.documents?.toLocaleString() || searchResults.results.documents.length})
-                    </h3>
-                    <p className="text-sm text-gray-500 mb-4 -mt-2">
+                    <p className="text-sm text-gray-500 mb-4">
                       Passages from meeting transcripts that mention your search term — the discussion itself, even when it never became a titled agenda item or a recorded decision.
                     </p>
                     <TranscriptResultGrid results={searchResults.results.documents} />
@@ -3308,11 +3331,7 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'meeting_documents' && searchResults.results?.meeting_documents && searchResults.results.meeting_documents.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <DocumentTextIcon className="h-6 w-6 text-cyan-600" />
-                      Meeting Documents ({searchResults.type_totals?.meeting_documents?.toLocaleString() || searchResults.results.meeting_documents.length})
-                    </h3>
-                    <p className="text-sm text-gray-500 mb-4 -mt-2">
+                    <p className="text-sm text-gray-500 mb-4">
                       Official meeting PDFs — agendas, notes (minutes), and attachments. Click any document to open it in the PDF viewer.
                     </p>
                     <div className="grid grid-cols-1 gap-4">
@@ -3413,10 +3432,6 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'organizations' && searchResults.results?.organizations && searchResults.results.organizations.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <BuildingOfficeIcon className="h-6 w-6 text-purple-600" />
-                      Organizations ({searchResults.type_totals?.organizations?.toLocaleString() || searchResults.results.organizations.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.organizations.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3427,10 +3442,6 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'causes' && searchResults.results?.causes && searchResults.results.causes.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <HeartIcon className="h-6 w-6 text-pink-600" />
-                      Causes ({searchResults.type_totals?.causes?.toLocaleString() || searchResults.results.causes.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.causes.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3441,10 +3452,6 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'bills' && searchResults.results?.bills && searchResults.results.bills.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <DocumentTextIcon className="h-6 w-6 text-indigo-600" />
-                      Bills ({searchResults.type_totals?.bills?.toLocaleString() || searchResults.results.bills.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.bills.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3557,10 +3564,6 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'topics' && searchResults.results?.topics && searchResults.results.topics.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <ChatBubbleBottomCenterTextIcon className="h-6 w-6 text-teal-600" />
-                      Topics ({searchResults.type_totals?.topics?.toLocaleString() || searchResults.results.topics.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.topics.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3574,10 +3577,6 @@ function UnifiedSearchInner() {
                     routes to /policy-question/{id} via openResult(). */}
                 {effectiveTab === 'questions' && searchResults.results?.questions && searchResults.results.questions.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <QuestionMarkCircleIcon className="h-6 w-6 text-violet-600" />
-                      Questions ({searchResults.type_totals?.questions?.toLocaleString() || searchResults.results.questions.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.questions.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3588,20 +3587,12 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'decisions' && searchResults.results?.decisions && searchResults.results.decisions.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <ScaleIcon className="h-6 w-6 text-amber-600" />
-                      Decisions ({searchResults.type_totals?.decisions?.toLocaleString() || searchResults.results.decisions.length})
-                    </h3>
                     <StoryResultGrid results={searchResults.results.decisions} />
                   </div>
                 )}
 
                 {effectiveTab === 'jurisdictions' && searchResults.results?.jurisdictions && searchResults.results.jurisdictions.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <MapPinIcon className="h-6 w-6 text-orange-600" />
-                      Jurisdictions ({searchResults.type_totals?.jurisdictions?.toLocaleString() || searchResults.results.jurisdictions.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.jurisdictions.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3612,10 +3603,6 @@ function UnifiedSearchInner() {
 
                 {effectiveTab === 'grants' && searchResults.results?.grants && searchResults.results.grants.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <BanknotesIcon className="h-6 w-6 text-emerald-600" />
-                      Grants ({searchResults.type_totals?.grants?.toLocaleString() || searchResults.results.grants.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.grants.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3628,10 +3615,6 @@ function UnifiedSearchInner() {
                     Distinct from historical 990 grantmaking ("Grants") above. */}
                 {effectiveTab === 'grant_opportunities' && searchResults.results?.grant_opportunities && searchResults.results.grant_opportunities.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <MegaphoneIcon className="h-6 w-6 text-rose-600" />
-                      Grant Opportunities ({searchResults.type_totals?.grant_opportunities?.toLocaleString() || searchResults.results.grant_opportunities.length})
-                    </h3>
                     <div className="grid grid-cols-1 gap-4">
                       {searchResults.results.grant_opportunities.map((result, idx) => (
                         <ResultCard key={idx} result={result} />
@@ -3643,12 +3626,7 @@ function UnifiedSearchInner() {
                 {/* News — local-government headlines (public.news_story), scoped by the same state/city filter. */}
                 {effectiveTab === 'news' && searchResults.results?.news && searchResults.results.news.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <NewspaperIcon className="h-6 w-6 text-red-600" />
-                      News ({searchResults.type_totals?.news?.toLocaleString() || searchResults.results.news.length})
-                      {searchResults.filters?.city ? ` · ${searchResults.filters.city}` : searchResults.filters?.state ? ` · ${searchResults.filters.state}` : ' · National'}
-                    </h3>
-                    <p className="text-sm text-gray-500 mb-4 -mt-2">
+                    <p className="text-sm text-gray-500 mb-4">
                       Headlines from local reporting on government meetings and decisions. Each links to the publisher.
                     </p>
                     <NewsResultGrid results={searchResults.results.news} />
@@ -3658,11 +3636,7 @@ function UnifiedSearchInner() {
                 {/* Newsletters: past Our Town Weekly editions, each linking to its week (#4415). */}
                 {effectiveTab === 'newsletters' && searchResults.results?.newsletters && searchResults.results.newsletters.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <EnvelopeIcon className="h-6 w-6 text-lime-700" />
-                      Newsletters ({searchResults.type_totals?.newsletters?.toLocaleString() || searchResults.results.newsletters.length})
-                    </h3>
-                    <p className="text-sm text-gray-500 mb-4 -mt-2">
+                    <p className="text-sm text-gray-500 mb-4">
                       Past editions of Our Town Weekly. Each opens that week's paper, with the matching lines shown here.
                     </p>
                     <div className="grid grid-cols-1 gap-4">

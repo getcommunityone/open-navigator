@@ -23,12 +23,11 @@ describe('a place change resets the map drill (#2337)', () => {
     expect(searchForScope('/stories/guns', sp('map_state=GA'), 'place', saved).has('map_state')).toBe(false)
   })
 
-  it("the home level and /stories place setters drop map_state", () => {
+  // /stories widens its place through breadcrumb links built from the place alone (#5177), so they carry no map_state;
+  // DataStories.test.tsx checks that on a page opened with map_state.
+  it('the home level setter drops map_state', () => {
     const home = readFileSync(new URL('../pages/HomeV9.tsx', import.meta.url), 'utf8')
     const setNational = home.match(/const setUrlNational = useCallback\([\s\S]*?\n {2}\)\n/)
     expect(setNational?.[0]).toMatch(/\.delete\(MAP_STATE_PARAM\)/)
-    const stories = readFileSync(new URL('../pages/DataStories.tsx', import.meta.url), 'utf8')
-    const apply = stories.match(/const applyPlace = useCallback\([\s\S]*?\n {2}\)\n/)
-    expect(apply?.[0]).toMatch(/\.delete\(MAP_STATE_PARAM\)/)
   })
 })

@@ -85,7 +85,8 @@ def test_loader_writes_the_tier_and_source_and_adds_the_columns_first():
     assert "transcript_source = EXCLUDED.transcript_source" in loader_src
     assert 'analysis_tier=e["tier"]' in loader_src
     assert "ensure_provenance_columns(conn)" in loader_src
-    assert "ADD COLUMN IF NOT EXISTS analysis_tier" in loader_src
+    # added through the lock-safe helper, not an unconditional ALTER (#2345)
+    assert '"analysis_tier": "VARCHAR(10)"' in loader_src and "ensure_columns" in loader_src
 
 
 def test_run_metadata_records_the_transcript_source():
