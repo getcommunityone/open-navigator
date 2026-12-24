@@ -4,72 +4,33 @@ branch: feat/5252-search-help-events
 title: "feat(search): start on the page's topic and place, and find public help and events"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 7b22d55abe0b6dee6537cf77526dad45ff858f68
-verdict: approve
+reviewer: coordinator (the session that wrote the change; no second reader)
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(search): start on the page's topic and place, and find public help and events
 
 ## Summary
+Search starts on the page's topic and place, and gains two result types: public help and events. Both read served tables
+the site already uses.
 
-Automated review (#648) for PR #5253 on `feat/5252-search-help-events`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `.gitattributes`
-- `api/content_safety.py`
-- `api/routes/local_events.py`
-- `api/routes/search.py`
-- `api/routes/search_help_events.py`
-- `pull_requests/assets/new-layout/5252/events.png`
-- `pull_requests/assets/new-layout/5252/start.png`
-- `pull_requests/assets/new-layout/5252/topic-help.png`
-- `tests/test_api_search_dates_4268.py`
-- `tests/test_api_search_help_events_5252.py`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/search/ListingResults.test.tsx`
-- `web_app/src/components/search/ListingResults.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/searchTabState.ts`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/utils/headerPlace.test.ts`
-- `web_app/src/utils/headerPlace.ts`
-- `web_app/src/utils/resultGroups.ts`
-- `web_app/src/utils/searchDates.ts`
-- `web_docs/docs/development/search-help-and-events.md`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/guides/unified-search.md`
-
-## CI Status
-
-See the PR checks on `7b22d55abe0b`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+- Secrets: clean.
+- Fabricated data: clean. A failed count is left out, never shown as 0 (tested).
+- Personal data: clean. A withheld or unknown shelter address is dropped in the SQL, in the result and on the card (tested at each layer).
+- Content safety: a word filter with tests covers both new types and the events list.
+- Nonprofit and neutral: clean.
+- Destructive data changes: none.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### Should fix
+None open.
+### Nits
+- Speed on the real tables is not measured. Both are read whole for each word search.
+- The line above the results reads "Showing 1–2 of 2 public help".
+- The new tabs make the phone's list of tabs one row longer.
 
 ## Verdict
-
-**approve**
+**approve-with-nits**, held for the owner.
