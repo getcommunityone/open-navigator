@@ -3302,6 +3302,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/funding/business-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funding Business Programs
+         * @description Government programs that help people start or grow a business. A listing is not an endorsement.
+         */
+        get: operations["funding_business_programs_api_funding_business_programs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/funding/funders": {
         parameters: {
             query?: never;
@@ -8878,6 +8898,34 @@ export interface components {
              * @default https://www.sba.gov/local-assistance
              */
             url: string;
+        };
+        /** BusinessProgram */
+        BusinessProgram: {
+            /** Agency */
+            agency: string;
+            /** Description */
+            description: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "federal" | "state";
+            /** Name */
+            name: string;
+            /** Program Id */
+            program_id: string;
+            /** Website Url */
+            website_url: string;
+        };
+        /** BusinessPrograms */
+        BusinessPrograms: {
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["BusinessProgram"][];
         };
         /** CacheVersionRequest */
         CacheVersionRequest: {
@@ -30696,6 +30744,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotifyState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    funding_business_programs_api_funding_business_programs_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter state code. Adds that state's programs. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPrograms"];
                 };
             };
             /** @description Validation Error */

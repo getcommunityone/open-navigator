@@ -61,6 +61,8 @@ BATCH = 200
 API_BATCH = 50
 DELAY = 5.0
 LOC_DELAY = 1.0
+#: Seconds to wait before asking again after a dropped connection (five in the 2026-12-24 run, one every two hours).
+DROP_WAIT = 60.0
 MAX_WAIT = 900.0
 ERROR_BODY_SNIPPET = 240
 ID_TABLE = "bronze.bronze_wikidata_place_loc_id"
@@ -336,7 +338,26 @@ def _error_snippet(exc: Any) -> str:
     return text[:ERROR_BODY_SNIPPET]
 
 
-def _get_json(url: str, accept: str = "application/json") -> Any:
+def _get_json(url: str, accept: str = "application/json", *, sleep: Callable[[float], None] = time.sleep) -> Any:
+    """The answer as JSON.
+
+    A connection that drops gets one more try after a pause. An answer never does, a 403 or 429 included.
+    """
+    import http.client
+    import urllib.error
+
+    try:
+        return _get_json_once(url, accept)
+    except urllib.error.HTTPError:
+        raise
+    except (http.client.HTTPException, OSError) as e:  # URLError, resets and timeouts are OSErrors
+        host = urllib.parse.urlparse(url).netloc
+        logger.warning("{} dropped the connection ({}); one more try in {:.0f}s", host, type(e).__name__, DROP_WAIT)
+        sleep(DROP_WAIT)
+        return _get_json_once(url, accept)
+
+
+def _get_json_once(url: str, accept: str) -> Any:
     import urllib.error
     import urllib.request
 

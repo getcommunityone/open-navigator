@@ -4893,6 +4893,14 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   Loader: `python -m ingestion.hud.continuum_of_care`. Page: [Continuums of Care](./continuums-of-care.md). Date reviewed:
   24 Dec 2026.
 
+### Government programs for businesses (#2836)
+
+- **Official program pages**: the Small Business Administration, SBIR.gov, the U.S. Treasury and its CDFI Fund, the Internal
+  Revenue Service, the Export-Import Bank and the National Institute of Standards and Technology (NIST), and NIST's list of
+  Manufacturing Extension Partnership centers, https://www.nist.gov/mep/centers/quick-list . U.S. government pages; each
+  program links to its own. Loader: `python -m ingestion.business_programs.load`. Page:
+  [Business programs](./business-programs.md). Date reviewed: 24 Dec 2026.
+
 ### Library of Congress place names (#4756)
 
 - **Library of Congress Name Authority File**: https://id.loc.gov/authorities/names.html , each record read as

@@ -314,6 +314,7 @@ CIVIC_SERVING = frozenset(
         "funder_topic_state",
         # #5230: how to apply to those of them that are private foundations; one row per foundation.
         "foundation_application_info",
+        "business_program",  # government programs that help businesses (#2836)
         "rpt_bill_map_aggregate",
         "item_interestingness",
         "item_flags",
