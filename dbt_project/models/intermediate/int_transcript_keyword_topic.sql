@@ -301,7 +301,7 @@ select distinct
     s.video_id::text            as video_id,
     s.topic_id::text            as topic_id,
     s.topic_name::text          as topic_name,
-    tp.state_code::text         as state_code,
+    coalesce(pc.state_code, tp.state_code)::text as state_code,  -- #5237: the reviewed state, when there is one
     tp.jurisdiction_name::text  as jurisdiction_name,
     s.n_phrase_hits::integer    as n_phrase_hits,
     th.topic_keyword_hash::text as topic_keyword_hash,
@@ -310,6 +310,8 @@ select distinct
 from scored s
 join transcript_place tp
     on tp.video_id = s.video_id
+left join {{ ref('int_transcript_place_correction') }} pc
+    on pc.video_id = s.video_id
 join doc dd
     on dd.video_id = s.video_id
 join topic_hash th

@@ -21,6 +21,13 @@ places, the measure is one of these two:
 On 8 December 2026 the LocalView load (#2500) took our searchable meeting transcripts from 210,668 to 356,702 in one
 night. A raw count "rose" for every topic that night, and none of it was news.
 
+**Both sides sit in the same state (#5237).** Some transcripts name the wrong state: LocalView files Hammond, Indiana under
+Illinois. Reviewed corrections fixed the recorded side, but topic links took their place from the transcript, so on
+2026-12-24 3,402 recordings in about 20 towns counted for one state's topics and another state's meetings.
+`int_transcript_place_correction` now lists those recordings with the reviewed state, and the topic links and
+`topic_meeting` use it. It is built every night before the topic scan, so a new correction reaches the topic pages the next
+morning. `assert_topic_meeting_state_matches_recorded` fails if the two sides ever disagree.
+
 ## What may still use a count
 
 A plain statement of size is not a trend, and may use the count: "Homelessness came up in 25,474 meetings." So may

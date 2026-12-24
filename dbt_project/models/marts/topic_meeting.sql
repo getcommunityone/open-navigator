@@ -35,12 +35,14 @@ dc_meetings as (
     select distinct on (m.video_id)
         dc.topic_id::integer                   as topic_id,
         m.video_id,
-        nullif(trim(m.state_code), '')         as state_code,
-        nullif(trim(m.state), '')              as state,
+        -- #5237: data_center_meeting_mention isn't rebuilt nightly, so a newer correction is applied here too
+        coalesce(pc.state_code, nullif(trim(m.state_code), '')) as state_code,
+        coalesce(pc.state, nullif(trim(m.state), ''))           as state,
         nullif(trim(m.jurisdiction_name), '')  as jurisdiction_name,
         m.meeting_date                         as event_date
     from {{ ref('data_center_meeting_mention') }} m
     cross join dc_topic dc
+    left join {{ ref('int_transcript_place_correction') }} pc on pc.video_id = m.video_id
     where m.meeting_date is not null
       and m.meeting_date <= current_date
       -- #2997: a meeting Jev read in full and found no data center item leaves the counts, as on the story (#2987).
@@ -71,7 +73,9 @@ other_meetings as (
         c.topic_id::integer                   as topic_id,
         k.video_id,
         nullif(trim(k.state_code), '')        as state_code,
-        case when d.state_code = nullif(trim(k.state_code), '') then d.state end as state,
+        -- #5237: k holds the reviewed state when the transcript names the wrong one
+        case when d.state_code = nullif(trim(k.state_code), '') then d.state
+             when pc.state_code = nullif(trim(k.state_code), '') then pc.state end as state,
         nullif(trim(k.jurisdiction_name), '') as jurisdiction_name,
         d.event_date
     from {{ ref('int_transcript_keyword_topic') }} k
@@ -79,6 +83,8 @@ other_meetings as (
         on d.video_id = k.video_id
     join {{ ref('civicsearch_topic') }} c
         on c.topic_id = k.topic_id::integer
+    left join {{ ref('int_transcript_place_correction') }} pc
+        on pc.video_id = k.video_id
     where c.topic_id is distinct from (select topic_id from dc_topic)
 ),
 

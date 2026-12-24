@@ -10,7 +10,8 @@
       3. Re-fetched transcripts: links on a transcript whose event_documents row is newer than the link's
          doc_created_at, and that this run didn't touch, are removed (the run re-scanned that transcript).
       4. With --vars '{full_run: true}', every link this run didn't produce is removed.
-      5. Place: state_code and jurisdiction_name follow event_documents.
+      5. Place: state_code and jurisdiction_name follow event_documents, and state_code the reviewed correction when
+         int_transcript_place_correction holds one (#5237).
       6. Scan log (#2660): every topic's current hash is recorded, so a topic with no matches isn't re-scanned next run.
 
     On a first (non-incremental) build every step is a no-op.
@@ -48,12 +49,14 @@ where t._scanned_at < '{{ run_started_at }}'::timestamptz;
 {% endif %}
 
 update {{ this }} t
-set state_code = d.state_code,
+set state_code = coalesce(pc.state_code, d.state_code),
     jurisdiction_name = d.jurisdiction_name
 from {{ ref('event_documents') }} d
+left join {{ ref('int_transcript_place_correction') }} pc on pc.video_id = d.video_id
 where d.video_id = t.video_id
   and d.document_type = 'transcript'
-  and (t.state_code, t.jurisdiction_name) is distinct from (d.state_code::text, d.jurisdiction_name::text);
+  and (t.state_code, t.jurisdiction_name)
+      is distinct from (coalesce(pc.state_code, d.state_code)::text, d.jurisdiction_name::text);
 
 insert into {{ this.schema }}.int_transcript_keyword_topic_scan (topic_id, topic_keyword_hash, scanned_at)
 select h.topic_id::text, h.topic_keyword_hash, '{{ run_started_at }}'::timestamptz

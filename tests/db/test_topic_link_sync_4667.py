@@ -32,9 +32,10 @@ def _render(missing: tuple[str, ...] = ()) -> str:
 SETUP = """
 create temp table tmp_topic_transcript_link (
     topic_transcript_link_id text primary key, topic_id integer, video_id text,
-    state_code text, jurisdiction_name text, n_keyword_hits integer);
+    state_code text, jurisdiction_name text, n_keyword_hits integer, state text);
 create temp table tmp_int_transcript_keyword_topic (
     topic_id text, video_id text, state_code text, jurisdiction_name text, n_phrase_hits integer);
+create temp table tmp_int_transcript_place_correction (video_id text primary key, state_code text, state text);
 create temp table tmp_meeting_passage_speaker (
     meeting_passage_speaker_id text primary key, video_id text,
     topic_transcript_link_id text references tmp_topic_transcript_link);
@@ -109,3 +110,15 @@ def test_works_before_the_speaker_tables_exist(cur):
     cur.execute(LINKS)
     cur.execute(_render(missing=("meeting_passage_speaker", "meeting_passage_speaker_scan")))
     assert _ids(cur, "tmp_topic_transcript_link", "topic_transcript_link_id") == {"keep", "keep_other"}
+
+
+def test_a_reviewed_state_brings_its_full_name(cur):
+    """#5237: the state's name follows the corrected code; a link with no correction keeps its own."""
+    cur.execute(LINKS)
+    cur.execute("update tmp_topic_transcript_link set state = 'Illinois', state_code = 'IL' where video_id = 'v3'")
+    cur.execute("update tmp_topic_transcript_link set state = 'Alabama' where video_id = 'v1'")
+    cur.execute("update tmp_int_transcript_keyword_topic set state_code = 'IN' where video_id = 'v3'")
+    cur.execute("insert into tmp_int_transcript_place_correction values ('v3', 'IN', 'Indiana')")
+    cur.execute(_render())
+    cur.execute("select video_id, state_code, state from tmp_topic_transcript_link order by 1")
+    assert cur.fetchall() == [("v1", "AL", "Alabama"), ("v3", "IN", "Indiana")]
