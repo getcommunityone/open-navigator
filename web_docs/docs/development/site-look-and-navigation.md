@@ -471,7 +471,8 @@ From the release review of v1.0.0-rc.1:
 - **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
   for the fixed Next, with or without reduced motion (#1678).
 - **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts,
-  a town's mobile section tabs (`TownLayout.tsx`, #5177), and the phone search result-type tabs (`SearchResultTabsMobile`, #5123, #5177) scroll sideways on a single compact row on a phone with no
+  and the phone search result-type tabs (`SearchResultTabsMobile`, #5123) scroll sideways on a phone with no
   scrollbar. The edge where more is hidden fades
-  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), letting the next tab peek cleanly without opaque arrow blocks or multi-row wrapping, and the fade goes
-  when the reader reaches that end. Nothing is added, so the phone layout keeps its height. Town tabs omit the duplicate `Our Town Weekly` tab directly above `Get Our Town Weekly` (#5131, #5166).
+  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
+  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height. A town's section tabs
+  (`TownLayout.tsx`) wrap cleanly onto visible rows on phones with rounded pill active styling instead of a floating mid-stack underline or an overflow arrow, and omit the duplicate `Our Town Weekly` tab directly above `Get Our Town Weekly` (#5131, #5166).

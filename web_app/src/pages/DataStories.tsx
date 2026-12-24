@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import '../styles/folio.css'
 import '../styles/stance.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
-import PageBreadcrumb, { type BreadcrumbItem } from '../components/PageBreadcrumb'
 import PositionsBlock from '../components/stance/PositionsBlock'
 import StatRow from '../components/stance/StatRow'
 import { useStoryData } from '../components/stance/useStoryData'
@@ -28,6 +27,7 @@ import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } fr
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import type { ChartKey } from '../utils/stanceGame'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
 /** The datasets behind the data-center counts row. */
 const COUNT_CHARTS: ChartKey[] = ['meeting-mentions', 'agenda-items', 'sites', 'job-claims', 'projects']
@@ -43,7 +43,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * by every link.
  */
 export default function DataStories() {
-  const [sp] = useSearchParams()
+  const [sp, setSp] = useSearchParams()
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const stateCode = STATE_CODES.includes(rawState) ? rawState : undefined
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
@@ -53,22 +53,24 @@ export default function DataStories() {
   const q = scopeQuery(scope)
   useDocumentTitle(stateCode ? `Topics / Stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'Topics / Stories')
 
-  // Uniform Home › Topics / Stories › <State> › <City> breadcrumb (section named as in the top nav, #5166) (#5177): replaces the unlinked eyebrow and duplicate inline
-  // scope bar while keeping one-click city → state → national broadening (web_app/CLAUDE.md scope rule).
-  const crumbs: BreadcrumbItem[] = [
-    { label: 'Home', to: `/${q}` },
-    ...(stateCode && stateName
-      ? [
-          { label: 'Topics / Stories', to: '/stories' },
-          ...(city
-            ? [
-                { label: stateName, to: `/stories?state=${encodeURIComponent(stateCode)}` },
-                { label: city },
-              ]
-            : [{ label: stateName }]),
-        ]
-      : [{ label: 'Topics / Stories' }]),
-  ]
+  const applyPlace = useCallback(
+    (code: string | null, community: string | null) => {
+      setSp(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (code) next.set('state', code)
+          else next.delete('state')
+          if (code && community) next.set('city', community)
+          else next.delete('city')
+          // #2337: a new place resets the map's own drill (#2304), so the map follows the place.
+          next.delete(MAP_STATE_PARAM)
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSp],
+  )
 
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()
   // Until the catalog answers (or when it fails) whether a topic is live is unknown: list only the stories known to be live
@@ -90,11 +92,22 @@ export default function DataStories() {
   return (
     <div className="folio stories-hub" style={HOUSE_STYLE}>
       <header className="stories-head">
-        <PageBreadcrumb items={crumbs} testId="stories-crumbs" className="mb-1 text-sm text-stone-600" />
+        <p className="folio-eyebrow">Topics / Stories</p>
         {/* The scope label (CLAUDE.md): the place every card below is read for. */}
         <h1 className="stories-title" data-testid="stories-scope-title">
           Topics / Stories · {label}
         </h1>
+        {/* Town switching and National live in the shared header place control (#5117); only the city → state broaden step sits here. */}
+        {city && stateName && (
+          <div className="stories-scope">
+            <p className="stance-scope" data-testid="stance-scope">
+              Showing: <b>{label}</b>
+              <button type="button" className="folio-link-btn" onClick={() => applyPlace(stateCode ?? null, null)}>
+                All of {stateName}
+              </button>
+            </p>
+          </div>
+        )}
         {catalogFailed && (
           <p className="stance-note" role="status">
             The list of topic stories could not be loaded right now, so only the data center story is shown.

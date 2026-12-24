@@ -1,5 +1,4 @@
 import { Link, useLocation, useParams } from 'react-router-dom'
-import PageBreadcrumb from '../../components/PageBreadcrumb'
 import { carriedPlace } from '../../utils/headerPlace'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { GUIDE_GROUPS, guideBySlug } from './guides'
@@ -31,14 +30,27 @@ export default function HowItWorksGuide() {
   const siblings = (GUIDE_GROUPS.find((g) => g.slugs.includes(guide.slug))?.slugs ?? []).filter((s) => s !== guide.slug)
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 text-slate-800">
-      <PageBreadcrumb
-        testId="how-it-works-guide-crumbs"
-        items={[
-          { label: 'Home', to: `/${carried}` },
-          { label: 'How it works', to: `/how-it-works${carried}` },
-          { label: guide.title },
-        ]}
-      />
+      <nav aria-label="Breadcrumb" className="text-sm text-slate-600">
+        <ol className="flex flex-wrap items-center gap-x-2">
+          <li>
+            <Link to={`/${carried}`} className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950">
+              Home
+            </Link>
+          </li>
+          <li className="flex items-center gap-x-2">
+            <span aria-hidden="true">/</span>
+            <Link to={`/how-it-works${carried}`} className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950">
+              How it works
+            </Link>
+          </li>
+          <li className="flex items-center gap-x-2">
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="font-semibold text-slate-900">
+              {guide.title}
+            </span>
+          </li>
+        </ol>
+      </nav>
       <h1 className="mt-3 text-3xl font-bold text-slate-900">{guide.title}</h1>
       <p className="mt-3 text-lg">{guide.summary}</p>
 
@@ -51,7 +63,7 @@ export default function HowItWorksGuide() {
 
       <p className="mt-9">
         <Link
-          to={`${guide.action.to}${carried}`}
+          to={guide.action.to}
           className="inline-block rounded-full bg-[#0f766e] px-6 py-3 font-bold text-white no-underline hover:bg-[#115e59]"
         >
           {guide.action.label}
@@ -63,7 +75,7 @@ export default function HowItWorksGuide() {
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             {siblings.map((s) => (
               <li key={s}>
-                <Link to={`/how-it-works/${s}${carried}`} className="font-medium text-teal-800 underline">
+                <Link to={`/how-it-works/${s}`} className="font-medium text-teal-800 underline">
                   {guideBySlug(s)!.title}
                 </Link>
               </li>
