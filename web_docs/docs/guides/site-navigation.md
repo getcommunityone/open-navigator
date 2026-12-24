@@ -15,15 +15,15 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 | Link | Goes to | Lit on |
 | --- | --- | --- |
 | Your Town | `/your-town` | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
-| Topics / Stories | `/stories` | `/stories*`, `/challenge*` |
-| Maps / Explore | `/data-explorer/map/us/2024/median_household_income` | `/data-explorer*` |
+| Data Stories | `/stories` | `/stories*`, `/challenge*` |
 | Search | `/search` | `/search` |
 
 - Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138), [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143)). Why:
   [Top navigation decision](../development/top-navigation-decision.md).
+- The map has no header link (owner, 2026-12-23, #5174): it opens from **Explore the map** on `/stories` and from the footer.
 - **Sign in** holds authentication only when signed out (and signed-in account controls — profile, settings, alerts, newsletters, sign out — when signed in).
 - **Newsletters**, **Your alerts**, **Chat & Contact**, **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
-  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **Topics / Stories** (`/stories`), **Maps / Explore** (`/data-explorer/map/us/2024/median_household_income`), and **All places** (`/jurisdictions`) so footer labels match the top navigation (#5166).
+  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **Data Stories** (`/stories`), **Maps / Explore** (`/data-explorer/map/us/2024/median_household_income`), and **All places** (`/jurisdictions`) so footer labels match the top navigation (#5166).
 - Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
   (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
 - Every internal header and footer link carries the place in the address (`?state=&city=`) — including from `/jurisdiction/*` and `/this-week/*` pages via `pagePlace` (#5166) — so the destination keeps the reader's scope
@@ -31,7 +31,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
   Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `explore`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
+  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
 
 ## Section names
 
@@ -199,12 +199,12 @@ There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/op
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
 
 - **Phones (below 640px):** one row at the top: the C1 `Home` mark, the State/National toggle, and the `Sign in` / profile button on the right.
-  **Your Town, Topics / Stories, Maps / Explore and Search** sit in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5143), matching the desktop header in label and order. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
+  **Your Town, Data Stories and Search** sit in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5143), matching the desktop header in label and order. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
   screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
   because it has its own.
-- **Tablets (640–1023px):** the top row has the brand, the four links and the `Sign in` / account control on
+- **Tablets (640–1023px):** the top row has the brand, the three links and the `Sign in` / account control on
   the right. The place toggle takes a second row under it.
-- **Desktop (1024px and up):** a single row: brand, place toggle, four links, `Sign in` / account.
+- **Desktop (1024px and up):** a single row: brand, place toggle, three links, `Sign in` / account.
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
 - Story sound is controlled in Settings.
@@ -224,7 +224,7 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | Page | Title |
 | --- | --- |
 | `/` | `CommunityOne Navigator \| Local government decisions` |
-| `/stories` | `Topics / Stories \| CommunityOne` (or `Topics / Stories · Tuscaloosa, AL \| …` with a place) |
+| `/stories` | `Data Stories \| CommunityOne` (or `Data Stories · Tuscaloosa, AL \| …` with a place) |
 | `/stories/:id` | `<Topic> — Data story \| CommunityOne Navigator`, e.g. `Guns — Data story \| CommunityOne Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| CommunityOne Navigator` |
 | `/jurisdictions` | `All places \| CommunityOne Navigator` |

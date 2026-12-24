@@ -35,7 +35,7 @@ function DocLink({ path, children }: { path: string; children: ReactNode }) {
 export const GUIDES: Guide[] = [
   {
     slug: 'data-stories',
-    title: 'How to use Topics / Stories',
+    title: 'How to use Data Stories',
     summary: 'See what people said for and against an issue, place by place, then go to the meeting itself.',
     sections: [
       {
@@ -78,7 +78,7 @@ export const GUIDES: Guide[] = [
         ),
       },
     ],
-    action: { label: 'Open Topics / Stories', to: '/stories' },
+    action: { label: 'Open Data Stories', to: '/stories' },
   },
   {
     slug: 'your-town',

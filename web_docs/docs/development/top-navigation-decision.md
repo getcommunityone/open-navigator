@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: The site header and phone bar share four destinations (Your Town, Topics / Stories, Maps / Explore, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
+description: The site header and phone bar share three destinations (Your Town, Data Stories, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
 ---
 
 # Top navigation decision
@@ -9,10 +9,23 @@ Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), fr
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
 
-## Decision of 23 December 2026 (approved target sitemap A & E, #5104, #5143)
+## Three links: owner's decision of 23 December 2026 (#5174)
+
+The header and the phone bar are **Your Town · Data Stories · Search**, plus the place switch and Sign in. This replaces
+the four links set earlier the same day, which are kept lower down as a record.
+
+- **"Data Stories", not "Topics / Stories".** The owner prefers the name. The page heading, breadcrumb, footer and guides
+  use it too.
+- **No map link in the header.** The owner likes the map but found a fourth link made the header too busy. The map opens
+  from **Explore the map** near the top of `/stories`, and from **Maps / Explore** in the footer.
+- Nothing in the header lights up on `/data-explorer*`.
+
+`SiteHeader.test.tsx`, `SiteHeader.profileMenu.test.ts` and `web_app/e2e/home-link.check.mjs` hold the three links in place.
+
+## Earlier on 23 December 2026 (approved target sitemap A & E, #5104, #5143)
 
 On 2026-12-23 the owner approved the updated target sitemap (items A–G, [#5104](https://github.com/getcommunityone/open-navigator/issues/5104)),
-which supersedes the 16 December three-item bar and the 8 December "No Open data item" rule (#672):
+which superseded the 16 December three-item bar and the 8 December "No Open data item" rule (#672):
 
 | Header item | Opens | Lit on |
 |---|---|---|
