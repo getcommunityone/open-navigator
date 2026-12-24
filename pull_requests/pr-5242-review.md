@@ -5,7 +5,7 @@ title: "feat(jobs): list the government programs that help businesses (#2836)"
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: 8b1ed772508fc49e5130cd8f27983fe121e28f58
+head_sha: ddc306525fe03fd47d0d15a9b347725f0fdbdb5f
 verdict: approve
 ---
 
@@ -29,6 +29,7 @@ Automated review (#648) for PR #5242 on `feat/2836-business-programs`. Heuristic
 - `packages/ingestion/src/ingestion/business_programs/__init__.py`
 - `packages/ingestion/src/ingestion/business_programs/load.py`
 - `packages/ingestion/tests/test_business_programs_2836.py`
+- `pull_requests/pr-5242-review.md`
 - `tests/test_api_funding_business_programs_2836.py`
 - `web_app/src/lib/api.types.ts`
 - `web_docs/docs/data-sources/business-programs.md`
@@ -36,7 +37,7 @@ Automated review (#648) for PR #5242 on `feat/2836-business-programs`. Heuristic
 
 ## CI Status
 
-See the PR checks on `8b1ed772508f`.
+See the PR checks on `ddc306525fe0`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
