@@ -5,7 +5,7 @@ title: "fix(topics): take caption stamps out of saved topic quotes"
 author: jcbowyer
 reviewed_at: 2026-12-23
 reviewer: claude-code
-head_sha: 53576d89f72778cfe070b697bce3be324f1cfa39
+head_sha: 3c14c216aa2c4f4554012bbd9bdc2b7cb2199a6b
 verdict: approve
 ---
 
@@ -31,7 +31,9 @@ was cleaned (#4305). This review was written by the session that wrote the chang
 - **Destructive data changes:** updates one text column of a derived table that dbt can rebuild. No row is removed.
 - **Protected tables:** none released. `topic_transcript_link` is already built each morning.
 - **Severity change:** `assert_event_documents_no_inline_timestamps` becomes an error; its count is 0 and it passed that day.
-- **Docs:** `transcript-caption-stamps.md`.
+- **Order in the nightly job:** the new check runs in the topic step, after the quotes are cleaned. The first version ran it too
+  early; `test_topic_nightly_4582.py` caught it and the selector now leaves it out of the first step.
+- **Docs:** `transcript-caption-stamps.md` and `nightly-rebuild-guard.md`.
 
 ## Findings
 
