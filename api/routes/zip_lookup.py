@@ -15,6 +15,9 @@ routes.
   its counties in ``special_districts`` (by the county of the district's mailing address), so the site can link
   "Special districts in <County> (N)" without calling them the reader's own districts. A county with none is left
   out; a database without ``special_districts`` gives an empty list.
+- ``districts_by_boundary`` lists the special districts whose boundary holds at least 1% of the ZIP's people (#2928), from
+  ``zip_special_district_overlap``. It is never a question: a home is in several districts at once. We hold boundaries
+  for only part of CO, TX and WA, so the county links stay beside it and an empty list says nothing about the ZIP.
 - Privacy (AGENTS.md): the ZIP is used, never stored, logged or put on a trace span.
 """
 
@@ -29,7 +32,7 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from api.routes.search_postgres import get_db_pool
-from api.zip_lookup import normalize_zip, resolve_zip
+from api.zip_lookup import MIN_CHOICE_SHARE, RESOLVE_SHARE, normalize_zip, resolve_zip
 
 router = APIRouter(prefix="/lookup", tags=["lookup"])
 tracer = trace.get_tracer(__name__)
@@ -45,6 +48,19 @@ ZIP_OVERLAP_SQL = """
     FROM zip_jurisdiction_overlap o
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = o.jurisdiction_id
     WHERE o.zcta = $1
+"""
+
+# Districts whose boundary holds some of the ZIP's people (#2928). A home is in several at once, so this is a list.
+DISTRICTS_BY_BOUNDARY_SQL = """
+    SELECT o.jurisdiction_id,
+           d.name,
+           d.district_function AS function,
+           d.state_code,
+           o.population_share
+    FROM zip_special_district_overlap o
+    JOIN special_districts d ON d.jurisdiction_id = o.jurisdiction_id
+    WHERE o.zcta = $1 AND o.population_share >= $2
+    ORDER BY o.population_share DESC, d.name, o.jurisdiction_id
 """
 
 # Districts listed in a county (by mailing address, not service area), for the "Special districts in <County>" link.
@@ -90,6 +106,17 @@ class SpecialDistrictCount(BaseModel):
     count: int
 
 
+class DistrictByBoundary(BaseModel):
+    """A special district whose boundary holds some of the ZIP's people. Shares overlap; never a choice to make."""
+
+    jurisdiction_id: str
+    name: str
+    function: str | None = None
+    state_code: str | None = None
+    population_share: float
+    covers_zip: bool  # at least 95% of the ZIP's people live inside it
+
+
 class ZipLookupResponse(BaseModel):
     zip: str
     available: bool = (
@@ -98,6 +125,8 @@ class ZipLookupResponse(BaseModel):
     resolved: list[ResolvedPlace] = []
     questions: list[ZipQuestion] = []
     special_districts: list[SpecialDistrictCount] = []
+    # Only districts whose boundary we hold (part of CO, TX and WA): an empty list never means the ZIP has none.
+    districts_by_boundary: list[DistrictByBoundary] = []
 
 
 async def _fetch_overlap(zcta: str) -> list[Any] | None:
@@ -134,6 +163,25 @@ async def _fetch_district_counts(county_ids: list[str]) -> list[SpecialDistrictC
         SpecialDistrictCount(**dict(r))
         for r in rows
         if r["county_jurisdiction_id"] and r["county_name"] and r["state_code"] and r["count"]
+    ]
+
+
+async def _fetch_districts_by_boundary(zcta: str) -> list[DistrictByBoundary]:
+    """Districts by boundary, largest share first; empty when the table isn't published here."""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        try:
+            rows = await conn.fetch(DISTRICTS_BY_BOUNDARY_SQL, zcta, MIN_CHOICE_SHARE)
+        except (
+            asyncpg.exceptions.UndefinedTableError,
+            asyncpg.exceptions.UndefinedColumnError,
+        ) as e:
+            logger.warning("zip_special_district_overlap not available: {}", type(e).__name__)
+            return []
+    return [
+        DistrictByBoundary(**dict(r), covers_zip=float(r["population_share"]) >= RESOLVE_SHARE)
+        for r in rows
+        if r["name"]
     ]
 
 
@@ -203,4 +251,11 @@ async def lookup_zip(
                 span.record_exception(e)
                 logger.error("special district count failed: {}", type(e).__name__)
         span.set_attribute("zip_lookup.special_district_counties", len(districts))
-        return ZipLookupResponse(**body, special_districts=districts)
+        by_boundary: list[DistrictByBoundary] = []
+        try:
+            by_boundary = await _fetch_districts_by_boundary(z)
+        except Exception as e:  # noqa: BLE001 - the list is extra; the lookup still answers
+            span.record_exception(e)
+            logger.error("districts by boundary failed: {}", type(e).__name__)
+        span.set_attribute("zip_lookup.districts_by_boundary", len(by_boundary))
+        return ZipLookupResponse(**body, special_districts=districts, districts_by_boundary=by_boundary)

@@ -1,0 +1,112 @@
+version: 2
+
+# #2928: ZIP -> special districts by boundary. Shares are independent (a home is in several districts at once, or none).
+
+models:
+  - name: int_census_block_point_2020
+    description: >
+      Census 2020 blocks with residents and a ZIP area, with their inside point, for the states with loaded special
+      district boundaries (#2928). One row per block_geoid.
+    columns:
+      - name: block_geoid
+        description: "15-digit Census 2020 block code."
+        data_tests: [unique, not_null]
+      - name: geom
+        description: "Inside point from the 2020 redistricting files (SRID 4269)."
+        data_tests: [not_null]
+
+  - name: zip_special_district_overlap
+    description: >
+      One row per ZIP (2020 ZCTA) x special district: the people of the ZIP living inside the district's boundary, from
+      Census 2020 blocks (public domain) and the government boundary files in special_district_boundary. A home is in
+      several districts at once, so shares don't add up to 1. Only districts with a matched boundary (part of CO, TX and
+      WA) appear: a ZIP with no row has no boundary on file. Read by /api/lookup/zip/{zip} (api/routes/zip_lookup.py).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [zcta, jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('special_districts')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [zcta, jurisdiction_id]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "population between 1 and zip_population"
+    columns:
+      - name: zcta
+        description: "5-digit ZIP Code Tabulation Area (2020)."
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "FK to special_districts."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('special_districts')
+                field: jurisdiction_id
+      - name: population
+        description: "2020 population of the ZIP inside the district."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: zip_population
+        description: "2020 population of the whole ZIP."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: population_share
+        description: "population / zip_population (0 to 1). Shares of different districts overlap and are not to be added."
+        data_type: numeric(5, 4)
+        constraints:
+          - type: not_null
+      - name: source_year
+        description: "Census year of the blocks (2020)."
+        data_type: integer
+        constraints:
+          - type: not_null
+
+unit_tests:
+  - name: zip_special_district_overlap_counts_people_inside_each_boundary
+    description: >
+      Two districts overlap and both count; a home in neither adds nothing but stays in the ZIP's total, as does a block
+      of the ZIP in a state with no points; a district no resident lives in has no row.
+    model: zip_special_district_overlap
+    given:
+      - input: ref('stg_census__block_2020')
+        rows:
+          - {block_geoid: 'a', zcta: '00001', population: 60}
+          - {block_geoid: 'b', zcta: '00001', population: 20}
+          - {block_geoid: 'c', zcta: '00001', population: 10}
+          - {block_geoid: 'other_state', zcta: '00001', population: 10}
+          - {block_geoid: 'x', zcta: '00002', population: 5}
+      - input: ref('int_census_block_point_2020')
+        format: sql
+        rows: |
+          select 'a'::text as block_geoid, '00001'::varchar as zcta, 60 as population, ST_GeomFromEWKT('SRID=4269;POINT(1 1)') as geom
+          union all
+          select 'b'::text, '00001'::varchar, 20, ST_GeomFromEWKT('SRID=4269;POINT(3 1)')
+          union all
+          select 'c'::text, '00001'::varchar, 10, ST_GeomFromEWKT('SRID=4269;POINT(9 9)')
+      - input: ref('special_district_boundary')
+        format: sql
+        rows: |
+          select 'fire'::varchar as jurisdiction_id, ST_GeomFromEWKT('SRID=4269;MULTIPOLYGON(((0 0, 4 0, 4 2, 0 2, 0 0)))') as geom
+          union all
+          select 'library'::varchar, ST_GeomFromEWKT('SRID=4269;MULTIPOLYGON(((0 0, 2 0, 2 2, 0 2, 0 0)))')
+          union all
+          select 'empty'::varchar, ST_GeomFromEWKT('SRID=4269;MULTIPOLYGON(((5 5, 6 5, 6 6, 5 6, 5 5)))')
+    expect:
+      rows:
+        - {zcta: '00001', jurisdiction_id: fire, population: 80, zip_population: 100, population_share: 0.8}
+        - {zcta: '00001', jurisdiction_id: library, population: 60, zip_population: 100, population_share: 0.6}

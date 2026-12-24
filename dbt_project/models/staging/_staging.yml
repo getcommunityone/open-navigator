@@ -383,6 +383,10 @@ sources:
         description: >
           Census 2020 blocks with their ZIP area (ZCTA), place, county subdivision, school districts and population
           (ingestion.census.zcta_blocks, #2927). PK block_geoid.
+      - name: bronze_census_block_point_2020
+        description: >
+          The inside point of each Census 2020 block in CO, TX and WA, the states with loaded special district
+          boundaries (ingestion.census.block_points, #2928). PK block_geoid.
       - name: bronze_census_government_unit
         description: >
           Census 2022 Government Units list (ingestion.census.government_units, #2871): every US government, one row
@@ -4724,6 +4728,15 @@ models:
         description: "2020 ZIP Code Tabulation Area; null for a block outside every ZIP area (water, empty land)."
       - name: population
         description: "2020 Census population (P1_001N)."
+  - name: stg_census__block_point_2020
+    description: >
+      The inside point of each Census 2020 block (#2928), one row per block, for the states with loaded special district
+      boundaries.
+    columns:
+      - name: block_geoid
+        description: "15-digit Census 2020 block code."
+      - name: geom
+        description: "Inside point (SRID 4269)."
   - name: stg_census__government_unit
     description: >
       Census 2022 Government Units list (#2871, #2872): every US government, one row per government (census_gov_id),

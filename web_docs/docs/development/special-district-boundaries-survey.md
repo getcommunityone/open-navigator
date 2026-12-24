@@ -65,7 +65,7 @@ to cover at least the first three states. Based on this survey:
   local `dev`: **593** active polygons (`fir`: 337, `hsp`: 56, `cem`: 102, `pud`: 30, `wat`: 52, `prt`: 16), matching
   **447 / 593 (75.4%)** against 1,270 WA Census `gold.special_districts` rows (`258` fire, `46` hospital, `91`
   cemetery, `25` PUD, `21` water, `6` port).
-- **dbt mart (`gold.special_district_boundary`):** local (not yet tagged `serving`) contracted table, one row per
+- **dbt mart (`gold.special_district_boundary`):** local contracted table (not served; it holds the polygons), one row per
   `jurisdiction_id` (FK to `special_districts`), using the shared `norm_district_name` macro and source-priority scoping
   (`co_dola` = 1, `tx_twdb_gcd` = 1, `tx_twdb_ra_sld` = 2, `wa_dor` = 1) so overlapping datasets in the same state never
   turn a unique match into an ambiguous tie. Verified live in local `dev` (CO + TX, pre-WA rebuild): **2,654** rows
@@ -79,4 +79,5 @@ to cover at least the first three states. Based on this survey:
 2. Add `bronze.bronze_special_district_boundary` (`PK (source, source_feature_id)`, SRID `4269` `MultiPolygon`) and
    `python -m ingestion.special_districts.boundaries --state CO|WA|TX`.
 3. Match loaded polygons to `special_districts.census_gov_id` by name and county, reporting the share matched per state.
-4. Feed matched `special_district_boundary` rows into `zip_jurisdiction_overlap` (#2927).
+4. Done 2026-12-23: matched `special_district_boundary` rows feed `zip_special_district_overlap`, a table of its own
+   ([why](./zip-lookup-by-boundary.md#special-districts-by-boundary-2026-12-23-2928)).

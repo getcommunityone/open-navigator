@@ -530,6 +530,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # ZIP -> special districts by boundary for the same route (#2928): about 9k small rows, no polygons.
+        "zip_special_district_overlap",
         # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
         "census_block_group",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)

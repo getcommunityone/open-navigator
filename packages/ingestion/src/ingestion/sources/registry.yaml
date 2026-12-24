@@ -72,7 +72,7 @@
   bronze_tables: [bronze_cdc_places_county]
 - key: census_blocks
   label: Census 2020 blocks
-  bronze_tables: [bronze_census_block_2020]
+  bronze_tables: [bronze_census_block_2020, bronze_census_block_point_2020]
 - key: census_boundaries
   label: Census state, county and place boundaries
   bronze_tables: [bronze_census_boundary]
