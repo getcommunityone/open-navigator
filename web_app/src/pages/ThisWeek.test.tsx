@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { comingUpTitle, EditionView, editionTitle, groupArchive, groupByGovernment, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
+import ThisWeek, { comingUpTitle, countsLine, EditionView, editionTitle, groupArchive, groupByGovernment, noDecisionsText, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
@@ -393,5 +393,17 @@ describe('headlines open our own pages, never the source site (#4893)', () => {
     expect(html).toContain('<p class="font-semibold text-gray-900">Council agenda</p>')
     expect(html).toMatch(/<a href="https:\/\/example\.gov\/agenda\.pdf" target="_blank" rel="noopener noreferrer"[^>]*>View the source<\/a>/)
     expect(html.match(/target="_blank"/g)).toHaveLength(1)
+  })
+})
+
+describe('a week whose recordings are not read yet (#5243)', () => {
+  it('never says 0 decisions were found', () => {
+    expect(countsLine({ meeting_count: 17, decision_count: 0, pending_analysis_count: 17 })).toBe('17 meetings recorded · decisions not read yet')
+    expect(countsLine({ meeting_count: 17, decision_count: 0, pending_analysis_count: 5 })).toBe('17 meetings recorded · 0 decisions found')
+    expect(noDecisionsText({ meeting_count: 17, pending_analysis_count: 17 })).toBe('We haven’t read these recordings for decisions yet.')
+    const e = edition({ meeting_count: 17, decision_count: 0, pending_analysis_count: 17 })
+    const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
+    expect(html).toContain('17 meetings recorded · decisions not read yet')
+    expect(html).not.toContain('0 decisions found')
   })
 })

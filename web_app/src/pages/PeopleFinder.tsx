@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline'
@@ -328,7 +329,9 @@ export default function PeopleFinder() {
                     <UserGroupIcon className="h-6 w-6 mt-1" style={{ color: '#354F52' }} aria-hidden />
                     <div className="flex-1">
                       <h3 className="font-semibold text-lg" style={{ color: '#354F52' }}>
-                        {person.name}
+                        <Link to={`/person/${encodeURIComponent(person.id)}`} className="underline decoration-stone-300 underline-offset-4 hover:decoration-current">
+                          {person.name}
+                        </Link>
                       </h3>
                       <p className="text-sm font-medium" style={{ color: '#354F52' }}>
                         {person.specificRole}

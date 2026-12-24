@@ -36,20 +36,13 @@ interface Session {
 interface StateData {
   state: string
   total_bills: number
-  type_counts: {
-    ban: number
-    restriction: number
-    protection: number
-    other: number
-  }
   status_counts: {
     enacted: number
     failed: number
     pending: number
-  }
+  } | null
   primary_type: string
-  primary_status: string
-  map_category: string
+  primary_status: string | null
 }
 
 export default function PolicyMap() {
@@ -809,24 +802,7 @@ export default function PolicyMap() {
             {/* Compact Map Description */}
             <div className="mb-4 pb-3 border-b border-gray-200">
               <p className="text-sm text-gray-600 leading-relaxed">
-                {selectedTopic === 'fluoride' && (
-                  <>Click states to view fluoridation bills. Colors show legislation type; shading indicates status (enacted/pending/failed).</>
-                )}
-                {selectedTopic === 'dental' && (
-                  <>Click states for dental health bills. Colors show focus area; shading shows status.</>
-                )}
-                {selectedTopic === 'medicaid' && (
-                  <>Click states for Medicaid bills. Colors show legislation type; shading shows status.</>
-                )}
-                {selectedTopic === 'health' && (
-                  <>Click states for health policy bills. Colors show type; shading shows status.</>
-                )}
-                {selectedTopic === 'education' && (
-                  <>Click states for education bills. Colors show focus area; shading shows status.</>
-                )}
-                {!selectedTopic && (
-                  <>Click any state to view bills. Colors show legislation type; shading shows status (enacted/pending/failed).</>
-                )}
+                Click a state to see its bills{selectedTopic ? ' on this topic' : ''}. A coloured state has at least one in our records.
               </p>
             </div>
 

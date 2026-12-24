@@ -7,6 +7,7 @@ import {
   ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline'
 import api from '../lib/api'
+import { formatDateOnly } from '../lib/dates'
 import { withSpan } from '../instrumentation'
 import {
   DocumentViewerProvider,
@@ -64,14 +65,9 @@ function typeLabel(documentType: string): string {
   return documentType.charAt(0).toUpperCase() + documentType.slice(1)
 }
 
-function formatDate(docDate: string): string {
-  const d = new Date(docDate)
-  if (Number.isNaN(d.getTime())) return docDate
-  return d.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatDate(docDate: string): string {
+  return formatDateOnly(docDate, { year: 'numeric', month: 'long', day: 'numeric' }) ?? docDate
 }
 
 /**

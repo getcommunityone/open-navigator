@@ -40,6 +40,8 @@ interface BrowseSummaryCategory {
   transcript_count: number
   entity_count: number
   has_transcripts: boolean
+  /** What the count covers: the state asked for, or the whole country (questions and causes always are). */
+  scope?: 'state' | 'national'
 }
 
 // Per-category lookup the browse cards read: the real transcript count, whether
@@ -48,6 +50,7 @@ interface DirectorySummaryEntry {
   transcript_count: number
   has_transcripts: boolean
   order: number
+  scope: 'state' | 'national'
 }
 
 interface DirectorySummary {
@@ -106,6 +109,7 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
           transcript_count: c.transcript_count,
           has_transcripts: c.has_transcripts,
           order: index,
+          scope: c.scope ?? 'national',
         }
       })
       return { byType }
@@ -274,6 +278,9 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
           .sort((a, b) => a.order - b.order)
           .map((b) => {
           const open = browseOpen === b.key
+          // With a state chosen, a count that covers the whole country says so (#5243).
+          const unit =
+            !national && directoryCounts?.byType[BROWSE_CARD_ENTITY_TYPE[b.key]]?.scope === 'national' ? 'meetings nationwide' : 'meetings'
           return (
             <div
               key={b.key}
@@ -304,13 +311,13 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
                   {b.hasTranscripts && b.count != null && b.count > 0 ? (
                     <span
                       className="font-mono-x"
-                      title={`${b.count.toLocaleString('en-US')} meetings`}
-                      aria-label={`${b.count.toLocaleString('en-US')} meetings`}
+                      title={`${b.count.toLocaleString('en-US')} ${unit}`}
+                      aria-label={`${b.count.toLocaleString('en-US')} ${unit}`}
                       style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, fontSize: 11, fontWeight: 600, background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 999, padding: '1px 8px', color: '#57534e' }}
                     >
                       {b.count.toLocaleString('en-US')}
                       <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#57534e', letterSpacing: '0.01em' }}>
-                        meetings
+                        {unit}
                       </span>
                     </span>
                   ) : (
@@ -366,7 +373,7 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
                     }}
                   >
                     <div className="font-mono-x" style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.01em', color: b.key === 'questions' ? '#c2410c' : '#78716c', padding: '11px 16px 7px' }}>
-                      {b.header}
+                      {b.header}{unit === 'meetings' ? '' : ' · nationwide'}
                     </div>
                     {b.items.map((it) => (
                       <button
@@ -404,11 +411,11 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
                             0 (no transcript linkage), an honest real value. */}
                         <span
                           className="font-mono-x"
-                          title={`${it.transcripts.toLocaleString('en-US')} meetings`}
+                          title={`${it.transcripts.toLocaleString('en-US')} ${unit}`}
                           style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'baseline', gap: 3, fontSize: 11, fontWeight: 600, color: '#78716c' }}
                         >
                           {it.transcripts.toLocaleString('en-US')}
-                          <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.01em' }}>meetings</span>
+                          <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.01em' }}>{unit}</span>
                         </span>
                       </button>
                     ))}

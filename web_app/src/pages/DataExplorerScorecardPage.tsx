@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Select, { type GroupBase, type SingleValue } from 'react-select'
@@ -19,6 +19,7 @@ import {
   hasAnyTrendWindow,
   neutralTrendArrowPack,
   paceVsBenchOneLiner,
+  placeGeoid7ForCity,
   placeGeoid7FromParam,
   primaryValueForSlug,
   trendArrowMagnitude,
@@ -27,6 +28,7 @@ import {
   type CountyPlaceTrendsSidecar,
   type ScorecardLocationOpts,
   type ScorecardSubGeography,
+  stateFipsFromParam,
 } from '../utils/dataExplorerScorecardHelpers'
 import type { TrendArrowPack } from '../utils/dataExplorerScorecardHelpers'
 import { formatMetricValueDisplay, type CensusMetricFormatRow } from '../utils/censusMapTransforms'
@@ -452,9 +454,7 @@ function ScorecardTrendArrowsHelpInline(): ReactElement {
 export default function DataExplorerScorecardPage() {
   const [sp, setSp] = useSearchParams()
 
-  const selectedStateFips = (sp.get('state') ?? '').replace(/\D/g, '').slice(0, 2).padStart(2, '0')
-  const validState = US_STATE_OPTIONS.some((s) => s.fips === selectedStateFips)
-  const locationFips = validState ? selectedStateFips : null
+  const locationFips = stateFipsFromParam(sp.get('state'), US_STATE_OPTIONS)
 
   const benchKind = (['country', 'region', 'state'].includes(sp.get('bench') ?? '') ? sp.get('bench') : 'country') as
     | 'country'
@@ -477,6 +477,9 @@ export default function DataExplorerScorecardPage() {
     [setSp, sp],
   )
 
+  /** The place a link asked for that this bundle has no figures for; said on the page, never dropped in silence. */
+  const [missingPlace, setMissingPlace] = useState<string | null>(null)
+
   const setLocationFips = useCallback(
     (fips: string | '') => {
       const next = new URLSearchParams(sp)
@@ -487,6 +490,8 @@ export default function DataExplorerScorecardPage() {
       }
       next.delete('county')
       next.delete('place')
+      next.delete('city')
+      setMissingPlace(null)
       setSp(next, { replace: true })
     },
     [setSp, sp],
@@ -517,6 +522,7 @@ export default function DataExplorerScorecardPage() {
 
   const countyParam = (sp.get('county') ?? '').trim()
   const placeParam = (sp.get('place') ?? '').trim()
+  const cityParam = (sp.get('city') ?? '').trim()
 
   const { data: manifest, isError: manifestError } = useQuery({
     queryKey: ['data-explorer-manifest'],
@@ -599,10 +605,21 @@ export default function DataExplorerScorecardPage() {
   }, [locationFips, countyParam, countyFetched, countyTrends, sp, setSp])
 
   useEffect(() => {
+    if (!locationFips || !placeFetched || !cityParam || placeParam || countyParam) return
+    const next = new URLSearchParams(sp)
+    next.delete('city')
+    const g7 = placeGeoid7ForCity(cityParam, placeTrends, locationFips)
+    if (g7) next.set('place', g7)
+    else setMissingPlace(cityParam)
+    setSp(next, { replace: true })
+  }, [locationFips, cityParam, placeParam, countyParam, placeFetched, placeTrends, sp, setSp])
+
+  useEffect(() => {
     if (!locationFips || !placeFetched || !placeParam) return
     if (!placeTrends) {
       const next = new URLSearchParams(sp)
       next.delete('place')
+      setMissingPlace(cityParam || 'that place')
       setSp(next, { replace: true })
       return
     }
@@ -610,9 +627,10 @@ export default function DataExplorerScorecardPage() {
     if (g7 && !placeTrends.byGeoid[g7]) {
       const next = new URLSearchParams(sp)
       next.delete('place')
+      setMissingPlace(cityParam || 'that place')
       setSp(next, { replace: true })
     }
-  }, [locationFips, placeParam, placeFetched, placeTrends, sp, setSp])
+  }, [locationFips, placeParam, cityParam, placeFetched, placeTrends, sp, setSp])
 
   const scoreSub: ScorecardSubGeography = useMemo(() => {
     if (!locationFips) return { level: 'state' }
@@ -908,6 +926,11 @@ export default function DataExplorerScorecardPage() {
                 {locationFips ? 'Selected area' : 'Location'}
               </p>
               <p className="text-base font-semibold leading-snug text-slate-900">{selectedPlaceLabel}</p>
+              {missingPlace && scoreSub.level === 'state' ? (
+                <p role="status" className="text-xs font-medium text-amber-900" data-testid="scorecard-missing-place">
+                  We don’t have scorecard figures for {missingPlace}. These are for all of {selectedPlaceLabel}.
+                </p>
+              ) : null}
               <p className="text-xs leading-snug text-slate-600">
                 {locationFips
                   ? scoreSub.level === 'state'

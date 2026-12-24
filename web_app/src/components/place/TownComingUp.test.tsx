@@ -90,3 +90,13 @@ describe('MeetingParticipationCard', () => {
     expect(out).toContain('Official meeting instructions')
   })
 })
+
+describe('the row on a narrow column (#5243)', () => {
+  it('puts the buttons under the date and title until there is room beside them, and never cuts the title', () => {
+    const out = html([m()])
+    expect(out).toContain('lg:flex-row')
+    expect(out).not.toContain('sm:flex-row')
+    expect(out).not.toContain('sm:flex-nowrap')
+    expect(out).not.toContain('truncate')
+  })
+})

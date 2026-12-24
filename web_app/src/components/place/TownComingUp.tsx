@@ -50,10 +50,10 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
           return (
             <li
               key={m.upcoming_meeting_id}
-              className="flex flex-col gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              className="flex flex-col gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70 lg:flex-row lg:items-center lg:justify-between lg:gap-4"
               data-testid="town-coming-up-item"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3 lg:min-w-[16rem] lg:flex-1">
                 {pill && (
                   <div
                     aria-hidden="true"
@@ -70,14 +70,14 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
                 )}
                 <div className="min-w-0">
                   <span className="sr-only">{dayTime}</span>
-                  <h3 className="text-sm font-semibold leading-snug text-stone-900 sm:truncate sm:text-[15px]">
+                  <h3 className="text-sm font-semibold leading-snug text-stone-900 sm:text-[15px]">
                     {m.canceled && <span className="mr-1.5 rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-bold text-stone-800">Canceled</span>}
                     {m.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-stone-600 sm:truncate">{meta}</p>
+                  <p className="mt-0.5 text-xs text-stone-600">{meta}</p>
                 </div>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[60%] lg:justify-end">
                 {(m.agenda_url || m.source_url) && (
                   <a
                     href={m.agenda_url || m.source_url || undefined}
