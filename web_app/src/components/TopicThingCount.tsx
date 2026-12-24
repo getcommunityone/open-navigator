@@ -40,6 +40,7 @@ export default function TopicThingCount({ thing, stateCode, stateName, blurb }: 
       <span className="stories-count-how">
         <HowCalculated caption={{ basis: thing.how }} />
       </span>
+      <span className="stories-count-source">{thing.source}</span>
     </p>
   )
 }

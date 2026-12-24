@@ -3531,76 +3531,248 @@ html.stance-snap .stance-intro {
   flex-direction: column;
   gap: 12px;
 }
-/* One simple tile per topic (#5250): a name, one count, and the meetings line at the bottom. The title's link covers the
-   tile, so a tap anywhere opens the topic; the "i" sits above it. */
-.stories-tile {
-  position: relative;
-  height: 100%;
-  gap: 6px;
-  padding: 16px 18px;
-  border-color: var(--rule, #d6d3d1);
-  border-radius: 10px;
+/* The National page (#5250, owner's design 2026-12-24): a picture tile per topic. The link covers the tile, so a tap
+   anywhere opens the topic; the "i" sits above it. */
+.folio.stories-hub {
+  background: #fafaf9;
 }
-.stories-tile-title {
+.stories-hub > * {
+  max-width: 72rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.folio.stories-hub .stories-title {
+  font-size: clamp(34px, 4.4vw, 52px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+.stories-sub {
   margin: 0;
-  font-family: var(--font-display, inherit);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: 20px;
+  color: #44403c;
 }
-.stories-tile-title .stories-tile-link {
-  color: inherit;
-  text-decoration: none;
+.stories-grid {
+  list-style: none;
+  margin-top: 20px;
+  margin-bottom: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
 }
-.stories-tile-link::after {
+.stories-pic {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  min-height: 230px;
+  padding: 20px;
+  border-radius: 18px;
+  background: #141d33;
+  color: #fff;
+}
+.stories-pic::before {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(17, 24, 45, 0.3) 0%, rgba(17, 24, 45, 0.78) 40%, rgba(17, 24, 45, 0.97) 100%);
+}
+.stories-pic > img.stories-pic-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
   border-radius: inherit;
 }
-.stories-tile:not(.is-soon):hover {
-  border-color: var(--ink);
-}
-.stories-tile:has(.stories-tile-link:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.stories-count {
+.stories-pic-title {
   margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.12;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.folio .stories-pic .stories-count,
+.folio .stories-pic .stance-lede {
+  margin: 8px 0 0;
+  font-size: 16px;
   line-height: 1.3;
+  color: #fff;
 }
 .stories-count-num {
-  font-size: 30px;
+  display: block;
+  font-size: 40px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  line-height: 1.05;
+  letter-spacing: -1px;
 }
 .stories-count-words {
-  font-size: 15px;
+  font-weight: 600;
 }
 .stories-count-how {
   position: relative;
   z-index: 1;
 }
-.stories-meetings {
-  margin: auto 0 0;
-  padding-top: 8px;
-  font-size: 13px;
-  color: var(--ink-2);
+.stories-pic .how-calculated-btn {
+  color: #fff;
+  opacity: 0.9;
 }
-.stories-map-tile {
+.stories-count-source {
+  display: block;
+  margin-top: 4px;
+  color: #f1f5f9;
+}
+.stories-pic-foot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.27);
+}
+.stories-pic-meetings {
+  margin: 0;
+  font-size: 16px;
+}
+.folio .stories-pic a.stories-pic-link {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #99f6e4;
+  text-decoration: none;
+}
+.stories-pic-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+.stories-pic:hover .stories-pic-link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.stories-pic:has(.stories-pic-link:focus-visible) {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+.stories-pic.is-map {
   height: auto;
-  max-width: 72rem;
-  margin-top: 20px;
+  min-height: 190px;
+  margin-top: 22px;
+  padding: 24px 26px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
 }
-@media (min-width: 640px) {
-  .stories-hub .stories-list[data-testid='stories-index'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 72rem;
+.stories-pic.is-map::before {
+  background: linear-gradient(90deg, #141d33 0%, #141d33 56%, rgba(20, 29, 51, 0) 76%);
+}
+.stories-pic > img.stories-pic-map {
+  position: absolute;
+  top: 14px;
+  right: 28px;
+  z-index: -2;
+  width: 34%;
+  height: calc(100% - 28px);
+  object-fit: contain;
+  object-position: right center;
+}
+.is-map .stories-pic-title {
+  font-size: 28px;
+}
+.is-map .stories-count-num {
+  font-size: 32px;
+}
+.is-map .stories-pic-foot {
+  width: 300px;
+  max-width: 100%;
+  margin-top: 10px;
+}
+.stories-h2 {
+  margin: 40px 0 0;
+  font-family: var(--font-display, inherit);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.stories-h2 + .stories-grid {
+  margin-top: 14px;
+}
+.stories-plain {
+  padding: 16px 18px;
+  border: 1px solid #d6d3d1;
+  border-radius: 12px;
+  background: #fff;
+  color: #44403c;
+}
+.stories-plain.is-soon {
+  border-style: dashed;
+  background: transparent;
+}
+.stories-plain h3 {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #1c1917;
+}
+.folio .stories-plain h3 a,
+.folio .stories-all a {
+  color: #115e59;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.stories-plain p {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.stories-all {
+  margin-top: 16px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.stories-credit {
+  margin-top: 24px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #57534e;
+}
+.stories-credit a {
+  text-decoration: underline;
+}
+@media (max-width: 639px) {
+  .stories-pic.is-map {
+    background: linear-gradient(90deg, #141d33 58%, #fff 58%);
+  }
+  .stories-pic.is-map::before {
+    background: linear-gradient(90deg, #141d33 57%, rgba(20, 29, 51, 0) 60%);
+  }
+  .stories-pic > img.stories-pic-map {
+    right: 4px;
+    width: 38%;
+  }
+  .is-map .stories-pic-title,
+  .is-map .stories-count,
+  .is-map .stories-pic-foot {
+    max-width: 54%;
   }
 }
-@media (min-width: 1100px) {
-  .stories-hub .stories-list[data-testid='stories-index'] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (min-width: 640px) {
+  .stories-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stories-pic:not(.is-map) {
+    min-height: 350px;
+  }
+}
+@media (min-width: 1000px) {
+  .stories-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 /* The index keeps its broaden controls on a phone (the story bar hides them for room). */

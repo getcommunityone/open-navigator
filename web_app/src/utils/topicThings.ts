@@ -22,6 +22,8 @@ export interface TopicThing {
   count: (data: never, stateCode?: string) => number | null
   /** The years a count covers, when it is a count over time. */
   years?: (data: never) => string | null
+  /** Who the number comes from, printed under it. */
+  source: string
   /** Where the number comes from and what it leaves out, for the "i". */
   how: string
 }
@@ -50,6 +52,7 @@ const stations = (kind: StationKind, one: string, many: string) =>
     queryKey: () => ['public-safety', 'station-states', kind],
     load: () => fetchStationStates(kind),
     count: perState((r) => r.stations, (d) => d.total),
+    source: 'USGS National Structures Dataset',
     how: 'Counted from the USGS National Structures Dataset. A station it does not list is not counted.',
   })
 
@@ -61,7 +64,9 @@ export const TOPIC_THINGS: Record<string, TopicThing> = {
     many: 'data center sites',
     queryKey: (s) => ['data-center-sites-count', s ?? ''],
     load: (s) => fetchDataCenterSites({ state: s, limit: 1 }),
-    count: activeSiteCount,
+    // No sites at all means the list isn't published here, never a real zero.
+    count: (d) => activeSiteCount(d) || null,
+    source: 'US Data Center Registry and Epoch AI',
     how: 'Sites planned, being built or running, from the US Data Center Registry and Epoch AI. Cancelled sites, and sites their source has dropped, are left out.',
   }),
   'license-plate-readers': thing({
@@ -70,6 +75,7 @@ export const TOPIC_THINGS: Record<string, TopicThing> = {
     queryKey: () => ['alpr-camera-states'],
     load: fetchAlprCameraStates,
     count: perState((r) => r.cameras, (d) => d.total),
+    source: 'DeFlock, a volunteer map',
     how: 'Cameras that volunteers have mapped on OpenStreetMap through DeFlock. Cameras nobody has mapped are not counted.',
   }),
   'homelessness-and-shelters': thing({
@@ -78,7 +84,8 @@ export const TOPIC_THINGS: Record<string, TopicThing> = {
     queryKey: () => ['homeless-resources', 'shelter-states'],
     load: fetchShelterStates,
     count: perState((r) => r.shelters, (d) => d.total),
-    how: 'Shelters with a public address on our list. Shelters that keep their location private are not counted.',
+    source: 'Public shelter lists',
+    how: 'Shelters on public lists that have an address we could map. A shelter that isn’t on those lists, or whose address we couldn’t map, is not counted.',
   }),
   'traffic-safety': thing({
     one: 'deadly crash',
@@ -87,20 +94,23 @@ export const TOPIC_THINGS: Record<string, TopicThing> = {
     load: fetchCrashStates,
     count: perState((r) => r.crashes, (d) => d.crashes),
     years: (d) => (d.first_year && d.last_year ? (d.first_year === d.last_year ? d.first_year : `${d.first_year} to ${d.last_year}`) : null),
+    source: 'Federal crash records (NHTSA)',
     how: 'Crashes in which someone died, from the federal crash records (NHTSA FARS), for the years shown.',
   }),
   entertainment: thing({
     ...venues,
-    one: 'music venue or arena',
-    many: 'music venues and arenas',
-    count: perState((r) => r.music_venues + r.arenas_or_stadiums),
-    how: 'Music venues, arenas and stadiums mapped on OpenStreetMap. A place nobody has mapped is not counted.',
+    one: 'park or venue',
+    many: 'parks and venues',
+    count: perState((r) => r.total),
+    source: 'OpenStreetMap, a volunteer map',
+    how: 'Parks, music venues, arenas and stadiums mapped on OpenStreetMap. A place nobody has mapped is not counted.',
   }),
   'parks-funding': thing({
     ...venues,
     one: 'park',
     many: 'parks',
     count: perState((r) => r.parks),
+    source: 'OpenStreetMap, a volunteer map',
     how: 'Parks mapped on OpenStreetMap. A park nobody has mapped is not counted.',
   }),
   'access-to-health-care': thing({
@@ -109,6 +119,7 @@ export const TOPIC_THINGS: Record<string, TopicThing> = {
     queryKey: () => ['health-centers', 'states'],
     load: fetchHealthCenterStates,
     count: perState((r) => r.centers, (d) => d.total),
+    source: 'Federal list (HRSA)',
     how: 'Health centers from the federal list (HRSA). Hospitals and private offices are not counted.',
   }),
   'jobs-and-workforce': thing({
@@ -117,6 +128,7 @@ export const TOPIC_THINGS: Record<string, TopicThing> = {
     queryKey: () => ['job-resources', 'points', 'count'],
     load: () => fetchJobResourcePoints(),
     count: (d, s) => (d.available ? d.points.filter((p) => !s || p.state_code === s).length : null),
+    source: 'U.S. Department of Labor',
     how: 'American Job Centers with a mapped address, from the U.S. Department of Labor.',
   }),
   'fire-and-ems': stations('fire_ems', 'fire or EMS station', 'fire and EMS stations'),
