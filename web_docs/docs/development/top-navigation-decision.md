@@ -11,7 +11,8 @@ The whole proposed site is on the [site map](./site-map.md).
 
 ## One switch and Search: owner's decision of 23 December 2026 (#5205)
 
-The header is the C1 mark, one switch **Your Town · town ▾ | National**, then **Search** and **Sign in**. The owner approved
+The header is the C1 mark, one switch **town ▾ | National** (the left half reads **Your Town** until a town is known;
+before December 24, 2026 it read "Your Town · town", #5275), then **Search** and **Sign in**. The owner approved
 it on a mockup ("this top nav looks correct yes") because Data Stories as a top menu item "was a problem", and chose the
 words "Your Town" over "Place".
 
