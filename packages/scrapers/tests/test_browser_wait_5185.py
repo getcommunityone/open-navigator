@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Self
 
 import pytest
 from scrapers.discovery import meetings_playwright_fetch as mpf
@@ -68,3 +68,71 @@ def test_a_place_with_a_stored_link_waits_for_its_website_like_the_others() -> N
     finally:
         shared.close()
     assert order[0] == "no site" and sorted(order) == ["no site", "quick", "stored"]
+
+
+def test_an_accepted_stored_link_drops_its_read_ahead(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#5194: when a stored channel link is accepted, its read-ahead entry is dropped from SharedSiteReads."""
+    stored_channel = {
+        "channel_id": "UC1234567890123456789012",
+        "channel_url": "https://www.youtube.com/channel/UC1234567890123456789012",
+        "channel_title": "Tuscaloosa County Official",
+        "discovery_method": "website_scrape",
+        "video_count": 20,
+    }
+    row = {
+        "jurisdiction_id": "j-stored",
+        "geoid": "01125",
+        "county_name": "Tuscaloosa County",
+        "entity": "counties",
+        "jurisdiction_type": "county",
+        "website_url": "https://tuscco.com",
+        "population": 100000,
+        "scraped_youtube_channels": [stored_channel],
+        "site_checked_at": None,
+    }
+
+    class Reader:
+        async def read_site(self, url: str) -> str:
+            await asyncio.sleep(0.01)
+            return url
+
+    class FakeDiscovery:
+        def __init__(self) -> None:
+            self.key_pool = type("KP", (), {"has_keys": False})()
+
+        async def __aenter__(self) -> Self:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+    @asynccontextmanager
+    async def reader() -> AsyncIterator[Reader]:
+        yield Reader()
+
+    monkeypatch.setattr(mod, "YouTubeChannelDiscovery", FakeDiscovery)
+    monkeypatch.setattr(mod, "choose_scraped_channel", lambda *a, **kw: stored_channel)
+    monkeypatch.setattr(mod, "_scraped_channel_rejection", lambda *a, **kw: None)
+
+    shared: SharedSiteReads[str] = SharedSiteReads(reader, size=1)
+    try:
+        key = mod.row_key(row)
+        shared.queue([(key, row["website_url"])])
+        shared.wait_ready(at_least=1, timeout=2.0)
+        assert shared._pool is not None and key in shared._pool._tasks
+
+        out = asyncio.run(mod.discover_channels([row], "AL", site_reads=shared))
+        assert len(out) == 1
+        assert out[0]["channel_id"] == stored_channel["channel_id"]
+
+        # Wait briefly for call_soon_threadsafe(_drop) on the SharedSiteReads loop.
+        assert shared._pool is not None
+        import time
+
+        deadline = time.monotonic() + 2.0
+        while key in shared._pool._tasks and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert key not in shared._pool._tasks
+        assert key in shared._taken
+    finally:
+        shared.close()
