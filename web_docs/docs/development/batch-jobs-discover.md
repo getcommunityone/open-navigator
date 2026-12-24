@@ -191,7 +191,8 @@ all 163 places queued as cities in Hawaii.
 1. **The government's own website, first.** Up to `--site-pool` places' websites are read at once, ahead
    of the place being searched, never more than one request at a time to one host. The read is the same as before:
    the `open-navigator` user agent, the VPN guard, the one home-line retry, and a 403 or 429 means stop for that host.
-   Browser renders (Playwright) run one at a time. `--site-pool 0` reads one place at a time.
+   Browser renders (Playwright) run one at a time. `YOUTUBE_PLAYWRIGHT_CONCURRENCY` allows more. The 60 s
+   limit on a render starts when the page gets its browser, not while it waits in line (#5185). `--site-pool 0` reads one place at a time.
 
    **How many at once (#4684).** `--site-pool auto` (the default) sizes the pool from the machine's free resources
    when the run starts and checks again every 50 places. A read is mostly a wait on the network, so the rule is:
@@ -256,7 +257,8 @@ Tests: `packages/scrapers/tests/test_discover_speedup_4586.py`.
 **One website pool for a whole size band (#5176).** `--order largest-first` runs every state inside a size band, and each
 state used to open and close its own website pool. The median batch was 5 places, so most slots sat empty. Now one pool
 (`SharedSiteReads` in `discover_speed.py`) stays open across the band's states, and places are taken in the order their
-websites arrive, so one slow site doesn't hold up the rest. A state is then worked in several rounds, and its found
+websites arrive, so one slow site doesn't hold up the rest. That includes places with a stored channel link, whose
+website is needed when the link is refused (#5185). A state is then worked in several rounds, and its found
 channels wait across them (`WebsitePhase`) until the batch is full or old enough, not one loader process a round. One request at a time per host still holds. The VPN check
 also asks the address service that answered last time first: a dead one had made each check take about 20 s, against
 0.6 s now. It takes only an IPv4 answer, since the home address it is compared with is IPv4.
