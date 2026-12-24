@@ -41,14 +41,6 @@
   gap: 2px 12px;
   align-items: baseline;
 }
-.stance-counter {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 18px;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
 .stance-keys {
   margin: 0;
   padding: 10px 16px 16px;
@@ -703,9 +695,6 @@
     font-size: 13px;
     line-height: 1.25;
   }
-  .stance-counter {
-    font-size: 14px;
-  }
   .stance-answers {
     gap: 6px;
   }
@@ -927,12 +916,6 @@ a.stance-dot {
   letter-spacing: inherit;
   text-transform: inherit;
   color: var(--ink);
-}
-.stance-counter {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
 }
 .stance-nodata p {
   margin: 0 0 8px;
@@ -1350,8 +1333,7 @@ select.stance-blank {
     font-size: 20px;
     line-height: 1.1;
   }
-  .stance-top:has(.stance-heading-row) .stance-scope .folio-link-btn,
-  .stance-top:has(.stance-heading-row) .stance-counter {
+  .stance-top:has(.stance-heading-row) .stance-scope .folio-link-btn {
     display: none;
   }
 }
@@ -1674,7 +1656,6 @@ select.stance-blank {
   .stance-game .stance-askrow {
     order: 6;
   }
-  .stance-game[data-beats] .stance-counter,
   .stance-ask-btn kbd {
     display: none;
   }
@@ -2342,9 +2323,6 @@ html.stance-snap {
   }
 }
 
-/* On a phone the story keeps its top bar short: the sound switch is its icon (the words stay for a screen reader). */
-@media (max-width: 767px) {
-}
 /* A screen is only a starting point for Tab (tabindex -1), never a control: it takes focus without a ring. */
 .folio .stance-act[tabindex='-1']:focus-visible {
   outline: none;
@@ -4669,7 +4647,6 @@ html.stance-snap .stance-intro {
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
   /* #1678: the progress segment names the screen. The bar's word and the box above the headline do not say it again.
      A phone keeps the box: the segments are not drawn there, and the bar's word is hidden. */
-  .stance-story .stance-top:has(.stance-pips.is-jump) .stance-counter { display: none; }
   .stance-story .stance-card-title { display: none; }
   .stance-story .stance-card:not(:has(.stance-card-eyebrow)) { display: none; }
 }
