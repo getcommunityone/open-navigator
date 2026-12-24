@@ -46,6 +46,9 @@ import { InfoHelpTrigger } from '../components/InfoHelpTrigger'
 import MapPlaceSearch, { type MapPlaceResult } from '../components/MapPlaceSearch'
 import CensusMapLeftRail, { type CensusMapRailSection } from '../components/CensusMapLeftRail'
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
+import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
+import MeetingTopicView from '../components/explorer/MeetingTopicView'
+import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   type DrilldownView,
   type StageTapPreview,
@@ -483,9 +486,26 @@ export default function CensusDrilldownMapPage() {
   )
 
   const onMetricChange = useCallback(
-    (slug: string) => navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${searchParams.toString()}`),
+    (slug: string) => {
+      // #5286: picking a census measure leaves the meeting map.
+      const next = new URLSearchParams(searchParams)
+      if (next.has(MEETING_PARAM)) for (const k of [MEETING_PARAM, 'proposition', 'map_state', 'map_county', 'spoke']) next.delete(k)
+      navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${next.toString()}`)
+    },
     [navigate, displayVintage, searchParams],
   )
+  const meeting = meetingTopic(searchParams.get(MEETING_PARAM))
+  const onPickMeeting = useCallback(
+    (topic: string, question: string | null) => {
+      const next = new URLSearchParams(searchParams)
+      if (next.get(MEETING_PARAM) !== topic) for (const k of ['map_state', 'map_county', 'spoke', 'proposition']) next.delete(k)
+      next.set(MEETING_PARAM, topic)
+      if (question) next.set('proposition', question)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams],
+  )
+  const meetingGroup = <MeetingTopicsGroup topic={meeting?.slug ?? null} question={searchParams.get('proposition')} onPick={onPickMeeting} />
   const onVintageChange = useCallback(
     (year: string) => navigate(`/data-explorer/map/us/${year}/${metricSlug}?${searchParams.toString()}`),
     [navigate, metricSlug, searchParams],
@@ -1260,6 +1280,45 @@ export default function CensusDrilldownMapPage() {
     </nav>
   )
 
+  if (meeting) {
+    return (
+      <div className="mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="hidden xl:block">
+          <CensusMetricBrowserPanel
+            metrics={selectableMetrics}
+            metricSlug=""
+            metricFullHelp={metricFullHelp}
+            onPick={onMetricChange}
+            onCollapse={() => onMetricChange(metricSlug)}
+            extra={meetingGroup}
+          />
+        </div>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 xl:hidden">
+            <label className="text-sm text-slate-700">
+              Topic{' '}
+              <select
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                value={meeting.slug}
+                onChange={(e) => onPickMeeting(e.target.value, null)}
+              >
+                {MEETING_TOPICS.map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="text-sm font-medium text-indigo-700 underline" onClick={() => onMetricChange(metricSlug)}>
+              Census measures
+            </button>
+          </div>
+          <MeetingTopicView topic={meeting} />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
       {bundleMissing && (
@@ -1399,6 +1458,7 @@ export default function CensusDrilldownMapPage() {
               metricFullHelp={metricFullHelp}
               onPick={onMetricChange}
               onCollapse={() => setMetricPanelOpen(false)}
+              extra={meetingGroup}
             />
           ) : null}
         </div>

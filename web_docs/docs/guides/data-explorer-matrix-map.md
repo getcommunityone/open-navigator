@@ -454,3 +454,18 @@ run `npm install` in `web_app` and reload.
 ## Moving to the next screen
 
 A small cue at the bottom of the window ("Scroll", or "Swipe up" on a touch screen) appears when you have been still for a couple of seconds and there is another screen below. Pressing it goes to the next screen. It replaces the one-time hint that used to show on the first screen only.
+
+## In a meeting: topics and questions
+
+On the map (`/data-explorer/map`), the **Metrics** panel has an **In a meeting** group. Open a topic, then pick one of
+its questions. The page then shows the home page's topic map for that question: hover an area to read a quote and watch
+the recording, and click a state to see its counties. The address keeps the choice
+(`?meeting=<topic>&proposition=<question>`).
+
+| Figures | What they count |
+| --- | --- |
+| Meetings | Meetings where the topic came up, and how many we have read |
+| Public comments | Read meetings where the public spoke for, against, both ways, or took no side on the question |
+| Votes on agenda items | Votes passed and failed across the whole topic. A passed vote is not a vote "for" |
+
+A figure that is not on record shows a dash. Picking a census measure goes back to the census map.
