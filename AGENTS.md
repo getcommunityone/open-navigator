@@ -507,13 +507,16 @@ How it works: [Starting and stopping the local app](web_docs/docs/development/st
 ## Full test runs happen in GitHub, not on this machine
 
 Several sessions running whole test suites at once overloaded the owner's 8-core machine (load about 31 on
-2026-12-24). So (owner, 2026-12-24):
+2026-12-24). We still test, but small (owner, 2026-12-24):
 
 - **Never run a whole suite here:** no bare `npm test`, `vitest run`, `pytest`, `tsc` over the whole app or
-  `npm run build`, and no whole folder of tests. GitHub runs all of them on every pull request.
-- **One test file is fine** when you are writing or fixing it (for test-first work, say), one run at a time.
-- **While the owner is iterating on a screen change, run no tests.** Run them by opening the pull request, and fix
-  what GitHub reports before merging.
+  `npm run build`. GitHub runs all of them on every pull request.
+- **While the owner is iterating on a screen change, run no tests.**
+- **Before the pull request, test only what changed.** Web app: `npm run test:changed` in `web_app` (tests that
+  touch your changes, two workers, low priority, one run at a time across sessions). Python: the test files for the
+  modules you changed, as `flock /tmp/open-navigator-tests.lock nice -n 10 pytest <files>`. If the change is to
+  `package.json` or config, `--changed` picks every test: run the related test files by name instead.
+- **Fix what GitHub reports before merging.**
 
 ## Say "local", not "live", for this machine
 

@@ -25,7 +25,7 @@ branch and pull request names it. This file adds the architecture, data, UX, doc
 - Launch command: `./start-all.sh`
 
 ## Explicit Development Guidelines
-- **CRITICAL:** Never refactor a shared Python library in `packages/` without running its tests first. A library change can ripple into both the API (`api/`) and the ingestion/dbt-adjacent loaders — the tests for the touched package **and** its dependents must pass in GitHub before merging (`AGENTS.md`, "Full test runs happen in GitHub").
+- **CRITICAL:** Never refactor a shared Python library in `packages/` without running its tests first. A library change can ripple into both the API (`api/`) and the ingestion/dbt-adjacent loaders — test what you changed before the pull request, and the tests for the touched package **and** its dependents must pass in GitHub before merging (`AGENTS.md`, "Full test runs happen in GitHub").
 - **Do not read large raw or mock data files directly** (e.g. `analyze.log`, parquet dumps, `data/cache/` contents). Refer to schemas, the Pydantic models in `packages/datamodels`, or dbt `schema.yml` / TypeScript type definitions instead.
 - **When refactoring dbt models, always verify downstream dependencies via the dbt DAG** (`dbt ls --select <model>+`, or the docs graph) before changing them.
 
