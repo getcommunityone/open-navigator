@@ -32,7 +32,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
   Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
+  `activeNavKey(pathname)` marks the brand home link current on `/` (the `C1` mark looks the same on every page, #5278; phones colour its `Home` caption) and lights the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
 
 ## Section names
 
