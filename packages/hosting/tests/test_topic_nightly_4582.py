@@ -80,6 +80,8 @@ def test_topic_and_recorded_meeting_counts_are_rebuilt_after_what_they_read():
         < order("int_recorded_meeting")
         < order("int_meeting_copy__youtube_group")  # two videos of one meeting (#3272)
         < order("int_meeting_copy__youtube_pair")
+        < order("int_youtube_transcript_fingerprint")  # under any titles (#3010)
+        < order("int_meeting_copy__youtube_overlap")
         < order("int_meeting_copy__youtube")
         < order("meeting_source_map")
         < order("topic_meeting")
