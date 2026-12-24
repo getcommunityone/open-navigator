@@ -19,7 +19,7 @@ schema:
   name: meeting_source_map
   physicalName: public.meeting_source_map
   logicalType: object
-  description: 'One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, ''<platform>:<uid>'' or ''openpublica:<meeting_id>'') plus every Open Publica meeting with no usable transcript. meeting_key is the source_id of the meeting''s main copy (the YouTube or platform copy when an Open Publica copy matched it), so counts of meetings count meeting_key, not source_id. Only an Open Publica copy is ever merged, and only on evidence: its own recording is the YouTube video (same_recording), it is the same Granicus clip whose captions we hold (same_clip), or the two transcripts share the same spoken lines (transcript_overlap, score >= 0.05 with at least 15 shared rare 6-word runs (one run in four sampled by its hash) and a date within a day on both sides, or a score of at least 0.20 with 60 shared runs). A date, title or body alone never merges. The rule and its measurements: web_docs/docs/development/trend-measures.md.'
+  description: 'One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, ''<platform>:<uid>'' or ''openpublica:<meeting_id>'') plus every Open Publica meeting with no usable transcript. meeting_key is the source_id of the meeting''s main copy, so counts of meetings count meeting_key, not source_id. A YouTube video is merged onto another of the same government, date and title when their words match (same_title_overlap) or their titles give different part numbers (same_meeting_part; one meeting, but not one recording). An Open Publica copy is merged onto a YouTube or platform copy on evidence: its own recording is the YouTube video (same_recording), it is the same Granicus clip whose captions we hold (same_clip), or the two transcripts share the same spoken lines (transcript_overlap, score >= 0.05 with at least 15 shared rare 6-word runs (one run in four sampled by its hash) and a date within a day on both sides, or a score of at least 0.20 with 60 shared runs). A date, title or body alone never merges. The rule and its measurements: web_docs/docs/development/trend-measures.md.'
   dataGranularityDescription: 'One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, ''<platform>:<uid>'' or ''openpublica:<meeting_id>'') plus every Open Publica meeting with no usable transcript.'
   properties:
   - id: source_id
@@ -78,7 +78,7 @@ schema:
     name: match_rule
     logicalType: string
     physicalType: text
-    description: own (nothing matched), same_recording, same_clip or transcript_overlap.
+    description: own (nothing matched), same_recording, same_clip, transcript_overlap, same_title_overlap or same_meeting_part.
     required: true
     quality:
     - type: library
@@ -89,6 +89,8 @@ schema:
         - same_recording
         - same_clip
         - transcript_overlap
+        - same_title_overlap
+        - same_meeting_part
       mustBe: 0
       dimension: conformity
       severity: error
@@ -96,7 +98,7 @@ schema:
     name: match_score
     logicalType: number
     physicalType: numeric
-    description: 'transcript_overlap only: shared rare 6-word runs over the smaller transcript''s runs (0-1).'
+    description: 'transcript_overlap: shared rare 6-word runs over the smaller transcript''s runs. same_title_overlap: share of the shorter transcript''s passages found in the longer one. 0-1, else null.'
   - id: meeting_date
     name: meeting_date
     logicalType: date

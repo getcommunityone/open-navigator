@@ -289,7 +289,7 @@ def test_open_publica_copy_rides_under_the_claude_summary(monkeypatch) -> None:
     assert op["meeting_date"] == "2026-04-28"
     assert [t["topic"] for t in op["topics"]] == ["Data centers", "Zoning"]
     # The copy is found by meeting_key first.
-    assert any("meeting_source_map" in s and "k.meeting_key = $1" in s for s in conn.sql)
+    assert any("meeting_source_map" in s and "k.meeting_key = (SELECT meeting_key" in s for s in conn.sql)
 
 
 def test_open_publica_copy_falls_back_to_their_source_video(monkeypatch) -> None:
@@ -324,3 +324,11 @@ def test_unmatched_open_publica_id_stays_on_its_own_page(monkeypatch) -> None:
     conn = _Conn(BASE, by_video=None, key="openpublica:6a5d4afe439b9faf414088e7")
     r = _get(monkeypatch, conn, "/api/meeting/by-video/openpublica:6a5d4afe439b9faf414088e7")
     assert r.status_code == 404
+
+
+def test_a_later_part_of_a_meeting_keeps_its_own_page_3272(monkeypatch) -> None:
+    """"Part 2" shares Part 1's meeting_key but is another recording: its link must not land on Part 1's page."""
+    conn = _Conn(BASE, by_video=4014, key="g6umyGE8XoI")
+    r = _get(monkeypatch, conn, "/api/meeting/by-video/part2Vid002")
+    assert r.status_code == 200
+    assert r.json()["video_id"] == "part2Vid002"

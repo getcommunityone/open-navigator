@@ -25,3 +25,139 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [op_id, rec_id]
+
+  - name: int_meeting_copy__youtube_group
+    description: >
+      #3272: YouTube videos of one government with the same date and the same title once part numbers, "re-upload" and
+      the language are taken out. Candidates only, one row per video with at least one other in its group.
+    columns:
+      - name: video_id
+        description: "Primary key: the YouTube video id (int_recorded_meeting)."
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The government both videos are placed under."
+      - name: meeting_date
+        description: "The date int_recorded_meeting gives the video."
+      - name: base_title
+        description: "The title in lower-case letters and digits, without part number, re-upload or language words."
+      - name: part_no
+        description: "The part number the title gives (Part 2, pt. 2, Part II, 2 of 5), or null."
+
+  - name: int_meeting_copy__youtube_pair
+    description: >
+      #3272: how much of the shorter transcript of two videos in one int_meeting_copy__youtube_group is in the longer
+      one, word for word. Incremental: each pair is scored once.
+    columns:
+      - name: short_id
+        description: "The video with the shorter transcript."
+        data_tests: [not_null]
+      - name: long_id
+        description: "The video with the longer transcript."
+        data_tests: [not_null]
+      - name: short_chars
+        description: "Letters, digits and spaces in the shorter transcript."
+      - name: long_chars
+        description: "Letters, digits and spaces in the longer transcript."
+      - name: score
+        description: "Share (0 to 1) of 60 evenly spaced 40-character passages found in the longer one; null under 1,500 characters."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [short_id, long_id]
+
+  - name: int_meeting_copy__youtube
+    description: >
+      #3272: YouTube videos that belong to another YouTube video's meeting: a copy or clip of it (same_title_overlap,
+      score of at least 0.40) or a later part of it (same_meeting_part). meeting_source_map gives them its key.
+    columns:
+      - name: video_id
+        description: "Primary key: the video that is not its meeting's main one."
+        data_tests: [unique, not_null]
+      - name: main_id
+        description: "The meeting's main video: the longest copy, or the lowest part. Never a video_id here."
+        data_tests: [not_null]
+      - name: match_rule
+        description: "same_title_overlap or same_meeting_part."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['same_title_overlap', 'same_meeting_part']
+      - name: match_score
+        description: "int_meeting_copy__youtube_pair.score for same_title_overlap, else null."
+
+unit_tests:
+  - name: int_meeting_copy_youtube_reads_part_numbers
+    description: "#3272: titles group once the part number is out; Session 2 is not a part; a video alone has no row."
+    model: int_meeting_copy__youtube_group
+    given:
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select 'a1'::text as video_id, 'x_1'::text as jurisdiction_id, '2024-03-12'::date as meeting_date, 'Council Meeting (Part 1)'::text as title
+          union all select 'a2', 'x_1', '2024-03-12'::date, 'Council Meeting - PART II'
+          union all select 'a3', 'x_1', '2024-03-12'::date, 'Council Meeting 3 of 3'
+          union all select 'b1', 'x_1', '2024-03-12'::date, 'Council Session 1'
+          union all select 'b2', 'x_1', '2024-03-12'::date, 'Council Session 2'
+          union all select 'c1', 'x_1', '2024-03-13'::date, 'Council Meeting (Part 1)'
+          union all select 'openpublica:z', 'x_1', '2024-03-12'::date, 'Council Meeting'
+    expect:
+      rows:
+        - {video_id: a1, base_title: council meeting, part_no: 1}
+        - {video_id: a2, base_title: council meeting, part_no: 2}
+        - {video_id: a3, base_title: council meeting, part_no: 3}
+
+  - name: int_meeting_copy_youtube_scores_a_clip_and_a_different_meeting
+    description: "#3272: a clip from the middle of a longer meeting scores 1; another meeting under the same title scores 0."
+    model: int_meeting_copy__youtube_pair
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_meeting_copy__youtube_group')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, '2024-03-12'::date as meeting_date, 'council'::text as base_title, p::integer as part_no
+          from (values ('full', null), ('clip', null), ('other', null), ('p2', 2)) as t (v, p)
+          union all select 'p3', 'x_1', '2024-03-12'::date, 'council', 3
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select 'full'::text as video_id, 'transcript'::text as document_type, 9::int as content_length,
+                 (select string_agg('Item ' || g || ', the zoning appeal for parcel ' || g * 13 || '.', ' ' order by g) from generate_series(1, 200) g)::text as content
+          union all select 'clip', 'transcript', 9, (select string_agg('item ' || g || ' the zoning appeal for parcel ' || g * 13, ' ' order by g) from generate_series(60, 120) g)
+          union all select 'other', 'transcript', 9, (select string_agg('budget line ' || g || ' fund transfer number ' || g * 7, ' ' order by g) from generate_series(1, 90) g)
+    expect:
+      rows:
+        - {short_id: clip, long_id: full, score: '1.0000'}
+        - {short_id: other, long_id: full, score: '0.0000'}
+        - {short_id: clip, long_id: other, score: '0.0000'}
+
+  - name: int_meeting_copy_youtube_merges_only_on_evidence
+    description: >
+      #3272: parts take the lowest part, and a video with no number is the first part when none is numbered 1. A
+      re-upload of Part 2 takes Part 1's key. Two videos with one title and different words stay apart, and so does a
+      group with the same part number twice.
+    model: int_meeting_copy__youtube
+    given:
+      - input: ref('int_meeting_copy__youtube_group')
+        format: sql
+        rows: |
+          select v::text as video_id, 'x_1'::text as jurisdiction_id, '2024-03-12'::date as meeting_date, t::text as base_title, p::integer as part_no
+          from (values
+            ('p1', 'council', 1), ('p2', 'council', 2), ('p2again', 'council', 2),
+            ('first', 'board', null), ('second', 'board', 2),
+            ('plan', 'meeting', null), ('library', 'meeting', null),
+            ('q1', 'workshop', 1), ('q1other', 'workshop', 1), ('q2', 'workshop', 2),
+            ('long', 'hearing', null), ('clip', 'hearing', null)
+          ) as g (v, t, p)
+      - input: ref('int_meeting_copy__youtube_pair')
+        format: sql
+        rows: |
+          select s::text as short_id, l::text as long_id, 2000::int as short_chars, 9000::int as long_chars, x::numeric as score
+          from (values ('p2again', 'p2', 0.9), ('plan', 'library', 0.38), ('q1other', 'q1', 0.02), ('clip', 'long', 0.4), ('gone', 'long', 0.9)) as w (s, l, x)
+    expect:
+      rows:
+        - {video_id: p2, main_id: p1, match_rule: same_meeting_part}
+        - {video_id: p2again, main_id: p1, match_rule: same_title_overlap}
+        - {video_id: second, main_id: first, match_rule: same_meeting_part}
+        - {video_id: clip, main_id: long, match_rule: same_title_overlap}
