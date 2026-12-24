@@ -10,6 +10,7 @@ import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
+import StoryPicture from '../../components/StoryPicture'
 import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
@@ -17,12 +18,14 @@ import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
+import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyHref } from '../../utils/storyPath'
+import { storyPicture } from '../../utils/storyPictures'
 import { frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -137,27 +140,21 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   )
 }
 
-function comingUpDateParts(iso: string): { month: string; day: string; weekday: string } | null {
-  const [iy, im, id] = iso.slice(0, 10).split('-').map(Number)
-  if (!iy || !im || !id) return null
-  const d = new Date(Date.UTC(iy, im - 1, id))
-  if (Number.isNaN(d.getTime())) return null
-  return {
-    month: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
-    day: String(id),
-    weekday: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
-  }
-}
-
-function comingUpBadge(iso: string, today: string): string | null {
+function comingUpBadge(iso: string, today: string): string {
   if (iso === today) return 'Today'
   const [ty, tm, td] = today.slice(0, 10).split('-').map(Number)
   const [iy, im, id] = iso.slice(0, 10).split('-').map(Number)
   if (ty && tm && td && iy && im && id) {
     const diffDays = Math.round((Date.UTC(iy, im - 1, id) - Date.UTC(ty, tm - 1, td)) / 86_400_000)
     if (diffDays === 1) return 'Tomorrow'
+    return new Date(Date.UTC(iy, im - 1, id)).toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    })
   }
-  return null
+  return dayLabel(iso) ?? iso
 }
 
 const COMING_UP_PAGE_SIZE = 3
@@ -184,9 +181,9 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
         )}
       </div>
       <p className="mt-0.5 text-sm text-gray-600">Public meetings</p>
-      <ul className="mt-3 space-y-2.5">
+      <ul className="mt-3 space-y-3">
         {visible.map((m) => {
-          const parts = comingUpDateParts(m.date)
+          const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
           const badge = comingUpBadge(m.date, today)
           const dateLabel = m.date === today ? 'Today' : dayLabel(m.date)
           const timeText = m.details[0] ?? ''
@@ -195,40 +192,32 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
           return (
             <li
               key={m.key}
-              className="flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md"
+              className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-gray-900 text-white shadow-sm transition-shadow hover:shadow-md"
               data-testid="coming-up-card"
             >
-              {/* Date tile replaces repeated generic chamber placeholder images (Target Sitemap Item D, #5131). */}
+              <StoryPicture name={pic} className="h-full w-full object-cover" sizes="(min-width: 1024px) 360px, 100vw" />
               <div
                 aria-hidden="true"
-                className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-teal-200 bg-teal-50 px-1.5 py-2 text-center"
-              >
-                <span className="text-[11px] font-bold leading-tight text-teal-800">{parts?.month ?? ''}</span>
-                <span className="text-xl font-bold leading-tight text-gray-900">{parts?.day ?? '—'}</span>
-                <span className="text-[11px] font-medium leading-tight text-gray-600">{parts?.weekday ?? ''}</span>
-              </div>
-              <div className="min-w-0 flex-1">
-                {(badge || m.canceled) && (
-                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                    {badge && (
-                      <span className="rounded-full bg-[#0f766e] px-2 py-0.5 text-[11px] font-semibold text-white">
-                        {badge}
-                      </span>
-                    )}
-                    {m.canceled && (
-                      <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
-                        Canceled
-                      </span>
-                    )}
-                  </div>
+                className="absolute inset-0 bg-gradient-to-t from-gray-950/95 via-gray-950/55 to-gray-950/20"
+              />
+              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-2.5">
+                <span className="rounded-full bg-gray-950/80 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
+                  {badge}
+                </span>
+                {m.canceled && (
+                  <span className="rounded-full bg-gray-950/85 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    Canceled
+                  </span>
                 )}
-                <h3 className="line-clamp-2 text-sm font-bold leading-snug text-gray-900">{m.title}</h3>
+              </div>
+              <div className="absolute inset-x-0 bottom-0 p-3">
+                <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white">{m.title}</h3>
                 {metaLine && (
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-700">
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-200">
                     {locationText ? (
-                      <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
+                      <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-gray-300" aria-hidden="true" />
                     ) : (
-                      <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
+                      <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-gray-300" aria-hidden="true" />
                     )}
                     <span className="truncate">{metaLine}</span>
                   </p>
@@ -239,7 +228,7 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
                     href={m.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950"
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 underline underline-offset-2 hover:text-white"
                   >
                     <DocumentTextIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{m.hrefLabel}</span>
@@ -544,7 +533,7 @@ function TownTopicsOverview({ place }: { place: Pick<PlaceIdentity, 'jurisdictio
 export default function TownFrontPage() {
   const place = useTown()
   const id = place.jurisdiction_id
-  useDocumentTitle(`Your Town: ${townLabel(place)}`)
+  useDocumentTitle(`Our Town: ${townLabel(place)}`)
   const today = localIsoDate(new Date())
 
   const list = useQuery({ queryKey: ['editions', 'list', id, 'live'], queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }) })
@@ -570,6 +559,7 @@ export default function TownFrontPage() {
     staleTime: 5 * 60_000,
   })
 
+  const events = usePlaceEvents(id)
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
   const stateNews = useStateNews(place.state_code, news.isSuccess && !hasNews)
@@ -626,6 +616,16 @@ export default function TownFrontPage() {
               onPick={setPicked}
               leadNews={hasNews ? news.data?.items[0] ?? null : null}
               newsLabel="Local news"
+              eventsBadge={
+                events.isSuccess && (events.data?.total ?? 0) > 0
+                  ? {
+                      count: events.data.total,
+                      to: townPath(id, 'events'),
+                      label: 'Local events',
+                      title: 'Shows, festivals, city and nonprofit events. Public meetings are listed separately under Meetings.',
+                    }
+                  : null
+              }
             />
           )}
           <div className="space-y-8">

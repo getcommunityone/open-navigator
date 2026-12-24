@@ -202,24 +202,12 @@ export type PhonePlaceState =
 
 type Saved = { state?: string | null; city?: string | null } | null | undefined
 
-/**
- * Where clicking "National" in the header goes from a single-town page (`/jurisdiction/*` or `/this-week/*`, #5131):
- * Home's national view, carrying the town in the query string so one tap back returns to that town even with nothing saved.
- */
-export function nationalPathFromTown(pagePlace: HeaderPlace): string {
-  const params = new URLSearchParams({ state: pagePlace.stateCode })
-  if (pagePlace.city) params.set('city', pagePlace.city)
-  params.set(SCOPE_PARAM, SCOPE_NATIONAL)
-  return `/?${params.toString()}`
-}
-
 /** What the phone header's selector shows on `pathname`: the ZIP field, or the town and which side is active. */
 export function phonePlaceState(pathname: string, search: URLSearchParams, saved: Saved, pagePlace?: HeaderPlace | null): PhonePlaceState {
   // A town page or its weekly edition (`headerPlaceState`'s `pagePlace`): the control names that town, never the saved
-  // one or "Find your town" over it, and keeps the National half so the header pill stays consistent and returns home
-  // nationally in one tap (#4576, #5131).
+  // one or "Find your town" over it. The page has no National side, so the town half only (#4576).
   const pageLabel = pagePlace ? headerPlaceLabel(pagePlace) : null
-  if (pageLabel) return { mode: 'toggle', place: pageLabel, active: 'place', canToggle: true }
+  if (pageLabel) return { mode: 'toggle', place: pageLabel, active: 'place', canToggle: false }
   const fromUrl = headerPlace(search, null)
   const savedPlace = headerPlace(new URLSearchParams(), saved)
   // #2719: a drilled state is the page's place on home, with National not selected.

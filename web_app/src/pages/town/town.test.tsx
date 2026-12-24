@@ -254,15 +254,11 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the Your Town eyebrow, date, name as heading, wrapped tabs with no overflow arrows, and one subscribe action (#4213, #5131)', () => {
+  it('has the date, the name as the heading, a link per tab, and one subscribe action (release review 2026-12-18)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
-    expect(html).toContain('<p class="place-banner__eyebrow">Your Town</p>')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
-    expect(html).toContain('flex-wrap')
-    expect(html).not.toContain('town-tabs-prev')
-    expect(html).not.toContain('town-tabs-next')
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
     expect(html.match(/Get Our Town Weekly/g)).toHaveLength(1)
     // Follow and topic alerts are in the box Get Our Town Weekly opens (TownFollow), not beside it.
@@ -471,16 +467,13 @@ describe('the front page', () => {
     location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
   }) // prettier-ignore
 
-  it('lists posted meetings as compact date-tile cards without repeated chamber photos, with time and room (#5131, Target Sitemap D)', () => {
+  it('lists posted meetings with their time, or "Time not posted", and their room', () => {
     const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
     const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
     expect(html).toContain('22 December 2026 · Time not posted')
     expect(html).toContain('Council Chamber')
     expect(html).toContain('29 December 2026 · 5:30 PM')
     expect(html).toContain('href="https://example.gov/notice"')
-    expect(html).toContain('>Dec<')
-    expect(html).toContain('>22<')
-    expect(html).not.toContain('data-story-picture')
     expect(TIME_NOT_POSTED).toBe('Time not posted')
   })
 
@@ -873,12 +866,12 @@ describe('NextEvents credits Ticketmaster (#4556)', () => {
   })
 })
 
-describe('town loading states (#4772, #5131)', () => {
+describe('town loading states (#4772)', () => {
   it('derives a readable heading from jurisdictionId while loading', () => {
-    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Your Town: Tuscaloosa')
-    expect(townPlaceholderTitle('testville_0100001')).toBe('Your Town: Testville')
-    expect(townPlaceholderTitle('01001')).toBe('Your Town')
-    expect(townPlaceholderTitle('')).toBe('Your Town')
+    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Our Town: Tuscaloosa')
+    expect(townPlaceholderTitle('testville_0100001')).toBe('Our Town: Testville')
+    expect(townPlaceholderTitle('01001')).toBe('Our Town')
+    expect(townPlaceholderTitle('')).toBe('Our Town')
   })
 
   it('shows a visible h1 heading while TownLayout is pending', () => {
@@ -888,7 +881,7 @@ describe('town loading states (#4772, #5131)', () => {
       </Routes>,
       '/jurisdiction/tuscaloosa_al_01125',
     )
-    expect(html).toContain('<h1 class="ld-page-title">Your Town: Tuscaloosa</h1>')
+    expect(html).toContain('<h1 class="ld-page-title">Our Town: Tuscaloosa</h1>')
     expect(html).toContain('aria-busy="true"')
   })
 })

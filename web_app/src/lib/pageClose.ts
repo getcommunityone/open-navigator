@@ -114,12 +114,10 @@ export const HUBS: ReadonlySet<string> = new Set([
 
 /**
  * Close shows on a sub-page. Hubs are named in `HUBS` rather than counted by path segments, so a one-segment sub-page
- * still has Close. A story carries its own Close, and a town's front page (`/jurisdiction/:id`, reached from `/your-town`)
- * is a hub too (#5131); its section sub-pages (`/jurisdiction/:id/meetings`, etc.) keep Close.
+ * still has Close. A story carries its own Close.
  */
 export function showsPageClose(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (/^\/stories\/[^/]+/.test(path)) return false
-  if (/^\/jurisdiction\/[^/]+$/.test(path)) return false
   return !HUBS.has(path)
 }

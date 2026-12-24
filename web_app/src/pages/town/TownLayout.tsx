@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { EnvelopeIcon } from '@heroicons/react/24/outline'
+import { ChevronLeftIcon, ChevronRightIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
@@ -27,6 +28,7 @@ import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -72,6 +74,41 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   const Name = front ? 'h1' : 'p'
   const crumbs = townCrumbs(place)
   const id = place.jurisdiction_id
+  // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
+  const strip = useRef<HTMLUListElement>(null)
+  const { pathname } = useLocation()
+  // #4568: the tabs cut off at either side fade there, so the reader sees there are more.
+  useScrollEdges(strip)
+  // On narrow screens, page the tab strip with prev/next buttons instead of showing a scrollbar.
+  const [edges, setEdges] = useState({ left: false, right: false })
+  useEffect(() => {
+    const ul = strip.current
+    if (!ul) return
+    const update = () => {
+      const next = scrollEdges(ul)
+      setEdges((prev) => (prev.left === next.left && prev.right === next.right ? prev : next))
+    }
+    const open = ul.querySelector<HTMLElement>('[aria-current="page"]')
+    if (open) ul.scrollLeft += open.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - open.offsetWidth) / 2
+    update()
+    ul.addEventListener('scroll', update, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    if (ro) {
+      ro.observe(ul)
+      for (const child of Array.from(ul.children)) ro.observe(child)
+    }
+    return () => {
+      ul.removeEventListener('scroll', update)
+      ro?.disconnect()
+    }
+  }, [pathname, weekly, events, news, schools, publicSafety])
+  const pageTabs = (dir: -1 | 1) => {
+    const ul = strip.current
+    if (!ul) return
+    const step = Math.max(120, Math.floor(ul.clientWidth * 0.75)) * dir
+    if (typeof ul.scrollBy === 'function') ul.scrollBy({ left: step, behavior: 'smooth' })
+    else ul.scrollLeft += step
+  }
   return (
     <div>
       <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600" data-testid="town-crumbs">
@@ -93,22 +130,36 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
 
       <PlacePhotoHeader placeName={townLabel(place)} photo={photo} fallbackPicture={fallbackPicture}>
         <div data-testid="town-masthead">
-          <p className="place-banner__eyebrow">Your Town</p>
+          <p className="place-banner__eyebrow">Our Town</p>
           <Name className="place-banner__name">{place.name}</Name>
           <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
         </div>
       </PlacePhotoHeader>
 
-      <nav aria-label={`${place.name} sections`} className="mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
-        <ul className="flex flex-wrap items-center gap-x-1 gap-y-0.5 py-1 sm:justify-center sm:py-0">
+      <nav aria-label={`${place.name} sections`} className="relative mt-3 flex items-center border-y-2 border-gray-900" data-testid="town-tabs">
+        {edges.left && (
+          <button
+            type="button"
+            onClick={() => pageTabs(-1)}
+            aria-label="Previous sections"
+            data-testid="town-tabs-prev"
+            className="z-10 flex h-11 w-9 shrink-0 items-center justify-center bg-[#fafaf9] text-gray-700 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0f766e] sm:hidden"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <ul
+          ref={strip}
+          className="flex min-w-0 flex-1 gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:overflow-visible"
+        >
           {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  `block whitespace-nowrap px-2.5 py-2 text-sm font-semibold sm:px-3 sm:py-3 sm:text-[15px] ${
+                  `block whitespace-nowrap px-3 py-3 text-[15px] font-semibold ${
                     isActive ? 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]' : 'text-gray-600 hover:text-gray-900'
                   }`
                 }
@@ -118,6 +169,17 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
             </li>
           ))}
         </ul>
+        {edges.right && (
+          <button
+            type="button"
+            onClick={() => pageTabs(1)}
+            aria-label="Next sections"
+            data-testid="town-tabs-next"
+            className="z-10 flex h-11 w-9 shrink-0 items-center justify-center bg-[#fafaf9] text-gray-700 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0f766e] sm:hidden"
+          >
+            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
@@ -185,13 +247,13 @@ export default function TownLayout() {
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
         {place.isPending && !placeFailed && (
           <>
-            <TownFallbackTitle title="Your Town" />
+            <TownFallbackTitle title="Our Town" />
             <PageSkeleton what="this town’s page" title={placeholderTitle} />
           </>
         )}
         {placeFailed && (
           <>
-            <TownFallbackTitle title="Your Town" />
+            <TownFallbackTitle title="Our Town" />
             <h1 className="ld-page-title mb-4">{placeholderTitle}</h1>
             <LoadError
               what="this town’s page"
