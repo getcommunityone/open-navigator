@@ -947,6 +947,15 @@ def pool_reads_site(row: dict[str, Any], recheck_after_days: int) -> bool:
     return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
 
 
+def reads_site_ahead(row: dict[str, Any], recheck_after_days: int) -> bool:
+    """True when the shared pool reads the place's website, also for a place with a stored channel link (#5185).
+
+    A stored link that is refused sends the place to its website. Read only then, one such site held up every place
+    behind it for minutes.
+    """
+    return pool_reads_site({**row, "scraped_youtube_channels": []}, recheck_after_days)
+
+
 async def discover_channels(
     rows: list[dict[str, Any]],
     state_code: str,
@@ -1555,7 +1564,7 @@ def open_site_reads(
 ) -> SharedSiteReads[Any] | None:
     """A website pool over every state's places, already reading the first ones; ``None`` when none need a read (#5176)."""
     reads = [
-        (row_key(r), str(r.get("website_url") or "").strip()) for r in rows if pool_reads_site(r, recheck_after_days)
+        (row_key(r), str(r.get("website_url") or "").strip()) for r in rows if reads_site_ahead(r, recheck_after_days)
     ]
     if not reads:
         return None
@@ -1578,10 +1587,10 @@ def as_websites_arrive(
     """
     waiting: dict[str, tuple[int, dict[str, Any]]] = {}
     for n, rows in rows_of.items():
-        now = [r for r in rows if not pool_reads_site(r, recheck_after_days)]
+        now = [r for r in rows if not reads_site_ahead(r, recheck_after_days)]
         if now:
             yield n, now
-        waiting.update({row_key(r): (n, r) for r in rows if pool_reads_site(r, recheck_after_days)})
+        waiting.update({row_key(r): (n, r) for r in rows if reads_site_ahead(r, recheck_after_days)})
     while waiting:
         keys = site_reads.wait_ready(at_least=min(ARRIVALS_AT_ONCE, len(waiting)))
         if not keys and not site_reads.running:

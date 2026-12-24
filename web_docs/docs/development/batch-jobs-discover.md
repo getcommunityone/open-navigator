@@ -257,7 +257,8 @@ Tests: `packages/scrapers/tests/test_discover_speedup_4586.py`.
 **One website pool for a whole size band (#5176).** `--order largest-first` runs every state inside a size band, and each
 state used to open and close its own website pool. The median batch was 5 places, so most slots sat empty. Now one pool
 (`SharedSiteReads` in `discover_speed.py`) stays open across the band's states, and places are taken in the order their
-websites arrive, so one slow site doesn't hold up the rest. A state is then worked in several rounds, and its found
+websites arrive, so one slow site doesn't hold up the rest. That includes places with a stored channel link, whose
+website is needed when the link is refused (#5185). A state is then worked in several rounds, and its found
 channels wait across them (`WebsitePhase`) until the batch is full or old enough, not one loader process a round. One request at a time per host still holds. The VPN check
 also asks the address service that answered last time first: a dead one had made each check take about 20 s, against
 0.6 s now. It takes only an IPv4 answer, since the home address it is compared with is IPv4.
