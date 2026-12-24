@@ -33,12 +33,14 @@ describe('MeetingFigures (#5286)', () => {
     expect(cameUpShare(5, 100)?.value).toBe(5)
   })
 
-  it('lists every topic with questions in the panel group', () => {
+  it('lists every topic as its own category', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <MeetingTopicsGroup topic="data-centers" question={null} onPick={() => {}} />
+        <MeetingTopicsGroup topic="license-plate-readers" question={null} onPick={() => {}} cameras={false} onPickCameras={() => {}} />
       </QueryClientProvider>,
     )
     for (const t of MEETING_TOPICS) expect(html).toContain(t.label)
+    expect(html).not.toContain('In a meeting')
+    expect(html).toContain('Camera locations')
   })
 })

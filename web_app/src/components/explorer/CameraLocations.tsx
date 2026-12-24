@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { MinusIcon, PlusIcon, VideoCameraIcon } from '@heroicons/react/24/outline'
 import { fetchAlprCameraCounties, fetchAlprCameraStates } from '../../api/alprCameras'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO } from '../../lib/dotMatrix'
 import CensusDrilldownStage, { type StageHoverInfo } from '../CensusDrilldownStage'
@@ -10,39 +9,6 @@ import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
-
-/** The metric panel's "Flock and license plate readers" group (#5286): where cameras are, not what meetings said. */
-export function CameraGroup({ active, onPick }: { active: boolean; onPick: () => void }) {
-  const [toggled, setToggled] = useState<boolean | null>(null)
-  const open = toggled ?? active
-  const Sign = open ? MinusIcon : PlusIcon
-  return (
-    <div className="overflow-hidden rounded-lg border border-slate-200">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setToggled(!open)}
-        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
-      >
-        <VideoCameraIcon className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden />
-        <span className="min-w-0 flex-1">Flock and license plate readers</span>
-        <Sign className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-      </button>
-      {open ? (
-        <div className="border-t border-slate-200 p-1.5">
-          <button
-            type="button"
-            aria-current={active ? 'true' : undefined}
-            onClick={onPick}
-            className={`block w-full rounded-md px-2 py-2 text-left text-sm ${active ? 'bg-indigo-100 font-medium text-indigo-900' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            Camera locations
-          </button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
 
 const fetchTopo = async (url: string) => (await fetch(url)).json()
 const noop = () => {}

@@ -455,10 +455,10 @@ run `npm install` in `web_app` and reload.
 
 A small cue at the bottom of the window ("Scroll", or "Swipe up" on a touch screen) appears when you have been still for a couple of seconds and there is another screen below. Pressing it goes to the next screen. It replaces the one-time hint that used to show on the first screen only.
 
-## In a meeting: topics and questions
+## Topics and questions
 
-On the map (`/data-explorer/map`), the **Metrics** panel has an **In a meeting** group. Open a topic, then pick one of
-its questions. Choose a figure to colour the map by it; the legend gives the range. Point at a state to read a quote and
+On the map (`/data-explorer/map`), the **Metrics** panel lists each topic (data centers, traffic safety and the rest)
+as its own category, after the census ones. Open a topic, then pick one of its questions. Choose a figure to colour the map by it; the legend gives the range. Point at a state to read a quote and
 watch the recording, and click it to see its counties. The line chart shows, by year, the share of recorded meetings
 where the topic came up. The address keeps the choice (`?meeting=<topic>&proposition=<question>&show=<figure>`).
 
@@ -470,8 +470,8 @@ where the topic came up. The address keeps the choice (`?meeting=<topic>&proposi
 
 A figure that is not on record shows a dash, and a place with too little on record is left pale.
 
-## Flock and license plate readers: camera locations
+## Camera locations
 
-A separate group in the panel (`?cameras=1`) colours each state, or each county of a state, by the number of license
-plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap (ODbL). These are counts of mapped cameras,
-not meetings, and the real number is likely higher.
+**Camera locations**, in the **Flock and license plate readers** category (`?cameras=1`), colours each state, or each
+county of a state, by the number of license plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap
+(ODbL). These are counts of mapped cameras, not meetings, and the real number is likely higher.

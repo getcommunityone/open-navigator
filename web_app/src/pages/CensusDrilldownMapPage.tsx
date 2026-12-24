@@ -48,7 +48,7 @@ import CensusMapLeftRail, { type CensusMapRailSection } from '../components/Cens
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
 import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
-import { CameraGroup, CameraMapView } from '../components/explorer/CameraLocations'
+import { CameraMapView } from '../components/explorer/CameraLocations'
 import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   type DrilldownView,
@@ -515,10 +515,13 @@ export default function CensusDrilldownMapPage() {
     setSearchParams(next)
   }, [searchParams, setSearchParams])
   const meetingGroup = (
-    <>
-      <CameraGroup active={cameras} onPick={onPickCameras} />
-      <MeetingTopicsGroup topic={meeting?.slug ?? null} question={searchParams.get('proposition')} onPick={onPickMeeting} />
-    </>
+    <MeetingTopicsGroup
+      topic={meeting?.slug ?? null}
+      question={searchParams.get('proposition')}
+      onPick={onPickMeeting}
+      cameras={cameras}
+      onPickCameras={onPickCameras}
+    />
   )
   const onVintageChange = useCallback(
     (year: string) => navigate(`/data-explorer/map/us/${year}/${metricSlug}?${searchParams.toString()}`),
