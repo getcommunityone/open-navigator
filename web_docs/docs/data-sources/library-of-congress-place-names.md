@@ -40,11 +40,22 @@ by our own population, so a stopped run has done the places that matter most. Wi
 5 seconds apart (`--delay`). Each new ID's record is read right after its batch, one at a time, 1 second apart
 (`--loc-delay`). Both identify as `open-navigator`. A 429 that says how long to wait is waited out once; a second one,
 a 403, or a 429 with no time stops the run. Places and IDs answered in the last 30 days (`--skip-days`) aren't asked
-again, and IDs a stopped run landed but didn't read are read first next time.
+again, and IDs a stopped run landed but didn't read are read first next time. A dropped
+connection gets one more try after a minute; a second drop stops the run, and running it again carries on.
 
-**Size.** 56,154 places, 281 Wikidata queries. On 2026-12-19 the 200 largest places took 4 minutes 31 seconds: 183
-had an ID, and all 184 records resolved as geographic headings. That's about 1.5 seconds a record. In Alabama, 39% of
-places had an ID, so a full run is roughly 22,000 records, about 9 hours.
+**Size.** The full run took about 12.5 hours, 23 to 24 December 2026, with `--source api --delay 10`: 56,154 places asked,
+20,604 IDs found, and 20,597 different records read, all of which resolved. It was stopped by six dropped connections and
+no refusals.
+
+## What we hold
+
+Local warehouse, 24 December 2026: `place_loc_name` has 20,085 rows.
+
+| Places | With a heading | Share |
+|---|---:|---:|
+| Counties | 3,090 of 3,222 | 96% |
+| Cities | 14,230 of 32,333 | 44% |
+| Towns and townships | 2,765 of 36,421 | 8% |
 
 ## Tables
 
@@ -61,8 +72,15 @@ Nothing is removed from bronze. An ID Wikidata drops leaves the staging view whe
 that stops resolving (404 or 410) is kept with its status and leaves `stg_loc__name_authority`.
 
 **Matching.** As with [place nicknames](./wikidata-place-nicknames.md): a county joins on its 5-digit geoid, a city on
-its 7-digit Census place geoid. When Wikidata gives a place more than one ID that resolves, `place_loc_name` uses the
-lowest, so the choice is stable, and lists the rest in `other_loc_ids`.
+its 7-digit Census place geoid. A town or township joins on its state and 5-digit Census code, when no city has that code,
+only one town in the state has it, and its name matches the heading's. The name check is there because Wikidata mixes up
+some neighbouring townships: it gives Oxford Township, Ohio the record of a Washington Township.
+
+The heading must also be in the place's own state. That left out 44 cities and counties whose Wikidata item points at
+another place's record, such as "Berry (France)" for Berry, Alabama.
+
+When Wikidata gives a place more than one ID that resolves, `place_loc_name` uses the lowest, so the choice is stable, and
+lists the rest in `other_loc_ids`.
 
 `place_loc_name` isn't in the Neon sync list. Publishing it there is a separate decision.
 
@@ -82,9 +100,9 @@ body, and raises `Blocked(...) from None` so tracebacks stay clean. Our shared `
 (`open-navigator/1.0 (communityone.com/about)`) was not changed; changing how we identify ourselves (for example adding
 a scheme or contact email for Wikimedia's User-Agent policy) is an owner decision.
 
-Wait at least 24 hours after the last `429` (`>= 2026-12-20 19:37 CST`) before retrying. Prefer a small check first
-with `--max-batches` / `--batch-size`, or use MediaWiki's separate `wbgetentities` Action API (`--source api`, up to 50
-items per request):
+**How it was solved.** The full run on 23 December used MediaWiki's separate `wbgetentities` API (`--source api`, up to 50
+places per request) 10 seconds apart, and had no `429`. Use the same for the next one. After any `429`, wait at least a day
+and try two small batches first:
 
 ```bash
 python -m ingestion.wikidata.place_loc_names --source api --max-batches 2 --delay 10
@@ -92,12 +110,13 @@ python -m ingestion.wikidata.place_loc_names --source sparql --batch-size 50 --m
 ```
 
 If both live endpoints throttle, the official Wikidata JSON dump (`https://dumps.wikimedia.org/wikidatawiki/`) avoids
-live query limits entirely. Once the full run finishes, run
-`hosting.dbt_guard -- build --select stg_wikidata__place_loc_id stg_loc__name_authority place_loc_name` and record the
-final row count and share of places with a heading here.
+live query limits entirely. After a run, run
+`hosting.dbt_guard -- build --select stg_wikidata__place_loc_id stg_loc__name_authority place_loc_name` and update
+the counts on this page.
 
 ## Not covered yet
 
+- Towns whose Census code is used by more than one town in the state, and towns whose name differs from the heading's.
 - Places with no ID on Wikidata. A search of id.loc.gov by name and state could find many of them, but the match needs
   checking before it is trusted.
 - Bodies and departments, such as "Tuscaloosa (Ala.). City Council". These are separate name records at the Library of
