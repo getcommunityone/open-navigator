@@ -64,7 +64,7 @@ export default function CensusMetricBrowserPanel({
   }, [activeThemeId])
 
   return (
-    <div className="flex h-full w-72 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="flex w-72 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
           Metrics
@@ -80,7 +80,7 @@ export default function CensusMetricBrowserPanel({
           <ChevronLeftIcon className="h-4 w-4" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2">
+      <div className="space-y-2 p-2">
         {themes.map((t) => {
           const isOpen = !!open[t.id]
           const Icon = THEME_ICONS[t.id] ?? Squares2X2Icon

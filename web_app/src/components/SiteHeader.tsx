@@ -1,4 +1,6 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
+import { DATA_EXPLORER_MATRIX } from '../utils/dataExplorerPaths'
+import { MATRIX_TAB_LABEL } from '../utils/matrixSuggest'
 import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
@@ -363,6 +365,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         {stayInformedSection(style, done)}
         {user.is_admin && (
           <>
+            <div style={menuSectionLabel}>Admin</div>
+            {/* Owner, 2026-12-24: the Analysis report is off the Data explorer tabs; admins open it here. */}
+            <button type="button" style={style} onClick={() => { done(); navigate(DATA_EXPLORER_MATRIX) }}>{MATRIX_TAB_LABEL}</button>
             <div style={menuSectionLabel}>Databricks</div>
             <a href={DATABRICKS_WORKSPACE_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Workspace ↗</a>
             <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>App ↗</a>
