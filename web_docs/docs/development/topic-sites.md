@@ -172,13 +172,14 @@ At `/stories/jobs-and-workforce` ([#5267](https://github.com/getcommunityone/ope
 |---|---|---|
 | Job services | `services` | What a job center does, then the ones nearest the town |
 | Job centers | `centers` | The map, open on job centers (`layer=jobs`) |
+| After a layoff | `layoff` | Where the state takes unemployment claims, and the way to a job center |
 | The reader's town | `town` | What the town's own meetings said, and what is coming up there |
 | Tax incentives | `incentives` | Local decisions that name a tax incentive or abatement, newest first |
 | More decisions | `decisions` | Decisions on the topic, then votes read from transcripts |
 | State laws | `laws` | State bills, then ballot measures |
 
 - **We list no job openings.** `GET /api/jobs` gives job centers, not jobs.
-- **Layoff notices** and **After a layoff** are left out: they have no source yet.
+- **Layoff notices** is left out: it has no source yet.
 
 ## Add a topic
 

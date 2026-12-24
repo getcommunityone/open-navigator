@@ -18,3 +18,11 @@ export async function fetchJobCentersNear(jurisdictionId: string): Promise<JobsN
   const res = await api.get<JobsNearPlace>('/jobs', { params: { jurisdiction_id: jurisdictionId } })
   return res.data
 }
+
+/** Where a state takes unemployment claims (#3129). Null when we hold no claim site or phone for it. */
+export type StateUnemploymentHelp = components['schemas']['StateUnemploymentHelp']
+
+export async function fetchUnemploymentHelp(state: string): Promise<StateUnemploymentHelp | null> {
+  const res = await api.get<StateUnemploymentHelp | null>('/jobs/unemployment-help', { params: { state } })
+  return res.data
+}

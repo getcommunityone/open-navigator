@@ -16,6 +16,7 @@ import TopicSiteDecisionSearch from './TopicSiteDecisionSearch'
 import TopicSiteEvents from './TopicSiteEvents'
 import TopicSiteHelp from './TopicSiteHelp'
 import TopicSiteJobCenters from './TopicSiteJobCenters'
+import TopicSiteLayoff from './TopicSiteLayoff'
 import TopicSiteRules from './TopicSiteRules'
 import TopicSiteState from './TopicSiteState'
 import { PickTown, TopicSiteTown, TopicSiteWhoDecides } from './TopicSiteTown'
@@ -62,7 +63,7 @@ export function tileLine(screens: readonly string[], lineOf: (id: string) => str
 /** What the page's label covers when it isn't the story's own place: the town, or the state, in the address. */
 function ownScope(s: SiteSection | null): 'town' | 'state' | null {
   if (s?.extra === 'town' || s?.extra === 'who-decides' || s?.extra === 'decision-search' || s?.town === 'asked') return 'town'
-  return s?.extra === 'state' || s?.extra === 'rental-rules' || s?.extra === 'crashes' || s?.extra === 'care-paying' ? 'state' : null
+  return s?.extra === 'state' || s?.extra === 'rental-rules' || s?.extra === 'crashes' || s?.extra === 'care-paying' || s?.extra === 'layoff' ? 'state' : null
 }
 
 /** One page of a topic site (#5254): the front page, or a menu page with the story's screens and what the site adds to them. */
@@ -125,6 +126,7 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'care-paying' && <TopicSiteCarePaying site={site} sectionId={section.id} stateCode={asked.stateCode} />}
       {section?.extra === 'care-before' && <TopicSiteCareBefore stateCode={asked.stateCode} city={asked.city} />}
       {section?.extra === 'job-centers' && asked.stateCode && asked.city && <TopicSiteJobCenters stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'layoff' && <TopicSiteLayoff site={site} sectionId={section.id} stateCode={asked.stateCode} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (

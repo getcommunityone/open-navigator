@@ -10,7 +10,7 @@ import type { HelpTag } from '../api/homelessResources'
 const ON_BY_DEFAULT: readonly string[] = []
 
 /** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
-export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help' | 'events' | 'decision-search' | 'care-near' | 'care-paying' | 'care-before' | 'job-centers'
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help' | 'events' | 'decision-search' | 'care-near' | 'care-paying' | 'care-before' | 'job-centers' | 'layoff'
 
 export interface SiteSection {
   /** The `?section=` value. */
@@ -182,10 +182,11 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
     subject: 'jobs and workforce',
     topicId: 100145,
     words: '"job training" or "workforce"',
-    // "After a layoff" and "Layoff notices" are left out: they have no source yet. We list no job openings.
+    // "Layoff notices" is left out: it has no source yet. We list no job openings.
     sections: [
       { id: 'services', label: 'Job services', title: 'Free help finding a job', screens: [], extra: 'job-centers', town: 'asked', line: 'The job centers nearest your town, with phone numbers.' },
       { id: 'centers', label: 'Job centers', title: 'Where the job centers are', screens: ['overview'], layer: 'jobs', line: 'American Job Centers on the map.' },
+      { id: 'layoff', label: 'After a layoff', title: 'After a layoff', screens: [], extra: 'layoff', line: 'Where to file for unemployment in your state, and who can help.' },
       { id: 'town', label: 'Your town', title: 'Jobs and workforce in your town', screens: [], extra: 'town', names: 'town' },
       { id: 'incentives', label: 'Tax incentives', title: 'What local bodies decided about tax incentives', screens: [], extra: 'decision-search', search: { q: '"tax incentive" or "tax abatement"', what: 'a tax incentive or tax abatement' }, line: 'Local decisions that name a tax incentive or abatement, newest first.' },
       { id: 'decisions', label: 'More decisions', title: 'More local decisions on jobs', screens: ['decided', 'actions'] },
