@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedPlace, headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
+import { carriedPlace, headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -90,10 +90,9 @@ describe('National in one click (#1285)', () => {
 })
 
 describe('a place change on a story starts it over (#1463)', () => {
-  it('sets ?screen=overview on National, a pick and the scope toggle', () => {
+  it('sets ?screen=overview on National and a pick', () => {
     expect(searchForNational('/stories/data-centers', sp('state=AL&screen=sites'), true)?.toString()).toBe('screen=overview')
     expect(searchAfterPick('/stories/data-centers', sp('state=AL&screen=sites'), { state: 'MA', city: 'Boston' }).toString()).toBe('screen=overview&state=MA&city=Boston')
-    expect(searchForScope('/stories/data-centers', sp('state=AL&screen=sites'), 'national', null).toString()).toBe('screen=overview')
   })
   it('keeps ?screen= elsewhere', () => {
     expect(searchForNational('/search', sp('state=AL&screen=x'), true)?.toString()).toBe('screen=x')

@@ -344,7 +344,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
             topicId={topicId}
             mapState={mapState ?? null}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} showBack={mapOnly} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
             {...buildTopicMapProps({
               slug: 'data-centers',
               subject: dcTopic,
