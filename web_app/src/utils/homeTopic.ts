@@ -42,10 +42,10 @@ export function tabKeyTarget(key: string, current: number, n: number): number | 
   return null
 }
 
-/** Pages whose subject is topics; hidden on `/` and `/stories` (the index hub already lists every topic card) so desktop and phone match (#4138, #5116, #5143). */
+/** Pages whose subject is topics; hidden on `/` and non-topic pages so home opens directly on National (#4138, #5116). */
 export function showsTopicRow(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/'
-  return path.startsWith('/stories/') || ['/challenge', '/browse-topics'].some((p) => path === p || path.startsWith(`${p}/`))
+  return ['/stories', '/challenge', '/browse-topics'].some((p) => path === p || path.startsWith(`${p}/`))
 }
 
 /**

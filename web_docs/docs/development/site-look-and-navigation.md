@@ -17,18 +17,21 @@ inconsistent (25 Nov 2026). Measured in a browser, they were three different sit
 
 ## Decision: every main link opens its own page
 
-Since 23 December 2026 (approved target sitemap items A & E, [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143); expanding the 16 December split in [#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header and phone bar share four identical links:
-**Your Town** (`/your-town`), **Topics / Stories** (`/stories`), **Maps / Explore** (`/data-explorer/map/us/2024/median_household_income`) and **Search** (`/search`), plus an authentication-only **Sign in** button. Each opens a page. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
+Since 16 December 2026 ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header's links are
+**Your Town** (`/your-town`), **Data Stories** (`/stories`) and **Search** (`/search`), and each opens a page. This replaces
+the rule of "every main tab is a home section" (#1191): home had grown to one page of nine sections, and a reader who pressed
+Search landed part-way down it. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
 bar and the place control: [Site navigation](../guides/site-navigation.md).
 
 Home answers three things, in this order: what the site is for, your town, and the story map.
 
-- **The place travels with the link.** On a scoped page (`?state=&city=`), header and footer links carry that place. Home takes it ahead of
+- **The place travels with the link.** On a scoped page (`?state=&city=`), a link carries that place. Home takes it ahead of
   the saved location, without overwriting it.
-- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/` → brand home mark; `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town; `/stories*` and
-  `/challenge*` → Topics / Stories; `/data-explorer*` → Maps / Explore; `/search` → Search. Nothing lights up while the
+- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/search` → Search; `/stories*` and
+  `/challenge*` → Data Stories; `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town. Nothing lights up while the
   reader scrolls home.
-- **A topic button in the header row** (Data centers, Jobs and workforce, …) opens `/stories/:id` directly (approved target sitemap item B, #5116). The row is hidden on `/` and `/stories` (whose cards already list every topic) so desktop and phone match (#5143).
+- **A topic button in the header row** (Data centers, Jobs and workforce, …) switches the home story in place and
+  scrolls to its headline and map (#2687). The scroll is instant when the reader prefers reduced motion.
 - **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections load their data, and
   stops as soon as the reader scrolls, clicks, presses a key or navigates. A hash for a section that moved opens its new page.
 - **The home Data stories section follows the home page's place** (`?state=&city=`). Its label, its counts and its links

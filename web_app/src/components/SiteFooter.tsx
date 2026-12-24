@@ -4,11 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ALERTS_PATH } from '../lib/siteAlerts'
 import { docsUrl } from '../utils/docsLinks'
-import { useSavedLocation } from '../contexts/LocationContext'
-import { carriedPlace, headerPlaceState, newsletterArchiveHref } from '../utils/headerPlace'
-import { queryFormLocation } from '../utils/storyPath'
 import { EXPLORE_LINKS } from './footerLinks'
 import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
@@ -104,23 +100,7 @@ const LEGAL = [
 const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
-  const { pathname, search } = useLocation()
-  const saved = useSavedLocation()
-  // The same place the header carries (#5143 review): a story's path URL (/stories/guns/alabama) and a drilled home state
-  // count, as in SiteHeader's carriedQuery, and Newsletters follows the header's place, saved town included.
-  const query = queryFormLocation(pathname, search).search
-  const place = carriedPlace(pathname, query)
-  const carried = place
-    ? `?${new URLSearchParams({ state: place.state, ...(place.city ? { city: place.city } : {}) }).toString()}`
-    : ''
-  const newslettersHref = newsletterArchiveHref(headerPlaceState(pathname, query, saved, null))
-  const withCarried = (href: string): string => {
-    if (!carried || href.startsWith('/data-explorer')) return href
-    const [pathPart, hashPart] = href.split('#')
-    const sep = pathPart.includes('?') ? '&' : '?'
-    const q = carried.slice(1)
-    return `${pathPart}${sep}${q}${hashPart ? `#${hashPart}` : ''}`
-  }
+  const { pathname } = useLocation()
   return (
     <footer
       data-site-footer
@@ -149,7 +129,7 @@ export default function SiteFooter() {
           {EXPLORE_LINKS.map((item) => (
             <Link
               key={item.href}
-              to={withCarried(item.href)}
+              to={item.href}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -172,31 +152,7 @@ export default function SiteFooter() {
         >
           <nav aria-label="Site" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
             <Link
-              to={newslettersHref}
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Newsletters
-            </Link>
-            <Link
-              to={ALERTS_PATH}
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Your alerts
-            </Link>
-            <Link
-              to={withCarried('/chat')}
+              to="/chat"
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -208,7 +164,7 @@ export default function SiteFooter() {
               Chat & Contact
             </Link>
             <Link
-              to={withCarried('/about')}
+              to="/about"
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -220,7 +176,7 @@ export default function SiteFooter() {
               About
             </Link>
             <Link
-              to={withCarried('/explore')}
+              to="/explore"
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -233,7 +189,7 @@ export default function SiteFooter() {
             </Link>
             {/* #1064: how anyone shown on the site asks for a correction or removal. */}
             <Link
-              to={withCarried('/corrections')}
+              to="/corrections"
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -246,7 +202,7 @@ export default function SiteFooter() {
             </Link>
             {/* #4768: footer-only page for researchers, local officials and legislatures. */}
             <Link
-              to={withCarried('/partners')}
+              to="/partners"
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -259,7 +215,7 @@ export default function SiteFooter() {
             </Link>
             {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
-              to={withCarried('/about#impact')}
+              to="/about#impact"
               style={{
                 fontSize: 13,
                 fontWeight: 600,

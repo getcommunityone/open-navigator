@@ -51,8 +51,8 @@ describe('topic pill scrolls to the map (#2687, #4138)', () => {
       ['data-stories', { behavior: 'auto', block: 'start' }],
     ])
   })
-  it('draws the topic row on topic drill-down pages only, never on home (/) or the /stories hub (#5143)', () => {
-    for (const p of ['/stories/guns/alabama', '/stories/data-centers', '/challenge/guns', '/browse-topics']) expect(showsTopicRow(p)).toBe(true)
-    for (const p of ['/', '/stories', '/stories/', '/search', '/your-town', '/jurisdiction/0177256', '/about', '/stories-old']) expect(showsTopicRow(p)).toBe(false)
+  it('draws the topic row on topic pages only, never on home (/)', () => {
+    for (const p of ['/stories', '/stories/guns/alabama', '/challenge/guns', '/browse-topics']) expect(showsTopicRow(p)).toBe(true)
+    for (const p of ['/', '/search', '/your-town', '/jurisdiction/0177256', '/about', '/stories-old']) expect(showsTopicRow(p)).toBe(false)
   })
 })
