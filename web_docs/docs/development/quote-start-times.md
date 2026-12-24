@@ -71,7 +71,7 @@ LocalView transcripts have text but no timings, so a quote from one plays from 0
   2026-12-09 beside the #2550 backfill, so it was cancelled); `topic_transcript_link.start_seconds` is cut with the
   #2550 backfill SQL, reading `events_text_search`.
 - **Measured (2026-12-09):** quotes with a start time among the seven active topics, three per state: 82.3% (878 of
-  1,067) before, 92.5% (987 of 1,067) after. The rest are Open Publica meetings (#2733) and videos without captions.
+  1,067) before, 92.5% (987 of 1,067) after. The rest were Open Publica meetings (filled by #2733, below) and videos without captions.
 - **Nightly (#2742):** step 3e of the nightly crawl runs the module with `--from-api http://localhost:8001 --limit 200`,
   so videos newly quoted on the map get timings the night they appear. After the rebuild, the dbt operation
   `recut_start_seconds` fills empty `start_seconds` for links whose transcript got segments in the last 36 hours
@@ -93,4 +93,6 @@ from `stg_openpublica__transcript` and leaves the 32 GB `event_documents` table 
   newest meetings first and commits every batch (`batch`, default 100 meetings; `max_batches`, default all), so it can
   stop and go on later.
 - **It stays filled:** when the nightly job cuts a link again, `topic_transcript_link` reads the same segments.
-- **Measured:** RESULT_2733
+- **Measured:** on 2026-12-24 the full run took 42 minutes for 56,133 meetings. Links with a start time went from 12,025 to
+  396,163 of 412,495 (96.0%). In a random sample of 200, the quote's words were heard between 30 seconds before and 60
+  seconds after the start in 196.
