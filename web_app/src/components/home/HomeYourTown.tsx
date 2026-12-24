@@ -131,7 +131,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             />
           )}
           {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
-          <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
+          <ComingUp items={upcoming} today={today} place={place.data} />
         </div>
       )}
       {place.data && hasNews && (
