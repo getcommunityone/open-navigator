@@ -87,6 +87,7 @@ Explore the issues shaping communities.
   - ✅ How we counted
   - ✅ Story sound, on or off *(added)*
   - ✅ Next story, and Close back to home *(added)*
+- 🟡 **Data centers topic site** `/stories/data-centers`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
 - ✅ **Data centers: 16 screens** `/stories/data-centers`
   - ✅ Overview
   - ✅ Coming up

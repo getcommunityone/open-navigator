@@ -1,5 +1,5 @@
-/** The only parameters a shared story address keeps: the place, the county drilled into on the map (#4269) and the screen (#1697, #4392). */
-const KEPT = ['state', 'city', 'county', 'screen'] as const
+/** The only parameters a shared story address keeps: the place, the county drilled into on the map (#4269), the screen (#1697, #4392) and a topic site's page (#5254). */
+const KEPT = ['state', 'city', 'county', 'screen', 'section'] as const
 
 /**
  * The address a reader shares for a story: the story's path with its place and screen, and nothing else. Tracking

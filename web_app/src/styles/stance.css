@@ -4527,3 +4527,37 @@ svg[data-hero-zoom] { animation: none !important; }
 .how-calculated-panel { position: fixed; z-index: 1000; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 10px 12px; border: 1px solid var(--rule, #d4d4d4); border-radius: 8px; background: var(--paper, #fff); color: var(--ink, #222); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); font-family: var(--font-body, system-ui, sans-serif); font-size: 13px; font-weight: 400; font-style: normal; letter-spacing: normal; line-height: 1.45; text-align: left; text-transform: none; white-space: normal; }
 .how-calculated-list { margin: 0; padding-left: 1.1em; list-style: disc; }
 .how-calculated-list li + li { margin-top: 4px; }
+
+/* A topic site's page (#5254): the story's screens one under the other, each as wide as the page and as tall as its content.
+   The story's paper, its big word, its card, its Back and Next and the hover card's column belong to the paged story, so they
+   are left out. `.topic-site-bit` is one of the story's controls (the place, Share) in the page's own heading. */
+.folio.topic-site-bit,
+.folio.topic-site-panels {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.stance-game.stance-story.topic-site-panels { padding-bottom: 0; }
+.folio.topic-site-panels.topic-site-after { margin-top: 24px; }
+.topic-site-bit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.topic-site-bit .story-share { position: static; }
+.topic-site-panels .stance-act { padding: 28px 0 32px; scroll-margin-top: 80px; }
+.topic-site-panels .stance-act:last-child { border-bottom: 0; }
+.stance-story.topic-site-panels[data-mode='stacked'] .stance-act .stance-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.topic-site-panels .stance-left { max-width: 48rem; }
+/* The map isn't fitted to one screen with the words beside it, so it can use the page's width. */
+.stance-story.topic-site-panels .stance-map-fit { --map-chrome: 300px; }
+.stance-story.topic-site-panels .stance-map-stage { max-width: calc(max(280px, 100svh - 260px) * 1.6); }
+.stance-story.topic-site-panels .stance-right .chart-frame svg.w-full { max-height: max(280px, 100svh - 300px); }
+.stance-story.topic-site-panels [data-screen='overview'] .stance-right { min-height: 0; }
+.stance-story.topic-site-panels .stance-headline { font-size: clamp(19px, 2vw, 24px); font-weight: 700; line-height: 1.25; }
+.topic-site-panels .stance-word,
+.topic-site-panels .stance-card,
+.topic-site-panels .stance-nav,
+.topic-site-panels .stance-more-below,
+.topic-site-panels .stance-left-more { display: none; }
+.stance-story.topic-site-panels .stance-act .stance-grid > .stance-card-slot { position: static; width: auto; height: auto; }
+/* A chart's tooltip holder sits at the end of the page. With no tooltip it is empty, and its padding showed as a strip below the footer. */
+body > .folio:empty { min-height: 0; padding: 0; border: 0; }

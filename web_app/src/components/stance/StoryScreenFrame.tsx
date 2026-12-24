@@ -35,7 +35,7 @@ function ColumnMoreBelow({ el, revision }: { el: HTMLDivElement | null; revision
 }
 import { Link } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useScreenActive } from './ActiveScreen'
+import { useAllScreens, useScreenActive } from './ActiveScreen'
 import { useScreenFit } from './useScreenFit'
 import { MapCardSlotProvider } from './MapCardSlot'
 import KineticText from './KineticText'
@@ -102,9 +102,11 @@ export default function StoryScreenFrame(props: Props) {
   const sectionRef = useRef<HTMLElement>(null)
   // On a phone the screen fits above the bottom bar (#1290): what doesn't fit waits behind "More".
   const [more, setMore] = useState(false)
-  const hasMore = useScreenFit(sectionRef, rightRef, p.active, more || !!p.glance)
+  // #5254: on a topic site's page a screen is as tall as what is in it, so nothing is fitted or folded.
+  const open = useAllScreens()
+  const hasMore = useScreenFit(sectionRef, rightRef, p.active, more || open || !!p.glance)
   // On a short desktop window the text column folds its lowest blocks behind the same control (#1940).
-  const columnMore = useColumnFit(leftRef, p.active, more || !!p.glance, p.children)
+  const columnMore = useColumnFit(leftRef, p.active, more || open || !!p.glance, p.children)
   useEffect(() => {
     if (!p.active) setMore(false)
   }, [p.active])

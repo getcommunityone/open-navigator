@@ -64,3 +64,7 @@ web_app/policy-dashboards/public/communityone_logo.svg -filter
 # Story pictures (#4347): small text SVGs (about 9 KB each), kept as normal blobs so the site deploy, which clones without
 # LFS, ships the real drawings. Last so it wins over the *.svg line above.
 web_app/public/story-pictures/** -filter
+
+# Before and after pictures of the new layout's steps (#5243): small, kept as normal blobs so they show in the pull request
+# and can be committed from sessions that can't upload LFS objects. Last so it wins over the *.png LFS line above.
+pull_requests/assets/new-layout/** -filter -diff -merge

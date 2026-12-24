@@ -24,6 +24,8 @@ interface Props {
   subject: string
   /** The page the "look wider" link opens (the story's own path), keeping the screen. */
   basePath: string
+  /** The query a link to a wider place carries; a topic site names its own page (#5254). */
+  widerQuery?: string
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -36,7 +38,7 @@ const FIRST_ITEMS = 5
  * ties it to the topic; then the state bills still open, dated by their last action. Only items with a real date from
  * today on. An empty scope says so and offers the next level up.
  */
-export default function UpcomingPanel({ topic, stateCode, city, scopeLabel, subject, basePath }: Props) {
+export default function UpcomingPanel({ topic, stateCode, city, scopeLabel, subject, basePath, widerQuery = 'screen=upcoming' }: Props) {
   const q = useTopicUpcoming(topic, stateCode, city)
   const [showAll, setShowAll] = useState(false)
   const title = (
@@ -62,7 +64,7 @@ export default function UpcomingPanel({ topic, stateCode, city, scopeLabel, subj
   }
   const d = q.data
   const items = showAll ? d.items : d.items.slice(0, FIRST_ITEMS)
-  const wider = broaderHref(basePath, d.broader, 'screen=upcoming')
+  const wider = broaderHref(basePath, d.broader, widerQuery)
   const bills = d.pending_bills
   const billsWhere = stateCode ? (d.state ?? stateCode) : 'any state'
 
