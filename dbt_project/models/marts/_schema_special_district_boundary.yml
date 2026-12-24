@@ -4,8 +4,8 @@ models:
   - name: special_district_boundary
     description: >
       Special-district service-area boundary polygons matched conservatively (1:1 only) to Census
-      special_districts (#2928). One row per jurisdiction_id. Stays local (not tagged serving) until
-      WA/TX loaders and zip_jurisdiction_overlap (#2927) integration are verified.
+      special_districts (#2928). One row per jurisdiction_id. Not served: the site reads
+      zip_special_district_overlap, which is built from it.
     config:
       materialized: table
       contract:

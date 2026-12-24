@@ -25,7 +25,7 @@ Layers:
   county          the county. Connecticut's blocks carry its 2020 counties, which our jurisdictions replaced with the
                   2022 planning regions, so there a block takes the region of its town (town codes didn't change).
   school_district the unified school district, else the elementary district. A separate high school district is left out.
-Special districts join when their boundaries load (#2928).
+Special districts are in zip_special_district_overlap (#2928): a home is in several at once, so they don't divide a ZIP.
 */
 
 with parts as (
