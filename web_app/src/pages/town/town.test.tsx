@@ -180,7 +180,8 @@ describe('local news on the front page (#4219)', () => {
     expect(html).toContain('data-testid="latest-news-pager"')
     expect(html).toContain('Showing 1–3 of 4')
     expect(html).toContain('Page 1 of 2')
-    expect(html).toContain('href="https://news.example/1"')
+    expect(html).toContain('href="/news/s1"')
+    expect(html).not.toContain('href="https://news.example/1"')
     expect(html).toContain('Example Times')
     expect(html).not.toContain('Council story 4')
     expect(html).not.toContain('href="/jurisdiction/testville_0100001/news"')
@@ -188,7 +189,7 @@ describe('local news on the front page (#4219)', () => {
 
   it('never shows a search as the story itself', () => {
     const html = draw(<LatestNews data={page([story(1, { url_kind: 'search', url: 'https://search.example/?q=1' })])} place={town} />)
-    expect(html).toMatch(/<h3[^>]*>Council story 1<\/h3>/)
+    expect(html).toMatch(/<h3[^>]*><a [^>]*href="\/news\/s1"[^>]*>Council story 1<\/a><\/h3>/)
     expect(html).toContain('Search for this story')
   })
 

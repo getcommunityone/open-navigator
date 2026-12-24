@@ -1425,7 +1425,10 @@ Each count has one unit and one number wherever it is printed.
 
 The Overview of the data center story and of every topic story ends with **In the news · `<scope>`**: up to five
 local-government news headlines for the story's topic and place, newest first. Each shows the outlet and date, then the
-headline as a link to the publisher (it opens in a new tab), with the topic's own word marked. The scope label is the
+headline as a link to our own story page (`/news/:id`, same tab,
+[#5294](https://github.com/getcommunityone/open-navigator/issues/5294)), with the topic's own word marked. The source
+links are on that page. A pasted story, which has only a search for its headline, also shows a labelled
+**Search for this story** link. The scope label is the
 page's own (`National`, a state, or a city on the data center story) and reads `?state=&city=` like the rest of the
 story. A topic story is counted by state, so its news is the state's or the nation's, never a city's. With none, the
 block says "No local-government news found for `<scope>` yet." On a phone the block waits behind "More on this screen"
