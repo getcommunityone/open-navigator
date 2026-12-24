@@ -15,7 +15,7 @@ function draw(topic: string, data: unknown, state?: string, stateName: string | 
     <QueryClientProvider client={client}>
       <TopicThingCount thing={TOPIC_THINGS[topic]!} stateCode={state} stateName={stateName} blurb="What it is about." />
     </QueryClientProvider>,
-  ).replace(/<button[\s\S]*?<\/button>/g, '').replace(/<[^>]+>/g, '').trim()
+  ).split(/<button[\s\S]*?<\/button>/).join('').split(/<[^>]+>/).join('').trim()
 }
 
 describe('one real count per topic tile (#5250)', () => {
