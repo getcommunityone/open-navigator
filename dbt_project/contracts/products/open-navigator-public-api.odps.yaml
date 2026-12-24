@@ -520,6 +520,11 @@ outputPorts:
   contractId: open-navigator-public-zip_jurisdiction_overlap
   type: table
   description: 'One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census 2020 blocks (public domain).'
+- name: zip_special_district_overlap
+  version: 1.0.0
+  contractId: open-navigator-public-zip_special_district_overlap
+  type: table
+  description: 'One row per ZIP (2020 ZCTA) x special district: the people of the ZIP living inside the district''s boundary, from Census 2020 blocks (public domain) and the government boundary files in special_district_boundary.'
 - name: census_block_group
   version: 1.0.0
   contractId: open-navigator-public-census_block_group
