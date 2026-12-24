@@ -4,68 +4,28 @@ branch: feat/2536-primary-governing-body
 title: "feat(dbt): give every government one main governing body, and say where its name comes from"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: a69734ec8bb3e6886127180207e0d71c03a9df26
-verdict: approve
+reviewer: Claude Opus 5.6
+head_sha: c1b05463096970dbf973dbbe6237a4a104208265
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(dbt): give every government one main governing body, and say where its name comes from
+# Review of #5227
 
-## Summary
-
-Automated review (#648) for PR #5227 on `feat/2536-primary-governing-body`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `api/routes/governing_bodies.py`
-- `dbt_project/contracts/governing_body.odcs.yaml`
-- `dbt_project/dbt_project.yml`
-- `dbt_project/models/intermediate/_schema_int_governing_body__source_name.yml`
-- `dbt_project/models/intermediate/int_governing_body__source_name.sql`
-- `dbt_project/models/marts/_schema_governing_body.yml`
-- `dbt_project/models/marts/coverage_daily.sql`
-- `dbt_project/models/marts/governing_body.sql`
-- `dbt_project/seeds/_schema_governing_body_default_names.yml`
-- `dbt_project/seeds/governing_body_default_names.csv`
-- `dbt_project/tests/assert_one_primary_governing_body_2536.sql`
-- `tests/test_api_governing_bodies.py`
-- `tests/test_governing_body_default_names_2536.py`
-- `web_app/src/components/bodies/WhoGoverns.test.tsx`
-- `web_app/src/components/bodies/WhoGoverns.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/governingBodies.ts`
-- `web_app/src/pages/BodyDetail.tsx`
-- `web_docs/docs/data-sources/governing-body-names.md`
-- `web_docs/docs/development/governing-bodies.md`
-
-## CI Status
-
-See the PR checks on `a69734ec8bb3`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
+## 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+## What was checked
 
-None from automated heuristics.
+- **Data rules:** SQL only in dbt; explicit primary key and foreign key kept; `name_source` is not null with accepted values; the contract file is regenerated.
+- **No made-up data:** a place with no government gets no body. A name we can't confirm is `default`, unseen bodies are never listed, and a shown default says it isn't confirmed. Names that vary in a state are neutral labels.
+- **Local build:** 77 of 77 steps passed. 52,430 governments have exactly one main body. No old `governing_body` row was lost, and `meeting_body` (168,253) and `body_membership` (36,038) are unchanged in size, with their foreign keys in place.
+- **API on real data:** Tuscaloosa, AL `observed`; Louise, MS "Board of Aldermen" `source`; Mathis ISD "Board of Trustees" `source`.
+- **Older served copies:** `name_source` is read through `to_jsonb`, so a copy without the column answers null.
+- **Tests:** 154 Python and 30 page tests passed; type check clean.
 
-### 🔵 Nit (Minor)
+## Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The Census report's usual name has exceptions (first-class Pennsylvania townships, Nebraska counties with supervisors). The docs say so, and those names are never shown as confirmed.
+- CivicPatch-named bodies now count in `coverage_daily`: 14,667 bodies have a source, up from 13,534.
+- `api.types.ts` also picks up the claim routes missed in #5115.
