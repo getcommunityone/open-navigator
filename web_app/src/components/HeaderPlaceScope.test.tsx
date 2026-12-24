@@ -17,10 +17,11 @@ const html = (path: string, pagePlace: { stateCode: string; city: string | null 
   )
 
 describe('HeaderPlaceScope on a town page (#4576, #5131)', () => {
-  it('with nothing saved, names the page town and keeps the National toggle instead of "Find your town"', () => {
+  it('with nothing saved, names the page town and keeps the National toggle instead of "All U.S."', () => {
     saved = null
     const h = html('/jurisdiction/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
+    expect(h).not.toContain('All U.S.')
     expect(h).not.toContain('Find your town')
     expect(h).toContain('National')
   })
