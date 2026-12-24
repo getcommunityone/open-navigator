@@ -5,7 +5,7 @@ title: "fix(batch-jobs): Discover bar counts places searched, so a finished filt
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: 02109a0a26c1f48030f8c76bcf0c72d59a651c82
+head_sha: a652bfb5dacb7aab3d7555b03e12bb2f3b2a1766
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5219 on `fix/5216-discover-bar-searched`. Heuris
 
 ## Scope of Change
 
+- `pull_requests/pr-5219-review.md`
 - `web_app/src/lib/discoverSplit.test.ts`
 - `web_app/src/lib/discoverSplit.ts`
 - `web_app/src/pages/BatchJobStatusPage.tsx`
@@ -25,7 +26,7 @@ Automated review (#648) for PR #5219 on `fix/5216-discover-bar-searched`. Heuris
 
 ## CI Status
 
-See the PR checks on `02109a0a26c1`.
+See the PR checks on `a652bfb5dacb`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
