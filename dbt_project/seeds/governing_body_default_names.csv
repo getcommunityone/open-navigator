@@ -1,0 +1,113 @@
+state_code,jurisdiction_type,government_form,body_name,name_basis
+AK,county,,Borough Assembly,census_2022
+AL,county,,County Commission,census_2022
+AR,county,,Quorum Court,census_2022
+AR,school_district,,Board of Directors,census_2022
+AZ,county,,Board of Supervisors,census_2022
+CA,county,,Board of Supervisors,census_2022
+CO,county,,Board of County Commissioners,census_2022
+CO,school_district,,Board of Education,census_2022
+CT,school_district,,Board of Education,census_2022
+FL,county,,Board of County Commissioners,census_2022
+FL,school_district,,School Board,census_2022
+GA,county,,Board of County Commissioners,census_2022
+GA,school_district,,Board of Education,census_2022
+HI,county,,County Council,census_2022
+IA,county,,Board of Supervisors,census_2022
+IA,school_district,,Board of Directors,census_2022
+ID,county,,Board of County Commissioners,census_2022
+ID,school_district,,Board of Trustees,census_2022
+IL,county,,County Board,census_2022
+IL,city,village,Village Board,observed
+IL,town,,Township Board,census_2022
+IN,county,,Board of Commissioners,census_2022
+IN,city,city,Common Council,census_2022
+IN,town,,Township Board,census_2022
+KS,county,,Board of County Commissioners,census_2022
+KS,town,,Township Governing Body,generic
+KS,school_district,,Board of Education,census_2022
+KY,county,,Fiscal Court,census_2022
+KY,school_district,,Board of Education,census_2022
+LA,county,,Parish Governing Body,generic
+LA,school_district,,School Board,census_2022
+MA,county,,Board of County Commissioners,census_2022
+MA,town,,Board of Selectmen,census_2022
+MA,school_district,,School Committee,census_2022
+MD,school_district,,Board of Education,census_2022
+ME,county,,Board of County Commissioners,census_2022
+ME,town,,Select Board,census_2022
+MI,county,,Board of County Commissioners,census_2022
+MI,city,village,Village Council,observed
+MI,town,,Township Governing Body,generic
+MI,school_district,,Board of Education,census_2022
+MN,county,,County Board of Commissioners,census_2022
+MN,town,,Board of Supervisors,census_2022
+MO,county,,County Commission,census_2022
+MO,town,,Township Governing Body,generic
+MS,county,,Board of Supervisors,census_2022
+MS,city,town,Board of Aldermen,civicpatch
+MT,county,,Board of County Commissioners,census_2022
+MT,school_district,,Board of Trustees,census_2022
+NC,county,,Board of County Commissioners,census_2022
+NC,school_district,,Board of Education,census_2022
+ND,county,,Board of County Commissioners,census_2022
+ND,town,,Board of Township Supervisors,census_2022
+ND,school_district,,School Board,census_2022
+NE,county,,Board of Commissioners,census_2022
+NE,city,village,Board of Trustees,census_2022
+NE,town,,Township Board,census_2022
+NH,county,,Board of County Commissioners,census_2022
+NJ,county,,Board of County Commissioners,census_2022
+NJ,town,,Township Governing Body,generic
+NJ,school_district,,Board of Education,census_2022
+NM,county,,Board of County Commissioners,census_2022
+NV,county,,Board of County Commissioners,census_2022
+NV,school_district,,Board of Trustees,census_2022
+NY,city,village,Village Board,observed
+NY,town,,Town Board,census_2022
+OH,county,,Board of County Commissioners,census_2022
+OH,city,village,Village Council,observed
+OH,town,,Board of Township Trustees,census_2022
+OH,school_district,,Board of Education,census_2022
+OK,county,,Board of County Commissioners,census_2022
+OK,school_district,,Board of Education,census_2022
+OR,county,,Board of County Commissioners,census_2022
+PA,county,,Board of County Commissioners,census_2022
+PA,town,,Board of Supervisors,census_2022
+PA,school_district,,Board of School Directors,census_2022
+PR,county,,Municipal Governing Body,generic
+RI,town,,Town Council,census_2022
+RI,school_district,,School Committee,census_2022
+SC,county,,County Council,civicpatch
+SC,city,town,Town Council,civicpatch
+SC,school_district,,Board of Trustees,civicpatch
+SD,county,,Board of Commissioners,census_2022
+SD,town,,Board of Supervisors,census_2022
+SD,school_district,,School Board,census_2022
+TN,county,,County Legislative Body,census_2022
+TN,school_district,,Board of Education,census_2022
+TX,county,,Commissioners Court,census_2022
+TX,school_district,,Board of Trustees,census_2022
+UT,school_district,,Board of Education,census_2022
+VA,county,,Board of Supervisors,census_2022
+VA,school_district,,School Board,census_2022
+VT,city,city,City Council,observed
+VT,city,village,Board of Trustees,census_2022
+VT,town,,Selectboard,census_2022
+WA,county,,Board of County Commissioners,census_2022
+WA,school_district,,Board of Directors,census_2022
+WI,county,,County Board of Supervisors,census_2022
+WI,city,village,Village Board,observed
+WI,town,,Town Board of Supervisors,census_2022
+WI,school_district,,School Board,census_2022
+WV,county,,County Commission,census_2022
+WV,school_district,,Board of Education,census_2022
+WY,county,,Board of County Commissioners,census_2022
+WY,school_district,,Board of Trustees,census_2022
+US,county,,County Governing Body,generic
+US,city,,City Council,observed
+US,city,borough,Borough Council,observed
+US,city,town,Town Council,observed
+US,city,village,Village Governing Body,generic
+US,town,,Town Governing Body,generic
+US,school_district,,School Board,generic

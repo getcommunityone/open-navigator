@@ -131,7 +131,8 @@ agenda_90 as (
 ),
 -- bodies, members and district maps
 governing_body_set as (
-    select distinct jurisdiction_id from {{ ref('governing_body') }}
+    -- #2536: every government now has a row; coverage counts the bodies a meeting, roster or source names.
+    select distinct jurisdiction_id from {{ ref('governing_body') }} where sources <> ''
 ),
 current_members as (
     select distinct jurisdiction_id from {{ ref('body_membership') }} where is_current

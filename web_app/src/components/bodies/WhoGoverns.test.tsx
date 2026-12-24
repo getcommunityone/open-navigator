@@ -53,6 +53,15 @@ describe('WhoGoverns', () => {
     expect(out).toContain('42 meetings on file · Members not on file')
   })
 
+  it('says when a body is shown under its usual name, and only then (#2536)', () => {
+    const [council, pz] = data.bodies
+    const named = (name_source: string) =>
+      html(<WhoGoverns data={{ ...data, bodies: [{ ...council, name_source }, pz] }} />)
+    expect(named('default')).toContain('Usual name for this kind of body')
+    expect(named('observed')).not.toContain('Usual name')
+    expect(named('source')).not.toContain('Usual name')
+  })
+
   it('shows an explicit empty state', () => {
     const out = html(<WhoGoverns data={{ ...data, bodies: [] }} />)
     expect(out).toContain('No governing bodies on file for Tuscaloosa yet.')

@@ -40,6 +40,8 @@ export interface GoverningBody {
   body_name: string
   body_type: string
   is_primary: boolean
+  /** Where body_name comes from (#2536): a 'default' is the usual name for its state and type, not confirmed here. */
+  name_source?: 'observed' | 'source' | 'default' | string | null
   meeting_count: number
   first_meeting_date: string | null
   last_meeting_date: string | null
@@ -248,6 +250,9 @@ export function officialsHeard(bodies: GoverningBody[], limit = 8): HeardOfficia
     .sort((a, b) => (b.last_heard_date ?? '').localeCompare(a.last_heard_date ?? '') || b.meetings_heard - a.meetings_heard)
     .slice(0, limit)
 }
+
+/** Said wherever a body is shown under its usual name rather than one a meeting or source gives (#2536). */
+export const USUAL_NAME_NOTE = 'Usual name for this kind of body. We have not confirmed it here.'
 
 /** Bodies worth listing: a body with meetings or members. Primary first, then by meetings on file (API order). */
 export function listedBodies(bodies: GoverningBody[]): GoverningBody[] {

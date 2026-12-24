@@ -1,0 +1,44 @@
+version: 2
+
+# #2536: default names for a government's main body. Docs: web_docs/docs/data-sources/governing-body-names.md
+
+seeds:
+  - name: governing_body_default_names
+    description: >
+      The usual name of the main governing body, one row per state x jurisdiction type x form of government. Used only
+      when no meeting and no named source gives the body's own name; governing_body marks those rows name_source
+      'default'. Where a state uses several names, the row is neutral ("Parish Governing Body").
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [state_code, jurisdiction_type, government_form]
+    columns:
+      - name: state_code
+        description: "2-letter state code, or US for every state without its own row."
+        data_tests: [not_null]
+      - name: jurisdiction_type
+        description: "county | city | town | school_district, as in jurisdictions."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['county', 'city', 'town', 'school_district']
+      - name: government_form
+        description: "city | town | village | borough for an incorporated place (its Census legal form); null for any."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['city', 'town', 'village', 'borough']
+      - name: body_name
+        description: "The usual name."
+        data_tests: [not_null]
+      - name: name_basis
+        description: >
+          Where the usual name comes from: census_2022 (Census Bureau, Individual State Descriptions: 2022), civicpatch
+          (the name CivicPatch gives most such bodies in the state), observed (the name most such bodies use in the
+          meetings we hold) or generic (a neutral label, because names vary or we have no source).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['census_2022', 'civicpatch', 'observed', 'generic']
