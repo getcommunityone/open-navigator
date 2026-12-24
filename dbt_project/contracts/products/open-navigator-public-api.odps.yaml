@@ -230,6 +230,11 @@ outputPorts:
   contractId: open-navigator-public-grant_opportunity
   type: table
   description: One row per Grants.gov federal funding opportunity (prospective grants open / forecasted for application), from stg_grants_gov__opportunity.
+- name: funder_topic_state
+  version: 1.0.0
+  contractId: open-navigator-public-funder_topic_state
+  type: table
+  description: 'Who funds job and workforce nonprofits, by recipient state (#2838): one row per funder EIN, topic and state, from the grants reported on IRS Forms 990 and 990-PF for the three most recent tax years held.'
 - name: tag
   version: 1.0.0
   contractId: open-navigator-public-tag

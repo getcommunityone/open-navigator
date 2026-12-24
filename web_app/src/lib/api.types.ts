@@ -3303,6 +3303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/funding/funders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funding Funders
+         * @description Who funds job and workforce nonprofits in a state, largest total first, from grants reported to the IRS.
+         */
+        get: operations["funding_funders_api_funding_funders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/funding/grants": {
         parameters: {
             query?: never;
@@ -13079,6 +13099,45 @@ export interface components {
             top_grants: components["schemas"]["GrantLine"][];
             /** Total Amount */
             total_amount?: number | null;
+        };
+        /** Funder */
+        Funder: {
+            /** Grant Count */
+            grant_count: number;
+            /** Grantor Ein */
+            grantor_ein: string;
+            /** Grantor Name */
+            grantor_name?: string | null;
+            /** Latest Tax Year */
+            latest_tax_year: string;
+            /** Source Url */
+            source_url: string;
+            /** Total Amount */
+            total_amount: number;
+        };
+        /** Funders */
+        Funders: {
+            /** As Of */
+            as_of?: string | null;
+            /** First Tax Year */
+            first_tax_year?: string | null;
+            /**
+             * Funder Count
+             * @default 0
+             */
+            funder_count: number;
+            /**
+             * Grant Count
+             * @default 0
+             */
+            grant_count: number;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Funder"][];
+            /** Latest Tax Year */
+            latest_tax_year?: string | null;
         };
         /** FundingGrant */
         FundingGrant: {
@@ -30561,6 +30620,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotifyState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    funding_funders_api_funding_funders_get: {
+        parameters: {
+            query: {
+                /** @description The topic. Only 'jobs-and-workforce'. */
+                topic: "jobs-and-workforce";
+                /** @description 2-letter code of the state the grants went to. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Funders"];
                 };
             };
             /** @description Validation Error */
