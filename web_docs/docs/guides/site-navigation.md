@@ -77,7 +77,7 @@ pages are `/stories*`, `/search`, `/jurisdictions`, `/browse-topics`, `/browse-c
 | `?state=&city=` in the URL (or town page) | `[📍 Tuscaloosa, AL ▾ \| National]`: the town half opens `LocationPickerDialog` (which also offers one-click `Show all of <State>` broadening when a city is selected); `National` switches to national scope in one tap |
 | National chosen while a town is saved | `[📍 Tuscaloosa, AL \| National]`: `National` is active, and the town half returns to the town in one tap |
 
-The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), opened from the header's single place switcher (Home headlines keep the place name as plain text rather than duplicating the switcher, #5189). The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`), offers one-click `Show all of <State>` broadening when scoped to a city, closes on Escape, the ✕ or a tap outside, and gives focus back to the control that opened it. Nothing is hard-coded. The rules are `headerPlaceState()` and `phonePlaceState()` in `web_app/src/utils/headerPlace.ts`.
+The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), opened from the header's place switcher and from the place in Home's headline (its inline town finder, target sitemap item C, #5104). The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`), offers one-click `Show all of <State>` broadening when scoped to a city, closes on Escape, the ✕ or a tap outside, and gives focus back to the control that opened it. Nothing is hard-coded. The rules are `headerPlaceState()` and `phonePlaceState()` in `web_app/src/utils/headerPlace.ts`.
 
 A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 

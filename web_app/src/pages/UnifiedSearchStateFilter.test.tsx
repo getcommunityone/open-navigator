@@ -97,15 +97,14 @@ describe('Filters in use (#4267, #5123)', () => {
     expect(page('?q=zoning')).not.toContain('href="/who-governs"')
   })
 
-  it('renders a uniform Home › Search breadcrumb carrying scope back to Home without repeating state/city (#5177, #5189)', () => {
+  it('renders a uniform Home / Search / State / City breadcrumb that carries and broadens scope (#5177)', () => {
     const html = page('?q=housing&state=AL&city=Tuscaloosa')
-    const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
-    const crumbText = crumbs.replace(/<[^>]+>/g, '')
     expect(html).toContain('data-testid="search-crumbs"')
-    expect(crumbs).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
-    expect(crumbs).toMatch(/aria-current="page"[^>]*>Search<\/span>/)
-    expect(crumbText).not.toContain('Alabama')
-    expect(crumbText).not.toContain('Tuscaloosa')
+    expect(html).toContain('aria-label="Breadcrumb"')
+    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/search\?q=housing"[^>]*>Search<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/search\?q=housing&amp;state=AL"[^>]*>Alabama<\/a>/)
+    expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
     expect(html).not.toContain('Back to home')
   })
 

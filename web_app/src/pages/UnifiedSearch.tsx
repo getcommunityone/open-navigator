@@ -1878,11 +1878,27 @@ function UnifiedSearchInner() {
     if (selectedCity) homeParams.set('city', selectedCity)
   }
   const homeTo = homeParams.toString() ? `/?${homeParams}` : '/'
-  // Uniform Home › Search breadcrumb (#5189), matching Your Town, Topics / Stories, and How it works;
-  // the header place switcher and Filters drawer handle place display and broadening.
+  const stateLabel = selectedState ? (expandStateName(selectedState) || selectedState) : ''
+  const nationalSearch = patchSearch(searchParams, { state: null, city: null, body: null, widen: null, jurisdiction_details: null }).toString()
   const searchCrumbs: BreadcrumbItem[] = [
     { label: 'Home', to: homeTo },
-    { label: 'Search' },
+    ...(selectedState
+      ? [
+          {
+            label: 'Search',
+            to: nationalSearch ? `/search?${nationalSearch}` : '/search',
+          },
+          ...(selectedCity
+            ? [
+                {
+                  label: stateLabel,
+                  to: `/search?${patchSearch(searchParams, { city: null, body: null, widen: null, jurisdiction_details: null })}`,
+                },
+                { label: selectedCity },
+              ]
+            : [{ label: stateLabel }]),
+        ]
+      : [{ label: 'Search' }]),
   ]
   // The phone Filters button moves beside Sort only where that row renders (it needs the tab counts); while the counts
   // load or if they fail, the header button stays so Filters is never out of reach on a phone.

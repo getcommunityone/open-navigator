@@ -428,7 +428,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
-            {/* #5189: place stays plain text here so the header place switcher is the single place control on Home. */}
+            {/* The place in the title is the place control (#1206), the inline town finder of target sitemap item C (#5104). */}
             <HomeStoryTitle
               id="home-story-dc"
               className="font-display home-story-headline"
@@ -437,12 +437,13 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
               caption={dcHero}
               topic={dcTopic}
               scope={scope}
+              onPlaceApply={applyPlace}
               topicControl={topicControl}
             />
             </>}
             rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
-            {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} subhead={dcSubhead} />}
+            {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* #3687: its room is held (two lines, or one on a wide screen's national card), so the map under it on a phone doesn't drop. */}
             {pending && (
               <div className="home-story-subhead is-pending ld-in" data-loading="" style={{ minHeight: phone || scope.stateCode ? '2lh' : '1lh' }}>

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
+import PlaceControl from '../stance/PlaceControl'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
@@ -49,6 +50,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const city = scope.city
   const place = city ? `${city}, ${stateCode}` : (scope.state ?? 'America')
   const subject = topic.name.toLowerCase()
+  const [openPlace, setOpenPlace] = useState(false)
   const [sp, setSp] = useSearchParams()
   // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
   const mapDrill = useMapDrill()
@@ -118,8 +120,13 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const mapOnly = mapDrill.state != null
   const mapToCountry = () => (stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
   const topicWord = topicControl ? <TopicSelect word={topic.name} control={topicControl} /> : topic.name
-  // #5189: place stays plain text in the headline so the header place switcher is the single place control on Home.
-  const placeBlank = place
+  const placeBlank = onPlaceApply ? (
+    <span className="home-place-nowrap">
+      <PlaceControl variant="blank" themeClassName="home-place" display={place} stateCode={stateCode} city={city} open={openPlace} onOpenChange={setOpenPlace} onApply={onPlaceApply} />
+    </span>
+  ) : (
+    place
+  )
 
   const plainTitle = none
     ? `No recorded meeting in ${place} has discussed ${topic.name} in ${yearLabel}.`

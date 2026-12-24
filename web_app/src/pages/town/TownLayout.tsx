@@ -29,7 +29,7 @@ import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
@@ -83,18 +83,20 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
     }
   }
   const homeTo = homeParams.toString() ? `/?${homeParams}` : '/'
-  // Uniform Home › Your Town (› Section) breadcrumb (#5189), matching Topics / Stories, Search, and How it works
-  // while the header place switcher names the active town.
-  const townBreadcrumbItems: BreadcrumbItem[] = activeSubTab
-    ? [
-        { label: 'Home', to: homeTo },
-        { label: 'Your Town', to: `/jurisdiction/${encodeURIComponent(id)}` },
-        { label: activeSubTab.label },
-      ]
-    : [
-        { label: 'Home', to: homeTo },
-        { label: 'Your Town' },
-      ]
+  // Home › Your Town › State › County › Town (› Section) (#5177, #5189): the section named as in the top nav, then the
+  // place's own hierarchy, so the state's places and the county's page stay one click up from every town page.
+  const placeCrumbs: BreadcrumbItem[] = townCrumbs(place)
+  const townBreadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Home', to: homeTo },
+    { label: 'Your Town', to: '/your-town' },
+    ...(activeSubTab
+      ? [
+          ...placeCrumbs.slice(0, -1),
+          { label: place.name, to: `/jurisdiction/${encodeURIComponent(id)}` },
+          { label: activeSubTab.label },
+        ]
+      : placeCrumbs),
+  ]
   return (
     <div>
       <PageBreadcrumb items={townBreadcrumbItems} testId="town-crumbs" />
