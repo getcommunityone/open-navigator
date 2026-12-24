@@ -55,13 +55,37 @@ export function foldEmptyWrappers(left: HTMLElement, isShown: (el: HTMLElement) 
 }
 
 /**
+ * What the figure column may leave behind "More on this screen" (#5281): whatever comes after its first chart, in reading
+ * order. The chart itself and everything above it (its controls) always stay. A column with no chart folds nothing.
+ */
+export function afterFigure(column: HTMLElement): HTMLElement[] {
+  const out: HTMLElement[] = []
+  let el = column.querySelector<HTMLElement>('.chart-frame')
+  while (el && el !== column) {
+    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
+      const k = next as HTMLElement
+      if (!k.matches(KEPT) && k.getBoundingClientRect().height > 0) out.push(k)
+    }
+    el = el.parentElement
+  }
+  return out
+}
+
+/**
  * Fit a story screen's text column to a short desktop window (#1940, owner screenshot 5 Dec 2026: the Overview's column
  * scrolled inside itself and a line was cut). The column keeps its headline; when its content is taller than the column, the
  * lowest blocks wait behind "More on this screen" (the last first: "Across the U.S.", then the later findings, then the
  * counting notes), only as many as it takes, so nothing is cut and nothing scrolls at rest. `more` true shows everything,
  * scrolling inside the column as before. Returns whether anything is waiting. A phone is fitted by `useScreenFit`.
  */
-export function useColumnFit(leftRef: RefObject<HTMLElement | null>, active: boolean, more: boolean, deps: unknown): boolean {
+export function useColumnFit(
+  leftRef: RefObject<HTMLElement | null>,
+  active: boolean,
+  more: boolean,
+  deps: unknown,
+  /** The figure column folds what follows its chart (#5281); the text column takes its lowest blocks. */
+  figure = false,
+): boolean {
   const [hasMore, setHasMore] = useState(false)
   useEffect(() => {
     const left = leftRef.current
@@ -92,7 +116,7 @@ export function useColumnFit(leftRef: RefObject<HTMLElement | null>, active: boo
       const btn = left.querySelector<HTMLElement>('.stance-left-more')
       btn?.style.setProperty('display', 'inline-flex')
       if (overflows()) {
-        const list = units(left)
+        const list = figure ? afterFigure(left) : units(left)
         for (let i = list.length - 1; i >= 0 && overflows(); i--) {
           list[i]!.classList.add(FOLDED)
           any = true
@@ -139,6 +163,6 @@ export function useColumnFit(leftRef: RefObject<HTMLElement | null>, active: boo
       if (frame) cancelAnimationFrame(frame)
       clear()
     }
-  }, [leftRef, active, more, deps])
+  }, [leftRef, active, more, deps, figure])
   return hasMore
 }

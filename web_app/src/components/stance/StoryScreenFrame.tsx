@@ -105,6 +105,8 @@ export default function StoryScreenFrame(props: Props) {
   const hasMore = useScreenFit(sectionRef, rightRef, p.active, more || !!p.glance)
   // On a short desktop window the text column folds its lowest blocks behind the same control (#1940).
   const columnMore = useColumnFit(leftRef, p.active, more || !!p.glance, p.children)
+  // The figure column too, so it never scrolls inside a page that already scrolls (#5281).
+  const figureMore = useColumnFit(rightRef, p.active, more || !!p.glance, p.right, true)
   useEffect(() => {
     if (!p.active) setMore(false)
   }, [p.active])
@@ -167,7 +169,7 @@ export default function StoryScreenFrame(props: Props) {
             </p>
           )}
           {!phone && (
-            <button type="button" className="folio-link-btn stance-left-more" data-on={columnMore || more ? '' : undefined} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+            <button type="button" className="folio-link-btn stance-left-more" data-on={columnMore || figureMore || more ? '' : undefined} aria-expanded={more} onClick={() => setMore((m) => !m)}>
               {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}
             </button>
           )}
