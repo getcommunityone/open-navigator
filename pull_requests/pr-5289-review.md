@@ -1,15 +1,15 @@
 ---
 pr: 5289
 branch: feat/5286-explorer-meeting-topics
-title: "feat(web_app): \"In a meeting\" topics and questions on the data explorer map"
+title: "feat(web_app): meeting topics, questions and camera locations on the data explorer map"
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: 1bec213228a15581964e379a996c440c851dcd71
+head_sha: 68d50c95c2a155b7ee307fc21ff067ba6419b04f
 verdict: approve
 ---
 
-# PR Review: feat(web_app): "In a meeting" topics and questions on the data explorer map
+# PR Review: feat(web_app): meeting topics, questions and camera locations on the data explorer map
 
 ## Summary
 
@@ -35,7 +35,7 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 
 ## CI Status
 
-See the PR checks on `1bec213228a1`.
+See the PR checks on `68d50c95c2a1`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
