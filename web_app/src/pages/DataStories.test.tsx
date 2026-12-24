@@ -66,6 +66,12 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(html).not.toContain('Choose your town')
   })
 
+  it('links the map, which is no longer in the header (#5174)', () => {
+    for (const url of ['/stories', '/stories?state=AL&city=Tuscaloosa']) {
+      expect(draw(url)).toMatch(/<a[^>]*href="\/data-explorer\/map\/us\/2024\/median_household_income"[^>]*>Explore the map/)
+    }
+  })
+
   it('widens the place through crumbs that drop the map drill (#2337, #5177)', () => {
     const html = draw('/stories?state=AL&city=Tuscaloosa&map_state=GA')
     const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''

@@ -12,7 +12,6 @@ import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
-import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, showsTopicRow } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
@@ -26,7 +25,6 @@ import { ALERTS_PATH } from '../lib/siteAlerts'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
 
-const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 /** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
 const PLACE_ROW_BREAKPOINT = 1024
 /** Below this width the header is one row (brand, State/National, account) and the links live in the account menu. */
@@ -335,7 +333,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return query ? `/search?${query}` : '/search'
   }
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    // Locked owner-confirmed top nav (#5174): Your Town, Data Stories, Search on desktop and phone.
+    // The owner's three links (#5174), on desktop and phone. The map is linked from Data Stories and the footer.
     { key: 'places', label: 'Your Town', href: `/your-town${carried}`, onClick: () => navigate(`/your-town${carried}`) },
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => navigate(`/stories${carried}`) },
     { key: 'search', label: 'Search', href: searchHref(''), onClick: () => navigate(searchHref('')) },
@@ -533,7 +531,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />
     </header>
-    <PhoneNav carried={carried} exploreHref={DATA_EXPLORER_ENTRY} searchHref={searchHref('')} active={active} />
+    <PhoneNav carried={carried} searchHref={searchHref('')} active={active} />
     </>
   )
 }

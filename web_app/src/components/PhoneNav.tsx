@@ -7,8 +7,6 @@ import './PhoneNav.css'
 export default function PhoneNav({ carried, searchHref, active }: {
   /** The place in the address, as a query string, carried to every section. */
   carried: string
-  /** Optional unused prop kept for compatibility with callers passing exploreHref. */
-  exploreHref?: string
   /** Search, starting at the place the header names. */
   searchHref: string
   active: NavKey | null

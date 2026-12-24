@@ -21,6 +21,7 @@ import {
   storyStats,
   type StoryScope,
 } from '../utils/dataStory'
+import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { PLAIN_NAMES } from '../utils/plainNames'
 import { storyStartLabel } from '../utils/storyCaption'
@@ -95,6 +96,12 @@ export default function DataStories() {
         <h1 className="stories-title" data-testid="stories-scope-title">
           Data Stories · {label}
         </h1>
+        {/* The map left the header (owner, #5174), so this is the way to it. It sets its own geography, so no place is carried. */}
+        <p className="stance-note">
+          <Link to={DATA_EXPLORER_ENTRY} data-testid="stories-map-link">
+            Explore the map <span aria-hidden="true">→</span>
+          </Link>
+        </p>
         {catalogFailed && (
           <p className="stance-note" role="status">
             The list of topic stories could not be loaded right now, so only the data center story is shown.
