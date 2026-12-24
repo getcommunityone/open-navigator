@@ -199,7 +199,9 @@ highlighted quote) are incremental too.
   `topic_keyword_hash` there is an md5 of every topic's hash at scan time, the vocabulary the video was scanned against
   (a topic added or edited later is re-scanned by the per-topic log above, not by logging every video again). A
   transcript is unscanned when the log has no row for its `video_id` at its current `created_at`, so a backfill with
-  any `created_at` is picked up, and a re-fetched transcript (newer `created_at`) is scanned again. The topic table
+  any `created_at` is picked up, and a re-fetched transcript (newer `created_at`) is scanned again. It also keeps
+  `content_length`, the transcript's length when scanned (#5193): text cleaned in place keeps its `created_at`, so a
+  different length, or none on record, sends the video back for one more scan. The topic table
   can't be the log: a video that matched no topic has no row there and would be scanned on every run, which is why the
   log is its own model, written right after `int_transcript_keyword_topic` (it depends on it, so a failed topic run
   logs nothing and the next run scans the same videos). Build both in one run. The topic model's pre-hook creates the
