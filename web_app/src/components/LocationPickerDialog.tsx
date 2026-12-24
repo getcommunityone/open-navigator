@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useFavoritePlaces, type FavoritePlace } from '../lib/favoritePlaces'
 import type { HeaderPlace } from '../utils/headerPlace'
 import { newsletterTitle } from '../utils/newsletter'
+import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import SaveFavoritePlaceButton from './SaveFavoritePlaceButton'
 
 const TEAL_DARK = '#0f766e'
@@ -146,7 +147,18 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
           </p>
         )}
         {currentPlace?.city && (
-          <div className="mb-4">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              data-testid="broaden-to-state"
+              onClick={() => {
+                onPicked({ state: currentPlace.stateCode, city: '', county: '', granularity: 'state' })
+                onClose()
+              }}
+              className="min-h-[44px] rounded-full border border-teal-700/40 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-100"
+            >
+              Show all of {STATE_CODE_TO_NAME[currentPlace.stateCode] ?? currentPlace.stateCode}
+            </button>
             <SaveFavoritePlaceButton
               target={{ state_code: currentPlace.stateCode, city: currentPlace.city }}
               name={current}

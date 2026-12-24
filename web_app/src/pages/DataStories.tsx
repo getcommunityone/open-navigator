@@ -53,21 +53,11 @@ export default function DataStories() {
   const q = scopeQuery(scope)
   useDocumentTitle(stateCode ? `Topics / Stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'Topics / Stories')
 
-  // Uniform Home › Topics / Stories › <State> › <City> breadcrumb (section named as in the top nav, #5166) (#5177): replaces the unlinked eyebrow and duplicate inline
-  // scope bar while keeping one-click city → state → national broadening (web_app/CLAUDE.md scope rule).
+  // Uniform Home › Topics / Stories breadcrumb (#5189), matching Your Town, Search, and How it works;
+  // the header place switcher owns active place display and city → state → national broadening.
   const crumbs: BreadcrumbItem[] = [
     { label: 'Home', to: `/${q}` },
-    ...(stateCode && stateName
-      ? [
-          { label: 'Topics / Stories', to: '/stories' },
-          ...(city
-            ? [
-                { label: stateName, to: `/stories?state=${encodeURIComponent(stateCode)}` },
-                { label: city },
-              ]
-            : [{ label: stateName }]),
-        ]
-      : [{ label: 'Topics / Stories' }]),
+    { label: 'Topics / Stories' },
   ]
 
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()

@@ -178,17 +178,15 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           caption={shown}
           topic={topicNoun}
           scope={scope}
-          onPlaceApply={onPlaceApply}
           topicControl={topicControl}
         />
         </>}
         rest={<>
-        {/* A broader scope's title (#1222): the line under it names the place in scope (as its control); else the lede. */}
+        {/* A broader scope's title (#1222): the line under it names the place in scope; the header switcher changes place (#5189). */}
         <HomeStorySubhead
           caption={caption}
           topic={topicNoun}
           scope={scope}
-          onPlaceApply={onPlaceApply}
           subhead={
             placeScope.resolved.heroLine ??
             placeScope.resolved.reason ??

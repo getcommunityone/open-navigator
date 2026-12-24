@@ -1,15 +1,13 @@
-import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
-import PageBreadcrumb from '../../components/PageBreadcrumb'
+import PageBreadcrumb, { type BreadcrumbItem } from '../../components/PageBreadcrumb'
 import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
-import { useScrollEdges } from '../../hooks/useScrollEdges'
 import type { StoryPictureName } from '../../utils/storyPictures'
 
 function sectionFallbackHero(pathname: string): StoryPictureName {
@@ -31,7 +29,7 @@ import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
@@ -73,20 +71,10 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   today?: Date
 }) {
   const Name = front ? 'h1' : 'p'
-  const crumbs = townCrumbs(place)
   const id = place.jurisdiction_id
   const { pathname } = useLocation()
-  const tabsRef = useRef<HTMLUListElement>(null)
-  useScrollEdges(tabsRef)
-  useEffect(() => {
-    const list = tabsRef.current
-    if (!list) return
-    const activeTab = list.querySelector<HTMLElement>('[aria-current="page"]')
-    if (activeTab && list.scrollWidth > list.clientWidth) {
-      list.scrollLeft +=
-        activeTab.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - activeTab.offsetWidth) / 2
-    }
-  }, [pathname, id])
+  const tabs = townTabs(id, { weekly, events, news, schools, publicSafety })
+  const activeSubTab = !front ? tabs.find((t) => !t.end && pathname.startsWith(t.to)) : undefined
   const homeParams = new URLSearchParams()
   if (place.state_code) {
     homeParams.set('state', place.state_code)
@@ -95,9 +83,21 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
     }
   }
   const homeTo = homeParams.toString() ? `/?${homeParams}` : '/'
+  // Uniform Home › Your Town (› Section) breadcrumb (#5189), matching Topics / Stories, Search, and How it works
+  // while the header place switcher names the active town.
+  const townBreadcrumbItems: BreadcrumbItem[] = activeSubTab
+    ? [
+        { label: 'Home', to: homeTo },
+        { label: 'Your Town', to: `/jurisdiction/${encodeURIComponent(id)}` },
+        { label: activeSubTab.label },
+      ]
+    : [
+        { label: 'Home', to: homeTo },
+        { label: 'Your Town' },
+      ]
   return (
     <div>
-      <PageBreadcrumb items={[{ label: 'Home', to: homeTo }, ...crumbs]} testId="town-crumbs" />
+      <PageBreadcrumb items={townBreadcrumbItems} testId="town-crumbs" />
 
       <PlacePhotoHeader placeName={townLabel(place)} photo={photo} fallbackPicture={fallbackPicture}>
         <div data-testid="town-masthead">
@@ -109,20 +109,17 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       </PlacePhotoHeader>
 
       <nav aria-label={`${place.name} sections`} className="relative mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
-        <ul
-          ref={tabsRef}
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:gap-x-1 sm:gap-y-0 sm:overflow-visible sm:py-0"
-        >
-          {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
+        <ul className="flex flex-wrap items-center justify-start gap-x-3 gap-y-0.5 py-1 sm:justify-center sm:gap-x-1 sm:gap-y-0 sm:py-0">
+          {tabs.map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  `block whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold sm:rounded-none sm:border-0 sm:px-3 sm:py-3 sm:text-[15px] ${
+                  `block whitespace-nowrap px-1 py-1.5 text-[13px] font-semibold sm:px-3 sm:py-3 sm:text-[15px] ${
                     isActive
-                      ? 'border border-[#0f766e] bg-[#0f766e] text-white sm:bg-transparent sm:text-gray-900 sm:shadow-[inset_0_-3px_0_#0f766e]'
-                      : 'border border-stone-200 bg-white text-gray-700 hover:bg-gray-100 hover:text-gray-900 sm:bg-transparent sm:text-gray-600 sm:hover:bg-transparent sm:hover:text-gray-900'
+                      ? 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]'
+                      : 'text-gray-600 hover:text-gray-900'
                   }`
                 }
               >

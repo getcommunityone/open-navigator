@@ -27,15 +27,16 @@ const draw = (path: string) =>
     </QueryClientProvider>,
   )
 
-describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
-  it('uses a real Home › Topics / Stories › State › City breadcrumb at city scope without a fake eyebrow or duplicate scope bar', () => {
+describe('DataStories breadcrumbs and scope controls (#5117, #5177, #5189)', () => {
+  it('uses the uniform Home › Topics / Stories breadcrumb at city scope without repeating state/city or duplicate scope bars', () => {
     const html = draw('/stories?state=AL&city=Tuscaloosa')
+    const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+    const crumbText = crumbs.replace(/<[^>]+>/g, '')
     expect(html).toContain('data-testid="stories-crumbs"')
-    expect(html).toContain('aria-label="Breadcrumb"')
-    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Topics \/ Stories<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/stories\?state=AL"[^>]*>Alabama<\/a>/)
-    expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
+    expect(crumbs).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
+    expect(crumbs).toMatch(/aria-current="page"[^>]*>Topics \/ Stories<\/span>/)
+    expect(crumbText).not.toContain('Alabama')
+    expect(crumbText).not.toContain('Tuscaloosa')
     expect(html).toContain('Topics / Stories · Tuscaloosa, Alabama')
     // The section keeps the top nav's name (#5166); only the old unlinked eyebrow is gone.
     expect(html).not.toContain('<p class="folio-eyebrow">Topics / Stories</p>')
@@ -45,12 +46,13 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(html).not.toMatch(/>National<\/button>/)
   })
 
-  it('uses Home › Topics / Stories › State at state scope with Topics / Stories broadening to national', () => {
+  it('uses the uniform Home › Topics / Stories breadcrumb at state scope while carrying state back to Home', () => {
     const html = draw('/stories?state=AL')
+    const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
     expect(html).toContain('data-testid="stories-crumbs"')
-    expect(html).toMatch(/<a[^>]*href="\/\?state=AL"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/stories"[^>]*>Topics \/ Stories<\/a>/)
-    expect(html).toMatch(/aria-current="page"[^>]*>Alabama<\/span>/)
+    expect(crumbs).toMatch(/<a[^>]*href="\/\?state=AL"[^>]*>Home<\/a>/)
+    expect(crumbs).toMatch(/aria-current="page"[^>]*>Topics \/ Stories<\/span>/)
+    expect(crumbs).not.toContain('Alabama')
     expect(html).toContain('Topics / Stories · Alabama')
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toMatch(/>National<\/button>/)
@@ -66,11 +68,10 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(html).not.toContain('Choose your town')
   })
 
-  it('widens the place through crumbs that drop the map drill (#2337, #5177)', () => {
+  it('drops map_state from the Home breadcrumb link (#2337, #5189)', () => {
     const html = draw('/stories?state=AL&city=Tuscaloosa&map_state=GA')
     const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
-    expect(crumbs).toMatch(/href="\/stories\?state=AL"/)
-    expect(crumbs).toMatch(/href="\/stories"/)
+    expect(crumbs).toMatch(/href="\/\?state=AL&amp;city=Tuscaloosa"/)
     expect(crumbs).not.toContain('map_state')
   })
 })

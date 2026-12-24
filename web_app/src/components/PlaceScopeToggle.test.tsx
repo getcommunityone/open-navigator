@@ -8,10 +8,14 @@ const html = (state: Parameters<typeof PlaceScopeToggle>[0]['state']) =>
   renderToStaticMarkup(<PlaceScopeToggle state={state} onPickPlace={noop} onSwitch={noop} />)
 
 describe('PlaceScopeToggle', () => {
-  it('with no town: one half reading "Find your town", which opens the picker', () => {
+  it('with no town: names the national scope ("All U.S. ▾") without a duplicate pin icon, and opens the picker (#5189)', () => {
     const h = html({ mode: 'zip' })
-    expect(h).toContain('Find your town')
+    expect(h).toContain('All U.S.')
+    expect(h).toContain('▾')
     expect(h).toContain('aria-haspopup="dialog"')
+    expect(h).toContain('aria-label="All U.S. — choose your town"')
+    expect(h).not.toContain('Find your town')
+    expect(h).not.toContain('📍')
     expect(h).not.toContain('National')
   })
 
