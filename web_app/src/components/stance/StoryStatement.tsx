@@ -45,11 +45,12 @@ export default function StoryStatement({ s, scope, speakers, id }: Props) {
   const talk = answered ? speakersRow(speakers, s.statement.speaker_lean, s.answer, placePhrase) : null
 
   return (
-    <section className="stance-qblock story-statement" aria-labelledby={`${id}-ask`}>
+    <section className="stance-qblock story-statement" aria-labelledby={`${id}-ask ${id}-text`}>
+      {/* Named by the question and its statement (#1177): a story holds several, all asking "Where do you stand?". */}
       <p className="stance-ask" id={`${id}-ask`}>
         Where do you stand?
       </p>
-      <p className="stance-statement story-statement-text">{s.statement.statement}</p>
+      <p className="stance-statement story-statement-text" id={`${id}-text`}>{s.statement.statement}</p>
       {!answered ? (
         <div ref={answersRef} className="stance-answers story-answers" role="group" aria-label={`Your answer: ${s.statement.statement}`}>
           {ORDER.map((a) => (
