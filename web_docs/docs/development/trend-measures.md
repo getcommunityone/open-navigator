@@ -172,7 +172,9 @@ are different meetings.
 part keeps its own page, its own search result and its own transcript, and the paid read may still read each part.
 Mentions per meeting and trending words read the part the count keeps, so words said only in another part are not in them.
 
-RESULT_LINE
+**Effect (local warehouse, 2026-12-23).** 5,133 later parts and 1,755 copies no longer count on their own, so recorded
+meetings go from 353,113 to 346,225 (2.0% fewer: 2.2% in 2018, 1.0% in 2025, 0.6% in 2026). Topic meetings fall 0.7%,
+less than recorded meetings, because most topics are heard in one part only. Shares rise slightly, most in older years.
 
 **Left unmatched on purpose.** Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
 and a score between 0.02 and 0.05. Read by hand, some are the same meeting (Tuscaloosa, Plano) and some are not (a San
