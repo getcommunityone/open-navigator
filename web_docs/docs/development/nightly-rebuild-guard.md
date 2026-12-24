@@ -237,9 +237,9 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
 2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
    down), the run fails before building anything.
 3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
-   transcripts are in `event_documents`. The selector is `nightly_meetings` without eight tests that dbt's eager
-   test selection pulls in: three check the scan against the transcripts, four check `int_recorded_meeting` (#5067) and
-   one reads `meeting_video_jurisdiction` (#5155).
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without nine tests that dbt's eager
+   test selection pulls in: three check the scan against the transcripts, four check `int_recorded_meeting` (#5067),
+   one reads `meeting_video_jurisdiction` (#5155) and one checks the quotes `topic_transcript_link` cleans (#5193).
    The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,

@@ -19,3 +19,33 @@
       then btrim(regexp_replace({{ column }}, '\s*{{ inline_timestamp_regex() }}\s*', ' ', 'g'))
       else {{ column }} end)
 {%- endmacro %}
+
+
+{% macro strip_quote_timestamps(column) -%}
+{#- A quote cut from a stamped transcript, without the stamps (#5193). ts_headline can cut through a stamp, so a quote or
+    one of its " … " parts may start with "0:04:18]" or end with "[0:04:18": both go too. Use only on a quote whose
+    transcript has been cleaned, so the quote's words match the transcript again. -#}
+btrim(regexp_replace(
+    regexp_replace({{ column }}, '\s*\[?\d{1,2}:\d{2}(:\d{2})?\]\s*', ' ', 'g'),
+    '\s*\[\d{1,2}:\d{2}(:\d{2})?\s*(?=( … |$))', '', 'g'
+))
+{%- endmacro %}
+
+{% macro has_quote_timestamps(column) -%}
+{#- True when a quote holds a caption stamp, whole or cut at either end. -#}
+({{ column }} ~ '\d{1,2}:\d{2}(:\d{2})?\]|\[\d{1,2}:\d{2}(:\d{2})?\s*( … |$)')
+{%- endmacro %}
+
+{% macro topic_quote_stamp_sync() -%}
+{#- #5193: post-hook of topic_transcript_link. Its quotes are cut once, so those cut before #4305 cleaned the LocalView
+    transcripts still held the stamps and no longer matched their transcript (meeting_passage_speaker then finds no
+    speaker). Only quotes whose served transcript no longer opens with stamps are touched. A no-op once all are clean. -#}
+update {{ this }} t
+set evidence_passage = {{ strip_quote_timestamps('t.evidence_passage') }}
+from {{ ref('event_documents') }} d
+where {{ has_quote_timestamps('t.evidence_passage') }}
+  and d.video_id = t.video_id
+  and d.document_type = 'transcript'
+  and d.document_source = 'localview'
+  and not {{ has_inline_timestamps('d.content') }}
+{%- endmacro %}
