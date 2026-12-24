@@ -1,6 +1,6 @@
 ---
 title: County political and rural context
-description: The two county files behind the red vs blue and rural vs urban splits of data center comments (#1260), how they are loaded into bronze, and what is still to build.
+description: The two county files behind the red vs blue and rural vs urban splits of data center comments (#1260), how they are loaded, and the split counts.
 ---
 
 # County political and rural context (#1260)
@@ -47,7 +47,7 @@ published; the split itself is built in dbt.
 
 Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
 
-## Staging and the county mart (built, waiting for the owner's dbt rebuild)
+## Staging and the county mart
 
 - `stg_mit__county_president`: one row per year, county FIPS, candidate and party. `year` is an integer. Where a county
   and candidate have a `TOTAL` row it is used; otherwise the vote modes are summed. Rows without a 5-digit county FIPS
@@ -66,12 +66,32 @@ Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
   - `margin_pts` is (`rep_share` − `dem_share`) × 100, so a positive number is a Republican lead. "Heavily" red or blue
     is 15 points or more either way (epic #1232).
   - A county with a result but no code, or a code but no result, keeps the missing columns null.
-- Data center comments reach the mart through their jurisdiction's county: a county comment by its own
-  `jurisdiction_id`, and a city or town comment through `jurisdiction_county_crosswalk.county_fips`.
+- `data_center_comment.county_fips` is the foreign key from a comment to this table. A county's or town's comment takes the
+  county in its own Census code, and a city's takes the county its centre is in (`jurisdiction_county_crosswalk`).
 
-## Still to build
+## The splits
+
+Local warehouse, 24 December 2026. 2,085 of the 2,601 data center comments have a county. The other 516, from 105
+recordings, have no matched government yet.
+
+| 2024 presidential result in the county | Counties | Recordings | Comments |
+|---|---:|---:|---:|
+| Republican lead of 15 points or more | 69 | 182 | 789 |
+| Republican lead under 15 points | 21 | 64 | 284 |
+| Democratic lead under 15 points | 20 | 55 | 549 |
+| Democratic lead of 15 points or more | 32 | 87 | 459 |
+| No result (Connecticut) | 3 | 4 | 4 |
+
+| USDA code | Counties | Recordings | Comments |
+|---|---:|---:|---:|
+| Urban (1 to 3) | 118 | 336 | 1,880 |
+| Rural (4 to 9) | 27 | 56 | 205 |
+
+These are sizes, not a finding. They follow where we hold recordings with timed captions, so they don't show that one kind of
+county talks about data centers more than another. A comparison needs the share of recorded meetings
+([trend measures](../development/trend-measures.md)).
+
+## Not covered
 
 - Connecticut's results are by its eight old counties, and `jurisdictions` holds its nine planning regions, so
   Connecticut has no results here until the two are matched.
-- Carry `county_fips` onto data center comments (or a bridge) and declare the foreign key, then count the red vs blue
-  and rural vs urban splits.
