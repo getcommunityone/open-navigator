@@ -1,0 +1,14 @@
+# Restarts the free Gemini pass while quota is left, and alerts when it finishes nothing (#5214). Docs:
+# web_docs/docs/development/batch-jobs-stage-counts.md, "Lost days". Calls no model.
+[Unit]
+Description=Keep the free Gemini audio pass running while free quota is left (#5214)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+# --even-if-stale: it sends the alert, so it runs even if the update fails.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n --even-if-stale -- -m llm.gemini.free_daily_watch
+Nice=10
+TimeoutStartSec=5min
