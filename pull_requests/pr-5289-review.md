@@ -5,7 +5,7 @@ title: "feat(web_app): \"In a meeting\" topics and questions on the data explore
 author: jcbowyer
 reviewed_at: 2026-12-24
 reviewer: github-actions
-head_sha: d1e9c0f78a1c89ed5e2308cef391bcd36acf19f1
+head_sha: b6000e627af994abb208e828d1fd2b18f5aee1eb
 verdict: approve
 ---
 
@@ -31,7 +31,7 @@ Automated review (#648) for PR #5289 on `feat/5286-explorer-meeting-topics`. Heu
 
 ## CI Status
 
-See the PR checks on `d1e9c0f78a1c`.
+See the PR checks on `b6000e627af9`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
