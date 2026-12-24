@@ -3,54 +3,30 @@ pr: 5203
 branch: feat/2928-zip-special-districts
 title: "feat(lookup): list the special districts that serve a ZIP, by boundary, in CO, TX and WA"
 author: jcbowyer
-reviewed_at: 2026-12-24
-reviewer: github-actions
-head_sha: 8904d7a9fe0bed1b99249ff629b2a0da3c357987
+reviewed_at: 2026-12-23
+reviewer: claude-code
+head_sha: 56027bd78aa928c8cb588296d17ab993fa5adbea
 verdict: approve
 ---
 
-# PR Review: feat(lookup): list the special districts that serve a ZIP, by boundary, in CO, TX and WA
+# PR Review: special districts for a ZIP, by boundary
 
 ## Summary
 
-Automated review (#648) for PR #5203 on `feat/2928-zip-special-districts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds block points, a `zip_special_district_overlap` table and a `districts_by_boundary` list on the ZIP lookup. Reviewed by
+the session that wrote it, not an independent reviewer.
 
-## Scope of Change
+## Checked
 
-- `api/routes/zip_lookup.py`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/contracts/zip_special_district_overlap.odcs.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/intermediate/int_census_block_point_2020.sql`
-- `dbt_project/models/marts/_schema_special_district_boundary.yml`
-- `dbt_project/models/marts/_schema_zip_special_district_overlap.yml`
-- `dbt_project/models/marts/special_district_boundary.sql`
-- `dbt_project/models/marts/zip_jurisdiction_overlap.sql`
-- `dbt_project/models/marts/zip_special_district_overlap.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/stg_census__block_point_2020.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/ingestion/src/ingestion/census/block_points.py`
-- `packages/ingestion/src/ingestion/sources/registry.yaml`
-- `packages/ingestion/tests/test_census_block_points_2928.py`
-- `tests/test_api_zip_lookup_route_2927.py`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/development/special-district-boundaries-survey.md`
-- `web_docs/docs/development/zip-lookup-by-boundary.md`
-
-## CI Status
-
-See the PR checks on `8904d7a9fe0b`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Keys:** primary key (`zcta`, `jurisdiction_id`) and a foreign key to `special_districts`, both enforced by the contract.
+- **Numbers:** 9,058 rows in the build and in a separate trial query. The total for a ZIP counts every block, in any state,
+  so a ZIP crossing a state line isn't overstated. The unit test covers overlapping districts and people in none.
+- **Coverage is said plainly:** the docs, the table description and the API all say an empty list means no boundary on file.
+- **Owner's rule (2026-12-09):** districts are listed and never asked about; a test checks it.
+- **Privacy:** the ZIP is used for the query only, never logged or put on a trace span.
+- **Source:** three public-domain Census files, one request at a time, named as `open-navigator`. No rows are removed by the
+  loader.
+- **Failure:** a missing table or a failed query gives an empty list and the lookup still answers (tested).
 
 ## Findings
 
@@ -60,11 +36,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- A block counts wholly on one side of a boundary, so shares near a boundary are close, not exact (documented).
+- `resolve_zip` still accepts a `special_district:*` layer, which no table produces.
+- `api.types.ts` was already behind the routes on `main`; only this route's types were added.
 
 ## Verdict
 
