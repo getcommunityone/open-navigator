@@ -194,14 +194,14 @@ def test_run_with_time_limit_returns_value_and_crash():
 
 def test_transcribe_one_time_out_is_unavailable(monkeypatch):
     monkeypatch.setattr(
-        fd, "run_with_time_limit", lambda target, args, seconds: ("timeout", None)
+        fd, "run_with_time_limit", lambda target, args, seconds, **kw: ("timeout", None)
     )
     assert (
         fd.transcribe_one(_keys()[0], {"video_id": "v", "minutes": 10})
         == fd.UNAVAILABLE
     )
     monkeypatch.setattr(
-        fd, "run_with_time_limit", lambda target, args, seconds: ("ok", fd.QUOTA)
+        fd, "run_with_time_limit", lambda target, args, seconds, **kw: ("ok", fd.QUOTA)
     )
     assert fd.transcribe_one(_keys()[0], {"video_id": "v", "minutes": 10}) == fd.QUOTA
 

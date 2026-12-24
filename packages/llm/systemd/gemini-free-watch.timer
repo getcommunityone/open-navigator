@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the free Gemini audio pass every 30 minutes (#5214)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target
