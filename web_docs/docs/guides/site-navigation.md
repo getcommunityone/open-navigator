@@ -208,7 +208,7 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
 - **Desktop (1024px and up):** a single row: brand, Your Town / National switch, Search, `Sign in` / account.
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
-- Story sound is controlled in Settings.
+- Story sound is controlled in Settings or from the `Story sound` switch on each story's top bar (works signed out or signed in, #5158).
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px; `--width 360` runs one of them) and
 `node web_app/e2e/phone-place-header.check.mjs`.
