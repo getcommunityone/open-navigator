@@ -1,0 +1,118 @@
+"""Tests for daily 24h batch-job status reporting and read-only free Gemini log tail (#5315)."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+from pathlib import Path
+from typing import Any, Self
+
+import pytest
+
+import api.batch_jobs.batch_job_db as db
+import api.routes.batch_jobs as bj
+
+
+def test_stage_report_row_accepts_optional_24h_fields() -> None:
+    videos = bj.StageReportRow(scope="ALL", stage="videos", done=100, total=100, added_24h=15)
+    assert videos.added_24h == 15
+    assert videos.discover_found_24h is None
+
+    discover = bj.StageReportRow(
+        scope="ALL",
+        stage="discover",
+        done=50,
+        total=100,
+        searched_24h=20,
+        discover_found_24h=2,
+    )
+    assert discover.discover_found_24h == 2
+    assert discover.added_24h is None
+
+
+class _FakeCursor:
+    def __init__(self, responses: dict[str, Any]) -> None:
+        self._responses = responses
+        self._last: Any = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_exc: object) -> bool:
+        return False
+
+    def execute(self, sql: str) -> None:
+        for key, value in self._responses.items():
+            if key in sql:
+                if isinstance(value, Exception):
+                    raise value
+                self._last = value
+                return
+        self._last = 0
+
+    def fetchone(self) -> tuple[int]:
+        return (int(self._last),)
+
+
+class _FakeConn:
+    def __init__(self, responses: dict[str, Any]) -> None:
+        self._responses = responses
+        self.rollbacks = 0
+
+    def cursor(self) -> _FakeCursor:
+        return _FakeCursor(self._responses)
+
+    def rollback(self) -> None:
+        self.rollbacks += 1
+
+
+def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
+    conn = _FakeConn(
+        {
+            "bronze_event_youtube WHERE": 120,
+            "bronze_event_youtube_transcript": RuntimeError("missing table"),
+            "bronze_openpublica_transcript": 35,
+            "counties_scraped": 1,
+            "municipalities_scraped": 2,
+            "townships_scraped": 0,
+            "school_districts_scraped": 1,
+            "special_districts_scraped": 0,
+        }
+    )
+    out = db._stage_added_24h_all(conn)
+    assert out == {"videos": 120, "transcripts": 35, "discover_found": 4}
+    assert conn.rollbacks == 1
+
+
+def test_gemini_free_daily_is_not_launchable() -> None:
+    assert "gemini-free-daily" not in bj._LAUNCH_STEPS
+
+
+def test_launch_log_gemini_free_daily_absent(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(bj, "_repo_root", lambda: tmp_path)
+    out = asyncio.run(bj.launch_log(step="gemini-free-daily", lines=10))
+    assert out.step == "gemini-free-daily"
+    assert out.lines == []
+    assert out.path == ""
+
+
+def test_launch_log_gemini_free_daily_live_and_idle(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(bj, "_repo_root", lambda: tmp_path)
+    log_path = tmp_path / "data" / "cache" / "gemini_free_daily" / "free_daily.log"
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text("line 1\nline 2\nline 3\n", encoding="utf-8")
+
+    live = asyncio.run(bj.launch_log(step="gemini-free-daily", lines=2))
+    assert live.is_live is True
+    assert live.path == "data/cache/gemini_free_daily/free_daily.log"
+    assert live.lines == ["line 2", "line 3"]
+    assert live.ended_reason == ""
+
+    old = time.time() - 600
+    os.utime(log_path, (old, old))
+    idle = asyncio.run(bj.launch_log(step="gemini-free-daily", lines=2))
+    assert idle.is_live is False
+    assert "idle" in idle.ended_reason

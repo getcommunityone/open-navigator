@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest'
+import {
+  format24hDelta,
+  isOpenEndedAtCap,
+  stage24hSummary,
+  STAGE_REPORTING,
+  stageBacklogNote,
+} from './stageReporting'
+
+describe('stageReporting', () => {
+  it('defines trigger and expectation metadata for every stage', () => {
+    for (const key of [
+      'discover',
+      'videos',
+      'transcripts',
+      'transcripts_diarized',
+      'analyses_light',
+      'reports_light',
+      'analyses_full',
+      'reports_full',
+    ]) {
+      expect(STAGE_REPORTING[key]).toBeDefined()
+      expect(STAGE_REPORTING[key].triggerLabel.length).toBeGreaterThan(0)
+      expect(STAGE_REPORTING[key].expectedNote.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('flags videos as open-ended when done equals total so UI avoids misleading 100%', () => {
+    expect(isOpenEndedAtCap('videos', 584000, 584000)).toBe(true)
+    expect(isOpenEndedAtCap('videos', 100, 200)).toBe(false)
+    expect(isOpenEndedAtCap('transcripts', 376000, 376000)).toBe(false)
+  })
+
+  it('explains the gap between held videos and attempted transcripts', () => {
+    const note = stageBacklogNote({
+      stage: 'transcripts',
+      done: 376000,
+      total: 381000,
+      running: false,
+      videosDone: 584000,
+    })
+    expect(note).toContain('5k attempted left')
+    expect(note).toContain('203k loaded videos not yet checked for captions')
+  })
+
+  it('reports remaining counts for analysis light when idle', () => {
+    const note = stageBacklogNote({
+      stage: 'analyses_light',
+      done: 54000,
+      total: 376000,
+      running: false,
+    })
+    expect(note).toBe('322k transcripts waiting for a reading')
+  })
+
+  it('explains opt-in and sample stages plainly', () => {
+    expect(
+      stageBacklogNote({
+        stage: 'transcripts_diarized',
+        done: 1500,
+        total: 376000,
+        running: false,
+      }),
+    ).toContain('Daily sample only')
+    expect(
+      stageBacklogNote({
+        stage: 'analyses_full',
+        done: 0,
+        total: 376000,
+        running: false,
+      }),
+    ).toContain('Opt-in subset only')
+  })
+
+  it('formats 24h delta and percent change against prior count', () => {
+    expect(format24hDelta(200, 1200, 'searched')).toBe('+200 searched (+20%) in 24h')
+    expect(format24hDelta(0, 1000, 'analyses')).toBe('0 analyses (0%) in 24h')
+    expect(format24hDelta(10, 50000, 'reports')).toBe('+10 reports (<0.1%) in 24h')
+  })
+
+  it('flags overdue scheduled stages and 24h errors as blocked', () => {
+    const now = Date.parse('2026-12-25T05:00:00Z')
+    const overdue = stage24hSummary({
+      stage: 'transcripts',
+      done: 376000,
+      total: 381000,
+      running: false,
+      lastAtIso: '2026-12-23T20:00:00Z',
+      nowMs: now,
+    })
+    expect(overdue.statusKind).toBe('blocked')
+    expect(overdue.statusLabel).toContain('Overdue')
+
+    const ranToday = stage24hSummary({
+      stage: 'transcripts',
+      done: 376000,
+      total: 381000,
+      running: false,
+      lastAtIso: '2026-12-24T09:00:00Z',
+      nowMs: now,
+    })
+    expect(ranToday.statusKind).toBe('ok')
+    expect(ranToday.statusLabel).toContain('Ran in last 24h')
+
+    const withErrors = stage24hSummary({
+      stage: 'analyses_light',
+      done: 54000,
+      total: 376000,
+      running: false,
+      lastAtIso: '2026-12-25T04:00:00Z',
+      nowMs: now,
+      totals: {
+        batches: 0,
+        running: 0,
+        states: 0,
+        states_planned: 0,
+        states_started: 0,
+        states_completed: 0,
+        processed_jurisdictions: 0,
+        failed_jurisdictions: 0,
+        remaining_jurisdictions: 0,
+        videos_ok: 0,
+        videos_fail: 0,
+        videos_attempted: 0,
+        files_transcripts: 0,
+        files_transcripts_disk: 0,
+        transcript_hours: 0,
+        bronze_download_rows: 0,
+        files_analysis: 0,
+        files_reports: 0,
+        files_analysis_recent: 120,
+        files_analysis_errors_recent: 5,
+      },
+    })
+    expect(withErrors.statusKind).toBe('blocked')
+    expect(withErrors.statusLabel).toContain('5 errors')
+    expect(withErrors.deltaLabel).toContain('+120 analyses')
+  })
+
+  it('shows real added_24h and discover_found_24h when returned by the API', () => {
+    const now = Date.parse('2026-12-25T05:00:00Z')
+    const disc = stage24hSummary({
+      stage: 'discover',
+      done: 57438,
+      total: 91800,
+      running: true,
+      lastAtIso: '2026-12-25T04:59:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'discover',
+        done: 57438,
+        total: 91800,
+        failed: 34362,
+        last_at: '2026-12-25T04:59:00Z',
+        searched_24h: 2880,
+        discover_found_24h: 1,
+      },
+    })
+    expect(disc.deltaLabel).toContain('+2.9k searched')
+    expect(disc.deltaLabel).toContain('1 found w/ YouTube')
+
+    const vids = stage24hSummary({
+      stage: 'videos',
+      done: 589151,
+      total: 589151,
+      running: false,
+      lastAtIso: '2026-12-25T04:00:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'videos',
+        done: 589151,
+        total: 589151,
+        failed: 0,
+        last_at: '2026-12-25T04:00:00Z',
+        added_24h: 18122,
+      },
+    })
+    expect(vids.deltaLabel).toContain('+18.1k videos')
+
+    const tx = stage24hSummary({
+      stage: 'transcripts',
+      done: 376000,
+      total: 381000,
+      running: false,
+      lastAtIso: '2026-12-24T09:00:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'transcripts',
+        done: 376000,
+        total: 381000,
+        failed: 2100,
+        last_at: '2026-12-24T09:00:00Z',
+        added_24h: 236,
+      },
+    })
+    expect(tx.deltaLabel).toContain('+236 transcripts')
+  })
+})

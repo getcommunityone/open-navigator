@@ -1039,6 +1039,57 @@ def _video_breakdown(vids: dict[str, int]) -> list[dict[str, Any]]:
     return [{"entity": k, "done": int(vids[k]), "total": int(vids[k]), "failed": 0} for k in known + other]
 
 
+def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
+    """Real rolling-24h additions across the whole warehouse for daily status reporting."""
+    out: Dict[str, int] = {}
+    with conn.cursor() as cur:
+        try:
+            cur.execute(
+                "SELECT COUNT(*)::int FROM bronze.bronze_event_youtube WHERE loaded_at >= now() - interval '24 hours'"
+            )
+            out["videos"] = int(cur.fetchone()[0] or 0)
+        except Exception:
+            conn.rollback()
+        tx_24h = 0
+        tx_ok = False
+        for tbl, col in (
+            ("bronze.bronze_event_youtube_transcript", "created_at"),
+            ("bronze.bronze_openpublica_transcript", "fetched_at"),
+        ):
+            try:
+                cur.execute(
+                    f"SELECT COUNT(*)::int FROM {tbl} WHERE {col} >= now() - interval '24 hours'"
+                )
+                tx_24h += int(cur.fetchone()[0] or 0)
+                tx_ok = True
+            except Exception:
+                conn.rollback()
+        if tx_ok:
+            out["transcripts"] = tx_24h
+        found_24h = 0
+        found_ok = False
+        for tbl in (
+            "bronze.bronze_jurisdictions_counties_scraped",
+            "bronze.bronze_jurisdictions_municipalities_scraped",
+            "bronze.bronze_jurisdictions_townships_scraped",
+            "bronze.bronze_jurisdictions_school_districts_scraped",
+            "bronze.bronze_jurisdictions_special_districts_scraped",
+        ):
+            try:
+                cur.execute(
+                    f"SELECT COUNT(*)::int FROM {tbl} "
+                    "WHERE channel_checked_at >= now() - interval '24 hours' "
+                    "AND youtube_channel_url IS NOT NULL AND youtube_channel_url <> ''"
+                )
+                found_24h += int(cur.fetchone()[0] or 0)
+                found_ok = True
+            except Exception:
+                conn.rollback()
+        if found_ok:
+            out["discover_found"] = found_24h
+    return out
+
+
 def _discover_pace_24h(conn: Any) -> dict[str, int]:
     """Places searched, and places checked at all, in the last 24 hours under any Filter (#5149)."""
     pace = {"search": 0, "site": 0}
@@ -1763,7 +1814,21 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         reads_all if reads_all["done"] else None,
         vids_all,
         diar_all,
-    ) + rows
+    )
+    # Attach real rolling-24h additions on the ALL rollup so the daily status page
+    # can show +N (+%) without inventing numbers.
+    try:
+        added_24h = _stage_added_24h_all(conn)
+        for r in rows:
+            st_name = r.get("stage")
+            if st_name == "videos" and "videos" in added_24h:
+                r["added_24h"] = added_24h["videos"]
+            elif st_name == "transcripts" and "transcripts" in added_24h:
+                r["added_24h"] = added_24h["transcripts"]
+            elif st_name == "discover" and "discover_found" in added_24h:
+                r["discover_found_24h"] = added_24h["discover_found"]
+    except Exception:
+        conn.rollback() + rows
     out["states"] = sorted(states)
     out["rows"] = rows
     out["timing"] = _stage_timing(conn, jid_filter, state_filter)
