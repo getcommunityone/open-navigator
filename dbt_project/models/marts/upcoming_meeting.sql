@@ -61,9 +61,13 @@ platform_rows as (
         null::text                                                                  as video_id,
         p.fetched_at::timestamptz                                                   as source_updated_at
     from {{ ref('platform_meeting') }} as p
+    left join {{ ref('stg_bronze_platform_meeting') }} as s
+        on s.platform_meeting_id = p.platform_meeting_id
     where p.jurisdiction_id is not null
       and p.meeting_date between current_date and current_date + 365
       and coalesce(p.agenda_url, p.detail_url, p.portal) is not null
+      and not coalesce(s.is_canceled, false)
+      and coalesce(p.title, '') !~* '\m(cancell?ed)\M'
 ),
 
 agenda_rows as (
@@ -92,6 +96,7 @@ agenda_rows as (
       and d.document_url is not null
       and d.jurisdiction_id is not null
       and d.doc_date between current_date and current_date + 365
+      and coalesce(d.meeting_title, '') !~* '\m(cancell?ed)\M'
 ),
 
 youtube_video as (
@@ -140,6 +145,7 @@ livestream_rows as (
       and v.jurisdiction_id is not null
       and v.title ~* '(meeting|session|council|commission|board|hearing|committee|assembly|supervisors|\mboc\M)'
       and v.title !~* '(ceremony|webinar|reflection|celebration|parade|holiday|tree lighting|awards?|graduation)'
+      and v.title !~* '\m(cancell?ed)\M'
 ),
 
 posted as (

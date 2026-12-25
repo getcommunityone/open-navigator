@@ -63,8 +63,12 @@ platform as (
     from {{ ref('platform_meeting') }} as p
     inner join {{ ref('jurisdictions') }} as j
         on j.jurisdiction_id = p.jurisdiction_id
+    left join {{ ref('stg_bronze_platform_meeting') }} as s
+        on s.platform_meeting_id = p.platform_meeting_id
     where p.meeting_date >= date '2025-01-01'
       and p.meeting_date <= current_date
+      and not coalesce(s.is_canceled, false)
+      and coalesce(p.title, '') !~* '\m(cancell?ed)\M'
 ),
 
 with_records as (

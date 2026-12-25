@@ -32,6 +32,10 @@ shown only with evidence that it is about the topic.
 - **Only real dates.** From the build day to a year ahead; a calendar row dated 2126 is a typo, not a plan.
 - **No time when the source gives none.** CivicClerk's public calendar gives a date and a venue but no start time, so
   "Add to calendar" makes an all-day entry. Nothing is guessed.
+- **Cancelled meetings are excluded (#5293).** CivicClerk carries `isCanceled` into `raw` when the platform marks an
+  event cancelled via flag, status, title, or notice (`CANCELLED`/`CANCELED`). `upcoming_meeting` and
+  `place_platform_meeting` exclude rows marked `is_canceled` or carrying `cancelled`/`canceled` in their title. Past
+  platform events with no agenda, minutes, or video remain excluded from `place_platform_meeting` (never shown as held).
 - **An empty list means we hold none**, not that none are planned.
 
 ## How it stays current

@@ -34,6 +34,13 @@ select
     nullif(btrim(agenda_text), '')::text                    as agenda_text,
     nullif(btrim(minutes_text), '')::text                   as minutes_text,
     has_captions::boolean                                   as has_captions,
+    (
+        coalesce(
+            case when lower(btrim(coalesce(raw->>'isCanceled', ''))) in ('true', 't', '1') then true else false end,
+            false
+        )
+        or coalesce(nullif(btrim(title), ''), '') ~* '\m(cancell?ed)\M'
+    )::boolean                                              as is_canceled,
     transcription_status::text                              as transcription_status,
     source_modified_at::timestamptz                         as source_modified_at,
     first_seen_at::timestamptz                              as first_seen_at,
