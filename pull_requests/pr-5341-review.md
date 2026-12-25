@@ -90,3 +90,20 @@ None from automated heuristics.
 ## Verdict
 
 **approve-with-nits**
+
+## Agent review (/pr-review), 2026-12-25
+
+Read by the author's own session, so it is not an independent review. Verdict: approve-with-nits, no blocking finding.
+
+Checked:
+- Privacy: `meeting_summary`, `decision_headline` and `decision_statement` are in `TEXT_FIELDS`, and the route passes
+  the response through `redact_response`, so residents' names are shortened. A test pins the field names.
+- No fabricated data: a card with no decision shows none; the Weekly count falls back to the meeting lines' own counts.
+- Neutrality: card chips are plain ("split vote", "views on both sides"); the footer and How it works keep the neutral
+  line.
+
+Nits:
+- `EmbeddedSearchSection.tsx` and its test (from #5336) are now unused; a local safety guard blocked deleting them.
+- `AGENTS.md` still says the home numbers card stays; the owner asked on 2026-12-25 to remove the map from Home.
+  Changing the rules waits for the owner.
+- `_LEAD_DECISION_SQL` itself has no database test.
