@@ -71,8 +71,8 @@ def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
     conn = _FakeConn(
         {
             "bronze_event_youtube WHERE": 120,
-            "bronze_event_youtube_transcript": RuntimeError("missing table"),
             "bronze_openpublica_transcript": 35,
+            "bronze_event_youtube_transcript": RuntimeError("missing table"),
             "counties_scraped": 1,
             "municipalities_scraped": 2,
             "townships_scraped": 0,
@@ -83,6 +83,53 @@ def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
     out = db._stage_added_24h_all(conn)
     assert out == {"videos": 120, "transcripts": 35, "discover_found": 4}
     assert conn.rollbacks == 1
+
+
+def test_stage_added_24h_exception_preserves_state_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: a failure in _stage_added_24h_all must not raise TypeError or drop state rows."""
+
+    class _StubCursor:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_exc: object) -> bool:
+            return False
+
+        def execute(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def fetchall(self) -> list[tuple[Any, ...]]:
+            return []
+
+        def fetchone(self) -> tuple[int]:
+            return (0,)
+
+    class _StubConn:
+        def __init__(self) -> None:
+            self.rollbacks = 0
+
+        def cursor(self) -> _StubCursor:
+            return _StubCursor()
+
+        def rollback(self) -> None:
+            self.rollbacks += 1
+
+    monkeypatch.setattr(db, "_stage_added_24h_all", lambda _c: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(db, "_stage_timing", lambda *_a, **_k: {})
+    monkeypatch.setattr(db, "_held_transcripts_by_state", lambda *_a, **_k: {})
+    monkeypatch.setattr(db, "_readings_by_state", lambda *_a, **_k: {})
+    monkeypatch.setattr(db, "_diarized_by_state", lambda *_a, **_k: {})
+    monkeypatch.setattr(db, "_openpublica_places_by_state", lambda *_a, **_k: {})
+    monkeypatch.setattr(db, "_held_videos_by_state", lambda *_a, **_k: {"AL": {"youtube": 5}})
+    monkeypatch.setattr(db, "_discover_pace_24h", lambda _c: {"search": 0, "site": 0})
+    monkeypatch.setattr(db, "_state_codes_with_data", lambda *_a, **_k: ["AL"], raising=False)
+
+    conn = _StubConn()
+    report = db.pipeline_stage_report(conn, cohort=None)
+    scopes = {r["scope"] for r in report["rows"]}
+    assert "ALL" in scopes
+    assert "AL" in scopes
+    assert conn.rollbacks >= 1
 
 
 def test_gemini_free_daily_is_not_launchable() -> None:

@@ -111,7 +111,7 @@ export const DAILY_TRIGGER_SUMMARY = [
 
 export const DAGSTER_UI_URL = 'http://127.0.0.1:3100'
 
-export type Stage24hStatusKind = 'active' | 'ok' | 'blocked' | 'manual' | 'unknown'
+export type Stage24hStatusKind = 'active' | 'ok' | 'warn' | 'blocked' | 'manual' | 'unknown'
 
 export type Stage24hSummary = {
   /** Compact `+N (+X.X%)` line when real 24h delta exists; null if API doesn't report it yet. */
@@ -235,7 +235,7 @@ export function stage24hSummary(params: {
     return {
       deltaLabel,
       statusLabel: `Due soon · last ${Math.round(ageHours)}h ago`,
-      statusKind: 'blocked',
+      statusKind: 'warn',
       detail: 'Last output was ~24h ago. Check gemini-free-daily.service if no new batch lands.',
     }
   }
@@ -260,6 +260,7 @@ export function stage24hSummary(params: {
 export const STATUS_24H_CLASS: Record<Stage24hStatusKind, string> = {
   active: 'text-emerald-700 bg-emerald-50 border-emerald-200',
   ok: 'text-slate-700 bg-slate-50 border-slate-200',
+  warn: 'text-amber-800 bg-amber-50 border-amber-200',
   blocked: 'text-rose-800 bg-rose-50 border-rose-200',
   manual: 'text-amber-800 bg-amber-50 border-amber-200',
   unknown: 'text-slate-500 bg-slate-50 border-slate-200',
@@ -283,8 +284,8 @@ export function stageBacklogNote(params: {
   if (stage === 'discover') {
     if (remaining <= 0) return null
     return running
-      ? `${formatCompactNumber(remaining)} jurisdictions still left to resolve`
-      : `${formatCompactNumber(remaining)} jurisdictions still have no video or channel`
+      ? `${formatCompactNumber(remaining)} places still to search`
+      : `${formatCompactNumber(remaining)} places not searched yet`
   }
 
   if (stage === 'videos') {

@@ -2415,7 +2415,7 @@ export default function BatchJobStatusPage() {
                   const summary24h = stage24hSummary({
                     stage: st.stage,
                     row: r,
-                    totals: data.totals,
+                    totals: scope === 'ALL' && allScope === 'all' ? data.totals : undefined,
                     done,
                     total,
                     running,

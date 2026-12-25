@@ -2387,10 +2387,19 @@ async def launch_log(
     # Intentionally kept out of _LAUNCH_STEPS so /launch never exposes a paid Gemini run.
     if step == "gemini-free-daily":
         path = _repo_root() / "data" / "cache" / "gemini_free_daily" / "free_daily.log"
-        if not path.is_file():
+
+        def _read_free_daily() -> Optional[tuple[List[str], float]]:
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                return None
+            return _tail_lines(path, lines), mtime
+
+        res = await asyncio.to_thread(_read_free_daily)
+        if res is None:
             return LaunchLogResponse(step=step)
-        tail = await asyncio.to_thread(_tail_lines, path, lines)
-        age_secs = max(0.0, time.time() - path.stat().st_mtime)
+        tail, mtime = res
+        age_secs = max(0.0, time.time() - mtime)
         is_live = age_secs < 300
         return LaunchLogResponse(
             step=step,

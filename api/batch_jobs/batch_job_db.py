@@ -1040,30 +1040,44 @@ def _video_breakdown(vids: dict[str, int]) -> list[dict[str, Any]]:
 
 
 def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
-    """Real rolling-24h additions across the whole warehouse for daily status reporting."""
+    """Real rolling-24h additions across the whole warehouse for daily status reporting.
+
+    Aligned with ``_held_transcripts_by_state`` predicates and checks both
+    ``youtube_channel_id`` and ``youtube_channel_url`` on scraped tables.
+    """
     out: Dict[str, int] = {}
     with conn.cursor() as cur:
         try:
             cur.execute(
-                "SELECT COUNT(*)::int FROM bronze.bronze_event_youtube WHERE loaded_at >= now() - interval '24 hours'"
+                "SELECT COUNT(*)::int FROM bronze.bronze_event_youtube "
+                "WHERE loaded_at >= now() - interval '24 hours'"
             )
             out["videos"] = int(cur.fetchone()[0] or 0)
-        except Exception:
+        except Exception as exc:
             conn.rollback()
+            logger.debug("24h videos count unavailable: %s", exc)
         tx_24h = 0
         tx_ok = False
-        for tbl, col in (
-            ("bronze.bronze_event_youtube_transcript", "created_at"),
-            ("bronze.bronze_openpublica_transcript", "fetched_at"),
+        for sql in (
+            "SELECT COUNT(*)::int FROM bronze.bronze_event_youtube_transcript "
+            "WHERE created_at >= now() - interval '24 hours' "
+            "AND COALESCE(transcript_source, '') !~ '^(tombstone|excluded)'",
+            "SELECT COUNT(*)::int FROM bronze.bronze_openpublica_transcript ot "
+            "JOIN bronze.bronze_openpublica_meeting m ON m.meeting_id = ot.meeting_id "
+            "WHERE ot.fetched_at >= now() - interval '24 hours' "
+            "AND ot.status = 'ok' "
+            "AND NOT EXISTS ("
+            "  SELECT 1 FROM bronze.bronze_event_youtube_transcript t "
+            "  WHERE t.video_id = m.video_id"
+            ")",
         ):
             try:
-                cur.execute(
-                    f"SELECT COUNT(*)::int FROM {tbl} WHERE {col} >= now() - interval '24 hours'"
-                )
+                cur.execute(sql)
                 tx_24h += int(cur.fetchone()[0] or 0)
                 tx_ok = True
-            except Exception:
+            except Exception as exc:
                 conn.rollback()
+                logger.debug("24h transcript count unavailable: %s", exc)
         if tx_ok:
             out["transcripts"] = tx_24h
         found_24h = 0
@@ -1079,12 +1093,13 @@ def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
                 cur.execute(
                     f"SELECT COUNT(*)::int FROM {tbl} "
                     "WHERE channel_checked_at >= now() - interval '24 hours' "
-                    "AND youtube_channel_url IS NOT NULL AND youtube_channel_url <> ''"
+                    "AND COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL"
                 )
                 found_24h += int(cur.fetchone()[0] or 0)
                 found_ok = True
-            except Exception:
+            except Exception as exc:
                 conn.rollback()
+                logger.debug("24h discover channel check unavailable for %s: %s", tbl, exc)
         if found_ok:
             out["discover_found"] = found_24h
     return out
@@ -1808,27 +1823,30 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     # so the headline reflects the whole candidate set.
     tx_totals["total"] += tx_unknown_total
     tx_totals["done"] += tx_unknown_done
-    rows = _stage_rows(
+    all_rows = _stage_rows(
         "ALL", {**totals, **last}, disc_all, tx_totals,
         held_all if any(held_all[k] for k in HELD_SOURCES) else None,
         reads_all if reads_all["done"] else None,
         vids_all,
         diar_all,
     )
-    # Attach real rolling-24h additions on the ALL rollup so the daily status page
-    # can show +N (+%) without inventing numbers.
-    try:
-        added_24h = _stage_added_24h_all(conn)
-        for r in rows:
-            st_name = r.get("stage")
-            if st_name == "videos" and "videos" in added_24h:
-                r["added_24h"] = added_24h["videos"]
-            elif st_name == "transcripts" and "transcripts" in added_24h:
-                r["added_24h"] = added_24h["transcripts"]
-            elif st_name == "discover" and "discover_found" in added_24h:
-                r["discover_found_24h"] = added_24h["discover_found"]
-    except Exception:
-        conn.rollback() + rows
+    # Attach real rolling-24h additions on the national ALL rollup only (never mix
+    # warehouse-wide counts onto a cohort-filtered ALL row).
+    if not cohort or (cohort or "").strip().lower() == "all":
+        try:
+            added_24h = _stage_added_24h_all(conn)
+            for r in all_rows:
+                st_name = r.get("stage")
+                if st_name == "videos" and "videos" in added_24h:
+                    r["added_24h"] = added_24h["videos"]
+                elif st_name == "transcripts" and "transcripts" in added_24h:
+                    r["added_24h"] = added_24h["transcripts"]
+                elif st_name == "discover" and "discover_found" in added_24h:
+                    r["discover_found_24h"] = added_24h["discover_found"]
+        except Exception as exc:
+            conn.rollback()
+            logger.debug("rolling 24h stage counts unavailable: %s", exc)
+    rows = all_rows + rows
     out["states"] = sorted(states)
     out["rows"] = rows
     out["timing"] = _stage_timing(conn, jid_filter, state_filter)
