@@ -1462,13 +1462,12 @@ export interface paths {
         };
         /**
          * Get Bill Map Data
-         * @description Get aggregated bill data for choropleth map from the rpt_bill_map_aggregate mart.
-         *
-         *     Returns pre-computed state-level aggregates for instant visualization.
+         * @description Bills per state for the policy map, counted from the served `bills` table with the same topic and session rules as
+         *     the bill list, so each state's `total_bills` is that list's total. `status_counts` is null: bill status isn't held here.
          *
          *     **Examples:**
          *     - `/api/bills/map` - Get national bill map data
-         *     - `/api/bills/map?topic=dental` - Map dental legislation (not yet implemented)
+         *     - `/api/bills/map?topic=dental` - Map dental legislation
          */
         get: operations["get_bill_map_data_api_bills_map_get"];
         put?: never;
@@ -8796,6 +8795,11 @@ export interface components {
             has_transcripts: boolean;
             /** Label */
             label: string;
+            /**
+             * Scope
+             * @default national
+             */
+            scope: string;
             /** Transcript Count */
             transcript_count: number;
         };
@@ -8819,6 +8823,11 @@ export interface components {
         BrowseTopItems: {
             /** Items */
             items: components["schemas"]["BrowseTopItem"][];
+            /**
+             * Scope
+             * @default national
+             */
+            scope: string;
         };
         /** BudgetLine */
         BudgetLine: {

@@ -1,5 +1,6 @@
 // #4565: the officials list counts the state's real total, names the state, and lets a reader choose a place.
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 const leaders = Array.from({ length: 100 }, (_, i) => ({
@@ -22,7 +23,7 @@ import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 describe('PeopleFinder (#4565)', () => {
   it("counts the state's total, names the state in full, and offers to choose a place", () => {
-    const out = renderToStaticMarkup(<PeopleFinder />).replace(/&#x27;/g, "'")
+    const out = renderToStaticMarkup(<MemoryRouter><PeopleFinder /></MemoryRouter>).replace(/&#x27;/g, "'")
     expect(out).toContain('Showing 1–100 of 878 officials in Alabama')
     expect(out).toContain(' in Alabama</span>')
     expect(out).toContain("Alabama is shown because you haven't chosen a place yet.")
@@ -31,6 +32,8 @@ describe('PeopleFinder (#4565)', () => {
     expect(out).not.toContain('default state')
     expect(out).toContain('Page 1 of 9')
     expect(out).toContain(NEUTRAL_LINE)
+    // Each name opens the official's own page (#5243).
+    expect(out).toContain('href="/person/p0"')
   })
 
   it('says what a filter shows against the page and the state', () => {

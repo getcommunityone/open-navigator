@@ -114,7 +114,11 @@ statused as (
                  )
               -- A governor's signature, never a presiding officer's ("Signed by the Speaker" happens at enrollment, before
               -- the governor acts). New Mexico records the governor's signature as a bare "Signed".
-              or coalesce(c.latest_action_description, '') ~* '(signed by (the )?gov|governor signed|gov\w*\.? signed|^signed\.?$|signed chap|approved by (the )?governor|chaptered|acts of assembly|\mchapter\s+[0-9]+|\mchap0*[0-9]+|act no\.|public act|pub\. ch|became law|becomes law|effective|filed with (the )?secretary of state)'
+              or coalesce(c.latest_action_description, '') ~* '(signed by (the )?gov|governor signed|gov\w*\.? signed|^signed\.?$|signed chap|approved by (the )?governor|chaptered|acts of assembly|\mchapter\s+[0-9]+|\mchap0*[0-9]+|act no\.|public act|pub\. ch|became law|becomes law|signed into law|effective|filed with (the )?secretary of state)'
+              -- The word itself ("Enacted", "Enacted without governor's signature"), never "not enacted" or an "enacting
+              -- clause" (#5243: such a bill read "Passed one chamber" beside its own "Enacted").
+              or (coalesce(c.latest_action_description, '') ~* '\menacted\M'
+                  and coalesce(c.latest_action_description, '') !~* '\m(not|never|fail(ed|s)? to be|if|when|until|unless|be)\s+enacted\M')
               then 'enacted'
             -- Only actions that end the bill: a withdrawal by its sponsor (not North Carolina's "Withdrawn From Com/Cal",
               -- which moves it), a failed passage vote (not a failed amendment or motion), being laid on the table.

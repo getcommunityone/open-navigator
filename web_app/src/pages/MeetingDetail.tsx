@@ -250,7 +250,7 @@ function MeetingDetailBody() {
             ) : (
               <MutedDocChip
                 label="No agenda"
-                title="No agenda PDF is linked to this meeting yet — run the SuiteOne scrape + dbt link pass."
+                title="We don’t have an agenda for this meeting yet."
               />
             )}
             {data.has_minutes && minutes ? (
@@ -258,7 +258,7 @@ function MeetingDetailBody() {
             ) : (
               <MutedDocChip
                 label="Minutes not yet published"
-                title="Minutes haven't been linked to this meeting yet."
+                title="We don’t have the minutes for this meeting yet."
               />
             )}
           </div>
