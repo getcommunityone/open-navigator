@@ -19,6 +19,7 @@ import { communityEventKindLabel, concernLabel, siteSourcesText, siteTotal } fro
 import type { StanceQuestion } from '../api/stance'
 import type { TimelineScope } from '../api/topicTimeline'
 import { questionText } from './storyQuestion'
+import { activeSiteCount } from './homeSignals'
 import { countClauses, joinClauses } from './clauses'
 import { recordName } from './recordNames'
 import STORY_COPY from '../data/seo/story-copy.json'
@@ -304,7 +305,7 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
     // #1292: the list's own total when served (it counts undated agendas too), so the tile and its list agree.
     { key: 'agendas', value: agendas?.total ?? (agendas?.counts ? agendas.counts.upcoming + agendas.counts.past : 0), label: 'meeting agendas that name a data center' },
     { key: 'claims', value: claims?.total ?? (claims?.totals?.construction ?? 0) + (claims?.totals?.operations ?? 0), label: 'jobs claims made in meetings' },
-    { key: 'sites', value: sitesOnRecord, label: `data center sites on record${scope.city && scope.stateName ? ` in ${scope.stateName}` : ''}, from ${siteSourcesText(sites?.items, sitesOnRecord) ?? 'Epoch AI'}` },
+    { key: 'sites', value: sitesOnRecord, label: `data center sites on record${scope.city && scope.stateName ? ` in ${scope.stateName}` : ''}${k?.cancelled ? ', cancelled ones included' : ''}, from ${siteSourcesText(sites?.items, sitesOnRecord) ?? 'Epoch AI'}` },
     { key: 'projects', value: projects?.total ?? 0, label: 'data center projects on record, from announcements and Epoch AI' },
   ]
   return all.filter((s) => s.value > 0)
@@ -548,8 +549,11 @@ export function sitesNoneOperatingHeadline(total: number, pipeline: number, plac
 function sitesText(res: DataCenterSitesResponse, scope: StoryScope): ScreenText | null {
   const k = res.counts
   if (!k) return null
-  const total = siteTotal(k)
-  if (total <= 0) return null
+  const onRecord = siteTotal(k)
+  if (onRecord <= 0) return null
+  // The same count as the National tile and the home card (#5250): cancelled and dropped sites go in the line below, not
+  // in the sentence. Where those are all there is, the sentence counts them.
+  const total = activeSiteCount(res) || onRecord
   const place = placeFor('sites', scope)
   const pipeline = k.planned + k.under_construction
   const headline =

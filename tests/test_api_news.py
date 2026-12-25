@@ -287,6 +287,7 @@ def test_school_topic_and_bad_url_rows_are_withheld():
 
 def test_word_lists_match_the_dbt_seeds():
     import csv
+    import re
 
     with (_SEEDS / "news_withhold_terms.csv").open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
@@ -294,6 +295,9 @@ def test_word_lists_match_the_dbt_seeds():
     assert {r["term"] for r in rows if r["case_sensitive"] == "true"} == set(news_gate.WITHHOLD_TERMS_CASE_SENSITIVE)
     ordinary = (_SEEDS / "news_given_name_ordinary_words.csv").read_text(encoding="utf-8").split()[1:]
     assert set(ordinary) == set(news_gate.ORDINARY_WORDS)
+    phrases = (_SEEDS / "news_non_person_names.csv").read_text(encoding="utf-8").splitlines()[1:]
+    assert len(phrases) == len(set(phrases)) and set(phrases) == set(news_gate.NON_PERSON_PHRASES)
+    assert all(re.fullmatch(r"[a-z]+( [a-z]+)*", p) for p in phrases)  # safe to join into a regex in both layers
     names = (_SEEDS / "news_given_names.csv").read_text(encoding="utf-8").split()[1:]
     assert set(names) == set(news_gate.given_names())
 
@@ -344,6 +348,33 @@ def test_the_api_uses_the_cached_place_names_of_the_state():
         assert not news_routes.passes_name_gate("Jackson council approves data center", None, None)
     finally:
         news_routes._place_names_cache.pop("MS", None)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Tuscaloosa OKs $5.8 Million Tax Incentive for Massive Rural King",
+        "Charter School Asks Tuscaloosa for the Old Benjamin Barnes YMCA",
+    ],
+)
+def test_a_reviewed_business_or_building_name_passes(title):
+    assert news_gate.headline_withheld(title, state_code="AL") is None
+    assert news_routes.passes_name_gate(title, "AL", "Tuscaloosa")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Rural King manager John King arrested",
+        "John King speaks against the Rural King tax incentive",
+        "King says Rural King should pay",
+        "Benjamin Barnes speaks at council",
+        "Benjamin speaks about the Old Benjamin Barnes YMCA",
+    ],
+)
+def test_a_person_beside_a_reviewed_phrase_is_still_withheld(title):
+    assert news_gate.headline_withheld(title, state_code="AL") is not None
+    assert not news_routes.passes_name_gate(title, "AL", "Tuscaloosa")
 
 
 # ---- a place's own news-site stories from the Internet Archive (#4916) ----

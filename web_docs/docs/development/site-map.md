@@ -67,7 +67,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 
 Explore the issues shaping communities.
 
-- ✅ **All data stories** `/stories`: one card per topic, for the chosen place
+- ✅ **All data stories** `/stories`: the Data Maps Explorer, then one tile per topic, for the chosen place ([National page tiles](./national-page-tiles.md))
   - ✅ All topics `/browse-topics`, linked at the foot of the page for the same place. Topics fold into Data stories: the footer and the site menus name only Data stories (owner, 2026-12-18, #4588)
 - 🟡 **Topics**: 3 on staging; all 8 are active in the local database
   - ✅ Data centers

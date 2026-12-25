@@ -199,6 +199,7 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/policy-question/",
         "/api/stats",
         "/api/homeless-resources/shelter-points",
+        "/api/homeless-resources/shelter-states",
         "/api/search/special-district-functions",
     ),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
