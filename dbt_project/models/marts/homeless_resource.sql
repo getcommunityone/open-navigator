@@ -48,10 +48,14 @@
     the city when the point is in one, else the county; null when the source gave no coordinates.
 
     Domestic violence shelters keep their location confidential for residents' safety. For a
-    row flagged domestic violence by the source, or with "domestic violence" in its name or
-    description, the street address, latitude and longitude are null (location_withheld = true).
-    The city, ZIP, county and jurisdiction are kept so the place can still be listed by area,
-    with its phone number.
+    row flagged domestic violence by the source, or matching private-shelter terms in its
+    name or description (domestic violence/abuse, intimate partner violence, partner abuse,
+    family violence, battered women/spouse/person, sexual assault, rape crisis, safe house,
+    DV/abuse shelter, violence crisis/prevention/intervention/shelter/center/services,
+    women's crisis/safe), the street address, latitude and longitude are null
+    (location_withheld = true). Any other listing sharing the same normalized name, city
+    and state_code also has its location withheld (#5272). The city, ZIP, county and
+    jurisdiction are kept so the place can still be listed by area, with its phone number.
 
     Faith-based providers (#2319, #3712): is_faith_based, faith_affiliation and faith_basis come from
     macro faith_based_flag in precedence order:
@@ -301,7 +305,7 @@ tagged as (
        and area.service_id = u.source_record_id
 ),
 
-tags as (
+tags_raw as (
     select
         t.*,
         t.source in ('gov_open_data', 'womenshelters') or (t.source = 'homelessshelterdirectory' and (
@@ -318,8 +322,35 @@ tags as (
         )                                                                      as allows_pets,
         t.flag_medical                                                         as has_health_care,
         (t.flag_transitional or t.txt ~* '\mtransitional (housing|living|program|shelter)')   as is_transitional_housing,
-        (t.flag_domestic_violence or t.txt ~* '\mdomestic (violence|abuse)')    as location_withheld
+        btrim(regexp_replace(lower(coalesce(t.name, '')), '[^a-z0-9]+', ' ', 'g')) as name_key,
+        lower(btrim(coalesce(t.city, '')))                                     as city_key,
+        (
+            t.flag_domestic_violence
+            or t.txt ~* '\m(domestic (violence|abuse)|intimate partner violence|partner abuse|family violence|battered (women|woman|spouse|spouses|person|persons)|sexual assault|rape crisis|safe ?house|dv shelter|abuse shelter|violence (crisis|prevention|intervention|shelter|center|centre|services)|women''?s (crisis|safe))\M'
+        )                                                                      as location_withheld_direct
     from tagged as t
+),
+
+-- #5272: withhold a private shelter's location across every listing sharing the same
+-- normalized name, city and state_code — not only the single row flagged by its source.
+withheld_keys as (
+    select distinct state_code, city_key, name_key
+    from tags_raw
+    where location_withheld_direct
+      and state_code is not null
+      and city_key <> ''
+      and name_key <> ''
+),
+
+tags as (
+    select
+        tr.*,
+        (tr.location_withheld_direct or wk.name_key is not null)               as location_withheld
+    from tags_raw as tr
+    left join withheld_keys as wk
+        on wk.state_code = tr.state_code
+       and wk.city_key = tr.city_key
+       and wk.name_key = tr.name_key
 ),
 
 pt as materialized (
