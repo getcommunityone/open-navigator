@@ -86,7 +86,9 @@ A story is shown when all of these hold:
    "Maryland"), and city names followed by County, Parish or Borough are skipped. If no place in the state is named
    in the headline, the story falls back to the outlet's home place.
 4. It passes the same name gate as every other news story: `news_gate` in dbt, and again in the API when it is
-   served. A headline with a first name, an initial or a withheld word is left out, never shortened.
+   served. A headline with a first name, an initial or a withheld word is left out, never shortened. The story page
+   (`GET /api/news/{news_story_id}`) runs the same API gates as the list (#5298): a story the list leaves out answers
+   404 there too, for `news_story` and `place_local_news` alike.
 
 Patch's newsletter copies ("🌱 Patch AM: …") lose that prefix, so they collapse into the story itself.
 

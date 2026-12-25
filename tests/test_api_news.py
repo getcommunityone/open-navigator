@@ -445,3 +445,81 @@ def test_an_unpublished_place_local_news_still_serves_the_other_stories(monkeypa
     conn = _LocalConn([_row()], local_error=asyncpg.exceptions.UndefinedTableError("place_local_news"))
     body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
     assert [i["news_story_id"] for i in body["items"]] == ["s1"]
+
+
+# --- #5298: the story page runs the same gates as the list -------------------------------------------------------
+
+
+class _DetailConn(_Conn):
+    """``fetchrow`` answers the story query with ``story`` and the local-news query with ``local``."""
+
+    def __init__(self, story=None, local=None):
+        super().__init__()
+        self.story = story
+        self.local = local
+
+    async def fetchrow(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if sql is news_routes._NEWS_DETAIL_FROM_STORY_SQL:
+            return self.story
+        if sql is news_routes._NEWS_DETAIL_FROM_LOCAL_SQL:
+            return self.local
+        raise AssertionError(f"unexpected query: {sql[:60]}")
+
+
+def _detail_row(**kw) -> dict[str, Any]:
+    base = _row(**kw)
+    base.setdefault("url_kind", "article")
+    base.setdefault("archive_url", None)
+    base.setdefault("author", None)
+    base.setdefault("source", "feed")
+    base.setdefault("story_at_precision", "day")
+    base.setdefault("jurisdiction_id", "tuscaloosa_0177256")
+    return base
+
+
+def _get_detail(monkeypatch, conn: _DetailConn, story_id: str = "s1") -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(news_routes, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(news_routes.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get(f"/api/news/{story_id}")
+
+    return asyncio.run(go())
+
+
+def test_detail_serves_a_story_the_list_would_serve(monkeypatch):
+    r = _get_detail(monkeypatch, _DetailConn(story=_detail_row()))
+    assert r.status_code == 200
+    assert r.json()["title"] == "Council delays data center vote"
+
+
+def test_detail_withholds_a_news_story_that_fails_the_name_gate(monkeypatch):
+    """#5298: a headline naming a private person is 404 on /news/:id too, not only left out of the list."""
+    row = _detail_row(title="Arrest of Mary Ann Smith at data center site")
+    assert news_routes.apply_gates([row])[0] == []  # the list withholds it
+    r = _get_detail(monkeypatch, _DetailConn(story=row))
+    assert r.status_code == 404
+
+
+def test_detail_withholds_a_local_news_story_that_fails_the_gates(monkeypatch):
+    """#5298: the same holds for a story from a place's own news site (place_local_news)."""
+    row = _detail_row(news_story_id="l1", topic_slug="local-news", title="Arrest of Mary Ann Smith downtown")
+    r = _get_detail(monkeypatch, _DetailConn(story=None, local=row), "l1")
+    assert r.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [{"topic_slug": "school-board"}, {"url": "javascript:alert(1)"}],
+    ids=["school-topic", "non-http-link"],
+)
+def test_detail_withholds_school_topics_and_non_http_links(monkeypatch, kw):
+    row = _detail_row(**kw)
+    assert news_routes.apply_gates([row])[0] == []
+    assert _get_detail(monkeypatch, _DetailConn(story=row)).status_code == 404
