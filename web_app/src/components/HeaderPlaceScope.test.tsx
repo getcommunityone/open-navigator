@@ -9,10 +9,12 @@ vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: 
 
 import HeaderPlaceScope from './HeaderPlaceScope'
 
+// Stands in for the header's section menu.
+const nav = (current: 'town' | 'national' | null = null) => ({ current, href: (s: string) => `/#${s}`, go: () => () => {} })
 const html = (path: string, pagePlace: { stateCode: string; city: string | null } | null) =>
   renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
-      <HeaderPlaceScope onPickPlace={() => {}} pagePlace={pagePlace} />
+      <HeaderPlaceScope onPickPlace={() => {}} pagePlace={pagePlace} nav={nav(path === '/stories' ? 'national' : null)} />
     </MemoryRouter>,
   )
 

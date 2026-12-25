@@ -113,20 +113,21 @@ describe('SiteHeader brand logo (#3287)', () => {
 })
 
 describe('desktop and phone navigation parity (#4138, #5174)', () => {
-  it('has the Your Town | National switch and one Search link, the same three on the phone bar (#5205)', async () => {
+  it('has the Your Town | National switch, How it works and Search, the same four on the phone bar (#5205)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
-    const html = render('/search?state=AL&city=Tuscaloosa')
+    const html = render('/how-it-works?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
     const expected = [
-      ['Your Town', `/your-town${q}`],
-      ['National', '/stories'],
-      ['Search', `/stories${q}#search`],
+      ['Your Town', `/${q}#town`],
+      ['National', `/${q}#national`],
+      ['How it works', `/${q}#how-it-works`],
+      ['Search', `/${q}#search`],
     ]
 
     const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
-    expect(desktopLinks).toEqual([expected[2]])
+    expect(desktopLinks).toEqual(expected.slice(2))
     expect(html).not.toContain('Data Stories')
     expect(desktopNav.match(/aria-current="page"/g)).toHaveLength(1)
 
@@ -149,7 +150,8 @@ describe('desktop and phone navigation parity (#4138, #5174)', () => {
     expect(html).toContain('class="sh-brand-phone-home"')
     expect(html).toContain('>Home</span>')
     const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
-    expect(phoneBar).not.toContain('aria-current="page"')
+    // Home is one page: the menu lights the section in view, here the country's.
+    expect(phoneBar.match(/aria-current="page"/g)).toHaveLength(1)
   })
 
   it('labels the guest account button "Sign in / Register" rather than "Register/Login" (#5104, #5143)', async () => {
@@ -190,7 +192,31 @@ describe('story topic chip row (#4774, #5117, #5143)', () => {
 describe('Search starts on the page’s topic (#5252)', () => {
   it('carries a topic page’s topic and place, and no topic elsewhere', async () => {
     SiteHeaderLazy = (await import('./SiteHeader')).default
-    expect(render('/stories/homelessness-and-shelters?state=AL&city=Tuscaloosa')).toContain('href="/stories?topic_id=100018&amp;state=AL&amp;city=Tuscaloosa#search"')
+    expect(render('/stories/homelessness-and-shelters?state=AL&city=Tuscaloosa')).toContain('href="/?topic_id=100018&amp;state=AL&amp;city=Tuscaloosa#search"')
     expect(render('/stories?state=AL')).toContain('href="/stories?state=AL#search"')
+  })
+})
+
+describe('Search in the header and the phone bar glides to the page’s own section (#5277)', () => {
+  const links = async (path: string) => {
+    SiteHeaderLazy = (await import('./SiteHeader')).default
+    const html = render(path)
+    const desktop = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const phone = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    return [
+      /href="([^"]+)"[^>]*>Search</.exec(desktop)![1],
+      /href="([^"]+)"(?:(?!href=)[\s\S])*?<span>Search<\/span>/.exec(phone)![1],
+    ]
+  }
+
+  it.each([
+    ['/stories', '/stories#search'],
+    ['/stories?state=AL&q=zoning', '/stories?state=AL&amp;q=zoning#search'],
+    ['/jurisdiction/tuscaloosa_0177256', '/jurisdiction/tuscaloosa_0177256#search'],
+    ['/about', '/#search'],
+    ['/decisions-map?state=AL&city=Tuscaloosa', '/?state=AL&amp;city=Tuscaloosa#search'],
+    ['/stories/guns?state=AL', '/?state=AL#search'],
+  ])('from %s', async (from, to) => {
+    expect(await links(from)).toEqual([to, to])
   })
 })

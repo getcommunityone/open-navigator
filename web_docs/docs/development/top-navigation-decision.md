@@ -9,13 +9,27 @@ Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), fr
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
 
-## Search sits at the bottom of Your Town and National (#5277)
+## Search on home, and the underline (owner, December 24, 2026)
 
-On December 24, 2026 (#5277), the owner asked for search at the bottom of both a town's front page and `/stories`
-(`#search`), reached by smooth scrolling (instant with `prefers-reduced-motion: reduce`). Clicking **Search** in the
-header or phone bar glides straight down to `#search` when already on either page; from any other page it opens
-`/stories#search`. Old `/search?...` links redirect to `/stories?...#search` preserving the query and filters. This
-replaces the separate Search page decided in #5205.
+Home also ends with the search section, held to the reader's town when home leads with it. The header's **Search** link is
+underlined while the reader is in that section (`useSectionReached`).
+
+## Search is the end of a page, not a page: owner's decision of 24 December 2026 (#5277)
+
+The owner asked for search "at the bottom of both your town and national" with the single-page scroll the home page had
+before #4260, "so search is not its own separate page". This supersedes the separate Search page at `/search`, and the
+`/search` rows and the Search breadcrumb in the sections below, which are kept as a record.
+
+- **Where it is.** A town's front page (`/jurisdiction/:id`) and the National page (`/stories`) each end with a search
+  section (`#search`). Results show in place. It is the same search as before, loaded only when the reader gets near it
+  or the address asks for it.
+- **The header's and phone bar's Search** glide down to the section (no animation when the reader asks for reduced
+  motion). From any other page, including a town's section pages, they open `/stories#search` with the header's place.
+- **Scope.** A town page's search is held to that town and its heading names it. State bills, policy questions, causes
+  and grant opportunities are left out there, because they can't be held to one town. **Search all of [state]** opens the
+  National page's section for the state. On `/stories` the search follows the page's place.
+- **Old links.** `/search?...` opens `/stories?...#search` with the same words, type and filters.
+- **The lit header item** is the page's own (Your Town or National). Search is not lit, since it is not a page.
 
 ## One switch and Search: owner's decision of 23 December 2026 (#5205)
 

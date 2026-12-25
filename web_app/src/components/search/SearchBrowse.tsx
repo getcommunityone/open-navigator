@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../lib/api'
+import { expandStateName } from '../../utils/formatters'
 
 // What the Search page offers before a search (#4138): the four browse lists, each with its own real counts.
 // They were on the home page until home became three doors.
@@ -158,6 +159,11 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
   return (
     <div className="search-browse mb-6" data-testid="search-browse">
       <style>{CSS}</style>
+      {stateCode && city && (
+        <p className="text-center text-sm text-gray-700" data-testid="search-browse-scope">
+          Counts and lists here are for all of {expandStateName(stateCode) || stateCode}.
+        </p>
+      )}
       {/* ── Browse pills: dropdown flyout previews, right under the search.
           Each pill previews its top ~5 items (questions/topics/causes) from
           the warehouse — no fabricated rows. ── */}

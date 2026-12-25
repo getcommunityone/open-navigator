@@ -1,25 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-// Top nav: the Your Town | National switch, Search and Sign in (owner, 2026-12-23, #5205); guest Sign in dropdown holds authentication only,
+// Top nav: the Your Town | National switch, How it works, Search and Sign in (owner, 2026-12-25, #5340); guest Sign in dropdown holds authentication only,
 // and signed-in dropdown holds account controls only.
 const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
 
-describe('SiteHeader navItems approved target sitemap (#5104, #5143)', () => {
-  const navMatch = src.match(/const navItems:[\s\S]*?\n {2}\]/)
+describe('SiteHeader section menu (#5340)', () => {
+  const nav = src.match(/<nav className="sh-nav"[\s\S]*?<\/nav>/)
 
-  it('extracts the navItems block', () => {
-    expect(navMatch).not.toBeNull()
+  it('has How it works and Search only: Your Town and National are the switch, and there is no Data Stories or map link', () => {
+    expect([...nav![0].matchAll(/\['([a-z-]+)', '([^']+)'\]/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['how-it-works', 'How it works'],
+      ['search', 'Search'],
+    ])
   })
 
-  it('has Search only: Your Town and National are the switch, and there is no Data Stories or map link', () => {
-    expect([...navMatch![0].matchAll(/label: '([^']+)'/g)].map((m) => m[1])).toEqual(['Search'])
-  })
-
-  it('opens a page of its own from each link, never a home section', () => {
-    expect(navMatch![0]).not.toContain('data-explorer')
-    expect(navMatch![0]).toContain("href: searchHref('')")
-    expect(navMatch![0]).not.toMatch(/[`']\/[^`']*#/)
+  it('takes every item to its section of the one-page Home', () => {
+    expect(nav![0]).toContain('href={sectionHref(section)}')
+    expect(nav![0]).toContain('onClick={goSection(section)}')
+    expect(src).toContain('`/${carried}#${section}`')
   })
 })
 

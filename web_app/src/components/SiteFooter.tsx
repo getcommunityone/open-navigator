@@ -11,7 +11,6 @@ import { docsUrl } from '../utils/docsLinks'
 import { useSavedLocation } from '../contexts/LocationContext'
 import { carriedPlace, headerPlaceState, newsletterArchiveHref, pagePlaceOf } from '../utils/headerPlace'
 import { queryFormLocation } from '../utils/storyPath'
-import { EXPLORE_LINKS } from './footerLinks'
 import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
 
@@ -152,27 +151,6 @@ export default function SiteFooter() {
           gap: 16,
         }}
       >
-        {/* The main sections as plain links on every page (#2192): crawlers read them when choosing Sitelinks. */}
-        <nav
-          aria-label="Explore CommunityOne"
-          data-testid="footer-explore"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}
-        >
-          {EXPLORE_LINKS.map((item) => (
-            <Link
-              key={item.href}
-              to={withCarried(item.href)}
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'none',
-              }}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
         <div
           style={{
             display: 'flex',

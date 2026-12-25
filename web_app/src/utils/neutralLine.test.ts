@@ -21,7 +21,6 @@ describe('NEUTRAL_LINE', () => {
 // #4881: these routes cover legislation, decisions, giving, officials or advocacy, so the line is on the page.
 describe('NEUTRAL_LINE on pages the audit found missing it (#4881)', () => {
   const pages = [
-    'HomeV9.tsx',
     'PeopleFinder.tsx',
     'PersonDetail.tsx',
     'DecisionStancePage.tsx',
@@ -34,6 +33,13 @@ describe('NEUTRAL_LINE on pages the audit found missing it (#4881)', () => {
     'AdvocacyTopics.tsx',
     'PolicyMap.tsx',
   ]
+
+  // Home shows it in its How it works section (#5340).
+  it('Home renders the visible neutrality line through HomeAbout', () => {
+    const read = (file: string) => readFileSync(resolve(__dirname, file), 'utf8')
+    expect(read('../pages/HomeV9.tsx')).toContain('<HomeAbout />')
+    expect(read('../components/home/HomeAbout.tsx')).toMatch(/<p data-neutral-line=""[^>]*>\s*\{NEUTRAL_LINE\}/)
+  })
 
   it.each(pages)('%s renders the visible neutrality line', (file) => {
     const src = readFileSync(resolve(__dirname, `../pages/${file}`), 'utf8')

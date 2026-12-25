@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -41,18 +40,5 @@ describe('EmbeddedSearchSection (#5277)', () => {
       matchMedia: () => ({ matches: false }),
     })
     expect(scrollBehavior()).toBe('smooth')
-  })
-
-  it('is mounted at the bottom of TownFrontPage and DataStories', () => {
-    const town = readFileSync(new URL('../../pages/town/TownFrontPage.tsx', import.meta.url), 'utf8')
-    const stories = readFileSync(new URL('../../pages/DataStories.tsx', import.meta.url), 'utf8')
-    expect(town).toContain('<EmbeddedSearchSection')
-    expect(stories).toContain('<EmbeddedSearchSection')
-  })
-
-  it('redirects /search to /stories#search in App.tsx', () => {
-    const app = readFileSync(new URL('../../App.tsx', import.meta.url), 'utf8')
-    expect(app).toContain('<SearchRedirect />')
-    expect(app).toContain('`/stories${search}#search`')
   })
 })

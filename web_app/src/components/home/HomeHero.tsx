@@ -50,14 +50,14 @@ const EXAMPLE_QUERIES: HomeHeroTopic[] = [
   { slug: 'short-term-rentals', title: 'Short-term rentals' },
 ]
 
-/** The search for `term`, keeping the place home carries (`query`, e.g. `?state=AL&city=Mobile`). With no words, the search page. */
+/** The search for `term`, keeping the place home carries (`query`, e.g. `?state=AL&city=Mobile`). The results open in home's own search section (#5277). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function searchPath(query: string, term: string): string {
   const params = new URLSearchParams(query)
   const q = term.trim()
   if (q) params.set('q', q)
   const search = params.toString()
-  return search ? `/search?${search}` : '/search'
+  return `/${search ? `?${search}` : ''}#search`
 }
 
 /**

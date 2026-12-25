@@ -25,29 +25,29 @@ describe('HomeHero', () => {
     expect(out).toContain('What is your local government deciding?')
     expect(out).toContain('free, from CommunityOne, a nonprofit.')
     expect(out).toContain('role="search"')
-    expect(out).toContain('/search?q=Data+centers')
-    expect(out).toContain('/search?q=Traffic+safety')
+    expect(out).toContain('/?q=Data+centers#search')
+    expect(out).toContain('/?q=Traffic+safety#search')
     expect(out).not.toContain('data-testid="home-your-town"')
   })
 
   it('falls back to default topic chips when live topics are empty', () => {
     const out = html(null, [])
-    expect(out).toContain('/search?q=Data+centers')
-    expect(out).toContain('/search?q=Short-term+rentals')
+    expect(out).toContain('/?q=Data+centers#search')
+    expect(out).toContain('/?q=Short-term+rentals#search')
   })
 
   it('keeps the place in the Try chips and the data stories link (#5138)', () => {
     const out = html(null, [], '?state=AL')
-    expect(out).toContain('href="/search?state=AL&amp;q=Data+centers"')
+    expect(out).toContain('href="/?state=AL&amp;q=Data+centers#search"')
     expect(out).toContain('href="/stories?state=AL"')
     expect(out).toContain('Explore data stories')
   })
 
   it('keeps the place in a typed search (#5138)', () => {
-    expect(searchPath('?state=AL', ' zoning & parks ')).toBe('/search?state=AL&q=zoning+%26+parks')
-    expect(searchPath('?state=AL&city=Testville', 'water')).toBe('/search?state=AL&city=Testville&q=water')
-    expect(searchPath('?state=AL', '  ')).toBe('/search?state=AL')
-    expect(searchPath('', '')).toBe('/search')
+    expect(searchPath('?state=AL', ' zoning & parks ')).toBe('/?state=AL&q=zoning+%26+parks#search')
+    expect(searchPath('?state=AL&city=Testville', 'water')).toBe('/?state=AL&city=Testville&q=water#search')
+    expect(searchPath('?state=AL', '  ')).toBe('/?state=AL#search')
+    expect(searchPath('', '')).toBe('/#search')
   })
 
   it('has one h1 with no town', () => {

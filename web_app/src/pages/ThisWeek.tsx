@@ -138,17 +138,31 @@ function DecisionLine({ line }: { line: EditionLine }) {
 
 /**
  * The line under the week (#5243). The decision count covers only the meetings we have read, so a week with every recording
- * still unread says so: "17 meetings recorded · decisions not read yet", never "0 decisions found".
+ * still unread says so: "17 meetings recorded · decisions not read yet", never "0 decisions found". A decision not yet
+ * matched to a town is missing from `decision_count` while its meeting line still counts it, so the line shows the
+ * meetings' own total then: one page, one number (#5103).
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function countsLine(e: { meeting_count: number; decision_count: number; pending_analysis_count: number }): string {
+export function countsLine(
+  e: { meeting_count: number; decision_count: number; pending_analysis_count: number },
+  meetingLines: { decision_count?: number | null }[] = [],
+): string {
   const recorded = `${plural(e.meeting_count, 'meeting')} recorded`
-  if (e.decision_count === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
-  return `${recorded} · ${plural(e.decision_count, 'decision')} found`
+  const found = e.decision_count || decisionsInMeetings(meetingLines)
+  if (found === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
+  return `${recorded} · ${plural(found, 'decision')} found`
+}
+
+function decisionsInMeetings(lines: { decision_count?: number | null }[]): number {
+  return lines.reduce((sum, l) => sum + (l.decision_count ?? 0), 0)
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function noDecisionsText(e: { meeting_count: number; pending_analysis_count: number }): string {
+export function noDecisionsText(
+  e: { meeting_count: number; pending_analysis_count: number },
+  meetingLines: { decision_count?: number | null }[] = [],
+): string {
+  if (decisionsInMeetings(meetingLines) > 0) return 'These decisions aren’t listed here yet. Open a meeting to read them.'
   if (e.pending_analysis_count >= e.meeting_count) return 'We haven’t read these recordings for decisions yet.'
   return e.pending_analysis_count > 0
     ? 'No decisions found in the meetings we have read so far.'
@@ -383,7 +397,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
           </p>
         ) : (
           <p className="mt-2 text-gray-700" data-testid="counts">
-            {countsLine(edition)}
+            {countsLine(edition, section('meetings'))}
           </p>
         )}
         {edition.pending_analysis_count > 0 && edition.pending_analysis_count < edition.meeting_count && (
@@ -424,7 +438,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
         </>
       ) : (
         <>
-          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty={noDecisionsText(edition)} testId="decisions" />
+          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty={noDecisionsText(edition, section('meetings'))} testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
           {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
           <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />

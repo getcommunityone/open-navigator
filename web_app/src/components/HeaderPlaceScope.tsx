@@ -3,13 +3,13 @@ import { useLocation } from 'react-router-dom'
 import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { headerModes, type HeaderPlace } from '../utils/headerPlace'
-import { PlaceScopeToggle } from './PlaceScopeToggle'
+import { PlaceScopeToggle, type SectionNav } from './PlaceScopeToggle'
 
 /**
  * The Your Town / National switch wired to the address and the saved location (#1331, #5205); the picker is the header's.
  * `pagePlace` is the town a town page or its weekly edition is about, which the switch names over the saved town (#4576).
  */
-export default function HeaderPlaceScope({ onPickPlace, pagePlace = null }: { onPickPlace: () => void; pagePlace?: HeaderPlace | null }) {
+export default function HeaderPlaceScope({ onPickPlace, pagePlace = null, nav }: { onPickPlace: () => void; pagePlace?: HeaderPlace | null; nav: SectionNav }) {
   const routerLocation = useLocation()
   const { location: saved } = useLocationContext()
   // The last town page seen, kept for this visit only (never saved): after a deep link with nothing saved, Your Town
@@ -27,5 +27,5 @@ export default function HeaderPlaceScope({ onPickPlace, pagePlace = null }: { on
     if (stateCode && city) setSeen({ stateCode, city })
   }, [stateCode, city])
 
-  return <PlaceScopeToggle modes={modes} onPickPlace={onPickPlace} />
+  return <PlaceScopeToggle modes={modes} onPickPlace={onPickPlace} nav={nav} />
 }

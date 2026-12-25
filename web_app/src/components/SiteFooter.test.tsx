@@ -23,13 +23,6 @@ it('names the About section Our aims, still at #impact', () => {
   expect(html).not.toMatch(/>Impact</)
 })
 
-it('names the place list All places and aligns section links with the top nav (#4588, #5166)', () => {
-  expect(html).toContain('All places')
-  expect(html).toContain('Data Stories')
-  expect(html).toContain('Maps / Explore')
-  expect(html).not.toContain('href="/browse-topics"')
-})
-
 it('links Newsletters, Your alerts, and Chat & Contact in the footer (#5104, #5143)', () => {
   expect(html).toMatch(/<a[^>]*href="\/this-week\?view=archive"[^>]*>Newsletters<\/a>/)
   expect(html).toMatch(/<a[^>]*href="\/alerts"[^>]*>Your alerts<\/a>/)
@@ -38,18 +31,11 @@ it('links Newsletters, Your alerts, and Chat & Contact in the footer (#5104, #51
 
 it('carries active state and city query params on internal footer links (#5143)', () => {
   const scoped = renderAt('/stories?state=AL&city=Tuscaloosa')
-  expect(scoped).toMatch(/<a[^>]*href="\/how-it-works\?state=AL&amp;city=Tuscaloosa"[^>]*>How it works<\/a>/)
   expect(scoped).toMatch(/<a[^>]*href="\/this-week\?state=AL&amp;city=Tuscaloosa&amp;view=archive"[^>]*>Newsletters<\/a>/)
 })
 
-it('carries the place of a story path URL, as the header does (#5143 review)', () => {
-  const story = renderAt('/stories/guns/alabama')
-  expect(story).toMatch(/<a[^>]*href="\/how-it-works\?state=AL"[^>]*>How it works<\/a>/)
-})
-
-it('leaves the Maps / Explore footer link unscoped and keeps an anchor after the query (#5143 review)', () => {
+it('keeps an anchor after the query (#5143 review)', () => {
   const scoped = renderAt('/stories?state=AL&city=Tuscaloosa')
-  expect(scoped).toMatch(/href="\/data-explorer\/map\/us\/2024\/median_household_income"/)
   expect(scoped).toMatch(/href="\/about\?state=AL&amp;city=Tuscaloosa#impact"/)
 })
 
@@ -68,8 +54,7 @@ it('carries a town page place onto footer links when cached (#5166)', () => {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(townFooter).toMatch(/<a[^>]*href="\/how-it-works\?state=AL&amp;city=Tuscaloosa"[^>]*>How it works<\/a>/)
-  expect(townFooter).toMatch(/<a[^>]*href="\/stories\?state=AL&amp;city=Tuscaloosa"[^>]*>Data Stories<\/a>/)
+  expect(townFooter).toMatch(/<a[^>]*href="\/about\?state=AL&amp;city=Tuscaloosa#impact"[^>]*>Our aims<\/a>/)
 })
 
 it('subscribes to the town place cache instead of reading it once (#5166 review)', async () => {
@@ -79,4 +64,9 @@ it('subscribes to the town place cache instead of reading it once (#5166 review)
   const src = readFileSync(new URL('./SiteFooter.tsx', import.meta.url), 'utf8')
   expect(src).toMatch(/useSyncExternalStore\(\s*subscribe/)
   expect(src).toMatch(/getQueryCache\(\)\.subscribe/)
+})
+
+it('has no row of section links: the header is the menu (owner, 2026-12-25)', () => {
+  expect(html).not.toContain('Explore CommunityOne')
+  expect(html).not.toContain('Data Stories')
 })

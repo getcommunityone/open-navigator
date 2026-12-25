@@ -19,9 +19,11 @@ describe('a place change resets the map drill (#2337)', () => {
 
   // /stories widens its place through breadcrumb links built from the place alone (#5177), so they carry no map_state;
   // DataStories.test.tsx checks that on a page opened with map_state.
-  it('the home level setter drops map_state', () => {
+  // Home has no map or level setter now (#5340): its National section is nationwide whatever the address says.
+  it('the home National section ignores map_state', () => {
     const home = readFileSync(new URL('../pages/HomeV9.tsx', import.meta.url), 'utf8')
-    const setNational = home.match(/const setUrlNational = useCallback\([\s\S]*?\n {2}\)\n/)
-    expect(setNational?.[0]).toMatch(/\.delete\(MAP_STATE_PARAM\)/)
+    expect(home).toContain('const nationwide = useMeetingHighlights({ national: true, stateCode: undefined, city: undefined })')
+    const national = home.match(/<div id="national"[\s\S]*?<HomeAbout \/>/)
+    expect(national?.[0]).toContain('data={nationwide}')
   })
 })

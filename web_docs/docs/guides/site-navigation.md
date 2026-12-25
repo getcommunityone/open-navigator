@@ -16,7 +16,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 | --- | --- | --- |
 | Your Town (left half of the switch) | the named town's page, or `/your-town` to ask which one | a city in the address, `/your-town`, `/jurisdiction/*`, `/this-week/*` |
 | National (right half of the switch) | `/stories` | topics, search and home at state or national scope |
-| Search | `/search` | `/search` |
+| Search | the search section of this page (home, town front page, `/stories`), else `/stories#search` | none: it is a section, not a page (#5277) |
 
 - Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138), [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143)). Why:
   [Top navigation decision](../development/top-navigation-decision.md).
@@ -32,7 +32,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
   Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` marks the brand home link current on `/` (the `C1` mark looks the same on every page, #5278; phones colour its `Home` caption) and lights the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
+  `activeNavKey(pathname)` marks the brand home link current on `/` (the `C1` mark looks the same on every page, #5278; phones colour its `Home` caption) and lights the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
 
 ## Section names
 
@@ -69,7 +69,7 @@ says a person should check them.
 The place control sits in the header at every width: beside the brand on desktop and phones, and on its own row on tablets (640–1023px; see below). On a page whose data follows
 `?state=&city=`, it names that page's **actual scope**
 ([#1205](https://github.com/getcommunityone/open-navigator/issues/1205), CLAUDE.md scope label rule). The scope-aware
-pages are `/stories*`, `/search`, `/jurisdictions`, `/browse-topics`, `/browse-causes`, `/decisions-map`,
+pages are `/stories*`, `/jurisdictions`, `/browse-topics`, `/browse-causes`, `/decisions-map`,
 `/policy-questions`, `/data-centers` and `/advocacy-topics` (`SCOPED_ROUTE_PREFIXES`).
 
 | Page state | Control |
@@ -92,9 +92,29 @@ A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 
 The dialog traps Tab and locks the page's scroll while open.
 
+## Search is the end of a page
+
+Search has no page of its own (owner, 2026-12-24, [#5277](https://github.com/getcommunityone/open-navigator/issues/5277)). A
+town's front page (`/jurisdiction/:id`), the National page (`/stories`) and home (`/`) each end with a search section, `#search`
+(`web_app/src/components/search/SearchSection.tsx`, which holds `pages/UnifiedSearch.tsx`). Its code and data load only
+when the reader is near it, or the address has `#search` or a search in it.
+
+- The header's and the phone bar's **Search** glide to the section (at once under reduced motion). The section stays in
+  view while content above it is still loading, until the reader scrolls, clicks or types. From any other page they open
+  `/stories#search` with the header's place (`sectionSearchHref` in `web_app/src/utils/searchSection.ts`).
+- A town page's search is held to that town, and its heading says so. State bills, policy questions, causes and grant
+  opportunities are left out (`TOWN_LEFT_OUT`). **Search all of [state]** opens the National page's search for the state.
+- The API can narrow a search to a city or town only. A county's or school district's front page searches the whole
+  state, is headed with the state, and says it can't yet be narrowed to that county or district (`townSearchPlace`).
+- The browse tiles count whole states, so a town page's search leaves them out. On `/stories` with a city they say the
+  counts are for the whole state.
+- **Back** after searching, or after the header's Search, returns the reader to where they were on the page.
+- The footer's **Search** goes where the header's does.
+- `/search?...` redirects to `/stories?...#search`.
+
 ## Search keeps its filters
 
-The search page's address holds every filter, and nothing else does
+The search's address holds every filter, and nothing else does
 ([#4267](https://github.com/getcommunityone/open-navigator/issues/4267)). Each control changes it through `patchSearch` in
 `web_app/src/utils/searchUrl.ts`, which starts from the current address, so a filter it isn't told about stays. A copied
 address opens the same view, and Back and Forward step through tabs, pages and filters. Any change but a page change goes
@@ -236,7 +256,6 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | `/` | `CommunityOne Navigator \| Local government decisions` |
 | `/stories` | `Data Stories \| CommunityOne` (or `Data Stories · Tuscaloosa, AL \| …` with a place) |
 | `/stories/:id` | `<Topic> — Data story \| CommunityOne Navigator`, e.g. `Guns — Data story \| CommunityOne Navigator` |
-| `/search?q=fluoride` | `Search: fluoride \| CommunityOne Navigator` |
 | `/jurisdictions` | `All places \| CommunityOne Navigator` |
 | `/jurisdiction/:id` | `Your Town: <Place, State> \| CommunityOne` |
 | `/jurisdiction/:id/meetings` (and `government`, `money`, `community`) | `Meetings: <Place, State> \| CommunityOne` |
@@ -251,7 +270,8 @@ parameters. The table is `web_app/src/data/oldPageRedirects.ts`, and `oldPageRed
 
 | Old address | Opens |
 |-------------|-------|
-| `/documents` | `/search?types=meeting_documents` (old `search=` becomes `q=`) |
+| `/search` | `/stories#search` (#5277) |
+| `/documents` | `/stories?types=meeting_documents#search` (old `search=` becomes `q=`) |
 | `/services` | `/explore#explore-find-help` (Find local help needs a place id, so there is no place-free address) |
 | `/nonprofits-hf` | `/nonprofits` |
 | `/support` | `/chat` |
