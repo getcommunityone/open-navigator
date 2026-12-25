@@ -40,6 +40,10 @@ it('opens a front page with a tile per page, and each page with only its own scr
   const front = render('', 'data-centers')
   expect(front).toContain('data-testid="topic-site-tiles"')
   expect(front).not.toContain('data-screen=')
+  // The news list shows once, on Latest (#5357).
+  expect(front).toContain('section=latest')
+  expect(front).not.toContain('In the news')
+  expect(render('?section=latest', 'data-centers')).toContain('In the news')
   const decisions = render('?section=decisions', 'data-centers')
   expect([...decisions.matchAll(/data-screen="([^"]+)"/g)].map((m) => m[1])).toEqual(['decisions', 'agendas'])
 })

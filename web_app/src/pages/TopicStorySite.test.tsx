@@ -49,6 +49,7 @@ describe.each(SITES.map((s) => [s.slug, s] as const))('%s', (slug, site) => {
     const front = render(slug, '')
     expect(front).toContain('data-testid="topic-site-tiles"')
     expect(screens(front)).toEqual([])
+    expect(front).toContain('In the news')
     for (const s of site.sections) expect(front).toContain(`section=${s.id}`)
   })
   it('opens each page with its own screens, in order, or asks for a town', () => {

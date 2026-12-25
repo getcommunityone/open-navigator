@@ -51,6 +51,8 @@ the story, which holds the screens no page shows, such as the vote and the nonpr
   the address has no city (and no conflicting state), matching the menu without rewriting the URL (#5303).
 - **When a place has too few records,** a page steps up to its county or state, says so, and changes its label. The town page
   and Who decides never step up: they show the town asked for, or say we hold nothing.
+- **News shows in one place.** A site with a Latest page shows "In the news" there and not on its front page (#5357). A site
+  without one shows it on the front page.
 - **Who decides** lists every body on file for the town. Our records don't say which one handles a topic, and the page says so.
 
 ## The license plate cameras menu
