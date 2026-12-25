@@ -48,3 +48,8 @@ it('says when the town, or every town in the state, has not been read', () => {
   expect(render('AL', 'Elsewhere', READ)).toContain('We haven’t read Elsewhere’s short-term rental law yet.')
   expect(render('GA', null, { available: true, places: [] } as unknown as RuleAreas)).toContain('We haven’t read a town’s short-term rental law in Georgia yet.')
 })
+it('says no data is available, not that no law was read, when the rules are not held', () => {
+  const out = render('GA', null, { available: false, places: [] } as unknown as RuleAreas)
+  expect(out).toContain('No data available.')
+  expect(out).not.toContain('haven’t read')
+})
