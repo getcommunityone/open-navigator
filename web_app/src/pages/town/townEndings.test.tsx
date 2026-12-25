@@ -17,7 +17,7 @@ const place = { jurisdiction_id: id, name: 'Testville', state_code: 'AL', jurisd
 const at = (tab = '') => `/jurisdiction/${id}${tab}`
 const topic = { topicId: '100003', slug: 'short-term-rentals', label: 'Short-term rentals' }
 const said = (jurisdiction = id): TopicPlaceMeetings => ({
-  topic: '100003', state_code: 'AL', available: true, total: 12,
+  topic: '100003', state_code: 'AL', available: true, total: 12, document_total: 0,
   items: ['aaaaaaaaaaa', 'bbbbbbbbbbb'].map((m) => ({
     meeting_id: m, jurisdiction_id: jurisdiction, meeting_date: '2099-12-15', meeting_title: 'City Council',
     url: `/meetings/video/${m}?t=60`, snippet: 'the <mark>short-term rental</mark> rules', youtube_id: m, start_seconds: 60,
@@ -94,6 +94,25 @@ describe('said in this town, topic by topic', () => {
   })
   it('gives no example words it does not hold', () => {
     expect(basisCaption('Testville', topic, said().items, 2)).toContain("use the topic's words, newest first")
+  })
+  it('gives a county no meeting count: its link opens the whole state', () => {
+    const county = { ...place, name: 'Sample County', jurisdiction_type: 'county' }
+    const out = draw(<TopicMomentsBody data={said()} place={county} topic={topic} />)
+    expect(out).toContain('More on this topic')
+    expect(out).not.toContain('All 12 meetings')
+    expect(out).toContain('href="/stories/short-term-rentals/alabama"')
+  })
+  it('gives no meeting count when the total includes documents', () => {
+    // The documents can be older than every row returned, so the rows alone can't say.
+    const out = draw(<TopicMomentsBody data={{ ...said(), document_total: 3 }} place={place} topic={topic} />)
+    expect(out).toContain('More on this topic')
+    expect(out).not.toContain('12 meetings')
+    const rows = said()
+    rows.items[0] = { ...rows.items[0]!, kind: 'document', document_type: 'minutes', url: 'https://example.gov/minutes.pdf' }
+    const withRow = draw(<TopicMomentsBody data={{ ...rows, document_total: 1 }} place={place} topic={topic} />)
+    expect(withRow).toContain('Open the minutes')
+    expect(withRow).not.toContain('12 meetings')
+    expect(draw(<TopicMomentsBody data={{ ...said(), document_total: undefined }} place={place} topic={topic} />)).not.toContain('12 meetings')
   })
   it('keeps three passages when it stands alone', () => {
     expect(draw(<TopicMomentsBody data={said()} place={place} topic={topic} />).match(/<blockquote/g)).toHaveLength(2)

@@ -23373,6 +23373,12 @@ export interface components {
         TopicPlaceMeetings: {
             /** Available */
             available: boolean;
+            /**
+             * Document Total
+             * @description How many of `total` are minutes and agendas, not meetings; 0 means `total` counts meetings only.
+             * @default 0
+             */
+            document_total: number;
             /** Items */
             items?: components["schemas"]["TopicPlaceMeeting"][];
             /** State Code */

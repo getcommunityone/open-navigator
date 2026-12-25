@@ -52,7 +52,8 @@ export function TopicMomentsBody({
   const city = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town' ? place.name : null
   const query = new URLSearchParams()
   if (city) query.set('city', city)
-  const hasMeetings = rows.some((r) => r.kind !== 'document')
+  // A count of "meetings" only when it counts no documents and the link opens this town: a county's link is statewide.
+  const countsMeetings = city != null && data.document_total === 0 && data.total > rows.length
   const Heading = compact ? 'h3' : 'h2'
   return (
     <section className={compact ? 'min-w-0' : 'mt-10 border-t-2 border-gray-900 pt-5'} aria-labelledby={headingId} data-testid="town-topic-moments">
@@ -65,7 +66,7 @@ export function TopicMomentsBody({
         </div>
         {place.state_code && (
           <Link to={storyHref(topic.slug, place.state_code, query)} className={`font-semibold text-teal-800 hover:underline${compact ? ' text-sm' : ''}`}>
-            {hasMeetings && data.total > rows.length ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
+            {countsMeetings ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
           </Link>
         )}
       </div>
