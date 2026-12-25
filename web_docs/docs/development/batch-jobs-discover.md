@@ -63,7 +63,7 @@ names each count. Until 2026-12-23 the bar counted only places with a video or c
 "290 / 318" all night after every one of them was searched. When every place in the Filter is searched and the run is still going (it may
 be on other places, or rechecking these), the row says "Every place in this filter is searched." The per-type counts under the
 bar, and in the per-state table, still count places with a video or channel, and say so. The header's
-"last activity" also follows the running Discover's log, as the row does (#4593). The per-state table uses the same count.
+"last activity" also follows the running Discover's log, as the row does (#4593). The per-state table uses the same count. The headline says "places searched" and gives both numbers in full.
 
 ## Biggest places first, websites before searches (#5149)
 

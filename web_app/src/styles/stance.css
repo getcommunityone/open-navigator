@@ -41,14 +41,6 @@
   gap: 2px 12px;
   align-items: baseline;
 }
-.stance-counter {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 18px;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
 .stance-keys {
   margin: 0;
   padding: 10px 16px 16px;
@@ -703,9 +695,6 @@
     font-size: 13px;
     line-height: 1.25;
   }
-  .stance-counter {
-    font-size: 14px;
-  }
   .stance-answers {
     gap: 6px;
   }
@@ -928,12 +917,6 @@ a.stance-dot {
   text-transform: inherit;
   color: var(--ink);
 }
-.stance-counter {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
 .stance-nodata p {
   margin: 0 0 8px;
 }
@@ -1090,10 +1073,10 @@ a.stance-dot {
 }
 .stories-list {
   list-style: none;
-  margin: 28px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   display: grid;
-  gap: 20px;
+  gap: 16px;
   max-width: 62rem;
 }
 .stories-card {
@@ -1350,8 +1333,7 @@ select.stance-blank {
     font-size: 20px;
     line-height: 1.1;
   }
-  .stance-top:has(.stance-heading-row) .stance-scope .folio-link-btn,
-  .stance-top:has(.stance-heading-row) .stance-counter {
+  .stance-top:has(.stance-heading-row) .stance-scope .folio-link-btn {
     display: none;
   }
 }
@@ -1674,7 +1656,6 @@ select.stance-blank {
   .stance-game .stance-askrow {
     order: 6;
   }
-  .stance-game[data-beats] .stance-counter,
   .stance-ask-btn kbd {
     display: none;
   }
@@ -2342,9 +2323,6 @@ html.stance-snap {
   }
 }
 
-/* On a phone the story keeps its top bar short: the sound switch is its icon (the words stay for a screen reader). */
-@media (max-width: 767px) {
-}
 /* A screen is only a starting point for Tab (tabindex -1), never a control: it takes focus without a ring. */
 .folio .stance-act[tabindex='-1']:focus-visible {
   outline: none;
@@ -3508,13 +3486,7 @@ html.stance-snap .stance-intro {
   scroll-margin-top: 100vh;
 }
 
-/* The /stories index (#1203): one card per story, two columns on a wide screen; coming-soon cards are muted. */
-@media (min-width: 900px) {
-  .stories-hub .stories-list[data-testid='stories-index'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 72rem;
-  }
-}
+/* The /stories index (#1203): one card per story; coming-soon cards are muted. */
 .stories-card.is-soon {
   border-style: dashed;
 }
@@ -3536,6 +3508,250 @@ html.stance-snap .stance-intro {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+/* The National page (#5250, owner's design 2026-12-24): a picture tile per topic. The link covers the tile, so a tap
+   anywhere opens the topic; the "i" sits above it. */
+.folio.stories-hub {
+  background: #fafaf9;
+}
+.stories-hub > * {
+  max-width: 72rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.folio.stories-hub .stories-title {
+  font-size: clamp(34px, 4.4vw, 52px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+.stories-sub {
+  margin: 0;
+  font-size: 20px;
+  color: #44403c;
+}
+.stories-grid {
+  list-style: none;
+  margin-top: 20px;
+  margin-bottom: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+.stories-pic {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  min-height: 230px;
+  padding: 20px;
+  border-radius: 18px;
+  background: #141d33;
+  color: #fff;
+}
+.stories-pic::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(17, 24, 45, 0.3) 0%, rgba(17, 24, 45, 0.78) 40%, rgba(17, 24, 45, 0.97) 100%);
+}
+.stories-pic > img.stories-pic-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.stories-pic-title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.12;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.folio .stories-pic .stories-count,
+.folio .stories-pic .stance-lede {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.3;
+  color: #fff;
+}
+.stories-count-num {
+  display: block;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -1px;
+}
+.stories-count-words {
+  font-weight: 600;
+}
+.stories-count-how {
+  position: relative;
+  z-index: 1;
+}
+.stories-pic .how-calculated-btn {
+  color: #fff;
+  opacity: 0.9;
+}
+.stories-count-source {
+  display: block;
+  margin-top: 4px;
+  color: #f1f5f9;
+}
+.stories-pic-foot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.27);
+}
+.stories-pic-meetings {
+  margin: 0;
+  font-size: 16px;
+}
+.folio .stories-pic a.stories-pic-link {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #99f6e4;
+  text-decoration: none;
+}
+.stories-pic-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+.stories-pic:hover .stories-pic-link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.stories-pic:has(.stories-pic-link:focus-visible) {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+.stories-pic.is-map {
+  height: auto;
+  min-height: 190px;
+  margin-top: 22px;
+  padding: 24px 26px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+}
+.stories-pic.is-map::before {
+  background: linear-gradient(90deg, #141d33 0%, #141d33 56%, rgba(20, 29, 51, 0) 76%);
+}
+.stories-pic > img.stories-pic-map {
+  position: absolute;
+  top: 14px;
+  right: 28px;
+  z-index: -2;
+  width: 34%;
+  height: calc(100% - 28px);
+  object-fit: contain;
+  object-position: right center;
+}
+.is-map .stories-pic-title {
+  font-size: 28px;
+}
+.is-map .stories-count-num {
+  font-size: 32px;
+}
+.is-map .stories-pic-foot {
+  width: 300px;
+  max-width: 100%;
+  margin-top: 10px;
+}
+.stories-h2 {
+  margin: 40px 0 0;
+  font-family: var(--font-display, inherit);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.stories-h2 + .stories-grid {
+  margin-top: 14px;
+}
+.stories-plain {
+  padding: 16px 18px;
+  border: 1px solid #d6d3d1;
+  border-radius: 12px;
+  background: #fff;
+  color: #44403c;
+}
+.stories-plain.is-soon {
+  border-style: dashed;
+  background: transparent;
+}
+.stories-plain h3 {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #1c1917;
+}
+.folio .stories-plain h3 a,
+.folio .stories-all a {
+  color: #115e59;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.stories-plain p {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.stories-all {
+  margin-top: 16px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.stories-credit {
+  margin-top: 24px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #57534e;
+}
+.stories-credit a {
+  text-decoration: underline;
+}
+@media (max-width: 639px) {
+  .stories-pic.is-map {
+    background: linear-gradient(90deg, #141d33 58%, #fff 58%);
+  }
+  .stories-pic.is-map::before {
+    background: linear-gradient(90deg, #141d33 57%, rgba(20, 29, 51, 0) 60%);
+  }
+  .stories-pic > img.stories-pic-map {
+    right: 4px;
+    width: 38%;
+  }
+  .is-map .stories-pic-title,
+  .is-map .stories-count,
+  .is-map .stories-pic-foot {
+    max-width: 54%;
+  }
+}
+@media (min-width: 640px) {
+  .stories-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stories-pic:not(.is-map) {
+    min-height: 350px;
+  }
+}
+@media (min-width: 1000px) {
+  .stories-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 /* The index keeps its broaden controls on a phone (the story bar hides them for room). */
 .stories-scope .stance-scope .folio-link-btn {
@@ -4431,7 +4647,6 @@ html.stance-snap .stance-intro {
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
   /* #1678: the progress segment names the screen. The bar's word and the box above the headline do not say it again.
      A phone keeps the box: the segments are not drawn there, and the bar's word is hidden. */
-  .stance-story .stance-top:has(.stance-pips.is-jump) .stance-counter { display: none; }
   .stance-story .stance-card-title { display: none; }
   .stance-story .stance-card:not(:has(.stance-card-eyebrow)) { display: none; }
 }
@@ -4527,3 +4742,15 @@ svg[data-hero-zoom] { animation: none !important; }
 .how-calculated-panel { position: fixed; z-index: 1000; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 10px 12px; border: 1px solid var(--rule, #d4d4d4); border-radius: 8px; background: var(--paper, #fff); color: var(--ink, #222); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); font-family: var(--font-body, system-ui, sans-serif); font-size: 13px; font-weight: 400; font-style: normal; letter-spacing: normal; line-height: 1.45; text-align: left; text-transform: none; white-space: normal; }
 .how-calculated-list { margin: 0; padding-left: 1.1em; list-style: disc; }
 .how-calculated-list li + li { margin-top: 4px; }
+
+/* The design's cards are rounded; .folio squares every corner with !important, so these opt out (#5250). */
+.folio .stories-pic,
+.folio .stories-pic::before,
+.folio .stories-pic-photo,
+.folio .stories-pic-map,
+.folio .stories-pic-link::after {
+  border-radius: 18px !important;
+}
+.folio .stories-plain {
+  border-radius: 12px !important;
+}

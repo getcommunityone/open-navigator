@@ -26,7 +26,7 @@ describe('PlaceScopeToggle (#5205)', () => {
 
   it('with a town: names it, opens its page, and \u25be changes it', () => {
     const h = html({ active: 'place', town })
-    expect(h).toContain('Your Town · Tuscaloosa, AL')
+    expect(h).toContain('>Tuscaloosa, AL</span>')
     expect(half(h, 'place')).toContain('href="/your-town?state=AL&amp;city=Tuscaloosa"')
     expect(half(h, 'place')).toContain('aria-current="true"')
     expect(half(h, 'national')).not.toContain('aria-current')

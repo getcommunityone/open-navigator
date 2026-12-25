@@ -27,7 +27,12 @@ with cases (case_id, title, topic_slug, state_code, url, must_withhold) as (
     (23, 'Jackson Smith speaks at council',                                     'data-centers', 'MS', 'https://n.example/23', true),
     (24, 'Jackson Smith arrested',                                              'data-centers', 'MS', 'https://n.example/24', true),
     (25, 'Jackson council approves data center',                                'data-centers', null, 'https://n.example/25', true),
-    (26, 'Data center plan heads to City of Jackson planning vote',             'data-centers', 'MS', 'https://n.example/26', false)
+    (26, 'Data center plan heads to City of Jackson planning vote',             'data-centers', 'MS', 'https://n.example/26', false),
+    (27, 'Tuscaloosa OKs $5.8 Million Tax Incentive for Massive Rural King',     'data-centers', 'AL', 'https://n.example/27', false),
+    (28, 'Charter School Asks Tuscaloosa for the Old Benjamin Barnes YMCA',     'data-centers', 'AL', 'https://n.example/28', false),
+    (29, 'Rural King manager John King arrested',                               'data-centers', 'AL', 'https://n.example/29', true),
+    (30, 'John King speaks against the Rural King tax incentive',               'data-centers', 'AL', 'https://n.example/30', true),
+    (31, 'Benjamin Barnes speaks at council',                                   'data-centers', 'AL', 'https://n.example/31', true)
 ),
 
 src as (

@@ -1363,6 +1363,16 @@ seeds:
       - name: name
         tests: [unique, not_null]
 
+  - name: news_non_person_names
+    description: >
+      Business and building names that hold a given name ("rural king", "benjamin barnes ymca"; #5295), one row per
+      phrase, lower-case letters and spaces. Primary key: phrase. news_gate does not read the words inside a matched
+      phrase as a person's name; the same word elsewhere in the headline still counts. Reviewed by hand: add only an
+      exact phrase that cannot be a person's name. Must match core_lib.privacy.news_gate.NON_PERSON_PHRASES (tested).
+    columns:
+      - name: phrase
+        tests: [unique, not_null]
+
   - name: news_withhold_terms
     description: >
       Words that mark a story about an individual person or incident, which news_story never serves (arrested, charged,
