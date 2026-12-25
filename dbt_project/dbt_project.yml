@@ -591,6 +591,8 @@ seeds:
       +column_types: {name: text}
     news_given_name_ordinary_words:
       +column_types: {name: text}
+    news_non_person_names:
+      +column_types: {phrase: text}
     news_withhold_terms:
       +column_types: {term: text, case_sensitive: boolean}
     trending_term_public_figure:

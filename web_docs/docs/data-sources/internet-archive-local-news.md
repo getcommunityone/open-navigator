@@ -70,7 +70,10 @@ A story from a matched site reaches `news_item_jurisdiction` with `match_basis =
 A place's **Local News** tab (`/jurisdiction/:id/news`) shows the local government stories from the place's own news
 sites from the last four weeks, next to the topic stories it already had. They come from `place_local_news` (served
 in `public`; local only until the owner publishes it), through `GET /api/news?jurisdiction_id=…` with no topic. Each
-story links to the newsroom's page and to the Internet Archive's saved copy of the homepage that listed it.
+story's headline opens our own story page (`/news/:id`,
+[#5294](https://github.com/getcommunityone/open-navigator/issues/5294)), which links to the newsroom's page and to the
+Internet Archive's saved copy of the homepage that listed it, labelled **Saved homepage at the Internet Archive**. The
+list keeps its short **Archived** link to the same saved homepage.
 
 A story is shown when all of these hold:
 
