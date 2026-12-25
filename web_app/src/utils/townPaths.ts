@@ -87,6 +87,33 @@ export function townTabs(
   )
 }
 
+/** One line on each tab, for "More for [town]" (#5248). */
+const TAB_LINES: Record<TownTab['key'], string> = {
+  front: 'Top stories, news and the latest meetings.',
+  meetings: 'What is coming up, recordings, agendas and minutes.',
+  news: 'Headlines from local newsrooms.',
+  events: 'Shows, festivals and community events.',
+  community: 'Shelter, food, health care and other help nearby.',
+  schools: 'Public schools, and the boards that run them.',
+  'public-safety': 'Fire, EMS and police stations.',
+  government: 'Who governs, and the local laws on file.',
+  money: 'What you pay and where it goes.',
+  weekly: "The week's decisions and meetings.",
+}
+const MORE_ORDER: TownTab['key'][] = ['front', 'meetings', 'community', 'events', 'government', 'schools', 'public-safety', 'money']
+/** Already linked above on the front page, so its "More" leads to other tabs. */
+const FRONT_TEASERS: TownTab['key'][] = ['community', 'government']
+
+/** The three tabs a town page leads to at its end: tabs this town has, news and meetings first, never the page itself. */
+export function townMore(tabs: TownTab[], pathname: string): (TownTab & { line: string })[] {
+  const here = pathname.replace(/\/+$/, '')
+  const front = tabs.find((t) => t.end)?.to === here
+  return MORE_ORDER.flatMap((key) => tabs.filter((t) => t.key === key))
+    .filter((t) => t.to !== here && !(front && FRONT_TEASERS.includes(t.key)))
+    .slice(0, 3)
+    .map((t) => ({ ...t, line: TAB_LINES[t.key] }))
+}
+
 export interface Crumb {
   label: string
   /** Null for the place the page is about. */

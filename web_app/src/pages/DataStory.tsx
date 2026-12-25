@@ -39,7 +39,7 @@ import { StoryBottomBar } from '../components/stance/StoryProgress'
 import StoryShortcuts, { useStoryEvents } from '../components/stance/StoryShortcuts'
 import StoryClose from '../components/stance/StoryClose'
 import { useBoxFlight } from '../components/stance/BoxFlightProvider'
-import { ActiveScreenContext, MemoPanel, createActiveScreenStore } from '../components/stance/ActiveScreen'
+import { ALL_SCREENS, ActiveScreenContext, MemoPanel, createActiveScreenStore } from '../components/stance/ActiveScreen'
 import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransition'
 import { useStoryStatements } from '../components/stance/useStoryStatements'
 import { QuestionScreen, VerdictScreen, type VoteState } from '../components/stance/StoryVoteScreens'
@@ -90,7 +90,12 @@ import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
 import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import FollowTargetButton from '../components/FollowTargetButton'
+import TopicSitePage from '../components/topic-site/TopicSitePage'
+import { sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
 
+
+/** A site page has no story screens to page through (#5254). One array, so nothing sets itself up again on each render. */
+const NO_SCREENS: { id: string }[] = []
 
 /** How long a first answer stays on screen, locked, before the story moves on. */
 const ANSWER_HOLD_MS = 700
@@ -102,7 +107,7 @@ const ANSWER_HOLD_MS = 700
  * also turns on) the story keeps one screen at a time on every width and each screen cross-fades in: opacity only, nothing
  * slides, scales or loops (#930).
  */
-export default function DataStory() {
+export default function DataStory({ site = null }: { /** #5254: a page of the topic's own site, instead of the story. */ site?: ActiveSite | null }) {
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
   const [sp] = useStorySearchParams()
@@ -133,7 +138,7 @@ export default function DataStory() {
     !asked.settled && askedState
       ? { label: askedCity ? `${askedCity}, ${STATE_CODE_TO_NAME[askedState] ?? askedState}` : (STATE_CODE_TO_NAME[askedState] ?? askedState), stateCode: askedState }
       : null
-  return <DataStoryForScope placeScope={placeScope ?? asked} placePending={placePending} />
+  return <DataStoryForScope placeScope={placeScope ?? asked} placePending={placePending} site={site} />
 }
 
 /** The caption facts' reading counts for the points (#2077): the scope's own, and the national ones; null before the v4 reading. */
@@ -146,7 +151,7 @@ function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | n
 }
 
 /** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
-function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScopeState; placePending: { label: string; stateCode: string } | null }) {
+function DataStoryForScope({ placeScope, placePending, site }: { placeScope: StoryScopeState; placePending: { label: string; stateCode: string } | null; site: ActiveSite | null }) {
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
   const [sp, setSp] = useStorySearchParams()
@@ -285,9 +290,14 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const keep = allScreens.map((s) => settledIds.includes(s.id))
   const keepKey = settledIds.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const screens = useMemo(() => allScreens.filter((_, i) => keep[i]), [allScreens, keepKey])
+  const storyScreens = useMemo(() => allScreens.filter((_, i) => keep[i]), [allScreens, keepKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const texts = useMemo(() => allTexts.filter((_, i) => keep[i]), [allTexts, keepKey])
+  const storyTexts = useMemo(() => allTexts.filter((_, i) => keep[i]), [allTexts, keepKey])
+  // A site page (#5254) shows its own few screens, an empty one included: it says so, where the story leaves it out.
+  const siteIds = site ? (site.section?.screens ?? []) : null
+  const siteAt = siteIds?.map((id) => allScreens.findIndex((s) => s.id === id)).filter((i) => i >= 0)
+  const screens = siteAt ? siteAt.map((i) => allScreens[i]!) : storyScreens
+  const texts = siteAt ? siteAt.map((i) => allTexts[i]!) : storyTexts
   const n = screens.length
   // The statements each contested screen asks (#981), and the reader's answers to them.
   const statements = useStoryStatements(packQ.data, playerId, stateCode, city)
@@ -330,27 +340,30 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // The screen machine (#1224): landing, ?screen= sync, the cover, keys, swipe, re-aimed jumps (#1208) and focus, shared
   // with the topic stories.
   const { rootRef, wide, mode, active, activeRef, goTo } = useStoryScreens({
-    screens,
+    // A site page scrolls like any page: it has no screens to land on, page through or write to the address.
+    screens: site ? NO_SCREENS : screens,
     screenParam,
     setSp,
     scopeKey,
     resetKey: story,
     dialogOpen,
     reduced,
+    plain: Boolean(site),
     // Soft page-turn when the reader advances (silent until Web Audio is unlocked by a click/key) (#966).
     onMove: () => board.play('open'),
   })
-  useStoryEvents(storyId, screens[active]?.id)
+  useStoryEvents(site ? null : storyId, screens[active]?.id)
   const boxFlight = useBoxFlight()
   // The screen in view, read by each panel's frame without redrawing the story (#1411); set before paint so data-live is in step.
   const activeStore = useMemo(createActiveScreenStore, [])
-  useLayoutEffect(() => activeStore.set(screens[active]?.id ?? null), [activeStore, screens, active])
+  useLayoutEffect(() => activeStore.set(site ? ALL_SCREENS : (screens[active]?.id ?? null)), [activeStore, screens, active, site])
   useStoryBoxTransition(rootRef, active, reduced)
   // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the page's caption title
   // and basis (the Overview always speaks with the caption).
   const shareCopy = (() => {
     const topic = story?.topic ?? storyId
     if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
+    if (site?.section) return composeShareCopy({ screenHeading: `${site.section.title} · ${storyScopeLabel(scope)}`, topic, placeLabel: storyScopeLabel(scope) })
     const c = pickCaption(storyId, captionQ.data, scope, chosenWords)
     const cur = screens[active]
     const t = texts[active]
@@ -436,7 +449,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           if (code && community) next.set('city', community)
           else next.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
-          next.set('screen', 'overview')
+          if (site) next.delete('screen')
+          else next.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           next.delete(MAP_STATE_PARAM)
           next.delete(MAP_COUNTY_PARAM)
@@ -453,19 +467,29 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         }
       }
     },
-    [setSp, store, stateCode, city],
+    [setSp, store, stateCode, city, site],
   )
 
   // Handlers the memoized panels call (#1411): the panel keeps the closure from the render that drew it, so what it calls must
   // always reach the latest one.
-  const latest = useRef({ goTo, applyPlace, answer, refetch, retryPack: () => void packQ.refetch(), screens })
-  latest.current = { goTo, applyPlace, answer, refetch, retryPack: () => void packQ.refetch(), screens }
+  const openOnSite = site
+    ? (id: string) => {
+        const to = sectionOfScreen(site.site, id)
+        const at = { stateCode: askedState, city: askedCity }
+        navigate(to ? siteHref(storyId, to.id, at) : `/stories/${encodeURIComponent(storyId)}${askedQuery}${askedQuery ? '&' : '?'}screen=${id}`)
+      }
+    : null
+  const now = { goTo, applyPlace, answer, refetch, retryPack: () => void packQ.refetch(), screens, openOnSite }
+  const latest = useRef(now)
+  latest.current = now
   const goStable = useCallback((i: number) => latest.current.goTo(i), [])
   const applyPlaceStable = useCallback((code: string | null, community: string | null) => latest.current.applyPlace(code, community), [])
   const answerStable = useCallback((moment: ChoiceMoment, choice: string) => void latest.current.answer(moment, choice), [])
   const retryPackStable = useCallback(() => latest.current.retryPack(), [])
   const refetchStable = useCallback((chart: string) => latest.current.refetch(chart as never), [])
   const openScreenStable = useCallback((id: string) => {
+    // On a site page, the page that shows the screen; the story has the ones no page shows (#5254).
+    if (latest.current.openOnSite) return latest.current.openOnSite(id)
     const at = latest.current.screens.findIndex((x) => x.id === id)
     if (at >= 0) latest.current.goTo(at)
   }, [])
@@ -528,7 +552,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic),
   )
   const titlePlace = placeWithPossessive(title.place, titleFolded.possessive)
-  const placeBlank = (open: boolean, onOpenChange: (o: boolean) => void, display = storyPlaceDisplay(scope)) => (
+  // A site page has one place control, under its heading (#5254).
+  const placeBlank = (open: boolean, onOpenChange: (o: boolean) => void, display = storyPlaceDisplay(scope)) => site ? <>{display}</> : (
     <PlaceControl
       variant="blank"
       display={display}
@@ -597,6 +622,231 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
       )}
     </div>
   )
+
+  const panels = screens.map((s, i) => {
+    const common = {
+      screen: s,
+      index: i,
+      text: texts[i]!,
+      scope,
+      nextLabel: i < n - 1 ? screens[i + 1]!.eyebrow : null,
+      onPrev: i > 0 ? () => goStable(i - 1) : undefined,
+      onNext: () => goStable(i + 1),
+    }
+    // What every panel is drawn from besides the active screen (#1411): `active` is read by the frame from context, so
+    // moving to the next screen redraws no panel; only a change in one of these does.
+    const base = [s, i, common.text, scope, common.nextLabel, goStable] as const
+    const voteDeps = [vote.question, vote.loading, vote.failed, vote.before, vote.after, vote.pending, vote.error] as const
+    const panel = (deps: readonly unknown[], render: () => ReactNode) => <MemoPanel key={s.id} deps={[...base, ...deps]} render={render} />
+    if (s.kind === 'question') return panel(voteDeps, () => <QuestionScreen {...common} vote={vote} />)
+    if (s.kind === 'outcomes') {
+      return panel([outcomesQ.isPending, outcomesQ.isError, outcomesQ.data, captionQ.isPending, captionQ.isError, captionQ.data?.meetings, story.topic, label, storyId, stateCode, city], () => (
+        <StoryScreenFrame
+          id={s.id}
+          index={i}
+          eyebrow={s.eyebrow}
+          headline={chainHeadline(story.topic, label)}
+          context="From the meetings where it came up to what the public said, what local bodies did, the state bills and what is next. Tap a step to see its records."
+          nextLabel={common.nextLabel}
+          onNext={common.onNext}
+          onPrev={common.onPrev}
+          right={
+            <OutcomesChain
+              topic={storyId}
+              stateCode={stateCode}
+              city={city}
+              scopeLabel={label}
+              subject={story.topic}
+              actionWords={{ advanced: 'Approved', blocked: 'Denied' }}
+              dataCenterStory
+              onOpenScreen={openScreenStable}
+              meetingsPending={captionQ.isPending}
+              countedMeetings={chainMeetings}
+            />
+          }
+        />
+      ))
+    }
+    if (s.kind === 'timeline') {
+      const sitesLabel = chartScopeLabel('sites', scope)
+      return panel([timelineQ.isPending, timelineQ.isError, timelineQ.data, stateCode, reduced], () => (
+        <StoryScreenFrame
+          id={s.id}
+          index={i}
+          eyebrow={s.eyebrow}
+          kicker={`${s.kicker ?? 'For context'} · source: ${contextSourceFor(s.id)}`}
+          headline={
+            timelineQ.isPending
+              ? 'Loading data center sites over time…'
+              : timelineQ.isError
+                ? 'Data center sites over time could not be loaded right now.'
+                : timelineHeadline(timelineQ.data, sitesLabel)
+          }
+          context={`Each site appears in the year of its start date; a site with no start date (a square) appears when a source first listed it, and may be older. Epoch AI sites move to operating as Epoch dates them; registry sites keep their status today.${scope.city && scope.stateName ? ` Sites are placed by state, so this shows ${scope.stateName}.` : ''}`}
+          nextLabel={common.nextLabel}
+          onNext={common.onNext}
+          onPrev={common.onPrev}
+          figureFirst
+          boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel, restingCounts(timelineQ.data))} />}
+          right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenId={s.id} reduced={reduced} />}
+        />
+      ))
+    }
+    if (s.kind === 'nonprofits') {
+      return panel([nonprofitsQ.isPending, nonprofitsQ.isError, nonprofitsQ.data, story.topic, label, storyId, stateCode, city], () => (
+        <StoryScreenFrame
+          id={s.id}
+          index={i}
+          eyebrow={s.eyebrow}
+          headline={
+            nonprofitsQ.isPending
+              ? 'Loading nonprofits…'
+              : nonprofitsQ.isError
+                ? 'The nonprofits could not be loaded right now.'
+                : nonprofitsHeadline(nonprofitsQ.data, story.topic, label)
+          }
+          context="Nonprofits tied to data centers by the record: named in a meeting on them, a 990 mission or name that names them, or an IRS category in the field. Strongest evidence first, from IRS and Form 990 filings."
+          nextLabel={common.nextLabel}
+          onNext={common.onNext}
+          onPrev={common.onPrev}
+          boxes={<ScreenBoxes spec={nonprofitsBoxes(nonprofitsQ.data, label)} />}
+          right={
+            <NonprofitsPanel
+              topic={storyId}
+              stateCode={stateCode}
+              city={city}
+              scopeLabel={label}
+              subject={story.topic}
+              basePath={`/stories/${storyId}`}
+            />
+          }
+        />
+      ))
+    }
+    if (s.kind === 'upcoming') {
+      return panel([upcomingQ.isPending, upcomingQ.isError, upcomingQ.data, story.topic, label, storyId, stateCode, city], () => (
+        <StoryScreenFrame
+          id={s.id}
+          index={i}
+          eyebrow={s.eyebrow}
+          record={recordFor(s.id, scope)}
+          headline={
+            upcomingQ.isPending
+              ? "Loading what's coming up…"
+              : upcomingQ.isError
+                ? "What's coming up could not be loaded right now."
+                : upcomingHeadline(upcomingQ.data, story.topic, label)
+          }
+          context="Scheduled meetings and public hearings from today on, with the agenda, livestream or notice to take part, and the state bills still open. Nothing here is estimated."
+          nextLabel={common.nextLabel}
+          onNext={common.onNext}
+          onPrev={common.onPrev}
+          boxes={upcomingQ.data ? <UpcomingBoxes data={upcomingQ.data} scopeLabel={label} /> : null}
+          right={
+            <UpcomingPanel
+              topic={storyId}
+              stateCode={stateCode}
+              city={city}
+              scopeLabel={label}
+              subject={story.topic}
+              basePath={`/stories/${storyId}`}
+              widerQuery={site ? 'section=calendar' : undefined}
+            />
+          }
+        />
+      ))
+    }
+    if (s.kind === 'next-steps') {
+      return panel([story.topic, label, storyId, stateCode, city], () => (
+        <StoryScreenFrame
+          id={s.id}
+          index={i}
+          eyebrow={s.eyebrow}
+          headline="What you can do next"
+          context="Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so."
+          nextLabel={common.nextLabel}
+          onNext={common.onNext}
+          onPrev={common.onPrev}
+          right={
+            <NextStepsPanel
+              topic={storyId}
+              stateCode={stateCode}
+              city={city}
+              scopeLabel={label}
+              subject={story.topic}
+              basePath={`/stories/${storyId}`}
+            />
+          }
+        />
+      ))
+    }
+    if (s.kind === 'verdict') {
+      return panel([...voteDeps, choiceQ.data, choiceQ.isError, fresh, links.dataCenters, links.decisions], () => (
+        <VerdictScreen {...common} vote={vote} results={choiceQ.data} resultsFailed={choiceQ.isError} fresh={fresh} links={links} />
+      ))
+    }
+    const overview = s.kind === 'overview'
+    const saidLine = overview ? optionLabel(question, before) : null
+    // The overview's lead is built each render; it is drawn again only when what it says changes.
+    const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
+    const readingKey = overview ? sp.toString() : ''
+    // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
+    // memo and are not drawn again when the address changes.
+    const pendingHere = overview ? placePending : null
+    return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.meetings_listed, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
+      <StoryScreenView
+        {...common}
+        data={data}
+        status={status}
+        onBroaden={applyPlaceStable}
+        onRetry={() => s.chart && refetchStable(s.chart)}
+        quietFailure={quietFailure}
+        // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not
+        // what was said there, not its statement. The question is not asked here (#1709): its answer buttons live
+        // on the vote screen, so the Overview does not show a question it cannot answer.
+        stance={pendingHere || site ? undefined : statements.get(s.id)}
+          stateQuery={site ? 'section=map' : undefined}
+        said={pendingHere ? null : saidLine}
+        lead={overview && !placePending && !site ? overviewLead : null}
+        // #1834: local-government news for this story's topic and place, after the figure.
+        after={overview && !placePending && !site ? <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} /> : null}
+        pending={pendingHere}
+        reading={overview ? reading : undefined}
+        topicId={story.topicId}
+        topicSlug={storyId}
+        carryReading={reading.carryReading}
+        readMeetings={overview ? (captionQ.data?.meetings ?? null) : undefined}
+        meetingsTopic={overview ? meetingsDrillTopic(storyId, captionQ.data, city) : null}
+      />
+    ))
+  })
+
+  if (site) {
+    const lineOf = (id: string): string | null => {
+      if (id === 'upcoming') return upcomingQ.data ? upcomingHeadline(upcomingQ.data, story.topic, label) : null
+      if (id === 'outcomes') return outcomesQ.data && !captionQ.isPending ? chainHeadline(story.topic, label) : null
+      const t = allTexts[allScreens.findIndex((s) => s.id === id)]
+      return t && !t.loading && !t.failed ? t.headline : null
+    }
+    return (
+      <TopicSitePage
+        active={site}
+        asked={{ stateCode: askedState, city: askedCity }}
+        counted={{ stateCode, city, label: placePending?.label ?? label }}
+        stepped={placePending ? null : placeScope.resolved}
+        pending={Boolean(placePending)}
+        headline={captionQ.isPending || placePending ? null : <>{captionText(title, story.topic)} <HowCalculated caption={title} /></>}
+        lead={overviewLead}
+        lineOf={lineOf}
+        share={shareCopy}
+        placeOpen={placeOpen}
+        onPlaceOpenChange={setPlaceOpen}
+        onApply={applyPlace}
+        store={activeStore}
+        panels={panels}
+      />
+    )
+  }
 
   return (
     <div
@@ -685,201 +935,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             removed (#1731): the screens that stay, and their charts, are built once. */}
         <div className="stance-acts" key={actsKey(mode, keepKey)}>
           <ActiveScreenContext.Provider value={activeStore}>
-          {screens.map((s, i) => {
-            const common = {
-              screen: s,
-              index: i,
-              text: texts[i]!,
-              scope,
-              nextLabel: i < n - 1 ? screens[i + 1]!.eyebrow : null,
-              onPrev: i > 0 ? () => goStable(i - 1) : undefined,
-              onNext: () => goStable(i + 1),
-            }
-            // What every panel is drawn from besides the active screen (#1411): `active` is read by the frame from context, so
-            // moving to the next screen redraws no panel; only a change in one of these does.
-            const base = [s, i, common.text, scope, common.nextLabel, goStable] as const
-            const voteDeps = [vote.question, vote.loading, vote.failed, vote.before, vote.after, vote.pending, vote.error] as const
-            const panel = (deps: readonly unknown[], render: () => ReactNode) => <MemoPanel key={s.id} deps={[...base, ...deps]} render={render} />
-            if (s.kind === 'question') return panel(voteDeps, () => <QuestionScreen {...common} vote={vote} />)
-            if (s.kind === 'outcomes') {
-              return panel([outcomesQ.isPending, outcomesQ.isError, outcomesQ.data, captionQ.isPending, captionQ.isError, captionQ.data?.meetings, story.topic, label, storyId, stateCode, city], () => (
-                <StoryScreenFrame
-                  id={s.id}
-                  index={i}
-                  eyebrow={s.eyebrow}
-                  headline={chainHeadline(story.topic, label)}
-                  context="From the meetings where it came up to what the public said, what local bodies did, the state bills and what is next. Tap a step to see its records."
-                  nextLabel={common.nextLabel}
-                  onNext={common.onNext}
-                  onPrev={common.onPrev}
-                  right={
-                    <OutcomesChain
-                      topic={storyId}
-                      stateCode={stateCode}
-                      city={city}
-                      scopeLabel={label}
-                      subject={story.topic}
-                      actionWords={{ advanced: 'Approved', blocked: 'Denied' }}
-                      dataCenterStory
-                      onOpenScreen={openScreenStable}
-                      meetingsPending={captionQ.isPending}
-                      countedMeetings={chainMeetings}
-                    />
-                  }
-                />
-              ))
-            }
-            if (s.kind === 'timeline') {
-              const sitesLabel = chartScopeLabel('sites', scope)
-              return panel([timelineQ.isPending, timelineQ.isError, timelineQ.data, stateCode, reduced], () => (
-                <StoryScreenFrame
-                  id={s.id}
-                  index={i}
-                  eyebrow={s.eyebrow}
-                  kicker={`${s.kicker ?? 'For context'} · source: ${contextSourceFor(s.id)}`}
-                  headline={
-                    timelineQ.isPending
-                      ? 'Loading data center sites over time…'
-                      : timelineQ.isError
-                        ? 'Data center sites over time could not be loaded right now.'
-                        : timelineHeadline(timelineQ.data, sitesLabel)
-                  }
-                  context={`Each site appears in the year of its start date; a site with no start date (a square) appears when a source first listed it, and may be older. Epoch AI sites move to operating as Epoch dates them; registry sites keep their status today.${scope.city && scope.stateName ? ` Sites are placed by state, so this shows ${scope.stateName}.` : ''}`}
-                  nextLabel={common.nextLabel}
-                  onNext={common.onNext}
-                  onPrev={common.onPrev}
-                  figureFirst
-                  boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel, restingCounts(timelineQ.data))} />}
-                  right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenId={s.id} reduced={reduced} />}
-                />
-              ))
-            }
-            if (s.kind === 'nonprofits') {
-              return panel([nonprofitsQ.isPending, nonprofitsQ.isError, nonprofitsQ.data, story.topic, label, storyId, stateCode, city], () => (
-                <StoryScreenFrame
-                  id={s.id}
-                  index={i}
-                  eyebrow={s.eyebrow}
-                  headline={
-                    nonprofitsQ.isPending
-                      ? 'Loading nonprofits…'
-                      : nonprofitsQ.isError
-                        ? 'The nonprofits could not be loaded right now.'
-                        : nonprofitsHeadline(nonprofitsQ.data, story.topic, label)
-                  }
-                  context="Nonprofits tied to data centers by the record: named in a meeting on them, a 990 mission or name that names them, or an IRS category in the field. Strongest evidence first, from IRS and Form 990 filings."
-                  nextLabel={common.nextLabel}
-                  onNext={common.onNext}
-                  onPrev={common.onPrev}
-                  boxes={<ScreenBoxes spec={nonprofitsBoxes(nonprofitsQ.data, label)} />}
-                  right={
-                    <NonprofitsPanel
-                      topic={storyId}
-                      stateCode={stateCode}
-                      city={city}
-                      scopeLabel={label}
-                      subject={story.topic}
-                      basePath={`/stories/${storyId}`}
-                    />
-                  }
-                />
-              ))
-            }
-            if (s.kind === 'upcoming') {
-              return panel([upcomingQ.isPending, upcomingQ.isError, upcomingQ.data, story.topic, label, storyId, stateCode, city], () => (
-                <StoryScreenFrame
-                  id={s.id}
-                  index={i}
-                  eyebrow={s.eyebrow}
-                  record={recordFor(s.id, scope)}
-                  headline={
-                    upcomingQ.isPending
-                      ? "Loading what's coming up…"
-                      : upcomingQ.isError
-                        ? "What's coming up could not be loaded right now."
-                        : upcomingHeadline(upcomingQ.data, story.topic, label)
-                  }
-                  context="Scheduled meetings and public hearings from today on, with the agenda, livestream or notice to take part, and the state bills still open. Nothing here is estimated."
-                  nextLabel={common.nextLabel}
-                  onNext={common.onNext}
-                  onPrev={common.onPrev}
-                  boxes={upcomingQ.data ? <UpcomingBoxes data={upcomingQ.data} scopeLabel={label} /> : null}
-                  right={
-                    <UpcomingPanel
-                      topic={storyId}
-                      stateCode={stateCode}
-                      city={city}
-                      scopeLabel={label}
-                      subject={story.topic}
-                      basePath={`/stories/${storyId}`}
-                    />
-                  }
-                />
-              ))
-            }
-            if (s.kind === 'next-steps') {
-              return panel([story.topic, label, storyId, stateCode, city], () => (
-                <StoryScreenFrame
-                  id={s.id}
-                  index={i}
-                  eyebrow={s.eyebrow}
-                  headline="What you can do next"
-                  context="Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so."
-                  nextLabel={common.nextLabel}
-                  onNext={common.onNext}
-                  onPrev={common.onPrev}
-                  right={
-                    <NextStepsPanel
-                      topic={storyId}
-                      stateCode={stateCode}
-                      city={city}
-                      scopeLabel={label}
-                      subject={story.topic}
-                      basePath={`/stories/${storyId}`}
-                    />
-                  }
-                />
-              ))
-            }
-            if (s.kind === 'verdict') {
-              return panel([...voteDeps, choiceQ.data, choiceQ.isError, fresh, links.dataCenters, links.decisions], () => (
-                <VerdictScreen {...common} vote={vote} results={choiceQ.data} resultsFailed={choiceQ.isError} fresh={fresh} links={links} />
-              ))
-            }
-            const overview = s.kind === 'overview'
-            const saidLine = overview ? optionLabel(question, before) : null
-            // The overview's lead is built each render; it is drawn again only when what it says changes.
-            const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
-            const readingKey = overview ? sp.toString() : ''
-            // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
-            // memo and are not drawn again when the address changes.
-            const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.meetings_listed, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
-              <StoryScreenView
-                {...common}
-                data={data}
-                status={status}
-                onBroaden={applyPlaceStable}
-                onRetry={() => s.chart && refetchStable(s.chart)}
-                quietFailure={quietFailure}
-                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not
-                // what was said there, not its statement. The question is not asked here (#1709): its answer buttons live
-                // on the vote screen, so the Overview does not show a question it cannot answer.
-                stance={pendingHere ? undefined : statements.get(s.id)}
-                said={pendingHere ? null : saidLine}
-                lead={overview && !placePending ? overviewLead : null}
-                // #1834: local-government news for this story's topic and place, after the figure.
-                after={overview && !placePending ? <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} /> : null}
-                pending={pendingHere}
-                reading={overview ? reading : undefined}
-                topicId={story.topicId}
-                topicSlug={storyId}
-                carryReading={reading.carryReading}
-                readMeetings={overview ? (captionQ.data?.meetings ?? null) : undefined}
-                meetingsTopic={overview ? meetingsDrillTopic(storyId, captionQ.data, city) : null}
-              />
-            ))
-          })}
+          {panels}
           </ActiveScreenContext.Provider>
         </div>
         {/* After the last screen, outside the screens ([data-panel]) the scroller counts: the way on to the next story. */}

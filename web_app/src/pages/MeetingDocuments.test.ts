@@ -9,7 +9,7 @@
  * Fix: use `document_count` with the label "agendas or minutes on file".
  */
 import { describe, expect, it } from 'vitest'
-import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+import { agendaOrMinutesSummary, formatDate } from './meetingDocumentsSummary'
 
 describe('agendaOrMinutesSummary (#3558)', () => {
   it('says "0 agendas or minutes on file" for a place with recordings but no documents', () => {
@@ -34,4 +34,18 @@ describe('agendaOrMinutesSummary (#3558)', () => {
     expect(result).toContain('agendas or minutes on file')
     expect(result).toMatch(/1[,.]?500/)
   })
+})
+
+describe('formatDate (#5243)', () => {
+  it('shows the day in the record, never the day before', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'America/Chicago'
+    try {
+      expect(formatDate('2026-05-18')).toContain('18')
+      expect(formatDate('2026-01-01')).toContain('2026')
+    } finally {
+      process.env.TZ = tz
+    }
+  })
+  it('keeps text that is not a date', () => expect(formatDate('Undated')).toBe('Undated'))
 })

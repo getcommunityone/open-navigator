@@ -14,7 +14,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from api.routes import search, search_postgres
+from api.routes import search, search_help_events, search_postgres
 
 FROM, TO = date(2026, 6, 1), date(2026, 11, 30)
 RANGE = (FROM, TO)
@@ -84,6 +84,10 @@ LEGS = {
     ),
     "news": (search_postgres.news_matches, search.count_news, ["(s.story_at AT TIME ZONE 'UTC')::date"]),
     "newsletters": (search_postgres.newsletter_matches, search.count_newsletters, ["(i.week_start + 0)"]),  # #4415
+    "events": (
+        search_help_events.search_events_listing_pg, search.count_event_listings,
+        ["coalesce(e.event_end_date, e.event_date) >= $"],
+    ),  # #5252
 }
 
 

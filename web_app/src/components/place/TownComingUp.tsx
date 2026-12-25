@@ -47,13 +47,14 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
           const pill = datePillParts(m.date)
           const dayTime = [meetingDay(m.date), m.time ?? (m.tentative ? null : TIME_NOT_POSTED), m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')
           const meta = [m.time ?? (m.tentative ? 'date expected, not yet posted' : TIME_NOT_POSTED), body, m.location].filter(Boolean).join(' · ')
+          // The list is as wide as its column, not the screen: a row's buttons drop under the title when they don't fit.
           return (
             <li
               key={m.upcoming_meeting_id}
-              className="flex flex-col gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3.5 py-2.5 transition-colors hover:bg-stone-50/70"
               data-testid="town-coming-up-item"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 grow basis-60 items-center gap-3">
                 {pill && (
                   <div
                     aria-hidden="true"
@@ -70,14 +71,14 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
                 )}
                 <div className="min-w-0">
                   <span className="sr-only">{dayTime}</span>
-                  <h3 className="text-sm font-semibold leading-snug text-stone-900 sm:truncate sm:text-[15px]">
+                  <h3 className="text-sm font-semibold leading-snug text-stone-900 sm:text-[15px]">
                     {m.canceled && <span className="mr-1.5 rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-bold text-stone-800">Canceled</span>}
                     {m.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-stone-600 sm:truncate">{meta}</p>
+                  <p className="mt-0.5 text-xs text-stone-600">{meta}</p>
                 </div>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {(m.agenda_url || m.source_url) && (
                   <a
                     href={m.agenda_url || m.source_url || undefined}

@@ -19,7 +19,10 @@ import {
   hasAnyTrendWindow,
   neutralTrendArrowPack,
   paceVsBenchOneLiner,
+  placeGeoid7ForCity,
   placeGeoid7FromParam,
+  newestVintageWithFigures,
+  primarySeriesRowForScorecard,
   primaryValueForSlug,
   trendArrowMagnitude,
   windowPctForSlug,
@@ -27,6 +30,7 @@ import {
   type CountyPlaceTrendsSidecar,
   type ScorecardLocationOpts,
   type ScorecardSubGeography,
+  stateFipsFromParam,
 } from '../utils/dataExplorerScorecardHelpers'
 import type { TrendArrowPack } from '../utils/dataExplorerScorecardHelpers'
 import { formatMetricValueDisplay, type CensusMetricFormatRow } from '../utils/censusMapTransforms'
@@ -452,9 +456,7 @@ function ScorecardTrendArrowsHelpInline(): ReactElement {
 export default function DataExplorerScorecardPage() {
   const [sp, setSp] = useSearchParams()
 
-  const selectedStateFips = (sp.get('state') ?? '').replace(/\D/g, '').slice(0, 2).padStart(2, '0')
-  const validState = US_STATE_OPTIONS.some((s) => s.fips === selectedStateFips)
-  const locationFips = validState ? selectedStateFips : null
+  const locationFips = stateFipsFromParam(sp.get('state'), US_STATE_OPTIONS)
 
   const benchKind = (['country', 'region', 'state'].includes(sp.get('bench') ?? '') ? sp.get('bench') : 'country') as
     | 'country'
@@ -487,6 +489,7 @@ export default function DataExplorerScorecardPage() {
       }
       next.delete('county')
       next.delete('place')
+      next.delete('city')
       setSp(next, { replace: true })
     },
     [setSp, sp],
@@ -517,6 +520,7 @@ export default function DataExplorerScorecardPage() {
 
   const countyParam = (sp.get('county') ?? '').trim()
   const placeParam = (sp.get('place') ?? '').trim()
+  const cityParam = (sp.get('city') ?? '').trim()
 
   const { data: manifest, isError: manifestError } = useQuery({
     queryKey: ['data-explorer-manifest'],
@@ -614,14 +618,22 @@ export default function DataExplorerScorecardPage() {
     }
   }, [locationFips, placeParam, placeFetched, placeTrends, sp, setSp])
 
+  // A link by name (?state=AL&city=Tuscaloosa) opens that city; the address keeps it, so the menu and a refresh agree.
+  const cityGeoid7 = useMemo(
+    () => (locationFips && cityParam && !placeParam && !countyParam ? placeGeoid7ForCity(cityParam, placeTrends, locationFips) : null),
+    [locationFips, cityParam, placeParam, countyParam, placeTrends],
+  )
+  /** A city the link named that this bundle has no figures for; said on the page, never dropped in silence. */
+  const missingPlace = locationFips && cityParam && !placeParam && !countyParam && placeFetched && !cityGeoid7 ? cityParam : null
+
   const scoreSub: ScorecardSubGeography = useMemo(() => {
     if (!locationFips) return { level: 'state' }
-    const g7 = placeGeoid7FromParam(placeParam, locationFips)
+    const g7 = cityGeoid7 ?? placeGeoid7FromParam(placeParam, locationFips)
     if (g7 && placeTrends?.byGeoid?.[g7]) return { level: 'place', geoid7: g7 }
     const g5 = countyGeoid5FromParam(countyParam, locationFips)
     if (g5 && countyTrends?.byGeoid?.[g5]) return { level: 'county', geoid5: g5 }
     return { level: 'state' }
-  }, [locationFips, countyParam, placeParam, countyTrends, placeTrends])
+  }, [locationFips, countyParam, placeParam, cityGeoid7, countyTrends, placeTrends])
 
   const locOpts: ScorecardLocationOpts | null = useMemo(() => {
     if (!locationFips) return null
@@ -685,11 +697,18 @@ export default function DataExplorerScorecardPage() {
     return uniq
   }, [manifest?.vintages, stateTrends?.vintages, scoreSub.level, countyTrends?.vintages, placeTrends?.vintages])
 
-  const displayVintage = useMemo(() => {
+  const latestVintage = useMemo(() => {
     const mv = manifest?.vintage != null ? String(manifest.vintage).trim() : ''
     if (mv && vintages.includes(mv)) return mv
     return vintages.length ? String(vintages[vintages.length - 1]!).trim() : '2024'
   }, [manifest?.vintage, vintages])
+
+  // A county or city whose file stops earlier shows its own newest year, and the page says which (#5243).
+  const displayVintage = useMemo(() => {
+    if (!locationFips || !stateTrends || scoreSub.level === 'state') return latestVintage
+    const row = primarySeriesRowForScorecard(stateTrends, countyTrends, placeTrends, locationFips, scoreSub)
+    return newestVintageWithFigures(row, vintages, latestVintage)
+  }, [locationFips, stateTrends, countyTrends, placeTrends, scoreSub, vintages, latestVintage])
 
   const manifestSlugSet = useMemo(() => new Set((manifest?.metrics ?? []).map((m) => m.slug)), [manifest?.metrics])
 
@@ -908,6 +927,11 @@ export default function DataExplorerScorecardPage() {
                 {locationFips ? 'Selected area' : 'Location'}
               </p>
               <p className="text-base font-semibold leading-snug text-slate-900">{selectedPlaceLabel}</p>
+              {missingPlace && scoreSub.level === 'state' ? (
+                <p role="status" className="text-xs font-medium text-amber-900" data-testid="scorecard-missing-place">
+                  We don’t have scorecard figures for {missingPlace}. These are for all of {selectedPlaceLabel}.
+                </p>
+              ) : null}
               <p className="text-xs leading-snug text-slate-600">
                 {locationFips
                   ? scoreSub.level === 'state'
@@ -1075,6 +1099,7 @@ export default function DataExplorerScorecardPage() {
                           placeOptions={placeOptions}
                           onPick={(v) => {
                             const next = new URLSearchParams(sp)
+                            next.delete('city')
                             if (v === 'state') {
                               next.delete('county')
                               next.delete('place')
@@ -1117,6 +1142,11 @@ export default function DataExplorerScorecardPage() {
                 <h2 className="mt-1 font-serif text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                   {selectedPlaceLabel}
                 </h2>
+                {displayVintage !== latestVintage && (
+                  <p className="mt-2 text-sm leading-snug text-slate-700" data-testid="scorecard-older-year">
+                    The newest figures we hold for {selectedPlaceLabel} are from {displayVintage}.
+                  </p>
+                )}
                 <p className="mt-3 text-sm leading-snug text-slate-600">
                   {trendPanorama.total === 0 ? (
                     <span>

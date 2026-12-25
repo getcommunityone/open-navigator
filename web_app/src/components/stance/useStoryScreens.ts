@@ -36,6 +36,8 @@ interface Options {
   reduced: boolean
   /** The reader moved to another screen (the Data Center Story plays its page-turn sound here). */
   onMove?: () => void
+  /** #5254: a topic site's page. It scrolls like any other page: nothing is pinned or snapped, and the paging keys are the browser's. */
+  plain?: boolean
 }
 
 export interface StoryScreensApi {
@@ -64,7 +66,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
   onMoveRef.current = opts.onMove
 
   const wide = useMediaQuery('(min-width: 768px)')
-  const mode = reduced ? 'snap' : actsMode(false, wide)
+  const mode = opts.plain ? 'stacked' : reduced ? 'snap' : actsMode(false, wide)
   const rootRef = useRef<HTMLDivElement>(null)
   // The screen in view starts as the one the address names, so a link to a screen has it in view from the first frame
   // (#1731); the landing effect below confirms it and moves the page there.
@@ -108,7 +110,8 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
       ro?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [resetKey])
+    // `plain` too: going from a topic site's page to the story in the same instance mounts the story's root (#5254).
+  }, [resetKey, opts.plain])
 
   const activeRef = useRef(0)
   /** The screen the reader last asked for (a segment, Next, Back, a key, a swipe), until the page settles on it (#1208). */
@@ -154,7 +157,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     return () => {
       alive.current = false
     }
-  }, [resetKey])
+  }, [resetKey, opts.plain])
   const onActive = useCallback(
     (i: number) => {
       if (!alive.current || window.location.pathname !== storyPath.current || settling.current) return
@@ -384,7 +387,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
   // Swipe between screens on a touch screen (#1222): left = next (on the cover, Start), right = back.
   useSwipeNav({
     rootRef,
-    enabled: !dialogOpen,
+    enabled: !dialogOpen && !opts.plain,
     onNext: () => {
       if (activeRef.current < n - 1) goTo(activeRef.current + 1)
     },
@@ -402,7 +405,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     prev,
     first: () => goTo(0),
     last: () => goTo(n - 1),
-    enabled: !dialogOpen,
+    enabled: !dialogOpen && !opts.plain,
   })
 
   return { rootRef, wide, mode, active, activeRef, goTo, next, prev, acts }

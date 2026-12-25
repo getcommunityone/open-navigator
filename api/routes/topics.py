@@ -2693,6 +2693,9 @@ class TopicPlaceMeetings(BaseModel):
     total: int = Field(
         0, description="Distinct meetings in those governments (plus linked documents when include_documents=true); items is the newest `limit`."
     )
+    document_total: int = Field(
+        0, description="How many of `total` are minutes and agendas, not meetings; 0 means `total` counts meetings only."
+    )
     items: List[TopicPlaceMeeting] = Field(default_factory=list)
 
 
@@ -2977,7 +2980,7 @@ async def topic_meetings_by_place(
         span.set_attribute("topics.meetings_total", total)
         return await redact_response(
             TopicPlaceMeetings(
-                topic=key, state_code=state_code, available=True, total=total, items=items,
+                topic=key, state_code=state_code, available=True, total=total, document_total=doc_total, items=items,
             ),
             SNIPPET_FIELDS | {"snippet", "meeting_title"},
             state_code=state_code,

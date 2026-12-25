@@ -32,7 +32,7 @@ if str(_REPO_ROOT) not in sys.path:
 from scripts.utils.calendar_year_util import calendar_year_label
 
 # Import PostgreSQL search functions (primary)
-from api.routes import search_postgres
+from api.routes import search_help_events, search_postgres
 from api.privacy_redaction import ensure_officials, redact_text
 from core_lib.privacy import is_school_board
 
@@ -113,6 +113,8 @@ PERSONS_SEARCH_ENABLED = False
 TYPE_REQUIRED_TABLES: Dict[str, tuple[str, ...]] = {
     'organizations': ('public.mdm_organization', 'public.mdm_organization_nonprofit'),
     'grants': ('public."grant"',),
+    'public_help': ('public.homeless_resource',),
+    'events': ('public.local_event',),
 }
 TABLE_PRESENCE_TTL_S = 60.0
 _table_presence_cache: Dict[str, tuple[datetime, bool]] = {}
@@ -2096,6 +2098,30 @@ async def count_newsletters(
         _count_cache_ttl[cache_key] = now
         return count
 
+
+async def _listing_count(name: str, count: Any, **scope: Any) -> int:
+    """One listing count (#5252), kept for an hour. A failure raises, so the type is left out, never shown as 0."""
+    cache_key = f"count_{name}_{sorted(scope.items())}"
+    now = datetime.now()
+    cached_time = _count_cache_ttl.get(cache_key)
+    if cache_key in _count_cache and cached_time and (now - cached_time).total_seconds() < 3600:
+        return _count_cache[cache_key]
+    with tracer.start_as_current_span(f"search.count_{name}") as span:
+        n = await count(**scope)
+        span.set_attribute("search.count", n)
+        _count_cache[cache_key] = n
+        _count_cache_ttl[cache_key] = now
+        return n
+
+
+async def count_public_help(**scope: Any) -> int:
+    return await _listing_count("public_help", search_help_events.count_help, **scope)
+
+
+async def count_event_listings(**scope: Any) -> int:
+    return await _listing_count("event_listings", search_help_events.count_events_listing, **scope)
+
+
 # NOTE: organizations search moved to search_postgres.search_organizations_pg
 # (mdm_organization JOIN mdm_organization_nonprofit). The old DuckDB/parquet
 # search_organizations() reading nonprofits_organizations.parquet was removed
@@ -2175,7 +2201,7 @@ def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
 
 
 # The result types that carry a date, so a date range can filter them (#4268).
-DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters'})
+DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters', 'events'})
 
 
 @router.get("/search")
@@ -2183,7 +2209,7 @@ DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_document
 @search_cache.cached_search  # #4139: repeat searches are answered from a bounded in-process cache
 async def unified_search(
     q: Optional[str] = Query(None, description="Search query (optional - browse by filters if omitted)"),
-    types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
+    types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters,public_help,events. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
     state: Optional[str] = Query(None, description="Filter by state (2-letter code)"),
     city: Optional[str] = Query(None, description="Filter by city name"),
     jurisdiction_id: Optional[str] = Query(None, description="Filter by exact jurisdiction_id (city, county, or state) — scopes orgs/persons/grants through the MDM jurisdiction bridges"),
@@ -2210,7 +2236,7 @@ async def unified_search(
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
     counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
     per_type: bool = Query(False, description="When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories."),
-    date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
+    date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news, newsletters (by week) and events dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
     date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from."),
     sort: str = Query('relevance', description="Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc")
 ):
@@ -2271,7 +2297,7 @@ async def unified_search(
                 if t.strip()
             ]
         else:
-            requested_types = ['leaders', 'persons', 'meetings', 'organizations', 'causes', 'jurisdictions', 'bills', 'topics', 'decisions', 'questions', 'documents', 'meeting_documents', 'grants', 'grant_opportunities', 'news', 'newsletters']
+            requested_types = ['leaders', 'persons', 'meetings', 'organizations', 'causes', 'jurisdictions', 'bills', 'topics', 'decisions', 'questions', 'documents', 'meeting_documents', 'grants', 'grant_opportunities', 'news', 'newsletters', 'public_help', 'events']
 
         # Scope cut: drop the non-government "persons" category (mdm_person) unless
         # explicitly re-enabled. Stripping it here (rather than per-task) means
@@ -2324,7 +2350,7 @@ async def unified_search(
         if _facet_parts:
             # Each facet is an OR-cluster; AND the facets so both narrow the result.
             topic_tsquery = " & ".join(f"({p})" for p in _facet_parts)
-            _topic_types = {'decisions', 'meetings'} if dates else {'decisions', 'meetings', 'topics'}
+            _topic_types = {'decisions', 'meetings', 'events'} if dates else {'decisions', 'meetings', 'topics', 'public_help', 'events'}
             requested_types = [t for t in requested_types if t in _topic_types] or list(_topic_types)
         if question_id:
             _question_types = {'decisions'} if dates else {'decisions', 'questions'}
@@ -2436,6 +2462,15 @@ async def unified_search(
         if 'newsletters' in requested_types:
             # Past Our Town Weekly editions (public.weekly_edition_item text index; #4415), one result per place and week.
             search_tasks.append(('newsletters', search_postgres.search_newsletters_pg(q, state, city=city, limit=search_limit, offset=search_offset, dates=dates)))
+
+        # Shelters, food, health care and benefit offices, and upcoming events (#5252). An address a shelter keeps
+        # private is never read (search_help_events).
+        help_scope = dict(city=city, jurisdiction_id=jurisdiction_id, county_fips=county_fips, topic_tsquery=topic_tsquery)
+        if 'public_help' in active_types:
+            search_tasks.append(('public_help', search_help_events.search_help_pg(q, state, limit=search_limit, offset=search_offset, **help_scope)))
+
+        if 'events' in active_types:
+            search_tasks.append(('events', search_help_events.search_events_listing_pg(q, state, dates=dates, sort=sort, limit=search_limit, offset=search_offset, **help_scope)))
 
         if 'topics' in requested_types:
             search_tasks.append(('topics', search_postgres.search_topics_pg(q, state, ntee_code, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery)))
@@ -2560,6 +2595,12 @@ async def unified_search(
 
         if 'newsletters' in requested_types:
             count_tasks.append(('newsletters', count_newsletters(query=q, state=state, city=city, dates=dates)))
+
+        if 'public_help' in active_types:
+            count_tasks.append(('public_help', count_public_help(query=q, state=state, **help_scope)))
+
+        if 'events' in active_types:
+            count_tasks.append(('events', count_event_listings(query=q, state=state, dates=dates, **help_scope)))
 
         # Grants: public.grant is ~6.7M rows with NO full-text index, so an
         # UNSCOPED count is a ~10s seq-scan. Only run when location-scoped.
@@ -2687,6 +2728,8 @@ async def unified_search(
             'grant_opportunities': [r.to_dict() for r in paginated_results if r.result_type == 'grant_opportunity'],
             'news': [r.to_dict() for r in paginated_results if r.result_type == 'news'],
             'newsletters': [r.to_dict() for r in paginated_results if r.result_type == 'newsletter'],
+            'public_help': [r.to_dict() for r in paginated_results if r.result_type == 'public_help'],
+            'events': [r.to_dict() for r in paginated_results if r.result_type == 'event'],
         }
 
         logger.info(f"📦 Grouped results - leaders:{len(grouped_results['leaders'])}, persons:{len(grouped_results['persons'])}, meetings:{len(grouped_results['meetings'])}, organizations:{len(grouped_results['organizations'])}, bills:{len(grouped_results['bills'])}, topics:{len(grouped_results['topics'])}, decisions:{len(grouped_results['decisions'])}, causes:{len(grouped_results['causes'])}, jurisdictions:{len(grouped_results['jurisdictions'])}, grants:{len(grouped_results['grants'])}, grant_opportunities:{len(grouped_results['grant_opportunities'])}")
@@ -2710,6 +2753,8 @@ async def unified_search(
             'grant_opportunities': len([r for r in all_results if r.result_type == 'grant_opportunity']),
             'news': len([r for r in all_results if r.result_type == 'news']),
             'newsletters': len([r for r in all_results if r.result_type == 'newsletter']),
+            'public_help': len([r for r in all_results if r.result_type == 'public_help']),
+            'events': len([r for r in all_results if r.result_type == 'event']),
         }
 
         counted_ok: set[str] = set()

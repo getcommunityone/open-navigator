@@ -41,6 +41,40 @@ export type ScorecardLocationOpts = {
   sub: ScorecardSubGeography
 }
 
+/**
+ * The state's FIPS from the scorecard's `?state=`: a FIPS number ("1", "01") or, as the rest of the site links it, a
+ * two-letter code ("AL"). null when it is neither, so the page asks for a state (#5243).
+ */
+export function stateFipsFromParam(raw: string | null | undefined, states: readonly { fips: string; code: string }[]): string | null {
+  const v = (raw ?? '').trim()
+  const byCode = states.find((s) => s.code === v.toUpperCase())
+  if (byCode) return byCode.fips
+  if (!/^\d{1,2}$/.test(v)) return null
+  const fips = v.padStart(2, '0')
+  return states.some((s) => s.fips === fips) ? fips : null
+}
+
+/** "Tuscaloosa city, Alabama" -> "tuscaloosa": the name without its state or its kind of place. */
+const bareName = (name: string) =>
+  name
+    .split(',')[0]!
+    .trim()
+    .toLowerCase()
+    .replace(/\s+(city and borough|metropolitan government|unified government|consolidated government|city|town|village|borough|municipality|cdp)(\s*\(balance\))?$/, '')
+
+/** The place's 7-digit GEOID for a `?city=` name, or null when no place, or more than one, has that name in the state. */
+export function placeGeoid7ForCity(city: string, trends: CountyPlaceTrendsSidecar | null | undefined, stateFips: string): string | null {
+  const wanted = bareName(city)
+  if (!wanted || !trends?.byGeoid) return null
+  const hits = Object.entries(trends.byGeoid).filter(
+    ([gid, row]) => gid.startsWith(stateFips) && typeof row.NAME === 'string' && bareName(row.NAME) === wanted,
+  )
+  // "Tuscaloosa city" beats a CDP of the same name; two of the same kind is a guess we don't make.
+  const cities = hits.filter(([, row]) => !/\bCDP\b/.test(String(row.NAME)))
+  const best = cities.length ? cities : hits
+  return best.length === 1 ? best[0]![0] : null
+}
+
 /** 5-digit county GEOID (state FIPS + county code). */
 export function countyGeoid5FromParam(raw: string | null | undefined, stateFips: string): string | null {
   if (raw == null || raw === '') return null
@@ -92,6 +126,17 @@ export function seriesValue(
   if (!row) return null
   const ser = row[slug]
   return trendCell(ser, vy)
+}
+
+/**
+ * The year the scorecard shows for this area: the latest published one, or, when the area has no figure for it, the
+ * newest year it has any (#5243: Alabama's city file stops at 2022 while the bundle's latest year is 2024, so every
+ * city's page was blank). With no figures at all the latest year stays.
+ */
+export function newestVintageWithFigures(row: Record<string, unknown> | undefined, vintages: readonly string[], latest: string): string {
+  const has = (vy: string) => row != null && Object.keys(row).some((slug) => seriesValue(row, slug, vy) != null)
+  if (!row || has(latest)) return latest
+  return [...vintages].sort((a, b) => Number(b) - Number(a)).find((vy) => Number(vy) < Number(latest) && has(vy)) ?? latest
 }
 
 export function primarySeriesRow(

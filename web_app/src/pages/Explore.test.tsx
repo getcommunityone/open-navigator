@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import Explore from './Explore'
 import { HOME_QUICK_NAV_FLYOUTS } from '../data/homeQuickNavFlyouts'
-import { PLAN_IDENTIFY_ALLIES_BY_BRANCH, PLAN_PATH_BRANCH_OPTIONS } from '../data/exploreActionPhases'
+import { PLAN_DEFINE_SUCCESS_BY_BRANCH, PLAN_IDENTIFY_ALLIES_BY_BRANCH, PLAN_PATH_BRANCH_OPTIONS } from '../data/exploreActionPhases'
 
 function render(ui: ReactElement, stats?: object | null): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -44,5 +44,14 @@ describe('Explore (release review)', () => {
     expect(render(<Explore />, { events: 356679 })).not.toContain('Counts as of')
     expect(render(<Explore />, { last_updated: '2026-12-16T03:13:14Z' })).not.toContain('Counts as of')
     expect(render(<Explore />, null)).not.toContain('Counts as of')
+  })
+})
+
+describe('every plan branch (#5243)', () => {
+  // "Get help for me" pointed at cards that no longer exist, and drawing them stopped the page.
+  it.each(PLAN_PATH_BRANCH_OPTIONS.map((o) => o.branch))('%s has only real cards, each with a page to open', (id) => {
+    const cards = [...PLAN_IDENTIFY_ALLIES_BY_BRANCH[id].cards, ...PLAN_DEFINE_SUCCESS_BY_BRANCH[id].cards]
+    expect(cards.length).toBeGreaterThan(0)
+    for (const card of cards) expect(card?.path, id).toMatch(/^(\/|https:)/)
   })
 })

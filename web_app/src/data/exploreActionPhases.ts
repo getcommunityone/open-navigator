@@ -291,7 +291,6 @@ const findHelpCards: ExploreCard[] = [
 const defineSuccessPlanCards: ExploreCard[] = [...trackDecisionsCards, ...phaseActCards]
 
 const planPersonalAlliesCards: ExploreCard[] = [
-  findHelpCards[3]!,
   findHelpCards[0]!,
   findHelpCards[1]!,
   findHelpCards[2]!,
@@ -303,10 +302,9 @@ const planMacroAlliesCards: ExploreCard[] = [...phaseDecideCards]
 const planPersonalSuccessCards: ExploreCard[] = [
   trackDecisionsCards[3]!,
   trackDecisionsCards[2]!,
-  phaseActCards[3]!,
+  phaseActCards[0]!,
   phaseActCards[1]!,
   phaseActCards[2]!,
-  phaseActCards[5]!,
 ]
 
 const planMacroSuccessCards: ExploreCard[] = [...defineSuccessPlanCards]
