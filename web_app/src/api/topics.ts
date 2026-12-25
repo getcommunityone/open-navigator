@@ -810,6 +810,8 @@ export interface TopicPlaceMeetings {
   state_code: string
   available: boolean
   total: number
+  /** How many of `total` are minutes and agendas. Missing means we don't know, so no meeting count is shown. */
+  document_total?: number
   items: TopicPlaceMeeting[]
 }
 

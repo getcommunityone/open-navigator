@@ -38,6 +38,10 @@ export function helpCallScript(r: HelpForScript, tag: string): string {
   const ask =
     tag === 'health_care'
       ? "I'd like to book a visit. Are you taking new patients? Do you see people without insurance, or on a sliding fee? What should we bring to the first visit?"
+      : tag === 'food_pantry'
+      ? 'When are you open, and who can come? What should we bring?'
+      : tag === 'transitional_housing'
+      ? 'Are you taking applications? Who can apply, how long is the wait, and what should we bring?'
       : 'Do you have room tonight? What should we bring, and is there a time to arrive by?'
   return `Hi, I'm calling ${r.name}, for myself or for someone I'm helping. ${ask} Thank you.`
 }

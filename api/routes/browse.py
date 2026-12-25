@@ -38,6 +38,10 @@ _LABELS: Dict[str, str] = {
     "cause": "causes",
 }
 
+# Questions (a pinned national list) and causes are served nationwide on both endpoints, so the number on the menu and
+# the numbers in its list always cover the same thing (#5243).
+_NATIONAL_ONLY = ("question", "cause")
+
 
 class BrowseCategory(BaseModel):
     entity_type: str
@@ -45,6 +49,8 @@ class BrowseCategory(BaseModel):
     transcript_count: int
     entity_count: int
     has_transcripts: bool
+    # What the counts cover: "state" for the state asked for, "national" for the whole country.
+    scope: str = "national"
 
 
 class BrowseSummary(BaseModel):
@@ -61,6 +67,8 @@ class BrowseTopItem(BaseModel):
 
 class BrowseTopItems(BaseModel):
     items: List[BrowseTopItem]
+    # What the list and its counts cover: "state" or "national", the same rule as BrowseCategory.scope.
+    scope: str = "national"
 
 
 class PlaceMapPin(BaseModel):
@@ -251,6 +259,8 @@ async def browse_summary(
         chosen: Dict[str, dict] = {}
         for r in rows:
             et = r["entity_type"]
+            if et in _NATIONAL_ONLY and r["state_code"] is not None:
+                continue
             is_state_row = r["state_code"] is not None
             existing = chosen.get(et)
             if existing is None or (is_state_row and existing["state_code"] is None):
@@ -263,6 +273,7 @@ async def browse_summary(
                 transcript_count=row["transcript_count"] or 0,
                 entity_count=row["entity_count"] or 0,
                 has_transcripts=(row["transcript_count"] or 0) > 0,
+                scope="state" if row["state_code"] else "national",
             )
             for et, row in chosen.items()
         ]
@@ -299,8 +310,7 @@ async def browse_top_items(
             return BrowseTopItems(items=[])
 
         state_code = _normalize_state(state)
-        # question/cause have no per-state rows; never filter them by state.
-        if et in ("question", "cause"):
+        if et in _NATIONAL_ONLY:
             state_code = None
         span.set_attribute("browse.state", state_code or "")
 
@@ -324,6 +334,7 @@ async def browse_top_items(
 
         span.set_attribute("browse.items", len(rows))
         return BrowseTopItems(
+            scope="state" if state_code else "national",
             items=[
                 BrowseTopItem(
                     entity_id=r["entity_id"],

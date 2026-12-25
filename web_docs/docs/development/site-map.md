@@ -67,7 +67,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 
 Explore the issues shaping communities.
 
-- ✅ **All data stories** `/stories`: one card per topic, for the chosen place
+- ✅ **All data stories** `/stories`: the Data Maps Explorer, then one tile per topic, for the chosen place ([National page tiles](./national-page-tiles.md))
   - ✅ All topics `/browse-topics`, linked at the foot of the page for the same place. Topics fold into Data stories: the footer and the site menus name only Data stories (owner, 2026-12-18, #4588)
 - 🟡 **Topics**: 3 on staging; all 8 are active in the local database
   - ✅ Data centers
@@ -87,6 +87,14 @@ Explore the issues shaping communities.
   - ✅ How we counted
   - ✅ Story sound, on or off *(added)*
   - ✅ Next story, and Close back to home *(added)*
+- 🟡 **Data centers topic site** `/stories/data-centers`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **License plate cameras topic site** `/stories/license-plate-readers`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Short-term rentals topic site** `/stories/short-term-rentals`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Traffic safety topic site** `/stories/traffic-safety`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Homelessness topic site** `/stories/homelessness-and-shelters`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Entertainment topic site** `/stories/entertainment`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Health care topic site** `/stories/access-to-health-care`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Jobs topic site** `/stories/jobs-and-workforce`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
 - ✅ **Data centers: 16 screens** `/stories/data-centers`
   - ✅ Overview
   - ✅ Coming up

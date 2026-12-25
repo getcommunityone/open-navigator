@@ -17,7 +17,14 @@ const row = (id: string, over: Partial<TopicPlaceMeeting> = {}): TopicPlaceMeeti
   start_seconds: 1680,
   ...over,
 })
-const data = (items: TopicPlaceMeeting[], total = items.length): TopicPlaceMeetings => ({ topic: '100017', state_code: 'AL', available: true, total, items })
+const data = (items: TopicPlaceMeeting[], total = items.length): TopicPlaceMeetings => ({
+  topic: '100017',
+  state_code: 'AL',
+  available: true,
+  total,
+  document_total: items.filter((m) => m.kind === 'document').length,
+  items,
+})
 const html = (d: TopicPlaceMeetings) =>
   renderToStaticMarkup(
     <MemoryRouter>

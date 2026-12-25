@@ -1,3 +1,6 @@
+import TopicSitePage, { NOTHING_YET } from '../components/topic-site/TopicSitePage'
+import { ALL_SCREENS, createActiveScreenStore } from '../components/stance/ActiveScreen'
+import { sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
 import HowCalculated from '../components/stance/HowCalculated'
 import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
 import { busyProps } from '../components/loading/words'
@@ -23,7 +26,7 @@ import {
 } from '../utils/storyCaption'
 import { storyCloseHref, storyStartHref, storyTopicOptions } from '../utils/storyNav'
 import { positionsContext, positionsHeadline } from '../utils/positionsScreen'
-import { planTopicScreens, type ScreenAvailability, type TopicScreenId } from '../utils/topicStoryScreens'
+import { TOPIC_STORY_SCREENS, planTopicScreens, type ScreenAvailability, type TopicScreenId } from '../utils/topicStoryScreens'
 import {
   actionsAvailability,
   billsAvailability,
@@ -117,6 +120,9 @@ import FollowTargetButton from '../components/FollowTargetButton'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
 import { storyHref } from '../utils/storyPath'
 
+/** A site page has no story screens to page through (#5254). One array, so nothing sets itself up again on each render. */
+const NO_SCREENS: { id: TopicScreenId }[] = []
+
 // Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
 const ConferencesPanel = lazy(() => import('../components/stance/ConferencesPanel'))
 
@@ -157,7 +163,7 @@ const avail = (q: { isPending: boolean; isError: boolean }, has: () => boolean):
   q.isPending ? 'loading' : q.isError ? 'error' : has() ? 'ready' : 'empty'
 
 /** Resolves the story from the topic catalog, then tells it; keyed by the topic so another topic starts fresh. */
-export default function TopicStory({ slug: slugProp }: { slug?: string }) {
+export default function TopicStory({ slug: slugProp, site = null }: { slug?: string; /** A page of the topic's own site, instead of the story (#5254). */ site?: ActiveSite | null }) {
   const params = useParams<{ storyId?: string }>()
   const [sp] = useStorySearchParams()
   const ref = slugProp ?? params.storyId ?? ''
@@ -241,7 +247,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
       </div>
     )
   }
-  return <TopicStoryScoped key={def.slug} def={def} live={topicStories.live} />
+  return <TopicStoryScoped key={def.slug} def={def} live={topicStories.live} site={site} />
 }
 
 /**
@@ -250,7 +256,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
  * asked place and then stepping up fetched them twice. Once the story is showing, a new place keeps it on its last settled
  * scope until the new level is known, so a place change never blanks the page.
  */
-function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live'] }) {
+function TopicStoryScoped({ def, live, site }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live']; site: ActiveSite | null }) {
   const [sp] = useStorySearchParams()
   const raw = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(raw) ? raw : null
@@ -269,14 +275,15 @@ function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<
       </div>
     )
   }
-  return <TopicStoryScreens def={def} live={live} placeScope={place.scope} cityAsked={place.cityAsked} />
+  return <TopicStoryScreens def={def} live={live} placeScope={place.scope} cityAsked={place.cityAsked} site={site} />
 }
 
-function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
+function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
   def: TopicStoryDef
   live: ReturnType<typeof useTopicStories>['live']
   placeScope: StoryScopeState
   cityAsked: string | null
+  site: ActiveSite | null
 }) {
   const [sp, setSp] = useStorySearchParams()
   const navigate = useNavigate()
@@ -305,6 +312,17 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // A chosen question (#2080) brings its own words: on it, for and against mean for or against that action.
   const words = reading.chosenQuestion ? questionPositions(topicPositions(def.slug), reading.chosenQuestion) : topicPositions(def.slug)
 
+  // The place in the address, which a site page's links and its town pages keep even where the counts step up (#5254).
+  const rawState = (sp.get('state') ?? '').trim().toUpperCase()
+  const askedState = STATE_CODES.includes(rawState) ? rawState : null
+  const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
+  const askedLabel = askedState ? `${askedCity ? `${askedCity}, ` : ''}${STATE_CODE_TO_NAME[askedState] ?? askedState}` : 'National'
+  const siteStore = useMemo(() => {
+    const s = createActiveScreenStore()
+    s.set(ALL_SCREENS)
+    return s
+  }, [])
+
   const [placeOpen, setPlaceOpen] = useState(false)
   const applyPlace = useCallback(
     (code: string | null, community: string | null) => {
@@ -316,7 +334,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           if (code && community) n.set('city', community)
           else n.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
-          n.set('screen', 'overview')
+          if (site) n.delete('screen')
+          else n.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           n.delete(MAP_STATE_PARAM)
           n.delete(MAP_COUNTY_PARAM)
@@ -325,7 +344,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         { replace: true },
       )
     },
-    [setSp],
+    [setSp, site],
   )
 
   // The map always shows the whole country (each state its own count); the headline and lists follow the scope.
@@ -485,15 +504,17 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
 
   // The screen machine shared with the Data Center Story: landing, ?screen=, keys, the sideways swipe and re-aimed jumps.
   const { rootRef, wide, mode, active, activeRef, goTo } = useStoryScreens({
-    screens,
+    // A site page scrolls like any page: it has no screens to land on, page through or write to the address (#5254).
+    screens: site ? NO_SCREENS : screens,
     screenParam,
     setSp,
     scopeKey,
     resetKey: def.slug,
     dialogOpen: placeOpen,
     reduced,
+    plain: Boolean(site),
   })
-  useStoryEvents(def.slug, screens[active]?.id)
+  useStoryEvents(site ? null : def.slug, screens[active]?.id)
   const boxFlight = useBoxFlight()
   useStoryBoxTransition(rootRef, active, reduced)
   useIdleNudge({ rootRef, screen: `[data-panel="${active}"]`, resetKey: active, entranceMs: NUDGE_ENTRANCE_MS })
@@ -535,7 +556,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? stateCode
   const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
-  const stateStoryHref = (code: string) => storyHref(def.slug, null, carryReading(new URLSearchParams({ state: code, screen: 'overview' })))
+  // Where a state or town on the map leads: a site's Map page keeps the reader on it, layer included.
+  const mapSection = site ? sectionOfScreen(site.site, 'overview') : null
+  const mapQuery: Record<string, string> = mapSection ? { section: mapSection.id, ...(mapSection.layer ? { layer: sp.get('layer') ?? mapSection.layer } : {}) } : { screen: 'overview' }
+  const stateStoryHref = (code: string) => storyHref(def.slug, null, carryReading(new URLSearchParams({ state: code, ...mapQuery })))
   // "United States": a map drilled past the story steps back out; on a state story it widens the story, as on the home cards.
   const mapToCountry = () => (stateCode && !mapOnly ? applyPlace(null, null) : mapDrill.open(null))
 
@@ -570,6 +594,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       positions={words}
     />
   )
+
+  /** What a link to a wider place carries on a site page: the page that shows the screen, else the story's screen. */
+  const siteQuery = (id: string) => {
+    const to = site ? sectionOfScreen(site.site, id) : null
+    return to ? `section=${to.id}` : undefined
+  }
 
   /** The screen's box strip (#1415): real counts from the data the screen already loaded, never shown while it loads. */
   const boxesFor = (id: TopicScreenId): ReactNode => {
@@ -670,7 +700,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
                   // #2332: only on the story's own state; a ring click opens the list, never the story.
                   onTown={mapOnly ? undefined : (c) => {
-                    const p = carryReading(new URLSearchParams({ state: mapState, screen: 'overview' }))
+                    const p = carryReading(new URLSearchParams({ state: mapState, ...mapQuery }))
                     if (c) p.set('city', c)
                     navigate(storyHref(def.slug, null, p))
                   }}
@@ -682,7 +712,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 statesMap
               )}
               {!mapState && !reading.survey && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
-              <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
+              {!site && <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />}
             </>
           ),
         }
@@ -705,6 +735,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               scopeLabel={label}
               subject={subject}
               basePath={`/stories/${def.slug}`}
+              widerQuery={siteQuery('upcoming')}
             />
           ),
         }
@@ -737,6 +768,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               scopeLabel={label}
               subject={subject}
               basePath={`/stories/${def.slug}`}
+              widerQuery={siteQuery('nonprofits')}
             />
           ),
         }
@@ -770,6 +802,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               meetingsPending={captionQ.isPending}
               countedMeetings={chainMeetings}
               onOpenScreen={(id) => {
+                if (site) {
+                  const to = sectionOfScreen(site.site, id)
+                  const at = { stateCode: askedState, city: askedCity }
+                  navigate(to ? siteHref(def.slug, to.id, at) : storyHref(def.slug, askedState, new URLSearchParams({ ...(askedCity ? { city: askedCity } : {}), screen: id })))
+                  return
+                }
                 const i = screens.findIndex((x) => x.id === id)
                 if (i >= 0) goTo(i)
               }}
@@ -1003,7 +1041,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           context: 'Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.',
           right: (
             <>
-              <NextStepsPanel topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+              <NextStepsPanel topic={def.slug} stateCode={site ? askedState : stateCode} city={site ? askedCity : city} scopeLabel={site ? askedLabel : label} subject={subject} basePath={`/stories/${def.slug}`} />
               {/* #2375: the health story ends with the 3 nearest health centers to the reader's ZIP, to call and book. */}
               {def.slug === HEALTH_SLUG && (
                 <div className="sc-block np ns">
@@ -1044,7 +1082,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
 
   // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the title sentence as
   // plain text and the real basis line (the Overview always speaks with the title).
-  const activeId = screens[active]?.id
+  const activeId = site ? undefined : screens[active]?.id
   const cur = activeId ? screen(activeId) : null
   const shareCopy = composeShareCopy({
     ...screenShareParts({ overview: !activeId || activeId === 'overview', heading: cur?.headline, context: cur?.context }),
@@ -1054,6 +1092,58 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     facts: [noMeetings ? null : basis],
   })
   useExactDocumentTitle(shareCopy.title)
+
+  if (site) {
+    const emptyLine = (id: TopicScreenId) => availability[id] === 'empty' || availability[id] === 'absent'
+    return (
+      <TopicSitePage
+        active={site}
+        asked={{ stateCode: askedState, city: askedCity }}
+        counted={{ stateCode, city, label }}
+        stepped={placeScope.resolved}
+        headline={
+          captionQ.isPending ? null : (
+            <>
+              {titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join('')}
+              {!noMeetings && <> <HowCalculated caption={caption} /></>}
+            </>
+          )
+        }
+        lead={screen('overview').lead}
+        lineOf={(id) => {
+          const k = id as TopicScreenId
+          if (availability[k] === 'loading' || availability[k] === 'error') return null
+          return emptyLine(k) ? NOTHING_YET : screen(k).headline
+        }}
+        share={shareCopy}
+        placeOpen={placeOpen}
+        onPlaceOpenChange={setPlaceOpen}
+        onApply={applyPlace}
+        store={siteStore}
+        panels={(site.section?.screens ?? []).map((id, i) => {
+          const k = id as TopicScreenId
+          const v = screen(k)
+          const none = emptyLine(k)
+          const eyebrow = TOPIC_STORY_SCREENS.find((s) => s.id === k)?.eyebrow ?? ''
+          return (
+            <StoryScreenFrame
+              key={k}
+              id={k}
+              index={i}
+              active
+              eyebrow={eyebrow}
+              headline={none ? `${eyebrow}: nothing on record ${where} yet.` : v.headline}
+              context={none ? 'We show this once a record we hold has it.' : v.context}
+              nextLabel={null}
+              onNext={() => {}}
+              boxes={none ? null : boxesFor(k)}
+              right={none ? null : v.right}
+            />
+          )
+        })}
+      />
+    )
+  }
 
   return (
     <div
@@ -1125,7 +1215,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         stateCode={stateCode ?? undefined}
         stateName={stateName}
         city={city}
-        current={screens[active]?.eyebrow ?? ''}
         // #5146: keep only the clean primary tab bar (`shortcuts`); remove the redundant second step row.
         shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         placeOpen={placeOpen}

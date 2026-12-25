@@ -106,7 +106,8 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
 export interface GetHelpViewProps {
   placeName?: string | null
   tag: HelpTag
-  onTag: (tag: HelpTag) => void
+  /** Absent on a page about one kind of help: no buttons then (#5262). */
+  onTag?: (tag: HelpTag) => void
   data: HelpResources | undefined
   loading: boolean
   failed: boolean
@@ -123,6 +124,7 @@ export function GetHelpView({ placeName, tag, onTag, data, loading, failed, chil
   return (
     <section className="mb-8" data-help-section="" data-help-tag={tag} aria-label={PLAIN_NAMES.help}>
       <h2 className="mb-3 text-xl font-bold text-gray-900">{PLAIN_NAMES.help} · {scope}</h2>
+      {onTag && (
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Kind of help">
         {HELP_TAGS.map((t) => (
           <button
@@ -136,6 +138,7 @@ export function GetHelpView({ placeName, tag, onTag, data, loading, failed, chil
           </button>
         ))}
       </div>
+      )}
       {children}
       <div className="rounded-lg border border-gray-200 bg-white p-4">
         {loading ? (

@@ -44,11 +44,13 @@ All wrappers reuse existing `clsx`, `lucide-react`, and Muse Wonder Tailwind tok
 
 ## 3. Navigation, scroll flow, and locked vocabulary
 
+- **Changed 2026-12-23 (owner, #5243):** the top menu is your town and National, with Search and Sign in; data stories sit
+  under National. See [New layout, step by step](new-layout-plan.md). The line below is the earlier decision.
 - **Top navigation (locked):** `Your Town` · `Data Stories` · `Search` (+ auth-only account / `Register/Login`).
 - **Scroll architecture:**
   - `/` (**Search front door**): short and focused — search input, live filters, live results, `Try a search`, single-row split-pill `Browse` menus, and `Our Town Weekly`. No long data-centers wall beneath it.
   - **`Your Town` (`/town`):** single-page vertical scroll with quick-jump tabs (`scroll-margin-top` so sticky headers never overlap headings).
-  - **`Meeting Details` (`/meetings/:id`):** single-page vertical scroll (Summary → per-meeting `Discussion breakdown` → Decisions → Public comments → Bills, alongside video and searchable transcript).
+  - **`Meeting Details` (`/meetings/:id`):** single-page vertical scroll (Summary → per-meeting `Discussion breakdown` (that meeting only, never on the town or home pages, #5280) → Decisions → Public comments → Bills, alongside video and searchable transcript).
   - **`Data Story` (`/stories/:id`):** single-page scroll with a **6-step sticky anchor nav** (scroll-spy). Avoid long 16-step duplicate bars.
 - **Consistent labels:**
   - Use **`Topics`**, never `issues`.

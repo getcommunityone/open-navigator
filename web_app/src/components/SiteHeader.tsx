@@ -1,4 +1,6 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
+import { DATA_EXPLORER_MATRIX } from '../utils/dataExplorerPaths'
+import { MATRIX_TAB_LABEL } from '../utils/matrixSuggest'
 import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
@@ -72,8 +74,6 @@ const HEADER_CSS = `
 .site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 3; background: #fff; }
 .site-header .sh-brand { position: relative; display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-brand-badge { width: 34px; height: 34px; border-radius: 50%; border: 2px solid ${TEAL}; display: grid; place-items: center; font-weight: 800; color: ${TEAL_DARK}; font-size: 13px; background: #fff; transition: background-color 180ms linear, color 180ms linear, border-color 180ms linear; }
-.site-header .sh-brand[aria-current="page"] .sh-brand-badge { background: ${TEAL_DARK}; border-color: ${TEAL_DARK}; color: #fff; }
-.site-header .sh-brand[aria-current="page"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 3px; background: ${TEAL}; }
 .site-header .sh-brand-phone-home { display: none; }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; margin-left: auto; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
@@ -150,7 +150,6 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-brand-badge { width: 28px; height: 28px; font-size: 11px; }
   .site-header .sh-brand-phone-home { display: block; font-size: 10px; font-weight: 700; line-height: 1; color: #3f3f3a; }
   .site-header .sh-brand[aria-current="page"] .sh-brand-phone-home { color: ${TEAL_DARK}; }
-  .site-header .sh-brand[aria-current="page"]::after { bottom: -4px; }
   .site-header .sh-brand-text { display: none; }
   .site-header .sh-place-slot { order: 0; flex: 1 1 auto; min-width: 0; padding-bottom: 0; }
   .site-header .sh-nav { display: none; }
@@ -368,6 +367,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         {stayInformedSection(style, done)}
         {user.is_admin && (
           <>
+            <div style={menuSectionLabel}>Admin</div>
+            {/* Owner, 2026-12-24: the Analysis report is off the Data explorer tabs; admins open it here. */}
+            <button type="button" style={style} onClick={() => { done(); navigate(DATA_EXPLORER_MATRIX) }}>{MATRIX_TAB_LABEL}</button>
             <div style={menuSectionLabel}>Databricks</div>
             <a href={DATABRICKS_WORKSPACE_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Workspace ↗</a>
             <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>App ↗</a>
@@ -465,11 +467,11 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               <button
                 type="button"
                 className="sh-btn sh-btn-solid sh-account-login"
-                aria-label="Sign in"
+                aria-label="Sign in / Register"
                 aria-expanded={showLoginMenu}
                 onClick={() => setShowLoginMenu(!showLoginMenu)}
               >
-                <span className="sh-account-label">Sign in</span>
+                <span className="sh-account-label">Sign in / Register</span>
                 <ChevronDown size={14} className="sh-account-caret" aria-hidden="true" />
                 <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>

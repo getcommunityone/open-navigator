@@ -216,6 +216,35 @@ _CAUSES_NO_COUNT_SQL = """
     LIMIT %(limit)s
 """
 
+# The served copy (#5243): production has neither bronze nor gold, so the list came back empty under a real count. Causes
+# come from public.tag and their counts from the same browse tables the Search page's menu reads, so the two agree.
+_CAUSES_SERVED_SQL = """
+    SELECT t.source_code, t.label, t.description, t.icon, t.category, t.popularity_rank,
+           COALESCE(mc.meeting_count, 0)::int AS meeting_count
+    FROM public.tag t
+    LEFT JOIN ({counts}) mc ON mc.entity_id = t.source_code
+    WHERE t.vocabulary = 'everyorg'
+      AND ((%(state)s::text IS NULL AND %(city)s::text IS NULL) OR mc.meeting_count > 0)
+    ORDER BY COALESCE(mc.meeting_count, 0) DESC, t.popularity_rank NULLS LAST, t.label
+    LIMIT %(limit)s
+"""
+
+
+def _served_causes_sql(state: Optional[str], city: Optional[str]) -> str:
+    if city:
+        counts = """SELECT entity_id, SUM(transcript_count) AS meeting_count
+                    FROM public.browse_entity_place_transcript_count
+                    WHERE entity_type = 'cause' AND lower(jurisdiction_name) = lower(%(city)s)
+                      AND (%(state)s::text IS NULL OR state_code = %(state)s)
+                    GROUP BY entity_id"""
+    elif state:
+        counts = """SELECT entity_id, transcript_count AS meeting_count FROM public.browse_entity_state_transcript_count
+                    WHERE entity_type = 'cause' AND state_code = %(state)s"""
+    else:
+        counts = """SELECT entity_id, transcript_count AS meeting_count FROM public.browse_transcript_count
+                    WHERE entity_type = 'cause'"""
+    return _CAUSES_SERVED_SQL.format(counts=counts)
+
 
 def get_everyorg_causes(
     limit: int = 20,
@@ -244,8 +273,13 @@ def get_everyorg_causes(
                 # Linkage mart missing/unreadable — fall back to the plain list so
                 # causes never disappear. Roll back aborted transaction on same conn.
                 cur.connection.rollback()
-                cur.execute(_CAUSES_NO_COUNT_SQL, {"limit": limit})
-                rows = cur.fetchall()
+                try:
+                    cur.execute(_served_causes_sql(norm_state, norm_city), params)
+                    rows = cur.fetchall()
+                except psycopg2.Error:
+                    cur.connection.rollback()
+                    cur.execute(_CAUSES_NO_COUNT_SQL, {"limit": limit})
+                    rows = cur.fetchall()
     except Exception as exc:
         logger.warning(f"EveryOrg causes query failed (table empty or missing?): {exc}")
         return []

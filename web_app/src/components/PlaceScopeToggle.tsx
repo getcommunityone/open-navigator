@@ -19,7 +19,7 @@ export function PlaceScopeToggle({ modes, onPickPlace }: { modes: HeaderModes; o
         title={name ? `Your Town: ${name}` : 'Your Town'}
       >
         <span aria-hidden="true">📍</span>
-        <span className="sh-ptoggle-text">Your Town{name ? ` · ${name}` : ''}</span>
+        <span className="sh-ptoggle-text">{name || 'Your Town'}</span>
       </Link>
       {name && (
         <button
