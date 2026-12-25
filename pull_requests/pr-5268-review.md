@@ -4,7 +4,7 @@ branch: feat/5264-entertainment-topic-site
 title: "feat(web_app): entertainment gets its own topic site, off by default"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: coordinator (the session that wrote the change; no second reader)
+reviewer: second reader (a separate session from the author), after the coordinator's first pass
 verdict: approve-with-nits
 ---
 
@@ -22,7 +22,12 @@ A front page and menu for entertainment, off by default, drawn from the story's 
 
 ## Findings
 ### Blocking
-None.
+Found by the second reader and fixed on this branch:
+- The decision list put quote marks around snippets of AI-written summaries, so they read as a speaker's words. The marks
+  are removed; the line under the list already says an AI wrote the summaries (tested).
+- A shared link to a map page dropped `layer`, so it opened a different map from the one shared. `buildStoryShareUrl`
+  keeps it (tested).
+
 ### Should fix
 None open.
 ### Nits
@@ -30,4 +35,4 @@ None open.
 - The page has not been seen on real data.
 
 ## Verdict
-**approve-with-nits**, held for the owner.
+**approve-with-nits**. Run here: `TopicSiteDecisionSearch.test.tsx`, `storyShareUrl.test.ts`; CI runs the rest.
