@@ -180,7 +180,7 @@ export default function EmbeddedSearchSection({
                   ) : (
                     <span className="text-sm font-semibold text-stone-900">{title}</span>
                   )}
-                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-stone-600">
+                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium text-stone-600">
                     {item.type}
                   </span>
                   {item.date && <span className="text-xs text-stone-500">{item.date}</span>}
