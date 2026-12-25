@@ -3,9 +3,9 @@ pr: 5139
 branch: feat/5138-search-first-home-front-door
 title: "feat(home): search-first front door matching approved mockup"
 author: jcbowyer
-reviewed_at: 2026-12-23
+reviewed_at: 2026-12-25
 reviewer: github-actions
-head_sha: ca8152cf080ed90da04c833037eaee5371db7baf
+head_sha: 9519ca72f905358500994819286e5f2d53255665
 verdict: approve
 ---
 
@@ -22,10 +22,11 @@ Automated review (#648) for PR #5139 on `feat/5138-search-first-home-front-door`
 - `web_app/src/components/home/HomeHero.test.tsx`
 - `web_app/src/components/home/HomeHero.tsx`
 - `web_app/src/pages/HomeV9.tsx`
+- `web_docs/docs/guides/site-navigation.md`
 
 ## CI Status
 
-See the PR checks on `ca8152cf080e`.
+See the PR checks on `9519ca72f905`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
