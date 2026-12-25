@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from core_lib.text import strip_inline_timestamps
 from loguru import logger
 
 from llm.typesafe.client import JevClient, JevError, choice
@@ -39,6 +40,8 @@ RECORDED_TABLE = "intermediate.int_recorded_meeting"
 TRANSCRIPT_TABLE = "bronze.bronze_event_youtube_transcript"
 
 MAX_EXCERPT_CHARS = 2_500
+# Read more than the excerpt: LocalView's "[0:04:18]" caption stamps (#4305) are removed before the excerpt is cut.
+RAW_EXCERPT_CHARS = 2 * MAX_EXCERPT_CHARS
 QUESTION_TOKENS = 420
 STOP_STATUSES = (401, 402, 403)
 CALIBRATION_THRESHOLDS: tuple[float, ...] = (0.5, 0.6, 0.7, 0.8)
@@ -197,21 +200,19 @@ def select_sql(
             mbt.jurisdiction_name,
             mbt.state_code,
             rm.jurisdiction_type,
-            left(tr.transcript, {MAX_EXCERPT_CHARS}) AS transcript_excerpt
+            tr.raw_text AS transcript_excerpt
         FROM {SOURCE_TABLE} mbt
         LEFT JOIN {RECORDED_TABLE} rm
             ON rm.video_id = mbt.video_id
-        LEFT JOIN (
-            SELECT DISTINCT ON (video_id)
-                video_id,
-                transcript
-            FROM {TRANSCRIPT_TABLE}
-            WHERE video_id IS NOT NULL
-            ORDER BY video_id, last_updated DESC NULLS LAST
-        ) tr
-            ON tr.video_id = mbt.video_id
+        LEFT JOIN LATERAL (
+            SELECT left(t.raw_text, {RAW_EXCERPT_CHARS}) AS raw_text
+            FROM {TRANSCRIPT_TABLE} t
+            WHERE t.video_id = mbt.video_id
+            ORDER BY t.last_updated DESC NULLS LAST
+            LIMIT 1
+        ) tr ON true
         WHERE {" AND ".join(where)}
-        ORDER BY (nullif(trim(tr.transcript), '') IS NULL), mbt.meeting_date DESC NULLS LAST, mbt.video_id
+        ORDER BY (nullif(trim(tr.raw_text), '') IS NULL), mbt.meeting_date DESC NULLS LAST, mbt.video_id
         LIMIT %s
     """
     return sql, params
@@ -302,7 +303,7 @@ def run_classify(
     )
     candidates: list[tuple[dict[str, Any], str, bool]] = []
     for row in store.fetch(sql, params):
-        excerpt = row.get("transcript_excerpt")
+        excerpt = strip_inline_timestamps(row.get("transcript_excerpt"))
         state = build_state(
             title=row.get("title"),
             jurisdiction_name=row.get("jurisdiction_name"),

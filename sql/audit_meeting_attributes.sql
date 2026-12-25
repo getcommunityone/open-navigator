@@ -77,8 +77,8 @@ ORDER BY total_rows DESC;
 \echo '=== 5. public.place_platform_meeting ==='
 SELECT
     count(*) AS total_rows,
-    count(*) FILTER (WHERE nullif(trim(title), '') IS NULL) AS blank_title,
-    round(100.0 * count(*) FILTER (WHERE nullif(trim(title), '') IS NULL) / nullif(count(*), 0), 2) AS blank_title_pct,
+    count(*) FILTER (WHERE nullif(trim(meeting_title), '') IS NULL) AS blank_title,
+    round(100.0 * count(*) FILTER (WHERE nullif(trim(meeting_title), '') IS NULL) / nullif(count(*), 0), 2) AS blank_title_pct,
     count(*) FILTER (WHERE nullif(trim(body_name), '') IS NULL) AS blank_body_name,
     round(100.0 * count(*) FILTER (WHERE nullif(trim(body_name), '') IS NULL) / nullif(count(*), 0), 2) AS blank_body_name_pct,
     count(*) FILTER (WHERE body_type IS NULL) AS blank_body_type,
@@ -90,8 +90,8 @@ FROM public.place_platform_meeting;
 SELECT
     'recent_transcribed_meeting' AS model,
     count(*) AS total_rows,
-    count(*) FILTER (WHERE nullif(trim(title), '') IS NULL) AS blank_title,
-    round(100.0 * count(*) FILTER (WHERE nullif(trim(title), '') IS NULL) / nullif(count(*), 0), 2) AS blank_title_pct,
+    count(*) FILTER (WHERE nullif(trim(meeting_title), '') IS NULL) AS blank_title,
+    round(100.0 * count(*) FILTER (WHERE nullif(trim(meeting_title), '') IS NULL) / nullif(count(*), 0), 2) AS blank_title_pct,
     count(*) FILTER (WHERE jurisdiction_id IS NULL) AS blank_jurisdiction_id,
     round(100.0 * count(*) FILTER (WHERE jurisdiction_id IS NULL) / nullif(count(*), 0), 2) AS blank_jurisdiction_id_pct,
     count(*) FILTER (WHERE meeting_date IS NULL) AS blank_date
@@ -100,8 +100,8 @@ UNION ALL
 SELECT
     'place_transcribed_meeting' AS model,
     count(*) AS total_rows,
-    count(*) FILTER (WHERE nullif(trim(title), '') IS NULL) AS blank_title,
-    round(100.0 * count(*) FILTER (WHERE nullif(trim(title), '') IS NULL) / nullif(count(*), 0), 2) AS blank_title_pct,
+    count(*) FILTER (WHERE nullif(trim(meeting_title), '') IS NULL) AS blank_title,
+    round(100.0 * count(*) FILTER (WHERE nullif(trim(meeting_title), '') IS NULL) / nullif(count(*), 0), 2) AS blank_title_pct,
     count(*) FILTER (WHERE jurisdiction_id IS NULL) AS blank_jurisdiction_id,
     round(100.0 * count(*) FILTER (WHERE jurisdiction_id IS NULL) / nullif(count(*), 0), 2) AS blank_jurisdiction_id_pct,
     count(*) FILTER (WHERE meeting_date IS NULL) AS blank_date
@@ -123,15 +123,13 @@ WHERE nullif(trim(m.meeting_date), '') IS NULL;
 \echo '=== 8. Backfill opportunity: Jev body_type for blank meeting_body_type rows ==='
 SELECT
     count(*) AS blank_body_type_rows,
-    count(*) FILTER (WHERE nullif(trim(t.transcript), '') IS NOT NULL) AS has_transcript_excerpt
+    count(*) FILTER (
+        WHERE EXISTS (
+            SELECT 1
+            FROM bronze.bronze_event_youtube_transcript t
+            WHERE t.video_id = mbt.video_id
+              AND substr(t.raw_text, 1, 256) ~ '[^ ]'
+        )
+    ) AS has_transcript_excerpt
 FROM public.meeting_body_type mbt
-LEFT JOIN (
-    SELECT DISTINCT ON (video_id)
-        video_id,
-        transcript
-    FROM bronze.bronze_event_youtube_transcript
-    WHERE video_id IS NOT NULL
-    ORDER BY video_id, last_updated DESC NULLS LAST
-) t
-    ON t.video_id = mbt.video_id
 WHERE mbt.body_type IS NULL;

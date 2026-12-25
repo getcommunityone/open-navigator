@@ -93,6 +93,25 @@ def test_select_sql_filters_missing_and_state() -> None:
     assert params == ["VT", mod.QUESTION_VERSION, 25]
 
 
+def test_select_sql_reads_raw_text_column() -> None:
+    sql, _ = mod.select_sql(limit=5)
+    assert "left(t.raw_text," in sql
+    assert "bronze.bronze_event_youtube_transcript" in sql
+    assert ".transcript," not in sql
+    assert "tr.transcript)" not in sql
+
+
+def test_excerpt_has_no_inline_caption_stamps() -> None:
+    raw = "[0:00:01] call to order of the\n[0:00:04] planning commission"
+    store = FakeStore([{"video_id": "v1", "title": "Meeting", "transcript_excerpt": raw}])
+    client = FakeClient()
+    args = mod._parse_args(["--limit", "5", "--apply"])
+    mod.run_classify(args, store=store, client_factory=lambda _m: client, rate=None)
+    state = client.calls[0]["state"]
+    assert "[0:00" not in state
+    assert "call to order of the planning commission" in state
+
+
 def test_select_sql_calibration_mode() -> None:
     sql, params = mod.select_sql(limit=10, only_missing=False, rescreen=True, table_exists=True)
     assert "mbt.body_type IS NOT NULL" in sql
