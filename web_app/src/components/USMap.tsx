@@ -19,20 +19,14 @@ interface BillSample {
 interface StateData {
   state: string
   total_bills: number
-  type_counts: {
-    ban: number
-    restriction: number
-    protection: number
-    other: number
-  }
+  /** null when we hold no status for these bills; then no status is drawn or named (#5243). */
   status_counts: {
     enacted: number
     failed: number
     pending: number
-  }
+  } | null
   primary_type: string
-  primary_status: string
-  map_category: string
+  primary_status: string | null
   sample_bills?: BillSample[]
 }
 
@@ -99,6 +93,7 @@ const TYPE_COLOR_PALETTE: Record<string, string> = {
   // Shared
   'funding': '#2196F3',       // Blue - Funding (appears in multiple)
   'other': '#9E9E9E',         // Gray - Other
+  'bills': '#2196F3',         // Blue - has bills; no type is held
 }
 
 // Get color for any category with fallback
@@ -109,11 +104,6 @@ const getColorForCategory = (category: string): string => {
 // Color scheme based on the user's description
 const getStateColor = (stateCode: string, stateData: Record<string, StateData>): string => {
   const data = stateData[stateCode]
-  
-  // Debug logging for specific states
-  if (stateCode === 'MA' || stateCode === '25') {
-    console.log('🔍 MA Color Debug:', { stateCode, hasData: !!data, data })
-  }
   
   if (!data || data.total_bills === 0) {
     return '#E3F2FD' // Light blue - no legislation
@@ -177,15 +167,6 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const hoveredStateElementRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  
-  // Debug: Log MA data if present
-  useEffect(() => {
-    if (stateData['MA']) {
-      console.log('📊 MA State Data:', stateData['MA'])
-    } else {
-      console.log('⚠️ No MA data in stateData. Available states:', Object.keys(stateData))
-    }
-  }, [stateData])
   
   // Get unique types from actual state data if legend not provided
   const legislationTypes = legend?.types || {}
@@ -264,6 +245,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
     }
   }
   
+  const hasStatus = Object.values(stateData).some((s) => s.primary_status)
   const hoveredData = hoveredState ? stateData[hoveredState] : null
   
   return (
@@ -298,11 +280,6 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
               const stateCode = FIPS_STATE[fips] || fips
               const data = stateData[stateCode]
               const pattern = getPatternForState(stateCode, stateData)
-              
-              // Debug Massachusetts specifically
-              if (fips === '25' || stateCode === 'MA') {
-                console.log('🗺️ Rendering MA:', { fips, stateCode, hasData: !!data, data })
-              }
               
               return (
                 <Geography
@@ -370,7 +347,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
             {hoveredData.total_bills > 0 && (
               <>
                 {/* Primary Type and Status - Prominent */}
-                <div className="mb-3 p-2 bg-gray-800 rounded-md">
+                {hoveredData.primary_status && <div className="mb-3 p-2 bg-gray-800 rounded-md">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className={`
@@ -399,7 +376,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
                        '⏳ Pending'}
                     </div>
                   </div>
-                </div>
+                </div>}
                 
                 {/* Sample Bills Grouped by Type */}
                 {hoveredData.sample_bills && hoveredData.sample_bills.length > 0 && (
@@ -466,7 +443,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
                 )}
                 
                 {/* Status Summary */}
-                <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
+                {hoveredData.status_counts && <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
                   <div className="bg-green-500/10 border border-green-500/30 rounded px-2 py-1.5">
                     <div className="text-green-400 font-bold text-base">{hoveredData.status_counts.enacted}</div>
                     <div className="text-green-300/70">Enacted</div>
@@ -479,7 +456,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
                     <div className="text-red-400 font-bold text-base">{hoveredData.status_counts.failed}</div>
                     <div className="text-red-300/70">Failed</div>
                   </div>
-                </div>
+                </div>}
                 
                 {/* Drill Down Button */}
                 <button
@@ -525,17 +502,17 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
           
           return uniqueTypes.size > 0 && (
             <div className="mb-3">
-              <div className="text-xs font-medium text-gray-600 mb-2">Type of Legislation</div>
+              <div className="text-xs font-medium text-gray-600 mb-2">{hasStatus ? 'Type of Legislation' : 'State bills'}</div>
               <div className="space-y-1">
                 {Array.from(uniqueTypes).sort().map(type => (
                   <div key={type} className="flex items-center gap-2">
                     <div className="w-4 h-4 rounded flex-shrink-0" style={{ backgroundColor: getColorForCategory(type) }} />
-                    <span className="text-xs text-gray-700 capitalize">{legislationTypes[type] || type.replace(/_/g, ' ')}</span>
+                    <span className="text-xs text-gray-700 ">{legislationTypes[type] || type.replace(/_/g, ' ')}</span>
                   </div>
                 ))}
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 rounded flex-shrink-0" style={{ backgroundColor: '#E3F2FD' }} />
-                  <span className="text-xs text-gray-700">No Legislation</span>
+                  <span className="text-xs text-gray-700">{hasStatus ? 'No Legislation' : 'None on record'}</span>
                 </div>
               </div>
             </div>
@@ -543,7 +520,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
         })()}
         
         {/* Status of Legislation */}
-        <div>
+        {hasStatus && <div>
           <div className="text-xs font-medium text-gray-600 mb-2">Status</div>
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -559,7 +536,7 @@ export default function USMap({ stateData, onStateClick, legend }: USMapProps) {
               <span className="text-xs text-gray-700">Failed (lighter)</span>
             </div>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   )

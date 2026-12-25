@@ -12,6 +12,10 @@ health center layer (#2960).
 ``GET /api/traffic-safety/crash-states``
     One row per state: its mapped crashes, the people who died in them, and their bounds, with the years covered.
 
+``GET /api/traffic-safety/streets?state=&city=``
+    One town's crashes grouped by the road the source names, most crashes first, for the topic site's "One street" page.
+    Each crash has only its month and year, how many people died and whether someone outside a moving vehicle was involved.
+
 Every crash is from NHTSA's Fatality Analysis Reporting System. Nothing about who was in a crash is in the table, and
 the exact day and hour are never served.
 """
@@ -244,3 +248,126 @@ async def crash_states() -> CrashStateCounts:
             provisional_year=str(max(provisional)) if provisional else None,
             states=states,
         )
+
+
+class StreetCrash(BaseModel):
+    year: str
+    month: int | None = None
+    deaths: int
+    involved_nonmotorist: bool | None = None
+
+
+class StreetRoad(BaseModel):
+    road_name: str
+    crashes: int
+    deaths: int
+    items: list[StreetCrash] = []
+
+
+class StreetCrashes(BaseModel):
+    state_code: str
+    city: str
+    available: bool = False
+    crashes: int = 0
+    deaths: int = 0
+    #: Crashes in the town whose road the source doesn't name: counted above, in no road.
+    unnamed_crashes: int = 0
+    first_year: str | None = None
+    last_year: str | None = None
+    #: NHTSA's newest year, while its numbers can still change.
+    provisional_year: str | None = None
+    attribution: str = ATTRIBUTION
+    source_url: str = SOURCE_URL
+    roads: list[StreetRoad] = []
+
+
+# Words a town's name is written both ways with. The source has "SAINT LOUIS" and "ST. LOUIS"; a reader types either.
+_CITY_WORDS = (("saint", "st"), ("fort", "ft"), ("mount", "mt"))
+
+
+def _city_key_sql(value: str) -> str:
+    """One town name as it is compared, applied to both sides: whole words shortened, then letters and digits only."""
+    expr = f"lower({value})"
+    for long, short in _CITY_WORDS:
+        expr = f"regexp_replace({expr}, '\\m{long}\\M', '{short}', 'g')"
+    return f"regexp_replace({expr}, '[^a-z0-9]', '', 'g')"
+
+
+# $1 state, $2 city. The source writes cities in capitals. The years are the whole
+# table's: a town with no crash in the last year is still covered for it.
+_STREETS_SQL = f"""
+    WITH span AS (
+        SELECT min(crash_year) AS first_year, max(crash_year) AS last_year,
+               max(crash_year) FILTER (WHERE NOT is_final) AS provisional_year
+        FROM fatal_crash
+    )
+    SELECT s.first_year, s.last_year, s.provisional_year,
+           c.road_name, c.crash_year, c.crash_month, c.deaths, c.involved_nonmotorist
+    FROM span AS s
+    LEFT JOIN fatal_crash AS c
+      ON c.state_code = $1
+     AND {_city_key_sql("c.city_name")} = {_city_key_sql("$2::text")}
+    ORDER BY c.crash_year DESC, c.crash_month DESC NULLS LAST, c.fatal_crash_id
+"""
+
+
+def build_streets(rows, state_code: str, city: str) -> StreetCrashes:
+    out = StreetCrashes(state_code=state_code, city=city, available=True)
+    if not rows:
+        return out
+    years = rows[0]
+    for name in ("first_year", "last_year", "provisional_year"):
+        setattr(out, name, str(years[name]) if years[name] is not None else None)
+    roads: dict[str, StreetRoad] = {}
+    for r in rows:
+        if r["crash_year"] is None:
+            continue
+        deaths = int(r["deaths"])
+        out.crashes += 1
+        out.deaths += deaths
+        name = (r["road_name"] or "").strip()
+        if not name:
+            out.unnamed_crashes += 1
+            continue
+        road = roads.setdefault(
+            name.upper(), StreetRoad(road_name=name, crashes=0, deaths=0)
+        )
+        road.crashes += 1
+        road.deaths += deaths
+        road.items.append(
+            StreetCrash(
+                year=str(r["crash_year"]),
+                month=r["crash_month"],
+                deaths=deaths,
+                involved_nonmotorist=r["involved_nonmotorist"],
+            )
+        )
+    out.roads = sorted(roads.values(), key=lambda x: (-x.crashes, x.road_name))
+    return out
+
+
+@router.get("/streets", response_model=StreetCrashes)
+async def streets(
+    state: str = Query(..., description="2-letter state code."),
+    city: str = Query(..., min_length=1, max_length=120, description="The town."),
+) -> StreetCrashes:
+    state_code = _state_code(state)
+    if not state_code:
+        raise HTTPException(status_code=422, detail="state is required.")
+    with tracer.start_as_current_span("deadly-crashes.streets") as span:
+        span.set_attribute("crashes.state", state_code)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_STREETS_SQL, state_code, city.strip())
+        except _NOT_PUBLISHED as exc:
+            logger.warning("deadly crash streets: not published yet ({})", exc)
+            return StreetCrashes(state_code=state_code, city=city)
+        except Exception as exc:
+            logger.exception("deadly crash streets failed")
+            span.record_exception(exc)
+            raise HTTPException(
+                status_code=503,
+                detail="Deadly crash counts are unavailable right now.",
+            ) from exc
+        return build_streets(rows, state_code, city.strip())

@@ -3977,7 +3977,7 @@ async def search_decisions_pg(
         if has_query:
             snippet_expr = (
                 f"ts_headline('english', {decision_text_expr}, "
-                f"plainto_tsquery('english', ${rank_idx}), {headline_opts})"
+                f"{text_tsquery(query, rank_idx)}, {headline_opts})"
             )
         elif topic_idx is not None:
             snippet_expr = (

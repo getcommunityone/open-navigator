@@ -20,7 +20,8 @@
     jurisdiction_id is assigned by matching the headline against exact county, city, and town names in the outlet's
     state (#5015; counties rank before cities/towns; exact names only so "Maryland City" never matches "Maryland";
     city names followed by County/Parish/Borough are skipped). When no place in the state is named in the headline,
-    jurisdiction_id falls back to the outlet's home place (int_ia_local_news_site__place).
+    jurisdiction_id falls back to the outlet's home place (int_ia_local_news_site__place), unless the headline names
+    another state (headline_names_other_state, #5243); then the story is left out: it isn't about this place.
     Sports, obituaries and opinion pages are left out by their path. The API runs the private-name gate again
     when it serves, like every other news story. Headlines only; no article text is held.
     story_at_precision: 'exact' when the URL dates the story, else 'about' (the day a saved homepage first listed it).
@@ -211,6 +212,8 @@ reassigned as (
     left join headline_place as hp
         on hp.news_item_id = m.news_item_id
         and hp.site_key = m.site_key
+    where hp.jurisdiction_id is not null
+       or not {{ headline_names_other_state('m.title', 'm.home_state_code') }}
 ),
 
 candidates as (

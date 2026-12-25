@@ -1,4 +1,5 @@
 import api from '../lib/api'
+import type { components } from '../lib/api.types'
 
 /**
  * Deadly road crashes (#4022) from NHTSA's Fatality Analysis Reporting System, clustered on the server like the health
@@ -61,5 +62,14 @@ export interface CrashStates {
 
 export async function fetchCrashStates(): Promise<CrashStates> {
   const res = await api.get<CrashStates>('/traffic-safety/crash-states')
+  return res.data
+}
+
+/** One town's deadly crashes by road, for the topic site's "One street" page (#5260). */
+export type StreetCrashes = components['schemas']['StreetCrashes']
+export type StreetRoad = components['schemas']['StreetRoad']
+
+export async function fetchCrashStreets(state: string, city: string): Promise<StreetCrashes> {
+  const res = await api.get<StreetCrashes>('/traffic-safety/streets', { params: { state, city } })
   return res.data
 }
