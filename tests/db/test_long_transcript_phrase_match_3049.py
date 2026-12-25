@@ -55,6 +55,7 @@ def test_long_transcript_phrase_after_word_16383_links_without_false_positives(s
 
             cur.execute(
                 """
+                CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
                 CREATE TEMP TABLE tmp_civicsearch_topic (
                     topic_id integer, name text, query_id text, source text, keyword_stats jsonb
                 );

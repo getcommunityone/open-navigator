@@ -72,6 +72,10 @@ text.
 - `meeting_body`: one row per matched meeting, with FKs to `governing_body`, `jurisdictions`, `platform_meeting` and
   `event_meeting`, the title, date, recording URL and which text and pattern matched.
 
+Since [#2536](https://github.com/getcommunityone/open-navigator/issues/2536), every government has one main body here, seen
+or not. `name_source` says whether its name was `observed`, came from a `source` or is a `default`, and `sources` is empty
+when no record names it. See [Governing body names](../data-sources/governing-body-names.md).
+
 ## Kinds of body (body_group, body_subtype)
 
 `governing_body` sorts each body into the owner's kinds of local body (#3092, 2026-12-10). The seed
@@ -125,6 +129,12 @@ rows). Sources, in order of trust; when two give the same member the same role o
 | Council roster scraper (`scrapers.municipal.council_roster`, rows `ocd-membership/scraped-...`) | council members a city's own site lists | the place's own governing body; `source = council_roster` |
 | Legistar office records (`scrapers.platforms.legistar_people`) | current seats on every Legistar body (council, committees, boards) with title and dates | the body name is resolved with the same title rules as meetings; the member is tied to a `person_government` row only on an exact name key in the same place |
 | OpenStates chamber memberships (`stg_openstates__chamber_member`) | state senators and representatives with district | two chamber bodies at the state jurisdiction (`legislature_upper`, `legislature_lower`), FK to `legislator` |
+
+Officials data also lists staff, judges and members of other boards, so only a title that holds a seat on the governing
+body counts there (`holds_governing_seat`, #5152): mayor, council member, alderman, select board, city or town
+commissioner, village or town trustee, village president, town supervisor. "Library Trustee", "Planning Commissioner" and
+"City Secretary" don't. A title we can't place ("Trustee") is left out, and so is one that joins a seat and a staff post
+("Mayor/Fire Chief"). On December 23, 2026 that was about 16,900 linked officials with a seat and 23,700 without.
 
 Roles come from the title through the ordered seed `seeds/body_role_rule.csv` (mayor, president, president_pro_tem,
 vice_mayor, chair, vice_chair, council_member, alderman, commissioner, supervisor, member, legislator, clerk, staff).

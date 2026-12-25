@@ -19,7 +19,7 @@ sidebar_label: Topic outcome counts
 
 | `step` | `label` | Source |
 |---|---|---|
-| `meetings` | `total` | `data_center_meeting_mention` (minus `student_event_video`) for `data-centers`; `topic_meeting_year` for all other topics |
+| `meetings` | `total` | `topic_meeting_year` for every topic, as the map counts it; the nation is the sum of the states (#5103) |
 | `public_lean` | `against`, `for`, `split`, `silent`, `other` | `data_center_meeting_lean` / `topic_meeting_lean` via `PUBLIC_STANCE_SQL` (#1705) |
 | `official_action` | raw outcome (`advanced`, `approved`, `blocked`, `denied`, `moratorium`, `tabled_or_deferred`, …) | `data_center_meeting_lean` / `topic_meeting_lean` excluding `excluded_no_item` |
 | `bills` | bill `status` (`enacted`, `passed_chamber`, `pending`, `failed`, …) | `topic_legislation_bill` |

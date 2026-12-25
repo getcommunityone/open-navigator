@@ -52,7 +52,6 @@ CREATE TABLE IF NOT EXISTS {STORY_TABLE} (
     url_kind           text        NOT NULL DEFAULT 'search',
     saved_at           timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS ix_bronze_news_paste_story_topic_state ON {STORY_TABLE} (topic_slug, state_code);
 """
 
 PLACES_SQL = """
@@ -98,6 +97,12 @@ def connect(dsn: str | None = None):
 def ensure_tables(conn) -> None:
     with conn.cursor() as cur:
         cur.execute(DDL)
+    conn.commit()
+    from core_lib.db import lock_safe
+
+    lock_safe.ensure_index(
+        conn, STORY_TABLE, "ix_bronze_news_paste_story_topic_state", "(topic_slug, state_code)"
+    )
 
 
 def state_places(conn, state_code: str) -> list[Place]:

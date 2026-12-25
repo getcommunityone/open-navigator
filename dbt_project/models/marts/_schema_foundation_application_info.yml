@@ -1,0 +1,97 @@
+version: 2
+
+# #5230. Docs: web_docs/docs/data-sources/workforce-funders.md
+models:
+  - name: foundation_application_info
+    description: >
+      How to ask a private foundation for money (#5230): one row per foundation on the funders list that files Form
+      990-PF, from Part XIV of its newest filing we hold. Texts are the filing's own words; one with a person's contact
+      details is left out. Serves GET /api/funding/funders.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'grants', 'jobs']
+    constraints:
+      - type: primary_key
+        columns: [foundation_ein]
+      - type: foreign_key
+        columns: [foundation_master_org_id]
+        to: ref('mdm_organization')
+        to_columns: [master_org_id]
+    columns:
+      - name: foundation_ein
+        description: "Primary key: the foundation's 9-digit EIN."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: foundation_master_org_id
+        description: "FK to mdm_organization, when the foundation is matched to one."
+        data_type: text
+      - name: accepts_unsolicited
+        description: >
+          false: the filing says it gives only to charities it chooses, or doesn't accept unsolicited requests. true: it
+          says how to apply. null: neither, or it speaks of invitations.
+        data_type: boolean
+      - name: deadline_text
+        description: "Deadline in the filing's words, or 'No deadline'. Null unless accepts_unsolicited."
+        data_type: text
+      - name: restriction_text
+        description: "Restrictions on awards in the filing's words. Null unless accepts_unsolicited."
+        data_type: text
+      - name: application_form_text
+        description: "What to send, in the filing's words. Null unless accepts_unsolicited."
+        data_type: text
+      - name: tax_year
+        description: "Tax year of the filing."
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: source_url
+        description: "The filing."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: as_of
+        description: "Date the filing was read."
+        data_type: date
+        constraints: [{type: not_null}]
+
+unit_tests:
+  - name: foundation_application_info_5230
+    model: foundation_application_info
+    description: "Who accepts requests, and which texts are never shown (#5230)."
+    given:
+      - input: ref('funder_topic_state')
+        rows:
+          - {grantor_ein: OPEN, grantor_master_org_id: m1}
+          - {grantor_ein: BOX}
+          - {grantor_ein: WORDS}
+          - {grantor_ein: INVITE}
+          - {grantor_ein: POINTER}
+          - {grantor_ein: PERSON}
+          - {grantor_ein: TWO}
+          - {grantor_ein: STUDENT}
+          - {grantor_ein: JUNK}
+      - input: ref('stg_givingtuesday__pf_application')
+        rows:
+          - {foundation_ein: OPEN, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: NONE, restriction_text: LIMITED TO MAINE, application_form_text: A letter}
+          - {foundation_ein: BOX, tax_year: 2024, source_url: u, only_preselected: true, deadline_text: May 1, restriction_text: null, application_form_text: null}
+          - {foundation_ein: WORDS, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: N/A, restriction_text: The foundation does not accept unsolicited proposals., application_form_text: null}
+          - {foundation_ein: INVITE, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: BY INVITATION, restriction_text: null, application_form_text: null}
+          - {foundation_ein: POINTER, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: SEE STATEMENT 18, restriction_text: See attached, application_form_text: N/A}
+          - {foundation_ein: PERSON, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: Call Mrs. Example at 555-010-0100, restriction_text: Email a@example.org, application_form_text: Letter of request}
+          - {foundation_ein: TWO, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: March 1, restriction_text: Ohio only, application_form_text: Letter}
+          - {foundation_ein: TWO, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: June 1, restriction_text: Ohio only, application_form_text: Letter}
+          - {foundation_ein: STUDENT, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: March 1 of senior year of student applicant, restriction_text: null, application_form_text: null}
+          - {foundation_ein: JUNK, tax_year: 2024, source_url: u, only_preselected: false, deadline_text: SEE EXHIBIT 1, restriction_text: SEE (B) ABOVE., application_form_text: 'YES'}
+    expect:
+      rows:
+        - {foundation_ein: OPEN, foundation_master_org_id: m1, accepts_unsolicited: true, deadline_text: No deadline, restriction_text: LIMITED TO MAINE}
+        - {foundation_ein: BOX, foundation_master_org_id: null, accepts_unsolicited: false, deadline_text: null, restriction_text: null}
+        - {foundation_ein: WORDS, foundation_master_org_id: null, accepts_unsolicited: false, deadline_text: null, restriction_text: null}
+        - {foundation_ein: INVITE, foundation_master_org_id: null, accepts_unsolicited: null, deadline_text: null, restriction_text: null}
+        - {foundation_ein: POINTER, foundation_master_org_id: null, accepts_unsolicited: null, deadline_text: null, restriction_text: null}
+        - {foundation_ein: PERSON, foundation_master_org_id: null, accepts_unsolicited: true, deadline_text: null, restriction_text: null}
+        - {foundation_ein: TWO, foundation_master_org_id: null, accepts_unsolicited: true, deadline_text: null, restriction_text: Ohio only}
+        - {foundation_ein: STUDENT, foundation_master_org_id: null, accepts_unsolicited: true, deadline_text: null, restriction_text: null}
+        - {foundation_ein: JUNK, foundation_master_org_id: null, accepts_unsolicited: null, deadline_text: null, restriction_text: null}

@@ -83,11 +83,11 @@ const edition = (sections: Partial<Record<'decisions' | 'meetings' | 'next_week'
   ({ week_start: '2026-01-05', edition_kind: 'place', sections: { decisions: [], meetings: [], next_week: [], ...sections }, ...over }) as unknown as EditionDetail
 
 describe('addresses and tabs', () => {
-  it('names the tabs in the site map order, each with its own address', () => {
+  it('names the tabs in the site map order, without the duplicate Our Town Weekly tab (#5166)', () => {
     const tabs = townTabs('testville_0100001')
-    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
+    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
-    expect(townTabs('testville_0100001', { weekly: false }).map((t) => t.label)).not.toContain('Our Town Weekly')
+    expect(townTabs('testville_0100001', { weekly: true }).map((t) => t.label)).not.toContain('Our Town Weekly')
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
     expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
@@ -180,7 +180,8 @@ describe('local news on the front page (#4219)', () => {
     expect(html).toContain('data-testid="latest-news-pager"')
     expect(html).toContain('Showing 1–3 of 4')
     expect(html).toContain('Page 1 of 2')
-    expect(html).toContain('href="https://news.example/1"')
+    expect(html).toContain('href="/news/s1"')
+    expect(html).not.toContain('href="https://news.example/1"')
     expect(html).toContain('Example Times')
     expect(html).not.toContain('Council story 4')
     expect(html).not.toContain('href="/jurisdiction/testville_0100001/news"')
@@ -188,7 +189,7 @@ describe('local news on the front page (#4219)', () => {
 
   it('never shows a search as the story itself', () => {
     const html = draw(<LatestNews data={page([story(1, { url_kind: 'search', url: 'https://search.example/?q=1' })])} place={town} />)
-    expect(html).toMatch(/<h3[^>]*>Council story 1<\/h3>/)
+    expect(html).toMatch(/<h3[^>]*><a [^>]*href="\/news\/s1"[^>]*>Council story 1<\/a><\/h3>/)
     expect(html).toContain('Search for this story')
   })
 
@@ -254,16 +255,41 @@ describe('the dateline (#4326)', () => {
 
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
-  it('has the date, the name as the heading, a link per tab, and one subscribe action (release review 2026-12-18)', () => {
+  it('has the Your Town eyebrow, date, Home › Your Town › State › County breadcrumb, wrapped underlined tabs, and one subscribe action (#4213, #5131, #5166, #5177, #5189)', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
+    const crumbs = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+    expect(html).toContain('<p class="place-banner__eyebrow">Your Town</p>')
     expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
+    expect(crumbs).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Testville"[^>]*>Home<\/a>/)
+    expect(crumbs).toMatch(/<a[^>]*href="\/your-town"[^>]*>Your Town<\/a>/)
+    // The state's places and the county's page stay one click up (#5177).
+    expect(crumbs).toMatch(/<a[^>]*href="\/jurisdictions\?state=AL"[^>]*>Alabama<\/a>/)
+    expect(crumbs).toContain('Test County')
+    expect(crumbs).toMatch(/aria-current="page"[^>]*>Testville<\/span>/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
+    // The edition left the tab row (#5166) but stays one click away, beside the subscribe action.
+    expect(html).not.toMatch(/<nav[^>]*town-tabs[\s\S]*?\/this-week\/[\s\S]*?<\/nav>/)
+    expect(html).toMatch(/data-testid="town-read-weekly"[^>]*>Read the latest edition</)
+    expect(html).toContain('href="/this-week/testville_0100001"')
+    const tabsHtml = /<nav[^>]*data-testid="town-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+    expect(tabsHtml).toContain('flex flex-wrap items-center')
+    expect(tabsHtml).not.toContain('flex-nowrap')
+    expect(tabsHtml).not.toContain('rounded-full')
+    expect(html).not.toContain('town-tabs-prev')
+    expect(html).not.toContain('town-tabs-next')
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
     expect(html.match(/Get Our Town Weekly/g)).toHaveLength(1)
     // Follow and topic alerts are in the box Get Our Town Weekly opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
+  })
+
+  it('shows Home › Your Town › … › Town › Section in the breadcrumb on section sub-pages (#5189)', () => {
+    const html = draw(<TownMasthead place={town} photo={null} front={false} today={at} />, '/jurisdiction/testville_0100001/meetings')
+    expect(html).toMatch(/<a[^>]*href="\/your-town"[^>]*>Your Town<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/jurisdiction\/testville_0100001"[^>]*>Testville<\/a>/)
+    expect(html).toMatch(/data-testid="town-crumbs"[\s\S]*?aria-current="page"[^>]*>Meetings<\/span>/)
   })
 
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
@@ -467,13 +493,14 @@ describe('the front page', () => {
     location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
   }) // prettier-ignore
 
-  it('lists posted meetings with their time, or "Time not posted", and their room', () => {
+  it('lists posted meetings as picture cards, with their time, or "Time not posted", and their room', () => {
     const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
     const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
     expect(html).toContain('22 December 2026 · Time not posted')
     expect(html).toContain('Council Chamber')
     expect(html).toContain('29 December 2026 · 5:30 PM')
     expect(html).toContain('href="https://example.gov/notice"')
+    expect(html).toContain('Tue, Dec 22')
     expect(TIME_NOT_POSTED).toBe('Time not posted')
   })
 
@@ -866,12 +893,12 @@ describe('NextEvents credits Ticketmaster (#4556)', () => {
   })
 })
 
-describe('town loading states (#4772)', () => {
+describe('town loading states (#4772, #5131)', () => {
   it('derives a readable heading from jurisdictionId while loading', () => {
-    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Our Town: Tuscaloosa')
-    expect(townPlaceholderTitle('testville_0100001')).toBe('Our Town: Testville')
-    expect(townPlaceholderTitle('01001')).toBe('Our Town')
-    expect(townPlaceholderTitle('')).toBe('Our Town')
+    expect(townPlaceholderTitle('tuscaloosa_al_01125')).toBe('Your Town: Tuscaloosa')
+    expect(townPlaceholderTitle('testville_0100001')).toBe('Your Town: Testville')
+    expect(townPlaceholderTitle('01001')).toBe('Your Town')
+    expect(townPlaceholderTitle('')).toBe('Your Town')
   })
 
   it('shows a visible h1 heading while TownLayout is pending', () => {
@@ -881,7 +908,7 @@ describe('town loading states (#4772)', () => {
       </Routes>,
       '/jurisdiction/tuscaloosa_al_01125',
     )
-    expect(html).toContain('<h1 class="ld-page-title">Our Town: Tuscaloosa</h1>')
+    expect(html).toContain('<h1 class="ld-page-title">Your Town: Tuscaloosa</h1>')
     expect(html).toContain('aria-busy="true"')
   })
 })

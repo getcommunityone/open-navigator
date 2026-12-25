@@ -55,7 +55,10 @@ from typing import Any
 
 from loguru import logger
 
-PROMPT_VERSION = "pass2-v1"
+#: pass2-v5 (#3345) asks for the date heard. v2 to v4 are the sides pass (:data:`SIDES_PROMPT_VERSION`).
+PROMPT_VERSION = "pass2-v5"
+#: Every version of this whole-meeting prompt, for finding a saved read: an earlier read is never paid for again.
+READ_VERSIONS = ("pass2-v1", PROMPT_VERSION)
 DEFAULT_MODEL = "claude-haiku-5-5"
 ESCALATION_MODEL = "claude-sonnet-5-5"
 
@@ -149,6 +152,10 @@ Sub-questions (each has a fixed direction; "for" always means for the phrase):
 
 Rules:
 - Use only what the transcript says. Never guess a name, a role, a vote or a side.
+- meeting: what the speakers themselves say. body_heard, place_heard and date_heard come from the transcript only, never
+  from the "Place" and "Meeting date" line before it. date_heard is the date a speaker says this meeting is held on
+  ("this is the regular meeting of March 3rd, 2026"), not the date of another meeting, a deadline or a past event. If
+  no year is said, use the year of the "Meeting date" line. If no date is said for this meeting, it is null.
 - items: the agenda items the body took up, in order, each with the turn_id where it starts. citation is the
   resolution or ordinance number if one is read out. legislation_type is resolution, ordinance, ordinance_amendment,
   rezoning or other, or null if not said. topic_id is one of the sub-questions' topics, or null.
@@ -173,7 +180,8 @@ Return ONLY one JSON object, no markdown fences, with exactly these keys:
 {{
  "summary": {{"title": str, "text": str, "stated_outcomes": [{{"item_id": str, "outcome": str}}]}},
  "meeting": {{"body_heard": str|null, "body_heard_turn": str|null, "place_heard": str|null,
-              "place_heard_turn": str|null, "is_public_meeting": bool}},
+              "place_heard_turn": str|null, "date_heard": "YYYY-MM-DD"|null, "date_heard_turn": str|null,
+              "is_public_meeting": bool}},
  "items": [{{"item_id": "I1", "turn_id": str, "title": str, "citation": str|null, "legislation_type": str|null,
              "topic_id": str|null}}],
  "votes": [{{"item_id": str, "turn_id": str, "motion_by": str|null, "second_by": str|null, "ayes": int|null,

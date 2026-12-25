@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import Any
 
 # Same defaults as load_youtube_for_jurisdiction: the last few meetings, not the channel's history (#3563).
-DEFAULT_MAX_VIDEOS = 5
-DEFAULT_DAYS = 30
+DEFAULT_MAX_VIDEOS = 20
+DEFAULT_DAYS = 45
 
 
 def row_spec(r: dict[str, str], default_jtype: str) -> dict[str, Any] | None:

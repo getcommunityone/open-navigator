@@ -58,8 +58,10 @@ text shown next to the name ("Faith-based (Catholic Charities)"). Items are neve
 | `mental_health`, `addiction` | SAMHSA FindTreatment.gov locator (public federal data). Always also returns the 988 Suicide & Crisis Lifeline (call or text 988). | Follow-up |
 | `jobs` | `public.job_resource` (American Job Centers) | `GET /api/jobs?jurisdiction_id=&state=` (#2356); not `job_claim`, which is what speakers said a data center would bring |
 
-On top of any listings, `shelter` always adds the place's HUD Continuum of Care contact and 211, once those are
-loaded (follow-up). A need with no source returns `available: false` and the note "Not available here yet. Call
+On top of any listings, `shelter` always adds 211 and, since version 1.2.0 (#5239), `local_contact`: the referral contact of
+the place's [Continuum of Care](../data-sources/continuums-of-care.md), from
+`GET /api/homeless-resources/continuum-of-care`. HUD's list is from 2021, so `what` says the year and that it may have
+changed. It is null when HUD's map puts the place in none, or lists no contact. A need with no source returns `available: false` and the note "Not available here yet. Call
 211 or visit 211.org." It never returns an invented listing.
 
 ### `local_issue(place, topic)`

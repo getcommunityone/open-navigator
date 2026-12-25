@@ -63,7 +63,6 @@ import TimelineChart, { useScopeCityLabel } from '../components/stance/TimelineC
 import HeatYearBoxes from '../components/stance/HeatYearBoxes'
 import DumbbellChart from '../components/stance/DumbbellChart'
 import PlaceControl from '../components/stance/PlaceControl'
-import ProgressPips from '../components/stance/ProgressPips'
 import StoryClose from '../components/stance/StoryClose'
 import { useBoxFlight } from '../components/stance/BoxFlightProvider'
 import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransition'
@@ -182,7 +181,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   if (status?.status === 'inactive') {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16" data-testid="topic-inactive">
-        <p className="text-stone-700">This topic isn't published yet.</p>
+        <h1 className="text-2xl font-bold text-stone-900">This topic isn't published yet.</h1>
         <Link to="/browse-topics" className="text-teal-700 underline">
           Browse the published topics
         </Link>
@@ -218,7 +217,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   if (statusQ.isError && (statusQ.error as { response?: { status?: number } })?.response?.status === 404) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <p className="text-stone-700">That story isn't available.</p>
+        <h1 className="text-2xl font-bold text-stone-900">That story isn't available.</h1>
         <Link to="/stories" className="text-teal-700 underline">
           See all data stories
         </Link>
@@ -235,7 +234,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   if (!def) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <p className="text-stone-700">{topicStories.failed ? 'This story could not be loaded right now.' : "That story isn't available."}</p>
+        <h1 className="text-2xl font-bold text-stone-900">{topicStories.failed ? 'This story could not be loaded right now.' : "That story isn't available."}</h1>
         <Link to="/stories" className="text-teal-700 underline">
           See all data stories
         </Link>
@@ -1126,9 +1125,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         stateCode={stateCode ?? undefined}
         stateName={stateName}
         city={city}
-        current={screens[active]?.eyebrow ?? ''}
+        // #5146: keep only the clean primary tab bar (`shortcuts`); remove the redundant second step row.
         shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
-        progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}
         onApply={applyPlace}

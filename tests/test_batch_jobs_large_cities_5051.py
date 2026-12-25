@@ -61,12 +61,12 @@ def test_large_city_ids_use_the_population_floor() -> None:
     assert cohorts.cohort_jurisdiction_ids("priority", _Conn(cur)) is None
 
 
-def test_recent_meetings_rule_counts_two_dates_in_thirty_days() -> None:
+def test_recent_meetings_rule_counts_two_dates_in_forty_five_days() -> None:
     present = {"intermediate.int_recorded_meeting", "intermediate.int_internet_archive_meeting"}
     sql = held_places.recent_meetings_sql(present)
     assert sql is not None
     assert "int_internet_archive_meeting" in sql and "int_recorded_meeting" in sql
-    assert "CURRENT_DATE - 30" in sql
+    assert "CURRENT_DATE - 45" in sql
     assert "COUNT(DISTINCT meeting_date) >= 2" in sql
     # A station's or school's upload isn't the place's meeting (#4740).
     assert "is_government_meeting OR in_meeting_video_jurisdiction" in sql
@@ -91,6 +91,10 @@ def test_discover_launch_passes_the_large_cities_cohort(monkeypatch: pytest.Monk
     backfill, _env = batch_jobs._build_launch_argv("backfill", states=["AL"], cohort="large_cities", n=5, parallel=1)
     assert backfill[backfill.index("--cohort") + 1] == "large_cities"
     assert "--cohort" not in batch_jobs._discover_argv(["AL"], "priority")
+    # #5149: biggest first either way; the size floor is for the Filters that hold small places.
+    assert argv[argv.index("--order") + 1] == "largest-first" and "--min-population" not in argv
+    every = batch_jobs._discover_argv(["AL"], "all")
+    assert every[every.index("--min-population") + 1] == "10000"
     assert batch_jobs._parse_dashboard_cohort("large_cities") == "large_cities"
 
 

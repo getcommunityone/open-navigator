@@ -22,6 +22,10 @@ select
     nullif(trim(p.report #>> '{summary,text}'), '')::text             as summary_text,
     nullif(trim(p.report #>> '{meeting,body_heard}'), '')::text       as body_heard,
     nullif(trim(p.report #>> '{meeting,place_heard}'), '')::text      as place_heard,
+    -- #3345: asked from pass2-v5 on; null in an earlier read, and for a reply that isn't a real calendar date.
+    case when p.report #>> '{meeting,date_heard}' ~ '^(19|20)\d\d-\d\d-\d\d$'
+          and pg_input_is_valid(p.report #>> '{meeting,date_heard}', 'date')
+         then (p.report #>> '{meeting,date_heard}')::date end         as date_heard,
     (p.report #>> '{meeting,is_public_meeting}')::boolean             as is_public_meeting,
     nullif(p.report ->> 'turns', '')::integer                         as turn_count,
     coalesce(p.report -> 'items', '[]'::jsonb)                        as items,

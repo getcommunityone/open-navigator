@@ -1,18 +1,40 @@
-// #4565: the search start promises only what each lookup answers.
+// #5199: before a search the page offers words to try and the browse lists, and nothing else.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import SearchBrowse from './SearchBrowse'
 import SearchStart from './SearchStart'
 
-describe('SearchStart', () => {
-  it('says Who governs answers whether the city, town or county decides, not who sits on a school board', () => {
-    const out = renderToStaticMarkup(
+function page(stateCode?: string): string {
+  const client = new QueryClient()
+  // Questions are loaded, so a trending row would have something to show.
+  client.setQueryData(['home-v9-browse-top-items', stateCode, !stateCode], {
+    question: [{ entity_id: 'q1', entity_name: 'Test question?', transcript_count: 1 }],
+    topic: [],
+    place: [],
+    cause: [],
+  })
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SearchStart onTry={() => undefined} />
-      </MemoryRouter>,
-    )
-    expect(out).toContain('href="/who-governs"')
-    expect(out).toContain('Whether your city, your town or your county makes the local decisions where you live.')
-    expect(out).not.toMatch(/school board|who sits on/i)
+        <SearchStart stateCode={stateCode} onTry={() => undefined} />
+        <SearchBrowse stateCode={stateCode} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('the Search page before a search', () => {
+  it.each([undefined, 'AL'])('has no lookup links or trending questions (state: %s)', (stateCode) => {
+    const out = page(stateCode)
+    expect(out).not.toMatch(/Look something up|Trending questions|Test question/)
+    expect(out).not.toMatch(/href="\/(who-governs|data-explorer|where-towns-stand)/)
+  })
+
+  it('keeps the words to try and the four browse lists', () => {
+    const out = page('AL')
+    expect(out).toContain('Try a search in AL')
+    for (const name of ['questions', 'topics', 'causes', 'places']) expect(out).toContain(`Browse ${name}`)
   })
 })

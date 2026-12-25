@@ -21,6 +21,13 @@ places, the measure is one of these two:
 On 8 December 2026 the LocalView load (#2500) took our searchable meeting transcripts from 210,668 to 356,702 in one
 night. A raw count "rose" for every topic that night, and none of it was news.
 
+**Both sides sit in the same state (#5237).** Some transcripts name the wrong state: LocalView files Hammond, Indiana under
+Illinois. Reviewed corrections fixed the recorded side, but topic links took their place from the transcript, so on
+2026-12-24 3,402 recordings in about 20 towns counted for one state's topics and another state's meetings.
+`int_transcript_place_correction` now lists those recordings with the reviewed state, and the topic links and
+`topic_meeting` use it. It is built every night before the topic scan, so a new correction reaches the topic pages the next
+morning. `assert_topic_meeting_state_matches_recorded` fails if the two sides ever disagree.
+
 ## What may still use a count
 
 A plain statement of size is not a trend, and may use the count: "Homelessness came up in 25,474 meetings." So may
@@ -98,8 +105,9 @@ date it by `meeting_source_map.meeting_date`.
 
 Search (`/api/search`, `meetings` and `documents`) lists and counts one result per key too (#3271, see [Unified search](../guides/unified-search.md)).
 
-**The rule: no match beats a wrong merge.** Only an Open Publica copy is ever merged, and only onto a YouTube or platform
-copy, on evidence:
+**The rule: no match beats a wrong merge.** Two YouTube videos merge only by the rule under
+[Two YouTube videos of one meeting](#two-youtube-videos-of-one-meeting-3272). An Open Publica copy is merged only onto a
+YouTube or platform copy, on evidence:
 
 1. **Same recording.** Open Publica's own source is our YouTube video.
 2. **Same clip.** Open Publica's source is the Granicus clip (portal and `clip_id`) whose captions we hold.
@@ -143,6 +151,78 @@ a correction by itself, because they write most titles from the same date.
 - **Dates corrected.** 676 Open Publica meetings take a different date than Open Publica's corrected `meeting_date`
   (Alabama 9): 589 from the matched YouTube copy and 87 from the Granicus clip. Against Open Publica's raw date, 861
   (Alabama 10).
+
+### Two YouTube videos of one meeting (#3272)
+
+A meeting can be on YouTube twice: uploaded again, clipped, or posted as "Part 1" and "Part 2". Candidates are videos of
+the same government on the same date whose titles match once the part number, "re-upload" and the language are taken out
+(`int_meeting_copy__youtube_group`). Then `int_meeting_copy__youtube` merges them by one of two rules:
+
+- **Same words (`same_title_overlap`).** 60 passages of 40 characters, evenly spaced through the shorter transcript, are
+  looked for word for word in the longer one (`int_meeting_copy__youtube_pair`). At least 40% must be there. The longest
+  video is the main one. A transcript under 1,500 characters proves nothing.
+- **Different part numbers (`same_meeting_part`).** The titles say "Part 1" and "Part 2", or "1 of 3" and "2 of 3". The
+  lowest part is the main one. A video with no number is the first part only when no other video is numbered 1. A group
+  with one part number twice, and different words, is left alone.
+
+**Why the title and date aren't enough.** Of 4,661 pairs with the same title and date (2026-12-23), 2,645 share almost no
+words (under 5% of passages): two boards under one title, a wrong date on one copy, or a second half nobody labelled. The
+other pairs fall clearly on one side: 1,792 share 40% or more, and only 224 lie between. Those 224 stay apart.
+
+**Checked by hand.** In 120 merged pairs, 70 of them scoring 40% to 60%, the shared passages come in the same order in
+both videos (in 117 pairs at least 9 in 10 do; the lowest is 77%), and the openings of the lowest three are the
+same speech, so we read all 120 as one recording. Different meetings share set phrases, not an order. All 70 part groups sampled
+name one meeting. `assert_meeting_copy_youtube_known_pairs_3272` holds 14 of the closest matches and 12 pairs that
+are different meetings.
+
+**Parts are one meeting, not one recording.** They count once, and a topic heard in any part counts for the meeting. Each
+part keeps its own page, its own search result and its own transcript, and the paid read may still read each part.
+Mentions per meeting and trending words read the part the count keeps, so words said only in another part are not in them.
+
+**Effect (local warehouse, 2026-12-23).** 5,133 later parts and 1,755 copies no longer count on their own, so recorded
+meetings go from 353,113 to 346,225 (2.0% fewer: 2.2% in 2018, 1.0% in 2025, 0.6% in 2026). Topic meetings fall 0.7%,
+less than recorded meetings, because most topics are heard in one part only. Shares rise slightly, most in older years.
+
+#### Under two titles, or on two channels (#3010)
+
+A council and a local station can post the same meeting under different titles, and a city can post each agenda item as
+its own clip. `int_youtube_transcript_fingerprint` keeps a small sample of each transcript's 6-word runs (one in 16,
+chosen by hash), and `int_meeting_copy__youtube_overlap` compares every two videos of one government within 3 days. They
+are one meeting (`same_words`) when the shorter one shares with the longer one at least:
+
+- **50% of its runs, on the same date**; or
+- **90%, when the dates are 1 to 3 days apart** (one copy often carries its upload day).
+
+*Measured on 2026-12-23* on 490,109 pairs. On one date, 5,801 pairs the title rules had not merged score 60% or more, 636
+score 40% to 60% and 457 score 20% to 40%. Read by hand, those of 50% and over are second uploads and clips (San Bruno,
+Yuba City and Emeryville post one per agenda item). Under 40% many are different meetings: a closed and an open session,
+or two committees on one day. Days apart need 90% because a city channel can show the same filler before two different
+meetings (Atlanta, 58%). `assert_youtube_copies_counted_once_3010` fails when a 90% pair still counts twice.
+
+**One meeting is every video these links join.** Each copy points at one longer video. When a part is also a copy of the
+full recording, all the parts take the full recording's key (North Miami, FL).
+
+**Effect (local warehouse, 2026-12-24).** 5,728 more videos no longer count on their own, so recorded meetings go from
+346,225 to 340,497 (1.7% fewer: 2.2% in 2018, 1.4% in 2025, 0.8% in 2026). Topic meetings fall 1.0%. No meeting that was
+already joined came apart.
+
+**Comments and data center meetings use one recording.** `meeting_comment` and `data_center_meeting_mention` leave out a
+recording when they hold another one with the same words (`int_meeting_copy__youtube_direct`), so a speaker is not counted
+twice. They keep the recording Jev has read, else the longer one. Parts of a meeting all stay: each has its own words.
+
+*Comments, local warehouse, 2026-12-24.* 216,974 comments become 212,177. The national count of heated turns on data
+centers goes from 1,186 to 1,018, and 14 of 56 top concerns no longer have the 20 speaker turns the rule asks for. The
+largest copies read almost the same number of speakers twice (Reno, NV on 2026-04-22: 71 and 68).
+
+*Data center meetings, local warehouse, 2026-12-24.* 10,517 recordings become 10,335: 182 copies leave and none is added.
+Open Publica recordings that match a YouTube one (about 235) are not covered here.
+
+#### Left unmatched on purpose
+
+Open Publica copies whose words overlap under 5%: 15 nationally have a video within a day
+and a score between 0.02 and 0.05. Read by hand, some are the same meeting (Tuscaloosa, Plano) and some are not (a San
+Francisco board meeting and a news clip), so no rule is safe. Open Publica meetings with no transcript match by
+recording or clip only; they are never counted as recorded meetings, so they don't move a share.
 
 ## Mentions per meeting: how a mention is counted (#2559)
 

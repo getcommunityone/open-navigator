@@ -1,6 +1,6 @@
 """Load the Pass 2 meeting reads and their transcript turns into bronze (#3076, plan #3040 section 7).
 
-``python -m llm.gemini.audio_extract analyze`` writes ``data/cache/gemini_audio/<video_id>/pass2-v1-<stamp>-report.json``
+``python -m llm.gemini.audio_extract analyze`` writes ``data/cache/gemini_audio/<video_id>/pass2-v<n>-<stamp>-report.json``
 next to the Pass 1 transcript it read. dbt can't read files, so this copies each report whole, and the transcript's
 turns, into two bronze tables:
 
@@ -75,8 +75,8 @@ CREATE TABLE IF NOT EXISTS {TURN_TABLE} (
     loaded_at       timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (video_id, transcript_id, turn_id)
 );
-ALTER TABLE {TURN_TABLE} ADD COLUMN IF NOT EXISTS speaker_meeting_label text
 """
+TURN_NEW_COLUMNS = {"speaker_meeting_label": "text"}  # added lock-safe (#2345)
 
 REPORT_COLS = (
     "video_id",
@@ -255,6 +255,7 @@ def write(
     chunk: int = 2000,
 ) -> tuple[int, int]:
     import psycopg2
+    from core_lib.db.lock_safe import ensure_columns
     from psycopg2.extras import execute_batch
 
     reports, turns = list(reports), list(turns)
@@ -262,6 +263,8 @@ def write(
     try:
         with conn, conn.cursor() as cur:
             cur.execute(CREATE_SQL)
+        ensure_columns(conn, TURN_TABLE, TURN_NEW_COLUMNS)
+        with conn, conn.cursor() as cur:
             execute_batch(cur, REPORT_UPSERT, reports, page_size=chunk)
             execute_batch(cur, TURN_UPSERT, turns, page_size=chunk)
     finally:

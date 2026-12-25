@@ -49,9 +49,13 @@ export function homeDrilledPlace(
   return base && base.stateCode === drilled ? base : { stateCode: drilled, city: null }
 }
 
-/** The place the address carries to the header's links and searches (#2719): ?state=&city=, or on home the drilled state. */
-export function carriedPlace(pathname: string, search: URLSearchParams): { state: string; city: string | null } | null {
-  const place = (isHome(pathname) ? homeDrilledPlace(search, null) : null) ?? headerPlace(search, null)
+/** The place the address carries to the header's links and searches (#2719, #5166): ?state=&city=, on home the drilled state, or a town page's own place. */
+export function carriedPlace(
+  pathname: string,
+  search: URLSearchParams,
+  pagePlace?: HeaderPlace | null,
+): { state: string; city: string | null } | null {
+  const place = (isHome(pathname) ? homeDrilledPlace(search, null) : null) ?? headerPlace(search, null) ?? pagePlace ?? null
   return place ? { state: place.stateCode, city: place.city } : null
 }
 
@@ -188,72 +192,52 @@ export function searchAfterPick(pathname: string, search: URLSearchParams, loc: 
   return next
 }
 
-// --- the phone header's selector (#1301) ------------------------------------------------------------------------------
+// --- the header's two modes (#5205) ------------------------------------------------------------------------------------
 
-/** Home's National with a saved town kept (#1301): `?scope=national`, read by the home level. */
-export const SCOPE_PARAM = 'scope'
-export const SCOPE_NATIONAL = 'national'
+export type HeaderMode = 'place' | 'national'
 
-export type PhonePlaceState =
-  /** No town saved or in the address: the pin + ZIP field. */
-  | { mode: 'zip' }
-  /** A town: "[📍 Tuscaloosa, AL | National]"; `canToggle` false on a page with no place scope (the chip only). */
-  | { mode: 'toggle'; place: string; active: 'place' | 'national'; canToggle: boolean }
+type Saved = { state?: string | null; city?: string | null; county?: string | null } | null | undefined
 
-type Saved = { state?: string | null; city?: string | null } | null | undefined
-
-/** What the phone header's selector shows on `pathname`: the ZIP field, or the town and which side is active. */
-export function phonePlaceState(pathname: string, search: URLSearchParams, saved: Saved, pagePlace?: HeaderPlace | null): PhonePlaceState {
-  // A town page or its weekly edition (`headerPlaceState`'s `pagePlace`): the control names that town, never the saved
-  // one or "Find your town" over it. The page has no National side, so the town half only (#4576).
-  const pageLabel = pagePlace ? headerPlaceLabel(pagePlace) : null
-  if (pageLabel) return { mode: 'toggle', place: pageLabel, active: 'place', canToggle: false }
-  const fromUrl = headerPlace(search, null)
-  const savedPlace = headerPlace(new URLSearchParams(), saved)
-  // #2719: a drilled state is the page's place on home, with National not selected.
-  const drilledHome = isHomePath(pathname) ? homeDrilledPlace(search, saved) : null
-  if (drilledHome) return { mode: 'toggle', place: headerPlaceLabel(drilledHome)!, active: 'place', canToggle: true }
-  const home = (pathname.replace(/\/+$/, '') || '/') === '/'
-  if (isScopeAwarePath(pathname)) {
-    const place = headerPlaceLabel(fromUrl ?? savedPlace)
-    if (!place) return { mode: 'zip' }
-    return { mode: 'toggle', place, active: fromUrl ? 'place' : 'national', canToggle: true }
-  }
-  const place = headerPlaceLabel(fromUrl ?? savedPlace)
-  if (!place) return { mode: 'zip' }
-  if (home) return { mode: 'toggle', place, active: search.get(SCOPE_PARAM) === SCOPE_NATIONAL ? 'national' : 'place', canToggle: true }
-  return { mode: 'toggle', place, active: 'place', canToggle: false }
+export interface HeaderModes {
+  /** The half that is lit: a page about one town, a national or state page, or neither (chat, settings). */
+  active: HeaderMode | null
+  /** The town named on the Your Town half: the page's own, else the reader's. Never a state alone. Null: none known. */
+  town: HeaderPlace | null
 }
 
 /**
- * The query string after one tap on the toggle. Scope-aware pages: National clears ?state=&city= (and the page number),
- * the town side writes the saved town back. Home: National sets ?scope=national, the town side removes it. Other pages:
- * unchanged. The saved town itself is never cleared, so going back needs no retyping.
+ * The header's `Your Town | National` switch on `pathname` (#5205, owner 2026-12-23). A page lights Your Town only when it
+ * is about a town: a city in its address, or a town page (`pagePlace`). A state is part of National: the reader got there
+ * by drilling into the country, and the page's own title and breadcrumb name the state.
  */
-export function searchForScope(pathname: string, search: URLSearchParams, target: 'place' | 'national', saved: Saved): URLSearchParams {
-  const next = new URLSearchParams(search)
-  next.delete(MAP_STATE_PARAM)
-  const home = (pathname.replace(/\/+$/, '') || '/') === '/'
-  if (isScopeAwarePath(pathname)) {
-    next.delete('state')
-    next.delete('city')
-    next.delete('page')
-    if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')
-    if (target === 'place') {
-      const p = headerPlace(new URLSearchParams(), saved)
-      if (p) {
-        next.set('state', p.stateCode)
-        if (p.city) next.set('city', p.city)
-      }
-    }
-    return next
+export function headerModes(pathname: string, search: URLSearchParams, saved: Saved, pagePlace?: HeaderPlace | null): HeaderModes {
+  const savedState = (saved?.state ?? '').trim().toUpperCase()
+  const savedName = (saved?.city ?? '').trim() || (saved?.county ?? '').trim()
+  const savedTown = STATE_CODES.includes(savedState) && savedName ? { stateCode: savedState, city: savedName } : null
+  if (pagePlace) return pagePlace.city ? { active: 'place', town: pagePlace } : { active: 'national', town: savedTown }
+  const asked = headerPlace(search, null)
+  const askedTown = asked?.city ? asked : null
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const under = (base: string) => path === base || path.startsWith(`${base}/`)
+  if (['/your-town', '/jurisdiction', '/this-week'].some(under)) return { active: 'place', town: askedTown ?? savedTown }
+  if (isHomePath(pathname)) {
+    if (mapDrillState(search) || search.get('scope') === 'national') return { active: 'national', town: askedTown ?? savedTown }
+    if (asked) return askedTown ? { active: 'place', town: askedTown } : { active: 'national', town: savedTown }
+    return { active: savedTown ? 'place' : 'national', town: savedTown }
   }
-  if (home) {
-    if (target === 'national') next.set(SCOPE_PARAM, SCOPE_NATIONAL)
-    else next.delete(SCOPE_PARAM)
+  if (isScopeAwarePath(pathname) || under('/challenge') || under('/data-explorer')) {
+    return askedTown ? { active: 'place', town: askedTown } : { active: 'national', town: savedTown }
   }
-  return next
+  return { active: null, town: askedTown ?? savedTown }
 }
+
+/** Where the Your Town half goes: the named town's page, or the page that asks for one. */
+export function yourTownHref(town: HeaderPlace | null): string {
+  return town?.city ? `/your-town?${new URLSearchParams({ state: town.stateCode, city: town.city })}` : '/your-town'
+}
+
+/** The National front door: every topic, nationwide. */
+export const NATIONAL_HREF = '/stories'
 
 /**
  * The weekly edition link for the header's place (#3514): "/this-week?state=AL&city=Tuscaloosa", which the

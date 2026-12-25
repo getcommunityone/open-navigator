@@ -12,7 +12,8 @@
     "gen:api:schema": "python ../scripts/frontend/export_openapi.py --out openapi.json",
     "gen:api:types": "openapi-typescript openapi.json --output src/lib/api.types.ts",
     "gen:api": "npm run gen:api:schema && npm run gen:api:types",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:changed": "flock /tmp/open-navigator-tests.lock nice -n 10 vitest run --changed origin/main --maxWorkers=2"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.37",
@@ -25,6 +26,10 @@
     "@opentelemetry/resources": "^2.8.0",
     "@opentelemetry/sdk-trace-web": "^2.8.0",
     "@opentelemetry/semantic-conventions": "^1.41.1",
+    "@radix-ui/react-accordion": "^1.3.6",
+    "@radix-ui/react-dialog": "^1.3.6",
+    "@radix-ui/react-popover": "^1.4.1",
+    "@radix-ui/react-tabs": "^1.2.6",
     "@tanstack/react-query": "^5.14.2",
     "clsx": "^2.0.0",
     "d3-geo": "^3.1.1",
@@ -47,7 +52,6 @@
     "react-leaflet": "^4.2.1",
     "react-pdf": "^9.2.1",
     "react-player": "^2.16.1",
-    "react-query": "^3.39.3",
     "react-router-dom": "^7.18.7",
     "react-select": "^5.10.2",
     "react-simple-maps": "^3.0.0",

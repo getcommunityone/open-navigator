@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: The site header has three items, Your Town, Data Stories and Search, each opening its own page; How it works is in the footer.
+description: The site header and phone bar share three destinations (Your Town, National, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
 ---
 
 # Top navigation decision
@@ -8,6 +8,61 @@ description: The site header has three items, Your Town, Data Stories and Search
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## One switch and Search: owner's decision of 23 December 2026 (#5205)
+
+The header is the C1 mark, one switch **town ▾ | National** (the left half reads **Your Town** until a town is known;
+before December 24, 2026 it read "Your Town · town", #5275), then **Search** and **Sign in**. The owner approved
+it on a mockup ("this top nav looks correct yes") because Data Stories as a top menu item "was a problem", and chose the
+words "Your Town" over "Place".
+
+- **Each half opens its own front page.** Your Town opens the reader's town, or asks which one. National opens `/stories`,
+  every topic nationwide. `▾` changes the town. Before, National changed the place of the page the reader was on.
+- **A state is part of National.** The reader reaches a state by drilling into the country, so a state page lights National,
+  and its title and breadcrumb name the state. This replaces the header naming a drilled state (#2719). The links and
+  searches the header carries still keep that state.
+- **A page about no place lights neither half** (chat, settings).
+- **Widening a page in place** is done on the page: the breadcrumb on `/stories` and `/search`, and **← United States map**
+  on a place-scoped Home, which is back (#5166 had removed it because the National half did that job).
+- **The page itself is still called Data Stories** in its heading, breadcrumb and footer link. Only the menu item is gone.
+- The phone bar is Your Town, National, Search.
+
+This replaces the three links below, which are kept as a record.
+
+## Earlier on 23 December 2026: three links (#5174)
+
+The header and the phone bar are **Your Town · Data Stories · Search**, plus the place switch and Sign in. This replaces
+the four links set earlier the same day, which are kept lower down as a record.
+
+- **"Data Stories", not "Topics / Stories".** The owner prefers the name. The page heading, breadcrumb, footer and guides
+  use it too.
+- **No map link in the header.** The owner likes the map but found a fourth link made the header too busy. The map opens
+  from **Explore the map** near the top of `/stories`, and from **Maps / Explore** in the footer.
+- Nothing in the header lights up on `/data-explorer*`.
+
+`SiteHeader.test.tsx`, `SiteHeader.profileMenu.test.ts` and `web_app/e2e/home-link.check.mjs` hold the three links in place.
+
+## Earlier on 23 December 2026 (approved target sitemap A & E, #5104, #5143)
+
+On 2026-12-23 the owner approved the updated target sitemap (items A–G, [#5104](https://github.com/getcommunityone/open-navigator/issues/5104)),
+which superseded the 16 December three-item bar and the 8 December "No Open data item" rule (#672):
+
+| Header item | Opens | Lit on |
+|---|---|---|
+| **Your Town** | `/your-town`, then the town's page | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
+| **Topics / Stories** | `/stories` | `/stories*`, `/challenge*` |
+| **Maps / Explore** | `/data-explorer/map/us/2024/median_household_income` | `/data-explorer*` |
+| **Search** | `/search` | `/search` |
+| **Sign in** | Account dropdown (authentication and signed-in controls only) | — |
+
+- **Desktop and phone match.** `PhoneNav` shows the exact same four destinations (`Your Town`, `Topics / Stories`, `Maps / Explore`, `Search`) in the same order as the desktop top bar. The `C1 CommunityOne Navigator` brand link in the header goes home on every width, carries `aria-current="page"` on `/` with a solid teal active `C1` badge and bottom indicator, and shows a compact `Home` label under `C1` on phones (`< 640px`) (#5143, #5166).
+- **Section titles and footer links match the top nav (#5166).** `/stories` is headed `Topics / Stories · <scope>`, `/how-it-works` titles its guides `How to use Topics / Stories` and `How to use Your Town`, and the footer's explore links use `Topics / Stories` and `Maps / Explore`. On Home, the main story headline renders as a real `<h1>`.
+- **Uniform inner-page breadcrumbs (#5177, #5189).** Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the same shared `PageBreadcrumb` (`Home › <Section> › …`), carrying `?state=&city=` back to Home. The separator is `›`, not `/`, so `Topics / Stories` doesn't read as two levels. On `/stories` and `/search`, the breadcrumb carries the active place hierarchy (`Home › Topics / Stories › Alabama › Tuscaloosa`, `Home › Search › Alabama › Tuscaloosa`), so clicking the state widens a city scope to the state in one click (`web_app/CLAUDE.md`, one-click broaden). Town pages read `Home › Your Town › Alabama › Tuscaloosa County › Tuscaloosa` (and `… › Tuscaloosa › <Section>` on town sub-pages), so the state's places and the county's page stay one click up.
+- **Single place switcher and no competing duplicate controls (#5166, #5177, #5189).** The header place control is the place switcher on every page (Home also keeps its inline headline town finder, item C): when no town is set it reads `All U.S. ▾` (opening `LocationPickerDialog`, without duplicating the `Your Town` pin icon), and when a town is active it keeps the one-tap `[📍 Town, ST ▾ | National]` toggle (#1301) with a one-click `Show all of <State>` broaden control inside the dialog. Home story headlines keep the place in the headline as its inline town finder (`[America ▾] has …`, #1206; target sitemap item C, #5104) and show the same real meeting count on desktop and phone alike (AGENTS.md #5103). On place-scoped Home (`/?state=&city=`, not a `map_state` drill), `MapDrillBar` omits the duplicate `← United States map` button and relies on the header's `National` toggle (`← United States map` still appears during `map_state` drills per #2719). On `/your-town`, the duplicate `Our Town Weekly` tab is removed from the tab bar because the primary `Get Our Town Weekly` action sits directly below it (the edition stays one click away as `Read the latest edition` beside that action on every town page, and in the footer and `TownFollow`), and town section tabs wrap cleanly as compact underlined tabs on phones to match desktop without clipping or clashing with the week pills below. On `/search`, duplicate per-tab count headings above result cards are removed, the mobile `Filters` button sits inline beside `Sort`, and phone result-type tabs wrap compactly so every category is visible without mid-word clipping.
+- **Account button holds authentication and signed-in controls only (items A & E).** The guest button reads `Sign in` and lists sign-in providers only. `Maps / Explore` moves to the top nav; `Newsletters`, `Your alerts`, and `Chat & Contact` live in the footer (with alerts and newsletters also under the signed-in account menu and Settings).
+- **Topic pill row omitted on `/` and `/stories`.** Home opens on the national map (#5116) and `/stories` already lists every topic as a card, so `.sh-trend` does not repeat the cards above them on desktop while hidden on phone (#5143). On topic drill-down pages (`/browse-topics`, `/challenge/*`, and `/stories/:id` when no story bar is present), every topic pill navigates directly to `/stories/:id` (item B).
+
+"Your town, not Our town" (#4213) and keeping **How it works** in the footer still hold. The earlier decisions below are kept as a record.
 
 ## Decision of 16 December 2026 (#4138)
 
@@ -54,6 +109,10 @@ Keep three items, named by the reader's task:
 
 - **"Your town", not "Our town" (owner, 2026-12-16, #4213).** The weekly newsletter is named Our Town Weekly, but the header
   speaks to the reader and matches the "Find your town" button. "Our town" there could mean CommunityOne's own town.
+  - 2026-12-23, #5131 (applied by an agent, not a new owner decision): the town masthead eyebrow, document title and
+    Home's town link now say `Your Town` like the header, and the newsletter button on Home and on town pages says
+    `Get Our Town Weekly`. Town front pages follow the target sitemap (item D, #5104): `Top stories` + `Coming up`, with
+    date tiles instead of the same chamber placeholder photo on each `Coming up` card.
 
 ## Why
 

@@ -14,7 +14,7 @@ unincorporated. Since 17 December 2026 the table behind the lookup is built: 33,
 ## The rule (owner, 2026-12-09)
 
 The reader takes an action only when the ZIP has more than one answer. For each layer (`place`, `county`,
-`school_district`, `special_district:<function code>`):
+`school_district`):
 
 - one jurisdiction holds at least **95%** of the ZIP's population → it is resolved, with no question;
 - otherwise the reader gets **one question for that layer only**, one choice per jurisdiction, each with its real
@@ -22,6 +22,8 @@ The reader takes an action only when the ZIP has more than one answer. For each 
 
 The unincorporated part of a ZIP has `layer='place'` and the county's `jurisdiction_id`. A layer with no overlap rows is
 neither resolved nor asked; nothing is filled in.
+
+Special districts are never a question: a home is in several at once. They come as a list (see below).
 
 Decision (cloud worker 2, 2026-12-15): a choice under **1%** of the ZIP's population is left out of a question, so a
 sliver of a neighbouring town doesn't clutter it, unless that would leave fewer than two choices.
@@ -138,6 +140,25 @@ A choice has a `label` when its name alone is unclear: "Ypsilanti charter townsh
 
 The ZIP is masked in the access log and in request traces (`/api/lookup/zip/***`, `core_lib.redact`).
 
+## Special districts by boundary (2026-12-23, #2928)
+
+`public.zip_special_district_overlap` (dbt mart; 9,058 rows): one row per `zcta` × `jurisdiction_id`, with `population`,
+`zip_population`, `population_share` and `source_year`. The response lists them in `districts_by_boundary`, largest share
+first, each with its name, function, share and `covers_zip` (at least 95% of the ZIP's people live inside it). A district
+holding under 1% of the ZIP's people is left out of the response.
+
+- **Its own table, not a layer of `zip_jurisdiction_overlap`.** The issue's contract put districts in that table. They
+  don't fit: the governments of a layer divide a ZIP's people, while districts overlap, and a special district isn't in
+  `jurisdictions` (#2880), so the foreign key has to point at `special_districts`.
+- **How people are placed:** a Census 2020 block counts as inside a district when its Census inside point is. The points come
+  from the geographic header of the 2020 redistricting files (`python -m ingestion.census.block_points`, public domain).
+  A block the boundary cuts through counts wholly on one side, so shares near a boundary are close, not exact.
+- **Coverage is partial:** 2,077 districts across 2,597 ZIPs: Colorado (1,527 districts, 524 ZIPs), Texas (105, 1,557) and Washington (445, 516).
+  An empty list means we hold no boundary, never that a ZIP has no special districts. The county links stay beside it.
+- **Dates differ:** people are from 2020, Colorado's boundaries from December 2026, Washington's from November 2025, and
+  Texas's from 2002 to 2019.
+
 ## Not built yet
 
-- Special districts in the table, and their names, once #2928 loads district boundaries.
+- A place on the site that shows `districts_by_boundary`. The API returns it; no page reads it yet.
+- Boundaries for the other states ([survey](./special-district-boundaries-survey.md)).

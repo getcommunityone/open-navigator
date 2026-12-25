@@ -12,6 +12,7 @@
     "John S. (2nd speaker)" without showing more of the surname.
     stance_shape / shape_cue_text (#1383) say HOW a position is stated (conditional, supports the idea but not
     this project, concerns only ...) from free cue rules; the cue is a short verbatim phrase, not the comment.
+    A meeting recorded twice (two channels, or a clip) has the comments of one recording only (#3010).
     Which side (for / against) as a count still needs the per-comment classifier (phase 2, on hold).
 */
 
@@ -69,6 +70,36 @@ f as (
              then dense_rank() over (partition by f1.video_id, f1.display_name order by f1.person_first_index)
         end as same_name_number
     from f1
+),
+
+held_out as (
+    -- #3009: a recap, highlight reel, news conference, ceremony or news programme is not a meeting of a public body.
+    select video_id from {{ ref('int_not_a_meeting_recording') }}
+    union
+    -- #3322: a school board recording (the #3011 shared rule) is held out whole: its comments quote people who may be
+    -- students, so none is served, named or not.
+    select video_id from {{ ref('int_school_board_recording') }}
+),
+
+commented as (
+    select
+        v.video_id,
+        exists (
+            select 1 from {{ ref('stg_jev__speaker_topic_stance') }} as r
+            where r.video_id = v.video_id and r.is_current_question_version and r.side <> 'off_topic'
+        ) as is_read
+    from (select distinct video_id from f0) as v
+    where not exists (select 1 from held_out as h where h.video_id = v.video_id)
+),
+
+-- #3010: the same meeting on a second channel, or a clip of it, counts its speakers twice. The recording whose speakers
+-- Jev has read is kept, else the longer, so a paid reading is never lost with the copy.
+copy as (
+    select distinct d.video_id
+    from {{ ref('int_meeting_copy__youtube_direct') }} as d
+    join commented as a on a.video_id = d.video_id
+    join commented as b on b.video_id = d.other_id
+    where (b.is_read and not a.is_read) or (b.is_read = a.is_read and d.is_shorter)
 )
 
 select
@@ -109,8 +140,5 @@ inner join {{ ref('int_meeting_comment__stance_shape') }} as sh on sh.comment_se
 inner join {{ ref('int_meeting_comment__turns') }} as tu on tu.comment_segment_id = f.comment_segment_id
 inner join {{ ref('meeting_speaker_turn') }} as mst on mst.meeting_speaker_turn_id = tu.meeting_speaker_turn_id
 inner join {{ ref('segmented_meeting') }} as m on m.video_id = f.video_id
--- #3009: a recap, highlight reel, news conference, ceremony or news programme is not a meeting of a public body.
-where f.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
--- #3322: a school board recording (the #3011 shared rule) is held out whole: its comments quote people who may be
--- students, so none is served, named or not.
-  and f.video_id not in (select video_id from {{ ref('int_school_board_recording') }})
+where not exists (select 1 from held_out as h where h.video_id = f.video_id)
+  and not exists (select 1 from copy as c where c.video_id = f.video_id)

@@ -16,13 +16,12 @@ const html = (path: string, pagePlace: { stateCode: string; city: string | null 
     </MemoryRouter>,
   )
 
-describe('HeaderPlaceScope on a town page (#4576)', () => {
-  it('with nothing saved, names the page town instead of "Find your town"', () => {
+describe('HeaderPlaceScope on a town page (#4576, #5131)', () => {
+  it('with nothing saved, names the page town and keeps the National half', () => {
     saved = null
     const h = html('/jurisdiction/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
-    expect(h).not.toContain('Find your town')
-    expect(h).not.toContain('National')
+    expect(h).toContain('National')
   })
 
   it('with another town saved, names the page town, not the saved one', () => {
@@ -30,6 +29,13 @@ describe('HeaderPlaceScope on a town page (#4576)', () => {
     const h = html('/this-week/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
     expect(h).not.toContain('Boston')
+  })
+
+  it('does not call National your town because a town is saved (#5205)', () => {
+    saved = { state: 'MA', city: 'Boston' }
+    const h = html('/stories', null)
+    expect(h).toMatch(/<a[^>]*data-side="national"[^>]*aria-current="true"|<a[^>]*aria-current="true"[^>]*data-side="national"/)
+    expect(h).toContain('>Boston, MA</span>')
   })
 
   it('without a page town (still loading, or another page), falls back to the saved town', () => {

@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import threading
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable, Iterable
+from contextlib import AbstractAsyncContextManager
 from typing import Any, Generic, TypeVar
 from urllib.parse import urlparse
 
@@ -134,9 +137,12 @@ class SiteReadPool(Generic[_R]):
                     self._active -= 1
                     self._room.notify_all()
 
-    def prefetch(self, key: str, url: str) -> None:
+    def prefetch(self, key: str, url: str, *, then: Callable[[str], None] | None = None) -> None:
         if key not in self._tasks:
-            self._tasks[key] = asyncio.get_running_loop().create_task(self._run(url))
+            task = asyncio.get_running_loop().create_task(self._run(url))
+            self._tasks[key] = task
+            if then is not None:
+                task.add_done_callback(lambda _task: then(key))
 
     async def get(self, key: str, url: str) -> _R:
         task = self._tasks.pop(key, None)
@@ -152,6 +158,166 @@ class SiteReadPool(Generic[_R]):
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+
+
+class SharedSiteReads(Generic[_R]):
+    """One website pool kept open across every state of a website phase (#5176).
+
+    Biggest-first order goes state by state inside a size band, and most states have a handful of places in a band. A
+    pool per state sat mostly empty (median 5 places for 29 slots). This one runs on its own thread and event loop, so
+    it goes on reading the next states' websites while the current state is worked through. Same reads, same limit of
+    one request at a time per host.
+
+    :meth:`wait_ready` gives the places whose reads have finished, in the order they finish: one site that takes two
+    minutes must not hold up the places behind it.
+
+    ``open_reader`` gives an async context manager whose value has ``read_site(url)``. It has the pool methods
+    ``discover_channels`` uses (``get``, ``has``, ``pending``, ``size``, ``resize``).
+    """
+
+    LOOKAHEAD = 2  # unfinished reads started ahead, as a multiple of the pool size
+    MAX_WAITING = 400  # finished reads nobody has taken yet; past this no new read starts
+
+    def __init__(self, open_reader: Callable[[], AbstractAsyncContextManager[Any]], *, size: int) -> None:
+        self._open_reader = open_reader
+        self._size = max(1, int(size))
+        self._ahead: deque[tuple[str, str]] = deque()
+        self._taken: set[str] = set()
+        self._unfinished: set[str] = set()
+        self._finished: set[str] = set()  # guarded by _arrival
+        self._arrival = threading.Condition()
+        self._ready = threading.Event()
+        self._error: BaseException | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._pool: SiteReadPool[_R] | None = None
+        self._stop: asyncio.Event | None = None
+        self._thread = threading.Thread(target=self._serve, name="discover-site-reads", daemon=True)
+        self._thread.start()
+        self._ready.wait()
+        if self._error is not None:
+            raise RuntimeError("the website reader did not start") from self._error
+
+    def _serve(self) -> None:
+        try:
+            asyncio.run(self._main())
+        except BaseException as exc:  # noqa: BLE001 - handed to the thread that opened it
+            self._error = exc
+            logger.warning("Website reader stopped: {}", exc)
+        finally:
+            self._loop = None
+            self._ready.set()
+            with self._arrival:
+                self._arrival.notify_all()
+
+    async def _main(self) -> None:
+        async with self._open_reader() as reader:
+            self._loop = asyncio.get_running_loop()
+            self._pool = SiteReadPool(reader.read_site, size=self._size)
+            self._stop = asyncio.Event()
+            self._ready.set()
+            try:
+                await self._stop.wait()
+            finally:
+                await self._pool.close()
+
+    @property
+    def size(self) -> int:
+        return self._size
+
+    @property
+    def pending(self) -> int:
+        return self._pool.pending if self._pool is not None else 0
+
+    def has(self, key: str) -> bool:
+        return self._pool is not None and self._pool.has(key)
+
+    def _call(self, work: Callable[[], None]) -> None:
+        loop = self._loop
+        if loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(work)
+
+    def resize(self, size: int) -> None:
+        self._size = max(1, int(size))
+        self._call(lambda: self._pool.resize(self._size) if self._pool is not None else None)
+
+    def _feed(self) -> None:
+        pool = self._pool
+        while (
+            pool is not None
+            and self._ahead
+            and len(self._unfinished) < pool.size * self.LOOKAHEAD
+            and len(self._finished) < self.MAX_WAITING
+        ):
+            key, url = self._ahead.popleft()
+            if key in self._taken or pool.has(key):
+                continue
+            self._unfinished.add(key)
+            pool.prefetch(key, url, then=self._arrived)
+
+    def _arrived(self, key: str) -> None:
+        self._unfinished.discard(key)
+        with self._arrival:
+            if key not in self._taken:
+                self._finished.add(key)
+            self._arrival.notify_all()
+        self._feed()
+
+    def wait_ready(self, *, at_least: int = 1, timeout: float = 5.0) -> set[str]:
+        """Keys whose read has finished and wasn't handed out yet: waits for ``at_least`` of them, up to ``timeout``.
+
+        Never returns empty while the reader runs and has reads left: it waits on for the first one.
+        """
+        deadline = time.monotonic() + timeout
+        with self._arrival:
+            while len(self._finished) < at_least:
+                left = deadline - time.monotonic()
+                if self._loop is None or (left <= 0 and self._finished):
+                    break
+                self._arrival.wait(timeout=max(0.05, min(left, 1.0)) if left > 0 else 1.0)
+            keys, self._finished = self._finished, set()
+        self._taken |= keys
+        self._call(self._feed)
+        return keys
+
+    @property
+    def running(self) -> bool:
+        return self._loop is not None
+
+    def queue(self, reads: Iterable[tuple[str, str]]) -> None:
+        """Websites to read, ``(key, url)``, in the order their places will be worked through."""
+        items = list(reads)
+
+        def _add() -> None:
+            self._ahead.extend(items)
+            self._feed()
+
+        self._call(_add)
+
+    async def get(self, key: str, url: str) -> _R:
+        """This place's read, waited for on the caller's own event loop."""
+
+        async def _take() -> _R:
+            pool = self._pool
+            if pool is None:
+                raise RuntimeError("the website reader is closed")
+            self._taken.add(key)
+            try:
+                return await pool.get(key, url)
+            finally:
+                self._feed()
+
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            raise RuntimeError("the website reader is closed")
+        return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(_take(), loop))
+
+    def close(self) -> None:
+        """Cancel the reads nobody took and stop the thread; their places stay in the queue."""
+        self._ahead.clear()
+        self._call(lambda: self._stop.set() if self._stop is not None else None)
+        self._thread.join(timeout=30)
+        if self._thread.is_alive():
+            logger.warning("The website reader was still busy 30 s after it was told to stop")
 
 
 def read_machine_resources() -> tuple[int, float, float]:

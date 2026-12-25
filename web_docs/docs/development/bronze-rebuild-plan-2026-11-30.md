@@ -286,6 +286,11 @@ released from protection (owner, option 1). All three are incremental: a run add
 transcripts it scans, so it can't empty them the way a table swap can. `hosting.topic_nightly` builds them by name each
 morning. The list below is kept as written.
 
+**2026-12-23 (#2049):** `event_policy_decision` can be rebuilt by name again. A video with no date in the video catalog
+now takes the date on its own transcript (`event_documents`), so a rebuild no longer loses dates: 13,346 dated decisions
+became 13,506. It stays on the list below because its decisions come from paid reads: compare the row count before and
+after.
+
 **2026-12-18 (#4589):** `platform_meeting` is released from protection and rebuilt every night. Its one input,
 `bronze_platform_meeting`, is written by the platform readers and only grows: it held 398,272 rows against gold's 37,889
 that day. The list below is kept as written.

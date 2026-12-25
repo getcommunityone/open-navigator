@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
+import HomeYourTown from './HomeYourTown'
 
 export interface HomeTown {
   stateCode: string
@@ -50,9 +51,8 @@ const EXAMPLE_QUERIES: HomeHeroTopic[] = [
 ]
 
 /**
- * Search-first front door for home (#5138, matching the Hamlet/OpenPublica-inspired mockup):
- * opens on a calm universal question + search bar instead of defaulting the entire app to Data centers
- * or hijacking `/` with an empty weekly block.
+ * The top of home (`/`). A reader with a town sees its stories and what's coming up first (#5274). With no town, home
+ * opens on the search-first front door (#5138): a universal question and a search bar, with the map below.
  */
 export default function HomeHero({
   town,
@@ -66,8 +66,15 @@ export default function HomeHero({
   const [term, setTerm] = useState('')
   const navigate = useNavigate()
 
-  // Keep `/` focused on search/map even when a town is saved; the town's own full page lives under Your Town.
-  if (town) return null
+  if (town) {
+    return (
+      <section className="border-b border-gray-200 bg-white" data-testid="home-hero">
+        <div className="mx-auto max-w-6xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+          <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
+        </div>
+      </section>
+    )
+  }
 
   const chips = (topics && topics.length > 0 ? topics : EXAMPLE_QUERIES).slice(0, 6)
 

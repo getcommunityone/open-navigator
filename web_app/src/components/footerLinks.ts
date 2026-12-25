@@ -6,12 +6,12 @@ import { PLAIN_NAMES } from '../utils/plainNames'
  * 2026-12-18, #4588): the topic list is linked from /stories, not from the footer.
  */
 export const EXPLORE_LINKS: ReadonlyArray<{ label: string; href: string }> = [
-  { label: 'Data stories', href: '/stories' },
+  { label: 'Data Stories', href: '/stories' },
   { label: PLAIN_NAMES.allPlaces, href: '/jurisdictions' },
   { label: 'Decisions map', href: '/decisions-map' },
   { label: PLAIN_NAMES.issues, href: '/policy-questions' },
   { label: 'Nonprofits', href: '/nonprofits' },
-  { label: PLAIN_NAMES.explore, href: '/data-explorer/map/us/2024/median_household_income' },
+  { label: 'Maps / Explore', href: '/data-explorer/map/us/2024/median_household_income' },
   { label: 'Search', href: '/search' },
   { label: 'How it works', href: '/how-it-works' },
 ]

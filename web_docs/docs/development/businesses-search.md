@@ -154,6 +154,18 @@ search match those words together, whole and in order. Without quotes nothing ch
   words anywhere. The time stamps inside some LocalView transcripts (#4305) still split a name at a line end until those
   rows are cleaned, so a few are missed.
 
+- **A quoted name is never spell-corrected** (2026-12-24). `"CareJourney"` is in no meeting, and search answered with the
+  2,335 meetings that say "Carney". It now says there are no mentions.
+- **Where the check runs** (2026-12-24). An index knows which transcripts hold the words, not that they are side by side,
+  so Postgres checks each one. `phrase_on_stored_tsv` checks the stored `content_tsv` where every transcript has it. On the
+  text itself, `"delta dental"` took 61 seconds and every quoted search timed out; now each list and count takes under 4
+  seconds. A database without that column still checks the text, so a common quoted name can time out there.
+
+- **A result opens where the name is said** (2026-12-24). `open_at_quoted_name` finds the name in the transcript's timed
+  captions and adds `?t=` to the link and `start_seconds` to `metadata`. A name split over two captions is found too. A
+  transcript without times in `event_documents.segments` (most LocalView and Open Publica ones) opens at the start. For
+  `"delta dental"`, 11 of the first 20 meetings have one.
+
 Still to do here: a dedicated mentions page (a private resident's name gets no mentions page, and results keep the
 "First L." rule).
 
@@ -162,7 +174,8 @@ Still to do here: a dedicated mentions page (a private resident's name gets no m
 When a quoted exact-name search (for example `"Metopio"` or `"Arcadia Analytics"`) returns `0` matches across meetings
 and transcripts (with no timed-out types), `/api/search` attaches an optional `meetings_searched` integer computed from
 the 1-hour cached `count_documents(query=None, ...)` for the same place and date scope. `NothingFound` renders
-`No mentions found in N meetings we searched.` (unquoted searches and non-zero results omit the field).
+`No mentions found in N meeting transcripts we searched.` It says transcripts, not meetings, because
+a meeting on two channels has two. Unquoted searches and non-zero results omit the field.
 
 ### Known spellings (`organization_spelling`, #4366 slice 2, 2026-12-19)
 

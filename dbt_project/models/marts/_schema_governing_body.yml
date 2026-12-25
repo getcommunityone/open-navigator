@@ -102,8 +102,17 @@ models:
         description: "Latest meeting date on file."
         data_type: date
       - name: sources
-        description: "Comma list of where the body was found: youtube, platform, document, roster."
+        description: "Comma list of where the body was found: youtube, platform, document, roster, legistar, openstates, civicpatch. Empty when no record names it (#2536): a government has a main body by law, but we have not seen this one."
         data_type: text
+      - name: name_source
+        description: "Where body_name comes from (#2536): observed (its meetings), source (a named source such as CivicPatch or Legistar) or default (the usual name for its state and type). Never show a default as observed."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['observed', 'source', 'default']
 
   - name: meeting_body
     description: >

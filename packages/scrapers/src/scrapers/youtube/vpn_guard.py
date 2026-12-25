@@ -232,12 +232,12 @@ async def _bound_public_ip(iface: str, timeout: float) -> Optional[str]:
     import httpx
 
     from scrapers.discovery.scrape_http import interface_bound_transport
-    from scrapers.youtube.vpn_refresh import IP_ECHO_URLS
+    from scrapers.youtube.vpn_refresh import ip_echo_urls, note_ip_echo_answered
 
     async with httpx.AsyncClient(
         transport=interface_bound_transport(iface), timeout=timeout, trust_env=False
     ) as client:
-        for url in IP_ECHO_URLS:
+        for url in ip_echo_urls():
             try:
                 resp = await client.get(url)
             except httpx.HTTPError:
@@ -245,6 +245,7 @@ async def _bound_public_ip(iface: str, timeout: float) -> Optional[str]:
             if resp.status_code == 200:
                 ip = _valid_ip(resp.text)
                 if ip:
+                    note_ip_echo_answered(url)
                     return ip
     return None
 

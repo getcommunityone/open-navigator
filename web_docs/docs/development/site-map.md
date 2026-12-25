@@ -67,7 +67,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 
 Explore the issues shaping communities.
 
-- ✅ **All data stories** `/stories`: one card per topic, for the chosen place
+- ✅ **All data stories** `/stories`: the Data Maps Explorer, then one tile per topic, for the chosen place ([National page tiles](./national-page-tiles.md))
   - ✅ All topics `/browse-topics`, linked at the foot of the page for the same place. Topics fold into Data stories: the footer and the site menus name only Data stories (owner, 2026-12-18, #4588)
 - 🟡 **Topics**: 3 on staging; all 8 are active in the local database
   - ✅ Data centers
@@ -270,7 +270,6 @@ Search and browse the records.
 - ✅ **Search box** `/search`
   - ✅ Search in: result type
   - ✅ Location level
-  - ✅ Trending questions
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
 - ✅ **Browse**
@@ -402,17 +401,15 @@ On every page, and the front door.
 
 - ✅ **Header**
   - ✅ CommunityOne Navigator (the logo): home, keeping the chosen place
-  - ✅ Place or National
+  - ✅ Your Town or National (one switch, #5205): opens the town's page, or /stories
     - ✅ Find your town, by ZIP, city or county *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
-  - ✅ Your Town: opens /your-town
-  - ✅ Data Stories: opens /stories
   - ✅ Search: opens /search
   - ✅ Register/Login or profile
   - ✅ Row of topics under the header *(added)*
   - ✅ Phone menu *(added)*
-  - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
+  - ✅ Phone bar *(added)*: Your Town, National, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
   - ✅ Find your town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town

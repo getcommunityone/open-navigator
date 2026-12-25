@@ -2138,8 +2138,9 @@ industrial, government and others), floor area, height and address. Checked for 
   - otherwise none, and the site keeps its point.
 - **Hospitals (#2564, loader only so far):** `python -m ingestion.structures.near_points --points hospital` fetches the
   buildings within 150 m of each HIFLD hospital the same way, into the same building table, with the pairs in
-  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart that picks one building per hospital
-  (never a residential one) waits for the hospital model (#2623).
+  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart picks one building per hospital
+  (PK and FK `care_location_id` to `care_location`, kind `hospital`): the non-residential building the point falls inside,
+  else the nearest of at least 20,000 sq ft within 100 m, never a residential one. It is empty until the fetch has run.
 - **License / use:** CC BY 4.0. Credit as: "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response
   Office."
 
@@ -2433,6 +2434,16 @@ Known gaps across the group, as of that review:
 - **License:** Public Domain (U.S. Government)
 - **Loaded to:** `bronze.bronze_usagov_directory_link` ([#2519](https://github.com/getcommunityone/open-navigator/issues/2519))
 - **More:** [USAGov state and local directories](./usagov-state-local-directories.md)
+
+### Alabama Secretary of State county officials
+
+**Organization:** Alabama Secretary of State
+**What we use:** The current judge of probate, circuit clerk, absentee election manager and sheriff of each Alabama county, with the office's phone (`contact_official`).
+
+- **Source:** https://www.sos.alabama.gov/city-county-lookup (retrieved 2026-12-08)
+- **License / terms:** Public record published by the State of Alabama.
+- **Loaded to:** `bronze.bronze_al_sos_office` ([#2538](https://github.com/getcommunityone/open-navigator/issues/2538))
+- **More:** [Alabama Secretary of State city-county lookup](./alabama-sos-city-county-lookup.md)
 
 ### Grants.gov
 
@@ -4873,6 +4884,22 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   Wayback Machine CDX API (https://web.archive.org/cdx/search/cdx) and saved homepages. We keep each story's headline,
   date and link, and link to the saved copy; no article text. Loader: `python -m ingestion.internet_archive.local_news`.
   Page: [Internet Archive local news](./internet-archive-local-news.md). Date reviewed: 20 Dec 2026.
+
+### HUD Continuums of Care (#2355)
+
+- **HUD Open Data**: the "Continuum of Care (CoC) Grantee Areas" and "Local Employment Dynamics (LED) for COC Grantee Areas"
+  layers, https://hudgis-hud.opendata.arcgis.com/ . Published by the U.S. Department of Housing and Urban Development with a
+  no-warranty notice and no restriction on use. The contacts are from HUD's 2021 list, and the year is shown with them.
+  Loader: `python -m ingestion.hud.continuum_of_care`. Page: [Continuums of Care](./continuums-of-care.md). Date reviewed:
+  24 Dec 2026.
+
+### Government programs for businesses (#2836)
+
+- **Official program pages**: the Small Business Administration, SBIR.gov, the U.S. Treasury and its CDFI Fund, the Internal
+  Revenue Service, the Export-Import Bank and the National Institute of Standards and Technology (NIST), and NIST's list of
+  Manufacturing Extension Partnership centers, https://www.nist.gov/mep/centers/quick-list . U.S. government pages; each
+  program links to its own. Loader: `python -m ingestion.business_programs.load`. Page:
+  [Business programs](./business-programs.md). Date reviewed: 24 Dec 2026.
 
 ### Library of Congress place names (#4756)
 

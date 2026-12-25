@@ -22,7 +22,7 @@ A channel is kept only when it passes the same checks Discover uses:
   because a town's page can embed anyone's video.
 
 The output is Discover's candidates CSV (``discovery_method = survey_link``); ``--load`` catalogs it per state with
-``load_channel_candidates_to_catalog.py`` (5 most recent videos from the last 30 days by default).
+``load_channel_candidates_to_catalog.py`` (20 most recent videos from the last 45 days by default).
 
 Examples::
 

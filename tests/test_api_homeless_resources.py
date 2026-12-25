@@ -211,3 +211,53 @@ def test_old_served_copy_without_faith_columns_still_serves(monkeypatch):
     body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
     assert body["available"] is True and body["items"][0]["is_faith_based"] is None
     assert len(conn.calls) == 3
+
+
+def _get_coc(monkeypatch, conn: _Conn, jid: str = "tuscaloosa_0177256") -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(hr, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(hr.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/homeless-resources/continuum-of-care", params={"jurisdiction_id": jid})
+
+    return asyncio.run(go())
+
+
+COC_ROW = {
+    "coc_code": "XX-500", "coc_name": "Example CoC", "state_code": "AL", "contact_title": "Coordinator",
+    "contact_phone": "(555) 555-0100", "contact_phone_ext": None, "contact_email": None, "contact_year": 2021,
+    "contact_source_url": "https://example.gov/contacts", "area_source_url": "https://example.gov/areas",
+    "share_of_place": 0.95,
+}
+
+
+def test_continuum_of_care_gives_the_main_one_with_its_year_as_text(monkeypatch):
+    conn = _Conn([COC_ROW])
+    body = _get_coc(monkeypatch, conn).json()
+    assert body["available"] is True
+    coc = body["continuum_of_care"]
+    assert coc["contact_year"] == "2021" and coc["source_url"] == "https://example.gov/contacts"
+    assert not [k for k in coc if "first" in k or "last" in k]  # no staff name
+    sql, params = conn.calls[0]
+    assert "is_main" in sql and params == ("tuscaloosa_0177256",)
+
+
+def test_continuum_of_care_without_a_contact_still_names_its_source(monkeypatch):
+    row = {**COC_ROW, "contact_phone": None, "contact_year": None, "contact_source_url": None}
+    coc = _get_coc(monkeypatch, _Conn([row])).json()["continuum_of_care"]
+    assert coc["contact_year"] is None and coc["source_url"] == "https://example.gov/areas"
+
+
+def test_continuum_of_care_is_unavailable_in_a_gap_or_before_publishing(monkeypatch):
+    for conn in (_Conn([]), _Conn(missing=True)):
+        r = _get_coc(monkeypatch, conn)
+        assert r.status_code == 200 and r.json() == {"available": False, "continuum_of_care": None}
+
+
+def test_continuum_of_care_rejects_a_bad_id(monkeypatch):
+    assert _get_coc(monkeypatch, _Conn([]), "a b;").status_code == 400

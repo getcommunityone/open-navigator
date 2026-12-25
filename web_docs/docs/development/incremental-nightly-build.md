@@ -199,7 +199,9 @@ highlighted quote) are incremental too.
   `topic_keyword_hash` there is an md5 of every topic's hash at scan time, the vocabulary the video was scanned against
   (a topic added or edited later is re-scanned by the per-topic log above, not by logging every video again). A
   transcript is unscanned when the log has no row for its `video_id` at its current `created_at`, so a backfill with
-  any `created_at` is picked up, and a re-fetched transcript (newer `created_at`) is scanned again. The topic table
+  any `created_at` is picked up, and a re-fetched transcript (newer `created_at`) is scanned again. It also keeps
+  `content_length`, the transcript's length when scanned (#5193): text cleaned in place keeps its `created_at`, so a
+  different length, or none on record, sends the video back for one more scan. The topic table
   can't be the log: a video that matched no topic has no row there and would be scanned on every run, which is why the
   log is its own model, written right after `int_transcript_keyword_topic` (it depends on it, so a failed topic run
   logs nothing and the next run scans the same videos). Build both in one run. The topic model's pre-hook creates the
@@ -296,11 +298,17 @@ What we do about each:
 - **The swaps that remain wait at most `swap_guard`'s `lock_timeout` (10 s) per attempt and retry** for about 30
   minutes (`postgres__rename_relation`, `dbt_project/macros/swap_guard.sql`), so a long reader delays a swap instead
   of discarding a finished build. See [Non-blocking table rebuilds](./non-blocking-table-rebuilds.md).
+- **Backup removal is done (#2396).** The removal of `__dbt_backup` waits at most 5 s per attempt, then renames the
+  backup aside instead of waiting.
+- **Loader helper (#2345).** `core_lib.db.lock_safe` has `ensure_columns` and `ensure_index`. Both read the catalog
+  first and run no DDL (so take no lock) when nothing is missing; otherwise they use a 5 s `lock_timeout` with retries,
+  and indexes are built `CREATE INDEX CONCURRENTLY`. `llm.enrichment.load_meeting_transcripts` uses it first, then
+  `ingestion.irs.bmf_refresh`, `llm.votes.extract_votes` and `llm.claude.load_pass2`, `llm.usage.load_bronze`, `ingestion.meeting_lookup.store` and `ingestion.website_lookup.store`, `ingestion.municipal.load_council_officials` and `llm.enrichment.load_analysis_cache_to_bronze`; the other
+  loaders (about 21 modules) move over under the same issue.
 - **Still open on #2345:**
-  - dbt's removal of `__dbt_backup` runs after commit with no `lock_timeout`, so it can wait without limit and stall
-    readers behind it (the December 7 chain). It needs the same short timeout and retry, and to leave the backup for
-    the next run rather than wait.
-  - Indexes added outside a build should use `CREATE INDEX CONCURRENTLY`.
+  - A swap backup's FK constraints should be dropped, with a short timeout, before its removal (needs a rebuild hold).
+  - The other loaders still run `CREATE INDEX IF NOT EXISTS` (SHARE lock, blocks writes) and
+    `ADD COLUMN IF NOT EXISTS` at start-up; move them onto the helper.
   - Loaders should make no schema change at run time. On December 15, 2026, 30 modules under `packages/*/src` still
     ran `ADD COLUMN IF NOT EXISTS` when they start. New columns belong in a one-off migration step (a loader's
     `--migrate`) run with a short `lock_timeout` and retry, so a normal run only inserts and updates.

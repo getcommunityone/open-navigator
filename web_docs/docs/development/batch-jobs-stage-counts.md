@@ -13,7 +13,7 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 | Row | Counts | Last activity |
 |---|---|---|
 | **1 · Discover** | Governments we hold a meeting video for, or whose channel we know, out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072), [#4228](https://github.com/getcommunityone/open-navigator/issues/4228)). The line under the bar splits the total into three: with a video or channel, searched with nothing found, and not searched yet. Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url`, a known channel or a video, leaving out Census-designated places and statistical townships with no government. The rest show as "no video yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, a finished search, or a website check (`site_checked_at`, [#4593](https://github.com/getcommunityone/open-navigator/issues/4593)); while Discover runs, also its log |
-| **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
+| **2 · Videos** | Every meeting video held in the Filter, each once, shown as a full count of videos held with no bar or percentage (it has no target), with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
 | **5 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
@@ -182,10 +182,14 @@ waited for the reset, so no free reads ran on 12-18 or 12-19.
   stops only on its daily quota or a 402. When every key has stopped, the next day's run carries on.
 - Three failures in a row don't end the run: it pauses 15 minutes and goes on with the same key (owner, 2026-12-15). Google answers
   "unavailable" for long spells at night.
-- Each meeting runs in its own process and is ended after 45 minutes, or the meeting's length if longer, so a hung
-  network lookup can't hold the run for hours. A time-out or a crash counts as "unavailable".
+- Each meeting runs in its own process. It is ended when it has saved nothing for 10 minutes (a live call saves its state
+  every 10 seconds), and in any case after 45 minutes, or the meeting's length if longer. A time-out or a crash counts
+  as "unavailable" (#5214).
 - An "unavailable" meeting goes to the back of the queue and is tried again later in the run, three tries in all.
-  A refused meeting isn't tried again; the report lists both.
+  A request that is itself wrong isn't tried again; the report lists both.
+- A meeting Google won't read (copyright, no permission) also goes to the back of the queue, and causes no pause until 10
+  in a row are refused. Once the same part has been refused 3 times, the meeting is left out of later runs (#5214).
+- No meeting starts until Gemini's host answers; the run looks again every minute.
 
 ```bash
 python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order
@@ -197,6 +201,26 @@ left out, so the timer can read the same list every day. A meeting with only som
 slices are reused.
 
 Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`.
+
+### Lost days
+
+([#5214](https://github.com/getcommunityone/open-navigator/issues/5214)) No transcript was finished on 2026-12-22 or
+12-23. Two frozen calls held the run for 17 hours, then a reboot ended the next run after three minutes and nothing
+started it again. Besides the rules listed for the run, `gemini-free-watch.timer` runs
+`python -m llm.gemini.free_daily_watch` every 30 minutes. It calls no model.
+
+- It starts `gemini-free-daily.service` when it isn't running, a free key has quota left and a meeting is waiting. It
+  leaves 00:00 to 00:30 Pacific to the daily timer.
+- It sends one [phone alert](job-alerts.md) when no transcript was finished for 3 hours while quota was left, and one
+  when transcripts come in again. Time the machine was off doesn't count.
+- It does nothing while `gemini-free-daily.timer` is off. Stopping only the service lasts until the next check.
+
+Why 3 refusals: of the clips saved up to 2026-12-23, none of the 19 refused for permission was ever read later, and
+12 of the 54 refused for copyright were, 11 of them by the third try.
+
+See what it would do now: `python -m llm.gemini.free_daily_watch --dry-run`. Its state is in
+`data/cache/gemini_free_daily/watch.json`, its log in `journalctl --user -u gemini-free-watch.service`. Tests:
+`packages/llm/tests/test_free_daily_lost_days_5214.py`.
 
 ### The timer
 
@@ -227,7 +251,8 @@ model call. Install both timers with `python -m core_lib.systemd_units install`.
 | See how the last run went | `systemctl --user status gemini-free-daily.service` and `tail data/cache/gemini_free_daily/free_daily.log` |
 | Stop it | `systemctl --user disable --now gemini-free-daily.timer` |
 
-Don't run it beside a hand-started worker on the same keys: the keys are used one at a time (owner, 2026-12-16).
+The keys are used one at a time (owner, 2026-12-16): a second run started beside another ends at once, by a lock on
+`data/cache/gemini_free_daily/run.lock` (#5214).
 
 **Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
 

@@ -17,21 +17,18 @@ inconsistent (25 Nov 2026). Measured in a browser, they were three different sit
 
 ## Decision: every main link opens its own page
 
-Since 16 December 2026 ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header's links are
-**Your Town** (`/your-town`), **Data Stories** (`/stories`) and **Search** (`/search`), and each opens a page. This replaces
-the rule of "every main tab is a home section" (#1191): home had grown to one page of nine sections, and a reader who pressed
-Search landed part-way down it. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
+Since 23 December 2026 (owner, [#5205](https://github.com/getcommunityone/open-navigator/issues/5205); following [#5104](https://github.com/getcommunityone/open-navigator/issues/5104), [#5143](https://github.com/getcommunityone/open-navigator/issues/5143); expanding the 16 December split in [#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header and phone bar share three destinations:
+**Your Town** (`/your-town`) and **National** (`/stories`), the two halves of one switch in the header, and **Search** (`/search`), plus an authentication-only **Sign in** button. Each opens a page. The map opens from the Data Stories page and the footer. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
 bar and the place control: [Site navigation](../guides/site-navigation.md).
 
 Home answers three things, in this order: what the site is for, your town, and the story map.
 
-- **The place travels with the link.** On a scoped page (`?state=&city=`), a link carries that place. Home takes it ahead of
+- **The place travels with the link.** On a scoped page (`?state=&city=`) or a town page (`/jurisdiction/*`, `/this-week/*`, #5166), header and footer links carry that place. Home takes it ahead of
   the saved location, without overwriting it.
-- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/search` → Search; `/stories*` and
-  `/challenge*` → Data Stories; `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town. Nothing lights up while the
+- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/` → brand home mark (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166); `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town; `/stories*` and
+  `/challenge*` → National; `/search` → Search. Nothing lights up while the
   reader scrolls home.
-- **A topic button in the header row** (Data centers, Jobs and workforce, …) switches the home story in place and
-  scrolls to its headline and map (#2687). The scroll is instant when the reader prefers reduced motion.
+- **A topic button in the header row** (Data centers, Jobs and workforce, …) opens `/stories/:id` directly (approved target sitemap item B, #5116). The row is hidden on `/` and `/stories` (whose cards already list every topic) so desktop and phone match (#5143).
 - **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections load their data, and
   stops as soon as the reader scrolls, clicks, presses a key or navigates. A hash for a section that moved opens its new page.
 - **The home Data stories section follows the home page's place** (`?state=&city=`). Its label, its counts and its links
@@ -154,7 +151,7 @@ meetings are the second count at the top of the panel.
 Drilling a home topic map into a state (the URL's `map_state`, #2304) makes that state the page's place while it lasts: the
 header's place control names it ("AL", with National not selected), the header and hero searches carry `?state=AL`, and the
 headline, scope line, numbers card and map all say Alabama. Drilling into a state other than the page's own drops the city; into
-the page's own state keeps it. "← United States map" and the browser's Back end the drill, and the place the page had before
+the page's own state keeps it. "← United States map" (shown during a `map_state` drill, not duplicated when the page is already place-scoped beside the header's National toggle, #5166) and the browser's Back end the drill, and the place the page had before
 (the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
 `?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
 
@@ -462,7 +459,7 @@ From the release review of v1.0.0-rc.1:
 
 - **Close only on a sub-page.** The floating Close (lower right, `components/PageClose.tsx`) shows on a sub-page
   (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`, `/where-towns-stand`, `/decision-stance`).
-  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, and the pages reached from the site menu or the
+  The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, a town's front page (`/jurisdiction/<id>`, #5131), and the pages reached from the site menu or the
   footer (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`, `/your-town`, `/alerts`,
   `/policy-questions`, `/decisions-map`, `/how-it-works`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
   `/explore`, `/developers`, `/data-explorer`). Those hubs have no Close. The header menu links only `/search`,
@@ -473,8 +470,4 @@ From the release review of v1.0.0-rc.1:
   there: on a short page the footer is always on screen, and hiding it would leave no way out but Escape.
 - **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
   for the fixed Next, with or without reduced motion (#1678).
-- **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts, a
-  town's tabs and the phone search result-type tabs (`SearchResultTabsMobile`, #5123) scroll sideways on a phone with no
-  scrollbar. The edge where more is hidden fades
-  (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
-  when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.
+- **A sideways strip shows that more is there; phone sub-navigation wraps cleanly.** The home "What happens next" and "So far" cards and the story shortcuts scroll sideways on a phone with no scrollbar, fading the edge where more is hidden (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`). A town's section tabs (`TownLayout.tsx`, #5189) wrap cleanly as compact underlined tabs matching desktop (omitting the duplicate `Our Town Weekly` tab directly above `Get Our Town Weekly`, #5131, #5166), and phone search result-type tabs (`SearchResultTabsMobile`, #5189) wrap compactly so every category is visible without mid-word clipping.

@@ -38,7 +38,7 @@ export default function NothingFound({ q, state, city, chips, meetingsSearched, 
       </h2>
       <p className="mt-1 text-gray-700">
         {showSearched
-          ? `No mentions found in ${meetingsSearched!.toLocaleString()} meetings we searched.`
+          ? `No mentions found in ${meetingsSearched!.toLocaleString()} meeting transcripts we searched.`
           : where
             ? `We don’t have every record for ${where} yet. Try a wider search.`
             : q

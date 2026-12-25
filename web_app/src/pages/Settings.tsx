@@ -23,7 +23,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { tracedFetch } from '../lib/api'
 import {
-  DATA_EXPLORER_MAP_BASE,
+  DATA_EXPLORER_ENTRY,
   DATA_EXPLORER_SCORECARD,
 } from '../utils/dataExplorerPaths'
 import {
@@ -40,7 +40,6 @@ import {
 type Section = 'account' | 'site' | 'admin'
 type AccountTab = 'profile' | 'location' | 'following'
 
-const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 
 function parseSection(raw: string | null, isAdmin: boolean): Section {
   if (raw === 'site') return 'site'
@@ -626,7 +625,7 @@ function TextInput({
   )
 }
 
-/** "Play sound in stories" (#1319): a device setting kept in localStorage, off until chosen. Stories and the site menu follow it live. */
+/** "Play sound in stories" (#1319, #5158): a device setting kept in localStorage, off until chosen. Stories follow it live. */
 function StorySoundSetting() {
   const [on, setOn] = useState(() => readSoundSetting())
   useEffect(() => {

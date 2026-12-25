@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: int_transcript_place_correction
+    description: >
+      Recordings whose transcript names the wrong state, with the reviewed state (#5237). One row per video_id. Read by the
+      topic links and topic_meeting so they place a meeting where recorded_meeting_year does. Not served.
+    columns:
+      - name: video_id
+        description: "The recording. Primary key."
+        data_tests: [unique, not_null]
+      - name: state_code
+        description: "2-letter code of the reviewed state."
+        data_tests: [not_null]
+      - name: state
+        description: "Full name of the reviewed state."
+        data_tests: [not_null]
+
+unit_tests:
+  - name: int_transcript_place_correction_5237
+    description: Only a recording whose reviewed state differs from its longest transcript's is listed.
+    model: int_transcript_place_correction
+    given:
+      - input: ref('event_documents')
+        rows:
+          - {video_id: 'moved', document_type: 'transcript', state_code: 'IL', content_length: 900}
+          - {video_id: 'moved', document_type: 'transcript', state_code: 'IN', content_length: 10}
+          - {video_id: 'same', document_type: 'transcript', state_code: 'AL', content_length: 900}
+          - {video_id: 'no_state', document_type: 'transcript', state_code: 'TX', content_length: 900}
+          - {video_id: 'agenda', document_type: 'agenda', state_code: 'IL', content_length: 900}
+      - input: ref('int_recorded_meeting__placed')
+        format: sql  # an ephemeral model takes its fixture as SQL
+        rows: |
+          select 'moved'::text as video_id, 'IN'::text as state_code, 'Indiana'::text as state
+          union all
+          select 'same', 'AL', 'Alabama'
+          union all
+          select 'no_state', null, null
+          union all
+          select 'agenda', 'IN', 'Indiana'
+    expect:
+      rows:
+        - {video_id: 'moved', state_code: 'IN', state: 'Indiana'}

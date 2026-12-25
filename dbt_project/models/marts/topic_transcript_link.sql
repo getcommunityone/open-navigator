@@ -4,7 +4,7 @@
         incremental_strategy='merge',
         unique_key='topic_transcript_link_id',
         pre_hook=["set local statement_timeout = '{{ var('statement_timeout', '3h') }}'"],
-        post_hook=["{{ topic_link_sync() }}"],
+        post_hook=["{{ topic_link_sync() }}", "{{ topic_quote_stamp_sync() }}", "{{ topic_quote_screen_sync() }}"],
         indexes=[
           {'columns': ["topic_id, state_code"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'},
@@ -52,7 +52,7 @@ GRAIN: one row per (topic_id, video_id).
 PK   : topic_transcript_link_id = md5(topic_id|video_id).
 FK   : topic_id -> civicsearch_topic (enforced).
 
-SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents.
+SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents, stg_openpublica__transcript (start times).
 TARGET : public.topic_transcript_link (served via publish_public_serving).
 
 INCREMENTAL (#2510): an incremental run cuts quotes only for links new to this table or re-scanned by the latest
@@ -133,7 +133,12 @@ doc as (
         d.city,
         d.jurisdiction_name,
         d.video_url,
-        d.segments
+        -- #2733: older Open Publica rows hold no segments here, so they are read from its own transcript.
+        case when d.segments is null and d.video_id like 'openpublica:%' then (
+            select t.segments
+            from {{ ref('stg_openpublica__transcript') }} t
+            where t.meeting_id = split_part(d.video_id, ':', 2)
+        ) else d.segments end as segments
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id in (select video_id from link)
@@ -152,10 +157,10 @@ select
     d.event_title::text                              as event_title,
     d.event_date::date                               as event_date,
     -- Place comes from the link model (the same place its state counts use);
-    -- state/city are only carried when the document agrees on the state.
+    -- state/city are only carried when the document agrees on the state, or a reviewed correction names it (#5237).
     l.state_code::text                               as state_code,
-    case when d.state_code = l.state_code then d.state end::text as state,
-    case when d.state_code = l.state_code then d.city end::text  as city,
+    case when d.state_code = l.state_code then d.state when pc.state_code = l.state_code then pc.state end::text as state,
+    case when l.state_code in (d.state_code, pc.state_code) then d.city end::text as city,
     l.jurisdiction_name::text                        as jurisdiction_name,
     d.video_url::text                                as video_url,
     l.n_phrase_hits::integer                         as n_keyword_hits,
@@ -176,6 +181,8 @@ select
 from link l
 join doc d
     on d.video_id = l.video_id
+left join {{ ref('int_transcript_place_correction') }} pc
+    on pc.video_id = l.video_id
 join topic_query q
     on q.topic_id = l.topic_id
 cross join lateral (
@@ -191,8 +198,8 @@ cross join lateral (
         )), '')
     end as window_hl
 ) h
--- #2547: where in the recording the topic first comes up, from the timed captions (YouTube / Granicus transcripts
--- carry them; LocalView and Open Publica text does not). A phrase split across two captions is found by joining each
+-- #2547: where in the recording the topic first comes up, from the timed captions (YouTube, Granicus and Open Publica
+-- transcripts carry them; LocalView text does not). A phrase split across two captions is found by joining each
 -- caption with the next, used only when no single caption holds a keyword. Null without timings: the card then plays from the start, never a guess.
 cross join lateral (
     -- The first caption that holds a keyword by itself; only when none does, the first pair it spans.

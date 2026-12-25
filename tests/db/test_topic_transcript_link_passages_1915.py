@@ -38,6 +38,7 @@ def test_topic_transcript_link_does_not_double_stem_passages(seeded_db: str) -> 
         with conn.cursor() as cur:
             cur.execute(
                 """
+                CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
                 CREATE TEMP TABLE tmp_civicsearch_topic (
                     topic_id integer,
                     source text,
@@ -50,6 +51,8 @@ def test_topic_transcript_link_does_not_double_stem_passages(seeded_db: str) -> 
                     (100004, 'curated', '["flock safety", "license plate reader"]'::jsonb),
                     (100133, 'curated', '["salary increase", "pay raise"]'::jsonb),
                     (100132, 'curated', '["property tax increase", "tax levy"]'::jsonb);
+
+                CREATE TEMP TABLE tmp_stg_openpublica__transcript (meeting_id text, segments jsonb);
 
                 CREATE TEMP TABLE tmp_int_transcript_keyword_topic (
                     topic_id text,

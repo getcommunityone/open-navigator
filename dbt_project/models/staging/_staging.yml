@@ -383,6 +383,10 @@ sources:
         description: >
           Census 2020 blocks with their ZIP area (ZCTA), place, county subdivision, school districts and population
           (ingestion.census.zcta_blocks, #2927). PK block_geoid.
+      - name: bronze_census_block_point_2020
+        description: >
+          The inside point of each Census 2020 block in CO, TX and WA, the states with loaded special district
+          boundaries (ingestion.census.block_points, #2928). PK block_geoid.
       - name: bronze_census_government_unit
         description: >
           Census 2022 Government Units list (ingestion.census.government_units, #2871): every US government, one row
@@ -392,6 +396,10 @@ sources:
         description: "Texas Municipal League directory city profiles (ingestion.tml.directory, #2520). PK tml_city_id."
       - name: bronze_tml_official
         description: "TML directory officials, one row per city x individual x title. PK (tml_city_id, tml_individual_id, title); FK tml_city_id -> bronze_tml_city."
+      - name: bronze_al_sos_office
+        description: >
+          Alabama Secretary of State city-county lookup (ingestion.al_sos.lookup, #2538): one row per page x office x
+          county x address, with the officeholder where named and the office phone. PK office_id.
       - name: bronze_mtas_city
         description: >
           University of Tennessee MTAS city directory (ingestion.mtas.cities, #2748): one row per Tennessee city as
@@ -944,6 +952,12 @@ sources:
           grant line, every source column kept as text. Replaced by taxyear (not
           appended) by ingestion.givingtuesday.load --datamart pf_grants (#1074).
           Feeds stg_grants_gt990pf__grants -> the `grant` mart.
+
+      - name: bronze_990pf_application_info
+        description: >
+          How to apply to a private foundation, from its newest Form 990-PF we hold (#5230): one row per foundation EIN on
+          the funders list, the preselected-charities box and every application entry as filed (jsonb, contact names
+          included). Landed by python -m ingestion.givingtuesday.pf_application.
 
       - name: bronze_grants_gt990_schedule_i
         description: >
@@ -1654,6 +1668,27 @@ sources:
             description: "Row number in the source sheet (with state_code, the primary key)."
           - name: expenditures
             description: "Expenditures in dollars as text; blank when not yet reported."
+      - name: bronze_business_program
+        description: |
+          Government programs that help people start or grow a business, one row per program, from the agencies' own pages.
+          Landed by `python -m ingestion.business_programs.load` (#2836). fetched_at is when the page was last confirmed.
+        columns:
+          - name: program_id
+            description: "Our key for the program (primary key)."
+      - name: bronze_hud_coc_area
+        description: |
+          HUD Continuum of Care areas, one row per CoC code, with simplified polygons (SRID 4326). Landed by
+          `python -m ingestion.hud.continuum_of_care` (#2355). Rows not in the newest loaded_at are retired codes.
+        columns:
+          - name: coc_code
+            description: "HUD CoC number (primary key)."
+      - name: bronze_hud_coc_contact
+        description: |
+          HUD's Homeless Referral Contact for each CoC, one row per CoC code, as published. Landed by
+          `python -m ingestion.hud.continuum_of_care` (#2355). Staff names stay in bronze.
+        columns:
+          - name: coc_code
+            description: "HUD CoC number (primary key)."
       - name: bronze_hud_cdbg_activity
         description: |
           HUD CDBG activities (HUD Open Data), one row per OBJECTID. Landed by
@@ -2095,6 +2130,24 @@ sources:
             description: "public.data_center_site key."
           - name: structure_uuid
             description: "bronze_usa_structure key."
+      - name: bronze_hospital_structure_candidate
+        description: >
+          Every (HIFLD hospital, nearby building) pair the USA Structures loader found (#2564), landed by
+          `python -m ingestion.structures.near_points --points hospital`. Primary key (hifld_hospital_id, structure_uuid).
+          dbt picks one per hospital.
+        columns:
+          - name: hifld_hospital_id
+            description: "HIFLD record id (care_location_id is 'hifld:' plus this)."
+          - name: structure_uuid
+            description: "bronze_usa_structure key."
+      - name: bronze_osm_data_center_footprint
+        description: >
+          OpenStreetMap ways and relations tagged building=data_center or telecom=data_center (#2642), one row per
+          (osm_type, osm_id), landed by `python -m ingestion.osm.data_center_footprints`. ODbL: credit
+          "© OpenStreetMap contributors".
+        columns:
+          - name: osm_id
+            description: "OpenStreetMap element id; with osm_type the primary key."
       - name: bronze_data_center_facility_public_evidence
         config:
           loaded_at_field: last_seen_at
@@ -4687,6 +4740,15 @@ models:
         description: "2020 ZIP Code Tabulation Area; null for a block outside every ZIP area (water, empty land)."
       - name: population
         description: "2020 Census population (P1_001N)."
+  - name: stg_census__block_point_2020
+    description: >
+      The inside point of each Census 2020 block (#2928), one row per block, for the states with loaded special district
+      boundaries.
+    columns:
+      - name: block_geoid
+        description: "15-digit Census 2020 block code."
+      - name: geom
+        description: "Inside point (SRID 4269)."
   - name: stg_census__government_unit
     description: >
       Census 2022 Government Units list (#2871, #2872): every US government, one row per government (census_gov_id),
@@ -4898,6 +4960,20 @@ models:
         description: "Compensation reported as deferred on a prior 990, from related organizations, dollars."
       - name: source_url
         description: "URL of the source filing."
+
+  - name: stg_hud__continuum_of_care_area
+    description: "HUD Continuum of Care areas from the newest load (#2355). One row per coc_code; for spatial joins, not served."
+    columns:
+      - name: coc_code
+        description: "HUD CoC number."
+        data_tests: [unique, not_null]
+
+  - name: stg_hud__continuum_of_care_contact
+    description: "HUD's referral contact for each Continuum of Care from the newest load (#2355), without staff names or personal mailboxes."
+    columns:
+      - name: coc_code
+        description: "HUD CoC number."
+        data_tests: [unique, not_null]
 
   - name: stg_hud_cdbg__activity
     description: >

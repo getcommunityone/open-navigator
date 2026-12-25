@@ -2,9 +2,15 @@
  * Minimal site footer: Chat & Contact, legal links (YouTube API audit expects
  * these on the public homepage) + CommunityOne social icons (same URLs as docs).
  */
-import type { ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { Link, useLocation, useMatch } from 'react-router-dom'
+import { QueryClientContext } from '@tanstack/react-query'
+import type { PlaceIdentity } from '../api/places'
+import { ALERTS_PATH } from '../lib/siteAlerts'
 import { docsUrl } from '../utils/docsLinks'
+import { useSavedLocation } from '../contexts/LocationContext'
+import { carriedPlace, headerPlaceState, newsletterArchiveHref, pagePlaceOf } from '../utils/headerPlace'
+import { queryFormLocation } from '../utils/storyPath'
 import { EXPLORE_LINKS } from './footerLinks'
 import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
@@ -100,7 +106,33 @@ const LEGAL = [
 const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const saved = useSavedLocation()
+  const queryClient = useContext(QueryClientContext)
+  const townMatch = useMatch('/jurisdiction/:jurisdictionId/*')
+  const weekMatch = useMatch('/this-week/:jurisdictionId/*')
+  const pageJurisdictionId = townMatch?.params.jurisdictionId ?? weekMatch?.params.jurisdictionId
+  // The header's place query fills this cache after the footer first draws, so the footer subscribes to it rather than
+  // reading it once: on a town page opened directly, the footer's links pick up the town as soon as it loads (#5166 review).
+  const subscribe = useCallback((onChange: () => void) => (queryClient ? queryClient.getQueryCache().subscribe(onChange) : () => {}), [queryClient])
+  const readPlace = () => (pageJurisdictionId && queryClient ? (queryClient.getQueryData<PlaceIdentity | null>(['place', pageJurisdictionId]) ?? null) : null)
+  const cachedPlace = useSyncExternalStore(subscribe, readPlace, readPlace)
+  const pagePlace = pagePlaceOf(cachedPlace)
+  // The same place the header carries (#5143 review, #5166): a story's path URL (/stories/guns/alabama), a drilled home
+  // state, or a town page's own place count, and Newsletters follows the header's place, saved town included.
+  const query = queryFormLocation(pathname, search).search
+  const place = carriedPlace(pathname, query, pagePlace)
+  const carried = place
+    ? `?${new URLSearchParams({ state: place.state, ...(place.city ? { city: place.city } : {}) }).toString()}`
+    : ''
+  const newslettersHref = newsletterArchiveHref(headerPlaceState(pathname, query, saved, pagePlace))
+  const withCarried = (href: string): string => {
+    if (!carried || href.startsWith('/data-explorer')) return href
+    const [pathPart, hashPart] = href.split('#')
+    const sep = pathPart.includes('?') ? '&' : '?'
+    const q = carried.slice(1)
+    return `${pathPart}${sep}${q}${hashPart ? `#${hashPart}` : ''}`
+  }
   return (
     <footer
       data-site-footer
@@ -129,7 +161,7 @@ export default function SiteFooter() {
           {EXPLORE_LINKS.map((item) => (
             <Link
               key={item.href}
-              to={item.href}
+              to={withCarried(item.href)}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -152,7 +184,31 @@ export default function SiteFooter() {
         >
           <nav aria-label="Site" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
             <Link
-              to="/chat"
+              to={newslettersHref}
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Newsletters
+            </Link>
+            <Link
+              to={ALERTS_PATH}
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Your alerts
+            </Link>
+            <Link
+              to={withCarried('/chat')}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -164,7 +220,7 @@ export default function SiteFooter() {
               Chat & Contact
             </Link>
             <Link
-              to="/about"
+              to={withCarried('/about')}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -176,7 +232,7 @@ export default function SiteFooter() {
               About
             </Link>
             <Link
-              to="/explore"
+              to={withCarried('/explore')}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -189,7 +245,7 @@ export default function SiteFooter() {
             </Link>
             {/* #1064: how anyone shown on the site asks for a correction or removal. */}
             <Link
-              to="/corrections"
+              to={withCarried('/corrections')}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -202,7 +258,7 @@ export default function SiteFooter() {
             </Link>
             {/* #4768: footer-only page for researchers, local officials and legislatures. */}
             <Link
-              to="/partners"
+              to={withCarried('/partners')}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -215,7 +271,7 @@ export default function SiteFooter() {
             </Link>
             {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
-              to="/about#impact"
+              to={withCarried('/about#impact')}
               style={{
                 fontSize: 13,
                 fontWeight: 600,

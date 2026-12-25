@@ -1,17 +1,25 @@
 """Tests for the get_meeting_participation MCP tool (#4934)."""
 
+import httpx
 from navigator_mcp import tools
+from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import Place
 
 
-class _FakeAPI:
-    def __init__(self, payload):
-        self._payload = payload
-        self.calls = []
+def _api(payload, status=200):
+    """The real client over a stubbed network, so a call to a method it doesn't have fails here too (#5183)."""
+    calls = []
 
-    def get(self, path, params=None):
-        self.calls.append((path, params))
-        return self._payload
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx.Response(status, json=payload)
+
+    api = NavigatorAPI(
+        base_url="http://api.test",
+        min_interval=0,
+        http_factory=lambda **kw: httpx.Client(transport=httpx.MockTransport(handler), **kw),
+    )
+    return api, calls
 
 
 class _FakePlaces:
@@ -48,21 +56,31 @@ def test_get_meeting_participation_returns_verified_record():
         },
         "note": None,
     }
-    api = _FakeAPI(payload)
+    api, calls = _api(payload)
     ctx = tools.Ctx(api=api, places=_FakePlaces(TUSCALOOSA))
 
     out = tools.get_meeting_participation(ctx, "tuscaloosa-alabama")
-    assert api.calls == [("/api/places/tuscaloosa_0177256/meeting-participation", None)]
+    assert calls == ["/api/places/tuscaloosa_0177256/meeting-participation"]
     assert out["available"] is True
     assert out["participation"]["written_comment_email"] == "cityclerk@tuscaloosa.com"
     assert out["openpublica_government_id"] == "tuscaloosa-alabama"
 
 
 def test_get_meeting_participation_when_missing_says_so():
-    api = _FakeAPI({"available": True, "jurisdiction_id": "tuscaloosa_0177256", "participation": None, "note": None})
+    api, _ = _api({"available": True, "jurisdiction_id": "tuscaloosa_0177256", "participation": None, "note": None})
     ctx = tools.Ctx(api=api, places=_FakePlaces(TUSCALOOSA))
 
     out = tools.get_meeting_participation(ctx, "0177256")
     assert out["available"] is True
     assert out["participation"] is None
     assert any("Never guess" in n for n in out["notes"])
+
+
+def test_get_meeting_participation_404_is_unavailable_not_a_crash():
+    api, _ = _api({"detail": "No place matches"}, status=404)
+    ctx = tools.Ctx(api=api, places=_FakePlaces(TUSCALOOSA))
+
+    out = tools.get_meeting_participation(ctx, "0177256")
+    assert out["available"] is False
+    assert out["participation"] is None
+    assert any("not published yet" in n for n in out["notes"])

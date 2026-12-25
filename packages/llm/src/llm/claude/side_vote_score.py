@@ -695,11 +695,12 @@ def load_labels(database_url: str | None = None) -> dict[str, Any]:
     return {"meetings": meetings, "pairs": lab, "linked": linked}
 
 
-# Candidates for the paid read (#3213), one copy per meeting (#3218).
+# Candidates for the paid read (#3213), one copy per meeting (#3218). A later part of a meeting ("Part 2") shares its
+# meeting_key but holds different words (#3272), so it is read on its own and never stands in for another part.
 CANDIDATES_SQL = (
     "with l as ("
     " select distinct l.video_id, l.topic_id, extract(year from l.event_date)::int as yr, l.event_date::text as day,"
-    " coalesce(k.meeting_key, l.video_id) as meeting_key"
+    " case when k.match_rule = 'same_meeting_part' then l.video_id else coalesce(k.meeting_key, l.video_id) end as meeting_key"
     " from gold.topic_transcript_link l"
     " left join gold.meeting_source_map k on k.source_id = l.video_id"
     " where l.state_code = %s and l.topic_id = any(%s)"
@@ -708,7 +709,7 @@ CANDIDATES_SQL = (
     "select l.video_id, l.topic_id, l.yr, l.day from l "
     "where not exists (select 1 from public.meeting_reading r where r.video_id = l.video_id) "
     "and not exists (select 1 from gold.meeting_source_map k2 join public.meeting_reading r2 on r2.video_id = k2.source_id"
-    " where k2.meeting_key = l.meeting_key) "
+    " where k2.meeting_key = l.meeting_key and k2.match_rule <> 'same_meeting_part') "
     "and not exists (select 1 from public.meeting_reading r3 where r3.video_id = l.meeting_key) "
     "and not (l.video_id <> l.meeting_key"
     " and exists (select 1 from l as y where y.video_id = l.meeting_key and y.topic_id = l.topic_id))"

@@ -62,7 +62,7 @@ disappeared. A table that was empty or missing before can't shrink, and a new ta
 
 - **Tag.** The 316 protected models carry the dbt tag `protected_after_drop`, set in `dbt_project/dbt_project.yml`
   under each model's folder, one line per model. The list is the one in the
-  [Bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md). A test
+  [Bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md), less the models released since. A test
   (`packages/hosting/tests/test_protected_after_drop_tags_1825.py`) fails if the tags and the plan's list differ. To
   take a model off the list once its bronze inputs are complete, remove its line in both places.
 - **Selector.** `dbt build --selector nightly_safe` (`dbt_project/selectors.yml`) is step 4's selection (the ancestors of
@@ -237,14 +237,20 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
 2. Row counts of the listed tables (gold and intermediate). If they can't be counted (no database URL, the database
    down), the run fails before building anything.
 3. `dbt build --selector nightly_meetings_topic_nightly`: the #4523 build above, with its guards, so the night's
-   transcripts are in `event_documents`. The selector is `nightly_meetings` without seven tests that dbt's eager
-   test selection pulls in: three check the scan against the transcripts, and four check `int_recorded_meeting` (#5067).
+   transcripts are in `event_documents`. The selector is `nightly_meetings` without nine tests that dbt's eager
+   test selection pulls in: three check the scan against the transcripts, four check `int_recorded_meeting` (#5067),
+   one reads `meeting_video_jurisdiction` (#5155) and one checks the quotes `topic_transcript_link` cleans (#5193).
    The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,
-   `int_recorded_meeting`, `meeting_source_map`), the weekly edition models and `str_alliance` (#5127). `weekly_edition`
-   appends only a finished week, so Monday's run adds last week with its topics. The on-run-end hook republishes the
-   local `public` views.
+   `int_recorded_meeting`, `meeting_source_map`), the counts the maps and shares read (`topic_meeting`,
+   `meeting_video_jurisdiction` (#5155), `topic_meeting_year`, `recorded_meeting_year`, `recorded_meeting_county`,
+   `topic_outcome_count`; #5103), the weekly edition models and `str_alliance` (#5127). `weekly_edition` appends only a finished week, so Monday's run adds last
+   week with its topics. The on-run-end hook republishes the local `public` views. Two tests are
+   left out, because each compares the counts with a table this job doesn't rebuild:
+   `assert_trending_meeting_base_matches_recorded_year` (the trending terms are
+   [rebuilt by hand](trending-terms-and-hot-words.md)) and `assert_topic_meeting_lean_within_topic_meeting_year` (that
+   table is still protected).
 5. Row counts again. A table that lost more than 10% of its rows fails the run. The live week,
    `weekly_edition_live_item`, is counted but not checked: it starts nearly empty every Monday.
 6. Moves the local API's data version (`hosting.warm_api`).
@@ -256,14 +262,19 @@ limit, writes the run's line in `data/cache/topic_nightly/runs.jsonl` and then s
 
 Two changes made the nightly build possible (#4582):
 
+- **Cleaned transcripts are scanned again (#5193).** The scan log keeps each transcript's length. When a clean-up
+  changes the text, the length no longer matches and the next batches scan that transcript again; nobody has to remove
+  log rows. The 6,961 LocalView transcripts scanned before their caption stamps were gone (24 December 2026) have no
+  length on record, so they are scanned again the same way.
 - **The scan-coverage test warns while batching.** `assert_keyword_scan_covers_every_transcript` fails when any
   transcript is missing from the scan log. With `keyword_scan_batch` set, a run covers part of the backlog by design, so
   the test is a warning; a full run without a batch keeps the error.
-- **A link a speaker row points at stays.** `topic_link_sync` removes links no longer in
-  `int_transcript_keyword_topic`, but `meeting_passage_speaker` (protected, not rebuilt nightly) holds a foreign key to
-  them. On 2026-12-18, 1 of the 731 links due to go had a speaker row, and removing it would have failed every build, so
-  the hook keeps such a link. It can stay for good: the speaker table rescans a recording only when its input changes,
-  and that input is built from the links. Removing both is #4667, waiting on the owner.
+- **An outdated link goes with the speaker rows on it (#4667, owner's yes of 2026-12-23).** `topic_link_sync` removes
+  links no longer in `int_transcript_keyword_topic`. `meeting_passage_speaker` isn't rebuilt nightly and holds a foreign
+  key to them, so the hook first removes its rows on those links, and those recordings' `meeting_passage_speaker_scan`
+  rows. The next speaker build reads the recordings again and brings back every passage that still holds. On 2026-12-23
+  that was 11 of 115,186 speaker rows. If more than 1,000 rows and more than 5% of the table would go, the hook removes
+  no speaker row and keeps their links, and the test `assert_no_outdated_topic_link` warns: check the keyword scan first.
 
 Two failures in the run of 2026-12-23 led to two more (#5127):
 
@@ -279,6 +290,23 @@ to a topic's phrases removes that topic's links on every transcript, and a batch
 links would be missing until the batches reached every transcript, for weeks while the backlog lasts. Apply an edit
 after the backlog is logged (about 2027-01-22): then every transcript is in the scan log, and one run of those two
 tables and the three released models, through `hosting.dbt_guard`, re-scans the edited topic on all of them.
+
+**The counts are rebuilt each morning (#5103).** No scheduled job refreshed them before, so on 2026-12-23 the data
+center map showed 7,685 meetings when the record held 9,590, and Alabama showed 73 instead of 96. The owner took
+`topic_meeting_year` and `recorded_meeting_year` off `protected_after_drop` that day: their inputs, the topic links and
+the meeting list, are rebuilt every morning, so holding them back only left the maps behind the record. A rebuild that
+day took `topic_meeting_year` from 458,432 to 476,972 rows. The five tables took about 5 minutes.
+
+**Counts per government come from `topic_meeting` (#5155).** `topic_place_meeting` is still protected, so no scheduled job
+rebuilds it. On 2026-12-23, 29,981 of its 88,788 (topic, government) counts differed from the record, and it held 851,151
+placed meetings against 905,290. Of the two fixes on #5155 (release the table, or count in the API), the API was chosen:
+the question maps' `meetings_found` (`_FOUND_PLACES` in `api/routes/topic_question_readings.py`) counts `topic_meeting`
+by the government `meeting_video_jurisdiction` gives each meeting. The job now rebuilds that small table too (about 15
+seconds). The story county map already counted from `topic_meeting_year`. `topic_place_meeting` still supplies the older
+AI readings and settles which of two same-named places is meant; its `meetings` column is used only when
+`topic_meeting_year` can't be read or has no rows for the topic. Where meetings were read, the larger of
+`topic_place_reading.meetings_discussed` and the live count is shown, so a place never shows more meetings read than
+found.
 
 **Batch, measured:** on 2026-12-18, 345,200 transcripts were not in the scan log, and 309,325 of them already had topics
 from the scan before the log existed; about 35,900 had none. PR #4627 timed a batch of 20,000 at 102 minutes on a busy

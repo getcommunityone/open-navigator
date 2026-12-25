@@ -60,7 +60,9 @@ def passages(seeded_db):
     try:
         with conn.cursor() as cur:
             cur.execute(
+                "CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);"
                 "CREATE TEMP TABLE tmp_civicsearch_topic (topic_id integer, source text, keyword_stats jsonb);"
+                "CREATE TEMP TABLE tmp_stg_openpublica__transcript (meeting_id text, segments jsonb);"
                 "CREATE TEMP TABLE tmp_int_transcript_keyword_topic (topic_id text, video_id text, state_code text, "
                 "jurisdiction_name text, n_phrase_hits integer);"
                 "CREATE TEMP TABLE tmp_event_documents (video_id text, document_type text, content text, "

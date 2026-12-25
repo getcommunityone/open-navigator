@@ -399,7 +399,6 @@ models:
       question_instance: {+tags: [protected_after_drop]}
       question_transcript_link: {+tags: [protected_after_drop]}
       recent_transcribed_meeting: {+tags: [protected_after_drop]}
-      recorded_meeting_year: {+tags: [protected_after_drop]}
       rpt_bill_map_aggregate: {+tags: [protected_after_drop]}
       segmented_meeting: {+tags: [protected_after_drop]}
       serving_grant: {+tags: [protected_after_drop]}
@@ -413,7 +412,6 @@ models:
       topic_heat_year: {+tags: [protected_after_drop]}
       topic_legislation_bill: {+tags: [protected_after_drop]}
       topic_meeting_lean: {+tags: [protected_after_drop]}
-      topic_meeting_year: {+tags: [protected_after_drop]}
       topic_money_and_talk: {+tags: [protected_after_drop]}
       topic_organization: {+tags: [protected_after_drop]}
       topic_organization_count: {+tags: [protected_after_drop]}
@@ -537,6 +535,14 @@ seeds:
         body_group: text
         body_subtype: text
       +post-hook: "{{ gold_pk_post_hook('body_type') }}"
+    governing_body_default_names:
+      # #2536: the usual name of a government's main body, by state, type and form (US = every state without a row).
+      +column_types:
+        state_code: text
+        jurisdiction_type: text
+        government_form: text
+        body_name: text
+        name_basis: text
     body_role_rule:
       # #1443: title -> member role rules, tried by priority (Python twin: ingestion.governance.roles).
       +column_types:
@@ -585,6 +591,8 @@ seeds:
       +column_types: {name: text}
     news_given_name_ordinary_words:
       +column_types: {name: text}
+    news_non_person_names:
+      +column_types: {phrase: text}
     news_withhold_terms:
       +column_types: {term: text, case_sensitive: boolean}
     trending_term_public_figure:

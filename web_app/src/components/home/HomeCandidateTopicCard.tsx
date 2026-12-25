@@ -175,7 +175,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         textKey={topic.slug}
         head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
-        <h2 className="sr-only">{plainTitle}</h2>
+        <h1 className="sr-only">{plainTitle}</h1>
         <div id="home-story-dc" className="font-display home-story-headline" data-sentence-controls="">
           {none ? (
             <>No recorded meeting in {placeBlank} has discussed {topicWord} in {yearLabel}.</>

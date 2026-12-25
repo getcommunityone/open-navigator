@@ -53,7 +53,7 @@ MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
 MINUTE_WAIT_SECONDS = 30
 MINUTE_RETRIES = 4
-PROMPT_VERSION = "audio-v2"
+PROMPT_VERSION = "audio-v3"  # v3 (#3345): the date heard
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
 FPS = 0.05
@@ -396,6 +396,9 @@ Rules:
 - Never infer a health condition, religion, immigration status or other sensitive trait. If a speaker describes their
   own illness or personal case, set individual_case true. If a speaker may be a minor or a student, set possible_minor
   true.
+- meeting: body_heard, place_heard and date_heard are what is said in the video, never copied from the "Place" and
+  "Meeting date" line above. date_heard is the date a speaker says this meeting is held on, not the date of another
+  meeting or a deadline. If no year is said, use the year of the "Meeting date" line. If no date is said, it is null.
 - summary is REQUIRED: a plain-words title of at most 12 words, and 2 to 3 sentences on what the meeting decided and
   what the public raised. Name no member of the public. State no side that the sides block does not support.
 
@@ -403,7 +406,7 @@ Return ONLY one JSON object, no markdown fences, with exactly these keys:
 {{
  "summary": {{"title": str, "text": str}},
  "meeting": {{"body_heard": str|null, "body_heard_sec": int|null, "place_heard": str|null, "place_heard_sec": int|null,
-              "is_public_meeting": bool}},
+              "date_heard": "YYYY-MM-DD"|null, "date_heard_sec": int|null, "is_public_meeting": bool}},
  "turns": [{{"t0": "MM:SS or H:MM:SS", "t0_sec": int, "t1_sec": int, "speaker_label": "S1", "name": str|null,
              "name_basis": "self_intro"|"chair_call"|"roll_call"|null, "role": "official"|"staff"|"public"|"unknown",
              "topic_ids": [str], "text": str, "possible_minor": bool, "individual_case": bool}}],
@@ -3127,7 +3130,10 @@ def run_recheck(ns: argparse.Namespace) -> int:
     worst = 0
     for video_id in ns.video_id:
         out_dir = _cache_dir(video_id)
-        reports = sorted(out_dir.glob(f"{p2.PROMPT_VERSION}-*-report.json"))
+        reports = sorted(
+            (p for v in p2.READ_VERSIONS for p in out_dir.glob(f"{v}-*-report.json")),
+            key=lambda p: p.name.split("-")[2],  # the run time, so the newest read wins whatever its version
+        )
         if not reports:
             logger.error("{}: no Pass 2 report to recheck", video_id)
             worst = max(worst, 2)
@@ -3189,7 +3195,9 @@ def run_recheck(ns: argparse.Namespace) -> int:
             "flags": check.data.get("flags"),
             "missed_items_audit": check.data.get("missed_items_audit"),
         }
-        path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
+        # a recheck asks nothing new, so the report keeps the version of the prompt that was paid for
+        read_version = "-".join(reports[-1].name.split("-")[:2])
+        path = out_dir / f"{read_version}-{stamp}-report.json"
         path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
         logger.info(
             "{}: {} on {} ({} sides kept, {} dropped; was {}){}",

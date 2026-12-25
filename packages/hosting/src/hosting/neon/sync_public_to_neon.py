@@ -310,6 +310,11 @@ CIVIC_SERVING = frozenset(
         # #2884: the workforce phrases /api/funding/grants matches grant_opportunity against (a small seed, one row
         # per keyword); without it the route has nothing to match on in production.
         "grants_workforce_keyword",
+        # #2838: who funds job and workforce nonprofits by state (/api/funding/funders); one row per funder and state.
+        "funder_topic_state",
+        # #5230: how to apply to those of them that are private foundations; one row per foundation.
+        "foundation_application_info",
+        "business_program",  # government programs that help businesses (#2836)
         "rpt_bill_map_aggregate",
         "item_interestingness",
         "item_flags",
@@ -523,6 +528,8 @@ LAKEBASE_SERVING = frozenset(
         "conference_topic_link",
         # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
         "homeless_resource",
+        "continuum_of_care",  # the local homelessness contact for a place (#5239)
+        "continuum_of_care_jurisdiction",
         "public_service_link",
         # resident incentives, programs and licenses for /api/money-programs (#5022)
         "resident_money_program",
@@ -530,6 +537,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # ZIP -> special districts by boundary for the same route (#2928): about 9k small rows, no polygons.
+        "zip_special_district_overlap",
         # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
         "census_block_group",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
@@ -572,6 +581,8 @@ LAKEBASE_SERVING = frozenset(
         "public_safety_station",
         "fatal_crash",
         "data_center_site_structure",
+        "hospital_structure",
+        "data_center_site_footprint",
         "data_center_openpublica_comment",
         # published survey estimates per area, and grants that help patients pay
         "survey_area_estimate",

@@ -43,6 +43,7 @@ def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
         with conn.cursor() as cur:
             cur.execute(
                 """
+                CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
                 CREATE TEMP TABLE tmp_civicsearch_topic (
                     topic_id integer,
                     name text,

@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: int_governing_body__source_name
+    description: >
+      The name a named source (CivicPatch) gives a place's main governing body, one row per jurisdiction x body_key
+      (#2536). Read by governing_body when no meeting names the body.
+    columns:
+      - name: jurisdiction_id
+        description: "The place. One row each."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: body_key
+        description: "governing_body, or school_board for a school district."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['governing_body', 'school_board']
+      - name: body_name
+        description: "The body's name as the source writes it, without the place's name."
+        data_tests: [not_null]
+      - name: source
+        description: "civicpatch"
+        data_tests: [not_null]

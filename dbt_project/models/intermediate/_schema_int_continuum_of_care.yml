@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: int_continuum_of_care_area_piece
+    description: >
+      HUD Continuum of Care areas cut into small indexed pieces for the overlap in continuum_of_care_jurisdiction (#2355).
+      Many rows per coc_code. Not served.
+    columns:
+      - name: coc_code
+        description: "HUD CoC number."
+        data_tests: [not_null]
+      - name: geom
+        description: "One piece of the area (SRID 4326)."
+        data_tests: [not_null]

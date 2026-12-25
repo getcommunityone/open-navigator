@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import itertools
 import json
 import re
 import signal
@@ -30,6 +31,7 @@ import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable, Iterable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
@@ -43,6 +45,15 @@ _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scrapers.youtube.channel_page_proof import METHOD as PAGE_PROOF_METHOD
+from scrapers.youtube.channel_page_proof import (
+    NEEDS_PROOF,
+    PAGES_FILE,
+    NameIndex,
+    PageProver,
+    PageRefused,
+    PageStore,
+)
 from scrapers.youtube.discover_action_log import (
     DiscoverIssueStats,
     is_homepage_timeout,
@@ -62,6 +73,7 @@ from scrapers.youtube.discover_speed import (
     DEFAULT_SITE_POOL,
     DiscoverTimer,
     FoundBatch,
+    SharedSiteReads,
     SitePoolSizer,
     SiteReadPool,
     is_malformed_website_url,
@@ -97,11 +109,15 @@ def resolve_database_url(explicit: str | None, *, target: str = "dev") -> str:
 # A place searched with no channel found is not searched again for 60 days (was 7; #3563).
 DEFAULT_RECHECK_AFTER_DAYS = 60
 # --load catalogs the last few meetings, not the channel's history (#3563).
-DEFAULT_MAX_VIDEOS = 5
-DEFAULT_DAYS = 30
+# 20 in 45 days (#5170, was 5 in 30): Vacaville's council meetings sat behind a week of holiday event clips.
+DEFAULT_MAX_VIDEOS = 20
+DEFAULT_DAYS = 45
 # Launch set (#3563): every county, and every city of this many people or more, in public.jurisdictions.
 DEFAULT_LAUNCH_MIN_POPULATION = 10_000
-ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first")
+ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first", "largest-first")
+# --order largest-first (#5149): each band runs over every state before the next one starts.
+POPULATION_BANDS: tuple[int, ...] = (100_000, 50_000, 25_000, 10_000, 0)
+PHASES: tuple[str, ...] = ("sites", "search")
 LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
 # Census status of places with no working government: S = statistical (census designated places), I = inactive,
 # N = nonfunctioning. They hold no meetings, so they have no channel to find (#3905).
@@ -160,6 +176,7 @@ def missing_jurisdictions_sql(
     with_cohort: bool,
     recheck_after_days: int,
     launch: str | None = None,
+    population_band: bool = False,
 ) -> str:
     """SQL for counties or municipalities Discover should search this run (#1591, #1593).
 
@@ -176,6 +193,9 @@ def missing_jurisdictions_sql(
 
     ``launch`` (#3563): ``"only"`` keeps the launch set (counties and cities of 10,000+), ``"exclude"`` keeps the
     rest, ``None`` keeps both.
+
+    ``population_band`` (#5149) keeps places from ``%(min_pop)s`` people up to, not including, ``%(max_pop)s`` (null =
+    no ceiling). A place with no population counts as 0.
     """
     if launch is not None and launch not in LAUNCH_FILTERS:
         raise ValueError(f"Unknown launch filter {launch!r}; expected one of {', '.join(LAUNCH_FILTERS)}")
@@ -201,15 +221,14 @@ def missing_jurisdictions_sql(
             p.population,
             s.channel_checked_at
         FROM intermediate.int_jurisdictions j
-        LEFT JOIN LATERAL (
-            SELECT iw.website_url
+        LEFT JOIN (
+            -- One pass over the websites: the table has no index, so a lookup per place scanned it each time (#5149).
+            SELECT DISTINCT ON (iw.jurisdiction_id) iw.jurisdiction_id, iw.website_url
             FROM intermediate.int_jurisdiction_websites iw
-            WHERE iw.jurisdiction_id = j.jurisdiction_id
-              AND iw.website_url IS NOT NULL
+            WHERE iw.website_url IS NOT NULL
               AND BTRIM(iw.website_url) <> ''
-            ORDER BY iw.website_source NULLS LAST, iw.website_url
-            LIMIT 1
-        ) w ON true
+            ORDER BY iw.jurisdiction_id, iw.website_source NULLS LAST, iw.website_url
+        ) w ON w.jurisdiction_id = j.jurisdiction_id
         LEFT JOIN {scraped_table} s
           ON s.usps = j.state_code
          AND s.geoid = j.geoid{launch_join}
@@ -236,6 +255,11 @@ def missing_jurisdictions_sql(
         sql += f"          AND ({launch_set_sql('p')})\n"
     elif launch == "exclude":
         sql += f"          AND NOT COALESCE(({launch_set_sql('p')}), false)\n"
+    if population_band:
+        sql += (
+            "          AND COALESCE(p.population, 0) >= %(min_pop)s"
+            " AND (%(max_pop)s::bigint IS NULL OR COALESCE(p.population, 0) < %(max_pop)s)\n"
+        )
     # Best first (#4586): never-checked before rechecks, then the most people first, so a run that stops early has
     # done the places that matter. Ties (and places with no population) keep the old oldest-check, then name order.
     sql += (
@@ -315,6 +339,7 @@ def fetch_missing_jurisdictions(
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
+    band: tuple[int, int | None] | None = None,
 ) -> list[dict[str, Any]]:
     recheck = max(0, int(recheck_after_days))
     key = (entity or "").strip().lower()
@@ -326,12 +351,15 @@ def fetch_missing_jurisdictions(
         with_cohort=data_center_jids is not None,
         recheck_after_days=recheck,
         launch=launch,
+        population_band=band is not None and key != "special_districts",
     )
     params: dict[str, Any] = {
         "state": state_code,
         "recheck_days": recheck,
         "launch_pop": int(launch_min_population),
     }
+    if band is not None:
+        params["min_pop"], params["max_pop"] = band
     if data_center_jids is not None:
         params["jids"] = list(data_center_jids)
 
@@ -699,7 +727,7 @@ def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: s
 _GOVERNMENT_WORDS = frozenset(
     ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
 )
-_FILLER_WORDS = frozenset(["of", "the", "official", "channel", "tv", "live", "video", "videos", "and"])
+_FILLER_WORDS = frozenset(["of", "the", "municipal", "public", "youtube", "official", "channel", "tv", "live", "video", "videos", "and"])
 
 
 def _state_name(state_code: str) -> str:
@@ -786,6 +814,63 @@ def choose_searched_channel(
     return {}
 
 
+def names_only_the_government(title: str, name: str, state_code: str, jurisdiction_type: str) -> bool:
+    """True for "City of Irvine" or "CityofModesto", not "Community Foundation of Whitley County"."""
+    if _only_names_government(title, name, state_code):
+        return True
+    base, _, last = name.rpartition(" ")
+    if jurisdiction_type == "county" and base and _only_names_government(title, f"{last} of {base}", state_code):
+        return True
+    words = _plain_words(title).split()
+    state = {(state_code or "").lower(), *_state_name(state_code).split()}
+    # The whole title counts: "Tama County Against Turbines" starts like the county and isn't it.
+    return any(
+        _run_together_name(word, "", name, jurisdiction_type)
+        and set(words[:i] + words[i + 1 :]) <= _GOVERNMENT_WORDS | _FILLER_WORDS | state
+        for i, word in enumerate(words)
+    )
+
+
+_KIND_OF_TYPE = {"county": "county", "municipality": "city", "city": "city", "township": "town", "town": "town"}
+
+
+def channel_proved_by_its_page(
+    prover: PageProver,
+    rejected: list[dict[str, Any]],
+    *,
+    jurisdiction_name: str,
+    jurisdiction_type: str,
+    state_code: str,
+    website_url: str,
+) -> dict[str, Any]:
+    """The first refused right-name candidate whose own page shows it is this place's, or ``{}`` (#5162).
+
+    A candidate it still refuses gets the page's reason. Raises ``PageRefused`` when YouTube stops answering.
+    """
+    kind = _KIND_OF_TYPE.get(jurisdiction_type)
+    if kind is None:
+        return {}
+    for candidate in rejected:
+        channel_id = str(candidate.get("channel_id") or "")
+        if candidate.get("reason") != NEEDS_PROOF or not channel_id.startswith("UC"):
+            continue
+        title = str(candidate.get("channel_title") or "")
+        ok, why, _page = prover.check(
+            channel_id,
+            name=jurisdiction_name,
+            state_code=state_code,
+            kind=kind,
+            website_url=website_url,
+            title=title,
+            exact_title=names_only_the_government(title, jurisdiction_name, state_code, jurisdiction_type),
+        )
+        if ok:
+            kept = {k: v for k, v in candidate.items() if k not in ("outcome", "reason")}
+            return {**kept, "discovery_method": PAGE_PROOF_METHOD}
+        candidate["reason"] = why
+    return {}
+
+
 def _as_utc(value: Any) -> datetime | None:
     if isinstance(value, datetime):
         checked = value
@@ -840,6 +925,37 @@ async def _run_with_vpn_wait(
                 raise
 
 
+def needs_site_read(row: dict[str, Any], recheck_after_days: int) -> bool:
+    """True when a place's website, or a channel its scraped row already lists, is still to be read (#5149)."""
+    if row.get("scraped_youtube_channels"):
+        return True
+    has_website = bool(str(row.get("website_url") or "").strip())
+    return has_website and not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+
+
+def row_key(row: dict[str, Any]) -> str:
+    return f"{row.get('entity')}:{row.get('jurisdiction_id')}:{row.get('geoid')}"
+
+
+def pool_reads_site(row: dict[str, Any], recheck_after_days: int) -> bool:
+    """True when the place's website will be read this run, so the pool can read it ahead (#4586)."""
+    if row.get("scraped_youtube_channels"):
+        return False
+    url = str(row.get("website_url") or "").strip()
+    if not url or is_malformed_website_url(url) or is_youtube_url(url):
+        return False  # a youtube.com "website" is read in the loop, so youtube.com stays one request at a time
+    return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+
+
+def reads_site_ahead(row: dict[str, Any], recheck_after_days: int) -> bool:
+    """True when the shared pool reads the place's website, also for a place with a stored channel link (#5185).
+
+    A stored link that is refused sends the place to its website. Read only then, one such site held up every place
+    behind it for minutes.
+    """
+    return pool_reads_site({**row, "scraped_youtube_channels": []}, recheck_after_days)
+
+
 async def discover_channels(
     rows: list[dict[str, Any]],
     state_code: str,
@@ -853,8 +969,21 @@ async def discover_channels(
     site_pool_size: int | None = DEFAULT_SITE_POOL,
     found_batch: FoundBatch | None = None,
     timer: DiscoverTimer | None = None,
+    sites_only: bool = False,
+    page_prover: PageProver | None = None,
+    site_reads: SharedSiteReads[Any] | None = None,
+    on_meeting_links: Callable[[dict[str, Any], list[tuple[str, str]]], Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
+
+    ``sites_only`` (#5149) reads websites and guessed handles and spends no YouTube search: a place left without a
+    channel gets ``site_checked_at`` only, so the search phase picks it up. Places that need only the search are
+    left out.
+
+    ``site_reads`` (#5176) is a website pool the caller keeps open across states; without it this call opens its own.
+
+    With ``page_prover`` (#5162), a right-name channel the gate refused only for want of a state is judged from its own
+    page. When YouTube stops answering those reads, the place stays in the queue.
 
     Each place's own website is read first, and up to ``site_pool_size`` upcoming places' websites are read at once,
     one request at a time per host (#4586). A channel the website gives ends the place: no guessed handles and no
@@ -873,6 +1002,8 @@ async def discover_channels(
     end of ``rows``, and for the next run if the keys are still out then (#4108).
     """
     out: list[dict[str, Any]] = []
+    # Passed only when set, so a caller's own discovery class need not know it.
+    search_option: dict[str, Any] = {"skip_search": True} if sites_only else {}
 
     def _report(callback: Callable[[dict[str, Any]], Any] | None, row: dict[str, Any]) -> None:
         if callback is None:
@@ -937,17 +1068,8 @@ async def discover_channels(
 
     timer = timer if timer is not None else DiscoverTimer()
 
-    def row_key(row: dict[str, Any]) -> str:
-        return f"{row.get('entity')}:{row.get('jurisdiction_id')}:{row.get('geoid')}"
-
     def wants_site_read(row: dict[str, Any]) -> bool:
-        """True when the place's website will be read this run, so the pool can read it ahead (#4586)."""
-        if skip_homepage_scrape or row.get("scraped_youtube_channels"):
-            return False
-        url = str(row.get("website_url") or "").strip()
-        if not url or is_malformed_website_url(url) or is_youtube_url(url):
-            return False  # a youtube.com "website" is read in the loop, so youtube.com stays one request at a time
-        return not site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
+        return not skip_homepage_scrape and pool_reads_site(row, recheck_after_days)
 
     async def flush_found_if_due() -> None:
         if found_batch is None or not found_batch.due():
@@ -965,26 +1087,29 @@ async def discover_channels(
         # ``site_pool_size=None`` sizes the pool from free resources and re-checks it every 50 places (#4684).
         sizer = SitePoolSizer(None if site_pool_size is None else int(site_pool_size))
         timer.pool_note = sizer.note
-        pool: SiteReadPool[Any] | None = (
-            SiteReadPool(read_site, size=sizer.size) if callable(read_site) and sizer.size > 0 else None
+        own_pool: SiteReadPool[Any] | None = (
+            SiteReadPool(read_site, size=sizer.size)
+            if site_reads is None and callable(read_site) and sizer.size > 0
+            else None
         )
+        pool: SiteReadPool[Any] | SharedSiteReads[Any] | None = site_reads if site_reads is not None else own_pool
         if pool is not None:
             logger.info("Website reads at once: {}", sizer.note)
-        upcoming = [r for r in rows if wants_site_read(r)] if pool is not None else []
+        upcoming = [r for r in rows if wants_site_read(r)] if own_pool is not None else []
         upcoming_at = 0
         taken: set[str] = set()
 
         def feed_pool() -> None:
             """Keep up to twice the pool size of upcoming places' website reads started (#4586)."""
             nonlocal upcoming_at
-            if pool is None:
+            if own_pool is None:
                 return
-            while pool.pending < pool.size * 2 and upcoming_at < len(upcoming):
+            while own_pool.pending < own_pool.size * 2 and upcoming_at < len(upcoming):
                 nxt = upcoming[upcoming_at]
                 upcoming_at += 1
                 key = row_key(nxt)
                 if key not in taken:
-                    pool.prefetch(key, str(nxt.get("website_url") or "").strip())
+                    own_pool.prefetch(key, str(nxt.get("website_url") or "").strip())
 
         async def resolve_channel_identity(channel: dict[str, Any], *, fallback_method: str) -> dict[str, Any]:
             """Resolve missing channel_id from channel_url for resilient downstream loading."""
@@ -1113,6 +1238,25 @@ async def discover_channels(
                             )
                         scraped_top = {}
                 if scraped_top:
+                    if pool is not None:
+                        key = row_key(row)
+                        taken.add(key)
+                        # Drop any queued or finished read-ahead so an accepted stored link leaves no read unused (#5194).
+                        if isinstance(pool, SharedSiteReads):
+                            inner_pool = pool._pool
+                            if inner_pool is not None and pool._loop is not None and not pool._loop.is_closed():
+                                def _drop(k: str = key, ip: SiteReadPool[Any] = inner_pool, sp: SharedSiteReads[Any] = pool) -> None:
+                                    sp._taken.add(k)
+                                    task = ip._tasks.pop(k, None)
+                                    if task is not None and not task.done():
+                                        task.cancel()
+                                    sp._feed()
+
+                                pool._call(_drop)
+                        elif isinstance(pool, SiteReadPool):
+                            task = pool._tasks.pop(key, None)
+                            if task is not None and not task.done():
+                                task.cancel()
                     out.append(
                         {
                             "jurisdiction_id": row["jurisdiction_id"],
@@ -1186,6 +1330,9 @@ async def discover_channels(
                         )
                         timer.add("site_wait", time.monotonic() - waited)
                         timer.add("site_read", float(getattr(site_read, "seconds", 0.0) or 0.0))
+                        found_platform_links = list(getattr(site_read, "meeting_links", None) or [])
+                        if found_platform_links and on_meeting_links is not None:
+                            on_meeting_links(row, found_platform_links)
                     channels = await _run_with_vpn_wait(
                         f"discover {county_name}, {state_code}",
                         lambda cn=county_name, ws=website, muni=is_municipality, skip_site=reuse_site, sr=site_read: (
@@ -1199,6 +1346,8 @@ async def discover_channels(
                                 skip_handle_patterns=skip_site or not ws,
                                 site=sr,
                                 is_own_channel=own_channel,
+                                **({"page_prover": page_prover} if page_prover is not None else {}),
+                                **search_option,
                             )
                         ),
                     )
@@ -1225,6 +1374,28 @@ async def discover_channels(
                     website_url=raw_website,
                     rejected_out=rejected_search,
                 )
+                proof_cut_short = False
+                if rejected_search and not top and page_prover is not None:
+                    try:
+                        top = await _run_with_vpn_wait(
+                            f"read a channel page for {county_name}, {state_code}",
+                            lambda rej=rejected_search, cn=county_name, jt=jtype, site_url=raw_website: (
+                                asyncio.to_thread(
+                                    channel_proved_by_its_page,
+                                    page_prover,
+                                    rej,
+                                    jurisdiction_name=cn,
+                                    jurisdiction_type=jt,
+                                    state_code=state_code,
+                                    website_url=site_url,
+                                )
+                            ),
+                        )
+                    except PageRefused as exc:
+                        logger.warning("Channel page not read for {}; it stays in the queue: {}", county_name, exc)
+                        proof_cut_short = True
+                    if top:
+                        rejected_search = [c for c in rejected_search if c.get("channel_id") != top.get("channel_id")]
                 if rejected_search and not top:
                     logger.info(
                         "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
@@ -1283,7 +1454,9 @@ async def discover_channels(
                     if site_finished and stored:
                         # The website and guessed handles are done: a rerun needs only the search (#3693, #4586).
                         report_site_checked(row)
-                    if quota_skipped and not top and not vidnav_searched:
+                    if sites_only and not out[-1].get("channel_id"):
+                        pass  # the search phase still has this place to do
+                    elif quota_skipped and not top and not vidnav_searched:
                         # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
                         # and the next run (after the reset) tries the search again (#3563). The website check, when
                         # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
@@ -1291,7 +1464,7 @@ async def discover_channels(
                             "Not marking {} as channel-checked: its YouTube API search was skipped (quota)",
                             county_name,
                         )
-                    elif stored:
+                    elif stored and not proof_cut_short:
                         report_checked(row)
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
@@ -1309,8 +1482,8 @@ async def discover_channels(
                     state_code,
                 )
         finally:
-            if pool is not None:
-                await pool.close()
+            if own_pool is not None:
+                await own_pool.close()
     return out
 
 
@@ -1410,6 +1583,150 @@ def read_loaded_ids(path: Path) -> set[str] | None:
     return {str(i) for i in ids if str(i or "").strip()}
 
 
+def open_site_reads(
+    rows: list[dict[str, Any]], *, site_pool: int | None, recheck_after_days: int
+) -> SharedSiteReads[Any] | None:
+    """A website pool over every state's places, already reading the first ones; ``None`` when none need a read (#5176)."""
+    reads = [
+        (row_key(r), str(r.get("website_url") or "").strip()) for r in rows if reads_site_ahead(r, recheck_after_days)
+    ]
+    if not reads:
+        return None
+    sizer = SitePoolSizer(site_pool)
+    shared: SharedSiteReads[Any] = SharedSiteReads(YouTubeChannelDiscovery, size=sizer.size)
+    shared.queue(reads)
+    logger.info("Reading {:,} websites across all states, {} at once", len(reads), sizer.size)
+    return shared
+
+
+ARRIVALS_AT_ONCE = 12  # places worth starting a round for; a round starts sooner once a few seconds have passed
+
+
+def as_websites_arrive(
+    rows_of: dict[int, list[dict[str, Any]]], site_reads: SharedSiteReads[Any], recheck_after_days: int
+) -> Iterator[tuple[int, list[dict[str, Any]]]]:
+    """``(step, places)`` as their websites finish, so a slow site holds up only its own place (#5176).
+
+    Places with no website to wait for go first. Every place comes once.
+    """
+    waiting: dict[str, tuple[int, dict[str, Any]]] = {}
+    for n, rows in rows_of.items():
+        now = [r for r in rows if not reads_site_ahead(r, recheck_after_days)]
+        if now:
+            yield n, now
+        waiting.update({row_key(r): (n, r) for r in rows if reads_site_ahead(r, recheck_after_days)})
+    while waiting:
+        keys = site_reads.wait_ready(at_least=min(ARRIVALS_AT_ONCE, len(waiting)))
+        if not keys and not site_reads.running:
+            raise RuntimeError(f"the website reader stopped with {len(waiting)} place(s) left; they stay in the queue")
+        arrived: dict[int, list[dict[str, Any]]] = {}
+        for key in keys:
+            if key in waiting:
+                n, row = waiting.pop(key)
+                arrived.setdefault(n, []).append(row)
+        for n in sorted(arrived):
+            yield n, best_first(arrived[n])
+
+
+def places_to_check(
+    state_code: str,
+    db_url: str,
+    *,
+    entities: Iterable[str] = DEFAULT_ENTITIES,
+    data_center_jids: frozenset[str] | None = None,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+    launch: str | None = None,
+    launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
+    offload_leased_hosts: frozenset[str] | None = None,
+    skip_jids: frozenset[str] = frozenset(),
+    band: tuple[int, int | None] | None = None,
+    sites_only: bool = False,
+) -> list[dict[str, Any]]:
+    """One state's places still to check, best first; the options are :func:`discover_one_state`'s."""
+    entity_list = parse_entities(entities)
+    missing: list[dict[str, Any]] = []
+    for entity in entity_list:
+        entity_rows = fetch_missing_jurisdictions(
+            db_url,
+            state_code,
+            entity=entity,
+            data_center_jids=data_center_jids,
+            recheck_after_days=recheck_after_days,
+            launch=launch,
+            launch_min_population=launch_min_population,
+            **({"band": band} if band is not None else {}),
+        )
+        scope = f" ({'launch set' if launch == 'only' else 'outside the launch set'})" if launch else ""
+        if skip_jids:
+            entity_rows = [r for r in entity_rows if str(r.get("jurisdiction_id") or "") not in skip_jids]
+        logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
+        missing.extend(entity_rows)
+    missing = best_first(missing)
+    if sites_only:
+        missing = [r for r in missing if needs_site_read(r, recheck_after_days)]
+    if offload_leased_hosts:
+        from scrapers.youtube.discover_offload import is_youtube_url, site_host
+
+        kept: list[dict[str, Any]] = []
+        skipped_leased = 0
+        for row in missing:
+            url = str(row.get("website_url") or "").strip()
+            host = site_host(url) if url and not is_youtube_url(url) else ""
+            if host and host in offload_leased_hosts:
+                skipped_leased += 1
+                continue
+            kept.append(row)
+        if skipped_leased:
+            logger.info(
+                "Skipped {} place(s) in {}: host currently leased to Azure offload (#4687)",
+                skipped_leased,
+                state_code,
+            )
+        missing = kept
+    return missing
+
+
+STOP_LOAD_SECONDS = 30.0  # after a stop, start no loader later than this
+
+
+class WebsitePhase:
+    """What one state's rounds share while a website pool is open across states (#5176).
+
+    Places come as their websites arrive, so a state is worked in several rounds. Found channels wait here for a full
+    batch rather than starting a loader process every round, and each state's CSV keeps every round's rows.
+    """
+
+    def __init__(self) -> None:
+        self.conn: Any = None
+        self.batches: dict[str, FoundBatch] = {}
+        self.results: dict[str, list[dict[str, Any]]] = {}
+        self.stopping = False
+
+    def flush_due(self) -> None:
+        """Load batches that are full or have waited long enough, also of states with no place in this round."""
+        for batch in self.batches.values():
+            batch.flush_if_due()
+
+    def finish(self) -> None:
+        """Load everything still waiting, stamp it, then close the connection the stamps use.
+
+        After a stop no new load starts once ``STOP_LOAD_SECONDS`` have passed; what is left stays in the queue.
+        """
+        started = time.monotonic()
+        try:
+            for state_code, batch in self.batches.items():
+                if self.stopping and time.monotonic() - started >= STOP_LOAD_SECONDS:
+                    left = sum(len(b) for b in self.batches.values())
+                    logger.warning("Stopping: {} found channel(s) not loaded; their places stay in the queue", left)
+                    break
+                if len(batch):
+                    logger.info("Loading the last {} found channel(s) for {}", len(batch), state_code)
+                    batch.flush()
+        finally:
+            if self.conn is not None:
+                self.conn.close()
+
+
 def discover_one_state(
     state_code: str,
     db_url: str,
@@ -1434,6 +1751,12 @@ def discover_one_state(
     timer: DiscoverTimer | None = None,
     offload_leased_hosts: frozenset[str] | None = None,
     skip_jids: frozenset[str] = frozenset(),
+    band: tuple[int, int | None] | None = None,
+    sites_only: bool = False,
+    page_prover: PageProver | None = None,
+    rows: list[dict[str, Any]] | None = None,
+    site_reads: SharedSiteReads[Any] | None = None,
+    phase: WebsitePhase | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1445,70 +1768,62 @@ def discover_one_state(
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     ``issues``, when set, collects operator blocks and noise for the run summary (#710).
     ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
+    ``band`` keeps places in a population range and ``sites_only`` spends no YouTube search (#5149).
+    ``rows`` are the state's places when the caller already has them, and ``site_reads`` its open website pool (#5176).
+    With ``phase``, this is one of the state's rounds: the caller loads what is still waiting with ``phase.finish()``.
     """
     if issues is not None:
         issues.note_state(state_code)
     entity_list = parse_entities(entities)
-    missing: list[dict[str, Any]] = []
-    for entity in entity_list:
-        entity_rows = fetch_missing_jurisdictions(
-            db_url,
+    missing = (
+        rows
+        if rows is not None
+        else places_to_check(
             state_code,
-            entity=entity,
+            db_url,
+            entities=entity_list,
             data_center_jids=data_center_jids,
             recheck_after_days=recheck_after_days,
             launch=launch,
             launch_min_population=launch_min_population,
+            offload_leased_hosts=offload_leased_hosts,
+            skip_jids=skip_jids,
+            band=band,
+            sites_only=sites_only,
         )
-        scope = f" ({'launch set' if launch == 'only' else 'outside the launch set'})" if launch else ""
-        if skip_jids:
-            entity_rows = [r for r in entity_rows if str(r.get("jurisdiction_id") or "") not in skip_jids]
-        logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
-        missing.extend(entity_rows)
-    missing = best_first(missing)
-    if offload_leased_hosts:
-        from scrapers.youtube.discover_offload import is_youtube_url, site_host
-
-        kept: list[dict[str, Any]] = []
-        skipped_leased = 0
-        for row in missing:
-            url = str(row.get("website_url") or "").strip()
-            host = site_host(url) if url and not is_youtube_url(url) else ""
-            if host and host in offload_leased_hosts:
-                skipped_leased += 1
-                continue
-            kept.append(row)
-        if skipped_leased:
-            logger.info(
-                "Skipped {} place(s) in {}: host currently leased to Azure offload (#4687)",
-                skipped_leased,
-                state_code,
-            )
-        missing = kept
+    )
     if not missing:
         logger.success("No missing jurisdiction mappings for {}", state_code)
         return 0
 
     # Stamp each jurisdiction as it is tried, so Discover's Last activity moves during the run (#770, #1593).
-    progress_conn = None
-    try:
-        progress_conn = psycopg2.connect(db_url)
-    except Exception as exc:  # noqa: BLE001 - discovery still runs; only the clock lags
-        logger.warning("Discover progress connection failed ({}); Last activity will lag", exc)
+    progress_conn = phase.conn if phase is not None else None
+    if progress_conn is None or progress_conn.closed:
+        progress_conn = None
+        try:
+            progress_conn = psycopg2.connect(db_url)
+        except Exception as exc:  # noqa: BLE001 - discovery still runs; only the clock lags
+            logger.warning("Discover progress connection failed ({}); Last activity will lag", exc)
+        if phase is not None:
+            phase.conn = progress_conn
+
+    def stamp_conn() -> Any:
+        # A later round may have reconnected since this place was found.
+        return phase.conn if phase is not None else progress_conn
 
     def on_checked(row: dict[str, Any]) -> None:
-        if progress_conn is not None:
+        if stamp_conn() is not None:
             stamp_channel_checked(
-                progress_conn,
+                stamp_conn(),
                 state_code=state_code,
                 geoid=str(row.get("geoid") or ""),
                 entity=str(row.get("entity") or "counties"),
             )
 
     def on_site_checked(row: dict[str, Any]) -> None:
-        if progress_conn is not None:
+        if stamp_conn() is not None:
             stamp_site_checked(
-                progress_conn,
+                stamp_conn(),
                 state_code=state_code,
                 geoid=str(row.get("geoid") or ""),
                 entity=str(row.get("entity") or "counties"),
@@ -1545,10 +1860,32 @@ def discover_one_state(
     found_batch = (
         FoundBatch(load_batch, max_rows=load_batch_size, max_wait_seconds=load_batch_seconds) if load else None
     )
+    if phase is not None and found_batch is not None:
+        found_batch = phase.batches.setdefault(state_code, found_batch)
 
     def on_found(_row: dict[str, Any], _result: dict[str, Any]) -> bool:
         # Without --load a found channel waits in the CSV for its loader, which marks the place checked.
         return False
+
+    def on_meeting_links(row: dict[str, Any], links: list[tuple[str, str]]) -> None:
+        if progress_conn is None or not links:
+            return
+        jid = str(row.get("jurisdiction_id") or "").strip()
+        site_url = str(row.get("website_url") or "").strip()
+        if not jid or not site_url:
+            return
+        try:
+            from scrapers.meeting_pages.find import record_meeting_links_from_site_read
+
+            saved = record_meeting_links_from_site_read(progress_conn, jid, site_url, links)
+            if saved:
+                logger.info("Recorded {} meeting platform link(s) for {}", saved, row.get("county_name") or jid)
+        except Exception as exc:  # noqa: BLE001 - never stop Discover because a platform link write failed
+            logger.warning("Could not record meeting platform links for {}: {}", jid, exc)
+            try:
+                progress_conn.rollback()
+            except Exception as rb_exc:  # noqa: BLE001 - best-effort rollback
+                logger.debug("Could not roll back after meeting platform link write failure for {}: {}", jid, rb_exc)
 
     try:
         results = asyncio.run(
@@ -1559,22 +1896,29 @@ def discover_one_state(
                 on_checked=on_checked,
                 on_site_checked=on_site_checked,
                 on_found=on_found,
+                on_meeting_links=on_meeting_links,
                 recheck_after_days=recheck_after_days,
                 issues=issues,
                 site_pool_size=site_pool_size,
                 found_batch=found_batch,
                 timer=timer,
+                **({"sites_only": True} if sites_only else {}),
+                **({"page_prover": page_prover} if page_prover is not None else {}),
+                **({"site_reads": site_reads} if site_reads is not None else {}),
             )
         )
     finally:
         try:
-            if found_batch is not None and len(found_batch):
+            if phase is None and found_batch is not None and len(found_batch):
                 # The end of the state, or a stop: load what was found, then stamp it (#4108, #4586).
                 logger.info("Loading the last {} found channel(s) for {}", len(found_batch), state_code)
                 found_batch.flush()
         finally:
-            if progress_conn is not None:
+            if phase is None and progress_conn is not None:
                 progress_conn.close()
+    if phase is not None:
+        results = phase.results.setdefault(state_code, []) + results
+        phase.results[state_code] = results
     write_csv(out_path, results)
 
     with_channel = sum(1 for r in results if r.get("channel_id"))
@@ -1663,7 +2007,18 @@ def main() -> int:
         help=(
             "checked (default): each state in turn, never-checked first, then oldest check. "
             "launch-first: the launch set (counties and cities of --launch-min-population+) in every state first, "
-            "then everything else (#3563)"
+            "then everything else (#3563). "
+            "largest-first: the biggest places in every state first, by population band, reading every website in a "
+            "band before spending a YouTube search on it (#5149)"
+        ),
+    )
+    p.add_argument(
+        "--min-population",
+        type=int,
+        default=0,
+        help=(
+            "With --order largest-first, skip places under this many people (default: 0 = none skipped). School and "
+            "special districts have no population, so any floor leaves them out (#5149)"
         ),
     )
     p.add_argument(
@@ -1759,14 +2114,17 @@ def main() -> int:
     from api.batch_jobs.held_places import recent_meeting_jurisdiction_ids
 
     with psycopg2.connect(db_url) as conn:
-        # #5051: a place with meetings on 2+ dates in the last 30 days, from any source we hold (archive.org
+        # #5051: a place with meetings on 2+ dates in the last 45 days, from any source we hold (archive.org
         # included), is found for launch and isn't searched.
         recent_jids = frozenset(recent_meeting_jurisdiction_ids(conn))
+        page_prover = PageProver(
+            NameIndex.load(conn), PageStore(_REPO_ROOT / "data" / "cache" / PAGES_FILE)
+        )
         if cohort in ("data_centers", "large_cities"):
             from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
             data_center_jids = frozenset(cohort_jurisdiction_ids(cohort, conn) or ())
-    logger.info("Places with meetings on 2+ dates in the last 30 days, not searched: {:,}", len(recent_jids))
+    logger.info("Places with meetings on 2+ dates in the last 45 days, not searched: {:,}", len(recent_jids))
     if cohort in ("data_centers", "large_cities"):
         if not data_center_jids:
             logger.warning("{} cohort: no jurisdiction ids in warehouse", cohort)
@@ -1799,35 +2157,106 @@ def main() -> int:
     issues.enable_autosave(action_dir, action_stamp)
     timer = DiscoverTimer()
     install_stop_handler()
+
+    def rows_for(step: DiscoverPass) -> list[dict[str, Any]]:
+        return places_to_check(
+            step.state_code,
+            db_url,
+            entities=step.entities,
+            data_center_jids=data_center_jids,
+            recheck_after_days=int(args.recheck_after_days),
+            launch=step.launch,
+            launch_min_population=int(args.launch_min_population),
+            offload_leased_hosts=offload_leased_hosts or None,
+            skip_jids=recent_jids,
+            band=step.band,
+            sites_only=step.sites_only,
+        )
+
+    def run_step(
+        step: DiscoverPass,
+        rows: list[dict[str, Any]] | None,
+        site_reads: SharedSiteReads[Any] | None,
+        phase: WebsitePhase | None,
+    ) -> None:
+        discover_one_state(
+            step.state_code,
+            db_url,
+            output=args.output,
+            multi=multi,
+            skip_homepage_scrape=args.skip_homepage_scrape,
+            data_center_jids=data_center_jids,
+            load=bool(args.load),
+            python=sys.executable,
+            max_videos=int(args.max_videos),
+            min_duration_seconds=int(args.min_duration_seconds),
+            recheck_after_days=int(args.recheck_after_days),
+            entities=step.entities,
+            days=int(args.days),
+            launch=step.launch,
+            launch_min_population=int(args.launch_min_population),
+            issues=issues,
+            site_pool_size=args.site_pool,
+            load_batch_size=int(args.load_batch_size),
+            load_batch_seconds=float(args.load_batch_seconds),
+            timer=timer,
+            offload_leased_hosts=offload_leased_hosts or None,
+            skip_jids=recent_jids,
+            band=step.band,
+            sites_only=step.sites_only,
+            page_prover=page_prover,
+            **({"rows": rows} if rows is not None else {}),
+            **({"site_reads": site_reads} if site_reads is not None else {}),
+            **({"phase": phase} if phase is not None else {}),
+        )
+
     try:
-        for launch, state_code, pass_entities in plan_passes(
-            states, entities, order=args.order, launch_only=bool(args.launch_only)
-        ):
-            wait_until_vpn_up(f"discover {state_code}")
-            discover_one_state(
-                state_code,
-                db_url,
-                output=args.output,
-                multi=multi,
-                skip_homepage_scrape=args.skip_homepage_scrape,
-                data_center_jids=data_center_jids,
-                load=bool(args.load),
-                python=sys.executable,
-                max_videos=int(args.max_videos),
-                min_duration_seconds=int(args.min_duration_seconds),
-                recheck_after_days=int(args.recheck_after_days),
-                entities=pass_entities,
-                days=int(args.days),
-                launch=launch,
-                launch_min_population=int(args.launch_min_population),
-                issues=issues,
-                site_pool_size=args.site_pool,
-                load_batch_size=int(args.load_batch_size),
-                load_batch_seconds=float(args.load_batch_seconds),
-                timer=timer,
-                offload_leased_hosts=offload_leased_hosts or None,
-                skip_jids=recent_jids,
-            )
+        if args.order == "largest-first":
+            passes = largest_first_passes(states, entities, min_population=int(args.min_population))
+        else:
+            passes = [
+                DiscoverPass(state, ents, launch=launch)
+                for launch, state, ents in plan_passes(
+                    states, entities, order=args.order, launch_only=bool(args.launch_only)
+                )
+            ]
+        # Consecutive website passes (one size band, every state) share one open website pool (#5176).
+        for sites_only, group in itertools.groupby(passes, key=lambda st: st.sites_only and (st.band or True)):
+            steps = list(group)
+            share = bool(sites_only) and not args.skip_homepage_scrape and args.site_pool != 0
+            rows_of: dict[int, list[dict[str, Any]]] = {}
+            site_reads: SharedSiteReads[Any] | None = None
+            phase: WebsitePhase | None = None
+            try:
+                if share:
+                    wait_until_vpn_up("read websites")
+                    rows_of = {n: rows_for(step) for n, step in enumerate(steps)}
+                    site_reads = open_site_reads(
+                        [row for n in range(len(steps)) for row in rows_of[n]],
+                        site_pool=args.site_pool,
+                        recheck_after_days=int(args.recheck_after_days),
+                    )
+                if site_reads is None:
+                    batches = ((n, rows_of.get(n)) for n in range(len(steps)))
+                else:
+                    phase = WebsitePhase()
+                    batches = as_websites_arrive(rows_of, site_reads, int(args.recheck_after_days))
+                for n, rows in batches:
+                    wait_until_vpn_up(f"discover {steps[n].state_code}")
+                    run_step(steps[n], rows, site_reads, phase)
+                    if phase is not None:
+                        phase.flush_due()
+            except KeyboardInterrupt:
+                if phase is not None:
+                    phase.stopping = True
+                raise
+            finally:
+                try:
+                    if phase is not None:
+                        phase.finish()
+                finally:
+                    if site_reads is not None:
+                        site_reads.close()
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
         write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)
@@ -1869,6 +2298,57 @@ def plan_passes(
             late = tuple(e for e in wanted if e in late_pass)
             if late:
                 passes += [(None, st, late) for st in states]
+    return passes
+
+
+@dataclass(frozen=True)
+class DiscoverPass:
+    """One call of :func:`discover_one_state`."""
+
+    state_code: str
+    entities: tuple[str, ...]
+    launch: str | None = None
+    band: tuple[int, int | None] | None = None
+    sites_only: bool = False
+
+
+def population_bands(min_population: int = 0) -> list[tuple[int, int | None]]:
+    """``[(from, up to), ...]``, biggest first, stopping at ``min_population`` (#5149)."""
+    floor = max(0, int(min_population))
+    bands: list[tuple[int, int | None]] = []
+    ceiling: int | None = None
+    for start in POPULATION_BANDS:
+        if ceiling is not None and ceiling <= floor:
+            break
+        bands.append((max(start, floor), ceiling))
+        ceiling = start
+    return bands
+
+
+def largest_first_passes(
+    states: list[str], entities: Iterable[str], *, min_population: int = 0
+) -> list[DiscoverPass]:
+    """The biggest places in every state first, and websites before searches (#5149).
+
+    Each population band runs over every state twice: once reading websites, which is free, then once spending
+    YouTube searches on the places still without a channel. School and special districts have no population: with no
+    floor they keep their late passes (#4937, #4557), and a floor leaves them out.
+    """
+    wanted = tuple(entities)
+    first = tuple(e for e in wanted if e not in LATE_ENTITIES)
+    passes: list[DiscoverPass] = []
+    if first:
+        passes += [
+            DiscoverPass(st, first, band=band, sites_only=phase == "sites")
+            for band in population_bands(min_population)
+            for phase in PHASES
+            for st in states
+        ]
+    if min_population <= 0:
+        for late_pass in LATE_PASSES:
+            late = tuple(e for e in wanted if e in late_pass)
+            if late:
+                passes += [DiscoverPass(st, late) for st in states]
     return passes
 
 

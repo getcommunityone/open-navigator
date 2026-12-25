@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+vi.mock('./HomeYourTown', () => ({ default: () => <div data-testid="home-your-town" /> }))
+
 import HomeHero from './HomeHero'
 
 const html = (
@@ -13,8 +15,8 @@ const html = (
     </MemoryRouter>,
   ).replace(/\s+/g, ' ')
 
-describe('HomeHero (search-first front door, #5138)', () => {
-  it('opens on a calm search-first question with live topic pills as Try chips when no town is chosen', () => {
+describe('HomeHero', () => {
+  it('opens on a search-first question with live topic pills as Try chips when no town is chosen (#5138)', () => {
     const out = html(null, [
       { slug: 'data-centers', title: 'Data centers' },
       { slug: 'traffic-safety', title: 'Traffic safety' },
@@ -24,6 +26,7 @@ describe('HomeHero (search-first front door, #5138)', () => {
     expect(out).toContain('role="search"')
     expect(out).toContain('/search?q=Data%20centers')
     expect(out).toContain('/search?q=Traffic%20safety')
+    expect(out).not.toContain('data-testid="home-your-town"')
   })
 
   it('falls back to default topic chips when live topics are empty', () => {
@@ -32,7 +35,10 @@ describe('HomeHero (search-first front door, #5138)', () => {
     expect(out).toContain('/search?q=Short-term%20rentals')
   })
 
-  it('does not hijack / with an empty weekly block when a town is saved', () => {
-    expect(html({ stateCode: 'GA', name: 'Atlanta' })).toBe('')
+  it("shows the reader's town first when one is picked, without the front door or repeated sections", () => {
+    const out = html({ stateCode: 'AL', name: 'Testville' })
+    expect(out).toContain('data-testid="home-your-town"')
+    expect(out).not.toContain('home-doors')
+    expect(out).not.toContain('role="search"')
   })
 })

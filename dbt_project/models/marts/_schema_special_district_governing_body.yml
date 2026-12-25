@@ -1,0 +1,106 @@
+version: 2
+
+# #2877 (epic #2870): the board of each tracked special district. Docs: web_docs/docs/data-sources/special-district-boards.md
+
+models:
+  - name: special_district_governing_body
+    description: >
+      One row per tracked special district (special_districts.is_tracked): its board, under the usual name for its state
+      and kind of district. No name is confirmed for the district itself. Kept apart from governing_body until special
+      districts join jurisdictions (#2880).
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('special_districts')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: governing_body_id
+        description: "Primary key: md5(jurisdiction_id | body_key), as in governing_body."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "FK to special_districts."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: body_key
+        description: "Always governing_body: the district's own board."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: body_name
+        description: "The usual name for the state and kind of district, else 'Governing Board'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: body_type
+        description: "Always board."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: body_group
+        description: "Always special_district, as in governing_body."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: body_subtype
+        description: "water_sewer | fire | transit (with airports and ports) | parks | board, as in governing_body."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['water_sewer', 'fire', 'transit', 'parks', 'board']
+      - name: is_primary
+        description: "Always true: a district has one board."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: name_source
+        description: "Always default: a usual name, not confirmed for this district. Never show it as observed."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: name_basis
+        description: "census_2022 (Census Bureau, Individual State Descriptions: 2022) or generic (no single usual name)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['census_2022', 'generic']
+
+unit_tests:
+  - name: special_district_board_name_2877
+    description: "A usual name needs the state, function and words to match; otherwise the neutral name. Untracked districts get no row."
+    model: special_district_governing_body
+    given:
+      - input: ref('special_districts')
+        rows:
+          - {jurisdiction_id: d1, name: Ada Fire Protection District, state_code: CO, state_name: Colorado, district_function_code: '24', is_tracked: true}
+          - {jurisdiction_id: d2, name: Ada Fire Protection District, state_code: AZ, state_name: Arizona, district_function_code: '24', is_tracked: true}
+          - {jurisdiction_id: d3, name: Ada Ambulance, state_code: CO, state_name: Colorado, district_function_code: '24', is_tracked: true}
+          - {jurisdiction_id: d4, name: Bay Fire District, state_code: CO, state_name: Colorado, district_function_code: '24', is_tracked: false}
+      - input: ref('special_district_board_names')
+        rows:
+          - {state_code: CO, function_codes: '24|96', name_pattern: '\mfire\M', body_name: Board of Directors, name_basis: census_2022}
+    expect:
+      rows:
+        - {jurisdiction_id: d1, body_name: Board of Directors, body_subtype: fire, name_source: default, name_basis: census_2022}
+        - {jurisdiction_id: d2, body_name: Governing Board, body_subtype: fire, name_source: default, name_basis: generic}
+        - {jurisdiction_id: d3, body_name: Governing Board, body_subtype: fire, name_source: default, name_basis: generic}

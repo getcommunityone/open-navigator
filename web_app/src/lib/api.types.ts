@@ -3303,6 +3303,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/funding/business-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funding Business Programs
+         * @description Government programs that help people start or grow a business. A listing is not an endorsement.
+         */
+        get: operations["funding_business_programs_api_funding_business_programs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/funding/funders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funding Funders
+         * @description Who funds job and workforce nonprofits in a state, largest total first, from grants reported to the IRS.
+         */
+        get: operations["funding_funders_api_funding_funders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/funding/grants": {
         parameters: {
             query?: never;
@@ -3600,6 +3640,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/homeless-resources/continuum-of-care": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Continuum Of Care
+         * @description The place's Continuum of Care, the local body for homelessness help, with HUD's referral contact (#5239).
+         *
+         *     ``available`` is false when HUD's map puts the place in none, or the tables aren't published yet.
+         */
+        get: operations["continuum_of_care_api_homeless_resources_continuum_of_care_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/homeless-resources/shelter-points": {
         parameters: {
             query?: never;
@@ -3615,6 +3677,28 @@ export interface paths {
          *     returned and never counted. A relation not published yet answers 200 with ``available: false``.
          */
         get: operations["shelter_points_api_homeless_resources_shelter_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/homeless-resources/shelter-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shelter States
+         * @description How many shelters ``/shelter-points`` maps, in all and per state, without sending every point (#5250).
+         *
+         *     Shelters that keep their location private are never counted.
+         */
+        get: operations["shelter_states_api_homeless_resources_shelter_states_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5139,6 +5223,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organizations/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Claim
+         * @description The signed-in user's claim on this organization, or null.
+         */
+        get: operations["get_my_claim_api_organizations_claim_get"];
+        put?: never;
+        /**
+         * Claim Organization
+         * @description Claim an organization's page as the signed-in user.
+         */
+        post: operations["claim_organization_api_organizations_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/claim/from-organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From Organization
+         * @description The newest approved description, website and contact the organization gave. Public; names nobody.
+         */
+        get: operations["from_organization_api_organizations_claim_from_organization_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/claim/{organization_claim_id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Edit
+         * @description Store a proposed edit, correction request or removal request as pending.
+         */
+        post: operations["propose_edit_api_organizations_claim__organization_claim_id__edits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{master_org_id}": {
         parameters: {
             query?: never;
@@ -5471,6 +5619,26 @@ export interface paths {
          *         GET /api/places/tuscaloosa_0177256/public-safety
          */
         get: operations["place_public_safety_api_places__jurisdiction_id__public_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/public-safety-news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Public Safety News
+         * @description Public-safety news (including Jev-classified crime and fire items with private names withheld) for one place (#5009).
+         */
+        get: operations["place_public_safety_news_api_places__jurisdiction_id__public_safety_news_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8505,6 +8673,8 @@ export interface components {
             meeting_count: number;
             /** Member Count */
             member_count: number;
+            /** Name Source */
+            name_source?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
@@ -8741,6 +8911,34 @@ export interface components {
              * @default https://www.sba.gov/local-assistance
              */
             url: string;
+        };
+        /** BusinessProgram */
+        BusinessProgram: {
+            /** Agency */
+            agency: string;
+            /** Description */
+            description: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "federal" | "state";
+            /** Name */
+            name: string;
+            /** Program Id */
+            program_id: string;
+            /** Website Url */
+            website_url: string;
+        };
+        /** BusinessPrograms */
+        BusinessPrograms: {
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["BusinessProgram"][];
         };
         /** CacheVersionRequest */
         CacheVersionRequest: {
@@ -9398,29 +9596,6 @@ export interface components {
             last_asked_on?: string | null;
             question?: components["schemas"]["CityQuestion"] | null;
         };
-        /** ClaimIn */
-        ClaimIn: {
-            /** Person Id */
-            person_id: string;
-        };
-        /** ClaimOut */
-        ClaimOut: {
-            /** Created At */
-            created_at?: string | null;
-            /** Person Claim Id */
-            person_claim_id: number;
-            /** Person Id */
-            person_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "verified" | "rejected";
-            /** Updated At */
-            updated_at?: string | null;
-            /** Verified Via */
-            verified_via?: string | null;
-        };
         /** Cluster */
         Cluster: {
             /** Brand */
@@ -9864,6 +10039,32 @@ export interface components {
             message: string;
             /** Success */
             success: boolean;
+        };
+        /**
+         * ContinuumOfCare
+         * @description The local homelessness planning body and HUD's referral contact for it. No staff name is carried.
+         */
+        ContinuumOfCare: {
+            /** Coc Code */
+            coc_code: string;
+            /** Coc Name */
+            coc_name: string;
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Contact Phone Ext */
+            contact_phone_ext?: string | null;
+            /** Contact Title */
+            contact_title?: string | null;
+            /** Contact Year */
+            contact_year?: string | null;
+            /** Share Of Place */
+            share_of_place: number;
+            /** Source Url */
+            source_url: string;
+            /** State Code */
+            state_code: string;
         };
         /**
          * ConversionEventIn
@@ -11774,6 +11975,24 @@ export interface components {
              */
             members?: components["schemas"]["DistrictMember"][];
         };
+        /**
+         * DistrictByBoundary
+         * @description A special district whose boundary holds some of the ZIP's people. Shares overlap; never a choice to make.
+         */
+        DistrictByBoundary: {
+            /** Covers Zip */
+            covers_zip: boolean;
+            /** Function */
+            function?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** Population Share */
+            population_share: number;
+            /** State Code */
+            state_code?: string | null;
+        };
         /** DistrictMember */
         DistrictMember: {
             /** Name */
@@ -11926,37 +12145,6 @@ export interface components {
             meeting_lookup_id?: number | null;
             /** Url */
             url: string;
-        };
-        /** EditIn */
-        EditIn: {
-            /**
-             * Field
-             * @enum {string}
-             */
-            field: "title" | "biography" | "photo_url" | "feedback";
-            /** New Value */
-            new_value: string;
-        };
-        /** EditOut */
-        EditOut: {
-            /** Created At */
-            created_at?: string | null;
-            /**
-             * Field
-             * @enum {string}
-             */
-            field: "title" | "biography" | "photo_url" | "feedback";
-            /** New Value */
-            new_value: string;
-            /** Person Claim Id */
-            person_claim_id: number;
-            /** Person Profile Edit Id */
-            person_profile_edit_id: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "approved" | "rejected";
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -12978,6 +13166,20 @@ export interface components {
             tax_year: string;
         };
         /**
+         * FromOrganization
+         * @description What the organization itself says, approved and shown apart from the record.
+         */
+        FromOrganization: {
+            /** Contact */
+            contact?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Master Org Id */
+            master_org_id: string;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /**
          * FundedByEntry
          * @description One company whose foundation granted to the organization.
          */
@@ -13015,6 +13217,55 @@ export interface components {
             top_grants: components["schemas"]["GrantLine"][];
             /** Total Amount */
             total_amount?: number | null;
+        };
+        /** Funder */
+        Funder: {
+            /** Accepts Unsolicited */
+            accepts_unsolicited?: boolean | null;
+            /** Application Source Url */
+            application_source_url?: string | null;
+            /** Application Tax Year */
+            application_tax_year?: string | null;
+            /** Deadline Text */
+            deadline_text?: string | null;
+            /** Grant Count */
+            grant_count: number;
+            /** Grantor Ein */
+            grantor_ein: string;
+            /** Grantor Name */
+            grantor_name?: string | null;
+            /** Latest Tax Year */
+            latest_tax_year: string;
+            /** Restriction Text */
+            restriction_text?: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Total Amount */
+            total_amount: number;
+        };
+        /** Funders */
+        Funders: {
+            /** As Of */
+            as_of?: string | null;
+            /** First Tax Year */
+            first_tax_year?: string | null;
+            /**
+             * Funder Count
+             * @default 0
+             */
+            funder_count: number;
+            /**
+             * Grant Count
+             * @default 0
+             */
+            grant_count: number;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Funder"][];
+            /** Latest Tax Year */
+            latest_tax_year?: string | null;
         };
         /** FundingGrant */
         FundingGrant: {
@@ -16079,6 +16330,16 @@ export interface components {
              */
             author?: string | null;
             /**
+             * Is Policy Or Budget P
+             * @description Jev probability (0-1) that the item is about policy, budget, or staffing (#5009).
+             */
+            is_policy_or_budget_p?: number | null;
+            /**
+             * Is Serious Public Safety P
+             * @description Jev probability (0-1) that the item is a serious public-safety matter (#5009).
+             */
+            is_serious_public_safety_p?: number | null;
+            /**
              * News Item Id
              * @description The feed item; null for a story a person pasted (#3199).
              */
@@ -16087,6 +16348,11 @@ export interface components {
             news_story_id: string;
             /** Publisher */
             publisher?: string | null;
+            /**
+             * Severity Score
+             * @description Jev 0-3 severity rubric score (#5009).
+             */
+            severity_score?: number | null;
             /**
              * Source
              * @description Where the story came from: 'paste' (a person pasted it) or the feed's name.
@@ -16108,6 +16374,16 @@ export interface components {
              * @description The headline with the topic word in <mark>; render with highlightSnippet.
              */
             title_marked: string;
+            /**
+             * Topic Confidence
+             * @description Jev confidence for the classified public-safety topic (#5009).
+             */
+            topic_confidence?: number | null;
+            /**
+             * Topic Slug
+             * @description Curated topic slug matched by this story (#5009).
+             */
+            topic_slug?: string | null;
             /**
              * Url
              * @description The publisher's link, or a search for the headline when url_kind is 'search'.
@@ -17330,6 +17606,15 @@ export interface components {
              */
             decision_share_pct?: number | null;
         };
+        /** PlaceContinuumOfCare */
+        PlaceContinuumOfCare: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            continuum_of_care?: components["schemas"]["ContinuumOfCare"] | null;
+        };
         /** PlaceDecisionItem */
         PlaceDecisionItem: {
             /**
@@ -18207,6 +18492,52 @@ export interface components {
             page: number;
             /** Total */
             total: number;
+        };
+        /** PublicSafetyNewsItem */
+        PublicSafetyNewsItem: {
+            /** Is Policy Or Budget P */
+            is_policy_or_budget_p?: number | null;
+            /** Is Serious Public Safety P */
+            is_serious_public_safety_p?: number | null;
+            /** News Item Id */
+            news_item_id: string;
+            /** Publisher */
+            publisher?: string | null;
+            /** Severity Score */
+            severity_score?: number | null;
+            /**
+             * Source Layer
+             * @description 'news_story' (government-action feed) or 'jev_classified'.
+             */
+            source_layer: string;
+            /** Story At */
+            story_at?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Confidence */
+            topic_confidence?: number | null;
+            /** Topic Slug */
+            topic_slug: string;
+            /** Url */
+            url: string;
+        };
+        /** PublicSafetyNewsResponse */
+        PublicSafetyNewsResponse: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["PublicSafetyNewsItem"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Withheld Private Names
+             * @default 0
+             */
+            withheld_private_names: number;
         };
         /** PublicService */
         PublicService: {
@@ -20057,6 +20388,31 @@ export interface components {
              */
             total: number;
         };
+        /** ShelterStateCount */
+        ShelterStateCount: {
+            /** Shelters */
+            shelters: number;
+            /** State Code */
+            state_code: string;
+        };
+        /** ShelterStates */
+        ShelterStates: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["ShelterStateCount"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /**
          * SideCounts
          * @description A count per side. Serialised as ``{"for": n, "against": n}``.
@@ -20746,10 +21102,25 @@ export interface components {
              */
             last_at: string;
             /**
+             * Needs Channel
+             * @default 0
+             */
+            needs_channel: number;
+            /**
              * Not Searched
              * @default 0
              */
             not_searched: number;
+            /**
+             * Pace Search 24H
+             * @default 0
+             */
+            pace_search_24h: number;
+            /**
+             * Pace Site 24H
+             * @default 0
+             */
+            pace_site_24h: number;
             /** Rate Per Hour */
             rate_per_hour?: number | null;
             /** Scope */
@@ -24651,6 +25022,11 @@ export interface components {
              */
             available: boolean;
             /**
+             * Districts By Boundary
+             * @default []
+             */
+            districts_by_boundary: components["schemas"]["DistrictByBoundary"][];
+            /**
              * Questions
              * @default []
              */
@@ -24798,6 +25174,8 @@ export interface components {
             member_count: number;
             /** Members */
             members: components["schemas"]["BodyMember"][];
+            /** Name Source */
+            name_source?: string | null;
             /** Recent Speakers */
             recent_speakers: components["schemas"]["RecentSpeaker"][];
         };
@@ -24890,6 +25268,114 @@ export interface components {
             start?: number | null;
             /** Text */
             text: string;
+        };
+        /** ClaimIn */
+        api__routes__organization_claims__ClaimIn: {
+            /** Master Org Id */
+            master_org_id: string;
+        };
+        /** ClaimOut */
+        api__routes__organization_claims__ClaimOut: {
+            /** Created At */
+            created_at?: string | null;
+            /** Master Org Id */
+            master_org_id: string;
+            /** Organization Claim Id */
+            organization_claim_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "verified" | "rejected";
+            /** Updated At */
+            updated_at?: string | null;
+            /** Verified Via */
+            verified_via?: string | null;
+        };
+        /** EditIn */
+        api__routes__organization_claims__EditIn: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "description" | "website_url" | "contact" | "correction" | "removal";
+            /** New Value */
+            new_value: string;
+        };
+        /** EditOut */
+        api__routes__organization_claims__EditOut: {
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "description" | "website_url" | "contact" | "correction" | "removal";
+            /** New Value */
+            new_value: string;
+            /** Organization Claim Id */
+            organization_claim_id: number;
+            /** Organization Profile Edit Id */
+            organization_profile_edit_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
+        /** ClaimIn */
+        api__routes__person_claims__ClaimIn: {
+            /** Person Id */
+            person_id: string;
+        };
+        /** ClaimOut */
+        api__routes__person_claims__ClaimOut: {
+            /** Created At */
+            created_at?: string | null;
+            /** Person Claim Id */
+            person_claim_id: number;
+            /** Person Id */
+            person_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "verified" | "rejected";
+            /** Updated At */
+            updated_at?: string | null;
+            /** Verified Via */
+            verified_via?: string | null;
+        };
+        /** EditIn */
+        api__routes__person_claims__EditIn: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "title" | "biography" | "photo_url" | "feedback";
+            /** New Value */
+            new_value: string;
+        };
+        /** EditOut */
+        api__routes__person_claims__EditOut: {
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "title" | "biography" | "photo_url" | "feedback";
+            /** New Value */
+            new_value: string;
+            /** Person Claim Id */
+            person_claim_id: number;
+            /** Person Profile Edit Id */
+            person_profile_edit_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
         };
         /** TimelineYear */
         api__routes__topic_timeline__TimelineYear: {
@@ -30309,6 +30795,72 @@ export interface operations {
             };
         };
     };
+    funding_business_programs_api_funding_business_programs_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter state code. Adds that state's programs. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPrograms"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    funding_funders_api_funding_funders_get: {
+        parameters: {
+            query: {
+                /** @description The topic. Only 'jobs-and-workforce'. */
+                topic: "jobs-and-workforce";
+                /** @description 2-letter code of the state the grants went to. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Funders"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     funding_grants_api_funding_grants_get: {
         parameters: {
             query: {
@@ -30805,6 +31357,38 @@ export interface operations {
             };
         };
     };
+    continuum_of_care_api_homeless_resources_continuum_of_care_get: {
+        parameters: {
+            query: {
+                /** @description A city, county or township jurisdiction_id. */
+                jurisdiction_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceContinuumOfCare"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     shelter_points_api_homeless_resources_shelter_points_get: {
         parameters: {
             query?: {
@@ -30833,6 +31417,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shelter_states_api_homeless_resources_shelter_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelterStates"];
                 };
             };
         };
@@ -32757,6 +33361,8 @@ export interface operations {
             query?: {
                 /** @description Curated topic slug (curated_topics.query_id). */
                 topic?: string | null;
+                /** @description Optional comma-separated curated topic slugs (#5009). */
+                topics?: string | null;
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
                 /** @description Optional city; case-insensitive match on the place name. */
@@ -33287,6 +33893,136 @@ export interface operations {
             };
         };
     };
+    get_my_claim_api_organizations_claim_get: {
+        parameters: {
+            query: {
+                master_org_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api__routes__organization_claims__ClaimOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_organization_api_organizations_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["api__routes__organization_claims__ClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api__routes__organization_claims__ClaimOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    from_organization_api_organizations_claim_from_organization_get: {
+        parameters: {
+            query: {
+                master_org_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FromOrganization"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_edit_api_organizations_claim__organization_claim_id__edits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_claim_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["api__routes__organization_claims__EditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["api__routes__organization_claims__EditOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     organization_profile_api_organizations__master_org_id__get: {
         parameters: {
             query?: {
@@ -33457,7 +34193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClaimOut"] | null;
+                    "application/json": components["schemas"]["api__routes__person_claims__ClaimOut"] | null;
                 };
             };
             /** @description Validation Error */
@@ -33480,7 +34216,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClaimIn"];
+                "application/json": components["schemas"]["api__routes__person_claims__ClaimIn"];
             };
         };
         responses: {
@@ -33490,7 +34226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClaimOut"];
+                    "application/json": components["schemas"]["api__routes__person_claims__ClaimOut"];
                 };
             };
             /** @description Validation Error */
@@ -33515,7 +34251,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EditIn"];
+                "application/json": components["schemas"]["api__routes__person_claims__EditIn"];
             };
         };
         responses: {
@@ -33525,7 +34261,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EditOut"];
+                    "application/json": components["schemas"]["api__routes__person_claims__EditOut"];
                 };
             };
             /** @description Validation Error */
@@ -33892,6 +34628,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlacePublicSafety"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_public_safety_news_api_places__jurisdiction_id__public_safety_news_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSafetyNewsResponse"];
                 };
             };
             /** @description Validation Error */

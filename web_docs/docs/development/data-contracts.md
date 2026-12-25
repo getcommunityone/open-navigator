@@ -73,6 +73,7 @@ one is left out but isn't listed here.
 | `topic_money_and_talk.canonical_theme` | `policy_theme_cofog.primary_theme` | seed `policy_theme_cofog` is published with a contract |
 | `data_center_public_comment.public_comment_id` | `public_comment.public_comment_id` | `public_comment` (unserved) is published with a contract |
 | `data_center_hearing_verified.data_center_hearing_id` | `data_center_hearing.data_center_hearing_id` | never on purpose: `data_center_hearing` holds unverified research leads and stays in gold (#955) |
+| `data_center_comment.county_fips` | `county_political_context.county_fips` | `county_political_context` (unserved) is published with a contract; no page shows it yet (#1260) |
 | `meeting_passage_speaker.meeting_speaker_intro_id` | `meeting_speaker_intro.meeting_speaker_intro_id` | never on purpose: `meeting_speaker_intro` keeps every introduction, including suppressed ones, and stays in gold; the served row already carries the display form (#1231) |
 | `topic_upcoming.platform_meeting_id` | `platform_meeting.platform_meeting_id` | `platform_meeting` (unserved) is published with a contract (#1302) |
 | `place_platform_meeting.platform_meeting_id` | `platform_meeting.platform_meeting_id` | `platform_meeting` (unserved) is published with a contract (#1302) |

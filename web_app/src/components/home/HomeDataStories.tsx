@@ -15,7 +15,7 @@ import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, withoutHeadlineCount } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, homeDataCenterQueriesActive, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -47,6 +47,7 @@ import { topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
+import HomeWorkforceFunders from './HomeWorkforceFunders'
 import { storyHref } from '../../utils/storyPath'
 
 
@@ -135,25 +136,20 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
   // Disabled queries stay pending with no data; only the data-centers card reads this flag (#3479).
   const pending = dcActive && dcFacts.isPending
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
-  // #2626: on a wide screen the map title says the shown state's count ("89 meetings where data centers came up · Alabama"), so
-  // the hero line that says it again ("Alabama had 89 meetings on data centers.") is dropped there. A phone keeps it: its map
-  // title is for screen readers only (#2518).
+  // #5189 / AGENTS.md #5103: desktop and phone show the exact same headline with its real meeting count so both
+  // screen sizes agree, while still suppressing duplicate count lines below the headline.
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const heroLine = phone ? placeScope.resolved.heroLine : null
   const titleSaysCount = !phone && placeScope.resolved.heroLine != null
-  // #2740: a plain-volume headline gives the count ("Alabama talked about data centers in 89 meetings."). On a wide screen the
-  // KPI strip above the map says it, so the headline drops it; on a phone the headline keeps it and the line under Start
-  // ("Alabama had 89 meetings on data centers.") is not said again.
-  const phoneHeadlineSaysCount = phone && dcCaption.kind === 'volume' && placeScope.resolved.heroLine != null
-  const dcCaptionShown = phone ? dcCaption : withoutHeadlineCount(dcCaption)
-  const dcSubhead0 = titleSaysCount || phoneHeadlineSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
+  const headlineSaysCount = dcCaption.kind === 'volume' && placeScope.resolved.heroLine != null
+  const dcSubhead0 = titleSaysCount || headlineSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
   // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
   const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
     const counts = splitBasis(basis).lead.match(/\d[\d,]*(?= meetings?)/g)
     return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
   }
-  const dcHero = heroCaption(pending, dcCaptionShown, scope)
+  const dcHero = heroCaption(pending, dcCaption, scope)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
@@ -402,7 +398,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
         <div id="home-story-panel">
         {resolving ? (
           <div className="home-story-card" data-scope-level={scopeLevel} aria-busy={!resolveTimeout.timedOut || undefined} style={{ minHeight: 320 }}>
-            <h2 className={RESOLVING_HEADLINE_CLASS}>{resolvingTitle}</h2>
+            <h1 className={RESOLVING_HEADLINE_CLASS}>{resolvingTitle}</h1>
             {resolveTimeout.timedOut ? (
               <LoadError
                 what="this story"
@@ -433,7 +429,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
-            {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
+            {/* The place in the title is the place control (#1206), the inline town finder of target sitemap item C (#5104). */}
             <HomeStoryTitle
               id="home-story-dc"
               className="font-display home-story-headline"
@@ -457,7 +453,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
               </div>
             )}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine pending={pending} text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
+            <BasisLine pending={pending} text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || headlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
               <CoverageLine scope={scope} className="home-story-coverage" />
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
@@ -493,6 +489,10 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
         <HomeOutcomesScroller {...factsProps} />
         )}
         {/* #2835: open workforce grants for nonprofits, on the Jobs and workforce story only, below the numbers card. */}
+        {/* #2838: who funds these nonprofits, once a state is picked. */}
+        {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && stateCode && stateName && (
+          <HomeWorkforceFunders stateCode={stateCode} stateName={stateName} />
+        )}
         {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && <HomeNonprofitGrants />}
       </div>
     </section>

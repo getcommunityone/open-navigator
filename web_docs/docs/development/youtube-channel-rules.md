@@ -99,6 +99,24 @@ title starts with one government's name and one of its boards has its own line. 
 names shared by several New Jersey governments (Franklin, Monroe) get no place. New videos on the channel get none either, until
 a line is added.
 
+## Three regional channels filed under one tiny town each (#4678)
+
+Three channels film several governments, and every meeting without its own reviewed line fell to one small town:
+
+| Channel | Films | Was filed under |
+|---|---|---|
+| Somervell County Salon | Glen Rose, its school district and Somervell County, Texas | Rose City, Texas |
+| thesacnews | Sac County, Sac City and nearby towns, Iowa | Lake City, Texas |
+| Lynn L. Martin | Alva, Woods and Alfalfa counties and area school boards, Oklahoma | Freedom, Oklahoma |
+
+Each video has its own line, chosen from its title. A title that isn't clearly a meeting of one city, county or school
+board we list (a hospital district, a chamber of commerce, a prison advisory board) gets a line with an empty
+`jurisdiction_id`, so it counts for its state and no place.
+
+There is no channel-wide line, unlike #5070: other videos on these channels already have the right place from our
+catalog, and an empty channel-wide line would take it away. So a new video from one of these channels needs a look.
+`assert_recorded_meeting_small_town_4678` fails when a reviewed line isn't followed.
+
 ## Large cities filed under a same-named place (#526)
 
 On 2026-12-21 a review of the cities of 100,000+ people found three city channels filed under another place with the same

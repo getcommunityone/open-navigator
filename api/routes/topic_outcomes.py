@@ -4,9 +4,8 @@ What happened next on a curated topic (#1314): the chain from the meetings where
 ``GET /api/topics/{topic}/outcomes?state=&city=``
     One count per step, each with up to three linked examples (source id, link, date, place):
 
-    ``meetings``      meetings whose transcript discussed the topic (``public.topic_meeting_year``, falling back to
-                      ``public.topic_transcript_link``; data centers: ``public.data_center_meeting_mention``, the count
-                      the Data Center Story shows).
+    ``meetings``      meetings whose transcript discussed the topic (``public.topic_meeting_year``, the map's
+                      count for every topic, #5103; a copy without that table falls back to the topic's own links).
     ``public``        of those read by the AI (Jev), meetings where the public spoke, by lean (opposed / mixed /
                       supportive): ``topic_meeting_lean.public_lean``, or ``data_center_meeting_lean`` for data centers.
                       Meetings, never speakers. Keyword false hits (``excluded_no_item``) are left out.
@@ -168,7 +167,7 @@ _OUTCOME_COUNTS_SQL = """
 _MEETINGS_SQL = f"""
     SELECT coalesce(sum(k.meetings), 0)::int AS n
     FROM topic_meeting_year k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
-    WHERE {_TOPIC_FILTER} AND {_place_filter('k')}
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND k.state_code IS NOT NULL
 """
 _MEETINGS_TRANSCRIPT_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
@@ -184,7 +183,8 @@ _MEETINGS_EX_SQL = f"""
     LIMIT {EXAMPLES}
 """
 
-# Data centers count meetings from their own mart, the figure the Data Center Story and its title show (#1125).
+# Data centers count from topic_meeting_year like every topic, so the figure matches the map (#5103). Only a serving copy
+# without that table counts the mention mart.
 _MEETINGS_DC_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM data_center_meeting_mention k
@@ -566,9 +566,9 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
             else:
 
                 async def meetings() -> list[Any] | None:
-                    rows = await q(_MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
-                    if not dc and rows is None:
-                        rows = await q(_MEETINGS_TRANSCRIPT_SQL, *args)
+                    rows = await q(_MEETINGS_SQL, *args)
+                    if rows is None:
+                        rows = await q(_MEETINGS_DC_SQL if dc else _MEETINGS_TRANSCRIPT_SQL, *args)
                     return rows
 
                 async def lean_cover() -> bool:

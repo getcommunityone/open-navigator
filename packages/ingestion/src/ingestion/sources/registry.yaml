@@ -72,7 +72,7 @@
   bronze_tables: [bronze_cdc_places_county]
 - key: census_blocks
   label: Census 2020 blocks
-  bronze_tables: [bronze_census_block_2020]
+  bronze_tables: [bronze_census_block_2020, bronze_census_block_point_2020]
 - key: census_boundaries
   label: Census state, county and place boundaries
   bronze_tables: [bronze_census_boundary]
@@ -193,6 +193,9 @@
 - key: shelter_directories
   label: Shelter directories
   bronze_tables: [bronze_shelter_directory_listing, bronze_womenshelters_listing, bronze_shelter_open_data_feature]
+- key: al_sos
+  label: Alabama county officials (Secretary of State)
+  bronze_tables: [bronze_al_sos_office]
 - key: state_directories
   label: State directories of local governments
   bronze_tables: [bronze_state_directory_link, bronze_usagov_directory_link]

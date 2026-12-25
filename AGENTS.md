@@ -261,6 +261,11 @@ When you design or change anything a person sees, simplicity and usability come 
   words we can, the way a neighbour would ("[State] talks about [topic] more than any other state"). The measure (for
   example the share of recorded meetings), the numbers, the source and what our coverage leaves out go behind the ⓘ
   next to it (`HowCalculated`, #2597), never in the headline.
+- **Our numbers always match (owner, 2026-12-23, #5103).** The same thing, for the same place and dates, shows the same
+  number everywhere: phone and computer, map and headline, page, API, chat, alerts and newsletters. Take it from one
+  shared source, never a second query with its own rules. If two numbers differ, that is a bug: fix it so both show the
+  more accurate one, and don't ask the owner whether they should match. A number that counts something different says
+  what in its label. A change that adds or moves a count has a test that the places showing it agree.
 - **Prove every claim (owner, #2708).** A headline, rank, comparison or trend we show must follow from our own data,
   measured the way `CLAUDE.md` requires: places and years compare on the share of recorded meetings, never on raw
   counts or per-person rates, which rank our coverage. Every claim has an ⓘ with its proof. If we can't prove it yet
@@ -499,12 +504,32 @@ failed for lack of memory. So (owner, 2026-12-17, #4382):
 
 How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
 
+## Full test runs happen in GitHub, not on this machine
+
+Several sessions running whole test suites at once overloaded the owner's 8-core machine (load about 31 on
+2026-12-24). We still test, but small (owner, 2026-12-24):
+
+- **Never run a whole suite here:** no bare `npm test`, `vitest run`, `pytest`, `tsc` over the whole app or
+  `npm run build`. GitHub runs all of them on every pull request.
+- **While the owner is iterating on a screen change, run no tests.**
+- **Before the pull request, test only what changed.** Web app: `npm run test:changed` in `web_app` (tests that
+  touch your changes, two workers, low priority, one run at a time across sessions). Python: the test files for the
+  modules you changed, as `flock /tmp/open-navigator-tests.lock nice -n 10 pytest <files>`. If the change is to
+  `package.json` or config, `--changed` picks every test: run the related test files by name instead.
+- **Fix what GitHub reports before merging.**
+
 ## Say "local", not "live", for this machine
 
 - **Never call anything running on the owner's local dev machine "live" or "the live site"** (owner, 2026-12-20, #4972).
   That includes local dev servers, batch jobs, scripts, systemd user timers, and local Discover runs. Say "local" or
   "running locally" instead (for example, "the local Discover run" or "the local dev server"), and reserve "live" for
   production deployments.
+
+## "Ship it" means production, never local-only work
+
+- **Never call local work, a commit, or opening a PR "ship it" / "shipping it"** (owner, 2026-12-23, #5097).
+  "Ship it" means deployed and running in production. For local dev copies, branches, commits, or PRs, say exactly
+  what will happen (for example, "commit and open a PR" or "merge to `main`").
 
 ## Big jobs: do the arithmetic first
 

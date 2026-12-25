@@ -31,6 +31,7 @@ LLM_CALL_COLUMNS = (
     "billed_usd", "step",
 )  # fmt: skip
 #: Columns added after migration 111 (``ALTER TABLE ... ADD COLUMN IF NOT EXISTS`` in :func:`load`, #3127, #3031).
+LLM_CALL_NEW_COLUMNS = {"api_key_name": "text", "api_key_tier": "text", "list_usd": "numeric", "billed_usd": "numeric", "step": "text"}  # fmt: skip
 LLM_CALL_ADDED_COLUMNS = ("api_key_name", "api_key_tier", "list_usd", "billed_usd", "step")  # fmt: skip
 GPU_RUN_COLUMNS = (
     "gpu_run_id", "step_name", "started_at", "ended_at", "wall_seconds", "gpu_count",
@@ -88,6 +89,7 @@ def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = Fals
         return counts
 
     import psycopg2
+    from core_lib.db.lock_safe import ensure_columns
     from psycopg2.extras import execute_values
 
     from llm.gemini.persist_policy_analysis_bronze import (
@@ -104,15 +106,9 @@ def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = Fals
     conn = psycopg2.connect(resolve_url(database_url))
     try:
         _apply_migration(conn, MIGRATION)
-        with conn.cursor() as cur:
-            # Which key paid for a call (#3127), its list and billed dollars (#3412) and the launcher step it ran in
-            # (#3031); older rows stay null.
-            cur.execute(
-                "ALTER TABLE bronze.bronze_llm_call "
-                "ADD COLUMN IF NOT EXISTS api_key_name text, ADD COLUMN IF NOT EXISTS api_key_tier text, "
-                "ADD COLUMN IF NOT EXISTS list_usd numeric, ADD COLUMN IF NOT EXISTS billed_usd numeric, "
-                "ADD COLUMN IF NOT EXISTS step text"
-            )
+        # Which key paid for a call (#3127), its list and billed dollars (#3412) and the launcher step it ran in
+        # (#3031); older rows stay null. Lock-safe: no table lock when the columns exist (#2345).
+        ensure_columns(conn, "bronze.bronze_llm_call", LLM_CALL_NEW_COLUMNS)
         with conn.cursor() as cur:
             for prefix, (table, columns) in TABLES.items():
                 inserted = 0

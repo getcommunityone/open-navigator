@@ -14,6 +14,7 @@ import {
   groupMembers,
   howHeard,
   meetingCountLabel,
+  USUAL_NAME_NOTE,
   memberCountLabel,
   roleLabel,
   type BodyDetailResponse,
@@ -57,6 +58,7 @@ export default function BodyDetail() {
           <>
             <header className="mb-6">
               <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{b.body_name}</h1>
+              {b.name_source === 'default' && <p className="mt-1 text-sm text-gray-600">{USUAL_NAME_NOTE}</p>}
               <p className="mt-1 text-sm font-medium text-gray-700" data-testid="body-scope">
                 <Link to={townPath(placeId ?? '')} className="underline">
                   {b.jurisdiction_name}

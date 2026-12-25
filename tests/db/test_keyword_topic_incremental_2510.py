@@ -123,7 +123,7 @@ def _setup(cur) -> None:
     cur.execute(SETUP)
     cur.execute(_scan_log_table())
     cur.execute(
-        "INSERT INTO pg_temp.int_transcript_keyword_scan VALUES ('v_old', 'vocab1', '2026-01-01', '2026-12-01 00:00:00+00')"
+        "INSERT INTO pg_temp.int_transcript_keyword_scan VALUES ('v_old', 'vocab1', '2026-01-01', '2026-12-01 00:00:00+00', 500)"
     )
 
 
@@ -145,12 +145,13 @@ CREATE TEMP TABLE tmp_stg_jev__video_meeting_kind (video_id text, meeting_kind t
 CREATE TEMP TABLE tmp_event_documents (
     video_id text, document_type text, state_code text, jurisdiction_name text, content_length integer,
     content_tsv tsvector, created_at timestamp, event_document_id text DEFAULT md5(random()::text),
-    content text DEFAULT ''
+    content text DEFAULT '', document_source text DEFAULT 'localview'
 );
 INSERT INTO tmp_event_documents VALUES
     ('v_old', 'transcript', 'AL', 'Calera',  500, to_tsvector('english', 'ordinance on firearms'), '2026-01-01'),
     ('v_new', 'transcript', 'AL', 'Auburn',  500, to_tsvector('english', 'debate about firearms'), '2026-12-01'),
     ('v_off', 'transcript', 'AL', 'Athens',  500, to_tsvector('english', 'roads and sewers'),       '2026-12-01');
+CREATE TEMP TABLE tmp_int_transcript_place_correction (video_id text, state_code text, state text);
 -- The table as an earlier run left it: v_old linked under hash h1, plus a link whose transcript has since left.
 CREATE TEMP TABLE tmp_this (
     video_id text, topic_id text, topic_name text, state_code text, jurisdiction_name text, n_phrase_hits integer,
@@ -188,6 +189,30 @@ def test_incremental_run_scans_only_new_transcripts_and_drops_departed_ones(seed
             assert {r[0] for r in cur.fetchall()} == {"v_new"}  # v_old was scanned before; v_off has no phrase
             _merge_and_sync(cur, _model(cur, incremental=True))
             assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}  # v_gone left event_documents
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_reviewed_state_reaches_new_links_and_saved_ones(seeded_db: str) -> None:
+    """#5237: Hammond, Indiana meetings kept counting for Illinois, because a link took its transcript's state."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            cur.execute(
+                "INSERT INTO tmp_int_transcript_place_correction VALUES ('v_old', 'GA', 'Georgia'), ('v_new', 'IN', 'Indiana')"
+            )
+            _merge_and_sync(cur, _model(cur, incremental=True))
+            cur.execute("SELECT video_id, state_code, jurisdiction_name FROM tmp_this")
+            assert set(cur.fetchall()) == {("v_old", "GA", "Calera"), ("v_new", "IN", "Auburn")}
+            # Corrections that no longer name these recordings: the transcript's own state comes back.
+            cur.execute("UPDATE tmp_int_transcript_place_correction SET video_id = 'another_' || video_id")
+            cur.execute(_hook())
+            cur.execute("SELECT DISTINCT state_code FROM tmp_this")
+            assert cur.fetchall() == [("AL",)]
     finally:
         conn.close()
 
@@ -308,6 +333,61 @@ def test_video_with_no_topic_match_is_logged_and_not_scanned_again(seeded_db: st
             assert cur.fetchall() == []  # nothing left to log
             cur.execute(_model(cur, incremental=True))
             assert cur.fetchall() == []  # nothing left to scan: v_off is not re-scanned
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_transcript_cleaned_in_place_is_scanned_again_once(seeded_db: str) -> None:
+    """#5193: a clean-up changes the text and keeps created_at; the logged length sends the video back once."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            cur.execute("UPDATE tmp_event_documents SET content_length = 480 WHERE video_id = 'v_old'")
+            cur.execute(_model(cur, incremental=True))
+            assert "v_old" in {r[0] for r in cur.fetchall()}
+            # A batch of the whole backlog holds it too, and both models agree.
+            cur.execute(_model(cur, incremental=True, batch=3))
+            assert "v_old" in {r[0] for r in cur.fetchall()}
+            cur.execute(_scan_model(batch=3))
+            assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new", "v_off"}
+            cur.execute(f"INSERT INTO pg_temp.int_transcript_keyword_scan {_scan_model()}")
+            cur.execute(_model(cur, incremental=True))
+            assert cur.fetchall() == []
+            cur.execute(_scan_model())
+            assert cur.fetchall() == []
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_older_scan_log_gets_the_length_except_where_stamps_were_scanned(seeded_db: str) -> None:
+    """#5193: LocalView transcripts logged before the clean-up finished keep no length; the rest are filled in."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SETUP)
+            cur.execute(
+                "CREATE TEMP TABLE int_transcript_keyword_scan (video_id text NOT NULL, topic_keyword_hash text NOT NULL, "
+                "doc_created_at timestamp NOT NULL, scanned_at timestamptz NOT NULL, "
+                "PRIMARY KEY (video_id, topic_keyword_hash))"
+            )
+            cur.execute("UPDATE tmp_event_documents SET document_source = 'openpublica' WHERE video_id = 'v_off'")
+            cur.execute(
+                "INSERT INTO pg_temp.int_transcript_keyword_scan VALUES "
+                "('v_old', 'vocab1', '2026-01-01', '2026-12-23 18:00:00+00'), "
+                "('v_new', 'vocab1', '2026-12-01', '2026-12-24 12:00:00+00'), "
+                "('v_off', 'vocab1', '2026-12-01', '2026-12-23 18:00:00+00')"
+            )
+            for _ in range(2):  # the second run changes nothing
+                cur.execute(_scan_log_table())
+                cur.execute("SELECT video_id, content_length FROM pg_temp.int_transcript_keyword_scan")
+                assert dict(cur.fetchall()) == {"v_old": None, "v_new": 500, "v_off": 500}
+            cur.execute(_scan_model())
+            assert {r[0] for r in cur.fetchall()} == {"v_old"}
     finally:
         conn.close()
 

@@ -83,6 +83,21 @@ def _no_live_vidnavigator_search():
         os.environ[name] = before
 
 
+@_pytest.fixture(autouse=True)
+def _no_live_ytdlp_channel_search():
+    """No test hits YouTube via the ``yt-dlp`` channel-search fallback (#5197)."""
+    import os
+
+    name = "YTDLP_CHANNEL_SEARCH"
+    before = os.environ.get(name)
+    os.environ[name] = "0"
+    yield
+    if before is None:
+        os.environ.pop(name, None)
+    else:
+        os.environ[name] = before
+
+
 _DB_TRACERS = (
     ("opentelemetry.instrumentation.asyncpg", "AsyncPGInstrumentor"),
     ("opentelemetry.instrumentation.psycopg2", "Psycopg2Instrumentor"),

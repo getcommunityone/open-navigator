@@ -1,10 +1,13 @@
 // Verify the compact shared header, scoped home link and search and account controls at mobile and desktop widths.
-//   node e2e/home-link.check.mjs [--base http://localhost:5173] [--shots <dir>]
+//   node e2e/home-link.check.mjs [--base http://localhost:5173] [--shots <dir>] [--width 360|412|1440]
 import { chromium } from 'playwright'
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d }
 const base = arg('base', 'http://localhost:5173')
 const shots = arg('shots', null)
+const only = arg('width', null)
+const sizes = [[360, 740], [412, 915], [1440, 900]].filter(([w]) => !only || w === Number(only))
+if (!sizes.length) throw new Error(`--width ${only}: use 360, 412 or 1440`)
 let failures = 0
 const ok = (c, m) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) failures++ }
 /** True once `test` holds, or false after ten seconds: these parts change a moment after the page's address does. */
@@ -18,7 +21,7 @@ const soon = async (test) => {
 const browser = await chromium.launch()
 const saved = { state: 'AL', city: 'Tuscaloosa' }
 
-for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
+for (const [w, h] of sizes) {
   console.log(`\n${w}x${h}`)
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' })
   const page = await ctx.newPage()
@@ -49,43 +52,41 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     ok(nav && nav.x + nav.width <= w && nav.x > brand.x + brand.width, 'the text links are visible, right of the brand')
   }
   if (w >= 1024) {
-    const account = await page.locator('.site-header').getByRole('button', { name: 'Register/Login', exact: true }).boundingBox()
+    const account = await page.locator('.site-header').getByRole('button', { name: 'Sign in', exact: true }).boundingBox()
     ok(fit.tr < nav.x && nav.x + nav.width < account.x, 'the desktop text links sit between the place toggle and the account control')
   }
   ok(await page.getByRole('button', { name: /^(Open|Close) menu$/ }).count() === 0, 'there is no hamburger menu at any width')
   const header = page.locator('.site-header')
-  const selectedStory = header.locator('.sh-trend .sh-pill[aria-current=true]')
-  ok(await selectedStory.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the current story pill uses bold text')
-  const account = header.getByRole('button', { name: 'Register/Login', exact: true })
+  const account = header.getByRole('button', { name: 'Sign in', exact: true })
   ok(await account.count() === 1, 'the header has one guest account control')
   ok((await account.boundingBox()).height <= 36, 'the guest control is compact')
   const bar = page.locator('.phone-nav')
   if (!phone) {
     const names = await header.locator('.sh-nav a').allInnerTexts()
-    ok(names.map((n) => n.trim()).join('|') === 'Your Town|Data Stories|Search', `the header links are Your Town, Data Stories and Search (${names.join(', ')})`)
+    ok(names.map((n) => n.trim()).join('|') === 'Search', `the one header link beside the switch is Search (${names.join(', ')})`)
   }
   ok(await soon(async () => !(await bar.isVisible())), 'a story has its own bottom bar, so the phone bar is hidden there')
   await account.click()
   const google = header.getByRole('button', { name: /^google$/i })
   await google.waitFor({ timeout: 5000 })
   ok(await google.isVisible(), 'the guest dropdown shows sign-in providers')
-  ok(await header.getByRole('switch', { name: /^Story sound: (On|Off)$/ }).isVisible(), 'on a story the account dropdown has the story sound switch')
-  const menuLinks = header.locator('a.sh-dd-nav:visible')
-  ok((await menuLinks.count()) === (phone ? 3 : 0), phone ? 'on phones the account menu has Your Town, Data Stories and Search' : 'wider screens keep the links out of the account menu')
+  ok(await header.getByRole('button', { name: 'Chat & Contact' }).count() === 0, 'the guest dropdown holds sign-in providers only')
   await account.click()
   ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
-  if (phone) await account.click()
-  await header.getByRole('link', { name: 'Search', exact: true }).filter({ visible: true }).click()
+  await page.goto(`${base}/search?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
   await page.waitForURL((url) => url.pathname === '/search')
   const kept = new URL(page.url()).searchParams
   ok(kept.get('state') === 'AL' && kept.get('city') === 'Tuscaloosa', 'Search opens its page and keeps the place')
   ok(await soon(async () => phone === await bar.isVisible()), 'phones, and only phones, have the bottom bar')
   if (phone) {
     const items = (await bar.locator('a').allInnerTexts()).map((n) => n.trim()).join('|')
-    ok(items === 'Home|Your Town|Data Stories|Search', `the bar has Home, Your Town, Data Stories and Search (${items})`)
+    ok(items === 'Your Town|National|Search', `the bar is Your Town, National and Search (${items})`)
+    const last = await bar.locator('a').last().boundingBox()
+    ok(Math.abs(last.x + last.width - w) <= 1, 'and its links fill the bar from edge to edge (#5174)')
     ok((await bar.locator('a[aria-current=page]').innerText()).trim() === 'Search', 'and marks Search as the current page')
   }
-  const searchBox = page.getByRole('search').getByRole('textbox')
+  // The box suggests as you type, so its role is combobox (#4921).
+  const searchBox = page.getByRole('search').getByRole('combobox')
   ok((await searchBox.boundingBox()).width >= 180, 'the search box is wide enough to type in')
   await searchBox.fill('data centers')
   await searchBox.press('Enter')
@@ -112,26 +113,23 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const u = new URL(page.url())
   ok(u.pathname === '/' && u.searchParams.get('state') === 'AL' && u.searchParams.get('city') === 'Tuscaloosa', `the mark goes to / and keeps the place (${u.pathname}${u.search})`)
   const trend = header.locator('.sh-trend')
-  if (phone) ok(!(await trend.isVisible()), 'a phone\u2019s home has no topic row')
+  ok(!(await trend.isVisible()), 'home has no topic row')
   if (w >= 1024) {
-    const selectedTopic = trend.locator('.sh-pill[aria-current=true]')
-    const headline = page.locator('#home-story-dc')
-    await headline.waitFor()
-    const beforeTopic = await headline.innerText()
-    const pill = trend.locator('.sh-pill:not([aria-current])').first()
-    const nextTopic = new URL(await pill.getAttribute('href'), page.url()).searchParams.get('topic')
+    // Home and /stories have no row at any width (#5116, #5143); the topic browse page keeps it.
+    await page.goto(`${base}/browse-topics?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
+    // A topic chip always opens the topic's own page (#5116), and the page's own bar then replaces the row (#4774).
+    const pill = trend.locator('.sh-pill[href^="/stories/"]').first()
+    await pill.waitFor()
+    const topicPath = new URL(await pill.getAttribute('href'), page.url()).pathname
     await pill.click()
-    await page.waitForURL((url) => url.pathname === '/' && url.searchParams.get('topic') === nextTopic)
-    await page.waitForFunction((previous) => {
-      const text = document.querySelector('#home-story-dc')?.textContent?.trim()
-      return text && text !== previous.trim()
-    }, beforeTopic)
+    await page.waitForURL((url) => url.pathname === topicPath)
     const topicUrl = new URL(page.url())
-    ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home story and keeps the place')
-    ok(await soon(async () => await selectedTopic.count() === 1 && await selectedTopic.evaluate((p) => Number(getComputedStyle(p).fontWeight) >= 700)), 'the selected home topic is bold')
+    // A story's address holds the state in its path: /stories/data-centers/alabama?city=Tuscaloosa.
+    ok(topicPath.endsWith('/alabama') && topicUrl.searchParams.get('city') === 'Tuscaloosa', `a topic chip opens the topic's page and keeps the place (${topicUrl.pathname}${topicUrl.search})`)
+    ok(await soon(async () => !(await trend.isVisible())), "the topic's page has no second topic row")
   }
   if (w === 360) {
-    await page.goto(`${base}/stories?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${base}/browse-topics?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
     const row = header.locator('.sh-trend')
     const scroller = row.locator('.sh-trend-scroll')
     await scroller.evaluate((el) => { el.scrollLeft = 0 })
