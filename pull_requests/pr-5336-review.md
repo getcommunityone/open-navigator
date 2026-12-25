@@ -5,7 +5,7 @@ title: "feat(search): embed #search at bottom of Your Town and National"
 author: jcbowyer
 reviewed_at: 2026-12-25
 reviewer: github-actions
-head_sha: 524c75ddfdda0163daaefc117bf6a04c80545a66
+head_sha: f2f7893fe4f1de82c5d9a45c2320cef58ad8906f
 verdict: approve
 ---
 
@@ -33,7 +33,7 @@ Automated review (#648) for PR #5336 on `feat/5277-search-placement`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `524c75ddfdda`.
+See the PR checks on `f2f7893fe4f1`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
