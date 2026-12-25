@@ -131,6 +131,10 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   // The pointed-at state's own trend; counties have no yearly figures.
   const hoverState = hover && !mapState ? STATE_FIPS_TO_CODE[hover.id] ?? null : null
   const { years, isLoading: yearsLoading, isError: yearsError } = useMeetingYears(topic.slug, hoverState, Boolean(hoverState))
+  // The panel reads for the state or county pointed at, else for the map's own scope.
+  const pointedArea = hover ? data?.areas?.find((a) => (mapState ? a.area_id : CODE_TO_FIPS[a.area_id]) === hover.id) : undefined
+  const scopeState = hoverState ?? mapState
+  const cameUp = !hover ? facts.data?.meetings : mapState ? null : states.data?.states.find((s) => s.state_code === hoverState)?.meetings
   const rank = hovered ? Object.values(shares).filter((s) => s && s.value > hovered.value).length + 1 : null
 
   const set = (m: MeasureId) =>
@@ -207,6 +211,9 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           >
             {hover ? (
               <div aria-live="polite">
+                <button type="button" className="text-[11px] font-medium text-indigo-700 underline" onClick={() => setHover(null)}>
+                  Back to {mapState ? place : 'the United States'}
+                </button>
                 {hovered ? (
                   <>
                     <div className="mt-1 flex items-start justify-between gap-2">
@@ -258,8 +265,8 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
               </div>
             ) : null}
           </RegionDetails>
-          <TopPlaces topic={topic} stateCode={mapState} place={place} />
-          <MeetingFigures subject={topic.label.toLowerCase()} cameUp={facts.data?.meetings} totals={data?.totals} measure={measure} onMeasure={set} />
+          <TopPlaces topic={topic} stateCode={scopeState} />
+          <MeetingFigures subject={topic.label.toLowerCase()} where={hover?.name ?? (mapState ? place : undefined)} cameUp={cameUp} totals={hover ? pointedArea ?? null : data?.totals} measure={measure} onMeasure={set} />
           <p className="text-[11px] leading-snug text-slate-600">{NEUTRAL_LINE}</p>
         </>
       }

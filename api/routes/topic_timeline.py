@@ -248,22 +248,26 @@ def _where(scope: TimelineScope, state_col: str, place_cols: tuple[str, ...], pa
 
 
 def topic_years_sql(slug: str, topic_id: int | None, scope: TimelineScope) -> tuple[str, list[Any]]:
-    """Per-year distinct topic meetings (and passages for data centers); year NULL = undated."""
-    params: list[Any] = []
-    if slug == DATA_CENTERS:
-        w = [*_where(scope, "m.state_code", ("m.jurisdiction_name",), params), not_student_event("m", "meeting_title")]
-        sql = (
-            "SELECT extract(year FROM m.meeting_date)::int AS y, count(DISTINCT m.video_id)::int AS meetings, "
-            "count(*)::int AS passages FROM data_center_meeting_mention m "
-            f"WHERE {' AND '.join(w)} GROUP BY 1 ORDER BY 1"
-        )
-        return sql, params
-    params.append(topic_id)
-    w = ["l.topic_id = $1", *_where(scope, "l.state_code", ("l.jurisdiction_name",), params), not_student_event("l")]
+    """Per-year topic meetings (and passages for data centers), from ``topic_meeting_year``, the count every other
+    screen shows (#5299): one meeting once, and only the meetings that count. Undated meetings are not in it."""
+    params: list[Any] = [topic_id]
+    # Meetings with no state are left out, as the headline counts leave them out (topic_meeting_year's readers).
+    w = ["m.topic_id = $1", "m.state_code IS NOT NULL", *_where(scope, "m.state_code", ("m.jurisdiction_name",), params)]
+    years = (
+        "SELECT m.meeting_year AS y, sum(m.meetings)::int AS meetings FROM topic_meeting_year m "
+        f"WHERE {' AND '.join(w)} GROUP BY 1"
+    )
+    if slug != DATA_CENTERS:
+        return f"SELECT t.y, t.meetings, NULL::int AS passages FROM ({years}) t ORDER BY 1", params
+    pw = [
+        "d.video_id IN (SELECT k.video_id FROM topic_meeting k WHERE k.topic_id = $1)",
+        *_where(scope, "d.state_code", ("d.jurisdiction_name",), params),
+        not_student_event("d", "meeting_title"),
+    ]
     sql = (
-        "SELECT extract(year FROM CASE WHEN l.event_date > current_date THEN NULL ELSE l.event_date END)::int AS y, "
-        "count(DISTINCT l.video_id)::int AS meetings, NULL::int AS passages FROM topic_transcript_link l "
-        f"WHERE {' AND '.join(w)} GROUP BY 1 ORDER BY 1"
+        f"WITH t AS ({years}), p AS (SELECT extract(year FROM d.meeting_date)::int AS y, count(*)::int AS passages "
+        f"FROM data_center_meeting_mention d WHERE {' AND '.join(pw)} GROUP BY 1) "
+        "SELECT t.y, t.meetings, coalesce(p.passages, 0)::int AS passages FROM t LEFT JOIN p ON p.y = t.y ORDER BY 1"
     )
     return sql, params
 
@@ -351,35 +355,17 @@ def period_sql(slug: str, topic_id: int | None, scope: TimelineScope, y0: int, y
     """Topic meetings and recorded meetings per key for the two years. key = state (national) or government (state)."""
     grain = "place" if scope.state_code else "state"
     params: list[Any] = [y0, y1]
-    if slug == DATA_CENTERS:
-        tkey = "m.jurisdiction_name" if grain == "place" else "m.state_code"
-        tw = [
-            "extract(year FROM m.meeting_date)::int IN ($1, $2)",
-            f"{tkey} IS NOT NULL",
-            not_student_event("m", "meeting_title"),
-        ]
-        if scope.state_code:
-            params.append(scope.state_code)
-            tw.append(f"m.state_code = ${len(params)}")
-        topic_cte = (
-            f"SELECT {tkey} AS k, extract(year FROM m.meeting_date)::int AS y, count(DISTINCT m.video_id)::int AS n "
-            f"FROM data_center_meeting_mention m WHERE {' AND '.join(tw)} GROUP BY 1, 2"
-        )
-    else:
-        params.append(topic_id)
-        tid = len(params)
-        tkey = "l.jurisdiction_name" if grain == "place" else "l.state_code"
-        tw = [
-            f"l.topic_id = ${tid}", "l.event_date <= current_date",
-            "extract(year FROM l.event_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL", not_student_event("l"),
-        ]
-        if scope.state_code:
-            params.append(scope.state_code)
-            tw.append(f"l.state_code = ${len(params)}")
-        topic_cte = (
-            f"SELECT {tkey} AS k, extract(year FROM l.event_date)::int AS y, count(DISTINCT l.video_id)::int AS n "
-            f"FROM topic_transcript_link l WHERE {' AND '.join(tw)} GROUP BY 1, 2"
-        )
+    params.append(topic_id)
+    tid = len(params)
+    tkey = "m.jurisdiction_name" if grain == "place" else "m.state_code"
+    tw = [f"m.topic_id = ${tid}", "m.meeting_year IN ($1, $2)", f"{tkey} IS NOT NULL"]
+    if scope.state_code:
+        params.append(scope.state_code)
+        tw.append(f"m.state_code = ${len(params)}")
+    topic_cte = (
+        f"SELECT {tkey} AS k, m.meeting_year AS y, sum(m.meetings)::int AS n "
+        f"FROM topic_meeting_year m WHERE {' AND '.join(tw)} GROUP BY 1, 2"
+    )
     rkey = "r.jurisdiction_name" if grain == "place" else "r.state_code"
     rw = ["r.meeting_year IN ($1, $2)", f"{rkey} IS NOT NULL"]
     if scope.state_code:

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   BriefcaseIcon,
+  HeartIcon,
   HomeIcon,
   HomeModernIcon,
   LifebuoyIcon,
@@ -22,6 +23,8 @@ interface Props {
   /** The camera map is showing; it is listed under the license plate reader topic. */
   cameras: boolean
   onPickCameras: () => void
+  /** The census health measures, shown in the Health card beside what was said in meetings. */
+  health?: { measures: ReactNode; active: boolean }
 }
 
 const ICONS: Record<string, typeof HomeIcon> = {
@@ -38,11 +41,12 @@ const ICONS: Record<string, typeof HomeIcon> = {
 const itemClass = (selected: boolean) =>
   `block w-full rounded-md px-2 py-2 text-left text-sm leading-snug ${selected ? 'bg-indigo-100 font-medium text-indigo-900' : 'text-slate-600 hover:bg-slate-100'}`
 
-function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras }: Props & { t: MeetingTopic }) {
+function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras, health }: Props & { t: MeetingTopic }) {
   const active = t.slug === topic
   const hasCameras = t.slug === 'license-plate-readers'
   const [toggled, setToggled] = useState<boolean | null>(null)
-  const open = toggled ?? (active || (hasCameras && cameras))
+  const combined = t.slug === 'access-to-health-care' && health ? health : null
+  const open = toggled ?? (active || (hasCameras && cameras) || Boolean(combined?.active))
   const q = useQuery({
     queryKey: ['meeting-topic-questions', t.slug],
     queryFn: () => fetchQuestionReadings(t.slug, { window: 'all' }),
@@ -51,7 +55,7 @@ function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras }: P
     retry: 1,
   })
   const questions = q.data?.questions ?? []
-  const Icon = ICONS[t.slug] ?? HomeIcon
+  const Icon = combined ? HeartIcon : ICONS[t.slug] ?? HomeIcon
   const Sign = open ? MinusIcon : PlusIcon
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200">
@@ -62,11 +66,13 @@ function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras }: P
         className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
       >
         <Icon className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden />
-        <span className="min-w-0 flex-1">{t.label}</span>
+        <span className="min-w-0 flex-1">{combined ? 'Health' : t.label}</span>
         <Sign className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
       </button>
       {open ? (
-        <ul className="border-t border-slate-200 p-1.5">
+        <div className="border-t border-slate-200 p-1.5">
+          {combined?.measures}
+        <ul>
           {hasCameras ? (
             <li>
               <button type="button" aria-current={cameras ? 'true' : undefined} onClick={onPickCameras} className={itemClass(cameras)}>
@@ -96,6 +102,7 @@ function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras }: P
             </>
           )}
         </ul>
+        </div>
       ) : null}
     </div>
   )

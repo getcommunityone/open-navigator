@@ -1,7 +1,7 @@
 // @ts-nocheck — Census utility functions and react-router types are loose.
 import ChartFrame, { type LegendItem } from '../components/chart/ChartFrame'
 import { colorFromT } from '../utils/censusMapTransforms'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchStaticJson, servedDataFileStatus } from '../utils/fetchStaticJson'
@@ -47,10 +47,11 @@ import MapPlaceSearch, { type MapPlaceResult } from '../components/MapPlaceSearc
 import CensusMapLeftRail, { type CensusMapRailSection } from '../components/CensusMapLeftRail'
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
 import KpiSparkline from '../components/KpiSparkline'
+import SmallScreenTopics from '../components/explorer/SmallScreenTopics'
 import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
 import { CameraMapView } from '../components/explorer/CameraLocations'
-import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
+import { MEETING_PARAM, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   type DrilldownView,
   type StageTapPreview,
@@ -472,8 +473,9 @@ export default function CensusDrilldownMapPage() {
     next.set('cameras', '1')
     setSearchParams(next)
   }, [searchParams, setSearchParams])
-  const meetingGroup = (
+  const meetingGroup = (health?: { measures: ReactNode; active: boolean }) => (
     <MeetingTopicsGroup
+      health={health}
       topic={meeting?.slug ?? null}
       question={searchParams.get('proposition')}
       onPick={onPickMeeting}
@@ -1270,21 +1272,7 @@ export default function CensusDrilldownMapPage() {
         </div>
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2 xl:hidden">
-            <label className="text-sm text-slate-700">
-              Topic{' '}
-              <select
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-                value={meeting?.slug ?? ''}
-                onChange={(e) => onPickMeeting(e.target.value, null)}
-              >
-                {meeting ? null : <option value="">Camera locations</option>}
-                {MEETING_TOPICS.map((t) => (
-                  <option key={t.slug} value={t.slug}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
             <button type="button" className="text-sm font-medium text-indigo-700 underline" onClick={() => onMetricChange(metricSlug)}>
               Census measures
             </button>
@@ -1297,6 +1285,7 @@ export default function CensusDrilldownMapPage() {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
+      <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
       {bundleMissing && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">No map data available.</p>
