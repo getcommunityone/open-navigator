@@ -1,12 +1,12 @@
 ---
 title: Explore census figures
 sidebar_label: Explore census figures
-description: The Analysis tab in Data explorer (Explore census figures) is one scrolling report over the ACS bundle, in five groups and twelve screens, each headed by a sentence computed from the data in view, paged with Continue and Back or the keyboard, every screen sized to fit the window, with data tables under every figure, the CommunityOne Navigator house theme, and a URL for every view.
+description: The Analysis page of the Data explorer (Explore census figures) is one scrolling report over the ACS bundle, in five groups and twelve screens, each headed by a sentence computed from the data in view, paged with Continue and Back or the keyboard, every screen sized to fit the window, with data tables under every figure, the CommunityOne Navigator house theme, and a URL for every view.
 ---
 
 # Data explorer: Explore census figures
 
-The **Analysis** tab (`/data-explorer/matrix`; the address keeps its old name) sits next to Map view and Scorecard. It reads the
+**Analysis** (`/data-explorer/matrix`; the address keeps its old name) is not a Data explorer tab: admins open it from the Admin section of the profile menu. It reads the
 same published American Community Survey (ACS) 5-year bundle as the map: Census Bureau figures for every state. It is **analysis,
 not a story**: census figures have no video or transcripts, so nothing on this page is framed as a story, a chapter or a game.
 It is **one report of twelve screens**, one chart type per screen, in **five groups**, with a closing screen of action links.
@@ -132,7 +132,7 @@ title is smaller, and the action buttons stack. A tablet (768 to 1023 px) stacks
 
 ## Getting back to the top
 
-The site header stays pinned while you scroll, but the Data explorer title and its tabs (Map view, Analysis, Scorecard, Data
+The site header stays pinned while you scroll, but the Data explorer title and its tabs (Map view, Scorecard, Data
 quality) and the page heading scroll away. The section bar therefore carries two controls:
 
 - **Top** (an up arrow and the word, at the left end; accessible name "Back to the top and the main menu"; at least 44 px on a
@@ -358,7 +358,7 @@ table), `off` (hidden legend series). The Columns Absolute / Share toggle is not
 
 ## When the Data explorer shows no data
 
-Map view and the Analysis tab both read the census bundle from `/data/census-map/` (in the repository,
+Map view and the Analysis page both read the census bundle from `/data/census-map/` (in the repository,
 `web_app/public/data/census-map/`). The bundle is generated and git-ignored, so a fresh checkout, or a machine where
 that folder was cleaned, does not have it. Both tabs then say **No map data available** and name the command that
 creates the files:
@@ -454,3 +454,36 @@ run `npm install` in `web_app` and reload.
 ## Moving to the next screen
 
 A small cue at the bottom of the window ("Scroll", or "Swipe up" on a touch screen) appears when you have been still for a couple of seconds and there is another screen below. Pressing it goes to the next screen. It replaces the one-time hint that used to show on the first screen only.
+
+## Topics and questions
+
+On the map (`/data-explorer/map`), the **Metrics** panel lists each topic (data centers, traffic safety and the rest)
+as its own category, after the census ones. Open a topic, then pick one of its questions. Choose a figure to colour the map by it; the legend gives the range. Point at a state to read a quote and
+watch the recording, and click it to see its counties. The line chart shows, by year, the share of recorded meetings
+where the topic came up. The address keeps the choice (`?meeting=<topic>&proposition=<question>&show=<figure>`).
+
+| Figure | The map colours each place by | Needs |
+| --- | --- | --- |
+| Came up | Share of recorded meetings where the topic came up (states only) | 20 recorded, 3 on the topic |
+| Spoke for, against, both ways, no side | Share of the meetings read for the question | 5 meetings read |
+| Votes passed, failed | Share of the votes on the topic's agenda items. A passed vote is not a vote "for" | 5 votes |
+
+A figure that is not on record shows a dash, and a place with too little on record is left pale.
+
+## Camera locations
+
+**Camera locations**, in the **Flock and license plate readers** category (`?cameras=1`), colours each state, or each
+county of a state, by the number of license plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap
+(ODbL). These are counts of mapped cameras, not meetings, and the real number is likely higher.
+
+## Top places in the sidebar
+
+Beside a meeting topic's map, the sidebar lists up to five places where most public speakers spoke against, and up to five
+where most spoke for. It uses the same rankings as "Where towns stand" (all the topic's questions, the last 24 months,
+places with at least 10 speakers who took a side), and follows the state the map is drilled into. Places are ordered by
+the rankings score, which pulls a place with few speakers toward the national rate. Topics with no ranked place say so.
+
+Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
+topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
+health care". Below 1280px the same cards open from "Meeting topics and camera locations". The yearly trend counts
+meetings from `topic_meeting_year`, the same count the maps use (#5299).

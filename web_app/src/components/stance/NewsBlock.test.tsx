@@ -1,4 +1,6 @@
+import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { NewsItem } from '../../api/news'
 import { NEWS_MAX, NewsBlockView } from './NewsBlock'
@@ -16,32 +18,34 @@ const item = (i: number, over: Partial<NewsItem> = {}): NewsItem => ({
   ...over,
 })
 
+const render = (node: ReactElement) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
+
 describe('NewsBlock (#1834)', () => {
-  it('lists outlet, date and the headline as an external link with the match marked', () => {
-    const html = renderToStaticMarkup(<NewsBlockView scopeLabel="Alabama" status="ready" items={[item(1)]} />)
+  it('lists outlet, date and the headline linking to our story page, in the same tab, with the match marked', () => {
+    const html = render(<NewsBlockView scopeLabel="Alabama" status="ready" items={[item(1)]} />)
     expect(html).toContain('In the news · Alabama')
     expect(html).toContain('Test Times · Dec 1, 2026')
-    expect(html).toContain('href="https://news.example/1"')
-    expect(html).toContain('target="_blank"')
-    expect(html).toContain('rel="noopener noreferrer"')
+    expect(html).toContain('href="/news/s1"')
+    expect(html).not.toContain('href="https://news.example/1"')
+    expect(html).not.toContain('target="_blank"')
     expect(html).toMatch(/<mark[^>]*>data center<\/mark>/)
     expect(html).toContain('data-fit-extra')
   })
   it('lists at most five', () => {
-    const html = renderToStaticMarkup(
+    const html = render(
       <NewsBlockView scopeLabel="National" status="ready" items={Array.from({ length: 8 }, (_, i) => item(i))} />,
     )
     expect(html.match(/<li/g)).toHaveLength(NEWS_MAX)
     expect(html).toContain('In the news · National')
   })
   it('escapes markup in a headline instead of rendering it', () => {
-    const html = renderToStaticMarkup(
+    const html = render(
       <NewsBlockView scopeLabel="National" status="ready" items={[item(1, { title_marked: '<img src=x> <mark>data center</mark>' })]} />,
     )
     expect(html).not.toContain('<img')
   })
-  it('shows a pasted story\'s headline as text and its search as a separate, labelled link (#3199)', () => {
-    const html = renderToStaticMarkup(
+  it('shows a pasted story\'s headline linking to our page and its search as a separate, labelled link (#3199, #5294)', () => {
+    const html = render(
       <NewsBlockView
         scopeLabel="Alabama"
         status="ready"
@@ -50,10 +54,10 @@ describe('NewsBlock (#1834)', () => {
     )
     expect(html).toContain('Test Times · about Dec 1, 2026')
     expect(html).toContain('Search for this story ↗')
-    expect(html).not.toMatch(/<a [^>]*class="news-link"/)
+    expect(html).toMatch(/<a class="news-link" href="\/news\/s1"/)
   })
   it('says plainly when there is none', () => {
-    const html = renderToStaticMarkup(<NewsBlockView scopeLabel="Tuscaloosa" status="ready" items={[]} />)
+    const html = render(<NewsBlockView scopeLabel="Tuscaloosa" status="ready" items={[]} />)
     expect(html).toContain('No local-government news found for Tuscaloosa yet.')
     expect(html).not.toContain('<li')
   })
