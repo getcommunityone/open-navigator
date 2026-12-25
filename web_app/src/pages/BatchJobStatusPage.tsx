@@ -142,7 +142,8 @@ const STAGE_STEP: Record<string, string> = {
   discover: 'discover',
   videos: 'catalog',
   transcripts: 'captions',
-  transcripts_diarized: 'gemini-free-daily',
+  // Run by its own timer, never launched here: the row only reads its log.
+  transcripts_diarized: 'speakers',
   analyses_light: 'analyze-light',
   reports_light: 'reports-light',
   analyses_full: 'analyze-full',

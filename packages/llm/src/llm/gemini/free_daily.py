@@ -491,11 +491,14 @@ def _transcribe_in_process(key_name: str, tier: str, m: dict[str, Any]) -> str:
     except ae.InteractionEnded as err:
         # A quota or server ending keeps its own meaning; only a refusal of the video itself is BLOCKED.
         return BLOCKED if err.failure_class == fail.REFUSED else UNAVAILABLE
-    return outcome_of(
+    outcome = outcome_of(
         code,
         key_state.set_aside().get(ref.name, {}).get("reason"),
         getattr(ns, "failure_class", None),
     )
+    if outcome == OK:
+        load_now(m["video_id"], ae._audio_root() / m["video_id"])
+    return outcome
 
 
 def outcome_of(code: int, reason: str | None, failure_class: str | None) -> str:
@@ -513,6 +516,17 @@ def outcome_of(code: int, reason: str | None, failure_class: str | None) -> str:
     if failure_class == fail.UNAVAILABLE:
         return UNAVAILABLE
     return FAILED
+
+
+def load_now(video_id: str, video_dir: Path) -> None:
+    """Put a finished meeting in the database at once, so the batch page counts it while the run goes on. A failure is
+    logged and left for the load at the end of the run."""
+    from llm.claude.load_pass2 import load_meeting
+
+    try:
+        logger.info("{}: {:,} turns loaded", video_id, load_meeting(video_dir))
+    except Exception as exc:
+        logger.warning("{}: not loaded yet: {}", video_id, type(exc).__name__)
 
 
 def take_run_lock(path: Path) -> IO[str] | None:

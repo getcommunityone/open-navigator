@@ -268,6 +268,14 @@ transcript upserts onto the same rows. Row 4, "Speaker-labelled transcripts (Gem
 nothing unread is served: `meeting_reading_turn` and the other marts join turns only to a meeting's latest passed
 read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.py`.
 
+## Transcripts reach the database as they finish
+
+The daily free-key run writes `transcribe-*.txt`, and the loader reads the copy lined up with the captions
+(`-snapped`). After 17 December 2026 nothing made that copy, so none of the new transcripts loaded. Now the loader
+lines up any finished transcript that has captions, and the daily run loads each meeting when it finishes. A meeting
+with no captions stays unloaded. The batch page row reads `data/cache/gemini_free_daily/free_daily.log` via
+`GET /api/batch-jobs/launch/log?step=speakers`.
+
 ## Daily status reporting, triggers, and 24-hour counts
 
 - **Daily triggers & Dagster strip:** a collapsible summary above the stage table lists the active `systemd` user
@@ -285,9 +293,8 @@ read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.
   `channel_checked_at` in the last 24h and a non-empty `youtube_channel_id` or `youtube_channel_url`). Cohort-filtered
   views omit warehouse-wide 24h counts so scopes are never mixed. Stages without a 24h API count show
   `24h % change not yet in API` rather than a stand-in number.
-- **Read-only free Gemini log tail:** `GET /api/batch-jobs/launch/log?step=gemini-free-daily` tails
-  `data/cache/gemini_free_daily/free_daily.log` (reporting `is_live` when updated in the last 5 minutes) for
-  row 4's expandable drawer. `gemini-free-daily` is intentionally excluded from `_LAUNCH_STEPS`, so `/launch`
-  cannot start a paid Gemini run.
+- **Read-only free Gemini log tail:** `GET /api/batch-jobs/launch/log?step=speakers` (used by row 4, with
+  `step=gemini-free-daily` also supported) tails `data/cache/gemini_free_daily/free_daily.log`. Both are
+  intentionally excluded from `_LAUNCH_STEPS`, so `/launch` cannot start a paid Gemini run.
 
 Tests: `tests/test_batch_job_daily_reporting.py` and `web_app/src/components/batch/stageReporting.test.ts`.

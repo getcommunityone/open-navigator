@@ -241,6 +241,40 @@ def collect_unread(
     return rows, meetings, problems
 
 
+def snap_waiting(video_dir: Path) -> bool:
+    """Line a finished Pass 1 transcript up with its captions when nothing has yet, so it can be loaded.
+
+    The daily audio pass writes ``transcribe-*.txt`` only; the loader reads ``-snapped`` files. Without this step its
+    transcripts never reached the database (all of them after 17 December 2026). Returns whether a file was written; a
+    meeting with no captions is left as it is. A low caption match is recorded in ``-compare.json``, as before.
+    """
+    if not video_dir.is_dir() or pass1_transcript(video_dir) is not None:
+        return False
+    raw = sorted(video_dir.glob("transcribe-*.txt"))
+    if not raw:
+        return False
+    from llm.gemini import audio_extract as ae
+
+    try:
+        ae.run_compare(argparse.Namespace(video_id=video_dir.name, transcript=str(raw[-1])))
+    except Exception as exc:  # one meeting must not stop the rest
+        logger.warning("{}: not lined up with captions: {}", video_dir.name, type(exc).__name__)
+        return False
+    return pass1_transcript(video_dir) is not None
+
+
+def load_meeting(video_dir: Path, url: str = "") -> int:
+    """Line up and load one meeting's Pass 1 turns as soon as it is transcribed; returns the turns written."""
+    snap_waiting(video_dir)
+    tfile = pass1_transcript(video_dir)
+    if tfile is None:
+        return 0
+    rows = turn_rows(video_dir.name, tfile)
+    if not rows:
+        return 0
+    return write([], rows, url or database_url())[1]
+
+
 def database_url() -> str:
     """The dev database target (OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV); --database-url overrides."""
     from core_lib.db.target_url import resolve_target_database_url
@@ -312,6 +346,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.dir,
     )
     if args.pass1_unread:
+        if not args.dry_run and Path(args.dir).is_dir():
+            snapped = sum(snap_waiting(d) for d in sorted(Path(args.dir).iterdir()) if d.name not in videos)
+            logger.info("{:,} transcripts lined up with their captions", snapped)
         unread, n_unread, unread_problems = collect_unread(Path(args.dir), videos)
         for msg in unread_problems:
             logger.warning("{}", msg)

@@ -2373,6 +2373,22 @@ class LaunchLogResponse(BaseModel):
     ended_reason: str = ""
 
 
+_API_KEY_RE = re.compile(r"(AIza|AQ\.)[A-Za-z0-9_\-]+")
+
+
+def _speakers_log(lines: int) -> LaunchLogResponse:
+    """The daily speaker-labelled transcript job's own log. Its timer runs it; the page never launches it."""
+    path = _repo_root() / "data" / "cache" / "gemini_free_daily" / "free_daily.log"
+    if not path.is_file():
+        return LaunchLogResponse(step="speakers")
+    return LaunchLogResponse(
+        step="speakers",
+        path=str(path.relative_to(_repo_root())),
+        lines=[_API_KEY_RE.sub("<key>", ln) for ln in _tail_lines(path, lines)],
+        is_live=bool(_log_writer_pids([path])),
+    )
+
+
 @router.get(
     "/launch/log",
     response_model=LaunchLogResponse,
@@ -2383,6 +2399,8 @@ async def launch_log(
     lines: int = Query(120, ge=1, le=1000),
 ) -> LaunchLogResponse:
     step = (step or "").strip().lower()
+    if step == "speakers":
+        return await asyncio.to_thread(_speakers_log, lines)
     # Read-only log tail for the free nightly Gemini audio pass (#3973).
     # Intentionally kept out of _LAUNCH_STEPS so /launch never exposes a paid Gemini run.
     if step == "gemini-free-daily":
