@@ -6,6 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 
+const comingUp = vi.hoisted(() => ({ value: { items: [] as object[], isPending: false, isError: false } }))
+vi.mock('../../hooks/useTownComingUp', () => ({ useTownComingUp: () => comingUp.value }))
+
 import HomeYourTown from './HomeYourTown'
 
 const place = { jurisdiction_id: 't_1', name: 'Testville', state_code: 'AL', jurisdiction_type: 'city' }
@@ -39,5 +42,16 @@ describe('Our Town Weekly on home (#4278, #5131)', () => {
     expect(draw(place, [])).not.toContain('home-weekly')
     expect(draw(null, [edition])).not.toContain('home-weekly')
     expect(draw(null, [edition])).not.toContain('home-follow')
+  })
+})
+
+describe('Coming up on home', () => {
+  it('lists every meeting the town page lists, so the two totals match (#5103)', () => {
+    comingUp.value = {
+      items: [1, 2, 3, 4, 5].map((n) => ({ key: `m${n}`, title: `Meeting ${n}`, href: null, hrefLabel: 'View the agenda', date: '2026-12-29', details: [], canceled: false })),
+      isPending: false,
+      isError: false,
+    }
+    expect(draw(place, [])).toContain('of 5')
   })
 })

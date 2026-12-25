@@ -43,7 +43,7 @@ class _Pool:
         return _Acquire(self.conn)
 
 
-def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response:
+def _get(monkeypatch, conn: _Conn, params: dict | None = None, path: str = "shelter-points") -> httpx.Response:
     async def pool():
         return _Pool(conn)
 
@@ -53,7 +53,7 @@ def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.get("/api/homeless-resources/shelter-points", params=params)
+            return await c.get(f"/api/homeless-resources/{path}", params=params)
 
     return asyncio.run(go())
 
@@ -99,3 +99,14 @@ def test_state_filter_and_unpublished(monkeypatch) -> None:
     assert body["state_code"] == "AL" and conn.calls[0][1] == ("AL",)
     r = _get(monkeypatch, _Conn(missing=True))
     assert r.status_code == 200 and r.json()["available"] is False and r.json()["items"] == []
+
+
+def test_state_counts_use_the_same_rule_as_the_points(monkeypatch) -> None:
+    """#5250: the National page's shelter count and the map's points can't differ, and a private shelter is in neither."""
+    conn = _Conn(rows=[{"state_code": "AL", "shelters": 3}, {"state_code": None, "shelters": 2}])
+    body = _get(monkeypatch, conn, path="shelter-states").json()
+    assert body == {"available": True, "total": 5, "states": [{"state_code": "AL", "shelters": 3}]}
+    assert sp._MAPPED_SHELTER in conn.calls[0][0] and sp._MAPPED_SHELTER in sp._SHELTER_POINTS_SQL
+    assert "location_withheld IS NOT TRUE" in sp._MAPPED_SHELTER
+    r = _get(monkeypatch, _Conn(missing=True), path="shelter-states")
+    assert r.status_code == 200 and r.json() == {"available": False, "total": 0, "states": []}

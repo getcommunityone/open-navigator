@@ -12,7 +12,8 @@
     "gen:api:schema": "python ../scripts/frontend/export_openapi.py --out openapi.json",
     "gen:api:types": "openapi-typescript openapi.json --output src/lib/api.types.ts",
     "gen:api": "npm run gen:api:schema && npm run gen:api:types",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:changed": "flock /tmp/open-navigator-tests.lock nice -n 10 vitest run --changed origin/main --maxWorkers=2"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.37",

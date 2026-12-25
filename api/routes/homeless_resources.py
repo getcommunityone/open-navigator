@@ -379,13 +379,35 @@ class ShelterPoints(BaseModel):
     items: list[ShelterPoint] = []
 
 
+class ShelterStateCount(BaseModel):
+    state_code: str
+    shelters: int
+
+
+class ShelterStates(BaseModel):
+    available: bool = False
+    total: int = 0
+    states: list[ShelterStateCount] = []
+
+
+# Which shelters are mapped, for the points and their counts alike, so the two always agree (#5250).
+_MAPPED_SHELTER = """is_shelter IS TRUE AND location_withheld IS NOT TRUE
+      AND latitude IS NOT NULL AND longitude IS NOT NULL"""
+
+_SHELTER_STATES_SQL = f"""
+    SELECT state_code, count(*) AS shelters
+    FROM homeless_resource
+    WHERE {_MAPPED_SHELTER}
+    GROUP BY state_code
+    ORDER BY shelters DESC, state_code
+"""
+
 # $1 state (or null). Domestic violence shelters (location_withheld) are never selected: their locations stay private.
-_SHELTER_POINTS_SQL = """
+_SHELTER_POINTS_SQL = f"""
     SELECT resource_id, name, latitude, longitude, state_code, city, address, phone, website_url, source, attribution,
            source_url, location_withheld
     FROM homeless_resource
-    WHERE is_shelter IS TRUE AND location_withheld IS NOT TRUE
-      AND latitude IS NOT NULL AND longitude IS NOT NULL
+    WHERE {_MAPPED_SHELTER}
       AND ($1::text IS NULL OR state_code = $1::text)
     ORDER BY state_code, name, resource_id
 """
@@ -435,3 +457,28 @@ async def shelter_points(
         ]
         span.set_attribute("shelters.points", len(items))
         return ShelterPoints(state_code=state_code, available=True, total=len(items), items=items)
+
+
+@router.get("/shelter-states", response_model=ShelterStates)
+async def shelter_states() -> ShelterStates:
+    """How many shelters ``/shelter-points`` maps, in all and per state, without sending every point (#5250).
+
+    Shelters that keep their location private are never counted.
+    """
+    with tracer.start_as_current_span("homeless-resources.shelter-states") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_SHELTER_STATES_SQL)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("shelter states: relation not published yet ({})", e)
+            return ShelterStates()
+        except Exception as exc:
+            logger.exception("shelter states failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Shelter counts are unavailable right now.") from exc
+        return ShelterStates(
+            available=True,
+            total=sum(int(r["shelters"]) for r in rows),
+            states=[ShelterStateCount(state_code=r["state_code"], shelters=int(r["shelters"])) for r in rows if r["state_code"]],
+        )

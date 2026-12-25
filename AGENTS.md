@@ -504,12 +504,32 @@ failed for lack of memory. So (owner, 2026-12-17, #4382):
 
 How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
 
+## Full test runs happen in GitHub, not on this machine
+
+Several sessions running whole test suites at once overloaded the owner's 8-core machine (load about 31 on
+2026-12-24). We still test, but small (owner, 2026-12-24):
+
+- **Never run a whole suite here:** no bare `npm test`, `vitest run`, `pytest`, `tsc` over the whole app or
+  `npm run build`. GitHub runs all of them on every pull request.
+- **While the owner is iterating on a screen change, run no tests.**
+- **Before the pull request, test only what changed.** Web app: `npm run test:changed` in `web_app` (tests that
+  touch your changes, two workers, low priority, one run at a time across sessions). Python: the test files for the
+  modules you changed, as `flock /tmp/open-navigator-tests.lock nice -n 10 pytest <files>`. If the change is to
+  `package.json` or config, `--changed` picks every test: run the related test files by name instead.
+- **Fix what GitHub reports before merging.**
+
 ## Say "local", not "live", for this machine
 
 - **Never call anything running on the owner's local dev machine "live" or "the live site"** (owner, 2026-12-20, #4972).
   That includes local dev servers, batch jobs, scripts, systemd user timers, and local Discover runs. Say "local" or
   "running locally" instead (for example, "the local Discover run" or "the local dev server"), and reserve "live" for
   production deployments.
+
+## "Ship it" means production, never local-only work
+
+- **Never call local work, a commit, or opening a PR "ship it" / "shipping it"** (owner, 2026-12-23, #5097).
+  "Ship it" means deployed and running in production. For local dev copies, branches, commits, or PRs, say exactly
+  what will happen (for example, "commit and open a PR" or "merge to `main`").
 
 ## Big jobs: do the arithmetic first
 
