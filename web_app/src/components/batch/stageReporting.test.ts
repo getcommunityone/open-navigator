@@ -141,7 +141,7 @@ describe('stageReporting', () => {
     const now = Date.parse('2026-12-25T05:00:00Z')
     const disc = stage24hSummary({
       stage: 'discover',
-      done: 57438,
+      done: 24500,
       total: 91800,
       running: true,
       lastAtIso: '2026-12-25T04:59:00Z',
@@ -149,16 +149,56 @@ describe('stageReporting', () => {
       row: {
         scope: 'ALL',
         stage: 'discover',
-        done: 57438,
+        done: 10225,
         total: 91800,
-        failed: 34362,
+        failed: 81575,
         last_at: '2026-12-25T04:59:00Z',
         searched_24h: 2880,
         discover_found_24h: 1,
       },
     })
-    expect(disc.deltaLabel).toContain('+2.9k searched')
-    expect(disc.deltaLabel).toContain('1 found w/ YouTube')
+    expect(disc.deltaLabel).toBe('+1 found w/ YouTube (<0.1%) in 24h (2.9k searched)')
+    expect(disc.deltaLabel).not.toMatch(/\+\d+%/)
+
+    const discZero = stage24hSummary({
+      stage: 'discover',
+      done: 24500,
+      total: 91800,
+      running: true,
+      lastAtIso: '2026-12-25T04:59:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'discover',
+        done: 10225,
+        total: 91800,
+        failed: 81575,
+        last_at: '2026-12-25T04:59:00Z',
+        searched_24h: 6700,
+        site_checked_24h: 19900,
+        discover_found_24h: 0,
+      },
+    })
+    expect(discZero.deltaLabel).toBe('0 found w/ YouTube (0%) in 24h (6.7k searched · 19.9k site checks)')
+
+    const discEffortOnly = stage24hSummary({
+      stage: 'discover',
+      done: 24500,
+      total: 91800,
+      running: true,
+      lastAtIso: '2026-12-25T04:59:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'discover',
+        done: 10225,
+        total: 91800,
+        failed: 81575,
+        last_at: '2026-12-25T04:59:00Z',
+        searched_24h: 6700,
+      },
+    })
+    expect(discEffortOnly.deltaLabel).toBe('6.7k searched in 24h')
 
     const vids = stage24hSummary({
       stage: 'videos',

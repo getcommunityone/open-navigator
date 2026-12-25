@@ -159,18 +159,18 @@ export function stage24hSummary(params: {
   if (stage === 'discover' && row) {
     const searched = Number(row.searched_24h ?? 0)
     const siteChecked = Number(row.site_checked_24h ?? 0)
-    if (row.searched_24h != null || row.site_checked_24h != null) {
-      const parts: string[] = []
-      if (row.searched_24h != null) {
-        parts.push(format24hDelta(searched, done, 'searched'))
-      }
-      if (row.discover_found_24h != null) {
-        parts.push(`${formatCompactNumber(row.discover_found_24h)} found w/ YouTube`)
-      }
-      if (row.site_checked_24h != null && siteChecked > 0) {
-        parts.push(`+${formatCompactNumber(siteChecked)} site checks`)
-      }
-      deltaLabel = parts.join(' · ')
+    const effort: string[] = []
+    if (row.searched_24h != null && searched > 0) {
+      effort.push(`${formatCompactNumber(searched)} searched`)
+    }
+    if (row.site_checked_24h != null && siteChecked > 0) {
+      effort.push(`${formatCompactNumber(siteChecked)} site checks`)
+    }
+    if (row.discover_found_24h != null) {
+      const foundText = format24hDelta(row.discover_found_24h, row.done, 'found w/ YouTube')
+      deltaLabel = effort.length ? `${foundText} (${effort.join(' · ')})` : foundText
+    } else if (effort.length) {
+      deltaLabel = `${effort.join(' · ')} in 24h`
     }
   } else if (stage === 'videos' && row?.added_24h != null) {
     deltaLabel = format24hDelta(row.added_24h, done, 'videos')
