@@ -12,7 +12,8 @@
                  #3211), or the word is part of a city or town name of the story's state (public jurisdictions) that sits
                  in a place phrase: preceded by "city of" or "town of", or directly followed by city, council,
                  commission, mayor, board, police, schools or planning (#3251; "Jackson council" passes, "Jackson Smith"
-                 does not). Same rules as core_lib.privacy.news_gate.
+                 does not). Words inside a phrase of news_non_person_names (a business or building, "Rural King"; #5295)
+                 are not read; the same word elsewhere in the headline still is. Same rules as core_lib.privacy.news_gate.
       f_initial  an initial before a space ("J. Smith", "John A. Smith"), not inside "U.S." or "D.C."
       f_caps     the headline is mostly capital letters
       f_school   the topic is about schools (slug has school, education or student): no headline is served
@@ -22,11 +23,22 @@ with src as (
     select * from {{ src }}
 ),
 
+non_person as (
+    -- null when the seed is empty; the coalesce below then reads the whole headline
+    select '\m(' || string_agg(phrase, '|') || ')\M' as re
+    from {{ ref('news_non_person_names') }}
+),
+
 tok as (
     select s.news_story_id, t.w
     from src as s
+    cross join non_person as np
     cross join lateral (
-        select distinct w from unnest(regexp_split_to_array(lower(s.title), '[^a-z]+')) as u(w) where w <> ''
+        select distinct w
+        from unnest(regexp_split_to_array(
+            coalesce(regexp_replace(lower(s.title), np.re, ' ', 'g'), lower(s.title)), '[^a-z]+'
+        )) as u(w)
+        where w <> ''
     ) as t
 ),
 

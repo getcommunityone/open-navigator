@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import NeutralLineNote from '../NeutralLineNote'
 import PageBreadcrumb from '../PageBreadcrumb'
@@ -35,6 +35,10 @@ const OFF = 'text-gray-600 hover:text-gray-900'
 /** The frame every page of a topic site shares (#5254): the way back, the place, the menu, the heading and the neutral line. */
 export default function TopicSiteFrame({ active, place, town, scopeLabel, note, headline, share, placeOpen, onPlaceOpenChange, onApply, children }: Props) {
   const { site, section } = active
+  // The sections differ only by `?section=`, and ScrollToTop leaves /stories/* to the story, so a site page does its own.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+  }, [site.slug, section?.id])
   const query = new URLSearchParams({ screen: 'overview' })
   if (place.stateCode && place.city) query.set('city', place.city)
   return (

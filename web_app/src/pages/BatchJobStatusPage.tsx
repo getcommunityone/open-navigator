@@ -2461,10 +2461,22 @@ export default function BatchJobStatusPage() {
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm tabular-nums text-slate-700">
-                          <span className="font-semibold text-slate-900">
-                            {formatCompactNumber(done)}
-                          </span>{' '}
-                          / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
+                          {st.stage === 'videos' ? (
+                            // A count of what is held, not progress: in full, so a few hundred new videos show.
+                            <>
+                              <span className="font-semibold text-slate-900">{done.toLocaleString('en-US')}</span> videos held
+                            </>
+                          ) : st.stage === 'discover' ? (
+                            <>
+                              <span className="font-semibold text-slate-900">{done.toLocaleString('en-US')}</span> of{' '}
+                              {total.toLocaleString('en-US')} places searched · {fmtPct(done, total)}
+                            </>
+                          ) : (
+                            <>
+                              <span className="font-semibold text-slate-900">{formatCompactNumber(done)}</span> /{' '}
+                              {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
+                            </>
+                          )}
                           {running && st.stage === 'discover' && r && discoverPaceLabel(r) ? (
                             <span
                               className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
@@ -2489,9 +2501,11 @@ export default function BatchJobStatusPage() {
                             </span>
                           ) : null}
                         </div>
-                        <div className="mt-1.5">
-                          <ProgressBar pct={pct} />
-                        </div>
+                        {st.stage === 'videos' ? null : (
+                          <div className="mt-1.5">
+                            <ProgressBar pct={pct} />
+                          </div>
+                        )}
                         {st.stage === 'discover' && r ? (
                           <div className="mt-1 text-xs tabular-nums text-slate-700" data-testid="discover-split">
                             {discoverSplit(r)}

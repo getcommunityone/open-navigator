@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { highlightSnippet } from '../../lib/highlight'
 import type { NewsItem } from '../../api/news'
 import { useNews } from '../../hooks/useNews'
@@ -79,25 +80,22 @@ export function NewsBlockView({ scopeLabel, status, items }: ViewProps) {
     <ul className="news-list">
       {shown.map((n) => {
         const when = newsDate(n.story_at, n.story_at_precision)
-        // #3199: a pasted story has no article link yet, only a search for its headline. The headline is plain text and
-        // the search is its own, labelled link, so it is never presented as the article.
-        if (n.url_kind === 'search') {
-          return (
-            <li key={n.news_story_id}>
-              <span className="news-meta">{[n.publisher, when].filter(Boolean).join(' · ')}</span>
-              <span className="news-link">{highlightSnippet(n.title_marked)}</span>{' '}
-              <a className="news-search" href={n.url} target="_blank" rel="noopener noreferrer">
-                Search for this story ↗
-              </a>
-            </li>
-          )
-        }
         return (
           <li key={n.news_story_id}>
             <span className="news-meta">{[n.publisher, when].filter(Boolean).join(' · ')}</span>
-            <a className="news-link" href={n.url} target="_blank" rel="noopener noreferrer">
+            {/* The headline opens our own story page, which holds the source links (#5294). */}
+            <Link className="news-link" to={`/news/${n.news_story_id}`}>
               {highlightSnippet(n.title_marked)}
-            </a>
+            </Link>
+            {/* #3199: a pasted story has no article link yet, only a search for its headline, labelled as one. */}
+            {n.url_kind === 'search' && (
+              <>
+                {' '}
+                <a className="news-search" href={n.url} target="_blank" rel="noopener noreferrer">
+                  Search for this story ↗
+                </a>
+              </>
+            )}
           </li>
         )
       })}

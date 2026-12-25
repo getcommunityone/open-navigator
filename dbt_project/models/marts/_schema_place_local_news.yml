@@ -137,6 +137,10 @@ unit_tests:
         format: sql
         rows: |
           select 'grace' as name
+      - input: ref('news_non_person_names')
+        format: sql
+        rows: |
+          select 'rural king' as phrase
       - input: ref('news_withhold_terms')
         format: sql
         rows: |
@@ -208,6 +212,10 @@ unit_tests:
         format: sql
         rows: |
           select 'grace' as name
+      - input: ref('news_non_person_names')
+        format: sql
+        rows: |
+          select 'rural king' as phrase
       - input: ref('news_withhold_terms')
         format: sql
         rows: |
