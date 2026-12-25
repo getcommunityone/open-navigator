@@ -7,6 +7,7 @@ import USMap from '../components/USMap'
 import MultiSelect from '../components/MultiSelect'
 import { formatDateOnly } from '../lib/dates'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
+import NeutralLineNote from '../components/NeutralLineNote'
 
 interface Bill {
   bill_id: string
@@ -328,6 +329,7 @@ export default function PolicyMap() {
                   : 'Track state legislation initiatives compared across the country'
                 }
               </p>
+              <NeutralLineNote />
             </div>
             
             <div className="flex items-center gap-3">

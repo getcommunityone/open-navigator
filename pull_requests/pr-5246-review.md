@@ -4,7 +4,7 @@ branch: fix/5243-layout-step-1-bugs
 title: "fix(web): repair the step 1 layout bugs across town, search, bills and news pages"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: coordinator (the session that wrote the change; no second reader)
+reviewer: coordinator, then a second reader for the neutrality line only
 verdict: approve-with-nits
 ---
 
@@ -28,12 +28,17 @@ Read the checks on the pull request; they had not finished when this was written
 - Secrets: clean.
 - Fabricated data: clean. Sample rows are only in tests and in pictures labelled as sample data.
 - Personal data: clean. Leaders' names link to pages that already exist.
-- Nonprofit and neutral: clean.
+- Nonprofit and neutral: one blocker found by the second reader and fixed (see Findings).
 - Destructive data changes: none.
 
 ## Findings
 ### Blocking
-None.
+None open.
+
+Found by the second reader and fixed: the Policy map (`web_app/src/pages/PolicyMap.tsx`), a page about legislation, did
+not show the neutrality line. It now renders `NeutralLineNote` under the page heading, and the page is in the list in
+`web_app/src/utils/neutralLine.test.ts`. That test file passes (14 of 14). The page was not checked in a browser. The
+second reader did not re-review the rest of the change. `origin/main` was merged in without conflicts.
 ### Should fix
 None open.
 ### Nits
