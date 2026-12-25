@@ -45,6 +45,8 @@
 #   ROUND_ROBIN=0      — process state-by-state (default: interleave states for diversity)
 #   COHORT=            — priority|data_centers|all (default unset = all jurisdictions in STATES)
 #   VPN_WAIT_POLL_SECONDS=30  — on child exit 5, poll vpn_guard this often until up, then retry (#644)
+#   MAX_HOURS=4          — stop and yield youtube.lock after this many hours (default: 4 for catalog, unset otherwise; 'off' disables)
+#   YIELD_WINDOW=02:00-05:30 — local HH:MM-HH:MM window to yield youtube.lock for the daily youtube-new-videos timer (default: 02:00-05:30 for catalog, 'off' disables)
 #   YOUTUBE_LOCK_PATH=~/.cache/open-navigator/youtube.lock — shared advisory flock across YouTube crawlers (#4444)
 #   DATABASE_URL=...   — override .env
 
@@ -104,6 +106,15 @@ PYTHON="${PYTHON:-$ROOT/.venv/bin/python}"
 STATES="${STATES:-AL,FL,GA,IN,MA,MT,WA,WI}"
 N="${requested_pipeline_n:-${N:-10}}"
 YOUTUBE_LOCK_PATH="${requested_youtube_lock_path:-${YOUTUBE_LOCK_PATH:-}}"
+JOB_STARTED_EPOCH="$(date +%s)"
+# #5317: bound catalog runs and yield before the daily 2:15 AM local youtube-new-videos timer.
+if [[ "$STEP" == "catalog" ]]; then
+  MAX_HOURS="${MAX_HOURS:-4}"
+  YIELD_WINDOW="${YIELD_WINDOW:-02:00-05:30}"
+else
+  MAX_HOURS="${MAX_HOURS:-}"
+  YIELD_WINDOW="${YIELD_WINDOW:-}"
+fi
 MAX_VIDEOS="${MAX_VIDEOS:-${CATALOG_N:-$N}}"
 DAYS="${DAYS:-}"
 COOKIES="${COOKIES:-youtube_cookies.txt}"
@@ -344,7 +355,35 @@ for j in runs:
 PY
 }
 
+# #5317: exit 0 and release fd 9 (youtube.lock) when MAX_HOURS or YIELD_WINDOW triggers.
+should_yield_lock() {
+  if [[ -z "${MAX_HOURS:-}" && -z "${YIELD_WINDOW:-}" ]]; then
+    return 1
+  fi
+  local msg=""
+  local ec=0
+  msg="$("$PYTHON" -m scrapers.youtube.lock_window \
+    --started-epoch "$JOB_STARTED_EPOCH" \
+    --max-hours "${MAX_HOURS:-}" \
+    --yield-window "${YIELD_WINDOW:-}")" || ec=$?
+  if [[ "$ec" -eq 10 ]]; then
+    echo "=== $msg ==="
+    return 0
+  fi
+  if [[ "$ec" -eq 2 ]]; then
+    echo "ERROR: Invalid MAX_HOURS or YIELD_WINDOW configuration; exiting (2)." >&2
+    exit 2
+  fi
+  if [[ "$ec" -ne 0 ]]; then
+    echo "WARN: lock_window check failed (exit $ec); continuing." >&2
+  fi
+  return 1
+}
+
 run_catalog() {
+  if should_yield_lock; then
+    return 0
+  fi
   local -a extra=()
   if [[ -n "${DAYS:-}" ]]; then
     extra+=(--days "${DAYS:-}")
@@ -384,6 +423,9 @@ run_catalog() {
   echo "=== Catalog order: round-robin across states ==="
   local st jid name jtype ch_src
   while IFS=$'\t' read -r st jid name jtype; do
+    if should_yield_lock; then
+      break
+    fi
     ch_src="$(resolve_catalog_channel_source "$jtype")"
     echo "--- Catalog: $st — $name ($jid) [channel-source=$ch_src] ---"
     local -a cat_argv=(
@@ -403,7 +445,7 @@ run_catalog() {
         "$PYTHON" packages/scrapers/src/scrapers/youtube/load_youtube_events_to_postgres.py \
         "${cat_argv[@]}" "${extra[@]}" || true
     fi
-  done < <(export STATES DATABASE_URL="${DATABASE_URL:-}" ROUND_ROBIN=1; list_jurisdictions)
+  done < <(export STATES DATABASE_URL="${DATABASE_URL:-}" ROUND_ROBIN=1; list_jurisdictions 9>&-)
 }
 
 run_captions() {
