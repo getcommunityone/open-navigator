@@ -289,8 +289,10 @@ with no captions stays unloaded. The batch page row reads `data/cache/gemini_fre
 - **Real rolling-24h counts on national `ALL` rows only:** `_stage_added_24h_all` in `api/batch_jobs/batch_job_db.py`
   populates optional `StageReportRow.added_24h` (`videos` from `bronze_event_youtube.loaded_at`, `transcripts` from
   `bronze_event_youtube_transcript.created_at` excluding `tombstone|excluded` plus deduplicated `ok` rows from
-  `bronze_openpublica_transcript.fetched_at`) and `StageReportRow.discover_found_24h` (places with
-  `channel_checked_at` in the last 24h and a non-empty `youtube_channel_id` or `youtube_channel_url`). Cohort-filtered
+  `bronze_openpublica_transcript.fetched_at`) and `StageReportRow.discover_found_24h` (distinct
+  `jurisdiction_id` values whose first video in `bronze.bronze_event_youtube`, `MIN(loaded_at)`, landed in the
+  last 24h — Discover loads videos directly without always stamping `youtube_channel_url` on the scraped tables,
+  #4228). Cohort-filtered
   views omit warehouse-wide 24h counts so scopes are never mixed. Stages without a 24h API count show
   `24h % change not yet in API` rather than a stand-in number.
 - **Read-only free Gemini log tail:** `GET /api/batch-jobs/launch/log?step=speakers` (used by row 4, with
