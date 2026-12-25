@@ -531,14 +531,24 @@ How it works: [Starting and stopping the local app](web_docs/docs/development/st
 Several sessions running whole test suites at once overloaded the owner's 8-core machine (load about 31 on
 2026-12-24). We still test, but small (owner, 2026-12-24):
 
-- **Never run a whole suite here:** no bare `npm test`, `vitest run`, `pytest`, `tsc` over the whole app or
-  `npm run build`. GitHub runs all of them on every pull request.
+- **Never run a whole suite here:** no bare `npm test`, `vitest run`, `pytest` or `npm run build`. GitHub runs all of
+  them on every pull request. A type check (`npx tsc --noEmit`) is allowed (owner, 2026-12-25).
 - **While the owner is iterating on a screen change, run no tests.**
 - **Before the pull request, test only what changed.** Web app: `npm run test:changed` in `web_app` (tests that
   touch your changes, two workers, low priority, one run at a time across sessions). Python: the test files for the
   modules you changed, as `flock /tmp/open-navigator-tests.lock nice -n 10 pytest <files>`. If the change is to
   `package.json` or config, `--changed` picks every test: run the related test files by name instead.
 - **Fix what GitHub reports before merging.**
+
+### Speed & Verification Rules
+
+Owner, 2026-12-25:
+
+- Never run full batch test suites or watch mode.
+- Type check: `npx tsc --noEmit`
+- Single test run: `npx vitest run <path>` (or `npx jest --watchAll=false <path>`)
+- Only edit files directly required by the prompt.
+- Report failing error lines directly; do not re-run passing suites.
 
 ## Say "local", not "live", for this machine
 
