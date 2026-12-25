@@ -482,3 +482,8 @@ Beside a meeting topic's map, the sidebar lists up to five places where most pub
 where most spoke for. It uses the same rankings as "Where towns stand" (all the topic's questions, the last 24 months,
 places with at least 10 speakers who took a side), and follows the state the map is drilled into. Places are ordered by
 the rankings score, which pulls a place with few speakers toward the national rate. Topics with no ranked place say so.
+
+Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
+topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
+health care". Below 1280px the same cards open from "Meeting topics and camera locations". The yearly trend counts
+meetings from `topic_meeting_year`, the same count the maps use (#5299).

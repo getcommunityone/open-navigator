@@ -33,8 +33,9 @@ interface CensusMetricBrowserPanelProps {
   onPick: (slug: string) => void
   /** Collapse the panel back to the bare rail. */
   onCollapse: () => void
-  /** #5286: a further group drawn under the census themes. */
-  extra?: ReactNode
+  /** #5286: the topic cards, drawn above the census themes. They take the Health theme's measures into their own
+   *  Health card (#5300), so health is listed once. */
+  extra?: (health: { measures: ReactNode; active: boolean }) => ReactNode
 }
 
 /**
@@ -66,46 +67,9 @@ export default function CensusMetricBrowserPanel({
     setOpen((prev) => (prev[activeThemeId] ? prev : { ...prev, [activeThemeId]: true }))
   }, [activeThemeId])
 
-  return (
-    <div className="flex w-72 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
-        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-          Metrics
-          <InfoHelpTrigger help={metricFullHelp} topic="Metric" align="left" />
-        </span>
-        <button
-          type="button"
-          onClick={onCollapse}
-          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          aria-label="Collapse metric panel"
-          title="Collapse metric panel"
-        >
-          <ChevronLeftIcon className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="space-y-2 p-2">
-        {themes.map((t) => {
-          const isOpen = !!open[t.id]
-          const Icon = THEME_ICONS[t.id] ?? Squares2X2Icon
-          return (
-            <div key={t.id} className="overflow-hidden rounded-lg border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setOpen((prev) => ({ ...prev, [t.id]: !prev[t.id] }))}
-                className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                aria-expanded={isOpen}
-              >
-                <Icon className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                {/* Expand/collapse affordance — "+" stays visible when collapsed. */}
-                {isOpen ? (
-                  <MinusIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                ) : (
-                  <PlusIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                )}
-              </button>
-              {isOpen ? (
-                <div className="border-t border-slate-200 p-1.5">
+  const health = extra ? themes.find((t) => t.id === 'health') : undefined
+  const themeMeasures = (t: (typeof themes)[number]) => (
+    <>
                   {t.groups.length === 0 ? (
                     <p className="px-2 py-2 text-[12px] italic leading-snug text-slate-500">
                       No metrics yet
@@ -140,12 +104,54 @@ export default function CensusMetricBrowserPanel({
                       </div>
                     ))
                   )}
-                </div>
+    </>
+  )
+
+  return (
+    <div className="flex w-72 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
+        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+          Metrics
+          <InfoHelpTrigger help={metricFullHelp} topic="Metric" align="left" />
+        </span>
+        <button
+          type="button"
+          onClick={onCollapse}
+          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          aria-label="Collapse metric panel"
+          title="Collapse metric panel"
+        >
+          <ChevronLeftIcon className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="space-y-2 p-2">
+        {health ? extra!({ measures: themeMeasures(health), active: activeThemeId === 'health' }) : extra?.({ measures: null, active: false })}
+        {themes.filter((t) => !extra || t.id !== 'health').map((t) => {
+          const isOpen = !!open[t.id]
+          const Icon = THEME_ICONS[t.id] ?? Squares2X2Icon
+          return (
+            <div key={t.id} className="overflow-hidden rounded-lg border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setOpen((prev) => ({ ...prev, [t.id]: !prev[t.id] }))}
+                className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                aria-expanded={isOpen}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0 text-slate-500" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                {/* Expand/collapse affordance — "+" stays visible when collapsed. */}
+                {isOpen ? (
+                  <MinusIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                ) : (
+                  <PlusIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                )}
+              </button>
+              {isOpen ? (
+                <div className="border-t border-slate-200 p-1.5">{themeMeasures(t)}</div>
               ) : null}
             </div>
           )
         })}
-        {extra}
       </div>
     </div>
   )

@@ -3,6 +3,8 @@ import { OPENPUBLICA_NOTE } from '../home/questionReads'
 import type { MeasureId } from '../../utils/meetingMeasures'
 
 interface Props {
+  /** The state or county the figures are for; empty for the whole country. */
+  where?: string
   /** The topic in plain words, for what the comment figures cover. */
   subject?: string
   /** Meetings the topic came up in, for the place shown (the home page's count); null when not on record. */
@@ -43,13 +45,13 @@ function Group({ title, note, rows, measure, onMeasure }: { title: string; note?
 }
 
 /** The chosen question's figures (#5286), in meetings; each one colours the map. */
-export default function MeetingFigures({ subject = 'this topic', cameUp, totals, measure, onMeasure }: Props) {
+export default function MeetingFigures({ where, subject = 'this topic', cameUp, totals, measure, onMeasure }: Props) {
   const t = totals ?? null
   const silent = t ? Math.max(0, t.meetings_read - t.public_for - t.public_against - t.public_both) : null
   const g = { measure, onMeasure }
   return (
     <div className="flex flex-col gap-2">
-      <Group {...g} title="Meetings" note="Every meeting where the words came up, even once." rows={[['came_up', 'mentioned it', cameUp]]} />
+      <Group {...g} title={where ? `Meetings in ${where}` : 'Meetings'} note="Every meeting where the words came up, even once." rows={[['came_up', 'mentioned it', cameUp]]} />
       <Group
         {...g}
         title="Public comments (meetings)"

@@ -33,8 +33,12 @@ export default function MeetingTrend({ topic, stateCode, place }: { topic: strin
   const max = Math.max(0, ...years.map((y) => y.share))
   const x = (i: number) => PAD + (i * (W - 2 * PAD)) / Math.max(1, years.length - 1)
   const y = (v: number) => H - PAD - (v / (max || 1)) * (H - 2 * PAD)
-  // No figures in the heading while this series counts differently from the map (#5299).
-  const title = `Share of recorded meetings where it came up, ${place}`
+  const first = years[0]
+  const last = years[years.length - 1]
+  const title =
+    years.length > 1
+      ? `${place}: came up in ${pct(first!.share * 100)} of recorded meetings in ${first!.year}, ${pct(last!.share * 100)} in ${last!.year}`
+      : `Share of recorded meetings where it came up, ${place}`
   return (
     <ChartFrame
       titleAs="h3"
