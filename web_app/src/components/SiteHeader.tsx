@@ -24,6 +24,7 @@ import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
 import AlertBell from './AlertBell'
 import { ALERTS_PATH } from '../lib/siteAlerts'
+import { scrollToSearch } from '../hooks/useScrollToHash'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
 
@@ -333,11 +334,18 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     const params = new URLSearchParams(searchStartQuery(placeState, term ? null : pageTopicId))
     if (term) params.set('q', term)
     const query = params.toString()
-    return query ? `/search?${query}` : '/search'
+    return query ? `/stories?${query}#search` : '/stories#search'
   }
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    // One link (#5205, owner 2026-12-23): Your Town and National are the switch's two halves, not links beside it.
-    { key: 'search', label: 'Search', href: searchHref(''), onClick: () => navigate(searchHref('')) },
+    // One link (#5205, #5277): Your Town and National are the switch's two halves; Search glides to #search when present.
+    {
+      key: 'search',
+      label: 'Search',
+      href: searchHref(''),
+      onClick: () => {
+        if (!scrollToSearch()) navigate(searchHref(''))
+      },
+    },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
   const onNavClick = (run: () => void) => (event: MouseEvent<HTMLAnchorElement>) => {
