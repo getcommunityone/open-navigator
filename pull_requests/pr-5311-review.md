@@ -5,7 +5,7 @@ title: "docs(agents): stop small UX tweaks when the score stops rising"
 author: jcbowyer
 reviewed_at: 2026-12-25
 reviewer: github-actions
-head_sha: db1918c6fba03380baa6bde4d58e6b6362d8b9ee
+head_sha: e0795226657e3651c84cdb168ec3b94f14f38b7b
 verdict: approve
 ---
 
@@ -19,10 +19,11 @@ Automated review (#648) for PR #5311 on `docs/5310-ux-plateau-rule`. Heuristic r
 ## Scope of Change
 
 - `AGENTS.md`
+- `pull_requests/pr-5311-review.md`
 
 ## CI Status
 
-See the PR checks on `db1918c6fba0`.
+See the PR checks on `e0795226657e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
