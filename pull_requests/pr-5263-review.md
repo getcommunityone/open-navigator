@@ -36,3 +36,6 @@ None open.
 
 ## Verdict
 **approve-with-nits**. Run here: `tests/test_api_deadly_crash_points.py`; CI runs the rest.
+
+The author's first review marked this PR "held for the owner". The second reader did not lift that hold: whoever merges
+checks that the owner has asked for it.
