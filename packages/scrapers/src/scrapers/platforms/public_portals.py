@@ -182,6 +182,23 @@ def _civicclerk_event_files(event: dict[str, Any], tenant: str) -> tuple[Optiona
     return agenda_url, minutes_url
 
 
+_CIVICCLERK_CANCELED_RE = re.compile(r"\bcancell?ed\b", re.I)
+
+
+def _civicclerk_is_canceled(event: dict[str, Any]) -> bool:
+    """True when CivicClerk marks an event as cancelled via flag, status, title, or notice (#5293)."""
+    if event.get("isCanceled") or event.get("isCancelled") or event.get("is_canceled"):
+        return True
+    status = str(event.get("status") or event.get("eventStatus") or "").strip().lower()
+    if status in {"canceled", "cancelled"}:
+        return True
+    for field in ("eventName", "eventNotice"):
+        val = event.get(field)
+        if isinstance(val, str) and _CIVICCLERK_CANCELED_RE.search(val):
+            return True
+    return False
+
+
 def meetings_from_civicclerk(
     events: list[dict[str, Any]],
     *,
@@ -234,7 +251,12 @@ def meetings_from_civicclerk(
                 video_url_source="civicclerk" if video_url else None,
                 detail_url=f"https://{portal}/event/{event_id}",
                 has_video=bool(event.get("hasMedia") or video_url),
-                raw={"id": event_id, "hasAgenda": bool(event.get("hasAgenda") or agenda_url)},
+                raw={
+                    "id": event_id,
+                    "hasAgenda": bool(event.get("hasAgenda") or agenda_url),
+                    "hasMedia": bool(event.get("hasMedia") or video_url),
+                    "isCanceled": _civicclerk_is_canceled(event),
+                },
             )
         )
     return meetings
