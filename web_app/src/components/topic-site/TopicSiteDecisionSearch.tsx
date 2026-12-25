@@ -44,7 +44,7 @@ export function DecisionHits({ hits }: { hits: readonly DecisionHit[] }) {
           <li key={h.url ?? i} className="py-4">
             <p className="text-lg font-semibold text-gray-900">{own ? <Link to={own} className="text-teal-800 underline underline-offset-2">{h.title}</Link> : h.title}</p>
             <p className="mt-0.5 text-sm text-gray-600">{[[m.jurisdiction, m.state_code].filter(Boolean).join(', '), when(m.meeting_date), m.outcome].filter(Boolean).join(' · ')}</p>
-            <p className="mt-1 text-base text-gray-800">“{highlightSnippet(h.description)}”</p>
+            <p className="mt-1 text-base text-gray-800">{highlightSnippet(h.description)}</p>
           </li>
         )
       })}
