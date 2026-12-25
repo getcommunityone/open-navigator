@@ -4,7 +4,7 @@ branch: feat/5262-homelessness-topic-site
 title: "feat(web_app): homelessness gets its own topic site, off by default"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: coordinator (the session that wrote the change; no second reader)
+reviewer: second reader (a separate session from the author), after the coordinator's first pass
 verdict: approve-with-nits
 ---
 
@@ -22,12 +22,16 @@ A front page and menu for homelessness, off by default, drawn from the story's o
 
 ## Findings
 ### Blocking
-None.
+None found in this PR's own change. Read here: the help pages, the local office contact, the mapped counts and the call scripts.
+
+Blockers found lower in the stack reach this branch by merge and are fixed there: main's one-scrollbar merge, and a site page's re-measure and scroll to top (pr-5256-review.md); rental rules not held (pr-5261-review.md); city names on the streets page (pr-5263-review.md).
+
 ### Should fix
 None open.
 ### Nits
 - A page still asks for all of the story's data, not only its own.
 - The page has not been seen on real data.
+- Tests for this PR's own change were not run by the second reader; CI runs them.
 
 ## Verdict
-**approve-with-nits**, held for the owner.
+**approve-with-nits**.
