@@ -4,9 +4,9 @@ import '../styles/folio.css'
 import '../styles/stance.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import InlineSkeleton from '../components/loading/InlineSkeleton'
-import EmbeddedSearchSection from '../components/search/EmbeddedSearchSection'
 import NeutralLineNote from '../components/NeutralLineNote'
 import PageBreadcrumb, { type BreadcrumbItem } from '../components/PageBreadcrumb'
+import SearchSection from '../components/search/SearchSection'
 import StoryPicture, { PictureCredit } from '../components/StoryPicture'
 import TopicThingCount from '../components/TopicThingCount'
 import { storyStartHref } from '../utils/storyNav'
@@ -102,6 +102,7 @@ export default function DataStories() {
   const factsFor = (slug: string | null) => (slug ? factsQ[slugs.indexOf(slug)] : undefined)
 
   return (
+    <>
     <div className="folio stories-hub" style={HOUSE_STYLE}>
       <header className="stories-head">
         <PageBreadcrumb items={crumbs} testId="stories-crumbs" className="mb-1 text-sm text-stone-600" />
@@ -230,11 +231,11 @@ export default function DataStories() {
         pictures: <PictureCredit plural />.
       </p>
       <NeutralLineNote className="stories-credit" />
-      <EmbeddedSearchSection
-        scopeLabel={label}
-        stateCode={stateCode}
-        city={city}
-      />
     </div>
+    {/* #5277: the page ends with search, for the page's place. */}
+    <div className="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6">
+      <SearchSection boxOnly />
+    </div>
+    </>
   )
 }

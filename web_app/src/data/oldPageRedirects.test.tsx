@@ -29,7 +29,8 @@ const QUERY = 'state=AL&city=Tuscaloosa&q=fluoride'
 
 describe('old pages (#4211)', () => {
   const expected: Record<string, string> = {
-    '/documents': '/search',
+    '/search': '/stories',
+    '/documents': '/stories',
     '/services': '/explore',
     '/nonprofits-hf': '/nonprofits',
     '/support': '/chat',
@@ -65,6 +66,14 @@ describe('old pages (#4211)', () => {
   it('/documents also chooses meeting documents, next to the kept query', () => {
     const url = new URL(open(`/documents?${QUERY}`), 'http://x')
     expect(url.searchParams.get('types')).toBe('meeting_documents')
+  })
+
+  it('/search keeps the words, the kind of result and the filters, and lands on the section (#5277)', () => {
+    const url = new URL(open('/search?q=zoning&state=AL&city=Tuscaloosa&types=meetings,decisions&tab=meetings&sort=date_desc&page=2'), 'http://x')
+    expect(url.pathname + url.hash).toBe('/stories#search')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: 'zoning', state: 'AL', city: 'Tuscaloosa', types: 'meetings,decisions', tab: 'meetings', sort: 'date_desc', page: '2',
+    })
   })
 
   it('/documents turns the old search= into q', () => {

@@ -13,6 +13,7 @@ import UnifiedSearch from './UnifiedSearch'
 
 function page(search: string): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['search-start-questions'], [{ question_id: 'q1', canonical_text: 'Should we test things?', discussion_meeting_count: 2 }])
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[{ pathname: '/search', search, state: { openSearchFilters: true } }]}>
@@ -97,15 +98,13 @@ describe('Filters in use (#4267, #5123)', () => {
     expect(page('?q=zoning')).not.toContain('data-testid="search-start"')
   })
 
-  it('renders a uniform Home / Search / State / City breadcrumb that carries and broadens scope (#5177)', () => {
+  it('is a section of its page: an h2 naming its scope, no breadcrumb and no screen-tall frame (#5277)', () => {
     const html = page('?q=housing&state=AL&city=Tuscaloosa')
-    expect(html).toContain('data-testid="search-crumbs"')
-    expect(html).toContain('aria-label="Breadcrumb"')
-    expect(html).toMatch(/<a[^>]*href="\/\?state=AL&amp;city=Tuscaloosa"[^>]*>Home<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/search\?q=housing"[^>]*>Search<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/search\?q=housing&amp;state=AL"[^>]*>Alabama<\/a>/)
-    expect(html).toMatch(/aria-current="page"[^>]*>Tuscaloosa<\/span>/)
-    expect(html).not.toContain('Back to home')
+    expect(html).toMatch(/<h2 id="search-heading"[^>]*>Search · ()?Tuscaloosa, Alabama<\/h2>/)
+    expect(html).not.toContain('<h1')
+    expect(html).not.toContain('data-testid="search-crumbs"')
+    expect(html).not.toContain('min-h-screen')
+    expect(page('')).toContain('Search · National')
   })
 
   it('keeps a Filters button on phones when the tab counts are not in, e.g. the Local laws tab (#5177 review)', () => {

@@ -18,7 +18,9 @@ export interface OldPageRedirect {
 
 export const OLD_PAGE_REDIRECTS: OldPageRedirect[] = [
   // Meeting documents are a result type of Search (`types=meeting_documents`); the old page took `search=`.
-  { from: '/documents', to: '/search', params: { types: 'meeting_documents' }, rename: { search: 'q' } },
+  // Search is a section of the National page (#5277): an old search link keeps its words and filters and lands on it.
+  { from: '/search', to: '/stories', hash: 'search' },
+  { from: '/documents', to: '/stories', params: { types: 'meeting_documents' }, rename: { search: 'q' }, hash: 'search' },
   // Get help here lives on the place page, which needs a place id; with no id the nearest page is Explore's Find help section.
   { from: '/services', to: '/explore', hash: EXPLORE_FIND_HELP_ID },
   { from: '/nonprofits-hf', to: '/nonprofits' },

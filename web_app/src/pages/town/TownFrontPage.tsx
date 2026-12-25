@@ -11,11 +11,12 @@ import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
 import StoryPicture from '../../components/StoryPicture'
+import SearchSection from '../../components/search/SearchSection'
+import { townSearchPlace } from '../../utils/searchSection'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
-import EmbeddedSearchSection from '../../components/search/EmbeddedSearchSection'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
@@ -689,12 +690,14 @@ export default function TownFrontPage() {
       <TownTopicsSaid key={id} place={place} />
       <TownLocalHelp place={place} />
       <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
-      <EmbeddedSearchSection
-        scopeLabel={place.state_code ? `${place.name}, ${place.state_code}` : place.name}
-        stateCode={place.state_code ?? undefined}
-        city={place.name}
-        heading={`Search in ${place.name}`}
-      />
+      {/* #5277: the page ends with search, held to this town (a county or district page searches its state). */}
+      {place.state_code && (
+        <SearchSection
+          boxOnly
+          key={id}
+          place={townSearchPlace({ ...place, state_code: place.state_code })}
+        />
+      )}
     </div>
   )
 }

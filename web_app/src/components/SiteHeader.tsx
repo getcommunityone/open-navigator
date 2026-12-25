@@ -18,15 +18,16 @@ import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref
 import { askedStory, DEFAULT_STORY, showsTopicRow } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, type NavKey } from '../utils/navActive'
+import { activeNavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
 import AlertBell from './AlertBell'
 import { ALERTS_PATH } from '../lib/siteAlerts'
-import { scrollToSearch } from '../hooks/useScrollToHash'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
+import { jumpToSection, sectionSearchHref } from '../utils/searchSection'
+import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
 
 /** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
 const PLACE_ROW_BREAKPOINT = 1024
@@ -77,11 +78,11 @@ const HEADER_CSS = `
 .site-header .sh-brand-badge { width: 34px; height: 34px; border-radius: 50%; border: 2px solid ${TEAL}; display: grid; place-items: center; font-weight: 800; color: ${TEAL_DARK}; font-size: 13px; background: #fff; transition: background-color 180ms linear, color 180ms linear, border-color 180ms linear; }
 .site-header .sh-brand-phone-home { display: none; }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; margin-left: auto; }
-.site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
-.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
+.site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; line-height: 20px; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
+.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
-.site-header .sh-navlink.active::after { width: 100%; }
+.site-header .sh-navlink.active::after { width: calc(100% - 8px); }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
@@ -110,28 +111,29 @@ const HEADER_CSS = `
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
-.site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; overflow: hidden; background: #fff; }
-.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
-.site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid ${TEAL_BORDER}; }
-.site-header .sh-ptoggle-btn[aria-current="true"], .site-header .sh-ptoggle-btn[data-active] { background: ${TEAL_DARK}; color: #fff; }
-.site-header .sh-place-slot { display: flex; min-width: 0; max-width: 360px; flex: none; }
+/* Your Town and National are menu links like the others: the teal underline marks the section being read. */
+.site-header .sh-ptoggle { display: inline-flex; align-items: center; gap: 20px; max-width: 100%; }
+.site-header .sh-ptoggle-btn { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 6px 0; line-height: 20px; border: none; background: none; color: #3f3f3a; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.site-header .sh-ptoggle-btn::after, .site-header .sh-ptoggle-town::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
+.site-header .sh-ptoggle-btn:hover { color: ${TEAL_DARK}; }
+.site-header .sh-ptoggle-btn[aria-current="true"] { color: ${TEAL_DARK}; }
+.site-header .sh-ptoggle-btn[aria-current="true"]::after { width: calc(100% - 8px); }
+/* The pin and ▾ carry blank space of their own, so the town's bar comes in further to look the same. */
+.site-header .sh-ptoggle-town[data-active]::after { width: calc(100% - 16px); }
+.site-header .sh-ptoggle-town { position: relative; display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.site-header .sh-ptoggle-town .sh-ptoggle-btn::after { display: none; }
+.site-header .sh-place-slot { display: flex; min-width: 0; max-width: 100%; flex: none; }
 .site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 20em; }
 .site-header .sh-ptoggle-btn[data-side="national"] { flex: none; }
-.site-header .sh-ptoggle-btn.sh-ptoggle-change { flex: none; padding: 0 10px 0 2px; border-left: none; }
+.site-header .sh-ptoggle-btn.sh-ptoggle-change { flex: none; padding: 6px 0 6px 4px; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
-.site-header .sh-ptoggle-btn:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: -4px; }
-@media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn { transition: none; } }
-.site-header .sh-ptoggle-btn[aria-current="true"]:focus-visible { outline-color: #fff; }
-.site-header .sh-ptoggle-btn:not([aria-current="true"]):not([data-active]):hover { background: ${TEAL_TINT}; }
-@media (max-width: 379px) { .site-header .sh-ptoggle-btn { padding: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn::after, .site-header .sh-ptoggle-town::after { transition: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: ${PLACE_ROW_BREAKPOINT - 1}px) {
   .site-header .sh-top { flex-wrap: wrap; row-gap: 6px; padding-left: 12px; padding-right: 12px; gap: 10px; }
   .site-header .sh-trend { padding-left: 12px; padding-right: 12px; }
-  .site-header .sh-nav { gap: 12px; }
-  .site-header .sh-navlink { font-size: 14px; }
   .site-header .sh-place-slot { order: 10; flex: 1 0 100%; max-width: none; padding-bottom: 2px; }
 }
 /* A story with its own bar (#1764, #4774): while ScopeBar marks itself data-story-bar (it carries the place and topic
@@ -311,7 +313,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
 
   // Impact moved to the footer's Site links (#1191). Chat & Contact lives in the account menu and the footer (#952).
-  const active = activeNavKey(location.pathname)
+  const reached = useCurrentSection(location.pathname)
+  const active = reached === 'search' ? 'search' : activeNavKey(location.pathname)
   const goHome = () => {
     setShowLoginMenu(false)
     // Home keeps the chosen place (#1341): the mark from a story or Places goes to /?state=&city= (or ?scope=national).
@@ -330,29 +333,40 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const homeHref = `/${carried || (searchParams.get('scope') === 'national' ? '?scope=national' : '')}`
   // On a topic's page Search starts on that topic (#5252). A link that carries its own words doesn't add it.
   const pageTopicId = topicStories.topics?.find((t) => t.query_id === storyRoute?.params.storyId)?.topic_id
-  const searchHref = (term: string) => {
-    const params = new URLSearchParams(searchStartQuery(placeState, term ? null : pageTopicId))
-    if (term) params.set('q', term)
-    const query = params.toString()
-    return query ? `/stories?${query}#search` : '/stories#search'
+  // Search is a section at the end of a town's front page and of the National page (#5277); anywhere else it opens
+  // the National page's, with the header's place.
+  const searchHref = (term: string) => sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState, term ? null : pageTopicId), term)
+  /** Glide to the search section: the mark tells a section already on screen to move there again. */
+  const openSearch = () => {
+    setShowLoginMenu(false)
+    const href = searchHref('')
+    navigate(href, { replace: href === `${location.pathname}${location.search}${location.hash}`, state: { searchJump: Date.now() } })
   }
-  const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    // One link (#5205, #5277): Your Town and National are the switch's two halves; Search glides to #search when present.
-    {
-      key: 'search',
-      label: 'Search',
-      href: searchHref(''),
-      onClick: () => {
-        if (!scrollToSearch()) navigate(searchHref(''))
-      },
-    },
-  ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
   const onNavClick = (run: () => void) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     run()
   }
+
+  // Home is one page (owner, 2026-12-25): the menu scrolls it, and from anywhere else opens it at that section.
+  const onHome = location.pathname === '/'
+  const elsewhere: HomeSection | null = reached === 'search'
+    ? 'search'
+    : location.pathname.startsWith('/how-it-works')
+    ? 'how-it-works'
+    : active === 'places' ? 'town' : active === 'stories' ? 'national' : null
+  const currentSection = onHome ? (reached ?? (typeof document !== 'undefined' && document.getElementById('town') ? 'town' : 'national')) : elsewhere
+  const sectionHref = (section: HomeSection) => (section === 'search' ? searchHref('') : `/${carried}#${section}`)
+  const goSection = (section: HomeSection) => onNavClick(() => {
+    if (section === 'search') return openSearch()
+    setShowLoginMenu(false)
+    const el = onHome ? document.getElementById(section) : null
+    // No town yet: Your Town asks for one.
+    if (onHome && !el && section === 'town') return openPicker()
+    navigate(`${onHome ? `/${location.search}` : `/${carried}`}#${section}`, { replace: onHome })
+    jumpToSection(el)
+  })
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
 
@@ -425,17 +439,18 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </Link>
 
         <div className="sh-place-slot">
-          <HeaderPlaceScope onPickPlace={openPicker} pagePlace={pagePlace} />
+          <HeaderPlaceScope onPickPlace={openPicker} pagePlace={pagePlace} nav={{ current: currentSection, href: sectionHref, go: goSection }} />
         </div>
 
+
         <nav className="sh-nav" aria-label="Main">
-          {navItems.map(({ key, label, href, onClick }) => (
+          {([['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
             <a
-              key={key}
-              href={href}
-              className={'sh-navlink' + (active === key ? ' active' : '')}
-              aria-current={active === key ? 'page' : undefined}
-              onClick={onNavClick(onClick)}
+              key={section}
+              href={sectionHref(section)}
+              className={'sh-navlink' + (currentSection === section ? ' active' : '')}
+              aria-current={currentSection === section ? 'page' : undefined}
+              onClick={goSection(section)}
             >
               {label}
             </a>
@@ -543,7 +558,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />
     </header>
-    <PhoneNav carried={carried} searchHref={searchHref('')} active={active} />
+    <PhoneNav current={currentSection} href={sectionHref} go={goSection} />
     </>
   )
 }

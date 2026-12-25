@@ -6,31 +6,28 @@
 //   5. how we know: sources, methods, corrections, who we are.
 // Search, How it works and Impact have their own pages; their old home anchors lead there (movedHomeSection). Every figure
 // is a real record or an honest empty state (CLAUDE.md, No Fabricated Data).
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
-import MoneyGameModal from '../components/MoneyGameModal'
-import MoneyMovesTeaser from '../components/MoneyMovesTeaser'
+import { useEffect, useRef, useState } from 'react'
+import { PLACE_PICKED_EVENT } from '../hooks/usePlacePick'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
-import { PLACE_PICKED_EVENT, usePlacePick } from '../hooks/usePlacePick'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
+import HomeAbout from '../components/home/HomeAbout'
+import SearchSection from '../components/search/SearchSection'
+import { townSearchPlace } from '../utils/searchSection'
 import SiteFooter from '../components/SiteFooter'
 import { MeetingHighlightsTabs } from '../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
 import { useTopicStories } from '../hooks/useTopicStories'
-import HomeDataStories from '../components/home/HomeDataStories'
 import HomeDoor from '../components/home/HomeDoor'
 import HomeHero, { homeTown } from '../components/home/HomeHero'
 import { movedHomeSection } from '../utils/homeSections'
 import { STATE_CODES } from '../lib/usStates'
 import { stateName } from '../utils/routeMeta'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
 import { homeDrilledPlace } from '../utils/headerPlace'
-import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
-const TEAL = '#0f766e'
 const INK = '#1c1917'
 
 const FONTS = `
@@ -191,71 +188,6 @@ html { scroll-behavior: smooth; }
 }
 `
 
-const TRUST_LINKS = [
-  { to: '/how-it-works', label: 'How it works' },
-  { to: '/how-it-works/sources', label: 'Where our information comes from' },
-  { to: '/how-it-works/coverage', label: 'What we cover' },
-  { to: '/how-it-works/ai', label: 'How we use AI' },
-  { to: '/about#impact', label: 'Our aims' },
-  { to: '/explore', label: 'Take action' },
-  { to: '/corrections', label: 'Ask for a correction' },
-]
-
-/** Where your taxes go: opens the real calculator, which asks for a place when none is known. No figure is shown here. */
-function MoneyHookBanner() {
-  const { location } = useLocationContext()
-  const [modal, setModal] = useState<null | 'estimate' | 'grandkids'>(null)
-
-  return (
-    <section style={{ paddingTop: 22 }}>
-      {/* Compact teal banner — the screenshot's "money on the line" hook. */}
-      <div
-        className="v9-money-hook"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-          flexWrap: 'wrap',
-          background: '#ecfdf5',
-          border: '1px solid #99f6e4',
-          borderRadius: 16,
-          padding: '16px 22px',
-        }}
-      >
-        <span style={{ fontSize: 30, lineHeight: 1, flexShrink: 0 }}>💵</span>
-        <div className="v9-money-hook-text" style={{ flex: 1, minWidth: 0 }}>
-          <div className="font-display" style={{ fontSize: 'clamp(19px, 2.4vw, 23px)', fontWeight: 800, lineHeight: 1.15, color: INK }}>
-            Where your taxes go
-          </div>
-          <div style={{ fontSize: 14, color: '#57534e', marginTop: 4 }}>
-            See what you pay in local taxes and what it pays for. About 90 seconds.{' '}
-            <button type="button" onClick={() => setModal('grandkids')} style={{ background: 'none', border: 0, padding: '4px 0', font: 'inherit', fontWeight: 600, color: '#115e59', textDecoration: 'underline', cursor: 'pointer' }}>
-              Or see how children here do as adults
-            </button>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="v9-money-hook-cta"
-          onClick={() => setModal('estimate')}
-          style={{ background: TEAL, color: '#fff', border: 'none', borderRadius: 999, padding: '12px 24px', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}
-        >
-          See my tax bill
-        </button>
-      </div>
-
-      <MoneyGameModal
-        open={modal !== null}
-        onClose={() => setModal(null)}
-        stateCode={location?.state}
-        city={location?.city || undefined}
-        county={location?.county || undefined}
-        requestedLabel={location?.city || location?.county || location?.state || undefined}
-        initialStage={modal === 'grandkids' ? 'grandkids' : 'estimate'}
-      />
-    </section>
-  )
-}
 
 // ── Page ──────────────────────────────────────────────────────────────────
 export default function HomeV9() {
@@ -263,24 +195,9 @@ export default function HomeV9() {
   const routerLocation = useLocation()
   // A place carried in the address (?state=&city=, e.g. from a header tab on a scoped page) sets the whole page's
   // scope, ahead of the saved location, without overwriting it (#975; CLAUDE.md: filters carry over via the URL).
-  const [urlParams, setUrlParams] = useSearchParams()
+  const [urlParams] = useSearchParams()
   // National chosen in the header or the title (#1285): `?scope=national`, so a refresh, a deep link and the header agree.
   const urlNational = urlParams.get('scope') === 'national'
-  const setUrlNational = useCallback(
-    (on: boolean) =>
-      setUrlParams(
-        (prev) => {
-          const n = new URLSearchParams(prev)
-          if (on) n.set('scope', 'national')
-          else n.delete('scope')
-          // #2337: a level change resets the map's own drill (#2304), so the map follows the scope.
-          n.delete(MAP_STATE_PARAM)
-          return n
-        },
-        { replace: false, preventScrollReset: true },
-      ),
-    [setUrlParams],
-  )
   const urlState = (urlParams.get('state') ?? '').trim().toUpperCase()
   const urlHasPlace = STATE_CODES.includes(urlState)
   // #2719: a state a topic map is drilled into (`map_state`) is the page's place while it lasts; the place before it (the
@@ -299,7 +216,6 @@ export default function HomeV9() {
   const levelPicked = useRef(false)
   // A pick (here or in the header) saves the place and clears any carried ?state=&city= (usePlacePick); the scope then
   // falls back to the new place's natural level.
-  const pickPlace = usePlacePick()
   // A pick re-derives the level for the new place even when the reader had picked one (pickTick re-runs the effect below
   // after the reset, whichever order the pick's renders land in).
   const [pickTick, setPickTick] = useState(0)
@@ -327,26 +243,6 @@ export default function HomeV9() {
     }
     wasNational.current = urlNational
   }, [urlNational, locCity, locState])
-  const pickLevel = (v: Level) => {
-    levelPicked.current = true
-    setLevel(v)
-    if ((v === 'national') !== urlNational) setUrlNational(v === 'national')
-  }
-  // The story title's place control (#1206): The United States sets the level to National (the saved place is kept, as
-  // the level menu's National does); a state or city goes through the header's pick path, so the saved location, the
-  // header label and the level (City / State, from the new place) move together.
-  const applyTitlePlace = (code: string | null, pickedCity: string | null) => {
-    if (!code) {
-      pickLevel('national')
-      return
-    }
-    pickPlace(
-      pickedCity
-        ? { state: code, city: pickedCity, county: '' }
-        : { state: code, city: '', county: '', granularity: 'state' },
-    )
-  }
-
   // The active scope flows from `level` into every place-scoped query below.
   const effLevel: Level = drilledPlace ? (locCity ? 'city' : 'state') : urlNational ? 'national' : level
   const national = effLevel === 'national' || !locState
@@ -403,7 +299,8 @@ export default function HomeV9() {
   // ── Real data ──
   // What's New, Contested and Raised Eyebrows, shared with the Your town pages (#4204).
   const highlights = useMeetingHighlights({ national, stateCode, city })
-  const { when } = highlights
+  const nationwide = useMeetingHighlights({ national: true, stateCode: undefined, city: undefined })
+  const local = !national && Boolean(stateCode)
 
   // The place home shows goes through each door with the reader.
   const doorParams = new URLSearchParams()
@@ -427,60 +324,48 @@ export default function HomeV9() {
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
-      <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />
-      <HomeDataStories stateCode={stateCode} city={city ?? null} onPlaceApply={applyTitlePlace} />
-
-      <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
-        <div style={{ textAlign: 'center', margin: '6px 0 22px' }}>
-          <HomeDoor to={`/stories${doorQuery}`} label="All data stories" />
+      {!town && local && <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />}
+      {(town || local) && (
+        <div id="town" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
+          {town && <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />}
+          {local && (
+            <section className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px 32px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '30px 0 0' }}>
+                <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: 0, color: '#1c1917' }}>
+                  {city ? `${city}, ${stateCode}` : (stateName(stateCode!) ?? stateCode)}
+                </h2>
+                <HomeDoor to={`/your-town${doorQuery}`} label={city ? `Open ${city}'s page` : 'Open your town'} />
+              </div>
+              <MeetingHighlightsTabs data={highlights} placeLabel={placeLabel} national={false} />
+            </section>
+          )}
         </div>
-        <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '30px 0 0' }}>
-          <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: 0, color: '#1c1917' }} data-testid="places-heading">
-            {national || !stateCode ? 'Meetings across the country' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
-          </h2>
-          <HomeDoor to={`/your-town${doorQuery}`} label={!national && stateCode && city ? `Open ${city}'s page` : 'Open your town'} />
+      )}
+
+      <div id="national" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
+        {!town && !local && <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />}
+        <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
+          <div style={{ textAlign: 'center', margin: '6px 0 22px' }}>
+            <HomeDoor to={`/stories${doorQuery}`} label="All data stories" />
+          </div>
+          <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)', paddingBottom: 44 }}>
+            <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
+              Meetings across the country
+            </h2>
+            <MeetingHighlightsTabs data={nationwide} placeLabel="the U.S." national />
+          </section>
         </div>
-        <MeetingHighlightsTabs data={highlights} placeLabel={placeLabel} national={national} />
-        </section>
-
-        <MoneyHookBanner />
-
-        <section style={{ marginTop: 16, paddingBottom: 44 }}>
-          <MoneyMovesTeaser
-            national={national}
-            stateCode={stateCode}
-            city={city}
-            county={stateCode && location?.state === stateCode ? location?.county || undefined : undefined}
-            window={when.window}
-            placeLabel={placeLabel}
-          />
-        </section>
       </div>
 
-      <section aria-labelledby="home-trust-h" style={{ background: '#fff', borderTop: '1px solid #e7e5e4' }} data-testid="home-trust">
-        <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '32px 24px 40px' }}>
-          <h2 id="home-trust-h" className="font-display" style={{ fontSize: 24, fontWeight: 700, margin: 0, color: INK }}>
-            How we know
-          </h2>
-          <p style={{ fontSize: 16, color: '#44403c', lineHeight: 1.5, margin: '8px 0 0', maxWidth: '46em' }}>
-            We read public records: meeting videos, agendas, votes, budgets and nonprofit filings. We link to the
-            records behind what we say. CommunityOne is a nonprofit, and the site is free.
-          </p>
-          <p data-neutral-line="" style={{ fontSize: 14, color: '#44403c', lineHeight: 1.5, margin: '8px 0 0', maxWidth: '46em' }}>
-            {NEUTRAL_LINE}
-          </p>
-          <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: '4px 24px' }}>
-            {TRUST_LINKS.map((l) => (
-              <li key={l.to}>
-                <Link to={l.to} className="v9-trust-link">
-                  {l.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <HomeAbout />
+
+      {/* Search on home itself (#5277): held to the reader's town when home leads with it. */}
+      <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px 40px' }}>
+        <SearchSection
+          boxOnly
+          place={town ? townSearchPlace({ jurisdiction_type: 'city', name: town.name, state_code: town.stateCode, state: stateName(town.stateCode) }) : undefined}
+        />
+      </div>
       </main>
       <SiteFooter />
     </div>

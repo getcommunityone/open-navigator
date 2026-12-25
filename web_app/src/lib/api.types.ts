@@ -14591,6 +14591,28 @@ export interface components {
             step: string;
         };
         /**
+         * LeadDecision
+         * @description The one decision a meeting's card leads with (``_add_lead_decisions``).
+         */
+        LeadDecision: {
+            /** Decision Headline */
+            decision_headline: string;
+            /** Decision Statement */
+            decision_statement?: string | null;
+            /** Event Decision Id */
+            event_decision_id: string;
+            /** No */
+            no?: number | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Primary Theme */
+            primary_theme?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Yes */
+            yes?: number | null;
+        };
+        /**
          * LeanTotals
          * @description National totals of Jev's meeting readings (#1122), from ``data_center_meeting_lean``. AI readings of the
          *     transcripts, never counted speakers; never narrowed by the scope.
@@ -15472,8 +15494,11 @@ export interface components {
             jump_url?: string | null;
             /** Jurisdiction */
             jurisdiction?: string | null;
+            lead_decision?: components["schemas"]["LeadDecision"] | null;
             /** Meeting Id */
             meeting_id?: number | null;
+            /** Meeting Summary */
+            meeting_summary?: string | null;
             /** Minutes Url */
             minutes_url?: string | null;
             /** Openpublica Meeting Id */
@@ -21098,8 +21123,12 @@ export interface components {
         };
         /** StageReportRow */
         StageReportRow: {
+            /** Added 24H */
+            added_24h?: number | null;
             /** Breakdown */
             breakdown?: components["schemas"]["StageBreakdownEntry"][];
+            /** Discover Found 24H */
+            discover_found_24h?: number | null;
             /**
              * Done
              * @default 0

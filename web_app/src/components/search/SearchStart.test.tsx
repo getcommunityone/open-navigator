@@ -1,4 +1,4 @@
-// #5199: before a search the page offers words to try and the browse lists, and nothing else.
+// #5199: before a search the page offers the most discussed questions; SearchBrowse lists stay for /search.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -15,10 +15,11 @@ function page(stateCode?: string): string {
     place: [],
     cause: [],
   })
+  client.setQueryData(['search-start-questions'], [{ question_id: 'q9', canonical_text: 'Should we test things?', discussion_meeting_count: 2 }])
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SearchStart stateCode={stateCode} onTry={() => undefined} />
+        <SearchStart stateCode={stateCode} onPick={() => undefined} />
         <SearchBrowse stateCode={stateCode} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -32,9 +33,9 @@ describe('the Search page before a search', () => {
     expect(out).not.toMatch(/href="\/(who-governs|data-explorer|where-towns-stand)/)
   })
 
-  it('keeps the words to try and the four browse lists', () => {
+  it('offers the most discussed questions, and the four browse lists', () => {
     const out = page('AL')
-    expect(out).toContain('Try a search in AL')
+    expect(out).toContain('Should we test things?')
     for (const name of ['questions', 'topics', 'causes', 'places']) expect(out).toContain(`Browse ${name}`)
   })
 })

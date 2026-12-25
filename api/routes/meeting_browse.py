@@ -91,6 +91,21 @@ BodyType = Literal[
 ]
 
 
+class LeadDecision(BaseModel):
+    """The one decision a meeting's card leads with (``_add_lead_decisions``)."""
+
+    event_decision_id: str
+    # Named so the privacy pass (TEXT_FIELDS) shortens residents' names in it.
+    decision_headline: str
+    decision_statement: str | None = None
+    outcome: str | None = None
+    primary_theme: str | None = None
+    yes: int | None = None
+    no: int | None = None
+    # "split_vote" (a No vote is recorded) or "both_sides" (a view against is recorded); null when neither is.
+    reason: str | None = None
+
+
 class MeetingCard(HeadlineFields):
     """A single meeting browse card — real data only; NULL/0/empty are honest.
 
@@ -137,6 +152,9 @@ class MeetingCard(HeadlineFields):
     # when the body is not known.
     body_type: Optional[str] = None
     body_type_label: Optional[str] = None
+    # The stored AI summary and the decision to lead with; analyzed meetings only.
+    meeting_summary: str | None = None
+    lead_decision: LeadDecision | None = None
 
 
 class BodyCount(BaseModel):
@@ -618,6 +636,47 @@ def _recent_union_sql(
     return count_sql, list_sql, params
 
 
+# A decision with a recorded No vote leads, then one with a recorded view against; otherwise the meeting's first.
+# Votes on its own agenda and minutes never lead. Time spent per decision isn't recorded, so it isn't ranked.
+_LEAD_DECISION_SQL = """
+    SELECT em.event_meeting_id, em.meeting_summary, d.*
+    FROM event_meeting em
+    LEFT JOIN LATERAL (
+        SELECT x.event_decision_id, x.headline AS decision_headline, x.decision_statement, x.outcome, x.primary_theme,
+               CASE WHEN x.vote_tally->>'yes' ~ '^[0-9]+$' THEN (x.vote_tally->>'yes')::int END AS yes,
+               CASE WHEN x.vote_tally->>'no' ~ '^[0-9]+$' THEN (x.vote_tally->>'no')::int END AS no,
+               CASE WHEN jsonb_typeof(x.competing_views->'counter_views') = 'array'
+                    THEN jsonb_array_length(x.competing_views->'counter_views') ELSE 0 END AS against
+        FROM event_decision x
+        WHERE x.c1_event_id = em.c1_event_id
+          AND x.headline IS NOT NULL
+          AND x.headline !~* '\y(agenda|minutes|adjourn|adjournment|call to order|roll call)\y'
+        ORDER BY (CASE WHEN x.vote_tally->>'no' ~ '^[1-9]' THEN 1 ELSE 0 END) DESC,
+                 against DESC, x.decision_id, x.event_decision_id
+        LIMIT 1
+    ) d ON TRUE
+    WHERE em.event_meeting_id = ANY($1::int[])
+"""
+
+
+async def _add_lead_decisions(conn: Any, cards: list[MeetingCard]) -> None:
+    """Fill ``meeting_summary`` and ``lead_decision`` on the page's analyzed meetings, in one query."""
+    by_id = {c.meeting_id: c for c in cards if c.meeting_id is not None}
+    if not by_id:
+        return
+    for row in await conn.fetch(_LEAD_DECISION_SQL, list(by_id)):
+        card = by_id[row["event_meeting_id"]]
+        card.meeting_summary = row["meeting_summary"]
+        if not row["event_decision_id"]:
+            continue
+        reason = "split_vote" if row["no"] else "both_sides" if row["against"] else None
+        card.lead_decision = LeadDecision(
+            reason=reason,
+            **{k: row[k] for k in (
+                "event_decision_id", "decision_headline", "decision_statement", "outcome", "primary_theme", "yes", "no")},
+        )
+
+
 def _iso_date(value: Any) -> Optional[str]:
     """Render a date/value as an ISO 'YYYY-MM-DD' string, or None."""
     if value is None:
@@ -957,6 +1016,12 @@ async def list_meetings(
             raise HTTPException(status_code=500, detail="Failed to load meetings")
 
         items = [_build_card(r) for r in rows]
+        # An extra on each card: the list is still served when it can't be read.
+        try:
+            async with pool.acquire() as conn:
+                await _add_lead_decisions(conn, items)
+        except (asyncpg.PostgresError, OSError) as e:
+            logger.warning("Lead decisions not added to the meetings list: {}", e)
         span.set_attribute("meetings.card_count", len(items))
         logger.info(
             "🗂️ Meetings list -> {}/{} cards (sort={}, topic={}, state={}, city={})",
