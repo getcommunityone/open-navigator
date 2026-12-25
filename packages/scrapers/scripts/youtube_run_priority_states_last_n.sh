@@ -370,6 +370,10 @@ should_yield_lock() {
     echo "=== $msg ==="
     return 0
   fi
+  if [[ "$ec" -eq 2 ]]; then
+    echo "ERROR: Invalid MAX_HOURS or YIELD_WINDOW configuration; exiting (2)." >&2
+    exit 2
+  fi
   if [[ "$ec" -ne 0 ]]; then
     echo "WARN: lock_window check failed (exit $ec); continuing." >&2
   fi
@@ -441,7 +445,7 @@ run_catalog() {
         "$PYTHON" packages/scrapers/src/scrapers/youtube/load_youtube_events_to_postgres.py \
         "${cat_argv[@]}" "${extra[@]}" || true
     fi
-  done < <(export STATES DATABASE_URL="${DATABASE_URL:-}" ROUND_ROBIN=1; list_jurisdictions)
+  done < <(export STATES DATABASE_URL="${DATABASE_URL:-}" ROUND_ROBIN=1; list_jurisdictions 9>&-)
 }
 
 run_captions() {

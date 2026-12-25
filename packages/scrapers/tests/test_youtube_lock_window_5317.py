@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -82,7 +83,7 @@ def test_priority_script_syntax_and_yield_releases_lock(tmp_path: Path) -> None:
     assert syntax.returncode == 0, syntax.stderr
 
     # Minimal stub python that satisfies lock_window (real module) and exits cleanly for any other call.
-    real_python = Path(os.environ.get("PYTHON", os.sys.executable))
+    real_python = Path(os.environ.get("PYTHON", sys.executable))
     lock_file = tmp_path / "youtube.lock"
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
