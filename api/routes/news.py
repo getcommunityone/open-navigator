@@ -413,11 +413,17 @@ async def get_news_detail(news_story_id: str) -> NewsDetail:
                     row = await conn.fetchrow(_NEWS_DETAIL_FROM_LOCAL_SQL, news_story_id)
                 except asyncpg.exceptions.UndefinedTableError:
                     row = None
+            if row is not None:
+                await ensure_place_names(conn, [row["state_code"]])
+        if row is not None:
+            await ensure_officials()
     except Exception as exc:
         logger.exception("news detail failed")
         raise HTTPException(status_code=503, detail="News is unavailable right now.") from exc
 
-    if row is None:
+    # #5298: the story page runs the list's gates (name gate, school topics, http links), so a story the list
+    # withholds can't be read at /news/:id either. A withheld story answers like one we don't hold.
+    if row is None or not apply_gates([dict(row)])[0]:
         raise HTTPException(status_code=404, detail="News story not found.")
 
     url_kind = row["url_kind"] or "article"
