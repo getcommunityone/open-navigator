@@ -332,6 +332,12 @@ def _name_before(plain: str, pos: int, given: frozenset[str] = frozenset()) -> b
 
 # The chair's sign-up sheet: "Mike Smith, 96 Maple Street".
 _ADDR_AFTER_NAME = re.compile(rf"((?:\b[A-Z][a-z'’\-]+|\b[A-Z]\.),\s+)((?i:{_NUM_ADDR}))")
+# #5345: a speaker giving an address with no street word ("Pat Example, 12 Brookfield."). Only right after a full name,
+# only when the number isn't a year and the one or two capitalised words end the clause.
+_ADDR_AFTER_NAME_NO_SUFFIX = re.compile(
+    r"((?:\b[A-Z][a-z'’\-]+)\s+(?:[A-Z]\.|[A-Z][a-z'’\-]+),\s+)"
+    rf"((?!(?:19|20)\d\d\b)\d{{1,5}}(?:\s+(?!(?i:{STREET_SUFFIX})\b)[A-Z][a-z'’\-]{{2,}}){{1,2}})(?=\s*(?:[.,;!?]|$))"
+)
 
 # Cues before a name. Strong ones take lower-case words; weak ones need a capitalised or known given name.
 _STRONG_CUE = re.compile(
@@ -467,7 +473,7 @@ class NameRedactor:
 
     def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
         edits: list[tuple[int, int, str]] = []
-        for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_BARE):
+        for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_AFTER_NAME_NO_SUFFIX, _ADDR_BARE):
             for m in rx.finditer(plain):
                 # A business's or public place's address stays (#4420); one after "I live at" or a name never does.
                 # "Mike Smith, 96 Maple Street" is a person's; "Main Street Grill, 45 Broad Street" is the business's.

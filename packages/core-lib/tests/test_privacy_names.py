@@ -343,3 +343,23 @@ def test_real_place_with_church_plant_or_business_word_keeps_address():
         out = redact_person_names(text)
         assert ADDRESS_MASK not in out, out
 
+
+
+def test_a_speakers_address_with_no_street_word_is_removed():
+    # #5345: made-up person and street.
+    assert red("Pat Example, 12 Brookfield. I want to talk about jobs") == (
+        f"Pat E., {ADDRESS_MASK}. I want to talk about jobs"
+    )
+    assert ADDRESS_MASK in red("Thank you. Pat E., 4 Fox Hollow, and I rent there.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The plan was adopted in Tuscaloosa County, 2026 Budget.",
+        "See Public Hearing, 3 items were on the list.",
+        "Since Monday Morning, 40 people have written to us.",
+    ],
+)
+def test_years_and_counts_after_a_comma_are_not_addresses(text):
+    assert ADDRESS_MASK not in red(text)
