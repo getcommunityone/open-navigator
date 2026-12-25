@@ -1,0 +1,60 @@
+"""Unit tests for private shelter location withholding rules (#5272).
+
+Uses synthetic placeholder names only — never real domestic violence shelter names,
+addresses, or coordinates.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MODEL_PATH = REPO_ROOT / "dbt_project" / "models" / "marts" / "homeless_resource.sql"
+
+
+def _extract_withhold_regex() -> re.Pattern[str]:
+    sql = MODEL_PATH.read_text(encoding="utf-8")
+    m = re.search(r"t\.txt\s*~\*\s*'((?:[^']|'')+)'\s*\)\s*as\s+location_withheld_direct", sql, re.S)
+    assert m, "Could not locate location_withheld_direct regex in homeless_resource.sql"
+    pg_pat = m.group(1).replace("''", "'")
+    py_pat = pg_pat.replace(r"\m", r"\b").replace(r"\M", r"\b")
+    return re.compile(py_pat, re.IGNORECASE)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Example Domestic Violence Shelter", True),
+        ("Example Domestic Abuse Hotline", True),
+        ("Example Battered Women Shelter", True),
+        ("Example Family Violence Center", True),
+        ("Example Safe House", True),
+        ("Example Safehouse", True),
+        ("Example Intimate Partner Violence Services", True),
+        ("Example Sexual Assault Crisis Center", True),
+        ("Example Rape Crisis Line", True),
+        ("Example DV Shelter", True),
+        ("Example Women's Crisis Center", True),
+        ("Example Women’s Crisis Center", True),
+        ("Example Violence Centers", True),
+        ("Example City Food Pantry", False),
+        ("Example Homeless Day Shelter", False),
+        ("Example Family Emergency Shelter", False),
+    ],
+)
+def test_private_shelter_pattern_matches_expected_terms(text: str, expected: bool) -> None:
+    pat = _extract_withhold_regex()
+    assert bool(pat.search(text)) is expected
+
+
+def test_location_withheld_propagates_across_normalized_name_city_state() -> None:
+    sql = MODEL_PATH.read_text(encoding="utf-8")
+    assert "withheld_keys" in sql
+    assert "location_withheld_direct" in sql
+    assert "wk.state_code = tr.state_code" in sql
+    assert "wk.city_key = tr.city_key" in sql
+    assert "wk.name_key = tr.name_key" in sql
+    assert "location_withheld::boolean" in sql
