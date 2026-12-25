@@ -62,11 +62,11 @@ describe('BrowseCauses place scope (#5304)', () => {
       { key: ['browse-causes', 'AL', null], data: { causes: [], total: 0 } },
       { key: ['browse-causes', null, null], data: { causes: NATIONAL_CAUSES, total: 2 } },
     ])
-    expect(html).toContain('Nationwide causes')
-    expect(html).toContain("cause counts aren&#x27;t available for AL yet")
+    expect(html).toContain('No cause data for AL; showing nationwide causes.')
     expect(html).not.toContain('No causes discussed in AL yet.')
     expect(html).toContain('Housing')
     expect(html).toContain('Climate')
+    expect(html).not.toContain('>40<')
     expect(html).toContain('cause=all state=AL city=none')
   })
 
@@ -75,9 +75,9 @@ describe('BrowseCauses place scope (#5304)', () => {
       { key: ['browse-causes', 'AL', 'Tuscaloosa'], data: { causes: [], total: 0 } },
       { key: ['browse-causes', null, null], data: { causes: NATIONAL_CAUSES, total: 2 } },
     ])
-    expect(html).toContain('Nationwide causes')
-    expect(html).toContain("cause counts aren&#x27;t available for Tuscaloosa yet")
+    expect(html).toContain('No cause data for Tuscaloosa; showing nationwide causes.')
     expect(html).not.toContain('No causes discussed in Tuscaloosa yet.')
+    expect(html).not.toContain('>40<')
     expect(html).toContain('cause=all state=AL city=Tuscaloosa')
   })
 
@@ -86,7 +86,7 @@ describe('BrowseCauses place scope (#5304)', () => {
       { key: ['browse-causes', 'AL', null], data: { causes: [], total: 0 } },
       { key: ['browse-causes', null, null], data: { causes: NATIONAL_CAUSES, total: 2 } },
     ])
-    expect(html).toContain('Nationwide causes')
+    expect(html).toContain('No cause data for AL; showing nationwide causes.')
     expect(html).toContain('cause=housing state=AL city=none')
   })
 
@@ -102,7 +102,8 @@ describe('BrowseCauses place scope (#5304)', () => {
     const html = renderWithCache('/browse-causes?state=AL', [
       { key: ['browse-causes', 'AL', null], data: { causes: [NATIONAL_CAUSES[0]], total: 1 } },
     ])
-    expect(html).not.toContain('Nationwide causes')
+    expect(html).not.toContain('showing nationwide causes')
+    expect(html).toContain('>40<')
     expect(html).toContain('Housing')
   })
 })

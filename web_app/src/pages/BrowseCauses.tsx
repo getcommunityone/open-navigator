@@ -202,7 +202,7 @@ export default function BrowseCauses() {
           <div className="mb-4">
             {usingNationwide && placeLabel && (
               <p className="mb-2 text-xs font-medium text-gray-600">
-                Nationwide causes — cause counts aren&apos;t available for {placeLabel} yet.
+                No cause data for {placeLabel}; showing nationwide causes.
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +226,7 @@ export default function BrowseCauses() {
                     >
                       <span aria-hidden="true">{cause.icon}</span>
                       {cause.name}
-                      {cause.meeting_count != null && cause.meeting_count > 0 && countBadge(cause.meeting_count, on)}
+                      {!usingNationwide && cause.meeting_count != null && cause.meeting_count > 0 && countBadge(cause.meeting_count, on)}
                     </button>
                   )
                 })
