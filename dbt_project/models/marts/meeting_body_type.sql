@@ -95,16 +95,31 @@ resolved as (
         m.state,
         m.meeting_date,
         case
-            when b.raw_type is null then null
-            when b.raw_type <> 'governing_board' then b.raw_type
-            when m.jurisdiction_type ilike '%county%' then 'county_commission'
-            when m.jurisdiction_type ilike '%school%' then 'school_board'
+            when b.raw_type is not null and b.raw_type <> 'governing_board' then b.raw_type
+            when b.raw_type = 'governing_board' and m.jurisdiction_type ilike '%county%' then 'county_commission'
+            when b.raw_type = 'governing_board' and m.jurisdiction_type ilike '%school%' then 'school_board'
             when b.raw_type = 'governing_board' then 'council'
+            when j.body_type is not null then j.body_type
+            else null
         end as body_type,
-        b.body_name,
-        b.body_source
+        case
+            when b.raw_type is not null then b.body_name
+            else null
+        end as body_name,
+        case
+            when b.raw_type is not null then b.body_source
+            when j.body_type is not null then 'jev'
+            else null
+        end as body_source
     from meetings as m
     left join best as b on b.video_id = m.video_id
+    left join (
+        select video_id, body_type
+        from {{ ref('stg_jev__meeting_body') }}
+        where body_type is not null
+          and body_type <> 'unknown'
+          and body_type_confidence >= {{ var('jev_body_type_min_confidence', 0.7) }}
+    ) as j on j.video_id = m.video_id
 )
 
 select
