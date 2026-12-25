@@ -4,7 +4,7 @@ branch: feat/5260-traffic-safety-topic-site
 title: "feat(web_app): traffic safety gets its own topic site, off by default"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: coordinator (the session that wrote the change; no second reader)
+reviewer: second reader (a separate session from the author), after the coordinator's first pass
 verdict: approve-with-nits
 ---
 
@@ -22,7 +22,12 @@ A front page and menu for traffic safety, off by default, drawn from the story's
 
 ## Findings
 ### Blocking
-None.
+Found by the second reader and fixed on this branch:
+- `/api/traffic-safety/streets` compared city names on letters and digits only, so "Saint Louis" and "St. Louis" were
+  different towns and the page could show no crashes for a town that has them (the old doc also gave an example that hid
+  this). Both sides now read the whole words Saint, Fort and Mount as St, Ft and Mt (tested with "ST. LOUIS" and
+  "SAINT LOUIS"; the same expression checked with a read-only SELECT on the local Postgres). The doc is corrected.
+
 ### Should fix
 None open.
 ### Nits
@@ -30,4 +35,4 @@ None open.
 - The page has not been seen on real data.
 
 ## Verdict
-**approve-with-nits**, held for the owner.
+**approve-with-nits**. Run here: `tests/test_api_deadly_crash_points.py`; CI runs the rest.
