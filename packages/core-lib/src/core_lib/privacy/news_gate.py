@@ -1,8 +1,8 @@
 """The headline gate for news stories (#1834): the Python side of the dbt macro ``news_gate``.
 
 ``news_story`` (dbt) keeps a headline only when none of these rules fires; ``GET /api/news`` runs the same rules again as a
-second layer, with the place's own officials. The word lists are copies of the dbt seeds ``news_withhold_terms`` and
-``news_given_name_ordinary_words`` (a test in ``tests/test_api_news.py`` fails when they drift); the given names are
+second layer, with the place's own officials. The word lists are copies of the dbt seeds ``news_withhold_terms``,
+``news_given_name_ordinary_words`` and ``news_non_person_names`` (a test in ``tests/test_api_news.py`` fails when they drift); the given names are
 ``core_lib.privacy.given_names``, the list ``news_given_names`` was exported from. Conservative: it errs toward withholding.
 A bare surname with no other cue can pass.
 """
@@ -25,7 +25,12 @@ WITHHOLD_TERMS_CASE_SENSITIVE: frozenset[str] = frozenset(['ICE'])
 ORDINARY_WORDS: frozenset[str] = frozenset(
     ["art", "bill", "camera", "case", "chase", "chip", "court", "day", "development", "family", "grant", "homeowners", "hope", "housing", "investment", "laws", "long", "major", "may", "miles", "owner", "partnership", "power", "price", "red", "said", "sue", "summer", "supreme", "will", "worth"]
 )
+# Business and building names that hold a given name (seed news_non_person_names, #5295). A short reviewed list of exact
+# phrases, lower-case letters and spaces. Only the words inside a matched phrase are excused: the same word elsewhere in
+# the headline ("Rural King manager John King") still counts as a name.
+NON_PERSON_PHRASES: frozenset[str] = frozenset(["benjamin barnes ymca", "rural king"])
 
+_NON_PERSON_RE = re.compile(r"\b(" + "|".join(sorted(NON_PERSON_PHRASES)) + r")\b")
 _TERM_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS)) + r")\b", re.IGNORECASE)
 _TERM_CS_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS_CASE_SENSITIVE)) + r")\b")
 _INITIAL_RE = re.compile(r"(^|[^A-Za-z.])[A-Z]\.\s")
@@ -93,10 +98,10 @@ def is_place_phrase_word(title: str, word: str, state_code: str | None, place_na
 def given_name_tokens(title: str, state_code: str | None = None, place_names: Iterable[str] = ()) -> set[str]:
     """Words of the headline (hyphens split, any case) that are given names and not also ordinary words, minus a word
     that is part of a place name of the story's state ("Walker County"; "Jackson council" with Jackson in
-    ``place_names``)."""
+    ``place_names``). Words inside a ``NON_PERSON_PHRASES`` match are not read at all."""
     places = list(place_names)
     return {
-        w for w in _WORD_RE.findall(title.lower())
+        w for w in _WORD_RE.findall(_NON_PERSON_RE.sub(" ", title.lower()))
         if w in given_names() and w not in ORDINARY_WORDS and not is_place_name_word(title, w, state_code)
         and not (places and is_place_phrase_word(title, w, state_code, places))
     }

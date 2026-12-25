@@ -31,6 +31,9 @@ interface NewsDetailData {
   citations: NewsCitation[]
 }
 
+// The saved copy is of the publisher's homepage where the headline appeared, not of the article (#4916, #5294).
+const ARCHIVE_LABEL = 'Saved homepage at the Internet Archive'
+
 function formatDate(iso: string | null): string | null {
   if (!iso) return null
   const d = new Date(iso)
@@ -104,6 +107,7 @@ export default function NewsDetail() {
   const place = story.jurisdiction_name || story.state_code || null
   const metaParts = [story.publisher, story.author, publishedDate, place].filter(Boolean)
   const isSearchLink = story.url_kind === 'search'
+  const sourceLinkHint = isSearchLink ? 'Use the search link above to find the article.' : 'Use the source link above to read the article.'
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
@@ -147,7 +151,7 @@ export default function NewsDetail() {
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 transition-colors"
             >
               <ArchiveBoxIcon className="h-4 w-4" aria-hidden="true" />
-              View archived copy (archive.org)
+              {ARCHIVE_LABEL}
             </a>
           )}
         </div>
@@ -158,8 +162,7 @@ export default function NewsDetail() {
             <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">{story.summary}</p>
           ) : (
             <p className="text-sm text-gray-600">
-              No summary is on file for this news item yet. Use the source link above
-              {story.archive_url ? ' or the archive.org snapshot' : ''} to read the article.
+              No summary is on file for this news item yet. {sourceLinkHint}
             </p>
           )}
         </section>
@@ -170,7 +173,7 @@ export default function NewsDetail() {
             <ul className="space-y-2 text-sm">
               {story.citations.map((c, idx) => (
                 <li key={`${c.kind}-${idx}`} className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2">
-                  <span className="font-medium text-gray-800">{c.label}:</span>
+                  <span className="font-medium text-gray-800">{c.kind === 'archive' ? ARCHIVE_LABEL : c.label}:</span>
                   <a
                     href={c.url}
                     target="_blank"

@@ -35,6 +35,8 @@ export interface RankingPlace {
 }
 
 export interface RankingsResponse {
+  /** Months of meetings the rankings cover. */
+  window_months: number
   topic: { topic_id: number; slug: string; name: string }
   national: {
     against_share: number | null

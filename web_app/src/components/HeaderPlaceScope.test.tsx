@@ -35,7 +35,7 @@ describe('HeaderPlaceScope on a town page (#4576, #5131)', () => {
     saved = { state: 'MA', city: 'Boston' }
     const h = html('/stories', null)
     expect(h).toMatch(/<a[^>]*data-side="national"[^>]*aria-current="true"|<a[^>]*aria-current="true"[^>]*data-side="national"/)
-    expect(h).toContain('Your Town · Boston, MA')
+    expect(h).toContain('>Boston, MA</span>')
   })
 
   it('without a page town (still loading, or another page), falls back to the saved town', () => {

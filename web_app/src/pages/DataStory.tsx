@@ -10,7 +10,6 @@ import { errorStatus, fetchChoiceResults, fetchStancePack, postStanceChoice, typ
 import StoryNextButton from '../components/stance/StoryNextButton'
 import PlaceControl from '../components/stance/PlaceControl'
 import ScopeBar from '../components/stance/ScopeBar'
-import StorySoundToggle from '../components/stance/StorySoundToggle'
 import ScopeNote from '../components/stance/ScopeNote'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import HowCalculated from '../components/stance/HowCalculated'
@@ -324,7 +323,7 @@ function DataStoryForScope({ placeScope, placePending, site }: { placeScope: Sto
     board.attach()
     return () => board.dispose()
   }, [board])
-  // Sound is set in Settings or on the story bar (#1319, #5158); follow it live.
+  // Sound is set in Settings (#1319, #5281); follow it live.
   useEffect(() => {
     const on = (e: Event) => {
       const next = Boolean((e as CustomEvent<boolean>).detail)
@@ -870,7 +869,6 @@ function DataStoryForScope({ placeScope, placePending, site }: { placeScope: Sto
             <ScopeNote short={placeScope.resolved.short ?? placeScope.resolved.reason} full={placeScope.resolved.reason} level={placeScope.resolved.level} />
           ) : undefined
         }
-        extra={<StorySoundToggle />}
         close={<StoryClose to={storyCloseHref(storyId, askedQuery)} escape={!dialogOpen} />}
         title={story.title}
         shareTitle={shareCopy.title}
@@ -920,7 +918,6 @@ function DataStoryForScope({ placeScope, placePending, site }: { placeScope: Sto
         stateCode={stateCode}
         stateName={stateName}
         city={city}
-        current={screens[active]?.eyebrow ?? ''}
         // #5146: keep only the clean primary tab bar (`shortcuts`); remove the redundant 16-step second row.
         shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         placeOpen={placeOpen}

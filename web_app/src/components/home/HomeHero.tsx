@@ -1,5 +1,6 @@
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
+import HomeYourTown from './HomeYourTown'
 
 export interface HomeTown {
   stateCode: string
@@ -35,9 +36,16 @@ export function homeTown(
 }
 
 /**
- * Home (`/`) always opens directly on the live tile map (#5116) — neither forcing a ZIP-code entry wall
- * nor hijacking the first screen with the saved town's weekly block (which lives on Your Town).
+ * The top of home (`/`): a reader with a town sees its stories and what's coming up first, and the map below. With no town,
+ * home opens on the map. The header holds the town picker and the main sections, so neither is repeated here.
  */
-export default function HomeHero(_props: { town: HomeTown | null; query?: string }) {
-  return null
+export default function HomeHero({ town }: { town: HomeTown | null; query?: string }) {
+  if (!town) return null
+  return (
+    <section className="border-b border-gray-200 bg-white" data-testid="home-hero">
+      <div className="mx-auto max-w-6xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+        <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
+      </div>
+    </section>
+  )
 }
