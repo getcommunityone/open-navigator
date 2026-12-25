@@ -34,8 +34,8 @@
   transition: opacity 0.6s ease;
   background: linear-gradient(25deg, rgba(10, 20, 30, 0.5) 0%, rgba(10, 20, 30, 0.22) 42%, rgba(10, 20, 30, 0.05) 68%, rgba(10, 20, 30, 0) 100%);
 }
-/* The words carry their own shade, as tall as they are, so the rest of the picture stays clear (#4384). Checked on all 35
-   pictures: at least 4.5 to 1 for the white words (web_docs/docs/development/story-pictures.md). */
+/* The words carry a strong dark shade across the full card height so white text stays readable over busy video frames and
+   slides (#4384, #5347). */
 .story-card__text {
   z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box. The z-index keeps that
                  ::after in this layer, so the picture's credit (z-index 2) sits above it and its links work. */
