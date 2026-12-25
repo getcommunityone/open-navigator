@@ -427,7 +427,7 @@ export default function HomeV9() {
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
-      <HomeHero town={town} query={doorQuery} topics={homeTopics} />
+      <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />
       <HomeDataStories stateCode={stateCode} city={city ?? null} onPlaceApply={applyTitlePlace} />
 
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
