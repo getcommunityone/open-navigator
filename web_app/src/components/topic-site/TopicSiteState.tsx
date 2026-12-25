@@ -105,15 +105,13 @@ function StateFacts({ site, code, city }: { site: TopicSite; code: string; city:
   )
 }
 
-/** The state page of a topic site: the state's own record, or the list of states to choose from. */
-export default function TopicSiteState({ site, stateCode, city }: { site: TopicSite; stateCode: string | null | undefined; city?: string | null }) {
-  const section = site.sections.find((s) => s.extra === 'state')!.id
+/** Every state but the one shown, each opening the same page of the site for that state. */
+export function StateLinks({ site, section, except }: { site: TopicSite; section: string; except: string | null | undefined }) {
   return (
     <>
-      {stateCode && <StateFacts site={site} code={stateCode} city={city} />}
-      <h2 className="mt-10 text-xl font-bold text-gray-900">{stateCode ? 'Another state' : 'Choose your state'}</h2>
+      <h2 className="mt-10 text-xl font-bold text-gray-900">{except ? 'Another state' : 'Choose your state'}</h2>
       <ul className="mt-3 grid grid-cols-2 gap-x-4 sm:grid-cols-3 lg:grid-cols-5" data-testid="topic-site-states">
-        {STATE_CODES.filter((c) => c !== stateCode && STATE_CODE_TO_NAME[c]).map((c) => (
+        {STATE_CODES.filter((c) => c !== except && STATE_CODE_TO_NAME[c]).map((c) => (
           <li key={c}>
             <Link to={siteHref(site.slug, section, { stateCode: c })} className="block py-1.5 text-base text-teal-800 underline underline-offset-2">
               {STATE_CODE_TO_NAME[c]}
@@ -121,6 +119,17 @@ export default function TopicSiteState({ site, stateCode, city }: { site: TopicS
           </li>
         ))}
       </ul>
+    </>
+  )
+}
+
+/** The state page of a topic site: the state's own record, or the list of states to choose from. */
+export default function TopicSiteState({ site, stateCode, city }: { site: TopicSite; stateCode: string | null | undefined; city?: string | null }) {
+  const section = site.sections.find((s) => s.extra === 'state')!.id
+  return (
+    <>
+      {stateCode && <StateFacts site={site} code={stateCode} city={city} />}
+      <StateLinks site={site} section={section} except={stateCode} />
     </>
   )
 }

@@ -9,7 +9,7 @@ import { stateSlug, storyHref } from '../utils/storyPath'
 const ON_BY_DEFAULT: readonly string[] = []
 
 /** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
-export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state'
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules'
 
 export interface SiteSection {
   /** The `?section=` value. */
@@ -86,6 +86,22 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
       { id: 'outcomes', label: 'What happened', title: 'What happened after the meetings', screens: ['outcomes'] },
       { id: 'laws', label: 'State laws', title: 'State bills on license plate cameras', screens: ['bills', 'ballot'] },
       { id: 'file', label: 'One town’s file', title: 'One town’s file on license plate cameras', screens: ['timeline', 'said', 'decided'], town: 'counted', line: 'Pick a town and read its whole record: every year, what was said and what was decided.' },
+    ],
+  },
+  'short-term-rentals': {
+    slug: 'short-term-rentals',
+    name: 'Short-term rentals',
+    subject: 'short-term rentals',
+    topicId: 100003,
+    words: '"short-term rental" or "Airbnb"',
+    sections: [
+      { id: 'rules', label: 'The rules', title: 'Where short-term rentals are allowed', screens: [], extra: 'rental-rules', line: 'What a town’s own law says, area by area, where we have read it.' },
+      { id: 'town', label: 'Your town', title: 'Short-term rentals in your town', screens: [], extra: 'town', names: 'town' },
+      { id: 'state', label: 'Your state', title: 'Short-term rentals in your state', screens: [], extra: 'state', names: 'state', line: 'Meetings, local votes and state bills, for one state.' },
+      { id: 'others', label: 'Other states', title: 'Short-term rentals, state by state', screens: ['overview'], line: 'See on the map where it came up.' },
+      { id: 'outcomes', label: 'What happened', title: 'What happened after the meetings', screens: ['outcomes', 'actions', 'decided'] },
+      { id: 'laws', label: 'State laws', title: 'State bills on short-term rentals', screens: ['bills', 'ballot'] },
+      { id: 'voices', label: 'Hosts and neighbors', title: 'What people said at the meetings', screens: ['positions', 'said', 'companies'] },
     ],
   },
 }
