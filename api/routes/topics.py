@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field
 
 from api import topic_readings as readings
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware, fetchrow_tier_aware
+from api.content_safety import is_unsafe, safe_sql
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.privacy_redaction import (
     DECISION_JSON_FIELDS,
@@ -2706,6 +2707,7 @@ _DC_PLACE_MEETINGS_SQL = """
                m.jurisdiction_name, m.start_seconds::float8 AS start_seconds, m.evidence
         FROM data_center_meeting_mention m
         WHERE m.state_code = $1 AND m.jurisdiction_id = ANY($2::text[])
+          AND """ + safe_sql("m.meeting_title", "m.evidence") + """
         ORDER BY m.video_id, m.passage_index
     )
     SELECT f.*, count(*) OVER ()::int AS total_meetings
@@ -2730,6 +2732,7 @@ _TOPIC_PLACE_MEETINGS_SQL = """
         ) j ON TRUE
         WHERE l.topic_id = $1 AND l.state_code = $2 AND v.jurisdiction_id = ANY($3::text[])
           AND """ + not_student_event("l") + """
+          AND """ + safe_sql("l.event_title", "l.evidence_passage") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
@@ -2754,6 +2757,7 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
         FROM topic_transcript_link l
         JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
         WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
+          AND """ + safe_sql("l.event_title", "l.evidence_passage") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
@@ -2870,6 +2874,7 @@ _TOPIC_PLACE_DOCUMENTS_SQL = """
         LEFT JOIN jurisdictions j ON j.jurisdiction_id = td.jurisdiction_id
         WHERE td.topic_id = $1 AND td.state_code = $2 AND td.jurisdiction_id = ANY($3::text[])
           AND """ + not_student_event("d", "meeting_title") + """
+          AND """ + safe_sql("d.meeting_title", "td.evidence_passage") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_documents
     FROM hits h
@@ -2971,10 +2976,32 @@ async def topic_meetings_by_place(
             raise HTTPException(status_code=503, detail="Meetings for this place are unavailable right now.") from exc
         meeting_total = int(rows[0]["total_meetings"]) if rows else 0
         doc_total = int(doc_rows[0]["total_documents"]) if doc_rows else 0
+        # #5306 / #5252: defense-in-depth content safety filter (AGENTS.md, "Content safety") in addition to SQL
+        # safe_sql(). SQL is the authoritative count source; warn if Python ever drops rows SQL let through.
+        meeting_items = [
+            shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id"))), recordings)
+            for r in rows
+        ]
+        safe_meetings = [m for m in meeting_items if not is_unsafe(m.snippet, m.meeting_title)]
+        dropped_meetings = len(meeting_items) - len(safe_meetings)
+        doc_items = [shape_place_document(r) for r in doc_rows] if doc_rows else []
+        safe_docs = [d for d in doc_items if not is_unsafe(d.snippet, d.meeting_title)]
+        dropped_docs = len(doc_items) - len(safe_docs)
+        if dropped_meetings or dropped_docs:
+            logger.warning(
+                "topic meetings by place: Python content safety dropped {} meeting(s) and {} document(s) "
+                "after SQL safe_sql() (topic={}, state={})",
+                dropped_meetings,
+                dropped_docs,
+                key,
+                state_code,
+            )
+        meeting_total = max(0, meeting_total - dropped_meetings)
+        doc_total = max(0, doc_total - dropped_docs)
         total = meeting_total + doc_total
-        items = [shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id"))), recordings) for r in rows]
-        if doc_rows:
-            items.extend(shape_place_document(r) for r in doc_rows)
+        items = safe_meetings
+        if safe_docs:
+            items.extend(safe_docs)
             items.sort(key=_place_item_sort_key)
             items = items[:limit]
         span.set_attribute("topics.meetings_total", total)
