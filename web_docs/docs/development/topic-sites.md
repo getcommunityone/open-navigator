@@ -130,6 +130,24 @@ At `/stories/homelessness-and-shelters` ([#5262](https://github.com/getcommunity
 - They never say a shelter has room. We don't know that.
 - The one count at the top of a state page (cameras, crashes, shelters) comes from `web_app/src/topicSites/mappedCounts.ts`.
 
+## The entertainment menu
+
+At `/stories/entertainment` ([#5264](https://github.com/getcommunityone/open-navigator/issues/5264)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Places to go | `go` | The town's own Events list |
+| Parks and places | `places` | The map, open on venues and parks (`layer=venues`) |
+| Funding | `funding` | What people said on spending public money, then ballot measures |
+| Your state | `state` | One state's venues and parks, meetings, local votes and state bills |
+| Festival decisions | `festivals` | Local decisions that name a festival, newest first |
+
+- **Park passes** is left out: we have no source for it.
+- **Funding** uses the topic's own questions, which are all about public money (ballparks, pickleball courts, events).
+- **Festival decisions** is a `decision-search` page: the site's own Search for `search.q`, in the place asked. Each row shows
+  the words that matched. A row without them is left out, and so is anything found under a guessed spelling.
+
 ## Add a topic
 
 1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.
