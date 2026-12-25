@@ -2976,7 +2976,8 @@ async def topic_meetings_by_place(
             raise HTTPException(status_code=503, detail="Meetings for this place are unavailable right now.") from exc
         meeting_total = int(rows[0]["total_meetings"]) if rows else 0
         doc_total = int(doc_rows[0]["total_documents"]) if doc_rows else 0
-        # #5306: defense-in-depth content safety filter (AGENTS.md, "Content safety") in addition to SQL safe_sql().
+        # #5306 / #5252: defense-in-depth content safety filter (AGENTS.md, "Content safety") in addition to SQL
+        # safe_sql(). SQL is the authoritative count source; warn if Python ever drops rows SQL let through.
         meeting_items = [
             shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id"))), recordings)
             for r in rows
@@ -2986,6 +2987,15 @@ async def topic_meetings_by_place(
         doc_items = [shape_place_document(r) for r in doc_rows] if doc_rows else []
         safe_docs = [d for d in doc_items if not is_unsafe(d.snippet, d.meeting_title)]
         dropped_docs = len(doc_items) - len(safe_docs)
+        if dropped_meetings or dropped_docs:
+            logger.warning(
+                "topic meetings by place: Python content safety dropped {} meeting(s) and {} document(s) "
+                "after SQL safe_sql() (topic={}, state={})",
+                dropped_meetings,
+                dropped_docs,
+                key,
+                state_code,
+            )
         meeting_total = max(0, meeting_total - dropped_meetings)
         doc_total = max(0, doc_total - dropped_docs)
         total = meeting_total + doc_total
