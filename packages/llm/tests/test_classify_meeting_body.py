@@ -209,6 +209,8 @@ def test_summarize_calibration() -> None:
         ["--apply"],
         ["--apply", "--max-usd", "0"],
         ["--apply", "--max-usd", "-1"],
+        ["--apply", "--max-usd", "nan"],
+        ["--apply", "--max-usd", "inf"],
     ],
 )
 def test_apply_cli_requires_positive_max_usd(argv: list[str]) -> None:
@@ -216,7 +218,7 @@ def test_apply_cli_requires_positive_max_usd(argv: list[str]) -> None:
         mod._parse_args(argv)
 
 
-@pytest.mark.parametrize("max_usd", [None, 0.0, -0.5])
+@pytest.mark.parametrize("max_usd", [None, 0.0, -0.5, float("nan"), float("inf")])
 def test_run_classify_requires_positive_max_usd_on_apply(max_usd: float | None) -> None:
     store = FakeStore([{"video_id": "v1", "title": "Regular Meeting"}])
     client = FakeClient()

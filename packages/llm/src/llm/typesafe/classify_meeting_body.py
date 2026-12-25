@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -286,6 +287,10 @@ def ask(client: Any, video_id: str, state: str, *, has_transcript: bool) -> dict
     }
 
 
+def _is_valid_cap(max_usd: float | None) -> bool:
+    return max_usd is not None and math.isfinite(max_usd) and max_usd > 0
+
+
 def run_classify(
     args: argparse.Namespace,
     *,
@@ -294,8 +299,8 @@ def run_classify(
     rate: Mapping[str, float] | None,
 ) -> dict[str, Any]:
     """Select meetings, estimate cost, and only call Jev when ``--apply`` and a positive ``--max-usd`` are passed."""
-    if args.apply and (args.max_usd is None or args.max_usd <= 0):
-        raise ValueError("--apply requires a positive --max-usd spending cap")
+    if args.apply and not _is_valid_cap(args.max_usd):
+        raise ValueError("--apply requires a finite, positive --max-usd spending cap")
     sql, params = select_sql(
         limit=args.limit,
         state=args.state,
@@ -435,12 +440,17 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Select already-typed meetings (body_source <> 'jev') to build a calibration sample.",
     )
     p.add_argument("--calibrate", action="store_true", help="Report threshold accuracy without calling Jev.")
-    p.add_argument("--max-usd", type=float, default=None, help="Required positive spending cap with --apply; stops once estimated spend reaches this amount.")
+    p.add_argument(
+        "--max-usd",
+        type=float,
+        default=None,
+        help="Required finite, positive spending cap with --apply; stops once estimated spend reaches this amount.",
+    )
     p.add_argument("--model", type=str, default=None, help="Optional Jev model override.")
     p.add_argument("--database-url", type=str, default="", help="Optional Postgres DSN override.")
     args = p.parse_args(argv)
-    if args.apply and (args.max_usd is None or args.max_usd <= 0):
-        p.error("--apply requires --max-usd to be a positive dollar cap")
+    if args.apply and not _is_valid_cap(args.max_usd):
+        p.error("--apply requires --max-usd to be a finite, positive dollar cap")
     return args
 
 
