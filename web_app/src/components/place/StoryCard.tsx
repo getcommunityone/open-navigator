@@ -64,6 +64,13 @@ export default function StoryCard({ line, rollup, index, sizes }: {
   const meetingName = body && !titleText.toLowerCase().includes(body.toLowerCase()) ? body : null
   const where = [rollup ? line.from_name : null, meetingName, line.occurred_on ? meetingDay(line.occurred_on) : null].filter(Boolean).join(' · ')
   const tooltip = d ? formatDecisionTooltip(d) : undefined
+  const counts = [
+    { key: 'denied', n: d?.deniedCount ?? 0, words: 'denied' },
+    { key: 'approved', n: d?.approvedCount ?? 0, words: 'approved' },
+    { key: 'held', n: d?.heldCount ?? 0, words: 'on hold' },
+    { key: 'neutral', n: d?.otherCount ?? 0, words: 'other' },
+  ].filter((c) => c.n > 0)
+  const total = counts.reduce((sum, c) => sum + c.n, 0)
   const theme = d?.primary_theme ?? (line.source_kind === 'decision' ? themeLabel(line.subject) : null)
   // The decision's own words choose the picture, so two meetings don't share one courtroom (#5093).
   const picture = storyPicture(d?.headline ? { title: d.headline, source_kind: line.source_kind, subject: d.primary_theme } : line)
@@ -82,6 +89,16 @@ export default function StoryCard({ line, rollup, index, sizes }: {
             <p className="story-card__outcome">
               {outcome && <span className={`story-card__chip story-card__chip--${tone}`} data-testid="story-card-outcome">{outcome}</span>}
               {votes && <span>{votes} vote</span>}
+            </p>
+          )}
+          {total > 1 && (
+            <p className="story-card__counts" data-testid="story-card-outcome-pips">
+              <span className="story-card__pips" aria-hidden="true">
+                {counts.flatMap((c) =>
+                  Array.from({ length: Math.min(c.n, 12) }, (_, i) => <span key={`${c.key}-${i}`} className={`story-card__pip story-card__pip--${c.key}`} />),
+                )}
+              </span>
+              <span>{total} decisions: {counts.map((c) => `${c.n} ${c.words}`).join(', ')}</span>
             </p>
           )}
         </div>

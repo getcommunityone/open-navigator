@@ -57,13 +57,13 @@ export interface TownTab {
 /**
  * The tabs a town shows. Local News shows only when we hold a story about the town (#4219), Events only when it has
  * upcoming ones (#4223), Schools only when it has public schools on file (#4221), and Public Safety only when it has a fire,
- * EMS or police station on file (#4225). Our Town Weekly is omitted from the tab bar because the primary "Get Our Town
- * Weekly" action sits directly underneath it (#5166); past editions remain linked from the footer and TownFollow.
- * The site map also names Public Notices: it is added here once we hold records for it, so no tab opens an empty page.
+ * EMS or police station on file (#4225). The site map also names Public Notices: it is added here once we hold records for
+ * it, so no tab opens an empty page.
  */
 export function townTabs(
   jurisdictionId: string,
   {
+    weekly = true,
     events = false,
     schools = false,
     publicSafety = false,
@@ -78,40 +78,15 @@ export function townTabs(
     { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
     { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
     { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
+    { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
   return tabs.filter(
     (t) =>
+      (t.key !== 'weekly' || weekly) &&
       (t.key !== 'events' || events) &&
       (t.key !== 'schools' || schools) &&
       (t.key !== 'public-safety' || publicSafety),
   )
-}
-
-/** One line on each tab, for "More for [town]" (#5248). */
-const TAB_LINES: Record<TownTab['key'], string> = {
-  front: 'Top stories, news and the latest meetings.',
-  meetings: 'What is coming up, recordings, agendas and minutes.',
-  news: 'Headlines from local newsrooms.',
-  events: 'Shows, festivals and community events.',
-  community: 'Shelter, food, health care and other help nearby.',
-  schools: 'Public schools, and the boards that run them.',
-  'public-safety': 'Fire, EMS and police stations.',
-  government: 'Who governs, and the local laws on file.',
-  money: 'What you pay and where it goes.',
-  weekly: "The week's decisions and meetings.",
-}
-const MORE_ORDER: TownTab['key'][] = ['front', 'meetings', 'community', 'events', 'government', 'schools', 'public-safety', 'money']
-/** Already linked above on the front page, so its "More" leads to other tabs. */
-const FRONT_TEASERS: TownTab['key'][] = ['community', 'government']
-
-/** The three tabs a town page leads to at its end: tabs this town has, news and meetings first, never the page itself. */
-export function townMore(tabs: TownTab[], pathname: string): (TownTab & { line: string })[] {
-  const here = pathname.replace(/\/+$/, '')
-  const front = tabs.find((t) => t.end)?.to === here
-  return MORE_ORDER.flatMap((key) => tabs.filter((t) => t.key === key))
-    .filter((t) => t.to !== here && !(front && FRONT_TEASERS.includes(t.key)))
-    .slice(0, 3)
-    .map((t) => ({ ...t, line: TAB_LINES[t.key] }))
 }
 
 export interface Crumb {
@@ -160,7 +135,7 @@ export function shortDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
-/** Readable fallback heading from a route `jurisdictionId` while the place record loads (e.g. "tuscaloosa_al_01125" -> "Your Town: Tuscaloosa"). */
+/** Readable fallback heading from a route `jurisdictionId` while the place record loads (e.g. "tuscaloosa_al_01125" -> "Our Town: Tuscaloosa"). */
 export function townPlaceholderTitle(jurisdictionId: string): string {
   let raw = ''
   try {
@@ -168,13 +143,13 @@ export function townPlaceholderTitle(jurisdictionId: string): string {
   } catch {
     raw = (jurisdictionId || '').trim()
   }
-  if (!raw || /^\d+$/.test(raw)) return 'Your Town'
+  if (!raw || /^\d+$/.test(raw)) return 'Our Town'
   const name = raw
     .replace(/_\d+$/, '')
     .replace(/_[a-z]{2}$/i, '')
     .replace(/[_-]+/g, ' ')
     .trim()
-  if (!name) return 'Your Town'
+  if (!name) return 'Our Town'
   const titled = name.replace(/\b[a-z]/g, (c) => c.toUpperCase())
-  return `Your Town: ${titled}`
+  return `Our Town: ${titled}`
 }

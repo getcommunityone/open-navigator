@@ -31,22 +31,19 @@ export function basisCaption(placeName: string, topic: TopicRef, rows: ReturnTyp
       : hasDocs
         ? 'as printed in the document'
         : 'as captioned; captions can mishear words'
-  return `Meetings of ${placeName}'s own government ${where} use the topic's words${topic.words ? ` (for example ${topic.words})` : ''}, newest first. The quote is the passage that matched, ${quoteNote}. Residents named in the record are shown as "First L." and home addresses are removed. ${total.toLocaleString()} items in all.`
+  return `Meetings of ${placeName}'s own government ${where} use the topic's words (for example ${topic.words}), newest first. The quote is the passage that matched, ${quoteNote}. Residents named in the record are shown as "First L." and home addresses are removed. ${total.toLocaleString()} items in all.`
 }
 
 export function TopicMomentsBody({
   data,
   place,
   topic,
-  compact = false,
 }: {
   data: TopicPlaceMeetings
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name' | 'state_code' | 'jurisdiction_type'>
   topic: TopicRef
-  /** One topic in a list of topics (#5248): the newest passage only, under a smaller heading. */
-  compact?: boolean
 }) {
-  const rows = dedupeTopicMoments(ownRows(data, place.jurisdiction_id)).slice(0, compact ? 1 : SHOWN)
+  const rows = dedupeTopicMoments(ownRows(data, place.jurisdiction_id)).slice(0, SHOWN)
   if (rows.length === 0) return null
   const headingId = `town-topic-${topic.slug}`
   const city = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town' ? place.name : null
@@ -54,18 +51,17 @@ export function TopicMomentsBody({
   if (city) query.set('city', city)
   // A count of "meetings" only when it counts no documents and the link opens this town: a county's link is statewide.
   const countsMeetings = city != null && data.document_total === 0 && data.total > rows.length
-  const Heading = compact ? 'h3' : 'h2'
   return (
-    <section className={compact ? 'min-w-0' : 'mt-10 border-t-2 border-gray-900 pt-5'} aria-labelledby={headingId} data-testid="town-topic-moments">
+    <section className="mt-10 border-t-2 border-gray-900 pt-5" aria-labelledby={headingId} data-testid="town-topic-moments">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <Heading id={headingId} className={`${compact ? 'text-base' : 'text-xl'} font-bold text-gray-900`}>
-            {compact ? topic.label : `${topic.label} in ${place.name}’s meetings`}
-          </Heading>
+          <h2 id={headingId} className="text-xl font-bold text-gray-900">
+            {topic.label} in {place.name}’s meetings
+          </h2>
           <HowCalculated caption={{ basis: basisCaption(place.name, topic, rows, data.total) }} />
         </div>
         {place.state_code && (
-          <Link to={storyHref(topic.slug, place.state_code, query)} className={`font-semibold text-teal-800 hover:underline${compact ? ' text-sm' : ''}`}>
+          <Link to={storyHref(topic.slug, place.state_code, query)} className="font-semibold text-teal-800 hover:underline">
             {countsMeetings ? `All ${data.total.toLocaleString()} meetings →` : 'More on this topic →'}
           </Link>
         )}
@@ -90,7 +86,7 @@ export function TopicMomentsBody({
                     Excerpt omitted from preview; open the meeting record to review the source.
                   </p>
                 ) : (
-                  <blockquote className={`mt-1 text-gray-900${compact ? ' line-clamp-4' : ''}`}>
+                  <blockquote className="mt-1 text-gray-900">
                     “{highlightSnippet(m.snippet)}”
                     {m.speaker_label && <span className="text-sm text-gray-600"> ({m.speaker_label})</span>}
                   </blockquote>

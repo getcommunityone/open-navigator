@@ -1,27 +1,45 @@
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Globe, Info, MapPin, Search } from 'lucide-react'
-import type { HomeSection } from '../hooks/useSectionReached'
+import { BookOpen, House, MapPin, Search } from 'lucide-react'
+import type { NavKey } from '../utils/navActive'
 import './PhoneNav.css'
 
-/** The header's four sections, on every phone page (#4138, #5205): each scrolls home to its section. */
-export default function PhoneNav({ current, href, go }: {
-  current: HomeSection | null
-  href: (section: HomeSection) => string
-  go: (section: HomeSection) => (event: MouseEvent<HTMLAnchorElement>) => void
+/** Home, Your Town, Data Stories and Search, one tap away on every phone page (#4138). */
+export default function PhoneNav({ homeHref, onHome, carried, searchHref, active }: {
+  homeHref: string
+  /** The header mark's own click, so the bar's Home does the same: keep the place and go to the top. */
+  onHome: () => void
+  /** The place in the address, as a query string, carried to every section. */
+  carried: string
+  /** Search, starting at the place the header names. */
+  searchHref: string
+  active: NavKey | null
 }) {
   const items = [
-    { section: 'town', label: 'Your Town', Icon: MapPin },
-    { section: 'national', label: 'National', Icon: Globe },
-    { section: 'how-it-works', label: 'How it works', Icon: Info },
-    { section: 'search', label: 'Search', Icon: Search },
+    { key: 'home', label: 'Home', to: homeHref, Icon: House },
+    { key: 'places', label: 'Your Town', to: `/your-town${carried}`, Icon: MapPin },
+    { key: 'stories', label: 'Data Stories', to: `/stories${carried}`, Icon: BookOpen },
+    { key: 'search', label: 'Search', to: searchHref, Icon: Search },
   ] as const
   return (
     <nav className="phone-nav" aria-label="Main, at the bottom of the screen" data-testid="phone-nav">
-      {items.map(({ section, label, Icon }) => (
-        <Link key={section} to={href(section)} onClick={go(section)} aria-current={current === section ? 'page' : undefined}>
-          <Icon size={20} strokeWidth={1.9} aria-hidden="true" />
-          <span>{label}</span>
+      {items.map(({ key, label, to, Icon }) => (
+        <Link
+          key={key}
+          to={to}
+          aria-current={active === key ? 'page' : undefined}
+          onClick={
+            key === 'home'
+              ? (e: MouseEvent<HTMLAnchorElement>) => {
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                  e.preventDefault()
+                  onHome()
+                }
+              : undefined
+          }
+        >
+          <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
+          {label}
         </Link>
       ))}
     </nav>

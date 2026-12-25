@@ -46,6 +46,7 @@ import About from './pages/About'
 import Corrections from './pages/Corrections'
 import TextAlerts from './pages/TextAlerts'
 import AdvocacyTopics from './pages/AdvocacyTopics'
+import UnifiedSearch from './pages/UnifiedSearch'
 import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
@@ -272,6 +273,7 @@ function App() {
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
         <Route path="explore" element={<Explore />} />
+        <Route path="search" element={<UnifiedSearch />} />
         <Route path="chat" element={<MeetingChat />} />
         <Route path="jurisdictions" element={<JurisdictionsSearch />} />
         <Route path="people" element={<PeopleFinder />} />

@@ -20,9 +20,11 @@ interface Props {
   stateCode: string | undefined
   stateName: string | null
   city: string | null
+  /** The short word of the screen in view (a category, never a number). */
+  current: string
   /** A sentence heading (the page's h1, its blanks are the controls); replaces the title and the Your place button. */
   heading?: ReactNode
-  /** Extra controls in the bar, before "Your place". */
+  /** Extra controls in the bar, before "Your place" (the challenge's sound switch). */
   extra?: ReactNode
   /** The strip of progress pips along the bar's lower edge. */
   progress?: ReactNode
@@ -81,6 +83,9 @@ export default function ScopeBar(p: Props) {
         {/* Under the headline, in its column, never beside or over it. */}
         {p.note && <div className="stance-top-note">{p.note}</div>}
       </div>
+      <p className="stance-counter" data-testid="stance-current">
+        {p.current}
+      </p>
       {p.extra}
       {p.close && <StoryShare title={p.shareTitle ?? p.title} text={p.shareText} />}
       {p.close}

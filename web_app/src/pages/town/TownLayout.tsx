@@ -1,10 +1,10 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { EnvelopeIcon } from '@heroicons/react/24/outline'
+import { ChevronLeftIcon, ChevronRightIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
-import PageBreadcrumb, { type BreadcrumbItem } from '../../components/PageBreadcrumb'
 import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
@@ -28,10 +28,10 @@ import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
-import TownMore from './TownMore'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
@@ -72,57 +72,95 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   today?: Date
 }) {
   const Name = front ? 'h1' : 'p'
+  const crumbs = townCrumbs(place)
   const id = place.jurisdiction_id
+  // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
+  const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
-  const tabs = townTabs(id, { weekly, events, news, schools, publicSafety })
-  const activeSubTab = !front ? tabs.find((t) => !t.end && pathname.startsWith(t.to)) : undefined
-  const homeParams = new URLSearchParams()
-  if (place.state_code) {
-    homeParams.set('state', place.state_code)
-    if (place.jurisdiction_type !== 'state' && place.jurisdiction_type !== 'county') {
-      homeParams.set('city', place.name)
+  // #4568: the tabs cut off at either side fade there, so the reader sees there are more.
+  useScrollEdges(strip)
+  // On narrow screens, page the tab strip with prev/next buttons instead of showing a scrollbar.
+  const [edges, setEdges] = useState({ left: false, right: false })
+  useEffect(() => {
+    const ul = strip.current
+    if (!ul) return
+    const update = () => {
+      const next = scrollEdges(ul)
+      setEdges((prev) => (prev.left === next.left && prev.right === next.right ? prev : next))
     }
+    const open = ul.querySelector<HTMLElement>('[aria-current="page"]')
+    if (open) ul.scrollLeft += open.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - open.offsetWidth) / 2
+    update()
+    ul.addEventListener('scroll', update, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    if (ro) {
+      ro.observe(ul)
+      for (const child of Array.from(ul.children)) ro.observe(child)
+    }
+    return () => {
+      ul.removeEventListener('scroll', update)
+      ro?.disconnect()
+    }
+  }, [pathname, weekly, events, news, schools, publicSafety])
+  const pageTabs = (dir: -1 | 1) => {
+    const ul = strip.current
+    if (!ul) return
+    const step = Math.max(120, Math.floor(ul.clientWidth * 0.75)) * dir
+    if (typeof ul.scrollBy === 'function') ul.scrollBy({ left: step, behavior: 'smooth' })
+    else ul.scrollLeft += step
   }
-  const homeTo = homeParams.toString() ? `/?${homeParams}` : '/'
-  // Home › Your Town › State › County › Town (› Section) (#5177, #5189): the section named as in the top nav, then the
-  // place's own hierarchy, so the state's places and the county's page stay one click up from every town page.
-  const placeCrumbs: BreadcrumbItem[] = townCrumbs(place)
-  const townBreadcrumbItems: BreadcrumbItem[] = [
-    { label: 'Home', to: homeTo },
-    { label: 'Your Town', to: '/your-town' },
-    ...(activeSubTab
-      ? [
-          ...placeCrumbs.slice(0, -1),
-          { label: place.name, to: `/jurisdiction/${encodeURIComponent(id)}` },
-          { label: activeSubTab.label },
-        ]
-      : placeCrumbs),
-  ]
   return (
     <div>
-      <PageBreadcrumb items={townBreadcrumbItems} testId="town-crumbs" />
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600" data-testid="town-crumbs">
+        <ol className="flex flex-wrap items-center gap-x-2">
+          {crumbs.map((c, i) => (
+            <li key={`${i}-${c.label}`} className="flex items-center gap-x-2">
+              {i > 0 && <span aria-hidden="true">/</span>}
+              {c.to ? (
+                <Link to={c.to} className="underline-offset-2 hover:underline">
+                  {c.label}
+                </Link>
+              ) : (
+                <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
 
       <PlacePhotoHeader placeName={townLabel(place)} photo={photo} fallbackPicture={fallbackPicture}>
         <div data-testid="town-masthead">
-          <p className="place-banner__eyebrow">Your Town</p>
+          <p className="place-banner__eyebrow">Our Town</p>
           <Name className="place-banner__name">{place.name}</Name>
           <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
         </div>
       </PlacePhotoHeader>
 
-      <nav aria-label={`${place.name} sections`} className="relative mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
-        <ul className="flex flex-wrap items-center justify-start gap-x-3 gap-y-0.5 py-1 sm:justify-center sm:gap-x-1 sm:gap-y-0 sm:py-0">
-          {tabs.map((t) => (
+      <nav aria-label={`${place.name} sections`} className="relative mt-3 flex items-center border-y-2 border-gray-900" data-testid="town-tabs">
+        {edges.left && (
+          <button
+            type="button"
+            onClick={() => pageTabs(-1)}
+            aria-label="Previous sections"
+            data-testid="town-tabs-prev"
+            className="z-10 flex h-11 w-9 shrink-0 items-center justify-center bg-[#fafaf9] text-gray-700 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0f766e] sm:hidden"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <ul
+          ref={strip}
+          className="flex min-w-0 flex-1 gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:overflow-visible"
+        >
+          {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  `block whitespace-nowrap px-1 py-1.5 text-[13px] font-semibold sm:px-3 sm:py-3 sm:text-[15px] ${
-                    isActive
-                      ? 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]'
-                      : 'text-gray-600 hover:text-gray-900'
+                  `block whitespace-nowrap px-3 py-3 text-[15px] font-semibold ${
+                    isActive ? 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]' : 'text-gray-600 hover:text-gray-900'
                   }`
                 }
               >
@@ -131,26 +169,28 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
             </li>
           ))}
         </ul>
+        {edges.right && (
+          <button
+            type="button"
+            onClick={() => pageTabs(1)}
+            aria-label="Next sections"
+            data-testid="town-tabs-next"
+            className="z-10 flex h-11 w-9 shrink-0 items-center justify-center bg-[#fafaf9] text-gray-700 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0f766e] sm:hidden"
+          >
+            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
-        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page. The edition
-            itself left the tab row (#5166), so it is linked here, beside the subscribe action, on every town page. */}
+        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page; the edition itself
+            is the Our Town Weekly tab. */}
         <Link
           to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
         >
           <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
         </Link>
-        {weekly && (
-          <Link
-            to={`/this-week/${encodeURIComponent(id)}`}
-            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950"
-            data-testid="town-read-weekly"
-          >
-            Read the latest edition
-          </Link>
-        )}
         {/* One subscribe action (release review 2026-12-18): Follow is offered in the box "Get Our Town Weekly" opens, and
             topic alerts are linked under it. Save stays: it is a bookmark, not a subscription. */}
         <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
@@ -207,13 +247,13 @@ export default function TownLayout() {
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
         {place.isPending && !placeFailed && (
           <>
-            <TownFallbackTitle title="Your Town" />
+            <TownFallbackTitle title="Our Town" />
             <PageSkeleton what="this town’s page" title={placeholderTitle} />
           </>
         )}
         {placeFailed && (
           <>
-            <TownFallbackTitle title="Your Town" />
+            <TownFallbackTitle title="Our Town" />
             <h1 className="ld-page-title mb-4">{placeholderTitle}</h1>
             <LoadError
               what="this town’s page"
@@ -243,14 +283,6 @@ export default function TownLayout() {
               <LazyRouteBoundary key={pathname} name="This section">
                 <Outlet context={place.data} />
               </LazyRouteBoundary>
-              <TownMore
-                place={place.data}
-                tabs={townTabs(place.data.jurisdiction_id, {
-                  events: (events.data?.total ?? 0) > 0,
-                  schools: (schools.data ?? 0) > 0,
-                  publicSafety: (publicSafety.data ?? 0) > 0,
-                })}
-              />
             </div>
           </>
         )}

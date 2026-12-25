@@ -54,10 +54,10 @@ describe('HomeStoryTitle ⓘ', () => {
   })
 })
 
-// #4773, #5166: the real h2 holds only the plain sentence (sr-only); PlaceControl, TopicSelect (and its <option>s), and the ⓘ
+// #4773: the real h2 holds only the plain sentence (sr-only); PlaceControl, TopicSelect (and its <option>s), and the ⓘ
 // sit in a sibling div, matching components/stance/SentenceHeading (#2206).
-describe('HomeStoryTitle accessible heading (#4773, #5166)', () => {
-  it('renders a semantic h2 and keeps dropdown options, carets, place hint, and ⓘ out of it', () => {
+describe('HomeStoryTitle accessible heading (#4773)', () => {
+  it('keeps dropdown options, carets, place hint, and ⓘ out of the h2', () => {
     const control = {
       value: 'dc',
       options: [

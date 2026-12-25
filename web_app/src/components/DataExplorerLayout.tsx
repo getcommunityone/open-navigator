@@ -1,6 +1,8 @@
+import { MATRIX_TAB_LABEL } from '../utils/matrixSuggest'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   DATA_EXPLORER_MAP_BASE,
+  DATA_EXPLORER_MATRIX,
   DATA_EXPLORER_SCORECARD,
 } from '../utils/dataExplorerPaths'
 import { PLAIN_NAMES } from '../utils/plainNames'
@@ -26,7 +28,7 @@ export default function DataExplorerLayout() {
         <header className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-300/80 bg-white px-2 py-1 shadow-sm sm:px-3">
           <h1 className="sr-only sm:not-sr-only shrink-0 text-base font-semibold leading-tight text-slate-900">{PLAIN_NAMES.explore}</h1>
           <p className="sr-only">
-            American Community Survey (ACS) 5-year estimates: a map and a scorecard.
+            American Community Survey (ACS) 5-year estimates: a map, a comparison of states and a scorecard.
           </p>
           <nav
             className="-mx-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
@@ -38,6 +40,12 @@ export default function DataExplorerLayout() {
               className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
             >
               Map view
+            </NavLink>
+            <NavLink
+              to={DATA_EXPLORER_MATRIX}
+              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
+            >
+              {MATRIX_TAB_LABEL}
             </NavLink>
             <NavLink
               to={DATA_EXPLORER_SCORECARD}

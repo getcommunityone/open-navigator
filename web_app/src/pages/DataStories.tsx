@@ -1,61 +1,52 @@
+import { useCallback, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import '../styles/folio.css'
 import '../styles/stance.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
-import InlineSkeleton from '../components/loading/InlineSkeleton'
+import type { DataCenterPositionsResponse } from '../api/dataCenters'
 import NeutralLineNote from '../components/NeutralLineNote'
-import PageBreadcrumb, { type BreadcrumbItem } from '../components/PageBreadcrumb'
-import SearchSection from '../components/search/SearchSection'
-import StoryPicture, { PictureCredit } from '../components/StoryPicture'
-import TopicThingCount from '../components/TopicThingCount'
+import PlaceControl from '../components/stance/PlaceControl'
+import PositionsBlock from '../components/stance/PositionsBlock'
+import StatRow from '../components/stance/StatRow'
+import { useStoryData } from '../components/stance/useStoryData'
 import { storyStartHref } from '../utils/storyNav'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { STATE_CODES } from '../lib/usStates'
-import { scopeQuery, storyScopeLabel, type StoryScope } from '../utils/dataStory'
-import { CENSUS_METRIC_GROUPS } from '../utils/censusMetricGroups'
-import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
+import {
+  positionFigures,
+  positionsLoaded,
+  scopeQuery,
+  statsScopeNote,
+  storyPlaceDisplay,
+  storyScopeLabel,
+  storyStats,
+  type StoryScope,
+} from '../utils/dataStory'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { PLAIN_NAMES } from '../utils/plainNames'
-import { storyCardMeetings, storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
+import { storyStartLabel } from '../utils/storyCaption'
+import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
-import { TOPIC_PICTURES } from '../utils/storyPictures'
-import { TOPIC_THINGS } from '../utils/topicThings'
+import type { ChartKey } from '../utils/stanceGame'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
-/** The National page's tile order and the words on its links (owner's design, 2026-12-24). A topic not listed follows. */
-const TILES: Record<string, { title?: string; action: string }> = {
-  'data-centers': { action: 'Explore local decisions' },
-  'license-plate-readers': { action: 'Check your state' },
-  'homelessness-and-shelters': { title: 'Homelessness and shelter', action: 'Find shelter and services' },
-  'short-term-rentals': { action: 'Explore rental rules' },
-  'traffic-safety': { action: 'Explore road safety' },
-  'jobs-and-workforce': { title: 'Jobs', action: 'Find public job services' },
-  'access-to-health-care': { title: 'Health care', action: 'Find clinics and care' },
-  entertainment: { title: 'Things to do', action: 'Find places to go' },
-}
-const TILE_ORDER = Object.keys(TILES)
-const tileRank = (story?: string) => (story && TILE_ORDER.includes(story) ? TILE_ORDER.indexOf(story) : TILE_ORDER.length)
-
-const MAP_MEASURES = new Set(CENSUS_METRIC_GROUPS.flatMap((g) => g.slugs)).size
-
-const MORE_WAYS = [
-  { title: 'Compare communities', to: '/where-towns-stand', line: 'How public speakers leaned on disputed local questions, place by place.' },
-  { title: 'Decisions map', to: '/decisions-map', line: 'Decisions that have an address, on a street map.' },
-  { title: 'State bills by topic', to: '/policy-map', line: 'How states are addressing topics through legislation.' },
-  { title: 'All places', to: '/jurisdictions', line: 'Every city, county, state and school district on record.' },
-] as const
+/** The datasets behind the data-center counts row. */
+const COUNT_CHARTS: ChartKey[] = ['meeting-mentions', 'agenda-items', 'sites', 'job-claims', 'projects']
+/** Everything the data-center detail reads: who spoke up leads, the volume counts follow. */
+const DC_CHARTS: ChartKey[] = ['positions', ...COUNT_CHARTS]
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 /**
- * `/stories` (#1203, #5250): the National page, to the owner's design (2026-12-24). The Data Maps Explorer first, then one
- * picture tile per topic: its name, one real count of the thing itself (`TOPIC_THINGS`), who counted it, its meetings on
- * record and where the tile leads. The whole tile opens the topic. Topics with no meetings yet sit under "Coming soon".
- * The place is the URL's `?state=&city=`, named in the title and carried by every link.
+ * `/stories` (#1203): every data story, one card each, in the home Browse topics strip's order (Data centers first). A live
+ * card shows the story's title from the shared caption picker for the page's place, its meetings on record there and Start;
+ * a topic with no meetings yet reads "Coming soon". The place is the URL's `?state=&city=`, named in the header and carried
+ * by every link.
  */
 export default function DataStories() {
-  const [sp] = useSearchParams()
+  const [sp, setSp] = useSearchParams()
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const stateCode = STATE_CODES.includes(rawState) ? rawState : undefined
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
@@ -63,32 +54,33 @@ export default function DataStories() {
   const scope: StoryScope = { stateCode, stateName, city }
   const label = storyScopeLabel(scope)
   const q = scopeQuery(scope)
-  useDocumentTitle(stateCode ? `Data Stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'Data Stories')
+  useDocumentTitle(stateCode ? `All data stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'All data stories')
+  const [placeOpen, setPlaceOpen] = useState(false)
 
-  // Uniform Home › Data Stories › <State> › <City> breadcrumb (section named as in the top nav, #5166) (#5177): replaces the unlinked eyebrow and duplicate inline
-  // scope bar while keeping one-click city → state → national broadening (web_app/CLAUDE.md scope rule).
-  const crumbs: BreadcrumbItem[] = [
-    { label: 'Home', to: `/${q}` },
-    ...(stateCode && stateName
-      ? [
-          { label: 'Data Stories', to: '/stories' },
-          ...(city
-            ? [
-                { label: stateName, to: `/stories?state=${encodeURIComponent(stateCode)}` },
-                { label: city },
-              ]
-            : [{ label: stateName }]),
-        ]
-      : [{ label: 'Data Stories' }]),
-  ]
+  const applyPlace = useCallback(
+    (code: string | null, community: string | null) => {
+      setSp(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (code) next.set('state', code)
+          else next.delete('state')
+          if (code && community) next.set('city', community)
+          else next.delete('city')
+          // #2337: a new place resets the map's own drill (#2304), so the map follows the place.
+          next.delete(MAP_STATE_PARAM)
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSp],
+  )
 
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()
   // Until the catalog answers (or when it fails) whether a topic is live is unknown: list only the stories known to be live
   // (data centers) rather than calling every other topic "coming soon".
   const cards = storyIndexCards(topics).filter((c) => topics || c.status === 'live')
-  // Array.sort is stable, so topics without a place in the design keep the shared order, after the ones with one.
-  const live = cards.filter((c) => c.status === 'live' && c.story).sort((a, b) => tileRank(a.story) - tileRank(b.story))
-  const soon = cards.filter((c) => c.status !== 'live' || !c.story)
+  const live = cards.filter((c) => c.status === 'live')
   // One caption-facts query per live card's slug, keyed like the home strip's so the two share the cache.
   const slugs = [...new Set(live.map(storyFactsSlug).filter((s): s is string => Boolean(s)))]
   const factsQ = useQueries({
@@ -102,15 +94,36 @@ export default function DataStories() {
   const factsFor = (slug: string | null) => (slug ? factsQ[slugs.indexOf(slug)] : undefined)
 
   return (
-    <>
     <div className="folio stories-hub" style={HOUSE_STYLE}>
       <header className="stories-head">
-        <PageBreadcrumb items={crumbs} testId="stories-crumbs" className="mb-1 text-sm text-stone-600" />
+        <p className="folio-eyebrow">Data stories</p>
         {/* The scope label (CLAUDE.md): the place every card below is read for. */}
         <h1 className="stories-title" data-testid="stories-scope-title">
-          {stateCode ? `Data Stories · ${label}` : 'Data Stories'}
+          All data stories · {label}
         </h1>
-        <p className="stories-sub">See what local governments are deciding, and find public help.</p>
+        <div className="stories-scope">
+          <p className="stance-scope" data-testid="stance-scope">
+            Showing: <b>{label}</b>
+            {city && stateName && (
+              <button type="button" className="folio-link-btn" onClick={() => applyPlace(stateCode ?? null, null)}>
+                All of {stateName}
+              </button>
+            )}
+            {stateName && (
+              <button type="button" className="folio-link-btn" onClick={() => applyPlace(null, null)}>
+                National
+              </button>
+            )}
+          </p>
+          <PlaceControl
+            display={storyPlaceDisplay(scope)}
+            stateCode={stateCode}
+            city={city}
+            open={placeOpen}
+            onOpenChange={setPlaceOpen}
+            onApply={applyPlace}
+          />
+        </div>
         {catalogFailed && (
           <p className="stance-note" role="status">
             The list of topic stories could not be loaded right now, so only the data center story is shown.
@@ -123,119 +136,123 @@ export default function DataStories() {
         )}
       </header>
 
-      {/* The map comes first (#5250). It sets its own geography, so no place is carried. */}
-      <article className="stories-pic is-map" aria-labelledby="stories-map-h">
-        <img className="stories-pic-map" src="/images/us-income-map.webp" alt="" width={1000} height={622} loading="lazy" decoding="async" />
-        <h2 className="stories-pic-title" id="stories-map-h">
-          Data Maps Explorer
-        </h2>
-        <p className="stories-count">
-          <span className="stories-count-num">{MAP_MEASURES}</span>
-          <span className="stories-count-words">census measures, such as household income</span>
-          <span className="stories-count-source">U.S. Census Bureau</span>
-        </p>
-        <div className="stories-pic-foot">
-          <Link className="stories-pic-link" to={DATA_EXPLORER_ENTRY} data-testid="stories-map-link">
-            Map your state <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-      </article>
-
-      <ul className="stories-grid" data-testid="stories-index">
-        {live.map((card) => {
-          const story = card.story!
+      <ul className="stories-list" data-testid="stories-index">
+        {cards.map((card) => {
           const headingId = `story-card-${card.key}`
+          if (card.status !== 'live' || !card.story) {
+            return (
+              <li key={card.key} data-story-card={card.key} data-status="soon">
+                <article className="stories-card is-soon" aria-labelledby={headingId}>
+                  <h2 className="stories-card-title" id={headingId}>
+                    {card.title}
+                  </h2>
+                  <p className="stance-lede">{card.blurb}</p>
+                  <p className="stance-note">Coming soon</p>
+                </article>
+              </li>
+            )
+          }
           const fq = factsFor(storyFactsSlug(card))
+          const pending = fq?.isPending ?? false
+          const title = storyCardTitle(card, fq?.data, scope)
           const meetings = storyCardMeetings(fq?.data, scope)
-          const thing = TOPIC_THINGS[story]
-          const title = TILES[story]?.title ?? card.title
           return (
             <li key={card.key} data-story-card={card.key} data-status="live">
-              <article className="stories-pic" aria-labelledby={headingId}>
-                <StoryPicture name={TOPIC_PICTURES[story] ?? 'public-meeting'} className="stories-pic-photo" sizes="(min-width: 1100px) 280px, (min-width: 640px) 50vw, 100vw" />
-                <h2 className="stories-pic-title" id={headingId}>
+              {/* Named by the topic too, so the card has a name while its title's place is held during loading. */}
+              <article className="stories-card" aria-labelledby={pending ? undefined : headingId} aria-label={pending ? card.title : undefined}>
+                <p className="folio-eyebrow">{card.title}</p>
+                {/* While the record loads the title's place is held (invisible), so the question doesn't flash first. */}
+                <h2 className="stories-card-title" id={headingId} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
                   {title}
                 </h2>
-                {thing ? (
-                  <TopicThingCount thing={thing} stateCode={stateCode} stateName={stateName} blurb={card.blurb} />
-                ) : (
-                  <p className="stance-lede">{card.blurb}</p>
-                )}
-                <div className="stories-pic-foot">
-                  <p className="stories-pic-meetings">
-                    {fq?.isPending ? (
-                      <InlineSkeleton width="14ch" />
-                    ) : meetings != null ? (
-                      <span data-testid="story-card-meetings">
-                        {fmt(meetings)} {meetings === 1 ? 'meeting' : 'meetings'}
-                        {stateCode ? ` in ${label}` : ''}
-                      </span>
-                    ) : fq?.isSuccess ? (
-                      `No meetings on record${stateCode ? ` in ${label}` : ' yet'}`
-                    ) : (
-                      'The meeting count could not be loaded'
-                    )}
+                {meetings != null ? (
+                  <p className="stance-note" data-testid="story-card-meetings">
+                    {fmt(meetings)} {meetings === 1 ? 'meeting' : 'meetings'} on record{label === 'National' ? ' nationally' : ` in ${label}`}
                   </p>
-                  {/* The link covers the whole tile, so one tap anywhere opens the topic. */}
-                  <Link className="stories-pic-link" to={storyStartHref(story, q)} aria-label={`${title}: ${TILES[story]?.action ?? 'Explore local decisions'}`}>
-                    {TILES[story]?.action ?? 'Explore local decisions'} <span aria-hidden="true">→</span>
+                ) : fq?.isSuccess && label !== 'National' ? (
+                  <p className="stance-note">No meetings on record in {label}.</p>
+                ) : !pending ? (
+                  <p className="stance-note">{card.blurb}</p>
+                ) : null}
+                <div className="stories-actions">
+                  <Link className="folio-btn stance-next stories-start" to={storyStartHref(card.story, q)}>
+                    {storyStartLabel(card.captionKey, label, card.title)} <span aria-hidden="true">→</span>
                   </Link>
                 </div>
+                {card.story === 'data-centers' && <DataCenterDetail scope={scope} label={label} />}
               </article>
             </li>
           )
         })}
       </ul>
-
-      {soon.length > 0 && (
-        <section aria-labelledby="stories-soon-h">
-          <h2 className="stories-h2" id="stories-soon-h">
-            Coming soon
-          </h2>
-          <ul className="stories-grid">
-            {soon.map((card) => (
-              <li key={card.key} className="stories-plain is-soon" data-story-card={card.key} data-status="soon">
-                <h3>{card.title}</h3>
-                <p>{card.blurb}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {/* Topics fold into Data stories (owner, 2026-12-18, #4588): the full topic list is reached from here, for this place. */}
-      <p className="stories-all" data-testid="stories-all-topics">
+      <p className="stance-note" data-testid="stories-all-topics">
         <Link to={`/browse-topics${q}`}>
           {PLAIN_NAMES.allTopics}
           {label === 'National' ? '' : ` in ${label}`} <span aria-hidden="true">→</span>
         </Link>
       </p>
-
-      <section aria-labelledby="stories-more-h">
-        <h2 className="stories-h2" id="stories-more-h">
-          More ways to look across the country
-        </h2>
-        <ul className="stories-grid">
-          {MORE_WAYS.map((m) => (
-            <li key={m.to} className="stories-plain">
-              <h3>
-                <Link to={m.to}>{m.title}</Link>
-              </h3>
-              <p>{m.line}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <p className="stories-credit">
-        The map picture shows median household income by state for 2024, from the Census Bureau’s American Community Survey. Other
-        pictures: <PictureCredit plural />.
-      </p>
-      <NeutralLineNote className="stories-credit" />
+      <NeutralLineNote className="stance-note" />
     </div>
-    {/* #5277: the page ends with search, for the page's place. */}
-    <div className="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6">
-      <SearchSection boxOnly />
+  )
+}
+
+/**
+ * The data center story's record at a glance (the former hub's counts row and Who spoke for and against), kept as the Data
+ * centers card's detail. Loaded only when opened, so the index stays light.
+ */
+function DataCenterDetail({ scope, label }: { scope: StoryScope; label: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="stories-detail" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>What the data center records cover</summary>
+      {open && <DataCenterRecord scope={scope} label={label} />}
+    </details>
+  )
+}
+
+function DataCenterRecord({ scope, label }: { scope: StoryScope; label: string }) {
+  const { data, status, refetch } = useStoryData(scope.stateCode, scope.city, DC_CHARTS)
+  const states = COUNT_CHARTS.map((k) => status[k] ?? 'loading')
+  const loading = states.some((s) => s === 'loading')
+  const allFailed = states.every((s) => s === 'error')
+  const stats = storyStats(data, scope, status)
+  const positions = data.positions as DataCenterPositionsResponse | null | undefined
+  // Only when real figures are in, never the empty "not loaded yet" filler (#962).
+  const showVoices =
+    (status.positions ?? 'loading') === 'ready' && Boolean(positionFigures(positions) && positionsLoaded(positions))
+  const countsLabel = scope.stateName ? `What the data center records cover: ${label}` : 'What the data center records cover'
+  return (
+    <div className="stories-detail-body">
+      {loading ? (
+        <p className="folio-muted" role="status">
+          Loading counts…
+        </p>
+      ) : allFailed ? (
+        <div className="stance-nodata" role="status">
+          <p>The counts could not be loaded right now.</p>
+          <button type="button" className="folio-btn" onClick={() => COUNT_CHARTS.forEach((k) => refetch(k))}>
+            Try again
+          </button>
+        </div>
+      ) : stats.length > 0 ? (
+        <>
+          <StatRow stats={stats} label={countsLabel} scope={scope} />
+          {scope.stateName ? <p className="stance-note">{statsScopeNote(stats, scope)}</p> : null}
+        </>
+      ) : (
+        <p className="stance-nodata" role="status">
+          No data available for this place.
+        </p>
+      )}
+      {showVoices && (
+        <section className="stories-voices" aria-labelledby="story-voices-h">
+          <h3 className="stories-voices-title" id="story-voices-h">
+            Who spoke for and against
+          </h3>
+          <PositionsBlock data={positions} status={status.positions ?? 'ready'} scope={scope} labelledBy="story-voices-h" />
+        </section>
+      )}
     </div>
-    </>
   )
 }

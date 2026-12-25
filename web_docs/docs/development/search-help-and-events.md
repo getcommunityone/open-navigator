@@ -8,6 +8,11 @@ description: How search finds shelters, food, health care and upcoming events, s
 
 Issue: [#5252](https://github.com/getcommunityone/open-navigator/issues/5252), step 4 of the new layout.
 
+:::note
+Since 25 December 2026 (#5360) the `/search` page doesn't show these two kinds of result or start on a page's topic. The API below still
+serves them (`types=public_help,events`).
+:::
+
 ## In short
 
 - **Search starts where you are.** From a topic's page it starts on that topic and the page's place. From a town page it

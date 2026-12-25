@@ -32,9 +32,8 @@ governs an address. A link opens Meetings only when its words say meetings or do
 
 ## The frame
 
-`TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: the shared `PageBreadcrumb` (`Home › Your Town › State › County › City` on the front page and `… › City › <Section>` on sub-pages, carrying `?state=&city=` back to Home, #5177, #5189), the town's
-photo with its credit, the date, the name, the tabs (compact wrapped underlined tabs on phones matching desktop's centered underline tabs), then Get Our Town Weekly, Read the latest edition (when the town has
-one; the edition left the tab row in #5166) and Save. It looks the place up
+`TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
+photo with its credit, the date, the name, the tabs, then Get Our Town Weekly and Save. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 - **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): "Get Our Town Weekly" opens the box at the end of
@@ -54,7 +53,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 - The banner comes in once, when the page opens, not on each tab. With reduced motion nothing moves.
 - "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
-- A town with no weekly edition: no Read the latest edition link.
+- A town with no weekly edition: no Our Town Weekly tab or link.
 - A nickname shows as "Around [nickname]" under the name, linked to its Wikidata item, whenever Wikidata has
   one ([Place nicknames](../data-sources/wikidata-place-nicknames.md), #4212, #4425). Our Town Weekly's pages sit under the same
   masthead.
@@ -69,9 +68,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place. A failed load says the meetings coming up could not be loaded, with Try again; it is not shown as none left (#4620) | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
-| | Said in the town's meetings, topic by topic (#5248), near the end of the page: the newest passage for each live topic from this government's captions, minutes or agendas, with a link to that second or document and to the topic's story. Topics are read eight at a time when the reader gets near, until four have something; "Look for more topics" reads the next eight. The ⓘ says these are phrase matches in automatic captions or printed documents; residents show as "First L." and home addresses are removed (#4632, #4636) | `GET /api/topics`, then `GET /api/topics/{topic}/meetings-by-place?jurisdiction_ids=&include_documents=true` | A topic with no match of the town's own; the whole section when no topic has one |
-| | Local help (#5248), after the topics: how many places we list for shelter, food and health care, each linked to that list on Community, and 211. It uses the Community tab's own request, so the counts match, and prints no name or address | `GET /api/homeless-resources` | Never; it says when a list is empty or could not be loaded |
-| Every tab | More for [town] (#5248): up to three other tabs this town has, news and meetings first | Links (`townMore` in `townPaths.ts`) | Never |
+| | Animal shelter in the town's meetings: the newest three meetings of this government whose captions or meeting minutes and agendas use the topic's words, each with the quote and a "Watch at m:ss" link to that second ("Open the meeting" when we hold no time, or "Open the minutes" / "Open the agenda" for a document with no "Watch at"), linked to the topic's story (#4632, #4636). When a meeting has both minutes and an agenda on the same day, the minutes are shown. The ⓘ says these are phrase matches in automatic captions or printed documents; residents show as "First L." and home addresses are removed | `GET /api/topics/100017/meetings-by-place?jurisdiction_ids=&include_documents=true`, from `topic_transcript_link` and `topic_document_link` | None of the town's own meetings or documents match |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
 | | Money, Government and Community teasers, data stories | Links | Never |
 | Local News | Headlines, newest first, each naming its newsroom and opening the newsroom's page. A story we hold only as a headline says "Search for this story" instead | `GET /api/news?jurisdiction_id=` | The tab isn't drawn when we hold no story; the address says so |

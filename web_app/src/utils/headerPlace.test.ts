@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedPlace, headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -90,9 +90,10 @@ describe('National in one click (#1285)', () => {
 })
 
 describe('a place change on a story starts it over (#1463)', () => {
-  it('sets ?screen=overview on National and a pick', () => {
+  it('sets ?screen=overview on National, a pick and the scope toggle', () => {
     expect(searchForNational('/stories/data-centers', sp('state=AL&screen=sites'), true)?.toString()).toBe('screen=overview')
     expect(searchAfterPick('/stories/data-centers', sp('state=AL&screen=sites'), { state: 'MA', city: 'Boston' }).toString()).toBe('screen=overview&state=MA&city=Boston')
+    expect(searchForScope('/stories/data-centers', sp('state=AL&screen=sites'), 'national', null).toString()).toBe('screen=overview')
   })
   it('keeps ?screen= elsewhere', () => {
     expect(searchForNational('/search', sp('state=AL&screen=x'), true)?.toString()).toBe('screen=x')
@@ -131,17 +132,6 @@ describe('where the header’s Search starts (#4267)', () => {
     expect(start('/stories')).toBe('')
     expect(start('/', 'scope=national')).toBe('')
   })
-
-  it("starts on the topic of a topic's page, with its place (#5252)", () => {
-    const state = headerPlaceState('/stories/homelessness-and-shelters', new URLSearchParams('state=AL&city=Tuscaloosa'), null)
-    expect(searchStartQuery(state, 100018)).toBe('?topic_id=100018&state=AL&city=Tuscaloosa')
-    expect(searchStartQuery({ kind: 'national' }, 100018)).toBe('?topic_id=100018')
-  })
-
-  it('starts on the town of a town page (#5252)', () => {
-    const page = headerPlaceState('/jurisdiction/testville_1', new URLSearchParams(), saved, { stateCode: 'GA', city: 'Testville' })
-    expect(searchStartQuery(page)).toBe('?state=GA&city=Testville')
-  })
 })
 
 describe('a page about one place names it (release review 2026-12-18)', () => {
@@ -167,12 +157,5 @@ describe('a page about one place names it (release review 2026-12-18)', () => {
     expect(pagePlaceOf({ state_code: 'AL', name: 'Alabama', jurisdiction_type: 'state' })).toEqual({ stateCode: 'AL', city: null })
     expect(pagePlaceOf({ state_code: null, name: 'Nowhere' })).toBeNull()
     expect(pagePlaceOf(undefined)).toBeNull()
-  })
-
-  it('carries a town page place onto navigation links when the URL has no state query (#5166)', () => {
-    expect(carriedPlace('/jurisdiction/tuscaloosa_0177256', sp(''), tuscaloosa)).toEqual({ state: 'AL', city: 'Tuscaloosa' })
-    expect(carriedPlace('/this-week/tuscaloosa_0177256', sp(''), tuscaloosa)).toEqual({ state: 'AL', city: 'Tuscaloosa' })
-    expect(carriedPlace('/jurisdiction/tuscaloosa_0177256', sp('state=GA&city=Atlanta'), tuscaloosa)).toEqual({ state: 'GA', city: 'Atlanta' })
-    expect(carriedPlace('/how-it-works', sp(''), null)).toBeNull()
   })
 })

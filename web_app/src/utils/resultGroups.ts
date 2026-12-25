@@ -5,7 +5,6 @@ export const RESULT_GROUPS: { heading: string; types: string[] }[] = [
   { heading: 'Organizations', types: ['organizations', 'causes'] },
   { heading: 'Laws', types: ['bills', 'legislation'] },
   { heading: 'Grants and spending', types: ['grants', 'grant_opportunities'] },
-  { heading: 'Help and events', types: ['public_help', 'events'] },
   { heading: 'Places', types: ['jurisdictions'] },
   { heading: 'Topics and questions', types: ['topics', 'questions'] },
   { heading: 'News', types: ['news', 'newsletters'] },

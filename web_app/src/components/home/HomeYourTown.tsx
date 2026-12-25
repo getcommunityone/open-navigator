@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
+import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
@@ -72,7 +73,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             to={id ? townPath(id) : `/your-town?${query}`}
             className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0f766e] px-6 text-base font-bold text-white hover:bg-[#115e59]"
           >
-            Open Your Town
+            Open {town.name}’s page
           </Link>
         )}
         {place.data !== null && (
@@ -82,7 +83,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
             data-testid="home-email-jump"
           >
-            Get Our Town Weekly
+            Get {town.name}’s week by email
           </button>
         )}
       </div>
@@ -136,6 +137,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
       {place.data && hasNews && (
         <LatestNews data={news.data} place={place.data} />
       )}
+      {place.data && <DiscussionBreakdown jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
       {place.data && showingStateFallback && (
         <LatestNews
           data={stateNews.data}
@@ -166,7 +168,7 @@ export function HomeWeekly({
   return (
     <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby={headingId} data-testid={testId}>
       <h2 id={headingId} className="text-xl font-bold text-gray-900">
-        {hasEditions ? 'Get Our Town Weekly' : `Follow ${place.name} updates by email`}
+        {hasEditions ? `Get ${place.name}’s week by email` : `Follow ${place.name} updates by email`}
       </h2>
       <p className="mb-3 mt-1 text-gray-700">
         {hasEditions

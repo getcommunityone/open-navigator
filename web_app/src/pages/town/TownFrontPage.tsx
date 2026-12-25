@@ -11,8 +11,7 @@ import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
 import StoryPicture from '../../components/StoryPicture'
-import SearchSection from '../../components/search/SearchSection'
-import { townSearchPlace } from '../../utils/searchSection'
+import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
@@ -34,14 +33,12 @@ import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
 import { newsTopicLabel } from '../../components/place/PlaceNewsList'
 import { PublicSafetyNewsSection } from './TownPublicSafety'
-import TownLocalHelp from './TownLocalHelp'
-import TownTopicsSaid from './TownTopicsSaid'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 
 /**
  * A town's front page (#4204), in the order of the owner's site map (4.1): top stories with what's coming up beside them,
- * the latest meetings, the money banner, short ways into the sections, the data stories, then what was said on each topic and local help (#5248). Every item is a teaser for
+ * the latest meetings, the money banner, short ways into the sections, and the data stories. Every item is a teaser for
  * its own page, and every one is a real record of this place; a block with no records isn't drawn.
  */
 
@@ -80,7 +77,7 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
   }
   const visibleCards = cards.slice(0, 3)
   return (
-    <section aria-labelledby="top-stories" className="min-w-0" data-testid="top-stories">
+    <section aria-labelledby="top-stories" data-testid="top-stories">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="top-stories" className="text-lg font-bold text-gray-900">
           Top stories
@@ -130,7 +127,7 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
           const large = i === 0 && visibleCards.length !== 2
           const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
           return (
-            <li key={c.key} className={`min-w-0 ${large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}`}>
+            <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
               {c.kind === 'news' ? (
                 <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} />
               ) : (
@@ -537,7 +534,7 @@ function TownTopicsOverview({ place }: { place: Pick<PlaceIdentity, 'jurisdictio
 export default function TownFrontPage() {
   const place = useTown()
   const id = place.jurisdiction_id
-  useDocumentTitle(`Your Town: ${townLabel(place)}`)
+  useDocumentTitle(`Our Town: ${townLabel(place)}`)
   const today = localIsoDate(new Date())
 
   const list = useQuery({ queryKey: ['editions', 'list', id, 'live'], queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }) })
@@ -632,7 +629,7 @@ export default function TownFrontPage() {
               }
             />
           )}
-          <div className="min-w-0 space-y-8">
+          <div className="space-y-8">
             {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
             {comingUpFailed && (
               <LoadError
@@ -648,6 +645,7 @@ export default function TownFrontPage() {
         </div>
       )}
       {hasNews && <LatestNews data={news.data} place={place} />}
+      <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
       <p className="mt-6 text-xs text-stone-600">{NEUTRAL_LINE}</p>
       {showingStateFallback && (
         <LatestNews
@@ -687,17 +685,7 @@ export default function TownFrontPage() {
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />
-      <TownTopicsSaid key={id} place={place} />
-      <TownLocalHelp place={place} />
       <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
-      {/* #5277: the page ends with search, held to this town (a county or district page searches its state). */}
-      {place.state_code && (
-        <SearchSection
-          boxOnly
-          key={id}
-          place={townSearchPlace({ ...place, state_code: place.state_code })}
-        />
-      )}
     </div>
   )
 }

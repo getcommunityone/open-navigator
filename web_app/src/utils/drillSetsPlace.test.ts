@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedPlace, headerPlaceLabel, headerPlaceState, homeDrilledPlace } from './headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, homeDrilledPlace, phonePlaceState, searchForScope } from './headerPlace'
 
 // #2719: drilling a home topic map into a state makes it the page's place. `map_state` stays the one place in the URL.
 const sp = (s: string) => new URLSearchParams(s)
@@ -36,5 +36,12 @@ describe('a drilled state is the home page place (#2719)', () => {
     expect(carriedPlace('/', sp('state=GA&city=Atlanta'))).toEqual({ state: 'GA', city: 'Atlanta' })
     expect(carriedPlace('/', sp(''))).toBeNull()
     expect(carriedPlace('/stories/x', sp('state=GA&map_state=AL'))).toEqual({ state: 'GA', city: null })
+  })
+  it('the phone toggle shows the drilled state with National not selected', () => {
+    expect(phonePlaceState('/', sp('map_state=AL'), az)).toEqual({ mode: 'toggle', place: 'AL', active: 'place', canToggle: true })
+    expect(phonePlaceState('/', sp('scope=national&map_state=AL'), az)).toEqual({ mode: 'toggle', place: 'AL', active: 'place', canToggle: true })
+  })
+  it('National from a drilled home clears the drill and goes national', () => {
+    expect(searchForScope('/', sp('map_state=AL'), 'national', az).toString()).toBe('scope=national')
   })
 })
