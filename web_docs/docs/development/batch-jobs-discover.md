@@ -391,3 +391,27 @@ the page. It says stalled only when the numbers were counted just now and nothin
 API restart the page opens on the last saved numbers; until the new count is in, it says "Checking…" and shows no "ago"
 times (#4346). A run that ended without an exit status leaves the red box after 3 days.
 
+## One-hop internal link crawl and expanded vendor detection
+
+In `ComprehensiveDiscoveryPipeline`, steps 3–6 previously fetched only the bare `homepage_url` (three separate
+times), checked only four vendor domains (`suiteonemedia`, `granicus`, `civicclerk`, `municode`), and swallowed
+fetch failures with `except: pass`. `scrapers.discovery.site_link_extractor` fixes that:
+
+- Fetches `homepage_url` once, ranks same-host links mentioning agendas, minutes, meetings, council, boards,
+  video, watch, live, documents, packets, or archives, and politely follows up to
+  `DISCOVERY_MAX_INTERNAL_PAGES` (default `4`) internal pages.
+- Checks the full public-meeting vendor list allowed under `AGENTS.md` (`legistar`, `granicus`, `civicclerk`,
+  `civicplus`, `iqm2`, `swagit`, `civicweb`, `escribe`, `primegov`, `boarddocs`, `boardbook`, `eboard`,
+  `powerdms`, `municode`, `cablecast`, `novusagenda`, `suiteone`, `townhallstreams`, `boxcast`), plus
+  `/AgendaCenter` / `/DocumentCenter` / `/Legistar/` paths, on-site agenda/minutes `.pdf` links, non-YouTube
+  video platforms (`vimeo`, `archive.org`, `boxcast`, `townhallstreams`, `zoom`), and YouTube links.
+- Stops crawling a host immediately on HTTP `403` or `429` and records explicit fetch errors in
+  `site_fetch_errors` (and internal-page YouTube links in `youtube_links_found`) instead of swallowing them.
+
+Measured on 2026-12-25 across 10 municipalities that returned `0` finds in the prior 24h: `4/10` sites produced
+finds (`75` agenda/minutes links and `2` YouTube links), and `2` fetch errors were surfaced (`SSL` hostname
+mismatch and DNS failure).
+
+Tests: `packages/scrapers/tests/test_site_link_extractor.py` and
+`packages/scrapers/tests/test_discovery_context_per_task.py`.
+

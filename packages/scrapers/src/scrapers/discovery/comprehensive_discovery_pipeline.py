@@ -42,6 +42,10 @@ from .url_discovery_agent import URLDiscoveryAgent
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
 from scrapers.discovery.social_media_discovery import SocialMediaDiscovery
 from .platform_detector import detect_platform
+from .site_link_extractor import (
+    extract_site_links,
+    fetch_site_pages_and_extract,
+)
 from scrapers.wikidata.wikidata_integration import WikidataQuery
 import httpx
 
@@ -237,6 +241,33 @@ class ComprehensiveDiscoveryPipeline:
                     logger.debug(f"  Step 6/6: Finding agenda portals")
                     agendas = await self._find_agenda_portals(homepage_url, name)
                     results['agenda_portals'] = agendas
+
+                # One-hop internal meeting/agenda/video crawl (single homepage fetch + top internal links)
+                if homepage_url:
+                    deep = await self._crawl_site_links(homepage_url)
+                    if deep.get('meeting_platforms'):
+                        seen_mp = {p.get('url') or p.get('api_url') or p.get('detected_on') for p in results['meeting_platforms']}
+                        for mp in deep['meeting_platforms']:
+                            key = mp.get('url') or mp.get('detected_on')
+                            if key not in seen_mp:
+                                seen_mp.add(key)
+                                results['meeting_platforms'].append(mp)
+                    if deep.get('agenda_portals'):
+                        seen_ap = {a.get('url') for a in results['agenda_portals']}
+                        for ap in deep['agenda_portals']:
+                            if ap.get('url') not in seen_ap:
+                                seen_ap.add(ap.get('url'))
+                                results['agenda_portals'].append(ap)
+                    if deep.get('other_video'):
+                        seen_ov = {v.get('url') for v in results['other_video']}
+                        for ov in deep['other_video']:
+                            if ov.get('url') not in seen_ov:
+                                seen_ov.add(ov.get('url'))
+                                results['other_video'].append(ov)
+                    if deep.get('youtube_links'):
+                        results['youtube_links_found'] = deep['youtube_links']
+                    if deep.get('errors'):
+                        results['site_fetch_errors'] = deep['errors']
                 
                 # Step 7: Wikidata enrichment (fallback for missing data)
                 if self.enable_wikidata and (not homepage_url or results['status'] == 'partial'):
@@ -421,8 +452,8 @@ class ComprehensiveDiscoveryPipeline:
                         'detected_on': homepage_url,
                         'method': 'html_analysis'
                     })
-        except:
-            pass
+        except Exception as exc:
+            logger.debug("Meeting platform homepage check failed for {}: {}", homepage_url, exc)
         
         # Check for Legistar API
         name_clean = name.lower().replace(' ', '').replace("'", '')
@@ -506,42 +537,45 @@ class ComprehensiveDiscoveryPipeline:
             )
         return social
     
+    async def _crawl_site_links(self, homepage_url: str) -> Dict[str, Any]:
+        """Fetch homepage once and follow top internal meeting/agenda/video pages politely."""
+        max_follow = int(os.getenv("DISCOVERY_MAX_INTERNAL_PAGES", "4") or "4")
+        client = make_scrape_async_client(timeout=15, follow_redirects=True)
+
+        async def _fetch(url: str) -> Tuple[Optional[int], str, Optional[str]]:
+            try:
+                resp = await async_get_with_vpn_bypass(client, url, timeout=15)
+                if resp.status_code >= 400:
+                    return resp.status_code, "", f"HTTP {resp.status_code}"
+                return resp.status_code, resp.text, None
+            except Exception as exc:
+                logger.debug("Site crawl fetch failed for {}: {}", url, exc)
+                return None, "", f"{type(exc).__name__}: {exc}"
+
+        try:
+            return await fetch_site_pages_and_extract(homepage_url, _fetch, max_follow=max_follow)
+        finally:
+            await client.aclose()
+
     async def _find_agenda_portals(
         self,
         homepage_url: str,
         name: str
     ) -> List[Dict]:
-        """Find agenda/document portals."""
+        """Find agenda/document portals using the full allowed vendor list plus PDF agenda links."""
         portals = []
-        
+
         client = make_scrape_async_client(timeout=15, follow_redirects=True)
-        
+
         # Check main page for agenda links
         try:
             response = await async_get_with_vpn_bypass(client, homepage_url)
             if response.status_code == 200:
-                from bs4 import BeautifulSoup
-                soup = BeautifulSoup(response.content, 'html.parser')
-                
-                # Look for agenda-related links
-                for link in soup.find_all('a', href=True):
-                    text = link.get_text().lower()
-                    href = link.get('href', '')
-                    
-                    if any(word in text for word in ['agenda', 'minutes', 'meeting']):
-                        # Check if it's an external portal
-                        if any(domain in href for domain in ['suiteonemedia', 'granicus', 'civicclerk', 'municode']):
-                            from urllib.parse import urljoin
-                            full_url = urljoin(homepage_url, href)
-                            
-                            portals.append({
-                                'url': full_url,
-                                'link_text': text,
-                                'discovery_method': 'homepage_scrape'
-                            })
-        except:
-            pass
-        
+                extracted = extract_site_links(homepage_url, response.text, method="homepage_scrape")
+                portals.extend(extracted["agenda_portals"])
+        except Exception as exc:
+            logger.debug("Agenda portal check failed for {}: {}", homepage_url, exc)
+
         await client.aclose()
         return portals
     
