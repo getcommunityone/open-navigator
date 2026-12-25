@@ -49,6 +49,16 @@ One row per **member of the public or outside stakeholder** who addressed the bo
 Emit at most 40 rows. If more people spoke, keep the comments tied to a `decisions[]` item first, then those on uncontested items, then general comment; never drop a speaker to shorten another field.
 If no member of the public spoke, emit `"public_participation": []`.
 
+## Competing views (`competing_views`, on every `decisions[]` row)
+Record both sides of each debated or opposed item using the same keys as the full prompt (`dominant_view` and `counter_views[]`), each with:
+- `view_label`: short plain label for the side (e.g. `"Housing supply"`, `"Resident opposition"`).
+- `problem_diagnosis`: one tight sentence on the problem that side says needs solving.
+- `causal_story`: one tight sentence on why that side expects its view or the proposal to lead to that result.
+- `proposed_remedy`: one tight sentence on what that side asked the body to do.
+- `held_by`: array of `firstname_lastname_role` slugs matching named speakers who voiced that side (reuse `public_participation[].speaker_id` for members of the public; use `[]` when no individual is identifiable). Never invent a name.
+
+Capture opposition as a `counter_view` even when the vote was unanimous: anyone who spoke against the item, pushed back on conditions, or voted yes while stating reservations belongs in `counter_views`. An empty `counter_views` array means no one objected — never treat a unanimous tally as proof there was no other view. Use plain, measured words attributed to the speakers; do not take a side.
+
 ## Rules
 - Never invent. Use only what the transcript states. Leave fields `null` rather than guessing.
 - `place_raw`: the single most relevant verbatim location cue for the item (street/site/neighborhood), or `null`. Do not geocode or normalize.
@@ -82,6 +92,24 @@ If no member of the public spoke, emit `"public_participation": []`.
       "media_anchor": {
         "timestamp_start_seconds": "number or null — seconds into the recording when discussion of this item opened",
         "timestamp_end_seconds": "number or null — seconds when it closed, after the vote"
+      },
+      "competing_views": {
+        "dominant_view": {
+          "view_label": "string — short plain label for the prevailing side",
+          "problem_diagnosis": "string — problem this side describes",
+          "causal_story": "string — why this side expects that outcome",
+          "proposed_remedy": "string — action this side favors",
+          "held_by": ["string — firstname_lastname_role slugs; [] if none identifiable"]
+        },
+        "counter_views": [
+          {
+            "view_label": "string — short plain label for an opposing or objecting side",
+            "problem_diagnosis": "string — problem this side describes",
+            "causal_story": "string — why this side expects a different outcome",
+            "proposed_remedy": "string — action or condition this side favors",
+            "held_by": ["string — firstname_lastname_role slugs; [] if none identifiable"]
+          }
+        ]
       }
     }
   ],
