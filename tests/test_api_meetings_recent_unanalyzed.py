@@ -41,6 +41,8 @@ class _Conn:
         return self.total
 
     async def fetch(self, sql: str, *params: Any):
+        if sql == meeting_browse._LEAD_DECISION_SQL:
+            return []  # the cards' extra query (#5340), tested in api/tests/test_meeting_lead_decision_5340.py
         self.calls.append((sql, params))
         self._maybe_fail(sql)
         return self.rows

@@ -37,6 +37,8 @@ class _Conn:
         return self.total
 
     async def fetch(self, sql: str, *params: Any):
+        if sql == meeting_browse._LEAD_DECISION_SQL:
+            return []  # the cards' extra query (#5340), tested in api/tests/test_meeting_lead_decision_5340.py
         if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         self.calls.append(sql)
@@ -155,3 +157,16 @@ def test_topic_meetings_carry_headline(monkeypatch) -> None:
     assert a["headline_title"] == "Fluoride vote" and a["headline_source"] == "ai_headline"
     assert a["headline_decisions"] == [{"headline": "Kept fluoride", "outcome": "approved"}]
     assert b["headline_title"] is None and b["headline_source"] is None and b["headline_decisions"] is None
+
+
+def test_meeting_list_is_served_when_the_lead_decision_query_fails(monkeypatch) -> None:
+    class _NoLead(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if sql == meeting_browse._LEAD_DECISION_SQL:
+                raise KeyError("meeting_summary")
+            return await super().fetch(sql, *params)
+
+    r = _get(monkeypatch, meeting_browse, _NoLead([_card_row()], total=1), "/api/meetings", {"sort": "interesting"})
+    assert r.status_code == 200
+    card = r.json()["items"][0]
+    assert card["meeting_id"] == 4021 and card["lead_decision"] is None

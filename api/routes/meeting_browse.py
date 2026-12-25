@@ -1020,8 +1020,9 @@ async def list_meetings(
         try:
             async with pool.acquire() as conn:
                 await _add_lead_decisions(conn, items)
-        except (asyncpg.PostgresError, OSError) as e:
-            logger.warning("Lead decisions not added to the meetings list: {}", e)
+        except Exception as e:  # noqa: BLE001 — an extra must never fail the list
+            span.record_exception(e)
+            logger.warning("Lead decisions not added to the meetings list: {!r}", e)
         span.set_attribute("meetings.card_count", len(items))
         logger.info(
             "🗂️ Meetings list -> {}/{} cards (sort={}, topic={}, state={}, city={})",

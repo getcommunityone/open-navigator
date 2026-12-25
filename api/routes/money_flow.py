@@ -441,7 +441,7 @@ async def _grants(conn, *, state_code: Optional[str], q: Optional[str] = None) -
         )
         # Each flow IS one real grant row — drill straight to its grant detail
         # page (/grants/{id}), not a generic search.
-        url = f"/grants/{gid}" if gid else "/search?types=grants"
+        url = f"/grants/{gid}" if gid else "/stories?types=grants#search"
         links.append(FlowLink(
             source=s, target=t, value=amt, value_label=money_fmt(amt),
             meta=FlowMeta(title=r["grantee_name"], subtitle=sub or None,
@@ -457,7 +457,7 @@ async def _grants(conn, *, state_code: Optional[str], q: Optional[str] = None) -
     lens.head_amount = money_fmt(total)
     lens.head_label = "in grant flows"
     # Drill down to the full grants list (990 Schedule I flows).
-    lens.head_url = "/search?types=grants"
+    lens.head_url = "/stories?types=grants#search"
     lens.count_label = f"{len(links)} grants · 990 Schedule I"
     return lens
 
