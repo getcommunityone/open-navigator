@@ -46,8 +46,10 @@ export default function TopicSiteRules({ site, sectionId, stateCode, city }: { s
       {!stateCode && <p className="text-base text-gray-700">Each town sets its own rules. Choose a state to see the ones we have read.</p>}
       {stateCode && q.isPending && <PanelSkeleton what="the rules" minHeight={320} />}
       {stateCode && q.isError && <LoadError what="the rules" onRetry={() => void q.refetch()} />}
-      {q.data && places.length === 0 && <p className="text-base text-gray-700">We haven’t read a town’s short-term rental law in {name} yet.</p>}
-      {q.data && places.length > 0 && (
+      {/* `available: false` is "we don't hold the rules table", not "we read no law here". */}
+      {q.data && !q.data.available && <p className="text-base text-gray-700">No data available.</p>}
+      {q.data?.available && places.length === 0 && <p className="text-base text-gray-700">We haven’t read a town’s short-term rental law in {name} yet.</p>}
+      {q.data?.available && places.length > 0 && (
         <>
           {!cityRead && <p className="mb-6 text-base text-gray-700">We haven’t read {city}’s short-term rental law yet. Here is what we have read in {name}.</p>}
           <div className="folio stance-game stance-story topic-story topic-site-panels" data-mode="stacked" style={HOUSE_STYLE}>
