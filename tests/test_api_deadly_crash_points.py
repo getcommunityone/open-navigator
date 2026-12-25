@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import sqlite3
 from typing import Any
 
 import asyncpg
@@ -239,3 +241,25 @@ def test_streets_need_a_place_and_tolerate_a_missing_table(monkeypatch):
         {"state": "GA", "city": "Forest Park"},
     )
     assert r.status_code == 200 and r.json()["available"] is False
+
+
+def test_a_town_written_either_way_is_the_same_town():
+    """The SQL's own expression, run here with Postgres's word edges (\\m, \\M) read as \\b."""
+    db = sqlite3.connect(":memory:")
+    db.create_function(
+        "regexp_replace",
+        4,
+        lambda v, pattern, new, _g: re.sub(
+            pattern.replace("\\m", "\\b").replace("\\M", "\\b"), new, v
+        ),
+    )
+
+    def key(name):
+        return db.execute(f"SELECT {dc._city_key_sql('?')}", (name,)).fetchone()[0]
+
+    assert key("ST. LOUIS") == key("SAINT LOUIS") == key("St Louis") == "stlouis"
+    assert key("FORT WORTH") == key("Ft. Worth")
+    assert key("MOUNT VERNON") == key("Mt Vernon")
+    assert key("Fortville") == "fortville"  # whole words only
+    for side in ("c.city_name", "$2::text"):
+        assert dc._city_key_sql(side) in dc._STREETS_SQL
