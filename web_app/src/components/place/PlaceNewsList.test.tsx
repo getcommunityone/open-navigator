@@ -1,4 +1,6 @@
+import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewsItem } from '../../api/news'
 import { newsDate } from '../stance/NewsBlock'
@@ -19,6 +21,8 @@ const base: NewsItem = {
   archive_url: 'https://web.archive.org/web/20261215/https://roughdraftatlanta.com/',
 }
 
+const render = (node: ReactElement) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
+
 describe('PlaceNewsList', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -30,11 +34,12 @@ describe('PlaceNewsList', () => {
   })
 
   it('uses monogram badge for roughdraftatlanta.com whose favicon is blank', () => {
-    const html = renderToStaticMarkup(<PlaceNewsList items={[base]} />)
+    const html = render(<PlaceNewsList items={[base]} />)
     expect(html).toContain('data-testid="news-publisher-badge">RD</span>')
     expect(html).not.toContain('data-testid="news-publisher-favicon"')
     expect(html).toContain('Rough Draft Atlanta')
-    expect(html).toContain(`href="${base.url}"`)
+    expect(html).toMatch(new RegExp(`href="/news/s1"[^>]*>${base.title}</a>`))
+    expect(html).not.toContain(`href="${base.url}"`)
     expect(html).toContain('Dec 10, 2026 · By Jane Reporter')
     expect(html).toContain(`href="${base.archive_url}"`)
     expect(html).toContain('aria-label="Archived homepage snapshot at the Internet Archive"')
@@ -43,7 +48,7 @@ describe('PlaceNewsList', () => {
   })
 
   it('renders direct publisher favicon for outlets with valid icons', () => {
-    const html = renderToStaticMarkup(<PlaceNewsList items={[{ ...base, url: 'https://ajc.com/2026/12/14/story', publisher: 'Atlanta Journal-Constitution' }]} />)
+    const html = render(<PlaceNewsList items={[{ ...base, url: 'https://ajc.com/2026/12/14/story', publisher: 'Atlanta Journal-Constitution' }]} />)
     expect(html).toContain('data-testid="news-publisher-favicon"')
     expect(html).toContain('src="https://ajc.com/favicon.ico"')
     expect(html).toContain('referrerPolicy="no-referrer"')
@@ -57,7 +62,7 @@ describe('PlaceNewsList', () => {
       story_at: '2026-12-18T12:00:00Z',
       story_at_precision: 'about',
     }
-    const html = renderToStaticMarkup(<PlaceNewsList items={[recent]} />)
+    const html = render(<PlaceNewsList items={[recent]} />)
     expect(html).toContain('about 2 days ago · By Jane Reporter')
   })
 
@@ -70,7 +75,7 @@ describe('PlaceNewsList', () => {
       url: 'https://www.seattletimes.com/seattle-news/transit',
       archive_url: null,
     }
-    const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
+    const html = render(<PlaceNewsList items={[item]} />)
     expect(html).toContain('src="https://seattletimes.com/favicon.ico"')
     expect(html).toContain('seattletimes.com')
     expect(html).toContain('Dec 10, 2026')
@@ -78,20 +83,22 @@ describe('PlaceNewsList', () => {
     expect(html).not.toContain('data-testid="news-archive-link"')
   })
 
-  it('keeps search-only pasted stories as plain text with monogram badge and search link', () => {
+  it('opens our story page for a search-only pasted story, with the search as its own labelled link (#5294)', () => {
     const item: NewsItem = {
       ...base,
       news_story_id: 's3',
       url_kind: 'search',
       url: 'https://news.google.com/search?q=test',
     }
-    const html = renderToStaticMarkup(<PlaceNewsList items={[item]} />)
+    const html = render(<PlaceNewsList items={[item]} />)
     expect(html).toContain('data-testid="news-publisher-badge">RD</span>')
     expect(html).not.toContain('data-testid="news-publisher-favicon"')
     expect(html).toContain(base.title)
     expect(html).toContain('Search for this story')
     expect(html).toContain(`href="${item.url}"`)
-    expect(html).not.toContain(`>${base.title}</a>`)
+    expect(html).toMatch(new RegExp(`href="/news/s3"[^>]*>${base.title}</a>`))
+    // Same tab: only the search link opens a new one (the fixture's archive link is the other).
+    expect(html).not.toMatch(/<a [^>]*href="\/news\/s3"[^>]*target=/)
   })
 })
 

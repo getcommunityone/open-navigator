@@ -50,7 +50,7 @@ All wrappers reuse existing `clsx`, `lucide-react`, and Muse Wonder Tailwind tok
 - **Scroll architecture:**
   - `/` (**Search front door**): short and focused — search input, live filters, live results, `Try a search`, single-row split-pill `Browse` menus, and `Our Town Weekly`. No long data-centers wall beneath it.
   - **`Your Town` (`/town`):** single-page vertical scroll with quick-jump tabs (`scroll-margin-top` so sticky headers never overlap headings).
-  - **`Meeting Details` (`/meetings/:id`):** single-page vertical scroll (Summary → per-meeting `Discussion breakdown` → Decisions → Public comments → Bills, alongside video and searchable transcript).
+  - **`Meeting Details` (`/meetings/:id`):** single-page vertical scroll (Summary → per-meeting `Discussion breakdown` (that meeting only, never on the town or home pages, #5280) → Decisions → Public comments → Bills, alongside video and searchable transcript).
   - **`Data Story` (`/stories/:id`):** single-page scroll with a **6-step sticky anchor nav** (scroll-spy). Avoid long 16-step duplicate bars.
 - **Consistent labels:**
   - Use **`Topics`**, never `issues`.

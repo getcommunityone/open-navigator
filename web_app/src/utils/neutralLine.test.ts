@@ -28,6 +28,8 @@ describe('NEUTRAL_LINE on pages the audit found missing it (#4881)', () => {
     'OrganizationPage.tsx',
     'Efile990Viewer.tsx',
     'DecisionDetail.tsx',
+    'MeetingDetail.tsx',
+    'town/TownFrontPage.tsx',
     'EventBillDetail.tsx',
     'AdvocacyTopics.tsx',
   ]

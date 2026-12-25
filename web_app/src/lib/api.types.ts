@@ -3684,6 +3684,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/homeless-resources/shelter-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shelter States
+         * @description How many shelters ``/shelter-points`` maps, in all and per state, without sending every point (#5250).
+         *
+         *     Shelters that keep their location private are never counted.
+         */
+        get: operations["shelter_states_api_homeless_resources_shelter_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/internet-archive-meetings": {
         parameters: {
             query?: never;
@@ -20375,6 +20397,31 @@ export interface components {
              */
             total: number;
         };
+        /** ShelterStateCount */
+        ShelterStateCount: {
+            /** Shelters */
+            shelters: number;
+            /** State Code */
+            state_code: string;
+        };
+        /** ShelterStates */
+        ShelterStates: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["ShelterStateCount"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /**
          * SideCounts
          * @description A count per side. Serialised as ``{"for": n, "against": n}``.
@@ -31379,6 +31426,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shelter_states_api_homeless_resources_shelter_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelterStates"];
                 };
             };
         };

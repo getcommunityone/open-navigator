@@ -88,7 +88,7 @@ DC_TOPIC = {"topic_id": 100001, "name": "Data centers"}
 def test_timeline_years_are_strings_gaps_are_absent_and_share_is_real(monkeypatch) -> None:
     conn = _Conn(
         {
-            "FROM data_center_meeting_mention m": [
+            "sum(m.meetings)::int AS meetings": [
                 {"y": 2023, "meetings": 4, "passages": 4},
                 {"y": 2025, "meetings": 4, "passages": 5},
                 {"y": 2026, "meetings": 38, "passages": 237},
@@ -128,14 +128,14 @@ def test_timeline_years_are_strings_gaps_are_absent_and_share_is_real(monkeypatc
     assert body["milestones"][0]["source"] == "ai_reading"
     assert body["milestones"][0]["date"] == "2026-03-02"
     assert body["bills_available"] is False and body["coverage_available"] is True
-    years_sql = next(s for s, _ in conn.calls if "data_center_meeting_mention m WHERE" in s)
-    assert "m.state_code = $1" in years_sql
+    years_sql = next(s for s, _ in conn.calls if "sum(m.meetings)::int AS meetings" in s)
+    assert "m.state_code = $2" in years_sql
 
 
 def test_year_with_nothing_recorded_is_left_out(monkeypatch) -> None:
     conn = _Conn(
         {
-            "FROM data_center_meeting_mention m": [{"y": 2021, "meetings": 3, "passages": 3}, {"y": 2023, "meetings": 1, "passages": 1}],
+            "sum(m.meetings)::int AS meetings": [{"y": 2021, "meetings": 3, "passages": 3}, {"y": 2023, "meetings": 1, "passages": 1}],
             "FROM recorded_meeting_year r": [{"y": 2021, "recorded": 485}, {"y": 2023, "recorded": 243}],
         },
         DC_TOPIC,
@@ -150,7 +150,7 @@ def test_year_with_nothing_recorded_is_left_out(monkeypatch) -> None:
 def test_other_topic_reads_topic_links_and_bills_when_present(monkeypatch) -> None:
     conn = _Conn(
         {
-            "FROM topic_transcript_link l": [{"y": 2025, "meetings": 10, "passages": None}],
+            "sum(m.meetings)::int AS meetings": [{"y": 2025, "meetings": 10, "passages": None}],
             "FROM recorded_meeting_year r": [{"y": 2025, "recorded": 100}],
             "FROM topic_meeting_lean l": [
                 {"meeting_date": date(2025, 5, 1), "outcome": "blocked", "jurisdiction_name": "Calgary", "state_code": "UT",
@@ -262,7 +262,7 @@ def test_lean_table_of_another_shape_drops_milestones_not_the_line(monkeypatch) 
             return await super().fetch(sql, *params)
 
     conn = _BadLean(
-        {"FROM topic_transcript_link l": [{"y": 2025, "meetings": 4, "passages": None}]},
+        {"sum(m.meetings)::int AS meetings": [{"y": 2025, "meetings": 4, "passages": None}]},
         {"topic_id": 100002, "name": "Water fluoridation"},
         {"topic_meeting_lean"},
     )
@@ -292,7 +292,7 @@ def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -
     # (blocked) and one tabled; the two that decided nothing are not milestones.
     conn = _Conn(
         {
-            "FROM topic_transcript_link l": [{"y": 2025, "meetings": 5, "passages": None}],
+            "sum(m.meetings)::int AS meetings": [{"y": 2025, "meetings": 5, "passages": None}],
             "FROM topic_meeting_lean l": [
                 {"meeting_date": date(2025, 2, 3), "outcome": "advanced", "jurisdiction_name": "Ogden", "state_code": "UT",
                  "video_id": "k1", "title": "Council", "video_url": None},
@@ -397,9 +397,20 @@ def test_milestones_and_dc_timeline_exclude_student_events() -> None:
     dc_sql, _ = tt.milestones_sql("data-centers", tt.build_scope(None, None))
     assert not_student_event("t", "meeting_title") in dc_sql
     dc_years_sql, _ = tt.topic_years_sql("data-centers", None, tt.build_scope(None, None))
-    assert not_student_event("m", "meeting_title") in dc_years_sql
+    assert not_student_event("d", "meeting_title") in dc_years_sql
     dc_period_sql, _, _ = tt.period_sql("data-centers", None, tt.build_scope(None, None), 2025, 2026)
-    assert not_student_event("m", "meeting_title") in dc_period_sql
+    assert "FROM topic_meeting_year m" in dc_period_sql
+
+
+@pytest.mark.parametrize("slug", ["data-centers", "traffic-safety"])
+def test_trend_counts_come_from_the_same_table_as_every_other_count(slug: str) -> None:
+    """#5299: the yearly trend and the period comparison add up to topic_meeting_year, like the maps and headlines."""
+    scope = tt.build_scope("TX", None)
+    years_sql, _ = tt.topic_years_sql(slug, 7, scope)
+    period, _, _ = tt.period_sql(slug, 7, scope, 2025, 2026)
+    for sql in (years_sql, period):
+        assert "sum(m.meetings)::int" in sql and "FROM topic_meeting_year m" in sql
+        assert "topic_transcript_link" not in sql
 
 
 # --- mentions per meeting (#2559) ----------------------------------------------------------------------------------

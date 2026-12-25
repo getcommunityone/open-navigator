@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
-import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
@@ -131,13 +130,12 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             />
           )}
           {comingUp.isPending && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
-          <ComingUp items={upcoming.slice(0, 4)} today={today} place={place.data} />
+          <ComingUp items={upcoming} today={today} place={place.data} />
         </div>
       )}
       {place.data && hasNews && (
         <LatestNews data={news.data} place={place.data} />
       )}
-      {place.data && <DiscussionBreakdown jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
       {place.data && showingStateFallback && (
         <LatestNews
           data={stateNews.data}
