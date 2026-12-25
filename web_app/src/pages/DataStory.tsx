@@ -80,7 +80,6 @@ import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import PageSkeleton from '../components/loading/PageSkeleton'
-import InlineSkeleton from '../components/loading/InlineSkeleton'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { SOUND_EVENT, createSoundBoard } from '../utils/stanceSound'
 import { getStancePlayerId } from '../utils/stancePlayer'
@@ -91,10 +90,7 @@ import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
 import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import FollowTargetButton from '../components/FollowTargetButton'
-import TopicSiteFrame, { TopicSiteTiles } from '../components/topic-site/TopicSiteFrame'
-import { TopicSiteTown, TopicSiteWhoDecides } from '../components/topic-site/TopicSiteTown'
-import { useSavedLocation } from '../contexts/LocationContext'
-import { placeToScope } from '../utils/placeScope'
+import TopicSitePage from '../components/topic-site/TopicSitePage'
 import { sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
 
 
@@ -163,7 +159,6 @@ function DataStoryForScope({ placeScope, placePending, site }: { placeScope: Sto
   const navigate = useNavigate()
   const qc = useQueryClient()
   const playerId = useMemo(() => getStancePlayerId(), [])
-  const savedPlace = useSavedLocation()
 
   // The scope lives in the URL: label, queries and charts all read it from here.
   // The URL keeps the place asked; the story speaks for the level with enough meetings (#1285, `useStoryScope`): a city
@@ -827,79 +822,29 @@ function DataStoryForScope({ placeScope, placePending, site }: { placeScope: Sto
   })
 
   if (site) {
-    const { section } = site
-    const asked = { stateCode: askedState, city: askedCity }
-    const saved = placeToScope(savedPlace)
-    const town = askedState && askedCity ? { stateCode: askedState, city: askedCity } : saved?.city ? { stateCode: saved.stateCode, city: saved.city } : null
-    // The town and Who decides pages speak for the town asked, even where the topic's own counts step up to its state.
-    const ownPlace = section?.extra === 'town' || section?.extra === 'who-decides'
-    const askedLabel = askedState ? (askedCity ? `${askedCity}, ${STATE_CODE_TO_NAME[askedState]}` : STATE_CODE_TO_NAME[askedState]!) : 'National'
     const lineOf = (id: string): string | null => {
       if (id === 'upcoming') return upcomingQ.data ? upcomingHeadline(upcomingQ.data, story.topic, label) : null
       if (id === 'outcomes') return outcomesQ.data && !captionQ.isPending ? chainHeadline(story.topic, label) : null
       const t = allTexts[allScreens.findIndex((s) => s.id === id)]
       return t && !t.loading && !t.failed ? t.headline : null
     }
-    const tileLine = (s: (typeof site.site.sections)[number]) =>
-      s.extra === 'town'
-        ? town
-          ? `What ${town.city}’s own meetings said, and what is coming up there.`
-          : 'See what your own town’s meetings said.'
-        : s.extra === 'news'
-          ? 'News stories and the newest meetings where it came up.'
-          : s.extra === 'who-decides'
-            ? 'The council and boards in your town, and who sits on them.'
-            : s.id === 'map'
-              ? 'See it on the map, by state and county.'
-              : lineOf(s.screens[0]!)
     return (
-      <TopicSiteFrame
+      <TopicSitePage
         active={site}
-        place={asked}
-        town={town}
-        scopeLabel={ownPlace ? askedLabel : (placePending?.label ?? label)}
-        note={
-          !ownPlace && placeScope.resolved.reason && !placePending ? (
-            <ScopeNote short={placeScope.resolved.short ?? placeScope.resolved.reason} full={placeScope.resolved.reason} level={placeScope.resolved.level} />
-          ) : undefined
-        }
-        headline={
-          captionQ.isPending || placePending ? (
-            <><span className="sr-only">Loading {story.topic}</span><InlineSkeleton width="18rem" /></>
-          ) : (
-            <>
-              {captionText(title, story.topic)} <HowCalculated caption={title} />
-            </>
-          )
-        }
+        asked={{ stateCode: askedState, city: askedCity }}
+        counted={{ stateCode, city, label: placePending?.label ?? label }}
+        stepped={placePending ? null : placeScope.resolved}
+        pending={Boolean(placePending)}
+        headline={captionQ.isPending || placePending ? null : <>{captionText(title, story.topic)} <HowCalculated caption={title} /></>}
+        lead={overviewLead}
+        lineOf={lineOf}
         share={shareCopy}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}
         onApply={applyPlace}
-      >
-        {!section && (
-          <>
-            {!placePending && <div className="folio stance-game stance-story topic-site-panels" data-mode="stacked" style={HOUSE_STYLE}>{overviewLead}</div>}
-            <TopicSiteTiles
-              tiles={site.site.sections.map((s) => ({
-                id: s.id,
-                label: s.id === 'town' && town ? town.city : s.label,
-                line: placePending ? null : tileLine(s),
-                href: siteHref(storyId, s.id, s.id === 'town' && town ? town : asked),
-              }))}
-            />
-          </>
-        )}
-        {section?.extra === 'town' && <TopicSiteTown site={site.site} stateCode={askedState} city={askedCity} onAskPlace={() => setPlaceOpen(true)} />}
-        {section?.extra === 'who-decides' && <TopicSiteWhoDecides site={site.site} stateCode={askedState} city={askedCity} onAskPlace={() => setPlaceOpen(true)} />}
-        {(screens.length > 0 || section?.extra === 'news' || !section) && (
-          <div className="folio topic-site-after stance-game stance-story topic-site-panels" data-mode="stacked" style={HOUSE_STYLE}>
-            {/* News first, on the front page and on Latest. */}
-            {(!section || section.extra === 'news') && <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} />}
-            <ActiveScreenContext.Provider value={activeStore}>{panels}</ActiveScreenContext.Provider>
-          </div>
-        )}
-      </TopicSiteFrame>
+        store={activeStore}
+        panels={panels}
+      />
     )
   }
 

@@ -255,7 +255,7 @@ function StoryRoute() {
     return <Page site={site} />
   }
   const Topic = ready.topic ?? TopicStory
-  return <Topic slug={storyId} />
+  return <Topic slug={storyId} site={site} />
 }
 
 function App() {

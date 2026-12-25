@@ -8,6 +8,9 @@ import { stateSlug, storyHref } from '../utils/storyPath'
  */
 const ON_BY_DEFAULT: readonly string[] = []
 
+/** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state'
+
 export interface SiteSection {
   /** The `?section=` value. */
   id: string
@@ -17,8 +20,18 @@ export interface SiteSection {
   title: string
   /** The story's screens the page shows, in order. */
   screens: readonly string[]
-  /** What the page shows besides the story's screens. */
-  extra?: 'town' | 'news' | 'who-decides'
+  extra?: SiteExtra
+  /** The front page tile's line, for a page whose first screen has no finding to give. */
+  line?: string
+  /** The menu names the reader's own town or state here, once we know it. */
+  names?: 'town' | 'state'
+  /**
+   * The page needs a town. `asked` always speaks for the town in the address; `counted` needs enough meetings there for the
+   * story to count the town on its own, and says so when there are too few.
+   */
+  town?: 'asked' | 'counted'
+  /** The map layer the page opens on (`?layer=`); the reader can change it. */
+  layer?: string
 }
 
 export interface TopicSite {
@@ -48,14 +61,31 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
     words: '"data center" or "data centers"',
     sections: [
       { id: 'decisions', label: 'Decisions', title: 'Decisions on data centers', screens: ['decisions', 'agendas'] },
-      { id: 'town', label: 'Your town', title: 'Data centers in your town', screens: [], extra: 'town' },
-      { id: 'latest', label: 'Latest', title: 'The latest on data centers', screens: ['meetings'], extra: 'news' },
-      { id: 'map', label: 'Map', title: 'Where data centers came up', screens: ['overview'] },
+      { id: 'town', label: 'Your town', title: 'Data centers in your town', screens: [], extra: 'town', names: 'town' },
+      { id: 'latest', label: 'Latest', title: 'The latest on data centers', screens: ['meetings'], extra: 'news', line: 'News stories and the newest meetings where it came up.' },
+      { id: 'map', label: 'Map', title: 'Where data centers came up', screens: ['overview'], line: 'See it on the map, by state and county.' },
       { id: 'sites', label: 'The sites', title: 'The data center sites', screens: ['sites', 'over-time', 'projects', 'jobs'] },
       { id: 'outcomes', label: 'What happened', title: 'What happened after the meetings', screens: ['outcomes'] },
       { id: 'voices', label: 'What people say', title: 'What people say about data centers', screens: ['voices', 'concerns'] },
       { id: 'calendar', label: 'Calendar', title: 'Coming up on data centers', screens: ['upcoming', 'gatherings'] },
-      { id: 'who-decides', label: 'Who decides', title: 'Who decides on data centers', screens: [], extra: 'who-decides' },
+      { id: 'who-decides', label: 'Who decides', title: 'Who decides on data centers', screens: [], extra: 'who-decides', line: 'The council and boards in your town, and who sits on them.' },
+    ],
+  },
+  'license-plate-readers': {
+    slug: 'license-plate-readers',
+    name: 'License plate cameras',
+    subject: 'license plate cameras',
+    topicId: 100004,
+    words: '"license plate reader" or "Flock camera"',
+    sections: [
+      { id: 'state', label: 'Check your state', title: 'License plate cameras in your state', screens: [], extra: 'state', line: 'Cameras on the map, local votes and state bills, for your state.' },
+      { id: 'town', label: 'Your town', title: 'License plate cameras in your town', screens: [], extra: 'town', names: 'town' },
+      { id: 'ask', label: 'Ask your town', title: 'Ask your town about license plate cameras', screens: ['next-steps'], town: 'asked', line: 'Who to contact in your town, and the next meetings.' },
+      { id: 'votes', label: 'Votes', title: 'Local votes on license plate cameras', screens: ['actions', 'decided'] },
+      { id: 'map', label: 'Camera map', title: 'Where the cameras are', screens: ['overview'], layer: 'cameras', line: 'Cameras that volunteers have put on the map.' },
+      { id: 'outcomes', label: 'What happened', title: 'What happened after the meetings', screens: ['outcomes'] },
+      { id: 'laws', label: 'State laws', title: 'State bills on license plate cameras', screens: ['bills', 'ballot'] },
+      { id: 'file', label: 'One town’s file', title: 'One town’s file on license plate cameras', screens: ['timeline', 'said', 'decided'], town: 'counted', line: 'Pick a town and read its whole record: every year, what was said and what was decided.' },
     ],
   },
 }
@@ -87,6 +117,8 @@ export function siteHref(slug: string, sectionId: string | null, place: SitePlac
   const q = new URLSearchParams()
   if (place.city && stateSlug(place.stateCode)) q.set('city', place.city)
   if (sectionId) q.set('section', sectionId)
+  const layer = TOPIC_SITES[slug]?.sections.find((s) => s.id === sectionId)?.layer
+  if (layer) q.set('layer', layer)
   return storyHref(slug, place.stateCode, q)
 }
 
