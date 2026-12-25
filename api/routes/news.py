@@ -384,6 +384,19 @@ _NEWS_DETAIL_FROM_STORY_SQL = """
     LIMIT 1
 """
 
+# #5309: where place_local_news isn't published (production today), the LATERAL join above raises UndefinedTableError.
+# Fall back to news_story alone so existing stories still render with null archive_url and author.
+_NEWS_DETAIL_FROM_STORY_NO_LOCAL_SQL = """
+    SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.url, s.url_kind,
+           s.source, s.publisher, s.story_at, s.story_at_precision, s.state_code,
+           s.jurisdiction_id, j.name AS jurisdiction_name,
+           NULL::text AS archive_url, NULL::text AS author
+    FROM news_story s
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
+    WHERE s.news_story_id = $1::text
+    LIMIT 1
+"""
+
 _NEWS_DETAIL_FROM_LOCAL_SQL = """
     SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug,
            l.title, l.url, 'article' AS url_kind,
@@ -407,7 +420,10 @@ async def get_news_detail(news_story_id: str) -> NewsDetail:
             try:
                 row = await conn.fetchrow(_NEWS_DETAIL_FROM_STORY_SQL, news_story_id)
             except asyncpg.exceptions.UndefinedTableError:
-                row = None
+                try:
+                    row = await conn.fetchrow(_NEWS_DETAIL_FROM_STORY_NO_LOCAL_SQL, news_story_id)
+                except asyncpg.exceptions.UndefinedTableError:
+                    row = None
             if row is None:
                 try:
                     row = await conn.fetchrow(_NEWS_DETAIL_FROM_LOCAL_SQL, news_story_id)

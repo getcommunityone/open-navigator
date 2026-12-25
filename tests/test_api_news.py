@@ -523,3 +523,51 @@ def test_detail_withholds_school_topics_and_non_http_links(monkeypatch, kw):
     row = _detail_row(**kw)
     assert news_routes.apply_gates([row])[0] == []
     assert _get_detail(monkeypatch, _DetailConn(story=row)).status_code == 404
+
+
+# --- #5309: the story page still serves news_story rows without place_local_news ----------------------------------
+
+
+class _NoLocalDetailConn(_Conn):
+    """Raises UndefinedTableError for any query that names ``place_local_news``."""
+
+    def __init__(self, story=None, missing_news_story: bool = False):
+        super().__init__()
+        self.story = story
+        self.missing_news_story = missing_news_story
+
+    async def fetchrow(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if "place_local_news" in sql:
+            raise asyncpg.exceptions.UndefinedTableError('relation "place_local_news" does not exist')
+        if self.missing_news_story:
+            raise asyncpg.exceptions.UndefinedTableError('relation "news_story" does not exist')
+        return self.story
+
+
+def test_detail_serves_news_story_when_place_local_news_is_missing(monkeypatch):
+    """#5309: where place_local_news isn't published, /api/news/:id still serves news_story with null archive/author."""
+    row = _detail_row(archive_url=None, author=None)
+    conn = _NoLocalDetailConn(story=row)
+    r = _get_detail(monkeypatch, conn, "s1")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["news_story_id"] == "s1"
+    assert body["archive_url"] is None
+    assert body["author"] is None
+    assert body["citations"] == [
+        {"label": body["publisher"] or "Original source", "url": row["url"], "kind": "source"}
+    ]
+    assert any("place_local_news" not in sql for sql, _ in conn.calls)
+
+
+def test_detail_fallback_without_place_local_news_still_runs_gates(monkeypatch):
+    """#5309: the fallback query without place_local_news still runs the #5298 privacy/name gates."""
+    row = _detail_row(title="Arrest of Mary Ann Smith at data center site")
+    r = _get_detail(monkeypatch, _NoLocalDetailConn(story=row), "s1")
+    assert r.status_code == 404
+
+
+def test_detail_returns_404_when_both_tables_are_missing(monkeypatch):
+    r = _get_detail(monkeypatch, _NoLocalDetailConn(missing_news_story=True), "s1")
+    assert r.status_code == 404
