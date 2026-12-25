@@ -309,6 +309,11 @@ When iterating on a page toward a 9/10 Usability & Conversion target:
      - **Option B (Editorial/Visual Reimagine):** Full above-the-fold redesign modeled on a 9/10 reference pattern (hero visual + 3-second takeaway + one primary action).
      - **Option C (Modular Card / App Hybrid):** Break the wall of text into collapsible/filterable cards with clear outcome badges and icons.
    - **Pause for human selection** before coding the restructure. Do NOT silently burn rounds on tiny copy tweaks.
+4. **While stopped, keep alerting the owner by ntfy (owner, 2026-12-25).** Send `core_lib.notify.ntfy.needs_you(title, body)`
+   with an empty action id (urgent) as soon as the rule triggers, then **again every 30 minutes until the owner
+   answers**. Run the repeat as a background task, so it goes on while the agent waits, and stop it as soon as the owner
+   replies. The body says which page, the last score, that 2 to 3 options are waiting for a choice, and a link that opens
+   the session or page. If ntfy isn't configured or the repeat can't run, say so in the final message.
 
 ## Admin pages live in agile-navigator
 
