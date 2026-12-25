@@ -326,7 +326,7 @@ tags_raw as (
         lower(btrim(coalesce(t.city, '')))                                     as city_key,
         (
             t.flag_domestic_violence
-            or t.txt ~* '\m(domestic (violence|abuse)|intimate partner violence|partner abuse|family violence|battered (women|woman|spouse|spouses|person|persons)|sexual assault|rape crisis|safe ?house|dv shelter|abuse shelter|violence (crisis|prevention|intervention|shelter|center|centre|services)|women''?s (crisis|safe))\M'
+            or t.txt ~* '\m(domestic (violence|abuse)|intimate partner violence|partner abuse|family violence|battered (women|woman|spouse|spouses|person|persons)|sexual assault|rape crisis|safe ?houses?|dv shelters?|abuse shelters?|violence (crisis|prevention|intervention|shelters?|centers?|centres?|services)|women[''’]?s (crisis|safe))\M'
         )                                                                      as location_withheld_direct
     from tagged as t
 ),

@@ -38,6 +38,8 @@ def _extract_withhold_regex() -> re.Pattern[str]:
         ("Example Rape Crisis Line", True),
         ("Example DV Shelter", True),
         ("Example Women's Crisis Center", True),
+        ("Example Women’s Crisis Center", True),
+        ("Example Violence Centers", True),
         ("Example City Food Pantry", False),
         ("Example Homeless Day Shelter", False),
         ("Example Family Emergency Shelter", False),
