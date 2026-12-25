@@ -160,6 +160,10 @@ class StageReportRow(BaseModel):
     # when there is no pace to go on, and ``eta_note`` says why.
     searched_24h: int = 0
     searched_today: int = 0
+    # Discover only: jurisdictions checked in last 24h that have a YouTube channel URL.
+    discover_found_24h: int | None = None
+    # Rolling 24h additions returned on the ALL rollup row (videos, transcripts).
+    added_24h: int | None = None
     # Discover only (#4686): free website/handle checks done, places waiting only for a YouTube search, and their ETAs.
     site_checked: int = 0
     waiting_for_search: int = 0
@@ -2379,6 +2383,31 @@ async def launch_log(
     lines: int = Query(120, ge=1, le=1000),
 ) -> LaunchLogResponse:
     step = (step or "").strip().lower()
+    # Read-only log tail for the free nightly Gemini audio pass (#3973).
+    # Intentionally kept out of _LAUNCH_STEPS so /launch never exposes a paid Gemini run.
+    if step == "gemini-free-daily":
+        path = _repo_root() / "data" / "cache" / "gemini_free_daily" / "free_daily.log"
+
+        def _read_free_daily() -> Optional[tuple[List[str], float]]:
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                return None
+            return _tail_lines(path, lines), mtime
+
+        res = await asyncio.to_thread(_read_free_daily)
+        if res is None:
+            return LaunchLogResponse(step=step)
+        tail, mtime = res
+        age_secs = max(0.0, time.time() - mtime)
+        is_live = age_secs < 300
+        return LaunchLogResponse(
+            step=step,
+            path=str(path.relative_to(_repo_root())),
+            lines=tail,
+            is_live=is_live,
+            ended_reason="" if is_live else f"idle ({int(age_secs // 60)}m since last log line)",
+        )
     if step not in _LAUNCH_STEPS:
         raise HTTPException(status_code=400, detail=f"step must be one of {list(_LAUNCH_STEPS)}")
     log_dir = _repo_root() / "data" / "cache" / "batch_jobs"

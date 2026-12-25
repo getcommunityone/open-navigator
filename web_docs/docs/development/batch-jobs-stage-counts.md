@@ -267,3 +267,27 @@ A meeting whose compare step hasn't written a snapped copy is left out until it 
 transcript upserts onto the same rows. Row 4, "Speaker-labelled transcripts (Gemini)", counts these meetings, but
 nothing unread is served: `meeting_reading_turn` and the other marts join turns only to a meeting's latest passed
 read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.py`.
+
+## Daily status reporting, triggers, and 24-hour counts
+
+- **Daily triggers & Dagster strip:** a collapsible summary above the stage table lists the active `systemd` user
+  timers (`discover-watch` local daemon, `youtube-new-videos`, `gemini-free-daily`, `openpublica-nightly`,
+  `topic-nightly`, `coverage-report`) and links to the local Dagster UI (`http://127.0.0.1:3100`), noting that Dagster
+  schedules default to **STOPPED** so they do not double-run alongside the timers.
+- **Per-stage trigger and 24h status badges:** each row shows how it is triggered (`continuous`, `scheduled`,
+  `manual`, or `opt-in`) and a 24-hour status badge (`Running now`, `Ran in last 24h`, `Due soon`, `Overdue`,
+  `Blocked · N errors (24h)`, or `Manual · no daily timer`) derived strictly from `last_at`, live running state,
+  and 24h error counts.
+- **Real rolling-24h counts on national `ALL` rows only:** `_stage_added_24h_all` in `api/batch_jobs/batch_job_db.py`
+  populates optional `StageReportRow.added_24h` (`videos` from `bronze_event_youtube.loaded_at`, `transcripts` from
+  `bronze_event_youtube_transcript.created_at` excluding `tombstone|excluded` plus deduplicated `ok` rows from
+  `bronze_openpublica_transcript.fetched_at`) and `StageReportRow.discover_found_24h` (places with
+  `channel_checked_at` in the last 24h and a non-empty `youtube_channel_id` or `youtube_channel_url`). Cohort-filtered
+  views omit warehouse-wide 24h counts so scopes are never mixed. Stages without a 24h API count show
+  `24h % change not yet in API` rather than a stand-in number.
+- **Read-only free Gemini log tail:** `GET /api/batch-jobs/launch/log?step=gemini-free-daily` tails
+  `data/cache/gemini_free_daily/free_daily.log` (reporting `is_live` when updated in the last 5 minutes) for
+  row 4's expandable drawer. `gemini-free-daily` is intentionally excluded from `_LAUNCH_STEPS`, so `/launch`
+  cannot start a paid Gemini run.
+
+Tests: `tests/test_batch_job_daily_reporting.py` and `web_app/src/components/batch/stageReporting.test.ts`.
