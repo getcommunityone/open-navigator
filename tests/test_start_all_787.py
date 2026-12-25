@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -26,10 +27,22 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def _free_ports(n: int) -> list[int]:
+    """n different free ports (#5255).
+
+    Every socket stays open until all n are bound. Closing each one before the next bind let the
+    OS hand out the same port twice (the API and the docs both got 50395 on PR #5246).
+    """
+    socks = []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            socks.append(s)
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
 
 
 FAKE_MAIN = """
@@ -90,7 +103,8 @@ def sandbox(tmp_path):
     (bin_dir / "tmux").write_text(FAKE_TMUX)
     for f in bin_dir.iterdir():
         f.chmod(0o755)
-    ports = {"API": _free_port(), "WEB": _free_port(), "DOCS": _free_port()}
+    api_port, web_port, docs_port = _free_ports(3)
+    ports = {"API": api_port, "WEB": web_port, "DOCS": docs_port}
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
@@ -237,3 +251,39 @@ def test_the_session_name_defaults_to_open_navigator(sandbox):
     assert _run(repo, env).returncode == 0
     assert _tmux_calls(env) == ["kill-session -t open-navigator"]  # the fake tmux: no real session is touched
 
+
+class _ReusingSocket:
+    """A socket stand-in that, like the OS can, hands out the lowest port no open socket holds."""
+
+    held: ClassVar[set[int]] = set()
+
+    def __init__(self):
+        self.port = None
+
+    def bind(self, addr):
+        port = 50000
+        while port in _ReusingSocket.held:
+            port += 1
+        self.port = port
+        _ReusingSocket.held.add(port)
+
+    def getsockname(self):
+        return ("127.0.0.1", self.port)
+
+    def close(self):
+        _ReusingSocket.held.discard(self.port)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def test_free_ports_are_different_even_when_the_os_reuses_a_closed_port(monkeypatch):
+    """#5255: the fixture's three ports never collide."""
+    _ReusingSocket.held = set()
+    monkeypatch.setattr(socket, "socket", _ReusingSocket)
+    ports = _free_ports(3)
+    assert len(set(ports)) == 3
+    assert _ReusingSocket.held == set()  # every socket was closed afterwards
