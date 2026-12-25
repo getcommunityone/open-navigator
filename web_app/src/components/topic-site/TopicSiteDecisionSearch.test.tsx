@@ -25,6 +25,7 @@ describe('decisions that use the page’s words', () => {
   it('show the matched words and the day of the meeting, and open our own page', () => {
     const html = page(some([hit()]))
     expect(html).toContain('href="/decisions/1"')
+    expect(html).not.toMatch(/[“”]/) // an AI wrote the summary: it is not anyone's quote
     expect(html).toMatch(/<mark[^>]*>festival<\/mark>/)
     expect(html).toContain('Testville, AL · Dec 1, 2026 · Approved')
     expect(html).toContain('Decisions in Testville, Alabama that mention festivals')
