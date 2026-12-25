@@ -60,6 +60,12 @@ titles first, then newest year first).
   `~/.cache/open-navigator/youtube.lock` (override with `--lock-path`). If
   another YouTube crawler holds the lock, this process exits with code `75`
   without touching YouTube. The lock file is never unlinked on exit.
+- **Yielding from batch catalog runs (#5317):** `youtube_run_priority_states_last_n.sh catalog`
+  now checks `python -m scrapers.youtube.lock_window` before starting and before
+  each jurisdiction. By default it stops cleanly (exit `0`, releasing
+  `youtube.lock`) after `MAX_HOURS=4` or during `YIELD_WINDOW=02:00-05:30` local
+  time so the daily 2:15 AM `youtube-new-videos.service` pass is not starved.
+  Override either variable (or set to `off`) when running manually.
 - **One request at a time through `vpn_guard`:** Every YouTube call runs
   sequentially after `scrapers.youtube.vpn_guard.require_vpn`. If the VPN drops
   during a continuous run, the loop waits via `wait_until_vpn_up` (or exits
