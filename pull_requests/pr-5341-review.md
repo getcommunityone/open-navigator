@@ -5,7 +5,7 @@ title: "feat(web_app): home is one scrolling page with a section menu"
 author: jcbowyer
 reviewed_at: 2026-12-25
 reviewer: github-actions
-head_sha: bbfb09190e9d792f939f5767e528c3d832953219
+head_sha: 6fbe356bfde10f45b4787da25c66d2b9b453e1f5
 verdict: approve-with-nits
 ---
 
@@ -19,8 +19,12 @@ Automated review (#648) for PR #5341 on `feat/5340-home-one-page`. Heuristic rub
 ## Scope of Change
 
 - `api/routes/meeting_browse.py`
+- `api/routes/money_flow.py`
 - `api/tests/test_meeting_lead_decision_5340.py`
 - `pull_requests/pr-5341-review.md`
+- `tests/test_api_meeting_headline.py`
+- `tests/test_api_meetings_body_type.py`
+- `tests/test_api_meetings_recent_unanalyzed.py`
 - `web_app/e2e/home-link.check.mjs`
 - `web_app/src/App.tsx`
 - `web_app/src/api/meetings.ts`
@@ -32,6 +36,7 @@ Automated review (#648) for PR #5341 on `feat/5340-home-one-page`. Heuristic rub
 - `web_app/src/components/ScrollToTop.tsx`
 - `web_app/src/components/SiteFooter.test.tsx`
 - `web_app/src/components/SiteFooter.tsx`
+- `web_app/src/components/SiteHeader.profileMenu.test.ts`
 - `web_app/src/components/SiteHeader.test.tsx`
 - `web_app/src/components/SiteHeader.tsx`
 - `web_app/src/components/footerLinks.test.ts`
@@ -53,16 +58,11 @@ Automated review (#648) for PR #5341 on `feat/5340-home-one-page`. Heuristic rub
 - `web_app/src/hooks/useSectionReached.test.ts`
 - `web_app/src/hooks/useSectionReached.ts`
 - `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/DataStories.tsx`
-- `web_app/src/pages/HomeV9.sectionOrder.test.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/pages/ThisWeek.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- …and 8 more
+- …and 15 more
 
 ## CI Status
 
-See the PR checks on `bbfb09190e9d`.
+See the PR checks on `6fbe356bfde1`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -90,20 +90,3 @@ None from automated heuristics.
 ## Verdict
 
 **approve-with-nits**
-
-## Agent review (/pr-review), 2026-12-25
-
-Read by the author's own session, so it is not an independent review. Verdict: approve-with-nits, no blocking finding.
-
-Checked:
-- Privacy: `meeting_summary`, `decision_headline` and `decision_statement` are in `TEXT_FIELDS`, and the route passes
-  the response through `redact_response`, so residents' names are shortened. A test pins the field names.
-- No fabricated data: a card with no decision shows none; the Weekly count falls back to the meeting lines' own counts.
-- Neutrality: card chips are plain ("split vote", "views on both sides"); the footer and How it works keep the neutral
-  line.
-
-Nits:
-- `EmbeddedSearchSection.tsx` and its test (from #5336) are now unused; a local safety guard blocked deleting them.
-- `AGENTS.md` still says the home numbers card stays; the owner asked on 2026-12-25 to remove the map from Home.
-  Changing the rules waits for the owner.
-- `_LEAD_DECISION_SQL` itself has no database test.
