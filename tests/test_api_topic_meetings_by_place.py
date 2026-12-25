@@ -297,7 +297,7 @@ def test_documents_are_excluded_by_default(get):
     r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125"})
     assert r.status_code == 200
     body = r.json()
-    assert body["total"] == 1
+    assert body["total"] == 1 and body["document_total"] == 0
     assert [i["kind"] for i in body["items"]] == ["meeting"]
     assert conn.doc_calls == []
 
@@ -310,7 +310,7 @@ def test_include_documents_returns_minutes_and_orders_newest_first(get):
     r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true", "limit": 2})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["available"] is True and body["total"] == 3
+    assert body["available"] is True and body["total"] == 3 and body["document_total"] == 2
     assert [i["meeting_id"] for i in body["items"]] == ["doc:d_new", "v1"]
     first = body["items"][0]
     assert first["kind"] == "document" and first["document_type"] == "minutes"
