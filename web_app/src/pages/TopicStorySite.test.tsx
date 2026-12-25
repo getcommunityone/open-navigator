@@ -79,8 +79,9 @@ it('gives a state’s share only with enough recorded meetings', () => {
 describe('round 2 topic site fixes (#5303)', () => {
   it('shows National scope on short-term rentals Other states even when the address has a state', () => {
     const out = render('short-term-rentals', '?section=others', 'all', '/alabama')
-    expect(out).toContain('National')
-    expect(out).not.toMatch(/data-testid="topic-site-scope"[^>]*>[^<]*Alabama/)
+    const scopeMatch = out.match(/data-testid="topic-site-scope"[\s\S]*?<\/div>/)
+    expect(scopeMatch?.[0]).toContain('National')
+    expect(scopeMatch?.[0]).not.toContain('Alabama')
   })
   it('uses the saved town on town sections when the address has no city', () => {
     savedLocation = { state: 'AL', city: 'Tuscaloosa' }
@@ -100,7 +101,8 @@ describe('round 2 topic site fixes (#5303)', () => {
         client.setQueryData(['topic-site', 'place', 'AL', 'Tuscaloosa'], { jurisdiction_id: 'j1', name: 'Tuscaloosa', state_code: 'AL' })
       })
       expect(out, `${slug}:${section}`).not.toContain('data-testid="topic-site-pick-town"')
-      expect(out, `${slug}:${section}`).toContain('Tuscaloosa')
+      const scopeMatch = out.match(/data-testid="topic-site-scope"[\s\S]*?<\/div>/)
+      expect(scopeMatch?.[0], `${slug}:${section}`).toContain('Tuscaloosa, Alabama')
     }
   })
 })

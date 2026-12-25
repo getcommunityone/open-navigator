@@ -244,7 +244,6 @@ export function resolveSectionTown(
 ): { stateCode: string; city: string } | null {
   if (asked.stateCode && asked.city) return { stateCode: asked.stateCode, city: asked.city }
   if (!saved?.stateCode || !saved?.city) return null
-  if (section?.names === 'town' || section?.extra === 'town') return saved
   if (sectionNeedsTown(section) && (!asked.stateCode || asked.stateCode === saved.stateCode)) return saved
   return null
 }
