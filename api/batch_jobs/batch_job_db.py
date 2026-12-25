@@ -1042,8 +1042,10 @@ def _video_breakdown(vids: dict[str, int]) -> list[dict[str, Any]]:
 def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
     """Real rolling-24h additions across the whole warehouse for daily status reporting.
 
-    Aligned with ``_held_transcripts_by_state`` predicates and checks both
-    ``youtube_channel_id`` and ``youtube_channel_url`` on scraped tables.
+    Aligned with ``_held_transcripts_by_state`` predicates. ``discover_found`` counts
+    distinct ``jurisdiction_id`` values receiving their first video in
+    ``bronze.bronze_event_youtube`` (Discover loads videos directly without always
+    stamping ``youtube_channel_url`` on the scraped tables, #4228).
     """
     out: Dict[str, int] = {}
     with conn.cursor() as cur:
@@ -1080,28 +1082,22 @@ def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
                 logger.debug("24h transcript count unavailable: %s", exc)
         if tx_ok:
             out["transcripts"] = tx_24h
-        found_24h = 0
-        found_ok = False
-        for tbl in (
-            "bronze.bronze_jurisdictions_counties_scraped",
-            "bronze.bronze_jurisdictions_municipalities_scraped",
-            "bronze.bronze_jurisdictions_townships_scraped",
-            "bronze.bronze_jurisdictions_school_districts_scraped",
-            "bronze.bronze_jurisdictions_special_districts_scraped",
-        ):
-            try:
-                cur.execute(
-                    f"SELECT COUNT(*)::int FROM {tbl} "
-                    "WHERE channel_checked_at >= now() - interval '24 hours' "
-                    "AND COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL"
-                )
-                found_24h += int(cur.fetchone()[0] or 0)
-                found_ok = True
-            except Exception as exc:
-                conn.rollback()
-                logger.debug("24h discover channel check unavailable for %s: %s", tbl, exc)
-        if found_ok:
-            out["discover_found"] = found_24h
+        try:
+            # Exclude places with any pre-migration-113 NULL loaded_at (unknown first-load time)
+            # because MIN(loaded_at) skips NULLs and would falsely count them as newly seen.
+            cur.execute(
+                "SELECT COUNT(*)::int FROM ("
+                "  SELECT jurisdiction_id FROM bronze.bronze_event_youtube "
+                "  WHERE NULLIF(BTRIM(jurisdiction_id), '') IS NOT NULL "
+                "  GROUP BY 1 "
+                "  HAVING BOOL_AND(loaded_at IS NOT NULL) "
+                "     AND MIN(loaded_at) >= now() - interval '24 hours'"
+                ") first_seen"
+            )
+            out["discover_found"] = int(cur.fetchone()[0] or 0)
+        except Exception as exc:
+            conn.rollback()
+            logger.debug("24h discover first-seen places unavailable: %s", exc)
     return out
 
 

@@ -32,8 +32,9 @@ def test_stage_report_row_accepts_optional_24h_fields() -> None:
 
 
 class _FakeCursor:
-    def __init__(self, responses: dict[str, Any]) -> None:
+    def __init__(self, responses: dict[str, Any], seen_sql: list[str] | None = None) -> None:
         self._responses = responses
+        self._seen_sql = seen_sql
         self._last: Any = None
 
     def __enter__(self) -> Self:
@@ -43,6 +44,8 @@ class _FakeCursor:
         return False
 
     def execute(self, sql: str) -> None:
+        if self._seen_sql is not None:
+            self._seen_sql.append(sql)
         for key, value in self._responses.items():
             if key in sql:
                 if isinstance(value, Exception):
@@ -59,9 +62,10 @@ class _FakeConn:
     def __init__(self, responses: dict[str, Any]) -> None:
         self._responses = responses
         self.rollbacks = 0
+        self.seen_sql: list[str] = []
 
     def cursor(self) -> _FakeCursor:
-        return _FakeCursor(self._responses)
+        return _FakeCursor(self._responses, self.seen_sql)
 
     def rollback(self) -> None:
         self.rollbacks += 1
@@ -73,15 +77,21 @@ def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
             "bronze_event_youtube WHERE": 120,
             "bronze_openpublica_transcript": 35,
             "bronze_event_youtube_transcript": RuntimeError("missing table"),
-            "counties_scraped": 1,
-            "municipalities_scraped": 2,
-            "townships_scraped": 0,
-            "school_districts_scraped": 1,
-            "special_districts_scraped": 0,
+            "HAVING BOOL_AND(loaded_at IS NOT NULL)": 1566,
         }
     )
     out = db._stage_added_24h_all(conn)
-    assert out == {"videos": 120, "transcripts": 35, "discover_found": 4}
+    assert out == {"videos": 120, "transcripts": 35, "discover_found": 1566}
+    assert conn.rollbacks == 1
+    assert not any("_scraped" in sql for sql in conn.seen_sql)
+    discover_sql = next(sql for sql in conn.seen_sql if "HAVING BOOL_AND(loaded_at IS NOT NULL)" in sql)
+    assert "NULLIF(BTRIM(jurisdiction_id), '') IS NOT NULL" in discover_sql
+
+
+def test_stage_added_24h_discover_error_rolls_back_cleanly() -> None:
+    conn = _FakeConn({"HAVING BOOL_AND(loaded_at IS NOT NULL)": RuntimeError("query failed")})
+    out = db._stage_added_24h_all(conn)
+    assert "discover_found" not in out
     assert conn.rollbacks == 1
 
 

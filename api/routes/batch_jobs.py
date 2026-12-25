@@ -160,7 +160,7 @@ class StageReportRow(BaseModel):
     # when there is no pace to go on, and ``eta_note`` says why.
     searched_24h: int = 0
     searched_today: int = 0
-    # Discover only: jurisdictions checked in last 24h that have a YouTube channel URL.
+    # Discover only: distinct jurisdiction_ids whose first YouTube video landed in the last 24h.
     discover_found_24h: int | None = None
     # Rolling 24h additions returned on the ALL rollup row (videos, transcripts).
     added_24h: int | None = None
