@@ -20,7 +20,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
         ({"status": "Cancelled"}, True),
         ({"status": "canceled"}, True),
         ({"eventName": "City Council Meeting - CANCELLED"}, True),
-        ({"eventName": "Planning Board", "eventNotice": "This meeting is canceled due to holiday."}, True),
+        ({"eventName": "Planning Board", "eventNotice": "CANCELLED due to holiday."}, True),
+        ({"eventName": "Planning Board", "eventNotice": "Meeting may be canceled due to weather."}, False),
+        ({"isCanceled": "false"}, False),
+        ({"status": "Active"}, False),
         ({"eventName": "City Council Meeting", "eventNotice": None}, False),
     ],
 )

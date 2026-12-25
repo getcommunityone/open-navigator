@@ -183,19 +183,30 @@ def _civicclerk_event_files(event: dict[str, Any], tenant: str) -> tuple[Optiona
 
 
 _CIVICCLERK_CANCELED_RE = re.compile(r"\bcancell?ed\b", re.I)
+_CIVICCLERK_NOTICE_CANCELED_RE = re.compile(r"^\s*(?:notice[:\s-]+)?(?:meeting\s+)?cancell?ed\b", re.I)
+
+
+def _flag_is_true(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "t", "1", "yes"}
+    return False
 
 
 def _civicclerk_is_canceled(event: dict[str, Any]) -> bool:
     """True when CivicClerk marks an event as cancelled via flag, status, title, or notice (#5293)."""
-    if event.get("isCanceled") or event.get("isCancelled") or event.get("is_canceled"):
+    if any(_flag_is_true(event.get(k)) for k in ("isCanceled", "isCancelled", "is_canceled")):
         return True
     status = str(event.get("status") or event.get("eventStatus") or "").strip().lower()
     if status in {"canceled", "cancelled"}:
         return True
-    for field in ("eventName", "eventNotice"):
-        val = event.get(field)
-        if isinstance(val, str) and _CIVICCLERK_CANCELED_RE.search(val):
-            return True
+    name = event.get("eventName")
+    if isinstance(name, str) and _CIVICCLERK_CANCELED_RE.search(name):
+        return True
+    notice = event.get("eventNotice")
+    if isinstance(notice, str) and _CIVICCLERK_NOTICE_CANCELED_RE.search(notice):
+        return True
     return False
 
 
