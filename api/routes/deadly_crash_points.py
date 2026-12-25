@@ -281,9 +281,21 @@ class StreetCrashes(BaseModel):
     roads: list[StreetRoad] = []
 
 
-# $1 state, $2 city. The source writes cities in capitals, so letters and digits only are compared. The years are the whole
+# Words a town's name is written both ways with. The source has "SAINT LOUIS" and "ST. LOUIS"; a reader types either.
+_CITY_WORDS = (("saint", "st"), ("fort", "ft"), ("mount", "mt"))
+
+
+def _city_key_sql(value: str) -> str:
+    """One town name as it is compared, applied to both sides: whole words shortened, then letters and digits only."""
+    expr = f"lower({value})"
+    for long, short in _CITY_WORDS:
+        expr = f"regexp_replace({expr}, '\\m{long}\\M', '{short}', 'g')"
+    return f"regexp_replace({expr}, '[^a-z0-9]', '', 'g')"
+
+
+# $1 state, $2 city. The source writes cities in capitals. The years are the whole
 # table's: a town with no crash in the last year is still covered for it.
-_STREETS_SQL = """
+_STREETS_SQL = f"""
     WITH span AS (
         SELECT min(crash_year) AS first_year, max(crash_year) AS last_year,
                max(crash_year) FILTER (WHERE NOT is_final) AS provisional_year
@@ -294,7 +306,7 @@ _STREETS_SQL = """
     FROM span AS s
     LEFT JOIN fatal_crash AS c
       ON c.state_code = $1
-     AND regexp_replace(lower(c.city_name), '[^a-z0-9]', '', 'g') = regexp_replace(lower($2), '[^a-z0-9]', '', 'g')
+     AND {_city_key_sql("c.city_name")} = {_city_key_sql("$2::text")}
     ORDER BY c.crash_year DESC, c.crash_month DESC NULLS LAST, c.fatal_crash_id
 """
 
