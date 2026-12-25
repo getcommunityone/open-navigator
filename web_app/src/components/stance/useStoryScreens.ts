@@ -110,7 +110,8 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
       ro?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [resetKey])
+    // `plain` too: going from a topic site's page to the story in the same instance mounts the story's root (#5254).
+  }, [resetKey, opts.plain])
 
   const activeRef = useRef(0)
   /** The screen the reader last asked for (a segment, Next, Back, a key, a swipe), until the page settles on it (#1208). */
@@ -156,7 +157,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     return () => {
       alive.current = false
     }
-  }, [resetKey])
+  }, [resetKey, opts.plain])
   const onActive = useCallback(
     (i: number) => {
       if (!alive.current || window.location.pathname !== storyPath.current || settling.current) return

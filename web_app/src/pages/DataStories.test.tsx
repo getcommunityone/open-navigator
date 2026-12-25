@@ -61,14 +61,14 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(html).toContain('data-testid="stories-crumbs"')
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*>Home<\/a>/)
     expect(html).toMatch(/aria-current="page"[^>]*>Data Stories<\/span>/)
-    expect(html).toContain('Data Stories · National')
+    expect(html).toMatch(/data-testid="stories-scope-title">Data Stories<\/h1>/)
     expect(html).not.toContain('data-testid="stance-scope"')
     expect(html).not.toContain('Choose your town')
   })
 
   it('links the map, which is no longer in the header (#5174)', () => {
     for (const url of ['/stories', '/stories?state=AL&city=Tuscaloosa']) {
-      expect(draw(url)).toMatch(/<a[^>]*href="\/data-explorer\/map\/us\/2024\/median_household_income"[^>]*>Explore the map/)
+      expect(draw(url)).toMatch(/<a[^>]*href="\/data-explorer\/map\/us\/2024\/median_household_income"[^>]*>Map your state/)
     }
   })
 
@@ -78,5 +78,26 @@ describe('DataStories breadcrumbs and scope controls (#5117, #5177)', () => {
     expect(crumbs).toMatch(/href="\/stories\?state=AL"/)
     expect(crumbs).toMatch(/href="\/stories"/)
     expect(crumbs).not.toContain('map_state')
+  })
+
+  it('puts the Data Maps Explorer before the topics, and makes each tile one link with no buttons (#5250)', () => {
+    const html = draw('/stories?state=AL')
+    expect(html.indexOf('Data Maps Explorer')).toBeGreaterThan(0)
+    expect(html.indexOf('Data Maps Explorer')).toBeLessThan(html.indexOf('data-testid="stories-index"'))
+    const tile = /<li data-story-card="dc"[\s\S]*?<\/li>/.exec(html)![0]
+    expect(tile.match(/<a /g)).toHaveLength(1)
+    expect(tile).toMatch(/<a[^>]*href="\/stories\/data-centers/)
+    expect(tile).toContain('aria-label="Data centers: Explore local decisions"')
+    expect(tile).toContain('data-story-picture="data-centers"')
+    expect(tile).toMatch(/alabama|state=AL/)
+    expect(tile).not.toContain('folio-btn')
+  })
+
+  it('keeps the coming-soon topics, the topic list, other ways to look and the neutral line (#5250)', () => {
+    const html = draw('/stories')
+    expect(html).toContain('Coming soon')
+    for (const to of ['/where-towns-stand', '/decisions-map', '/policy-map', '/jurisdictions']) expect(html).toContain(`href="${to}"`)
+    expect(html).toContain('takes no position')
+    expect(html).toMatch(/href="\/browse-topics"/)
   })
 })

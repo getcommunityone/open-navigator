@@ -32,7 +32,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   its **Newsletters** link follows the header's place, saved town included. **Maps / Explore** is the exception: the Data
   Explorer sets its own geography in its path, so its link carries no `?state=&city=`.
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname)` lights the brand home mark on `/` (solid teal `C1` badge, desktop bottom bar, and phone `Home` caption, #5166) and the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
+  `activeNavKey(pathname)` marks the brand home link current on `/` (the `C1` mark looks the same on every page, #5278; phones colour its `Home` caption) and lights the matching nav link (`places`, `stories`, `search`) with `aria-current="page"`. Every inner page family (`/jurisdiction/*`, `/stories`, `/search`, `/how-it-works*`) opens with the shared `PageBreadcrumb` (`Home › …`, #5177) so the way up and back home is consistent everywhere.
 
 ## Section names
 
@@ -208,7 +208,8 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
 - **Desktop (1024px and up):** a single row: brand, Your Town / National switch, Search, `Sign in` / account.
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
-- Story sound is controlled in Settings or from the `Story sound` switch on each story's top bar (works signed out or signed in, #5158).
+- Story sound is controlled in Settings (`/settings`). A story's top bar has no sound switch or screen word (#5281).
+- On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px; `--width 360` runs one of them) and
 `node web_app/e2e/phone-place-header.check.mjs`.

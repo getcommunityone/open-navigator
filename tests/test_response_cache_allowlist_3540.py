@@ -169,6 +169,7 @@ ADDED_EXACT = (
     "/api/policy-question/",
     "/api/stats",
     "/api/homeless-resources/shelter-points",
+    "/api/homeless-resources/shelter-states",
     "/api/search/special-district-functions",
 )
 LIVE_VOTES = (

@@ -1215,7 +1215,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
         stateCode={stateCode ?? undefined}
         stateName={stateName}
         city={city}
-        current={screens[active]?.eyebrow ?? ''}
         // #5146: keep only the clean primary tab bar (`shortcuts`); remove the redundant second step row.
         shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         placeOpen={placeOpen}
