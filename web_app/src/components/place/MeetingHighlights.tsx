@@ -380,7 +380,11 @@ export function MeetingHighlightsTabs({ data, placeLabel, national = false }: {
       <PanelSkeleton what="the latest meetings" minHeight={420} />
     ) : (
       <p style={{ margin: '16px 0 0', fontSize: 16, color: '#44403c' }}>
-        {data.recentError ? 'The latest meetings could not be loaded right now.' : `No recorded meetings for ${placeLabel} yet.`}
+        {data.recentError
+          ? 'The latest meetings could not be loaded right now.'
+          : national
+            ? 'No meetings with analysed decisions are on file yet.'
+            : `No recorded meetings for ${placeLabel} yet.`}
       </p>
     )
   return (
