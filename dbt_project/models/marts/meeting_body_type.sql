@@ -22,7 +22,8 @@
         first and sets no type, so the next source decides.
     The best-ranked candidate with a type wins. 'governing_board' ("Board of Commissioners / Supervisors / Trustees")
     is resolved by the government: the county commission in a county, the school board in a school district, else the
-    council. Design: web_docs/docs/development/meeting-body-filter.md.
+    council. When every deterministic source is null, stg_jev__meeting_body supplies a fallback gated on
+    jev_body_type_question_version and jev_body_type_min_confidence. Design: web_docs/docs/development/meeting-body-filter.md.
 */
 
 with meetings as (
@@ -118,6 +119,7 @@ resolved as (
         from {{ ref('stg_jev__meeting_body') }}
         where body_type is not null
           and body_type <> 'unknown'
+          and question_version = '{{ var("jev_body_type_question_version", "2f41705cb516") }}'
           and body_type_confidence >= {{ var('jev_body_type_min_confidence', 0.7) }}
     ) as j on j.video_id = m.video_id
 )

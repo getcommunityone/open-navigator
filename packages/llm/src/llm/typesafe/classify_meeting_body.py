@@ -9,7 +9,7 @@ Results land in ``bronze.bronze_meeting_body_jev`` (one row per ``video_id``) an
 deterministic source (LocalView, ``event_meeting``, Open Publica, title, YouTube catalog) is ``NULL`` and Jev's
 confidence meets the configured floor (default ``0.7``).
 
-Dry run is the default: pass ``--apply`` (and optionally ``--max-usd``) to send requests and write rows.
+Dry run is the default: pass ``--apply --max-usd <dollars>`` to send requests and write rows.
 ``--calibrate`` makes zero Jev calls and reports accuracy across confidence floors against already-typed rows.
 
 Usage::
@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -286,6 +287,10 @@ def ask(client: Any, video_id: str, state: str, *, has_transcript: bool) -> dict
     }
 
 
+def _is_valid_cap(max_usd: float | None) -> bool:
+    return max_usd is not None and math.isfinite(max_usd) and max_usd > 0
+
+
 def run_classify(
     args: argparse.Namespace,
     *,
@@ -293,7 +298,9 @@ def run_classify(
     client_factory: ClientFactory,
     rate: Mapping[str, float] | None,
 ) -> dict[str, Any]:
-    """Select meetings, estimate cost, and only call Jev when ``--apply`` is passed."""
+    """Select meetings, estimate cost, and only call Jev when ``--apply`` and a positive ``--max-usd`` are passed."""
+    if args.apply and not _is_valid_cap(args.max_usd):
+        raise ValueError("--apply requires a finite, positive --max-usd spending cap")
     sql, params = select_sql(
         limit=args.limit,
         state=args.state,
@@ -336,7 +343,7 @@ def run_classify(
     )
     if not args.apply or not candidates:
         if not args.apply:
-            logger.info("Dry run only: pass --apply (and optionally --max-usd) to call Jev.")
+            logger.info("Dry run only: pass --apply --max-usd <dollars> to call Jev.")
         return summary
 
     store.ensure_table()
@@ -433,10 +440,18 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Select already-typed meetings (body_source <> 'jev') to build a calibration sample.",
     )
     p.add_argument("--calibrate", action="store_true", help="Report threshold accuracy without calling Jev.")
-    p.add_argument("--max-usd", type=float, default=None, help="Stop once estimated spend reaches this amount.")
+    p.add_argument(
+        "--max-usd",
+        type=float,
+        default=None,
+        help="Required finite, positive spending cap with --apply; stops once estimated spend reaches this amount.",
+    )
     p.add_argument("--model", type=str, default=None, help="Optional Jev model override.")
     p.add_argument("--database-url", type=str, default="", help="Optional Postgres DSN override.")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.apply and not _is_valid_cap(args.max_usd):
+        p.error("--apply requires --max-usd to be a finite, positive dollar cap")
+    return args
 
 
 def main(argv: Sequence[str] | None = None) -> int:
