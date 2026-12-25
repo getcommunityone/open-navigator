@@ -1,4 +1,4 @@
-"""The GitHub workflow that ships a branch to the dev site, and the identity it signs in as (#4177)."""
+"""The GitHub workflow that updates the dev site, and the identity it signs in as (#4177)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _run_scripts() -> list[str]:
     return [step["run"] for step in JOB["steps"] if "run" in step]
 
 
-def test_names_match_the_ship_tool():
+def test_names_match_the_update_tool():
     env = WORKFLOW["env"]
     assert env["REGISTRY"] == dev_site.REGISTRY
     assert env["APP"] == dev_site.APP
@@ -28,7 +28,7 @@ def test_names_match_the_ship_tool():
     assert f"{env['LOGIN_SERVER']}/{env['REPOSITORY']}" == dev_site.REPOSITORY
 
 
-def test_the_image_tag_is_the_one_the_ship_tool_makes():
+def test_the_image_tag_is_the_one_the_update_tool_makes():
     assert "git rev-parse --short=9 HEAD" in WORKFLOW_TEXT
     assert "--short=9" in Path(dev_site.__file__).read_text()
     assert 'APP_VERSION="dev-$TAG"' in WORKFLOW_TEXT
@@ -90,3 +90,14 @@ def test_it_waits_for_the_new_version():
     script = next(s for s in _run_scripts() if "/api/health" in s)
     assert 'want="dev-$TAG"' in script
     assert "exit 1" in script
+
+
+def test_it_is_called_an_update_and_the_old_command_still_works(monkeypatch):
+    """Shipping means production (AGENTS.md, #5355). `ship` stays as the command's old name."""
+    assert WORKFLOW["name"] == "Update the dev site"
+    calls: list[str] = []
+    monkeypatch.setattr(dev_site, "update", calls.append)
+    monkeypatch.setattr(dev_site, "repo_root", lambda: ROOT)
+    for step in ("update", "ship"):
+        assert dev_site.main([step, "--tag", step]) == 0
+    assert calls == ["update", "ship"]

@@ -138,7 +138,7 @@ def test_only_committed_files_and_the_maps_are_sent(tmp_path, monkeypatch):
 
 def test_the_site_changes_only_after_its_image_is_built():
     steps = (ROOT / "Makefile").read_text().split("\ndeploy-dev-site:\n")[1].split("\n\n")[0]
-    order = ["prepare", "dev_site_pull", "$(DEV_SITE) build", "_azure_cli_tf,apply)", "ship"]
+    order = ["prepare", "dev_site_pull", "$(DEV_SITE) build", "_azure_cli_tf,apply)", "$(DEV_SITE) update"]
     assert [steps.index(s) for s in order] == sorted(steps.index(s) for s in order)
 
 
