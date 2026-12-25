@@ -5,7 +5,7 @@ title: "feat(web_app): home is one scrolling page with a section menu"
 author: jcbowyer
 reviewed_at: 2026-12-25
 reviewer: github-actions
-head_sha: 2ab999421b8b377793cbd6deb3c450bed9995953
+head_sha: e8af6818263e69b2f7931b46bce2cb4a0bbff1f3
 verdict: approve-with-nits
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #5341 on `feat/5340-home-one-page`. Heuristic rub
 ## Scope of Change
 
 - `api/routes/meeting_browse.py`
+- `pull_requests/pr-5341-review.md`
 - `web_app/e2e/home-link.check.mjs`
 - `web_app/src/App.tsx`
 - `web_app/src/api/meetings.ts`
@@ -57,12 +58,11 @@ Automated review (#648) for PR #5341 on `feat/5340-home-one-page`. Heuristic rub
 - `web_app/src/pages/ThisWeek.tsx`
 - `web_app/src/pages/UnifiedSearch.tsx`
 - `web_app/src/pages/UnifiedSearchStateFilter.test.tsx`
-- `web_app/src/pages/town/TownFrontPage.tsx`
-- …and 6 more
+- …and 7 more
 
 ## CI Status
 
-See the PR checks on `2ab999421b8b`.
+See the PR checks on `e8af6818263e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
