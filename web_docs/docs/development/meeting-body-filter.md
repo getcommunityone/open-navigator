@@ -44,8 +44,16 @@ that gives a type wins:
 3. **Open Publica**: the portal section the meeting sits under ("City Council", "Planning Commission").
 4. **The meeting title**: "Planning Commission Regular Meeting".
 5. **The YouTube catalog's rough type**: "City Council", "Board".
+6. **TypeSafe Jev fallback** (`jev`): when every deterministic source above is null, `stg_jev__meeting_body` (fed from
+   `bronze.bronze_meeting_body_jev` by `python -m llm.typesafe.classify_meeting_body`) supplies a classification only when
+   its `body_type` is not `unknown`, its `question_version` matches `jev_body_type_question_version` (default
+   `2f41705cb516`), and its `body_type_confidence` meets `jev_body_type_min_confidence` (default `0.7`).
 
-Every name except LocalView's goes through the seed `meeting_body_type_pattern`: ordered patterns, first match wins. A
+`classify_meeting_body` defaults to a dry run. `--apply` requires a positive `--max-usd` spending cap (#5305). Before
+serving answers from a new question version, run `--for-calibration` on already-typed meetings and then `--calibrate`
+(zero Jev calls) to measure accuracy across confidence floors.
+
+Every name except LocalView's and Jev's goes through the seed `meeting_body_type_pattern`: ordered patterns, first match wins. A
 pattern of type `none` catches portal and listing names ("Meeting Portal", "Boards & Commissions", "Agendas"). It
 matches first and sets no type, so the next source decides. Each row keeps `body_name` (the text the type came from) and
 `body_source`.

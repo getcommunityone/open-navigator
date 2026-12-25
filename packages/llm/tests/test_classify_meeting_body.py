@@ -105,7 +105,7 @@ def test_excerpt_has_no_inline_caption_stamps() -> None:
     raw = "[0:00:01] call to order of the\n[0:00:04] planning commission"
     store = FakeStore([{"video_id": "v1", "title": "Meeting", "transcript_excerpt": raw}])
     client = FakeClient()
-    args = mod._parse_args(["--limit", "5", "--apply"])
+    args = mod._parse_args(["--limit", "5", "--apply", "--max-usd", "1.0"])
     mod.run_classify(args, store=store, client_factory=lambda _m: client, rate=None)
     state = client.calls[0]["state"]
     assert "[0:00" not in state
@@ -172,7 +172,7 @@ def test_apply_continues_on_transient_jev_error() -> None:
             return super().system_one(state=state, questions=questions)
 
     store = FakeStore([{"video_id": "v1", "title": "A"}, {"video_id": "v2", "title": "B"}])
-    args = mod._parse_args(["--limit", "5", "--apply"])
+    args = mod._parse_args(["--limit", "5", "--apply", "--max-usd", "1.0"])
     summary = mod.run_classify(args, store=store, client_factory=lambda _m: FlakyClient(), rate=None)
     assert summary["failed"] == 1
     assert summary["classified"] == 1
@@ -184,7 +184,7 @@ def test_apply_raises_on_auth_jev_error() -> None:
             raise JevError("unauthorized", status_code=401)
 
     store = FakeStore([{"video_id": "v1", "title": "A"}])
-    args = mod._parse_args(["--limit", "5", "--apply"])
+    args = mod._parse_args(["--limit", "5", "--apply", "--max-usd", "1.0"])
     with pytest.raises(JevError):
         mod.run_classify(args, store=store, client_factory=lambda _m: AuthFailClient(), rate=None)
 
@@ -201,3 +201,52 @@ def test_summarize_calibration() -> None:
     assert cal["thresholds"]["0.5"] == {"kept": 3, "skipped": 1, "correct": 2, "accuracy": 0.6667}
     assert cal["thresholds"]["0.7"] == {"kept": 2, "skipped": 2, "correct": 1, "accuracy": 0.5}
     assert cal["thresholds"]["0.9"] == {"kept": 1, "skipped": 3, "correct": 1, "accuracy": 1.0}
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--apply"],
+        ["--apply", "--max-usd", "0"],
+        ["--apply", "--max-usd", "-1"],
+    ],
+)
+def test_apply_cli_requires_positive_max_usd(argv: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        mod._parse_args(argv)
+
+
+@pytest.mark.parametrize("max_usd", [None, 0.0, -0.5])
+def test_run_classify_requires_positive_max_usd_on_apply(max_usd: float | None) -> None:
+    store = FakeStore([{"video_id": "v1", "title": "Regular Meeting"}])
+    client = FakeClient()
+    args = SimpleNamespace(
+        limit=5,
+        state=None,
+        apply=True,
+        rescreen=False,
+        for_calibration=False,
+        max_usd=max_usd,
+        model=None,
+    )
+    with pytest.raises(ValueError, match="max-usd"):
+        mod.run_classify(args, store=store, client_factory=lambda _m: client, rate={"input_usd_per_1m": 1.0})
+    assert client.calls == []
+    assert store.saved == []
+
+
+def test_dry_run_and_calibrate_allow_missing_max_usd() -> None:
+    dry = mod._parse_args(["--limit", "5"])
+    assert dry.apply is False
+    assert dry.max_usd is None
+    cal = mod._parse_args(["--calibrate"])
+    assert cal.calibrate is True
+    assert cal.max_usd is None
+
+
+def test_dbt_meeting_body_type_filters_jev_question_version() -> None:
+    sql_path = Path(__file__).resolve().parents[3] / "dbt_project" / "models" / "marts" / "meeting_body_type.sql"
+    sql = sql_path.read_text()
+    assert "question_version" in sql
+    assert "jev_body_type_question_version" in sql
+    assert mod.QUESTION_VERSION in sql
