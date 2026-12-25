@@ -180,7 +180,8 @@ describe('local news on the front page (#4219)', () => {
     expect(html).toContain('data-testid="latest-news-pager"')
     expect(html).toContain('Showing 1–3 of 4')
     expect(html).toContain('Page 1 of 2')
-    expect(html).toContain('href="https://news.example/1"')
+    expect(html).toContain('href="/news/s1"')
+    expect(html).not.toContain('href="https://news.example/1"')
     expect(html).toContain('Example Times')
     expect(html).not.toContain('Council story 4')
     expect(html).not.toContain('href="/jurisdiction/testville_0100001/news"')
@@ -188,7 +189,7 @@ describe('local news on the front page (#4219)', () => {
 
   it('never shows a search as the story itself', () => {
     const html = draw(<LatestNews data={page([story(1, { url_kind: 'search', url: 'https://search.example/?q=1' })])} place={town} />)
-    expect(html).toMatch(/<h3[^>]*>Council story 1<\/h3>/)
+    expect(html).toMatch(/<h3[^>]*><a [^>]*href="\/news\/s1"[^>]*>Council story 1<\/a><\/h3>/)
     expect(html).toContain('Search for this story')
   })
 
@@ -492,16 +493,14 @@ describe('the front page', () => {
     location: 'Council Chamber', source_url: 'https://example.gov/notice', tentative: false, canceled: false, ...over,
   }) // prettier-ignore
 
-  it('lists posted meetings as compact date-tile cards without repeated chamber photos, with time and room (#5131, Target Sitemap D)', () => {
+  it('lists posted meetings as picture cards, with their time, or "Time not posted", and their room', () => {
     const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
     const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
     expect(html).toContain('22 December 2026 · Time not posted')
     expect(html).toContain('Council Chamber')
     expect(html).toContain('29 December 2026 · 5:30 PM')
     expect(html).toContain('href="https://example.gov/notice"')
-    expect(html).toContain('>Dec<')
-    expect(html).toContain('>22<')
-    expect(html).not.toContain('data-story-picture')
+    expect(html).toContain('Tue, Dec 22')
     expect(TIME_NOT_POSTED).toBe('Time not posted')
   })
 

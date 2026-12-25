@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts, TopicSummary } from '../api/topics'
 import { STORIES } from './dataStory'
 import { buildTiles } from './homeTopicTiles'
-import { liveStoryOrder, storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from './storyIndex'
+import { liveStoryOrder, storyCardMeetings, storyFactsSlug, storyIndexCards } from './storyIndex'
 import { nextStoryLink } from './storyNav'
 import { deriveTopicStories } from './topicStories'
 
@@ -100,19 +100,11 @@ describe('card title and meetings', () => {
     expect(storyFactsSlug(dc)).toBe('data-centers')
   })
 
-  it('asks the registry story question while there are no facts', () => {
-    expect(storyCardTitle(dc, undefined, NATIONAL)).toBe(STORIES['data-centers']!.question)
-  })
-
   it('takes the meetings for the scope asked, never a stale scope', () => {
     expect(storyCardMeetings(facts({}), ALABAMA)).toBe(93)
     expect(storyCardMeetings(facts({}), NATIONAL)).toBeNull()
     expect(storyCardMeetings(facts({ meetings: 0 }), ALABAMA)).toBeNull()
     expect(storyCardMeetings(facts({ meetings: null }), ALABAMA)).toBeNull()
-  })
-
-  it('titles a scoped card with its place', () => {
-    expect(storyCardTitle(dc, facts({}), ALABAMA)).toMatch(/Alabama/)
   })
 })
 

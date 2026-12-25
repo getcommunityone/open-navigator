@@ -1,9 +1,10 @@
 // A town's news stories (#4219, #4984, #4987, #5009): clean card layout with the publisher's direct
 // favicon (falling back to a monogram badge on error; never stored or cached on our servers),
-// readable headline linked to the newsroom's page, date + optional author byline, the
+// readable headline linked to our own story page (/news/:id, #5294), which holds the source links, date + optional author byline, the
 // Internet Archive's saved copy (#4916), and optional topic badge (with icon) + AI illustration (#5009).
 import { useState } from 'react'
 import { Camera, Flame, Shield, ShieldAlert, type LucideIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { NewsItem } from '../../api/news'
 import { topicPicture } from '../../utils/storyPictures'
 import StoryPicture, { PictureNote } from '../StoryPicture'
@@ -157,18 +158,14 @@ export default function PlaceNewsList({
                 </div>
 
                 <Heading className="mt-2 text-lg font-semibold leading-snug text-gray-900">
-                  {/* A pasted story can have only a search for its headline (#3199): that is never shown as the story itself. */}
-                  {n.url_kind === 'search' ? (
-                    n.title
-                  ) : (
-                    <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:text-teal-800 hover:underline">
-                      {n.title}
-                    </a>
-                  )}
+                  <Link to={`/news/${n.news_story_id}`} className="hover:text-teal-800 hover:underline">
+                    {n.title}
+                  </Link>
                 </Heading>
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
                   {meta && <span data-testid="news-meta">{meta}</span>}
+                  {/* A pasted story can have only a search for its headline (#3199): it is labelled as a search. */}
                   {n.url_kind === 'search' && (
                     <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium text-teal-800 hover:underline">
                       Search for this story
