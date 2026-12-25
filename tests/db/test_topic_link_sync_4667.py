@@ -10,6 +10,15 @@ import psycopg2
 import pytest
 
 SYNC_SQL = Path(__file__).resolve().parents[2] / "dbt_project/macros/topic_link_sync.sql"
+PLACE_TEST_SQL = (
+    Path(__file__).resolve().parents[2] / "dbt_project/tests/assert_topic_link_place_matches_keyword_topic.sql"
+)
+
+
+def _render_place_test() -> str:
+    raw = re.sub(r"\{#.*?#\}", "", PLACE_TEST_SQL.read_text(encoding="utf-8"), flags=re.DOTALL)
+    raw = re.sub(r"\{\{\s*config\(.*?\)\s*\}\}", "", raw, flags=re.DOTALL)
+    return jinja2.Environment().from_string(raw).render(ref=lambda name: f"tmp_{name}")
 
 
 class _This(str):
@@ -122,3 +131,31 @@ def test_a_reviewed_state_brings_its_full_name(cur):
     cur.execute(_render())
     cur.execute("select video_id, state_code, state from tmp_topic_transcript_link order by 1")
     assert cur.fetchall() == [("v1", "AL", "Alabama"), ("v3", "IN", "Indiana")]
+
+
+def test_place_matches_keyword_topic_respects_reviewed_state_5335(cur):
+    """#5335: the singular test follows int_transcript_place_correction (#5237) while still catching real mismatches."""
+    cur.execute(
+        """
+        create temp table tmp_event_documents (
+            video_id text, document_type text, state_code text, jurisdiction_name text);
+        insert into tmp_event_documents values
+            ('v_ok', 'transcript', 'IL', 'Hammond'),
+            ('v_stale_pc', 'transcript', 'IL', 'Hammond'),
+            ('v_mismatch', 'transcript', 'GA', 'South Fulton');
+        insert into tmp_int_transcript_place_correction values
+            ('v_ok', 'IN', 'Indiana'),
+            ('v_stale_pc', 'IN', 'Indiana');
+        insert into tmp_int_transcript_keyword_topic values
+            ('1', 'v_ok', 'IN', 'Hammond', 2),
+            ('1', 'v_stale_pc', 'IL', 'Hammond', 2),
+            ('1', 'v_mismatch', 'TN', 'South Fulton', 2);
+        insert into tmp_topic_transcript_link values
+            ('l_ok', 1, 'v_ok', 'IN', 'Hammond', 2, 'Indiana'),
+            ('l_stale_pc', 1, 'v_stale_pc', 'IL', 'Hammond', 2, 'Illinois'),
+            ('l_mismatch', 1, 'v_mismatch', 'TN', 'South Fulton', 2, 'Tennessee');
+        """
+    )
+    cur.execute(_render_place_test())
+    rows = {(r[1], r[4]) for r in cur.fetchall()}
+    assert rows == {("v_stale_pc", "IN"), ("v_mismatch", "GA")}
