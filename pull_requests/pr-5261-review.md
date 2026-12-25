@@ -4,7 +4,7 @@ branch: feat/5259-short-term-rentals-topic-site
 title: "feat(web_app): short-term rentals get their own topic site, off by default"
 author: jcbowyer
 reviewed_at: 2026-12-24
-reviewer: coordinator (the session that wrote the change; no second reader)
+reviewer: second reader (a separate session from the author), after the coordinator's first pass
 verdict: approve-with-nits
 ---
 
@@ -22,7 +22,11 @@ A front page and menu for short-term rentals, off by default, drawn from the sto
 
 ## Findings
 ### Blocking
-None.
+Found by the second reader and fixed on this branch:
+- When `/api/short-term-rentals/rule-areas` returned `available: false` (the rules are not held), the rules page said
+  "We haven't read a town's short-term rental law" for the state, a claim the record does not support. It now says
+  "No data available." (tested).
+
 ### Should fix
 None open.
 ### Nits
@@ -30,4 +34,4 @@ None open.
 - The page has not been seen on real data.
 
 ## Verdict
-**approve-with-nits**, held for the owner.
+**approve-with-nits**. Run here: `TopicSiteRules.test.tsx`; CI runs the rest.
