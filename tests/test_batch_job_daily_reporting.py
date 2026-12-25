@@ -77,13 +77,22 @@ def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
             "bronze_event_youtube WHERE": 120,
             "bronze_openpublica_transcript": 35,
             "bronze_event_youtube_transcript": RuntimeError("missing table"),
-            "HAVING MIN(loaded_at)": 1566,
+            "HAVING BOOL_AND(loaded_at IS NOT NULL)": 1566,
         }
     )
     out = db._stage_added_24h_all(conn)
     assert out == {"videos": 120, "transcripts": 35, "discover_found": 1566}
     assert conn.rollbacks == 1
-    assert not any("counties_scraped" in sql or "municipalities_scraped" in sql for sql in conn.seen_sql)
+    assert not any("_scraped" in sql for sql in conn.seen_sql)
+    discover_sql = next(sql for sql in conn.seen_sql if "HAVING BOOL_AND(loaded_at IS NOT NULL)" in sql)
+    assert "NULLIF(BTRIM(jurisdiction_id), '') IS NOT NULL" in discover_sql
+
+
+def test_stage_added_24h_discover_error_rolls_back_cleanly() -> None:
+    conn = _FakeConn({"HAVING BOOL_AND(loaded_at IS NOT NULL)": RuntimeError("query failed")})
+    out = db._stage_added_24h_all(conn)
+    assert "discover_found" not in out
+    assert conn.rollbacks == 1
 
 
 def test_stage_added_24h_exception_preserves_state_rows(monkeypatch: pytest.MonkeyPatch) -> None:

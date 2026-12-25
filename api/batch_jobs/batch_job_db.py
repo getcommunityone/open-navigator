@@ -1083,12 +1083,15 @@ def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
         if tx_ok:
             out["transcripts"] = tx_24h
         try:
+            # Exclude places with any pre-migration-113 NULL loaded_at (unknown first-load time)
+            # because MIN(loaded_at) skips NULLs and would falsely count them as newly seen.
             cur.execute(
                 "SELECT COUNT(*)::int FROM ("
                 "  SELECT jurisdiction_id FROM bronze.bronze_event_youtube "
-                "  WHERE jurisdiction_id IS NOT NULL AND jurisdiction_id <> '' "
+                "  WHERE NULLIF(BTRIM(jurisdiction_id), '') IS NOT NULL "
                 "  GROUP BY 1 "
-                "  HAVING MIN(loaded_at) >= now() - interval '24 hours'"
+                "  HAVING BOOL_AND(loaded_at IS NOT NULL) "
+                "     AND MIN(loaded_at) >= now() - interval '24 hours'"
                 ") first_seen"
             )
             out["discover_found"] = int(cur.fetchone()[0] or 0)
