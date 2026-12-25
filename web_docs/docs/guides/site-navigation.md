@@ -216,6 +216,7 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
   meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
 - Story sound is controlled in Settings (`/settings`). A story's top bar has no sound switch or screen word (#5281).
+- **Search** sits at the bottom of both a town's front page and `/stories` (`#search`). Clicking Search in the header or phone bar smoothly scrolls to it (no animation with reduced motion); from any other page it opens `/stories#search`. Old `/search?...` links redirect to `/stories?...#search` with the same query and filters (#5277).
 - On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px; `--width 360` runs one of them) and

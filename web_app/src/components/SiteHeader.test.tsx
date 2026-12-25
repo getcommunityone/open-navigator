@@ -121,7 +121,7 @@ describe('desktop and phone navigation parity (#4138, #5174)', () => {
     const expected = [
       ['Your Town', `/your-town${q}`],
       ['National', '/stories'],
-      ['Search', `/search${q}`],
+      ['Search', `/stories${q}#search`],
     ]
 
     const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
@@ -190,7 +190,7 @@ describe('story topic chip row (#4774, #5117, #5143)', () => {
 describe('Search starts on the page’s topic (#5252)', () => {
   it('carries a topic page’s topic and place, and no topic elsewhere', async () => {
     SiteHeaderLazy = (await import('./SiteHeader')).default
-    expect(render('/stories/homelessness-and-shelters?state=AL&city=Tuscaloosa')).toContain('href="/search?topic_id=100018&amp;state=AL&amp;city=Tuscaloosa"')
-    expect(render('/stories?state=AL')).toContain('href="/search?state=AL"')
+    expect(render('/stories/homelessness-and-shelters?state=AL&city=Tuscaloosa')).toContain('href="/stories?topic_id=100018&amp;state=AL&amp;city=Tuscaloosa#search"')
+    expect(render('/stories?state=AL')).toContain('href="/stories?state=AL#search"')
   })
 })

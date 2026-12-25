@@ -9,6 +9,14 @@ Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), fr
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
 
+## Search sits at the bottom of Your Town and National (#5277)
+
+On December 24, 2026 (#5277), the owner asked for search at the bottom of both a town's front page and `/stories`
+(`#search`), reached by smooth scrolling (instant with `prefers-reduced-motion: reduce`). Clicking **Search** in the
+header or phone bar glides straight down to `#search` when already on either page; from any other page it opens
+`/stories#search`. Old `/search?...` links redirect to `/stories?...#search` preserving the query and filters. This
+replaces the separate Search page decided in #5205.
+
 ## One switch and Search: owner's decision of 23 December 2026 (#5205)
 
 The header is the C1 mark, one switch **town ▾ | National** (the left half reads **Your Town** until a town is known;

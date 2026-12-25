@@ -15,6 +15,7 @@ import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
+import EmbeddedSearchSection from '../../components/search/EmbeddedSearchSection'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
@@ -688,6 +689,12 @@ export default function TownFrontPage() {
       <TownTopicsSaid key={id} place={place} />
       <TownLocalHelp place={place} />
       <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
+      <EmbeddedSearchSection
+        scopeLabel={place.state_code ? `${place.name}, ${place.state_code}` : place.name}
+        stateCode={place.state_code ?? undefined}
+        city={place.name}
+        heading={`Search in ${place.name}`}
+      />
     </div>
   )
 }

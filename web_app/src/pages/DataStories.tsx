@@ -4,6 +4,7 @@ import '../styles/folio.css'
 import '../styles/stance.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import InlineSkeleton from '../components/loading/InlineSkeleton'
+import EmbeddedSearchSection from '../components/search/EmbeddedSearchSection'
 import NeutralLineNote from '../components/NeutralLineNote'
 import PageBreadcrumb, { type BreadcrumbItem } from '../components/PageBreadcrumb'
 import StoryPicture, { PictureCredit } from '../components/StoryPicture'
@@ -229,6 +230,11 @@ export default function DataStories() {
         pictures: <PictureCredit plural />.
       </p>
       <NeutralLineNote className="stories-credit" />
+      <EmbeddedSearchSection
+        scopeLabel={label}
+        stateCode={stateCode}
+        city={city}
+      />
     </div>
   )
 }

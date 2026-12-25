@@ -46,7 +46,7 @@ import About from './pages/About'
 import Corrections from './pages/Corrections'
 import TextAlerts from './pages/TextAlerts'
 import AdvocacyTopics from './pages/AdvocacyTopics'
-import UnifiedSearch from './pages/UnifiedSearch'
+// UnifiedSearch kept available for deep imports; /search now redirects to /stories#search (#5277).
 import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
@@ -258,6 +258,11 @@ function StoryRoute() {
   return <Topic slug={storyId} site={site} />
 }
 
+function SearchRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`/stories${search}#search`} replace />
+}
+
 function App() {
   return (
     <>
@@ -273,7 +278,7 @@ function App() {
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
         <Route path="explore" element={<Explore />} />
-        <Route path="search" element={<UnifiedSearch />} />
+        <Route path="search" element={<SearchRedirect />} />
         <Route path="chat" element={<MeetingChat />} />
         <Route path="jurisdictions" element={<JurisdictionsSearch />} />
         <Route path="people" element={<PeopleFinder />} />
