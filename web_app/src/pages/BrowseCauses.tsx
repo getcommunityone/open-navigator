@@ -60,11 +60,37 @@ export default function BrowseCauses() {
       }),
   })
 
+  // #5304: state and place count marts hold no cause rows in the warehouse, so a
+  // place-scoped request returns empty on the served database. When that happens,
+  // load the nationwide causes list and label it clearly as nationwide so the
+  // scope label matches the counts while DecisionCardList stays place-scoped.
+  const placeEmpty = Boolean(placeLabel) && !isLoading && !isError && (data?.causes?.length ?? 0) === 0
+  const {
+    data: nationwideData,
+    isLoading: isNationwideLoading,
+    isError: isNationwideError,
+    error: nationwideError,
+  } = useQuery({
+    queryKey: ['browse-causes', null, null],
+    enabled: placeEmpty,
+    queryFn: () =>
+      fetchTrendingCauses({
+        source: 'everyorg',
+        limit: 100,
+      }),
+  })
+
+  const usingNationwide = placeEmpty && (nationwideData?.causes?.length ?? 0) > 0
+  const activeCausesData = usingNationwide ? nationwideData : data
+  const causesLoading = isLoading || (placeEmpty && isNationwideLoading)
+  const causesError = isError || (placeEmpty && isNationwideError)
+  const activeError = isError ? error : nationwideError
+
   // Dropdown: the full catalog, alphabetical, for the Filters-flyout scope select.
   const allCauses = useMemo(
     () =>
-      [...(data?.causes ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
-    [data],
+      [...(activeCausesData?.causes ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [activeCausesData],
   )
 
   // Active cause resolved from ?cause_id= against the loaded catalog.
@@ -89,14 +115,14 @@ export default function BrowseCauses() {
   // Pills: the top causes by real meeting count, plus the active one when it
   // was picked from the flyout / a deep link outside the top handful.
   const causes = useMemo(() => {
-    const top = [...(data?.causes ?? [])]
+    const top = [...(activeCausesData?.causes ?? [])]
       .sort((a, b) => (b.meeting_count ?? 0) - (a.meeting_count ?? 0))
       .slice(0, TOP_CAUSE_COUNT)
     if (selectedCause && !top.some((c) => c.cause_id === selectedCause.cause_id)) {
       return [...top, selectedCause]
     }
     return top
-  }, [data, selectedCause])
+  }, [activeCausesData, selectedCause])
 
   // Pill styling for the cause filter row — solid teal when active (theme).
   const chipClass = (on: boolean) =>
@@ -167,38 +193,45 @@ export default function BrowseCauses() {
 
         {/* Cause filter pills — pick one to scope the decision cards below. The
             cards render immediately (no click-into-a-separate-view needed). */}
-        {isError ? (
+        {causesError ? (
           <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             Couldn&apos;t load causes.{' '}
-            {(error as { message?: string } | undefined)?.message ?? 'Please try again.'}
+            {(activeError as { message?: string } | undefined)?.message ?? 'Please try again.'}
           </div>
         ) : (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            {isLoading ? (
-              <span className="px-2 py-1.5 text-sm text-gray-500">Loading causes…</span>
-            ) : causes.length === 0 ? (
-              <span className="px-2 py-1.5 text-sm text-gray-500">
-                No causes discussed{placeLabel ? ` in ${placeLabel}` : ''} yet.
-              </span>
-            ) : (
-              causes.map((cause) => {
-                const on = selectedCause?.cause_id === cause.cause_id
-                return (
-                  <button
-                    key={cause.cause_id ?? cause.name}
-                    type="button"
-                    // Clicking the active pill clears it (back to all causes) —
-                    // replaces the removed "All causes" reset button.
-                    onClick={() => pickCause(on ? null : cause)}
-                    className={chipClass(on)}
-                  >
-                    <span aria-hidden="true">{cause.icon}</span>
-                    {cause.name}
-                    {cause.meeting_count != null && cause.meeting_count > 0 && countBadge(cause.meeting_count, on)}
-                  </button>
-                )
-              })
+          <div className="mb-4">
+            {usingNationwide && placeLabel && (
+              <p className="mb-2 text-xs font-medium text-gray-600">
+                Nationwide causes — cause counts aren&apos;t available for {placeLabel} yet.
+              </p>
             )}
+            <div className="flex flex-wrap items-center gap-2">
+              {causesLoading ? (
+                <span className="px-2 py-1.5 text-sm text-gray-500">Loading causes…</span>
+              ) : causes.length === 0 ? (
+                <span className="px-2 py-1.5 text-sm text-gray-500">
+                  No causes available yet.
+                </span>
+              ) : (
+                causes.map((cause) => {
+                  const on = selectedCause?.cause_id === cause.cause_id
+                  return (
+                    <button
+                      key={cause.cause_id ?? cause.name}
+                      type="button"
+                      // Clicking the active pill clears it (back to all causes) —
+                      // replaces the removed "All causes" reset button.
+                      onClick={() => pickCause(on ? null : cause)}
+                      className={chipClass(on)}
+                    >
+                      <span aria-hidden="true">{cause.icon}</span>
+                      {cause.name}
+                      {cause.meeting_count != null && cause.meeting_count > 0 && countBadge(cause.meeting_count, on)}
+                    </button>
+                  )
+                })
+              )}
+            </div>
           </div>
         )}
 
@@ -215,14 +248,14 @@ export default function BrowseCauses() {
           showAdvancedFilters
           scopeFilter={
             <label className="flex flex-col gap-1 text-xs font-semibold text-gray-600">
-              Cause
+              {usingNationwide ? 'Cause (nationwide)' : 'Cause'}
               <select
                 value={selectedCause?.name ?? ''}
                 onChange={(e) => {
                   const name = e.target.value
                   pickCause(name ? allCauses.find((c) => c.name === name) ?? null : null)
                 }}
-                disabled={isLoading || allCauses.length === 0}
+                disabled={causesLoading || allCauses.length === 0}
                 className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal text-gray-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400"
               >
                 <option value="">All causes</option>

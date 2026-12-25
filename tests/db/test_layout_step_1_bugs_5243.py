@@ -90,8 +90,9 @@ def test_causes_come_from_the_served_tables_without_bronze_or_gold(own_db: str, 
         INSERT INTO tag VALUES ('everyorg','climate','Climate','','','',1), ('everyorg','housing','Housing','','','',2),
             ('ntee','A','Arts','','','',NULL);
         INSERT INTO browse_transcript_count VALUES ('cause','housing',40), ('topic','climate',999);
-        INSERT INTO browse_entity_state_transcript_count VALUES ('cause','housing','AL',4), ('cause','climate','GA',9);
-        INSERT INTO browse_entity_place_transcript_count VALUES ('cause','housing','AL','Tuscaloosa',3);
+        -- #5304: the warehouse state/place count marts carry no cause rows, only topic/place/question rows.
+        INSERT INTO browse_entity_state_transcript_count VALUES ('topic','climate','AL',4), ('topic','climate','GA',9);
+        INSERT INTO browse_entity_place_transcript_count VALUES ('topic','climate','AL','Tuscaloosa',3);
     """)
 
     @contextmanager
@@ -109,8 +110,8 @@ def test_causes_come_from_the_served_tables_without_bronze_or_gold(own_db: str, 
         return [(c.cause_id, c.meeting_count) for c in trending.get_everyorg_causes(limit=10, **scope)]
 
     assert got() == [("housing", 40), ("climate", 0)]
-    assert got(state="AL") == [("housing", 4)]
-    assert got(state="AL", city="tuscaloosa") == [("housing", 3)]
+    assert got(state="AL") == []
+    assert got(state="AL", city="tuscaloosa") == []
     assert got(state="GA", city="Tuscaloosa") == []
 
 
