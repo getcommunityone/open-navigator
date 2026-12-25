@@ -46,6 +46,11 @@ import { InfoHelpTrigger } from '../components/InfoHelpTrigger'
 import MapPlaceSearch, { type MapPlaceResult } from '../components/MapPlaceSearch'
 import CensusMapLeftRail, { type CensusMapRailSection } from '../components/CensusMapLeftRail'
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
+import KpiSparkline from '../components/KpiSparkline'
+import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
+import MeetingTopicView from '../components/explorer/MeetingTopicView'
+import { CameraMapView } from '../components/explorer/CameraLocations'
+import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   type DrilldownView,
   type StageTapPreview,
@@ -124,50 +129,6 @@ interface PlaceTrendsPayload {
 
 function pickMetric(metrics: CensusMetric[], slug: string): CensusMetric | undefined {
   return metrics.find((m) => m.slug === slug)
-}
-
-function KpiSparkline({
-  points,
-  width = 80,
-  height = 32,
-}: {
-  points: { x: number; y: number }[]
-  width?: number
-  height?: number
-}) {
-  if (points.length < 2) return null
-  const xs = points.map((p) => p.x)
-  const ys = points.map((p) => p.y)
-  const xMin = Math.min(...xs)
-  const xMax = Math.max(...xs)
-  const yMin = Math.min(...ys)
-  const yMax = Math.max(...ys)
-  const xRange = xMax - xMin || 1
-  const yRange = yMax - yMin || 1
-  const pad = 2
-  const innerW = width - pad * 2
-  const innerH = height - pad * 2
-  const xy = points.map((p) => [
-    pad + ((p.x - xMin) / xRange) * innerW,
-    pad + innerH - ((p.y - yMin) / yRange) * innerH,
-  ])
-  const d = xy
-    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
-    .join(' ')
-  const [lx, ly] = xy[xy.length - 1]
-  return (
-    <svg width={width} height={height} className="block" aria-hidden="true">
-      <path
-        d={d}
-        fill="none"
-        stroke="#0284c7"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx={lx} cy={ly} r={2} fill="#0284c7" />
-    </svg>
-  )
 }
 
 export default function CensusDrilldownMapPage() {
@@ -483,8 +444,42 @@ export default function CensusDrilldownMapPage() {
   )
 
   const onMetricChange = useCallback(
-    (slug: string) => navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${searchParams.toString()}`),
+    (slug: string) => {
+      // #5286: picking a census measure leaves the meeting map.
+      const next = new URLSearchParams(searchParams)
+      if (next.has(MEETING_PARAM) || next.has('cameras')) for (const k of [MEETING_PARAM, 'cameras', 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
+      navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${next.toString()}`)
+    },
     [navigate, displayVintage, searchParams],
+  )
+  const meeting = meetingTopic(searchParams.get(MEETING_PARAM))
+  const onPickMeeting = useCallback(
+    (topic: string, question: string | null) => {
+      const next = new URLSearchParams(searchParams)
+      // The drilled state carries over to the next topic; a question belongs to one topic.
+      if (next.get(MEETING_PARAM) !== topic) next.delete('proposition')
+      next.delete('cameras')
+      next.set(MEETING_PARAM, topic)
+      if (question) next.set('proposition', question)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams],
+  )
+  const cameras = searchParams.get('cameras') === '1'
+  const onPickCameras = useCallback(() => {
+    const next = new URLSearchParams(searchParams)
+    for (const k of [MEETING_PARAM, 'proposition', 'show']) next.delete(k)
+    next.set('cameras', '1')
+    setSearchParams(next)
+  }, [searchParams, setSearchParams])
+  const meetingGroup = (
+    <MeetingTopicsGroup
+      topic={meeting?.slug ?? null}
+      question={searchParams.get('proposition')}
+      onPick={onPickMeeting}
+      cameras={cameras}
+      onPickCameras={onPickCameras}
+    />
   )
   const onVintageChange = useCallback(
     (year: string) => navigate(`/data-explorer/map/us/${year}/${metricSlug}?${searchParams.toString()}`),
@@ -1260,6 +1255,46 @@ export default function CensusDrilldownMapPage() {
     </nav>
   )
 
+  if (meeting || cameras) {
+    return (
+      <div className="mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="hidden xl:block">
+          <CensusMetricBrowserPanel
+            metrics={selectableMetrics}
+            metricSlug=""
+            metricFullHelp={metricFullHelp}
+            onPick={onMetricChange}
+            onCollapse={() => onMetricChange(metricSlug)}
+            extra={meetingGroup}
+          />
+        </div>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 xl:hidden">
+            <label className="text-sm text-slate-700">
+              Topic{' '}
+              <select
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                value={meeting?.slug ?? ''}
+                onChange={(e) => onPickMeeting(e.target.value, null)}
+              >
+                {meeting ? null : <option value="">Camera locations</option>}
+                {MEETING_TOPICS.map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="text-sm font-medium text-indigo-700 underline" onClick={() => onMetricChange(metricSlug)}>
+              Census measures
+            </button>
+          </div>
+          {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
       {bundleMissing && (
@@ -1399,6 +1434,7 @@ export default function CensusDrilldownMapPage() {
               metricFullHelp={metricFullHelp}
               onPick={onMetricChange}
               onCollapse={() => setMetricPanelOpen(false)}
+              extra={meetingGroup}
             />
           ) : null}
         </div>

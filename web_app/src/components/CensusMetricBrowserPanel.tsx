@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   BuildingLibraryIcon,
   ChartBarIcon,
@@ -33,6 +33,8 @@ interface CensusMetricBrowserPanelProps {
   onPick: (slug: string) => void
   /** Collapse the panel back to the bare rail. */
   onCollapse: () => void
+  /** #5286: a further group drawn under the census themes. */
+  extra?: ReactNode
 }
 
 /**
@@ -51,6 +53,7 @@ export default function CensusMetricBrowserPanel({
   metricFullHelp,
   onPick,
   onCollapse,
+  extra,
 }: CensusMetricBrowserPanelProps) {
   const themes = useMemo(() => groupMetricsByTheme(metrics), [metrics])
 
@@ -142,6 +145,7 @@ export default function CensusMetricBrowserPanel({
             </div>
           )
         })}
+        {extra}
       </div>
     </div>
   )
