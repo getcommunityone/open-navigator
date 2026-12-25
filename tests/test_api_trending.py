@@ -351,3 +351,37 @@ async def test_inflight_lock_is_kept_while_a_waiter_needs_it_and_never_removes_a
     async with trending._inflight("other"):
         pass
     assert trending._inflight_locks[key] is stale and held is not stale
+
+
+def test_everyorg_causes_served_warehouse_shape_has_national_only(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """#5304: state/place count marts hold no cause rows, so place-scoped served queries return [] honestly."""
+    conn = _FakeConnection()
+    seen_sql: List[str] = []
+
+    def handler(sql: str, params: Any):
+        seen_sql.append(sql)
+        if "gold.meeting_cause_link" in sql:
+            raise psycopg2.errors.UndefinedTable("relation gold.meeting_cause_link does not exist")
+        if "browse_entity_place_transcript_count" in sql or "browse_entity_state_transcript_count" in sql:
+            return []
+        if "browse_transcript_count" in sql:
+            return [
+                ("housing", "Housing", "Affordable housing", "🏠", "community", 2, 40),
+                ("climate", "Climate", "Climate", "🌍", "environment", 1, 0),
+            ]
+        raise AssertionError(f"Unexpected SQL: {sql}")
+
+    @contextmanager
+    def fake_cursor():
+        yield _FakeCursor(handler, conn)
+
+    monkeypatch.setattr(trending, "_cursor", fake_cursor)
+
+    national = trending.get_everyorg_causes(limit=10)
+    assert [(c.cause_id, c.meeting_count) for c in national] == [("housing", 40), ("climate", 0)]
+    assert trending.get_everyorg_causes(limit=10, state="AL") == []
+    assert trending.get_everyorg_causes(limit=10, state="AL", city="Tuscaloosa") == []
+    assert any("browse_entity_state_transcript_count" in s for s in seen_sql)
+    assert any("browse_entity_place_transcript_count" in s for s in seen_sql)
