@@ -1,7 +1,10 @@
 import type { ReadCounts } from '../../api/questionReadings'
+import { OPENPUBLICA_NOTE } from '../home/questionReads'
 import type { MeasureId } from '../../utils/meetingMeasures'
 
 interface Props {
+  /** The topic in plain words, for what the comment figures cover. */
+  subject?: string
   /** Meetings the topic came up in, for the place shown (the home page's count); null when not on record. */
   cameUp: number | null | undefined
   /** The reads' totals for the question and place shown; null while loading. */
@@ -40,7 +43,7 @@ function Group({ title, note, rows, measure, onMeasure }: { title: string; note?
 }
 
 /** The chosen question's figures (#5286), in meetings; each one colours the map. */
-export default function MeetingFigures({ cameUp, totals, measure, onMeasure }: Props) {
+export default function MeetingFigures({ subject = 'this topic', cameUp, totals, measure, onMeasure }: Props) {
   const t = totals ?? null
   const silent = t ? Math.max(0, t.meetings_read - t.public_for - t.public_against - t.public_both) : null
   const g = { measure, onMeasure }
@@ -50,7 +53,7 @@ export default function MeetingFigures({ cameUp, totals, measure, onMeasure }: P
       <Group
         {...g}
         title="Public comments (meetings)"
-        note={t ? `From the ${show(t.meetings_read)} meetings we've read on this question so far.` : undefined}
+        note={t ? `From the ${show(t.meetings_read)} meetings we've read on ${subject} so far. "No side taken" includes meetings where this question did not come up.${t.includes_openpublica ? ` ${OPENPUBLICA_NOTE}` : ''}` : undefined}
         rows={[
           ['for', 'spoke for', t?.public_for],
           ['against', 'spoke against', t?.public_against],

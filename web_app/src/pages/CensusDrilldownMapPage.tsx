@@ -456,7 +456,8 @@ export default function CensusDrilldownMapPage() {
   const onPickMeeting = useCallback(
     (topic: string, question: string | null) => {
       const next = new URLSearchParams(searchParams)
-      if (next.get(MEETING_PARAM) !== topic) for (const k of ['map_state', 'map_county', 'proposition']) next.delete(k)
+      // The drilled state carries over to the next topic; a question belongs to one topic.
+      if (next.get(MEETING_PARAM) !== topic) next.delete('proposition')
       next.delete('cameras')
       next.set(MEETING_PARAM, topic)
       if (question) next.set('proposition', question)
@@ -467,7 +468,7 @@ export default function CensusDrilldownMapPage() {
   const cameras = searchParams.get('cameras') === '1'
   const onPickCameras = useCallback(() => {
     const next = new URLSearchParams(searchParams)
-    for (const k of [MEETING_PARAM, 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
+    for (const k of [MEETING_PARAM, 'proposition', 'show']) next.delete(k)
     next.set('cameras', '1')
     setSearchParams(next)
   }, [searchParams, setSearchParams])

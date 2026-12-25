@@ -16,6 +16,8 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
 import type { MeetingTopic } from '../../utils/meetingTopics'
+import LoadError from '../loading/LoadError'
+import InlineSkeleton from '../loading/InlineSkeleton'
 import MeetingFigures from './MeetingFigures'
 import TopPlaces from './TopPlaces'
 import MeetingTrend, { useMeetingYears } from './MeetingTrend'
@@ -60,6 +62,10 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const statesTopo = useQuery({ queryKey: ['us-atlas-states-albers'], queryFn: () => fetchTopo(STATES_ALBERS_TOPO), staleTime: Infinity })
   const countiesTopo = useQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: Infinity, enabled: Boolean(mapState) })
 
+  const countyNames = useMemo(
+    () => Object.fromEntries((countiesTopo.data?.objects?.counties?.geometries ?? []).map((g: { id?: string | number; properties?: { name?: string } }) => [String(g.id), g.properties?.name])) as Record<string, string | undefined>,
+    [countiesTopo.data],
+  )
   const meta = MEASURES[measure]
   const place = mapState ? STATE_CODE_TO_NAME[mapState] ?? mapState : 'United States'
   // "Came up" needs each place's recorded meetings, which we hold by state only.
@@ -73,7 +79,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
     for (const a of data?.areas ?? []) {
       const id = mapState ? a.area_id : CODE_TO_FIPS[a.area_id]
       if (!id) continue
-      names[id] = a.name ?? a.area_id
+      names[id] = a.name ?? (mapState ? countyNames[id] && `${countyNames[id]} County` : STATE_CODE_TO_NAME[a.area_id]) ?? 'one area'
       quotes[id] = a.quotes ?? []
       shares[id] = measure === 'came_up' ? null : readShare(a, measure)
     }
@@ -86,7 +92,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
       }
     }
     return { shares, names, quotes }
-  }, [data, states.data, measure, mapState])
+  }, [data, states.data, measure, mapState, countyNames])
 
   const values = Object.values(shares).flatMap((s) => (s ? [s.value] : []))
   const extent = values.length ? { min: Math.min(...values), max: Math.max(...values) } : NO_EXTENT
@@ -97,9 +103,16 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
     .flatMap(([id, s]) => (s ? [{ id, ...s }] : []))
     .sort((a, b) => b.value - a.value)[0]
 
-  const title = top
-    ? `${meta.label}: highest in ${names[top.id]}, ${pct(top.value)} of ${meta.of}`
-    : `${meta.label}: ${topic.label.toLowerCase()} in ${place}`
+  const tied = top ? values.filter((v) => v === top.value).length : 0
+  const title = noShare
+    ? 'Counties can\'t be compared on "came up" yet. Pick a public comment or vote figure.'
+    : !top
+      ? `${meta.label}: ${topic.label.toLowerCase()} in ${place}`
+      : tied > 1
+        ? `${meta.label}: ${tied} ${mapState ? 'counties' : 'states'} tie for highest at ${pct(top.value)} of ${meta.of}`
+        : `${meta.label}: highest in ${names[top.id]}, ${pct(top.value)} of ${meta.of}`
+  // A question narrows only the public comment figures; "came up" and votes cover the whole topic.
+  const asked = measure === 'for' || measure === 'against' || measure === 'both' || measure === 'none' ? data?.question_label : null
   const legend: LegendItem[] = [
     {
       key: 'ramp',
@@ -117,7 +130,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
 
   // The pointed-at state's own trend; counties have no yearly figures.
   const hoverState = hover && !mapState ? STATE_FIPS_TO_CODE[hover.id] ?? null : null
-  const { years, isLoading: yearsLoading } = useMeetingYears(topic.slug, hoverState, Boolean(hoverState))
+  const { years, isLoading: yearsLoading, isError: yearsError } = useMeetingYears(topic.slug, hoverState, Boolean(hoverState))
   const rank = hovered ? Object.values(shares).filter((s) => s && s.value > hovered.value).length + 1 : null
 
   const set = (m: MeasureId) =>
@@ -132,13 +145,16 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
 
   const level = mapState ? 'state' : 'nation'
   const areas = Object.keys(shares).length
+  const needsStates = measure === 'came_up' && !mapState
   const map =
-    reads.isError || statesTopo.isError ? (
-      <p className="p-4 text-sm text-slate-600">The map could not be loaded right now.</p>
-    ) : noShare ? (
-      <p className="p-4 text-sm text-slate-600">We can't compare counties on "came up" yet. Pick a public comment or vote figure.</p>
+    reads.isError || statesTopo.isError || (needsStates && states.isError) ? (
+      <LoadError what="the map" />
+    ) : reads.isPending || statesTopo.isPending || (needsStates && states.isPending) ? (
+      <p className="p-4 text-sm">
+        <InlineSkeleton width="30ch" />
+      </p>
     ) : (
-      <ChartFrame title={title} caption={`${topic.label}${data?.question_label ? `: ${data.question_label}?` : ''} · ${meta.label}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
+      <ChartFrame title={title} caption={`${topic.label}${asked ? `: ${asked}?` : ''} · ${meta.label}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
         <CensusDrilldownStage
           view={mapState ? 'state' : 'nation'}
           statesTopo={statesTopo.data ?? null}
@@ -160,7 +176,8 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           onPickCounty={noop}
           onResetToNation={() => drill.open(null)}
           // The last area pointed at stays, so the reader can reach its video.
-          onHoverInfo={(info) => info && setHover(info)}
+          // In a drilled state, the neighbouring states have no figures here.
+          onHoverInfo={(info) => info && !(mapState && info.kind === 'state') && setHover(info)}
         />
       </ChartFrame>
     )
@@ -216,7 +233,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
                         </p>
                       </>
                     ) : (
-                      <p className="text-[11px] text-slate-500">{yearsLoading ? 'Loading the trend…' : 'Not enough years on record to show a trend.'}</p>
+                      <p className="text-[11px] text-slate-500">{yearsError ? 'The trend could not be loaded right now.' : yearsLoading ? 'Loading the trend…' : 'Not enough years on record to show a trend.'}</p>
                     )}
                   </div>
                 ) : null}
@@ -242,7 +259,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
             ) : null}
           </RegionDetails>
           <TopPlaces topic={topic} stateCode={mapState} place={place} />
-          <MeetingFigures cameUp={facts.data?.meetings} totals={data?.totals} measure={measure} onMeasure={set} />
+          <MeetingFigures subject={topic.label.toLowerCase()} cameUp={facts.data?.meetings} totals={data?.totals} measure={measure} onMeasure={set} />
           <p className="text-[11px] leading-snug text-slate-600">{NEUTRAL_LINE}</p>
         </>
       }

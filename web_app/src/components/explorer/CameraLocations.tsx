@@ -8,6 +8,8 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import LoadError from '../loading/LoadError'
+import InlineSkeleton from '../loading/InlineSkeleton'
 import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
 
 const fetchTopo = async (url: string) => (await fetch(url)).json()
@@ -53,9 +55,14 @@ export function CameraMapView() {
   ]
   const failed = states.isError || counties.isError || statesTopo.isError
 
+  const loading = statesTopo.isPending || (mapState ? counties.isPending : states.isPending)
   const level = mapState ? 'state' : 'nation'
   const map = failed ? (
-    <p className="p-4 text-sm text-slate-600">The map could not be loaded right now.</p>
+    <LoadError what="the map" />
+  ) : loading ? (
+    <p className="p-4 text-sm">
+      <InlineSkeleton width="30ch" />
+    </p>
   ) : (
     <ChartFrame title={title} caption={`Flock and license plate readers: cameras mapped, by ${mapState ? 'county' : 'state'}`} legend={legend}>
       <CensusDrilldownStage
@@ -78,7 +85,7 @@ export function CameraMapView() {
         }}
         onPickCounty={noop}
         onResetToNation={() => drill.open(null)}
-        onHoverInfo={setHover}
+        onHoverInfo={(info) => !(mapState && info?.kind === 'state') && setHover(info)}
       />
     </ChartFrame>
   )
@@ -87,7 +94,7 @@ export function CameraMapView() {
     <ExplorerMapLayout
       map={map}
       level={level}
-      status={mapState ? `${place} · ${rows.length} counties with mapped cameras` : `${rows.length} states · click any to drill in`}
+      status={loading ? place : mapState ? `${place} · ${rows.length} counties with mapped cameras` : `${rows.length} states · click any to drill in`}
       onReset={() => {
         setHover(null)
         drill.open(null)

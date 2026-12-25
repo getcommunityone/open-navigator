@@ -84,10 +84,11 @@ export default function TopPlaces({ topic, stateCode, place }: { topic: MeetingT
       titleAs="h3"
       className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
       title={title}
-      caption={`All questions on ${topic.label.toLowerCase()}, last ${data.window_months} months. Places with at least 10 speakers who took a side.`}
+      caption={`All questions on ${topic.label.toLowerCase()}, last ${data.window_months} months. Places with at least 10 speakers who took a side. Places with few speakers are scored closer to the national rate, so the order can differ from the percentages.`}
       legend={[
         { key: 'against', label: 'All against (left)', color: colorOf('against') },
         { key: 'for', label: 'All for (right)', color: colorOf('for') },
+        { key: 'place', label: "Where the place's speakers fell", color: '#0f172a', shape: 'ring' },
       ]}
     >
       {ranked
