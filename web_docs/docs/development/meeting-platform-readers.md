@@ -31,6 +31,14 @@ in `discover.REGISTERED_PORTALS`, and every Legistar, Granicus and CivicClerk po
 23, 2026, nine such portals (Milwaukee, Pittsburgh, Mesa, Cleveland and Newark among them) had not been read since
 November 17.
 
+**Discover's website-read feed (#5154).** During Discover's website-read phase (`load_missing_county_channels.py`),
+known meeting-platform links on government homepages are recorded in `bronze.bronze_meeting_page_found`
+(`kind = 'platform'`) with no extra HTTP fetch. Under `--order largest-first --load`, before the band's YouTube search
+phase starts, readable targets are converted via `scrapers.meeting_pages.find.platform_targets_from_links`
+(`found_via = 'discover_website'`) and read through `read_targets` (one request at a time per host, last 45 days),
+landing in `bronze.bronze_platform_meeting`. Places with held meetings on 2+ distinct dates in the last 30 days then skip
+YouTube search and are marked checked.
+
 | Module | Reads |
 |---|---|
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |

@@ -973,6 +973,7 @@ async def discover_channels(
     page_prover: PageProver | None = None,
     site_reads: SharedSiteReads[Any] | None = None,
     on_meeting_links: Callable[[dict[str, Any], list[tuple[str, str]]], Any] | None = None,
+    has_platform_meetings: Callable[[str], bool] | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
@@ -1166,6 +1167,20 @@ async def discover_channels(
         try:
             for idx, row in enumerate(places(), 1):
                 county_name = str(row["county_name"]).strip()
+                if not sites_only and has_platform_meetings is not None:
+                    jid = str(row.get("jurisdiction_id") or "").strip()
+                    if jid and has_platform_meetings(jid):
+                        logger.info(
+                            "Skipping YouTube search for {} ({}): platform already has recent meetings; marking checked (#5154)",
+                            county_name,
+                            jid,
+                        )
+                        report_checked(row)
+                        if idx % 10 == 0 or idx == total:
+                            logger.info("Progress: {}/{}", idx, total)
+                        timer.place_done()
+                        await flush_found_if_due()
+                        continue
                 raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
                 if raw_type in ("municipality", "municipalities", "city", "cities"):
                     jtype = "municipality"
@@ -1727,6 +1742,36 @@ class WebsitePhase:
                 self.conn.close()
 
 
+def run_platform_links_before_search(
+    links: list[dict[str, Any]],
+    *,
+    dsn: str | None = None,
+    apply: bool = True,
+) -> dict[str, Any]:
+    """Read meeting platform links recorded during a band's website read before its YouTube searches (#5154)."""
+    if not links:
+        return {"portals": 0, "meetings": 0}
+    if not apply:
+        logger.info(
+            "Skipping read of {} discovered meeting platform link(s): --load is off (#5154)",
+            len(links),
+        )
+        return {"portals": 0, "meetings": 0, "skipped": True}
+    from scrapers.meeting_pages import find
+
+    try:
+        summary = find.read_discovered_platform_links(links, dsn=dsn, apply=apply)
+        logger.info(
+            "Read {} discovered meeting platform link(s) before YouTube search (#5154): {}",
+            len(links),
+            summary,
+        )
+        return summary
+    except Exception as exc:  # noqa: BLE001 - platform reader failure must never stop YouTube discovery
+        logger.warning("Could not read discovered meeting platform links before search: {}", exc)
+        return {"portals": 0, "meetings": 0, "error": str(exc)}
+
+
 def discover_one_state(
     state_code: str,
     db_url: str,
@@ -1757,6 +1802,7 @@ def discover_one_state(
     rows: list[dict[str, Any]] | None = None,
     site_reads: SharedSiteReads[Any] | None = None,
     phase: WebsitePhase | None = None,
+    platform_links_out: list[dict[str, Any]] | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1874,6 +1920,17 @@ def discover_one_state(
         site_url = str(row.get("website_url") or "").strip()
         if not jid or not site_url:
             return
+        if platform_links_out is not None:
+            for platform, url in links:
+                if platform and url:
+                    platform_links_out.append(
+                        {
+                            "jurisdiction_id": jid,
+                            "state_code": state_code,
+                            "platform": platform,
+                            "url": url,
+                        }
+                    )
         try:
             from scrapers.meeting_pages.find import record_meeting_links_from_site_read
 
@@ -1887,6 +1944,22 @@ def discover_one_state(
             except Exception as rb_exc:  # noqa: BLE001 - best-effort rollback
                 logger.debug("Could not roll back after meeting platform link write failure for {}: {}", jid, rb_exc)
 
+    def has_platform_meetings(jid: str) -> bool:
+        conn = stamp_conn()
+        if conn is None or not jid:
+            return False
+        try:
+            from scrapers.meeting_pages.find import has_recent_platform_meetings
+
+            return has_recent_platform_meetings(conn, jid)
+        except Exception as exc:  # noqa: BLE001 - never stop Discover because a platform check failed
+            logger.warning("Could not check recent platform meetings for {}: {}", jid, exc)
+            try:
+                conn.rollback()
+            except Exception as rb_exc:  # noqa: BLE001 - best-effort rollback
+                logger.debug("Could not roll back after platform meeting check failure for {}: {}", jid, rb_exc)
+            return False
+
     try:
         results = asyncio.run(
             discover_channels(
@@ -1897,6 +1970,7 @@ def discover_one_state(
                 on_site_checked=on_site_checked,
                 on_found=on_found,
                 on_meeting_links=on_meeting_links,
+                has_platform_meetings=has_platform_meetings if not sites_only else None,
                 recheck_after_days=recheck_after_days,
                 issues=issues,
                 site_pool_size=site_pool_size,
@@ -2208,6 +2282,7 @@ def main() -> int:
             **({"rows": rows} if rows is not None else {}),
             **({"site_reads": site_reads} if site_reads is not None else {}),
             **({"phase": phase} if phase is not None else {}),
+            platform_links_out=band_platform_links if step.sites_only else None,
         )
 
     try:
@@ -2220,13 +2295,16 @@ def main() -> int:
                     states, entities, order=args.order, launch_only=bool(args.launch_only)
                 )
             ]
+        band_platform_links: list[dict[str, Any]] = []
         # Consecutive website passes (one size band, every state) share one open website pool (#5176).
         for sites_only, group in itertools.groupby(passes, key=lambda st: st.sites_only and (st.band or True)):
             steps = list(group)
+            group_is_sites_only = all(st.sites_only for st in steps)
             share = bool(sites_only) and not args.skip_homepage_scrape and args.site_pool != 0
             rows_of: dict[int, list[dict[str, Any]]] = {}
             site_reads: SharedSiteReads[Any] | None = None
             phase: WebsitePhase | None = None
+            stopped = False
             try:
                 if share:
                     wait_until_vpn_up("read websites")
@@ -2247,6 +2325,7 @@ def main() -> int:
                     if phase is not None:
                         phase.flush_due()
             except KeyboardInterrupt:
+                stopped = True
                 if phase is not None:
                     phase.stopping = True
                 raise
@@ -2257,6 +2336,9 @@ def main() -> int:
                 finally:
                     if site_reads is not None:
                         site_reads.close()
+            if group_is_sites_only and not stopped and band_platform_links:
+                run_platform_links_before_search(band_platform_links, dsn=db_url, apply=bool(args.load))
+                band_platform_links.clear()
     finally:
         logger.info("Discover tried {} places this run; latest window: {}", timer.places, timer.summary())
         write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)

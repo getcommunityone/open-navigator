@@ -1029,11 +1029,65 @@ def has_recent_platform_meetings(
             FROM bronze.bronze_platform_meeting
             WHERE jurisdiction_id = %s
               AND meeting_date >= CURRENT_DATE - (%s * INTERVAL '1 day')
+              AND meeting_date <= CURRENT_DATE
             """,
             (jurisdiction_id, days),
         )
         row = cur.fetchone()
     return bool(row and int(row[0] or 0) >= min_dates)
+
+
+def platform_targets_from_links(rows: Sequence[dict[str, Any]]) -> list[Any]:
+    """Convert recorded ``(jurisdiction_id, state_code, platform, url)`` links into readable ``PortalTarget``s (#5154)."""
+    from scrapers.platforms.discover import survey_targets
+
+    targets = survey_targets(rows)
+    for t in targets:
+        t.found_via = "discover_website"
+    return targets
+
+
+def read_discovered_platform_links(
+    rows: Sequence[dict[str, Any]],
+    *,
+    dsn: str | None = None,
+    since_days: int = 45,
+    apply: bool = True,
+    concurrency: int = 8,
+) -> dict[str, Any]:
+    """Read readable platform links discovered during website reads, one request at a time per host (#5154)."""
+    import asyncio
+    from datetime import date, timedelta
+
+    targets = platform_targets_from_links(rows)
+    if not targets:
+        return {"portals": 0, "meetings": 0}
+
+    from scrapers.platforms.http import PoliteClient
+    from scrapers.platforms.run import build_parser, read_targets, summarize
+    from scrapers.platforms.store import PlatformStore
+
+    since = date.today() - timedelta(days=since_days)
+    argv = ["--since", since.isoformat(), "--concurrency", str(concurrency)]
+    if apply:
+        argv.append("--apply")
+    if dsn:
+        argv += ["--dsn", dsn]
+    ns = build_parser().parse_args(argv)
+
+    async def _run(store: Any) -> dict[str, Any]:
+        async with PoliteClient(min_interval_s=ns.min_interval) as http:
+            results = await read_targets(http, targets, ns, store, concurrency=concurrency)
+        return summarize(results)
+
+    store = PlatformStore(dsn) if apply else None
+    try:
+        if store is not None:
+            store.ensure_tables()
+        return asyncio.run(_run(store))
+    finally:
+        if store is not None:
+            store.close()
 
 
 def upsert_findings(conn: Any, findings: Sequence[FoundMeetingPage]) -> int:

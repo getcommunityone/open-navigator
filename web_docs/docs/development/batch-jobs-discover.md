@@ -74,6 +74,11 @@ from the page now uses `--order largest-first`:
 - **By size, in every state.** 100,000+ people first, then 50,000+, 25,000+ and 10,000+. Each size band covers every
   state before the next one starts.
 - **Websites first.** Within a band, every website is read in every state before any YouTube search is spent on it.
+  Known meeting-platform links found on those pages (Granicus, Legistar, CivicClerk, Swagit, PowerDMS, etc.) are saved in
+  `bronze.bronze_meeting_page_found` (`kind = 'platform'`) with no extra fetch. Under `--order largest-first --load`,
+  readable platforms are read (one request at a time per host, last 45 days) before the band's YouTube search phase
+  begins (#5154). Any place whose platform gives held meetings on 2 or more dates in the last 30 days is skipped by the
+  search phase and marked checked for `--recheck-after-days`.
   A place still without a channel keeps its website check and waits for the band's search phase.
 - **Places under 10,000 people are left out** (`--min-population 10000`, `DISCOVER_MIN_POPULATION` in
   `api/routes/batch_jobs.py`), and so are school and special districts, which have no population. Of the counties, cities
