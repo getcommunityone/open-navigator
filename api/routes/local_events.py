@@ -17,6 +17,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.content_safety import safe_sql
 from api.place_scope import PLACE_BY_NAME_SQL, clean_place_id, place_by_id
 from api.routes.search_postgres import get_db_pool
 
@@ -108,7 +109,7 @@ _COLS = """
 """
 
 # One event, many dates: the same title from the same host in the same place (#4426).
-_SERIES = "e.host_kind, e.host_name, coalesce(e.jurisdiction_id, ''), lower(e.title)"
+SERIES_KEY = "e.host_kind, e.host_name, coalesce(e.jurisdiction_id, ''), lower(e.title)"
 _ORDER = "e.event_date, e.start_time NULLS LAST, e.title, e.local_event_id"
 
 
@@ -121,7 +122,8 @@ def events_sql(
     its later dates; dates inside a run the host prints as a range are part of that run, not more dates. ``total``
     counts the events after that, over the whole scope, before the limit.
     """
-    where, params = ["coalesce(e.event_end_date, e.event_date) >= current_date"], []
+    where = ["coalesce(e.event_end_date, e.event_date) >= current_date", safe_sql("e.title", "e.host_name")]
+    params: list[Any] = []
     for column, value in (("jurisdiction_id", jurisdiction_id), ("state_code", state), ("host_kind", kind)):
         if value:
             params.append(value)
@@ -130,8 +132,8 @@ def events_sql(
     sql = (
         "WITH up AS ("
         f"SELECT {_COLS}, "
-        f"row_number() OVER (PARTITION BY {_SERIES} ORDER BY {_ORDER}) AS series_n, "
-        f"first_value(coalesce(e.event_end_date, e.event_date)) OVER (PARTITION BY {_SERIES} ORDER BY {_ORDER}) "
+        f"row_number() OVER (PARTITION BY {SERIES_KEY} ORDER BY {_ORDER}) AS series_n, "
+        f"first_value(coalesce(e.event_end_date, e.event_date)) OVER (PARTITION BY {SERIES_KEY} ORDER BY {_ORDER}) "
         "AS series_first_end "
         "FROM local_event e LEFT JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id "
         f"WHERE {' AND '.join(where)}"

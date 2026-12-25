@@ -327,8 +327,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
   const carried = carriedQuery()
   const homeHref = `/${carried || (searchParams.get('scope') === 'national' ? '?scope=national' : '')}`
+  // On a topic's page Search starts on that topic (#5252). A link that carries its own words doesn't add it.
+  const pageTopicId = topicStories.topics?.find((t) => t.query_id === storyRoute?.params.storyId)?.topic_id
   const searchHref = (term: string) => {
-    const params = new URLSearchParams(searchStartQuery(placeState))
+    const params = new URLSearchParams(searchStartQuery(placeState, term ? null : pageTopicId))
     if (term) params.set('q', term)
     const query = params.toString()
     return query ? `/search?${query}` : '/search'
