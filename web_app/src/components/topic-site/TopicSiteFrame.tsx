@@ -4,7 +4,7 @@ import NeutralLineNote from '../NeutralLineNote'
 import PageBreadcrumb from '../PageBreadcrumb'
 import PlaceControl from '../stance/PlaceControl'
 import StoryShare from '../stance/StoryShare'
-import { siteHref, type ActiveSite, type SitePlace, type SiteSection } from '../../topicSites/topicSites'
+import { resolveSectionTown, siteHref, type ActiveSite, type SitePlace, type SiteSection } from '../../topicSites/topicSites'
 import { scopeQuery } from '../../utils/dataStory'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -70,9 +70,10 @@ export default function TopicSiteFrame({ active, place, town, title, scopeLabel,
           </li>
           {site.sections.map((s) => {
             const here = section?.id === s.id
+            const linkPlace = s.national ? {} : (resolveSectionTown(s, place, town) ?? place)
             return (
               <li key={s.id}>
-                <Link to={siteHref(site.slug, s.id, s.names === 'town' && town ? town : place)} aria-current={here ? 'page' : undefined} className={`${TAB} ${here ? ON : OFF}`}>
+                <Link to={siteHref(site.slug, s.id, linkPlace)} aria-current={here ? 'page' : undefined} className={`${TAB} ${here ? ON : OFF}`}>
                   {sectionLabel(s, place, town)}
                 </Link>
               </li>

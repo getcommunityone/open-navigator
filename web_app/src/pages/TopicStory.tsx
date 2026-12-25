@@ -1,6 +1,8 @@
 import TopicSitePage, { NOTHING_YET } from '../components/topic-site/TopicSitePage'
 import { ALL_SCREENS, createActiveScreenStore } from '../components/stance/ActiveScreen'
-import { sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
+import { resolveSectionTown, sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
+import { useSavedLocation } from '../contexts/LocationContext'
+import { placeToScope } from '../utils/placeScope'
 import HowCalculated from '../components/stance/HowCalculated'
 import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
 import { busyProps } from '../components/loading/words'
@@ -258,17 +260,22 @@ export default function TopicStory({ slug: slugProp, site = null }: { slug?: str
  */
 function TopicStoryScoped({ def, live, site }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live']; site: ActiveSite | null }) {
   const [sp] = useStorySearchParams()
+  const saved = placeToScope(useSavedLocation())
+  const savedTown = saved?.city ? { stateCode: saved.stateCode, city: saved.city } : null
   const raw = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(raw) ? raw : null
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const asked = useStoryScope(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), askedState, askedCity)
-  const current = { scope: asked, cityAsked: askedCity }
+  const effectiveTown = site && !site.section?.national ? resolveSectionTown(site.section, { stateCode: askedState, city: askedCity }, savedTown) : null
+  const scopeState = site?.section?.national ? null : (effectiveTown?.stateCode ?? askedState)
+  const scopeCity = site?.section?.national ? null : (effectiveTown?.city ?? askedCity)
+  const asked = useStoryScope(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), scopeState, scopeCity)
+  const current = { scope: asked, cityAsked: scopeCity }
   const lastSettled = useRef<typeof current | null>(null)
   if (asked.settled) lastSettled.current = current
   const place = asked.settled ? current : lastSettled.current
   if (!place) {
-    const stateDisplay = askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : null
-    const where = askedCity && stateDisplay ? `${askedCity}, ${stateDisplay}` : (stateDisplay ?? 'the United States')
+    const stateDisplay = scopeState ? (STATE_CODE_TO_NAME[scopeState] ?? scopeState) : null
+    const where = scopeCity && stateDisplay ? `${scopeCity}, ${stateDisplay}` : (stateDisplay ?? 'the United States')
     return (
       <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
         <PageSkeleton what={`the story for ${where}`} />
@@ -313,10 +320,15 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
   const words = reading.chosenQuestion ? questionPositions(topicPositions(def.slug), reading.chosenQuestion) : topicPositions(def.slug)
 
   // The place in the address, which a site page's links and its town pages keep even where the counts step up (#5254).
+  const saved = placeToScope(useSavedLocation())
+  const savedTown = saved?.city ? { stateCode: saved.stateCode, city: saved.city } : null
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : null
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const askedLabel = askedState ? `${askedCity ? `${askedCity}, ` : ''}${STATE_CODE_TO_NAME[askedState] ?? askedState}` : 'National'
+  const siteTown = site && !site.section?.national ? resolveSectionTown(site.section, { stateCode: askedState, city: askedCity }, savedTown) : null
+  const sitePlaceState = site?.section?.national ? null : (siteTown?.stateCode ?? askedState)
+  const sitePlaceCity = site?.section?.national ? null : (siteTown?.city ?? askedCity)
+  const askedLabel = sitePlaceState ? `${sitePlaceCity ? `${sitePlaceCity}, ` : ''}${STATE_CODE_TO_NAME[sitePlaceState] ?? sitePlaceState}` : 'National'
   const siteStore = useMemo(() => {
     const s = createActiveScreenStore()
     s.set(ALL_SCREENS)
@@ -1041,7 +1053,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked, site }: {
           context: 'Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.',
           right: (
             <>
-              <NextStepsPanel topic={def.slug} stateCode={site ? askedState : stateCode} city={site ? askedCity : city} scopeLabel={site ? askedLabel : label} subject={subject} basePath={`/stories/${def.slug}`} />
+              <NextStepsPanel topic={def.slug} stateCode={site ? sitePlaceState : stateCode} city={site ? sitePlaceCity : city} scopeLabel={site ? askedLabel : label} subject={subject} basePath={`/stories/${def.slug}`} />
               {/* #2375: the health story ends with the 3 nearest health centers to the reader's ZIP, to call and book. */}
               {def.slug === HEALTH_SLUG && (
                 <div className="sc-block np ns">

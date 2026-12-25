@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { TOPIC_STORY_SCREENS } from '../utils/topicStoryScreens'
 import { DATA_CENTER_STORY } from '../utils/dataStory'
 import { buildStoryShareUrl } from '../lib/storyShareUrl'
-import { TOPIC_SITES, activeSite, sectionOfScreen, siteHref, siteIsOn } from './topicSites'
+import { TOPIC_SITES, activeSite, resolveSectionTown, sectionOfScreen, siteHref, siteIsOn } from './topicSites'
 
 const ON = 'data-centers'
 const q = (s: string) => new URLSearchParams(s)
@@ -79,5 +79,21 @@ describe('the topic stories’ menus', () => {
   })
   it('open the map on the topic’s own places', () => {
     expect(siteHref('license-plate-readers', 'map', { stateCode: 'AL' })).toBe('/stories/license-plate-readers/alabama?section=map&layer=cameras')
+  })
+  it('drop state and city on national sections such as short-term rentals Other states', () => {
+    expect(siteHref('short-term-rentals', 'others', { stateCode: 'AL', city: 'Tuscaloosa' })).toBe('/stories/short-term-rentals?section=others')
+  })
+  it('resolveSectionTown honours address city and guards saved town by state', () => {
+    const town = TOPIC_SITES['license-plate-readers']!.sections.find((s) => s.id === 'town')!
+    const ask = TOPIC_SITES['license-plate-readers']!.sections.find((s) => s.id === 'ask')!
+    const map = TOPIC_SITES['license-plate-readers']!.sections.find((s) => s.id === 'map')!
+    const saved = { stateCode: 'AL', city: 'Tuscaloosa' }
+    expect(resolveSectionTown(town, { stateCode: 'GA', city: 'Atlanta' }, saved)).toEqual({ stateCode: 'GA', city: 'Atlanta' })
+    expect(resolveSectionTown(town, {}, saved)).toEqual(saved)
+    expect(resolveSectionTown(ask, { stateCode: 'AL' }, saved)).toEqual(saved)
+    expect(resolveSectionTown(town, { stateCode: 'GA' }, saved)).toBeNull()
+    expect(resolveSectionTown(ask, { stateCode: 'GA' }, saved)).toBeNull()
+    expect(resolveSectionTown(town, {}, null)).toBeNull()
+    expect(resolveSectionTown(map, {}, saved)).toBeNull()
   })
 })
