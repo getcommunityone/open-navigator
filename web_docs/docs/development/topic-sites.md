@@ -1,0 +1,59 @@
+---
+title: Topic sites
+description: A topic's own small site, with a front page and a menu, built from the screens its story already has. How to turn one on, what each page shows, and how old links keep working.
+---
+
+# Topic sites
+
+Issue: [#5254](https://github.com/getcommunityone/open-navigator/issues/5254). Part of the owner's new layout.
+
+A topic site gives one topic a front page and a menu, at the address its story has today. Data centers is the first, at
+`/stories/data-centers`. Its pages show the story's own screens, so a number is the same in both.
+
+## Turn one on or off
+
+Every site is **off by default**. While it is off, the topic opens its story, as before.
+
+- **To try it:** build or start the web app with `VITE_TOPIC_SITES=data-centers`. Use commas for several topics, or `all`.
+- **For everyone:** add the topic's slug to `ON_BY_DEFAULT` in `web_app/src/topicSites/topicSites.ts`.
+
+The setting is read when the app is built, so changing it takes a new build.
+
+## Addresses
+
+| Address | What opens when the site is on |
+|---|---|
+| `/stories/data-centers` | The front page, for the whole country |
+| `/stories/data-centers/alabama?city=Tuscaloosa` | The front page, for that town |
+| `…?section=decisions` | One page of the menu |
+| `…?screen=sites` | The story, on that screen |
+
+**Old links keep working.** Every link to a story's screen carries `?screen=`, and that always opens the story. An old link
+with only a place opens the front page for that place. An unknown `?section=` opens the front page. Every page also links to
+the story, which holds the screens no page shows, such as the vote and the nonprofits.
+
+## The data centers menu
+
+| Page | `section` | What it shows |
+|---|---|---|
+| Decisions | `decisions` | Decisions, then agenda items |
+| The reader's town | `town` | What the town's own meetings said, and what is coming up there |
+| Latest | `latest` | News, then the newest meetings |
+| Map | `map` | The map and its counts |
+| The sites | `sites` | Sites, sites over time, projects, and jobs promised |
+| What happened | `outcomes` | What happened after the meetings |
+| What people say | `voices` | Who spoke for and against, then concerns |
+| Calendar | `calendar` | Meetings and hearings coming up, then company meetings |
+| Who decides | `who-decides` | The town's bodies and members |
+
+- **The town in the menu** is the one in the address, or else the reader's saved town. With neither, it says "Your town" and
+  the page asks for one.
+- **When a place has too few records,** a page steps up to its county or state, says so, and changes its label. The town page
+  and Who decides never step up: they show the town asked for, or say we hold nothing.
+- **Who decides** lists every body on file for the town. Our records don't say which one handles a topic, and the page says so.
+
+## Add a topic
+
+1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.
+2. Leave out a page that has no real source yet, and list it in the pull request.
+3. Give the topic's story page the `site` prop, as `DataStory.tsx` has.

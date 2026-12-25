@@ -33,6 +33,9 @@ export function createActiveScreenStore(): ActiveScreenStore {
   }
 }
 
+/** What a topic site puts in the store (#5254): its page shows a few screens one under the other, and every one of them is in view. */
+export const ALL_SCREENS = '*'
+
 export const ActiveScreenContext = createContext<ActiveScreenStore | null>(null)
 
 /**
@@ -41,10 +44,17 @@ export const ActiveScreenContext = createContext<ActiveScreenStore | null>(null)
  */
 export function useScreenActive(id: string | null | undefined, fallback = false): boolean {
   const store = useContext(ActiveScreenContext)
-  const read = () => (store ? id != null && store.get() === id : fallback)
+  const read = () => (store ? id != null && (store.get() === id || store.get() === ALL_SCREENS) : fallback)
   return useSyncExternalStore(store ? store.subscribe : noSubscribe, read, read)
 }
 const noSubscribe = () => () => {}
+
+/** True on a topic site's page (#5254), where a screen is as tall as what is in it: nothing is fitted, folded or summed up. */
+export function useAllScreens(): boolean {
+  const store = useContext(ActiveScreenContext)
+  const read = () => store?.get() === ALL_SCREENS
+  return useSyncExternalStore(store ? store.subscribe : noSubscribe, read, read)
+}
 
 interface MemoPanelProps {
   /** Everything `render` reads other than the active screen; the panel is drawn again only when one of them changes. */
