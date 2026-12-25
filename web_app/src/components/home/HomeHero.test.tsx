@@ -3,15 +3,16 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('./HomeYourTown', () => ({ default: () => <div data-testid="home-your-town" /> }))
 
-import HomeHero from './HomeHero'
+import HomeHero, { searchPath } from './HomeHero'
 
 const html = (
   town: Parameters<typeof HomeHero>[0]['town'],
   topics?: Parameters<typeof HomeHero>[0]['topics'],
+  query = '',
 ) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <HomeHero town={town} query="" topics={topics} />
+      <HomeHero town={town} query={query} topics={topics} />
     </MemoryRouter>,
   ).replace(/\s+/g, ' ')
 
@@ -24,15 +25,33 @@ describe('HomeHero', () => {
     expect(out).toContain('What is your local government deciding?')
     expect(out).toContain('free, from CommunityOne, a nonprofit.')
     expect(out).toContain('role="search"')
-    expect(out).toContain('/search?q=Data%20centers')
-    expect(out).toContain('/search?q=Traffic%20safety')
+    expect(out).toContain('/search?q=Data+centers')
+    expect(out).toContain('/search?q=Traffic+safety')
     expect(out).not.toContain('data-testid="home-your-town"')
   })
 
   it('falls back to default topic chips when live topics are empty', () => {
     const out = html(null, [])
-    expect(out).toContain('/search?q=Data%20centers')
-    expect(out).toContain('/search?q=Short-term%20rentals')
+    expect(out).toContain('/search?q=Data+centers')
+    expect(out).toContain('/search?q=Short-term+rentals')
+  })
+
+  it('keeps the place in the Try chips and the data stories link (#5138)', () => {
+    const out = html(null, [], '?state=AL')
+    expect(out).toContain('href="/search?state=AL&amp;q=Data+centers"')
+    expect(out).toContain('href="/stories?state=AL"')
+    expect(out).toContain('Explore data stories')
+  })
+
+  it('keeps the place in a typed search (#5138)', () => {
+    expect(searchPath('?state=AL', ' zoning & parks ')).toBe('/search?state=AL&q=zoning+%26+parks')
+    expect(searchPath('?state=AL&city=Testville', 'water')).toBe('/search?state=AL&city=Testville&q=water')
+    expect(searchPath('?state=AL', '  ')).toBe('/search?state=AL')
+    expect(searchPath('', '')).toBe('/search')
+  })
+
+  it('has one h1 with no town', () => {
+    expect(html(null).match(/<h1[\s>]/g)).toHaveLength(1)
   })
 
   it("shows the reader's town first when one is picked, without the front door or repeated sections", () => {

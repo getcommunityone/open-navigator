@@ -121,9 +121,19 @@ back to page 1.
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 
-## Home's "Find your town" box
+## Home's front door
 
-A first visit to home opens with one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
+With no town, Home opens on the search-first front door (#5138, `web_app/src/components/home/HomeHero.tsx`): "What is your
+local government deciding?", a search bar that opens `/search?q=…`, **Try** chips from the live topics and **Explore data
+stories** (`/stories`), with the map below. The search, the chips and the link keep the page's `?state=&city=`.
+
+A reader with a saved town sees "What's happening in [town]" instead: the top stories and what is coming up, from the
+same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
+The hero holds the page's one `h1`.
+
+## The "Find your town" box
+
+`/your-town` and the page-not-found page have one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
 rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by city or county" turns it into a name box.
 
 - **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
@@ -136,12 +146,6 @@ rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by cit
   with one town opens it. A ZIP the table doesn't hold (PO boxes only) gets the geocoder's cities that we have a page for,
   and the county. When no city is known, it says so and asks for the city's name.
 - A state alone opens the list of that state's places.
-
-A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the
-same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
-
-With no town, Home opens on the search-first front door (#5138, `HomeHero.tsx`): "What is your local government deciding?",
-a search bar that opens `/search?q=…`, and **Try** chips from the live topics, with the map below.
 
 ## What's near my home
 

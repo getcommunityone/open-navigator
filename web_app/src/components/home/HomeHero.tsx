@@ -50,6 +50,16 @@ const EXAMPLE_QUERIES: HomeHeroTopic[] = [
   { slug: 'short-term-rentals', title: 'Short-term rentals' },
 ]
 
+/** The search for `term`, keeping the place home carries (`query`, e.g. `?state=AL&city=Mobile`). With no words, the search page. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function searchPath(query: string, term: string): string {
+  const params = new URLSearchParams(query)
+  const q = term.trim()
+  if (q) params.set('q', q)
+  const search = params.toString()
+  return search ? `/search?${search}` : '/search'
+}
+
 /**
  * The top of home (`/`). A reader with a town sees its stories and what's coming up first (#5274). With no town, home
  * opens on the search-first front door (#5138): a universal question and a search bar, with the map below.
@@ -80,8 +90,7 @@ export default function HomeHero({
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const trimmed = term.trim()
-    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : `/search${query}`)
+    navigate(searchPath(query, term))
   }
 
   return (
@@ -129,13 +138,20 @@ export default function HomeHero({
           {chips.map((topic) => (
             <Link
               key={topic.slug}
-              to={`/search?q=${encodeURIComponent(topic.title)}`}
+              to={searchPath(query, topic.title)}
               className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 no-underline transition-colors hover:border-teal-700 hover:text-teal-800"
             >
               {topic.title}
             </Link>
           ))}
         </div>
+
+        <Link
+          to={`/stories${query}`}
+          className="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-teal-800 underline underline-offset-4 hover:text-teal-900"
+        >
+          Explore data stories&nbsp;<span aria-hidden="true">→</span>
+        </Link>
       </div>
     </section>
   )
