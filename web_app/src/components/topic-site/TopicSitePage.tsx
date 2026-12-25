@@ -11,6 +11,7 @@ import NewsBlock from '../stance/NewsBlock'
 import ScopeNote from '../stance/ScopeNote'
 import { TopicSiteCrashes, TopicSiteStreets } from './TopicSiteCrashes'
 import TopicSiteFrame, { TopicSiteTiles, sectionLabel } from './TopicSiteFrame'
+import TopicSiteHelp from './TopicSiteHelp'
 import TopicSiteRules from './TopicSiteRules'
 import TopicSiteState from './TopicSiteState'
 import { PickTown, TopicSiteTown, TopicSiteWhoDecides } from './TopicSiteTown'
@@ -113,6 +114,7 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'rental-rules' && <TopicSiteRules site={site} sectionId={section.id} stateCode={asked.stateCode} city={asked.city} />}
       {section?.extra === 'crashes' && <TopicSiteCrashes site={site} sectionId={section.id} stateCode={asked.stateCode} />}
       {section?.extra === 'crash-streets' && asked.stateCode && asked.city && <TopicSiteStreets stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'help' && <TopicSiteHelp tag={section.help!} stateCode={asked.stateCode} city={asked.city} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (

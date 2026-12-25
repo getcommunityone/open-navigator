@@ -57,6 +57,7 @@ describe('the topic stories’ menus', () => {
     'license-plate-readers': ['Check your state', 'Your town', 'Ask your town', 'Votes', 'Camera map', 'What happened', 'State laws', 'One town’s file'],
     'short-term-rentals': ['The rules', 'Your town', 'Your state', 'Other states', 'What happened', 'State laws', 'Hosts and neighbors'],
     'traffic-safety': ['How safe is it?', 'Your town', 'Crash map', 'Fixes', 'One street', 'Your state', 'Raise a concern'],
+    'homelessness-and-shelters': ['Shelter tonight', 'Shelters', 'Food', 'Housing', 'How to help', 'Your town', 'Local decisions', 'Your state', 'Conferences'],
   }
   it('have the pages the owner asked for, in order', () => {
     expect(Object.keys(TOPIC_SITES).filter((s) => s !== 'data-centers').sort()).toEqual(Object.keys(MENUS).sort())

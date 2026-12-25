@@ -15,7 +15,7 @@ import UpcomingPanel from '../stance/UpcomingPanel'
 
 const LINK = 'font-semibold text-teal-800 underline underline-offset-2'
 
-function useSitePlace(stateCode: string | null | undefined, city: string | null | undefined) {
+export function useSitePlace(stateCode: string | null | undefined, city: string | null | undefined) {
   return useQuery({
     queryKey: ['topic-site', 'place', stateCode ?? '', city ?? ''],
     queryFn: () => fetchPlace({ state: stateCode!, city: city! }),

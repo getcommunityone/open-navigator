@@ -1,6 +1,7 @@
 // Topic sites (#5254): a topic's own small site, with a front page and a menu, at the address its story has today
 // (/stories/data-centers). Each page draws screens the story already has, so a number is the same in both.
 import { stateSlug, storyHref } from '../utils/storyPath'
+import type { HelpTag } from '../api/homelessResources'
 
 /**
  * THE SWITCH. The topics whose site is on for everyone. Empty: every topic opens its story, as before. To turn one on, add
@@ -9,7 +10,7 @@ import { stateSlug, storyHref } from '../utils/storyPath'
 const ON_BY_DEFAULT: readonly string[] = []
 
 /** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
-export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets'
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help'
 
 export interface SiteSection {
   /** The `?section=` value. */
@@ -30,6 +31,8 @@ export interface SiteSection {
    * story to count the town on its own, and says so when there are too few.
    */
   town?: 'asked' | 'counted'
+  /** The kind of help listed on a `help` page. */
+  help?: HelpTag
   /** The map layer the page opens on (`?layer=`); the reader can change it. */
   layer?: string
 }
@@ -119,6 +122,25 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
       { id: 'street', label: 'One street', title: 'Deadly crashes, street by street', screens: [], extra: 'crash-streets', town: 'asked', line: 'Pick a town, then a street, to see its deadly crashes.' },
       { id: 'state', label: 'Your state', title: 'Traffic safety in your state', screens: [], extra: 'state', names: 'state', line: 'Deadly crashes, meetings, local votes and state bills, for one state.' },
       { id: 'concern', label: 'Raise a concern', title: 'Raise a concern about a street', screens: ['next-steps'], town: 'asked', line: 'Who to contact in your town, and the next meetings.' },
+    ],
+  },
+  'homelessness-and-shelters': {
+    slug: 'homelessness-and-shelters',
+    name: 'Homelessness and shelters',
+    subject: 'homelessness and shelters',
+    topicId: 100018,
+    words: '"homeless" or "shelter"',
+    // "Rent" is left out: we have no source for rent help.
+    sections: [
+      { id: 'shelter', label: 'Shelter tonight', title: 'Find shelter tonight', screens: [], extra: 'help', help: 'shelter', town: 'asked', line: 'Call 211 any time, or see the shelters listed in your town.' },
+      { id: 'shelters', label: 'Shelters', title: 'Where the shelters are', screens: ['overview'], layer: 'shelters', line: 'Shelters on the map. Any that keep their location private are left out.' },
+      { id: 'food', label: 'Food', title: 'Find food', screens: [], extra: 'help', help: 'food_pantry', town: 'asked', line: 'Food pantries and food banks listed in your town.' },
+      { id: 'housing', label: 'Housing', title: 'Find longer-term housing', screens: [], extra: 'help', help: 'transitional_housing', town: 'asked', line: 'Transitional housing, and the local office for homelessness help.' },
+      { id: 'help', label: 'How to help', title: 'Nonprofits working on homelessness', screens: ['nonprofits'] },
+      { id: 'town', label: 'Your town', title: 'Homelessness and shelters in your town', screens: [], extra: 'town', names: 'town' },
+      { id: 'decisions', label: 'Local decisions', title: 'What local bodies decided', screens: ['decided', 'actions'] },
+      { id: 'state', label: 'Your state', title: 'Homelessness and shelters in your state', screens: [], extra: 'state', names: 'state', line: 'Shelters, meetings, local votes and state bills, for one state.' },
+      { id: 'conferences', label: 'Conferences', title: 'Conferences on homelessness and housing', screens: ['conferences'] },
     ],
   },
 }
