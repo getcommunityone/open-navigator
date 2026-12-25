@@ -82,6 +82,9 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
   const needsTown = Boolean(section?.town && !pagePlace.city)
   const tooFew = section?.town === 'counted' && Boolean(pagePlace.city) && !counted.city
 
+  // One news list per site (#5357): on its Latest page, or on the front page of a site without one.
+  const showNews = section ? section.extra === 'news' : !site.sections.some((s) => s.extra === 'news')
+
   return (
     <TopicSiteFrame
       active={active}
@@ -138,10 +141,9 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       ) : tooFew ? (
         <PickTown why={`This page needs at least ${MIN_SCOPE_MEETINGS} meetings in ${asked.city} where ${site.subject} came up. Try another town.`} onAskPlace={pick} />
       ) : (
-        (!section || section.extra === 'news' || section.screens.length > 0) && (
+        (showNews || !!section?.screens.length) && (
           <div className={`topic-site-after ${PANELS}`} data-mode="stacked" style={HOUSE_STYLE}>
-            {/* News first, on the front page and on Latest. */}
-            {(!section || section.extra === 'news') && <NewsBlock topic={site.slug} stateCode={counted.stateCode} city={counted.city} scopeLabel={counted.label} />}
+            {showNews && <NewsBlock topic={site.slug} stateCode={counted.stateCode} city={counted.city} scopeLabel={counted.label} />}
             <ActiveScreenContext.Provider value={store}>{panels}</ActiveScreenContext.Provider>
           </div>
         )
