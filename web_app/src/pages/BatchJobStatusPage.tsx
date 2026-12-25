@@ -31,6 +31,15 @@ import LoadError from '../components/loading/LoadError'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import TableSkeleton from '../components/loading/TableSkeleton'
 import { STAGE_COLS, STAGE_HEADS, STAGE_LABEL, STAGE_LIST } from '../components/batch/stageTable'
+import {
+  DAGSTER_UI_URL,
+  DAILY_TRIGGER_SUMMARY,
+  stage24hSummary,
+  STAGE_REPORTING,
+  stageBacklogNote,
+  STATUS_24H_CLASS,
+  TRIGGER_BADGE_CLASS,
+} from '../components/batch/stageReporting'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
 import BudgetPanel from '../components/batch/BudgetPanel'
@@ -2341,6 +2350,37 @@ export default function BatchJobStatusPage() {
                     {launchMsg}
                   </div>
                 ) : null}
+                <details className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-600">
+                  <summary className="cursor-pointer select-none font-medium text-slate-700 hover:text-slate-900">
+                    Daily triggers &amp; Dagster · systemd timers run automatically; Dagster schedules default to STOPPED
+                  </summary>
+                  <div className="mt-2 space-y-2 pb-1">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {DAILY_TRIGGER_SUMMARY.map((t) => (
+                        <span key={t.name} className="inline-flex items-center gap-1.5">
+                          <code className="rounded bg-white px-1 py-0.5 text-[11px] text-slate-800 border border-slate-200">
+                            {t.name}
+                          </code>
+                          <span className="text-slate-500">{t.cadence}</span>
+                          <span className="text-slate-400">→ {t.feeds}</span>
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Dagster UI:{' '}
+                      <a
+                        href={DAGSTER_UI_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-teal-700 underline decoration-teal-400/70 hover:text-teal-900"
+                      >
+                        {DAGSTER_UI_URL}
+                      </a>{' '}
+                      (when started locally via <code>orchestration/dagster</code>). All Dagster schedules default to{' '}
+                      <strong>STOPPED</strong> so they do not double-run alongside the active systemd user timers above.
+                    </p>
+                  </div>
+                </details>
                 <div
                   className={`${STAGE_COLS} px-4 py-2 text-[10px] font-semibold text-slate-400`}
                 >
@@ -2357,6 +2397,15 @@ export default function BatchJobStatusPage() {
                   const total = r?.total ?? 0
                   const failed = r?.failed ?? 0
                   const pct = total ? (done / total) * 100 : 0
+                  const reporting = STAGE_REPORTING[st.stage]
+                  const videosDoneCount = rowFor(scope, 'videos')?.done ?? 0
+                  const backlogNote = stageBacklogNote({
+                    stage: st.stage,
+                    done,
+                    total,
+                    running: runningStages.has(st.stage),
+                    videosDone: videosDoneCount,
+                  })
                   const running = runningStages.has(st.stage)
                   // #4593: a running Discover's Last activity also follows its log, so the column moves even while the
                   // page shows a saved copy (from_saved) or the searches are used up and no search stamp lands.
@@ -2364,6 +2413,16 @@ export default function BatchJobStatusPage() {
                     st.stage === 'discover' && running && discoverStep?.state === 'running' ? discoverStep.last_at : ''
                   const activityIso = latestIso(data.from_saved ? '' : r?.last_at, discoverLogAt)
                   const ago = agoFromIso(activityIso || undefined)
+                  const summary24h = stage24hSummary({
+                    stage: st.stage,
+                    row: r,
+                    totals: scope === 'ALL' && allScope === 'all' ? data.totals : undefined,
+                    done,
+                    total,
+                    running,
+                    lastAtIso: activityIso || undefined,
+                    nowMs: agoClockMs,
+                  })
                   const stopStep = stopStepForStage(st.stage)
                   const expanded = expandedStage === st.stage
                   const tm = data.stage_report?.timing?.[st.stage]
@@ -2442,23 +2501,44 @@ export default function BatchJobStatusPage() {
                             Running, started outside this page.
                           </div>
                         ) : null}
+                        {reporting ? (
+                          <div
+                            className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]"
+                            title={reporting.triggerDetail}
+                          >
+                            <span
+                              className={`inline-flex items-center rounded border px-1.5 py-0.5 font-medium ${TRIGGER_BADGE_CLASS[reporting.triggerKind]}`}
+                            >
+                              {reporting.triggerLabel}
+                            </span>
+                          </div>
+                        ) : null}
                       </button>
-                      <div className="flex items-center gap-1.5 text-sm">
-                        {running ? (
+                      <div className="flex flex-col gap-1 text-sm">
+                        <div className="flex items-center gap-1.5">
+                          {running ? (
+                            <span
+                              className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500"
+                              title="Stage worker is running"
+                            />
+                          ) : (
+                            <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+                          )}
                           <span
-                            className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500"
-                            title="Stage worker is running"
-                          />
-                        ) : (
-                          <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
-                        )}
+                            className={
+                              running ? 'font-medium tabular-nums text-emerald-700' : 'tabular-nums text-slate-600'
+                            }
+                            title={running ? 'Last activity (stage is running)' : 'Last activity'}
+                          >
+                            {ago ?? '—'}
+                          </span>
+                        </div>
                         <span
-                          className={
-                            running ? 'font-medium tabular-nums text-emerald-700' : 'tabular-nums text-slate-600'
-                          }
-                          title={running ? 'Last activity (stage is running)' : 'Last activity'}
+                          className={`inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${STATUS_24H_CLASS[summary24h.statusKind]}`}
+                          title={summary24h.detail}
+                          data-testid={`stage-24h-status-${st.stage}`}
                         >
-                          {ago ?? '—'}
+                          {summary24h.statusLabel}
                         </span>
                       </div>
                       <div className="min-w-0">
@@ -2508,6 +2588,28 @@ export default function BatchJobStatusPage() {
                             <ProgressBar pct={pct} />
                           </div>
                         )}
+                        {backlogNote ? (
+                          <div
+                            className="mt-1 text-[11px] text-slate-500"
+                            title={reporting?.expectedNote}
+                            data-testid={`stage-backlog-${st.stage}`}
+                          >
+                            {backlogNote}
+                            {summary24h.deltaLabel ? (
+                              <span className="ml-2 font-medium text-teal-800" data-testid={`stage-24h-delta-${st.stage}`}>
+                                · {summary24h.deltaLabel}
+                              </span>
+                            ) : (
+                              <span className="ml-2 text-slate-400">
+                                · 24h % change not yet in API
+                              </span>
+                            )}
+                          </div>
+                        ) : summary24h.deltaLabel ? (
+                          <div className="mt-1 text-[11px] font-medium text-teal-800" data-testid={`stage-24h-delta-${st.stage}`}>
+                            {summary24h.deltaLabel}
+                          </div>
+                        ) : null}
                         {st.stage === 'discover' && r ? (
                           <div className="mt-1 text-xs tabular-nums text-slate-700" data-testid="discover-split">
                             {discoverSplit(r)}

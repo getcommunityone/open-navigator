@@ -122,6 +122,10 @@ export type StageReportRow = {
   /** Discover only (#4593): places searched in the last 24 hours and since midnight Pacific, and the ETA for
    * not_searched built from them. eta_hours is null when there is no pace to go on; eta_note says why. */
   searched_24h?: number
+  /** Discover only: jurisdictions checked in last 24h that have a YouTube channel URL. */
+  discover_found_24h?: number
+  /** Real rolling-24h additions (videos, transcripts) returned on the ALL rollup row. */
+  added_24h?: number
   /** Discover only (#4686): free website/handle checks done, places waiting only for a search, and their ETAs. */
   site_checked?: number
   waiting_for_search?: number

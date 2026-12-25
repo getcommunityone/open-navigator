@@ -51,6 +51,9 @@ class _LegacyStyle(ComprehensiveDiscoveryPipeline):
     async def _find_agenda_portals(self, homepage_url, name):
         return []
 
+    async def _crawl_site_links(self, homepage_url):
+        return {"pages_fetched": [], "meeting_platforms": [], "agenda_portals": [], "other_video": [], "youtube_links": [], "errors": []}
+
     def _calculate_completeness(self, results):
         return 1.0
 
