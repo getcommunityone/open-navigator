@@ -379,3 +379,61 @@ def test_include_documents_ignored_for_data_centers(get):
     assert r.status_code == 200
     assert conn.doc_calls == []
     assert [i["meeting_id"] for i in r.json()["items"]] == ["v1"]
+
+
+# --- #5306: unsafe or explicit text is left out of topic quotes --------------------------------------------------
+
+
+def test_curated_topic_leaves_out_unsafe_snippet_and_title(get):
+    """#5306: unsafe text in transcript snippet or meeting title is excluded while safe quotes remain."""
+    safe = _row("v_safe", meeting_title="City Council Budget Hearing", evidence="discussed <mark>housing</mark> funding", total_meetings=3)
+    unsafe_snip = _row("v_snip", meeting_title="City Council", evidence="link to free crypto giveaway and xxx videos", total_meetings=3)
+    unsafe_title = _row("v_title", meeting_title="Adult entertainment zoning permit", evidence="regular meeting text", total_meetings=3)
+    conn = _Conn([safe, unsafe_snip, unsafe_title])
+    r = get(conn, "100018", {"state": "VA", "jurisdiction_ids": "town_1"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [i["meeting_id"] for i in body["items"]] == ["v_safe"]
+    assert body["total"] == 1
+    assert "sexually explicit" in conn.calls[0][0]
+
+
+def test_curated_topic_leaves_out_unsafe_document_quote(get):
+    """#5306: unsafe text in minutes/agenda evidence is excluded and document_total adjusted."""
+    safe_doc = _doc_row("d_safe", evidence="approved grant for <mark>shelter</mark>", total_documents=2)
+    unsafe_doc = _doc_row("d_unsafe", evidence="spam ad: online casino bonus and nsfw links", total_documents=2)
+    conn = _Conn([], docs=[safe_doc, unsafe_doc])
+    r = get(conn, "100017", {"state": "AL", "jurisdiction_ids": "tuscaloosa_01125", "include_documents": "true"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [i["meeting_id"] for i in body["items"]] == ["doc:d_safe"]
+    assert body["document_total"] == 1
+    assert body["total"] == 1
+    assert "sexually explicit" in conn.doc_calls[0][0]
+
+
+def test_data_centers_leaves_out_unsafe_quote_and_filters_in_sql(get):
+    safe = _row("v_ok", evidence="proposed <mark>data center</mark> substation", total_meetings=2)
+    unsafe = _row("v_bad", evidence="sexually explicit spam message", total_meetings=2)
+    conn = _Conn([safe, unsafe])
+    r = get(conn, "data-centers", {"state": "VA", "jurisdiction_ids": "town_1"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [i["meeting_id"] for i in body["items"]] == ["v_ok"]
+    assert body["total"] == 1
+    assert "sexually explicit" in conn.calls[0][0]
+
+
+def test_curated_topic_name_fallback_sql_filters_unsafe_text(get):
+    class _Once(_Conn):
+        async def fetch(self, sql, *params):
+            if "meeting_video_jurisdiction" in sql:
+                self.calls.append((sql, params))
+                raise asyncpg.exceptions.UndefinedTableError("no meeting_video_jurisdiction")
+            return await super().fetch(sql, *params)
+
+    conn = _Once([_row("v_ok", total_meetings=1)])
+    r = get(conn, "100018", {"state": "VA", "jurisdiction_ids": "town_1"})
+    assert r.status_code == 200
+    assert len(conn.calls) == 2
+    assert "sexually explicit" in conn.calls[1][0]
