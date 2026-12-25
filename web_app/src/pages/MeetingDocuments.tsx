@@ -48,7 +48,7 @@ interface MeetingDocumentsResponse {
   meetings: MeetingDocumentGroup[]
 }
 
-import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+import { agendaOrMinutesSummary, formatDate } from './meetingDocumentsSummary'
 export { agendaOrMinutesSummary }
 
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
@@ -62,16 +62,6 @@ function yearOf(docDate: string): string {
 function typeLabel(documentType: string): string {
   if (!documentType) return 'Document'
   return documentType.charAt(0).toUpperCase() + documentType.slice(1)
-}
-
-function formatDate(docDate: string): string {
-  const d = new Date(docDate)
-  if (Number.isNaN(d.getTime())) return docDate
-  return d.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
 }
 
 /**

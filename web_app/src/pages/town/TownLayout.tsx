@@ -31,6 +31,7 @@ import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
+import TownMore from './TownMore'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
@@ -242,6 +243,14 @@ export default function TownLayout() {
               <LazyRouteBoundary key={pathname} name="This section">
                 <Outlet context={place.data} />
               </LazyRouteBoundary>
+              <TownMore
+                place={place.data}
+                tabs={townTabs(place.data.jurisdiction_id, {
+                  events: (events.data?.total ?? 0) > 0,
+                  schools: (schools.data ?? 0) > 0,
+                  publicSafety: (publicSafety.data ?? 0) > 0,
+                })}
+              />
             </div>
           </>
         )}

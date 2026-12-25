@@ -32,6 +32,7 @@ describe('NEUTRAL_LINE on pages the audit found missing it (#4881)', () => {
     'town/TownFrontPage.tsx',
     'EventBillDetail.tsx',
     'AdvocacyTopics.tsx',
+    'PolicyMap.tsx',
   ]
 
   it.each(pages)('%s renders the visible neutrality line', (file) => {

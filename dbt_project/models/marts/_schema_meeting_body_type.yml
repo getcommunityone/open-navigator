@@ -61,11 +61,11 @@ models:
         description: "The source text the type came from, as the source wrote it."
       - name: body_source
         data_type: text
-        description: "Where the type came from: localview, event_meeting, openpublica, title or catalog."
+        description: "Where the type came from: localview, event_meeting, openpublica, title, catalog, or jev (fallback when deterministic sources are null)."
         data_tests:
           - accepted_values:
               arguments:
-                values: ['localview', 'event_meeting', 'openpublica', 'title', 'catalog']
+                values: ['localview', 'event_meeting', 'openpublica', 'title', 'catalog', 'jev']
 
 unit_tests:
   - name: meeting_body_type_picks_the_best_source
@@ -96,6 +96,10 @@ unit_tests:
       - input: ref('meeting_body_type_label')
         format: csv
         fixture: meeting_body_type_label_fixture
+      - input: ref('stg_jev__meeting_body')
+        rows:
+          - {video_id: lv1, body_type: school_board, body_type_confidence: 0.99}
+          - {video_id: none1, body_type: committee, body_type_confidence: 0.55}
     expect:
       rows:
         - {video_id: lv1, body_type: council, body_type_label: City or town council, body_name: MUNICIPAL COUNCIL, body_source: localview}
@@ -130,9 +134,47 @@ unit_tests:
       - input: ref('meeting_body_type_label')
         format: csv
         fixture: meeting_body_type_label_fixture
+      - input: ref('stg_jev__meeting_body')
+        rows: []
     expect:
       rows:
         - {video_id: c1, body_type: county_commission, body_source: localview}
         - {video_id: t1, body_type: council, body_source: localview}
         - {video_id: s1, body_type: school_board, body_source: openpublica}
         - {video_id: c2, body_type: null, body_source: null}
+
+  - name: meeting_body_type_jev_fallback_only_when_null_and_confident
+    description: >
+      Jev fills body_type only when every deterministic source is null, the prediction is not 'unknown',
+      and confidence meets the floor (0.7). Low-confidence and 'unknown' rows stay null.
+    model: meeting_body_type
+    given:
+      - input: ref('int_recorded_meeting')
+        rows:
+          - {video_id: det1, meeting_date: '2026-03-01', state_code: VT, state: Vermont, jurisdiction_id: j1, jurisdiction_name: Williston, jurisdiction_type: town, title: Selectboard Meeting}
+          - {video_id: jev_ok, meeting_date: '2026-03-02', state_code: VT, state: Vermont, jurisdiction_id: j1, jurisdiction_name: Williston, jurisdiction_type: town, title: Regular Meeting}
+          - {video_id: jev_low, meeting_date: '2026-03-03', state_code: VT, state: Vermont, jurisdiction_id: j1, jurisdiction_name: Williston, jurisdiction_type: town, title: Regular Meeting}
+          - {video_id: jev_unk, meeting_date: '2026-03-04', state_code: VT, state: Vermont, jurisdiction_id: j1, jurisdiction_name: Williston, jurisdiction_type: town, title: Regular Meeting}
+      - input: ref('int_meeting_body__name')
+        rows: []
+      - input: ref('meeting_body_type_localview')
+        format: csv
+        fixture: meeting_body_type_localview_fixture
+      - input: ref('meeting_body_type_pattern')
+        format: csv
+        fixture: meeting_body_type_pattern_fixture
+      - input: ref('meeting_body_type_label')
+        format: csv
+        fixture: meeting_body_type_label_fixture
+      - input: ref('stg_jev__meeting_body')
+        rows:
+          - {video_id: det1, body_type: committee, body_type_confidence: 0.99}
+          - {video_id: jev_ok, body_type: planning_zoning, body_type_confidence: 0.85}
+          - {video_id: jev_low, body_type: committee, body_type_confidence: 0.65}
+          - {video_id: jev_unk, body_type: unknown, body_type_confidence: 0.95}
+    expect:
+      rows:
+        - {video_id: det1, body_type: council, body_source: title}
+        - {video_id: jev_ok, body_type: planning_zoning, body_source: jev}
+        - {video_id: jev_low, body_type: null, body_source: null}
+        - {video_id: jev_unk, body_type: null, body_source: null}

@@ -32,12 +32,14 @@ import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
 import { newsTopicLabel } from '../../components/place/PlaceNewsList'
 import { PublicSafetyNewsSection } from './TownPublicSafety'
+import TownLocalHelp from './TownLocalHelp'
+import TownTopicsSaid from './TownTopicsSaid'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 
 /**
  * A town's front page (#4204), in the order of the owner's site map (4.1): top stories with what's coming up beside them,
- * the latest meetings, the money banner, short ways into the sections, and the data stories. Every item is a teaser for
+ * the latest meetings, the money banner, short ways into the sections, the data stories, then what was said on each topic and local help (#5248). Every item is a teaser for
  * its own page, and every one is a real record of this place; a block with no records isn't drawn.
  */
 
@@ -683,6 +685,8 @@ export default function TownFrontPage() {
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />
+      <TownTopicsSaid key={id} place={place} />
+      <TownLocalHelp place={place} />
       <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
     </div>
   )

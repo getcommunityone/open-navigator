@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_jev__meeting_body
+    description: >
+      Jev's governing-body type classification for recorded meetings whose deterministic body_type was null,
+      one row per video_id. Empty when the classifier has not run.
+    columns:
+      - name: video_id
+        description: "Recorded meeting key (video_id). Primary key."
+        tests: [unique, not_null]
+      - name: question_version
+        description: "Hash of the question wording when the answer was given."
+        tests: [not_null]
+      - name: model
+        description: "The Jev model that answered."
+      - name: body_type
+        description: "One of the meeting_body_type_label types, or 'unknown'."
+      - name: body_type_confidence
+        description: "Jev calibrated confidence score for body_type."
+      - name: body_type_probabilities
+        description: "Per-label probability map returned by Jev (jsonb)."
+      - name: has_transcript
+        description: "True when an opening transcript excerpt was passed to Jev."
+      - name: classified_at
+        description: "When Jev classified the meeting."

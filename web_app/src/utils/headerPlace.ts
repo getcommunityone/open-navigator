@@ -23,12 +23,15 @@ export function headerPlace(
 /**
  * Where the header's Search starts (#4267): the place the header is naming, as a query string. On home or a person's page
  * that is the reader's own town; on a page showing national data it is the whole country. The search page names the place
- * on a chip that takes it off.
+ * on a chip that takes it off. From a topic's page it starts on that topic too (`topicId`, #5252), on its own chip.
  */
-export function searchStartQuery(shown: HeaderPlaceState): string {
+export function searchStartQuery(shown: HeaderPlaceState, topicId?: number | null): string {
   const place = shown.kind === 'scoped' || shown.kind === 'town' ? shown.place : null
-  if (!place) return ''
-  return `?${new URLSearchParams({ state: place.stateCode, ...(place.city ? { city: place.city } : {}) })}`
+  const params = new URLSearchParams({
+    ...(topicId ? { topic_id: String(topicId) } : {}),
+    ...(place ? { state: place.stateCode, ...(place.city ? { city: place.city } : {}) } : {}),
+  }).toString()
+  return params ? `?${params}` : ''
 }
 
 const isHome = (pathname: string) => (pathname.replace(/\/+$/, '') || '/') === '/'

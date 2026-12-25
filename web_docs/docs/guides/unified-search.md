@@ -27,7 +27,8 @@ The search works like LinkedIn:
 ## Using the Search
 
 ### From the Header
-**Search** in the header, and in the bar at the bottom of a phone screen, opens `/search` in the place the header names.
+**Search** in the header, and in the bar at the bottom of a phone screen, opens `/search` in the place the header names. From a
+topic's page it also starts on that topic. Each is a chip you can take off.
 
 ### Direct Access
 Visit `/search` to access the full search experience.

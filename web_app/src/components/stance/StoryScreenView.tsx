@@ -27,6 +27,7 @@ import MapDrillBar from './MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import MapDrill from './MapDrill'
+import { useAllScreens } from './ActiveScreen'
 import StoryStatement from './StoryStatement'
 import type { ScreenStatement } from './useStoryStatements'
 import { speakerCounts, statusLabel, tally } from '../../utils/stanceGame'
@@ -83,6 +84,8 @@ interface Props {
   readMeetings?: number | null
   /** #1292: the topic whose meetings the meetings tile opens (`meetingsDrillTopic`); null keeps the tile plain. */
   meetingsTopic?: string | null
+  /** #5254: where a state on the map leads, as query text; a topic site keeps the reader on its Map page. */
+  stateQuery?: string
 }
 
 /**
@@ -116,6 +119,8 @@ export default function StoryScreenView(p: Props) {
   const { screen, text, scope } = p
   const phone = useMediaQuery('(max-width: 767px)')
   const [mapOpen, setMapOpen] = useState(false)
+  // #5254: a topic site's Map page shows the map itself, never the phone's summary of it.
+  const open = useAllScreens()
   /** The page's copy of a chart's dataset (#1756): the headline reads it, so the panel draws it too. Absent when the page doesn't load that chart. */
   const pageChart = (key: string) => {
     const status = p.status[key as ChartKey]
@@ -192,7 +197,7 @@ export default function StoryScreenView(p: Props) {
     (isOverview && (nationalCounts.isPending || reading?.loading === true))
   const jobsData = p.data['job-claims'] as JobClaimsResponse | null | undefined
   // Phones (#1337): the Overview opens as a one-glance summary (real facts, a map thumbnail); the full map is one tap on.
-  const summary = phone && screen.kind === 'overview' && !text.empty && !text.failed && stats.length > 0 && !mapOpen
+  const summary = !open && phone && screen.kind === 'overview' && !text.empty && !text.failed && stats.length > 0 && !mapOpen
   const facts = summary ? summaryStats(stats, p.data.positions as DataCenterPositionsResponse | null | undefined, scope) : []
   const noClaims = (jobsData?.totals?.construction ?? 0) + (jobsData?.totals?.operations ?? 0) === 0
 
@@ -214,7 +219,11 @@ export default function StoryScreenView(p: Props) {
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? scope.stateCode ?? null
   const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
-  const stateStoryHref = (code: string) => storyHref(p.topicSlug ?? 'data-centers', null, p.carryReading ? p.carryReading(new URLSearchParams({ state: code, screen: 'overview' })) : new URLSearchParams({ state: code, screen: 'overview' }))
+  const stateStoryHref = (code: string) => {
+    const q = new URLSearchParams(p.stateQuery ?? 'screen=overview')
+    q.set('state', code)
+    return storyHref(p.topicSlug ?? 'data-centers', null, p.carryReading ? p.carryReading(q) : q)
+  }
   const statesMap = () => (
     <StoryStatesMap
       onMapState={mapDrill.open}

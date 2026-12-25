@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Route, Routes, Navigate, useParams, useLocation } from 'react-router-dom'
 import { useStorySearchParams } from './hooks/useStorySearchParams'
 import { canonicalStoryLocation } from './utils/storyPath'
+import { activeSite } from './topicSites/topicSites'
 import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
@@ -243,16 +244,18 @@ function StoryRoute() {
   // The same title the server sends in the page's HTML (#1430): "Firearms in Alabama — Data story".
   useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
+  // #5254: a topic with its own site (off by default). Any `?screen=` link still opens the story.
+  const site = activeSite(storyId, params)
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
   // segment that isn't a state is dropped, in place (replace), keeping the navigation's state so a pick still remounts.
   const canonical = canonicalStoryLocation(location.pathname, location.search)
   if (canonical) return <Navigate to={`${canonical}${location.hash}`} replace state={location.state} />
   if (storyRoute(storyId) === 'data') {
     const Page = ready.data ?? DataStory
-    return <Page />
+    return <Page site={site} />
   }
   const Topic = ready.topic ?? TopicStory
-  return <Topic slug={storyId} />
+  return <Topic slug={storyId} site={site} />
 }
 
 function App() {

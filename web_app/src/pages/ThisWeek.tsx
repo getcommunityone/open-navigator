@@ -136,6 +136,25 @@ function DecisionLine({ line }: { line: EditionLine }) {
   )
 }
 
+/**
+ * The line under the week (#5243). The decision count covers only the meetings we have read, so a week with every recording
+ * still unread says so: "17 meetings recorded · decisions not read yet", never "0 decisions found".
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function countsLine(e: { meeting_count: number; decision_count: number; pending_analysis_count: number }): string {
+  const recorded = `${plural(e.meeting_count, 'meeting')} recorded`
+  if (e.decision_count === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
+  return `${recorded} · ${plural(e.decision_count, 'decision')} found`
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function noDecisionsText(e: { meeting_count: number; pending_analysis_count: number }): string {
+  if (e.pending_analysis_count >= e.meeting_count) return 'We haven’t read these recordings for decisions yet.'
+  return e.pending_analysis_count > 0
+    ? 'No decisions found in the meetings we have read so far.'
+    : "No decisions found in this week's meetings."
+}
+
 function MeetingLine({ line }: { line: EditionLine }) {
   const decisions =
     line.decision_count == null ? 'Still being analysed' : plural(line.decision_count, 'decision')
@@ -364,10 +383,10 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
           </p>
         ) : (
           <p className="mt-2 text-gray-700" data-testid="counts">
-            {plural(edition.meeting_count, 'meeting')} recorded · {plural(edition.decision_count, 'decision')} found
+            {countsLine(edition)}
           </p>
         )}
-        {edition.pending_analysis_count > 0 && (
+        {edition.pending_analysis_count > 0 && edition.pending_analysis_count < edition.meeting_count && (
           <p className="mt-1 text-sm text-gray-600">
             {edition.pending_analysis_count === 1
               ? '1 meeting is still being analysed'
@@ -405,7 +424,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
         </>
       ) : (
         <>
-          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
+          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty={noDecisionsText(edition)} testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
           {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
           <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />

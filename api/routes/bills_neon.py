@@ -122,9 +122,10 @@ _STATUS_KEYWORDS = {
 class _Filters:
     """Accumulates an asyncpg ($1, $2, …) WHERE clause for the bills mart."""
 
-    def __init__(self, state: str):
-        self.clauses = ["state_code = $1"]
-        self.params: List[Any] = [state]
+    def __init__(self, state: Optional[str]):
+        """``state=None`` covers every state (the national map)."""
+        self.clauses = ["state_code = $1"] if state else ["state_code IS NOT NULL"]
+        self.params: List[Any] = [state] if state else []
 
     def _ph(self) -> str:
         return f"${len(self.params) + 1}"
@@ -217,7 +218,8 @@ async def fetch_bills_from_db(
             b.bill_uid,
             b.identifier,
             b.title,
-            b.classification,
+            -- Not published with the served table; read as JSON so a database without the column gives NULL, not an error.
+            to_jsonb(b) ->> 'classification' AS classification,
             b.session_identifier,
             b.session_name,
             b.latest_action_date,
@@ -323,8 +325,10 @@ async def fetch_map_data_from_neon(
     topic: Optional[str] = None,
     session: Optional[str] = None
 ) -> Dict[str, Any]:
-    """Fetch map aggregates from the rpt_bill_map_aggregate mart."""
+    """Bills per state for one topic, counted from the served `bills` table."""
     pool = await get_pool()
+    if pool is None:
+        raise HTTPException(status_code=503, detail="Database not configured")
 
     # Use cache if available
     global _map_cache, _map_cache_time
@@ -336,165 +340,43 @@ async def fetch_map_data_from_neon(
             logger.debug(f"🚀 Map cache hit for {cache_key}")
             return _map_cache[cache_key]
 
+    # Counted from `bills`, with the same topic and session rules as the list the map opens, so a state's figure is the
+    # list's total. The old `rpt_bill_map_aggregate` map columns are gone, which left every topic at 0 bills (#5243).
+    f = _Filters(None).add(topic=topic, sessions=[session] if session else None)
+    sql = f"""
+        SELECT state_code, COUNT(*)::int AS total_bills
+        FROM bills
+        WHERE {f.where}
+        GROUP BY state_code
+    """
     async with pool.acquire() as conn:
-        requested_topic = topic.lower() if topic else 'all'
+        rows = await conn.fetch(sql, *f.params)
 
-        # The serving table `rpt_bill_map_aggregate` was repurposed by the
-        # trending-topics dbt mart — its grain is now (jurisdiction_id, subject) and
-        # it no longer carries the legacy policy-map columns
-        # (topic / type_* / status_* / primary_*). When that schema is live, the old
-        # choropleth query below 500s with `column "topic" does not exist`. Detect the
-        # legacy schema first and, when it's gone, return a clean empty map instead of
-        # erroring. We deliberately do NOT fabricate type/status counts to fill the
-        # gap — restoring policy-map shading needs a dedicated aggregate table.
-        has_legacy_schema = await conn.fetchval(
-            """
-            SELECT EXISTS (
-                SELECT 1 FROM information_schema.columns
-                WHERE table_name = 'rpt_bill_map_aggregate'
-                  AND column_name = 'topic'
-            )
-            """
-        )
-        if not has_legacy_schema:
-            logger.warning(
-                "📊 rpt_bill_map_aggregate has no legacy policy-map schema "
-                "(topic/type/status columns); returning empty map. The table is now "
-                "the trending-topics mart — policy-map shading needs its own aggregate."
-            )
-            return {
-                "topic": requested_topic,
-                "session": session,
-                "states": {},
-                "total_states": 0,
-                "legend": {
-                    "types": {},
-                    "statuses": {
-                        "enacted": "Enacted",
-                        "failed": "Failed",
-                        "pending": "Pending",
-                    },
-                },
-                "message": "Policy-map aggregates are not available on this database.",
-                "source": "neon",
-            }
-
-        # For now, we only support topic='all' (no topic filtering yet)
-        # Session filtering would require aggregating bills on-the-fly
-
-        sql = """
-            SELECT
-                state_code,
-                topic,
-                total_bills,
-                type_bill,
-                type_resolution,
-                type_concurrent_resolution,
-                type_joint_resolution,
-                type_constitutional_amendment,
-                status_enacted,
-                status_failed,
-                status_pending,
-                primary_type,
-                primary_status,
-                map_category,
-                sample_bills,
-                last_updated
-            FROM rpt_bill_map_aggregate
-            WHERE topic = $1
-        """
-
-        rows = await conn.fetch(sql, requested_topic)
-
-        # If topic-specific data not found, return empty (don't fallback)
-        if not rows:
-            logger.warning(f"📊 No pre-computed data for topic '{requested_topic}'")
-            return {
-                "topic": requested_topic,
-                "session": session,
-                "states": {},
-                "total_states": 0,
-                "message": f"No data available for topic '{requested_topic}'. Try 'all' or pre-compute aggregates for this topic.",
-                "source": "postgres"
-            }
-
-        state_data = {}
-        for row in rows:
-            state_code = row['state_code']
-
-            sample_bills = _maybe_json(row['sample_bills']) or []
-
-            state_data[state_code] = {
-                "state": state_code,
-                "total_bills": row['total_bills'],
-                "type_counts": {
-                    "bill": row['type_bill'],
-                    "resolution": row['type_resolution'],
-                    "concurrent_resolution": row['type_concurrent_resolution'],
-                    "joint_resolution": row['type_joint_resolution'],
-                    "constitutional_amendment": row['type_constitutional_amendment']
-                },
-                "status_counts": {
-                    "enacted": row['status_enacted'] or 0,
-                    "failed": row['status_failed'] or 0,
-                    "pending": row['status_pending'] or 0
-                },
-                "primary_type": row['primary_type'],
-                "primary_status": row['primary_status'],
-                "map_category": row['map_category'],
-                "sample_bills": sample_bills,
-                "last_updated": row['last_updated'].isoformat() if row['last_updated'] else None
-            }
-
-        # Build dynamic legend based on actual data
-        unique_types = set()
-        for state in state_data.values():
-            if state['primary_type']:
-                unique_types.add(state['primary_type'])
-
-        type_labels = {
-            'mandate': 'Mandate',
-            'removal': 'Removal',
-            'study': 'Study',
-            'funding': 'Funding',
-            'coverage_expansion': 'Coverage Expansion',
-            'screening': 'Screening',
-            'provider_access': 'Provider Access',
-            'expansion': 'Expansion',
-            'coverage': 'Coverage',
-            'reimbursement': 'Reimbursement',
-            'eligibility': 'Eligibility',
-            'requirement': 'Requirement',
-            'curriculum': 'Curriculum',
-            'reform': 'Reform',
-            'protection': 'Protection',
-            'restriction': 'Restriction',
-            'other': 'Other'
+    states = {
+        r["state_code"]: {
+            "state": r["state_code"],
+            "total_bills": r["total_bills"],
+            # The served bills carry no status or type, so neither is shown (null, never a made-up split).
+            "status_counts": None,
+            "primary_status": None,
+            "primary_type": "bills",
         }
+        for r in rows
+    }
+    result = {
+        "topic": topic.lower() if topic else "all",
+        "session": session,
+        "states": states,
+        "total_states": len(states),
+        "legend": {"types": {"bills": "Has bills on this topic" if topic else "Has bills"}, "statuses": {}},
+        "source": "postgres",
+    }
 
-        legend_types = {t: type_labels.get(t, t.replace('_', ' ').title()) for t in unique_types}
-
-        result = {
-            "topic": requested_topic,
-            "session": session,
-            "states": state_data,
-            "total_states": len(state_data),
-            "legend": {
-                "types": legend_types,
-                "statuses": {
-                    "enacted": "Enacted",
-                    "failed": "Failed",
-                    "pending": "Pending"
-                }
-            },
-            "cached": True,
-            "source": "postgres"
-        }
-
-        _map_cache[cache_key] = result
+    if not (_map_cache_time and (now - _map_cache_time) < MAP_CACHE_DURATION):
+        _map_cache.clear()
         _map_cache_time = now
-
-        return result
+    _map_cache[cache_key] = result
+    return result
 
 
 @router.get("")
@@ -599,13 +481,12 @@ async def get_bill_map_data(
     session: Optional[str] = Query(None, description="Legislative session")
 ):
     """
-    Get aggregated bill data for choropleth map from the rpt_bill_map_aggregate mart.
-
-    Returns pre-computed state-level aggregates for instant visualization.
+    Bills per state for the policy map, counted from the served `bills` table with the same topic and session rules as
+    the bill list, so each state's `total_bills` is that list's total. `status_counts` is null: bill status isn't held here.
 
     **Examples:**
     - `/api/bills/map` - Get national bill map data
-    - `/api/bills/map?topic=dental` - Map dental legislation (not yet implemented)
+    - `/api/bills/map?topic=dental` - Map dental legislation
     """
     try:
         if not DATABASE_URL:

@@ -87,6 +87,14 @@ Explore the issues shaping communities.
   - ✅ How we counted
   - ✅ Story sound, on or off *(added)*
   - ✅ Next story, and Close back to home *(added)*
+- 🟡 **Data centers topic site** `/stories/data-centers`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **License plate cameras topic site** `/stories/license-plate-readers`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Short-term rentals topic site** `/stories/short-term-rentals`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Traffic safety topic site** `/stories/traffic-safety`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Homelessness topic site** `/stories/homelessness-and-shelters`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Entertainment topic site** `/stories/entertainment`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Health care topic site** `/stories/access-to-health-care`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
+- 🟡 **Jobs topic site** `/stories/jobs-and-workforce`, behind a switch, off by default ([Topic sites](topic-sites.md)) *(added)*
 - ✅ **Data centers: 16 screens** `/stories/data-centers`
   - ✅ Overview
   - ✅ Coming up
@@ -272,6 +280,8 @@ Search and browse the records.
   - ✅ Location level
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
+  - ✅ Starts on the topic and place of the page it was opened from (#5252)
+  - ✅ Finds public help and upcoming events ([how](./search-help-and-events.md), #5252)
 - ✅ **Browse**
   - ✅ All topics `/browse-topics`, reached from Data stories (#4588)
   - ✅ All topics, this year against last `/browse-topics/all` *(added)*
@@ -326,7 +336,7 @@ Search and browse the records.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Result types** | Any mix of 15 types, with Select all and Clear | ✅ |
+| **Result types** | Any mix of 17 types, with Select all and Clear | ✅ |
 | **State** | All 50 states and DC | ✅ |
 | **City and board or council** | Boards listed once a place is chosen | ✅ |
 | **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ |
