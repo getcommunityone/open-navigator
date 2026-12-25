@@ -29,6 +29,8 @@ interface Props {
   subject: string
   /** The page the "look wider" link opens (the story's own path), keeping the screen. */
   basePath: string
+  /** The query a link to a wider place carries; a topic site names its own page (#5254). */
+  widerQuery?: string
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -41,7 +43,7 @@ const FIRST_ITEMS = 3
  * says why it is listed, with the quoted evidence, and links to its page and website. A side shows only when the
  * organization's own name or mission states it. The summary figure follows the shared display rule (pickDisplay).
  */
-export default function NonprofitsPanel({ topic, stateCode, city, scopeLabel, subject, basePath }: Props) {
+export default function NonprofitsPanel({ topic, stateCode, city, scopeLabel, subject, basePath, widerQuery = 'screen=nonprofits' }: Props) {
   const q = useTopicOrganizations(topic, stateCode, city)
   const [showAll, setShowAll] = useState(false)
   const title = (
@@ -68,7 +70,7 @@ export default function NonprofitsPanel({ topic, stateCode, city, scopeLabel, su
   const d = q.data
   const rows = methodCounts(d)
   const display = pickDisplay({ items: d.total, categories: rows.map((r) => r.count) })
-  const wider = broaderHref(basePath, d.broader, 'screen=nonprofits')
+  const wider = broaderHref(basePath, d.broader, widerQuery)
   const items = showAll ? d.items : d.items.slice(0, FIRST_ITEMS)
 
   if (display.kind === 'empty') {

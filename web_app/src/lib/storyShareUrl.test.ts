@@ -20,4 +20,9 @@ describe('buildStoryShareUrl', () => {
   it('has no query when nothing is kept', () => {
     expect(buildStoryShareUrl('https://x.org', '/stories/data-centers', '?utm_source=a')).toBe('https://x.org/stories/data-centers')
   })
+  it("keeps a topic site page's map layer", () => {
+    expect(buildStoryShareUrl('https://x.org', '/stories/entertainment', '?section=places&layer=venues')).toBe(
+      'https://x.org/stories/entertainment?section=places&layer=venues',
+    )
+  })
 })
