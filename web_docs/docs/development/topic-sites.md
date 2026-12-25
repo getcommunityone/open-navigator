@@ -148,6 +148,22 @@ At `/stories/entertainment` ([#5264](https://github.com/getcommunityone/open-nav
 - **Festival decisions** is a `decision-search` page: the site's own Search for `search.q`, in the place asked. Each row shows
   the words that matched. A row without them is left out, and so is anything found under a guessed spelling.
 
+## The health care menu
+
+At `/stories/access-to-health-care` ([#5266](https://github.com/getcommunityone/open-navigator/issues/5266)).
+
+| Page | `section` | What it shows |
+|---|---|---|
+| Care map | `map` | The map, open on care locations (`layer=health`) |
+| Other ways to get care | `care` | The health centers nearest a ZIP code, to call |
+| Paying for care | `paying` | How health centers set fees, and free medicine programs for the state |
+| Before you go | `before` | A town's links to check a wait or book a visit, and what to ask |
+| Public meetings | `meetings` | What was said, then what is coming up |
+
+- **Upcoming clinics** is left out: it has no source yet.
+- The 911 line comes first on every page that sends a reader to care, and the pages say they aren't medical advice.
+- The ZIP code stays in the page's memory only: never in the address, storage or analytics.
+
 ## Add a topic
 
 1. Add the topic to `TOPIC_SITES`, with its menu. Each page names the story screens it shows.

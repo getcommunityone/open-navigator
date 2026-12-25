@@ -10,7 +10,7 @@ import type { HelpTag } from '../api/homelessResources'
 const ON_BY_DEFAULT: readonly string[] = []
 
 /** What a page shows besides the story's screens (`components/topic-site/TopicSitePage.tsx`). */
-export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help' | 'events' | 'decision-search'
+export type SiteExtra = 'town' | 'news' | 'who-decides' | 'state' | 'rental-rules' | 'crashes' | 'crash-streets' | 'help' | 'events' | 'decision-search' | 'care-near' | 'care-paying' | 'care-before'
 
 export interface SiteSection {
   /** The `?section=` value. */
@@ -159,6 +159,21 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
       { id: 'funding', label: 'Funding', title: 'Public money for ballparks, courts and events', screens: ['positions', 'ballot'], line: 'What people said about spending public money on it, and what voters decided.' },
       { id: 'state', label: 'Your state', title: 'Entertainment in your state', screens: [], extra: 'state', names: 'state', line: 'Parks and venues, meetings, local votes and state bills, for one state.' },
       { id: 'festivals', label: 'Festival decisions', title: 'What local bodies decided about festivals', screens: [], extra: 'decision-search', search: { q: 'festival', what: 'festivals' }, line: 'Local decisions that name a festival, newest first.' },
+    ],
+  },
+  'access-to-health-care': {
+    slug: 'access-to-health-care',
+    name: 'Access to health care',
+    subject: 'access to health care',
+    topicId: 100144,
+    words: '"health care" or "clinic"',
+    // "Upcoming clinics" is left out: it has no source yet.
+    sections: [
+      { id: 'map', label: 'Care map', title: 'Where to get care', screens: ['overview'], layer: 'health', line: 'Health centers and hospitals on the map.' },
+      { id: 'care', label: 'Other ways to get care', title: 'Other ways to get care', screens: [], extra: 'care-near', line: 'Find the health centers nearest a ZIP code, and how to call them.' },
+      { id: 'paying', label: 'Paying for care', title: 'Help paying for care', screens: [], extra: 'care-paying', line: 'Clinics that charge what you can pay, and free medicine programs.' },
+      { id: 'before', label: 'Before you go', title: 'Before you go', screens: [], extra: 'care-before', town: 'asked', line: 'Check a wait or book a visit, where a hospital or clinic posts a link.' },
+      { id: 'meetings', label: 'Public meetings', title: 'What was said about health care in public meetings', screens: ['said', 'upcoming'] },
     ],
   },
 }

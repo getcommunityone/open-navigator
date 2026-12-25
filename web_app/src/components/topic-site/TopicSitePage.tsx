@@ -11,6 +11,7 @@ import NewsBlock from '../stance/NewsBlock'
 import ScopeNote from '../stance/ScopeNote'
 import { TopicSiteCrashes, TopicSiteStreets } from './TopicSiteCrashes'
 import TopicSiteFrame, { TopicSiteTiles, sectionLabel } from './TopicSiteFrame'
+import { TopicSiteCareBefore, TopicSiteCareNear, TopicSiteCarePaying } from './TopicSiteCare'
 import TopicSiteDecisionSearch from './TopicSiteDecisionSearch'
 import TopicSiteEvents from './TopicSiteEvents'
 import TopicSiteHelp from './TopicSiteHelp'
@@ -60,7 +61,7 @@ export function tileLine(screens: readonly string[], lineOf: (id: string) => str
 /** What the page's label covers when it isn't the story's own place: the town, or the state, in the address. */
 function ownScope(s: SiteSection | null): 'town' | 'state' | null {
   if (s?.extra === 'town' || s?.extra === 'who-decides' || s?.extra === 'decision-search' || s?.town === 'asked') return 'town'
-  return s?.extra === 'state' || s?.extra === 'rental-rules' || s?.extra === 'crashes' ? 'state' : null
+  return s?.extra === 'state' || s?.extra === 'rental-rules' || s?.extra === 'crashes' || s?.extra === 'care-paying' ? 'state' : null
 }
 
 /** One page of a topic site (#5254): the front page, or a menu page with the story's screens and what the site adds to them. */
@@ -119,6 +120,9 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
       {section?.extra === 'help' && <TopicSiteHelp tag={section.help!} stateCode={asked.stateCode} city={asked.city} />}
       {section?.extra === 'events' && asked.stateCode && asked.city && <TopicSiteEvents stateCode={asked.stateCode} city={asked.city} />}
       {section?.extra === 'decision-search' && <TopicSiteDecisionSearch search={section.search!} stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'care-near' && <TopicSiteCareNear />}
+      {section?.extra === 'care-paying' && <TopicSiteCarePaying site={site} sectionId={section.id} stateCode={asked.stateCode} />}
+      {section?.extra === 'care-before' && <TopicSiteCareBefore stateCode={asked.stateCode} city={asked.city} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (
