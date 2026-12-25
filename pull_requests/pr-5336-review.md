@@ -5,7 +5,7 @@ title: "feat(search): embed #search at bottom of Your Town and National"
 author: jcbowyer
 reviewed_at: 2026-12-25
 reviewer: github-actions
-head_sha: e5cea9d4cc02244f51a7881dfa6e20d6dc6e63f8
+head_sha: 524c75ddfdda0163daaefc117bf6a04c80545a66
 verdict: approve
 ---
 
@@ -18,8 +18,10 @@ Automated review (#648) for PR #5336 on `feat/5277-search-placement`. Heuristic 
 
 ## Scope of Change
 
+- `pull_requests/pr-5336-review.md`
 - `web_app/src/App.tsx`
 - `web_app/src/components/PhoneNav.tsx`
+- `web_app/src/components/SiteHeader.test.tsx`
 - `web_app/src/components/SiteHeader.tsx`
 - `web_app/src/components/search/EmbeddedSearchSection.test.tsx`
 - `web_app/src/components/search/EmbeddedSearchSection.tsx`
@@ -31,7 +33,7 @@ Automated review (#648) for PR #5336 on `feat/5277-search-placement`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `e5cea9d4cc02`.
+See the PR checks on `524c75ddfdda`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
