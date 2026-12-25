@@ -207,6 +207,18 @@ def test_upsert_passes_rows_in_column_order(monkeypatch):
     assert len(values[0]) == len(c.COLUMNS)
 
 
+def test_to_date_converts_late_evening_utc_timestamp_to_local_date():
+    from datetime import date
+
+    assert c._to_date("2026-12-17T01:30:00Z") == date(2026, 12, 16)
+    assert c._to_date("2026-12-17T00:00:00Z") == date(2026, 12, 17)  # midnight UTC = date-only sentinel
+    assert c._to_date("2026-12-16T19:00:00Z") == date(2026, 12, 16)
+    assert c._to_date("2026-12-16T23:30:00-05:00") == date(2026, 12, 16)
+    assert c._to_date("2026-12-16") == date(2026, 12, 16)
+    assert c._to_date(None) is None
+    assert c._to_date("not-a-date") is None
+
+
 # --- paging, stops and retries ----------------------------------------------------------------------------------------
 
 

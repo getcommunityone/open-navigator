@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 from core_lib.http import USER_AGENT
@@ -216,11 +217,27 @@ def _to_int(v: Any) -> int | None:
         return None
 
 
+_US_EASTERN = ZoneInfo("America/New_York")
+
+
 def _to_date(v: Any) -> date | None:
+    """Parse an archive.org date; convert non-midnight timezone-aware timestamps to US Eastern (#5339).
+
+    Archive.org encodes date-only values as ``YYYY-MM-DDT00:00:00Z``, so midnight UTC keeps its calendar date.
+    """
     if not v:
         return None
+    text = str(v).strip()
+    if "T" in text or " " in text:
+        try:
+            dt = datetime.fromisoformat(text)
+            if dt.tzinfo is not None and (dt.hour, dt.minute, dt.second, dt.microsecond) != (0, 0, 0, 0):
+                return dt.astimezone(_US_EASTERN).date()
+            return dt.date()
+        except ValueError:
+            pass
     try:
-        return date.fromisoformat(str(v)[:10])
+        return date.fromisoformat(text[:10])
     except ValueError:
         return None
 
