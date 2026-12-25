@@ -55,9 +55,9 @@ Record both sides of each debated or opposed item using the same keys as the ful
 - `problem_diagnosis`: one tight sentence on the problem that side says needs solving.
 - `causal_story`: one tight sentence on why that side expects its view or the proposal to lead to that result.
 - `proposed_remedy`: one tight sentence on what that side asked the body to do.
-- `held_by`: array of `firstname_lastname_role` slugs matching named speakers who voiced that side (reuse `public_participation[].speaker_id` for members of the public; use `[]` when no individual is identifiable). Never invent a name.
+- `held_by`: array of `firstname_lastname_<role_or_title>` slugs matching named speakers who voiced that side (reuse `public_participation[].speaker_id` for members of the public; for officials/members such as movers, seconders or dissenting voters use `firstname_lastname_<title>`, e.g. `jane_smith_council_member`; use `[]` when no individual is identifiable). Never invent a name.
 
-Capture opposition as a `counter_view` even when the vote was unanimous: anyone who spoke against the item, pushed back on conditions, or voted yes while stating reservations belongs in `counter_views`. An empty `counter_views` array means no one objected — never treat a unanimous tally as proof there was no other view. Use plain, measured words attributed to the speakers; do not take a side.
+Capture opposition as a `counter_view` even when the vote was unanimous: anyone who spoke against the item, pushed back on conditions, or voted yes while stating reservations belongs in `counter_views`. An empty `counter_views` array means no one objected — never treat a unanimous tally as proof there was no other view. Because `decisions[]` holds debated/opposed items, emit `competing_views` on every `decisions[]` row (set `counter_views` to `[]` only if no objection was raised; leave `competing_views` off `uncontested_items[]`). Use plain, measured words attributed to the speakers; do not take a side.
 
 ## Rules
 - Never invent. Use only what the transcript states. Leave fields `null` rather than guessing.
