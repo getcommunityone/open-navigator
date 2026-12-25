@@ -106,7 +106,7 @@ schema:
     name: body_source
     logicalType: string
     physicalType: text
-    description: 'Where the type came from: localview, event_meeting, openpublica, title or catalog.'
+    description: 'Where the type came from: localview, event_meeting, openpublica, title, catalog, or jev (fallback when deterministic sources are null).'
     quality:
     - type: library
       metric: invalidValues
@@ -117,6 +117,7 @@ schema:
         - openpublica
         - title
         - catalog
+        - jev
       mustBe: 0
       dimension: conformity
       severity: error
