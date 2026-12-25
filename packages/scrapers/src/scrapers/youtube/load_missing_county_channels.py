@@ -1171,7 +1171,7 @@ async def discover_channels(
                     jid = str(row.get("jurisdiction_id") or "").strip()
                     if jid and has_platform_meetings(jid):
                         logger.info(
-                            "Skipping YouTube search for {} ({}): platform already has recent meetings (#5154)",
+                            "Skipping YouTube search for {} ({}): platform already has recent meetings; marking checked (#5154)",
                             county_name,
                             jid,
                         )
@@ -1751,6 +1751,12 @@ def run_platform_links_before_search(
     """Read meeting platform links recorded during a band's website read before its YouTube searches (#5154)."""
     if not links:
         return {"portals": 0, "meetings": 0}
+    if not apply:
+        logger.info(
+            "Skipping read of {} discovered meeting platform link(s): --load is off (#5154)",
+            len(links),
+        )
+        return {"portals": 0, "meetings": 0, "skipped": True}
     from scrapers.meeting_pages import find
 
     try:
@@ -1939,16 +1945,17 @@ def discover_one_state(
                 logger.debug("Could not roll back after meeting platform link write failure for {}: {}", jid, rb_exc)
 
     def has_platform_meetings(jid: str) -> bool:
-        if progress_conn is None or not jid:
+        conn = stamp_conn()
+        if conn is None or not jid:
             return False
         try:
             from scrapers.meeting_pages.find import has_recent_platform_meetings
 
-            return has_recent_platform_meetings(progress_conn, jid)
+            return has_recent_platform_meetings(conn, jid)
         except Exception as exc:  # noqa: BLE001 - never stop Discover because a platform check failed
             logger.warning("Could not check recent platform meetings for {}: {}", jid, exc)
             try:
-                progress_conn.rollback()
+                conn.rollback()
             except Exception as rb_exc:  # noqa: BLE001 - best-effort rollback
                 logger.debug("Could not roll back after platform meeting check failure for {}: {}", jid, rb_exc)
             return False
@@ -2275,7 +2282,7 @@ def main() -> int:
             **({"rows": rows} if rows is not None else {}),
             **({"site_reads": site_reads} if site_reads is not None else {}),
             **({"phase": phase} if phase is not None else {}),
-            platform_links_out=band_platform_links,
+            platform_links_out=band_platform_links if step.sites_only else None,
         )
 
     try:

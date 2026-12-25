@@ -91,6 +91,7 @@ def test_has_recent_platform_meetings_threshold(distinct_dates: int, expected: b
             return None
 
         def execute(self, sql: str, params: tuple[object, ...]) -> None:
+            seen_sql.append(sql)
             self.params = params
 
         def fetchone(self) -> tuple[int]:
@@ -100,7 +101,9 @@ def test_has_recent_platform_meetings_threshold(distinct_dates: int, expected: b
         def cursor(self) -> _FakeCursor:
             return _FakeCursor()
 
+    seen_sql: list[str] = []
     assert has_recent_platform_meetings(_FakeConn(), "j-1") is expected
+    assert "meeting_date <= CURRENT_DATE" in seen_sql[0]
 
 
 def test_platform_targets_from_links_builds_discover_website_targets() -> None:
@@ -287,3 +290,23 @@ def test_run_platform_links_before_search_reads_links_then_search_skips(
         )
     )
     assert called_discover == []
+
+
+def test_run_platform_links_before_search_skips_when_apply_is_false(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scrapers.meeting_pages import find
+    from scrapers.youtube import load_missing_county_channels as mod
+
+    called = False
+
+    def fail_if_called(*args: object, **kwargs: object) -> dict[str, object]:
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(find, "read_discovered_platform_links", fail_if_called)
+    out = mod.run_platform_links_before_search(
+        [{"jurisdiction_id": "j-1", "state_code": "AL", "platform": "granicus", "url": "https://a.granicus.com/"}],
+        apply=False,
+    )
+    assert called is False
+    assert out.get("skipped") is True

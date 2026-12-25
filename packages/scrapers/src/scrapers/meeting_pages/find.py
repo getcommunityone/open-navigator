@@ -1029,6 +1029,7 @@ def has_recent_platform_meetings(
             FROM bronze.bronze_platform_meeting
             WHERE jurisdiction_id = %s
               AND meeting_date >= CURRENT_DATE - (%s * INTERVAL '1 day')
+              AND meeting_date <= CURRENT_DATE
             """,
             (jurisdiction_id, days),
         )
