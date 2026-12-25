@@ -2566,9 +2566,7 @@ function UnifiedSearchInner({ place, quiet = false }: { place?: SearchPlace; qui
                         </p>
                         {group.items.map(({ type, label }) => {
                           const hasCountTotals = Boolean(tabCountsData?.type_totals)
-                          const count = type === 'legislation'
-                            ? legTotal?.total
-                            : tabCountsData?.type_totals?.[type as keyof NonNullable<SearchResponse['type_totals']>]
+                          const count = tabCountsData?.type_totals?.[type as keyof NonNullable<SearchResponse['type_totals']>]
                           return (
                             <label
                               key={type}

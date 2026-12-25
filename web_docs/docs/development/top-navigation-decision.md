@@ -26,7 +26,7 @@ before #4260, "so search is not its own separate page". This supersedes the sepa
 - **The header's and phone bar's Search** glide down to the section (no animation when the reader asks for reduced
   motion). From any other page, including a town's section pages, they open `/stories#search` with the header's place.
 - **Scope.** A town page's search is held to that town and its heading names it. State bills, policy questions, causes
-  and grant opportunities are left out there, because they can't be held to one town. **Search all of <state>** opens the
+  and grant opportunities are left out there, because they can't be held to one town. **Search all of [state]** opens the
   National page's section for the state. On `/stories` the search follows the page's place.
 - **Old links.** `/search?...` opens `/stories?...#search` with the same words, type and filters.
 - **The lit header item** is the page's own (Your Town or National). Search is not lit, since it is not a page.

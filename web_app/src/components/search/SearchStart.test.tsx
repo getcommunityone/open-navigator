@@ -19,7 +19,7 @@ function page(stateCode?: string): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SearchStart stateCode={stateCode} onPick={() => undefined} />
+        <SearchStart onPick={() => undefined} />
         <SearchBrowse stateCode={stateCode} />
       </MemoryRouter>
     </QueryClientProvider>,
