@@ -144,7 +144,7 @@ resource "azurerm_container_app" "dev_site" {
     }
   }
 
-  # A new version ships with `python -m hosting.azure.dev_site ship`, which changes only the image.
+  # A new version goes on with `python -m hosting.azure.dev_site update`, which changes only the image.
   lifecycle {
     ignore_changes = [template[0].container[0].image]
   }

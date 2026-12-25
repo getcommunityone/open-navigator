@@ -4,7 +4,7 @@ Terraform (``infra/azure/services/dev_site.tf``) describes the app. This module 
 
     python -m hosting.azure.dev_site prepare   # the dev database branch, and the app's secrets in Key Vault
     python -m hosting.azure.dev_site build     # build the site image in the registry (#4011)
-    python -m hosting.azure.dev_site ship      # put the built image on the dev site
+    python -m hosting.azure.dev_site update    # put the built image on the dev site
 
 ``make deploy-dev-site`` runs them in order around Terraform. The owner runs it (AGENTS.md, "Cloud infrastructure").
 
@@ -185,7 +185,7 @@ def build(root: Path, run_: Run = run) -> str:
     return tag
 
 
-def ship(tag: str) -> None:
+def update(tag: str) -> None:
     """Put a built image on the running dev site. Changes the image and nothing else."""
     run(
         ["az", "containerapp", "update", "-n", APP, "-g", RESOURCE_GROUP, "--image", f"{REPOSITORY}:{tag}",
@@ -196,8 +196,8 @@ def ship(tag: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="The dev copy of the public site on Azure (#3843).")
-    parser.add_argument("step", choices=["prepare", "build", "ship"])
-    parser.add_argument("--tag", help="image tag for ship (default: this checkout's commit)")
+    parser.add_argument("step", choices=["prepare", "build", "update", "ship"], help="ship is the old name for update (#5355)")
+    parser.add_argument("--tag", help="image tag for update (default: this checkout's commit)")
     args = parser.parse_args(argv)
     try:
         root = repo_root()
@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
             logger.success("Built {}:{}", REPOSITORY, build(root))
         else:
             tag = args.tag or image_tag(root)
-            ship(tag)
+            update(tag)
             logger.success("The dev site is now on {}", tag)
     except StepFailed as err:
         logger.error("{}", err)

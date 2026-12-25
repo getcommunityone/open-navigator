@@ -1,8 +1,8 @@
-# Ship a branch to the dev site (#4177).
+# Update the dev site (#4177). Not shipping: that word means production (AGENTS.md, #5355), so only old names keep it.
 #
 # Builds the chosen branch, tag or commit, puts it on the dev site (ca-opennav-nonprod-eastus-001, #3843) and waits
-# until the site reports the new version. It does what `python -m hosting.azure.dev_site build` and `ship` do on the
-# owner's computer, so a branch can be shipped from a phone (the GitHub app: Actions, "Ship a branch to the dev site",
+# until the site reports the new version. It does what `python -m hosting.azure.dev_site build` and `update` do on the
+# owner's computer, so the dev site can be updated from a phone (the GitHub app: Actions, "Update the dev site",
 # Run workflow) or by an agent.
 #
 # Sign-in: GitHub's OIDC token, exchanged for the identity id-opennav-ship-nonprod-eastus-001 through a federated
@@ -10,19 +10,19 @@
 # push images and change the dev site's container app, nothing else. Only jobs in the GitHub environment `nonprod` can
 # sign in as it.
 #
-# One-time set-up by the owner (web_docs/docs/development/azure-services.md, "Ship from GitHub"): apply the Terraform,
+# One-time set-up by the owner (web_docs/docs/development/azure-services.md, "Update from GitHub"): apply the Terraform,
 # then create the environment `nonprod` with the variables DEV_SITE_SHIP_CLIENT_ID, AZURE_TENANT_ID and
 # AZURE_SUBSCRIPTION_ID.
 #
 # The live site is never touched: it is the Hugging Face Space, deployed from the owner's machine (#1189).
 
-name: Ship a branch to the dev site
+name: Update the dev site
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Branch, tag or commit to ship"
+        description: "Branch, tag or commit to put on the dev site"
         required: true
         default: main
         type: string
@@ -31,7 +31,7 @@ permissions:
   contents: read
   id-token: write # the OIDC token Azure exchanges for the ship identity
 
-# One ship at a time; a second run waits for the first.
+# One update at a time; a second run waits for the first.
 concurrency:
   group: dev-site-ship
   cancel-in-progress: false
@@ -45,7 +45,7 @@ env:
 
 jobs:
   ship:
-    name: Build and ship
+    name: Build and update
     runs-on: ubuntu-latest
     environment: nonprod
     timeout-minutes: 90
@@ -57,7 +57,7 @@ jobs:
           SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
         run: |
           if [ -z "$CLIENT_ID" ] || [ -z "$TENANT_ID" ] || [ -z "$SUBSCRIPTION_ID" ]; then
-            echo "::error::The GitHub environment 'nonprod' needs DEV_SITE_SHIP_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID. Set-up: web_docs/docs/development/azure-services.md, 'Ship from GitHub' (#4177)."
+            echo "::error::The GitHub environment 'nonprod' needs DEV_SITE_SHIP_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID. Set-up: web_docs/docs/development/azure-services.md, 'Update from GitHub' (#4177)."
             exit 1
           fi
 
@@ -136,7 +136,7 @@ jobs:
             if [ "$got" = "$want" ]; then
               echo "The dev site runs $want: $url"
               {
-                echo "### Shipped \`$REF\` ($TAG) to the dev site"
+                echo "### The dev site now runs \`$REF\` ($TAG)"
                 echo ""
                 echo "$url"
               } >> "$GITHUB_STEP_SUMMARY"

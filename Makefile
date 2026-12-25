@@ -116,7 +116,7 @@ deploy-dev-site:
 	$(call _azure_cli_tf,apply -target=module.services.azurerm_role_assignment.dev_site_pull -target=module.services.azurerm_role_assignment.dev_site_secret)
 	@$(DEV_SITE) build
 	$(call _azure_cli_tf,apply)
-	@$(DEV_SITE) ship
+	@$(DEV_SITE) update
 
 install:
 	@echo "📦 Creating virtual environment and installing dependencies..."

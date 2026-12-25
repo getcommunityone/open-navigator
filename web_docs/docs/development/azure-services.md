@@ -76,7 +76,8 @@ anything.
 **The registry builds the image (#4011).** The owner's machine sends only the source and the map files. The finished
 image is 1.9 GB to send, and a push from that machine was cut off partway.
 
-**Send a new version only:** `python -m hosting.azure.dev_site build`, then `ship`. `build` uses the last commit, not
+**Send a new version only:** `python -m hosting.azure.dev_site build`, then `python -m hosting.azure.dev_site update` (`ship` is its old name and
+still works, #5355). `build` uses the last commit, not
 uncommitted work, so nothing private in the checkout can end up in the image.
 
 **Sign-in methods (#4086).** Each provider sends the reader back to `<dev_site_url>/api/auth/callback/<provider>`, so
@@ -108,11 +109,11 @@ with the reason on click. No setting's value is ever sent, only provider names.
 - New data reaches the dev site only when someone publishes to the `dev` branch or resets it from `production`.
 - Admin pages that read the local warehouse or `data/cache` (Website lookup, for example) may be empty there.
 
-### Ship from GitHub (#4177)
+### Update from GitHub (#4177)
 
-The workflow **Ship a branch to the dev site** (`.github/workflows/dev-site-ship.yml`) does the same build and ship
-without the owner's computer, so a branch can be shipped from a phone or by an agent. Start it from GitHub (Actions, the
-workflow, Run workflow, or the GitHub mobile app) with the branch, tag or commit to ship. It:
+The workflow **Update the dev site** (`.github/workflows/dev-site-ship.yml`) does the same build and update
+without the owner's computer, so a branch can go on the dev site from a phone or by an agent. Start it from GitHub (Actions, the
+workflow, Run workflow, or the GitHub mobile app) with the branch, tag or commit to use. It:
 
 1. builds that commit's image (tags `open-navigator:<9-character commit>` and `open-navigator:dev`), with the census map
    files copied from the image the dev site runs now, because a runner has none (#1189). If that image has none, it warns
@@ -137,7 +138,7 @@ storage or the databases. Its federated credential accepts only jobs in this rep
    `subscription_id`.
 3. In GitHub (Settings, Environments), create the environment `nonprod` and add three **variables** (not secrets; none
    of them is secret): `DEV_SITE_SHIP_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Leave the environment
-   open to every branch, since shipping unmerged branches is the point. Optionally add yourself as a required reviewer,
+   open to every branch, since trying unmerged branches is the point. Optionally add yourself as a required reviewer,
    so each run waits for your approval (the GitHub mobile app can approve).
 
 A run before the set-up stops at its first step and names the missing variables.

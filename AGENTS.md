@@ -562,6 +562,9 @@ Owner, 2026-12-25:
 - **Never call local work, a commit, or opening a PR "ship it" / "shipping it"** (owner, 2026-12-23, #5097).
   "Ship it" means deployed and running in production. For local dev copies, branches, commits, or PRs, say exactly
   what will happen (for example, "commit and open a PR" or "merge to `main`").
+- **The dev site isn't production either (owner, 2026-12-25, #5355).** Putting a version on the dev site (Azure, #3843)
+  or running it locally is never "shipping". Say "update the dev site" or "run it locally". Names already in Azure and
+  GitHub settings (`dev_site_ship`, `DEV_SITE_SHIP_CLIENT_ID`, `dev-site-ship.yml`) stay, so nothing there breaks.
 
 ## Big jobs: do the arithmetic first
 
