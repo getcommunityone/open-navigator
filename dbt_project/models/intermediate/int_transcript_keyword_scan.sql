@@ -35,6 +35,8 @@ COLUMNS
   doc_created_at      the transcript's event_documents.created_at when scanned. A re-fetched transcript has a newer
                       created_at than its log row and is scanned again.
   scanned_at          start time of the dbt run that wrote the row.
+  content_length      the transcript's length when scanned (#5193). Text cleaned in place keeps its created_at, so a
+                      different length (or none on record) is what sends the video back for another scan.
 
 ORDER: this model depends on int_transcript_keyword_topic, so a failed topic run leaves the videos unlogged and the next
 run scans them again. Build them in one run (`dbt build --select int_transcript_keyword_topic
@@ -55,7 +57,8 @@ vocabulary as (
 doc as (
     select distinct on (d.video_id)
         d.video_id,
-        d.created_at
+        d.created_at,
+        d.content_length
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id is not null
@@ -67,13 +70,15 @@ select
     d.video_id::text                    as video_id,
     v.topic_keyword_hash::text          as topic_keyword_hash,
     d.created_at::timestamp             as doc_created_at,
-    '{{ run_started_at }}'::timestamptz as scanned_at
+    '{{ run_started_at }}'::timestamptz as scanned_at,
+    d.content_length::integer           as content_length
 from doc d
 cross join vocabulary v
 {% if not full_scan %}
 where not exists (
     select 1 from {{ this }} s
     where s.video_id = d.video_id and s.doc_created_at >= d.created_at
+      and s.content_length = d.content_length
 )
 -- #4582: with var keyword_scan_batch, the same videos the topic model scanned in this run.
 {{ keyword_scan_batch(this, 'd.video_id') }}
