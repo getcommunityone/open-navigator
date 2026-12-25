@@ -487,8 +487,8 @@ def build_county_trends_for_state(acs_dir: Path, state_fips: str, years: list[in
 
 def build_place_trends_for_state(acs_dir: Path, state_fips: str, years: list[int]) -> dict[str, Any]:
     stp = state_fips.zfill(2)
-    vintages = [str(y) for y in years]
     by_geoid: dict[str, dict[str, Any]] = {}
+    years_with_data: set[str] = set()
     for y in years:
         vy = str(y)
         for m in METRICS:
@@ -500,12 +500,17 @@ def build_place_trends_for_state(acs_dir: Path, state_fips: str, years: list[int
                 continue
             for _, row in df.iterrows():
                 gid = place_geoid(row)
+                val = _parse_stat(row.get(col))
                 block = by_geoid.setdefault(gid, {"GEOID": gid, "NAME": ""})
-                block.setdefault(m["slug"], {})[vy] = _parse_stat(row.get(col))
+                block.setdefault(m["slug"], {})[vy] = val
+                if val is not None:
+                    years_with_data.add(vy)
                 if "NAME" in df.columns:
                     nm = row.get("NAME")
                     if isinstance(nm, str) and nm.strip():
                         block["NAME"] = nm.strip()
+    # #5271: list only vintages that actually hold at least one figure for some place.
+    vintages = [str(y) for y in years if str(y) in years_with_data]
     return {"geography": "place", "state": stp, "vintages": vintages, "byGeoid": by_geoid}
 
 
