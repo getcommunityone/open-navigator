@@ -35,3 +35,6 @@ None open.
 
 ## Verdict
 **approve-with-nits**.
+
+The author's first review marked this PR "held for the owner". The second reader did not lift that hold: whoever merges
+checks that the owner has asked for it.
