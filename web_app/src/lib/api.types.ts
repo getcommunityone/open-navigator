@@ -7175,6 +7175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/traffic-safety/streets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Streets */
+        get: operations["streets_api_traffic_safety_streets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trending": {
         parameters: {
             query?: never;
@@ -21744,6 +21761,79 @@ export interface components {
              * @default 0
              */
             stopped: number;
+        };
+        /** StreetCrash */
+        StreetCrash: {
+            /** Deaths */
+            deaths: number;
+            /** Involved Nonmotorist */
+            involved_nonmotorist?: boolean | null;
+            /** Month */
+            month?: number | null;
+            /** Year */
+            year: string;
+        };
+        /** StreetCrashes */
+        StreetCrashes: {
+            /**
+             * Attribution
+             * @default NHTSA, Fatality Analysis Reporting System (FARS)
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** City */
+            city: string;
+            /**
+             * Crashes
+             * @default 0
+             */
+            crashes: number;
+            /**
+             * Deaths
+             * @default 0
+             */
+            deaths: number;
+            /** First Year */
+            first_year?: string | null;
+            /** Last Year */
+            last_year?: string | null;
+            /** Provisional Year */
+            provisional_year?: string | null;
+            /**
+             * Roads
+             * @default []
+             */
+            roads: components["schemas"]["StreetRoad"][];
+            /**
+             * Source Url
+             * @default https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars
+             */
+            source_url: string;
+            /** State Code */
+            state_code: string;
+            /**
+             * Unnamed Crashes
+             * @default 0
+             */
+            unnamed_crashes: number;
+        };
+        /** StreetRoad */
+        StreetRoad: {
+            /** Crashes */
+            crashes: number;
+            /** Deaths */
+            deaths: number;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["StreetCrash"][];
+            /** Road Name */
+            road_name: string;
         };
         /** SubmitIn */
         SubmitIn: {
@@ -37328,6 +37418,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrashStateCounts"];
+                };
+            };
+        };
+    };
+    streets_api_traffic_safety_streets_get: {
+        parameters: {
+            query: {
+                /** @description 2-letter state code. */
+                state: string;
+                /** @description The town. */
+                city: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreetCrashes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
