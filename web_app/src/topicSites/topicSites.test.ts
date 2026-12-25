@@ -60,6 +60,7 @@ describe('the topic stories’ menus', () => {
     'homelessness-and-shelters': ['Shelter tonight', 'Shelters', 'Food', 'Housing', 'How to help', 'Your town', 'Local decisions', 'Your state', 'Conferences'],
     entertainment: ['Your town', 'Places to go', 'Parks and places', 'Funding', 'Your state', 'Festival decisions'],
     'access-to-health-care': ['Care map', 'Other ways to get care', 'Paying for care', 'Before you go', 'Public meetings'],
+    'jobs-and-workforce': ['Job services', 'Job centers', 'After a layoff', 'Your town', 'Tax incentives', 'More decisions', 'State laws'],
   }
   it('have the pages the owner asked for, in order', () => {
     expect(Object.keys(TOPIC_SITES).filter((s) => s !== 'data-centers').sort()).toEqual(Object.keys(MENUS).sort())

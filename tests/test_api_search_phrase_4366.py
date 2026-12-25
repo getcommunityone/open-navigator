@@ -109,3 +109,17 @@ def test_quoted_and_plain_counts_are_cached_apart(conn) -> None:
     asyncio.run(search.count_documents(query='"delta dental"'))
     asyncio.run(search.count_documents(query="delta dental"))
     assert len(search._count_cache) == 2
+
+
+def test_decision_quote_marks_the_words_the_search_matched(monkeypatch) -> None:
+    """The snippet reads quotes and "or" the way the filter does (#5267), so it quotes the matching passage."""
+    conn = _Conn()
+
+    async def pool():
+        return conn
+
+    monkeypatch.setattr(search_postgres, "get_db_pool", pool)
+    asyncio.run(search_postgres.search_decisions_pg('"tax incentive" or "tax abatement"', None, limit=3))
+    sql = next(s for s, _ in conn.calls if "ts_headline" in s)
+    assert "plainto_tsquery" not in sql
+    assert sql.count("websearch_to_tsquery") >= 2
