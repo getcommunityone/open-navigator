@@ -200,6 +200,46 @@ describe('stageReporting', () => {
     })
     expect(discEffortOnly.deltaLabel).toBe('6.7k searched in 24h')
 
+    const discZeroEffort = stage24hSummary({
+      stage: 'discover',
+      done: 24500,
+      total: 91800,
+      running: false,
+      lastAtIso: '2026-12-25T04:59:00Z',
+      nowMs: now,
+      row: {
+        scope: 'AL',
+        stage: 'discover',
+        done: 500,
+        total: 1000,
+        failed: 500,
+        last_at: '2026-12-25T04:59:00Z',
+        searched_24h: 0,
+      },
+    })
+    expect(discZeroEffort.deltaLabel).toBe('0 searched in 24h')
+
+    // Proves row.done (10,225) is used as the baseline rather than caller's done (24,500):
+    // 20 / 10,205 = 0.196% -> +0.2%, whereas 20 / 24,480 = 0.08% -> <0.1%.
+    const discBaseline = stage24hSummary({
+      stage: 'discover',
+      done: 24500,
+      total: 91800,
+      running: true,
+      lastAtIso: '2026-12-25T04:59:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'discover',
+        done: 10225,
+        total: 91800,
+        failed: 81575,
+        last_at: '2026-12-25T04:59:00Z',
+        discover_found_24h: 20,
+      },
+    })
+    expect(discBaseline.deltaLabel).toBe('+20 found w/ YouTube (+0.2%) in 24h')
+
     const vids = stage24hSummary({
       stage: 'videos',
       done: 589151,

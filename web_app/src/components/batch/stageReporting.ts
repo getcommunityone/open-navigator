@@ -171,6 +171,8 @@ export function stage24hSummary(params: {
       deltaLabel = effort.length ? `${foundText} (${effort.join(' · ')})` : foundText
     } else if (effort.length) {
       deltaLabel = `${effort.join(' · ')} in 24h`
+    } else if (row.searched_24h != null) {
+      deltaLabel = '0 searched in 24h'
     }
   } else if (stage === 'videos' && row?.added_24h != null) {
     deltaLabel = format24hDelta(row.added_24h, done, 'videos')
