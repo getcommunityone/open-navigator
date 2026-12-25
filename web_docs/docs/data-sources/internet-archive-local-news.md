@@ -88,7 +88,8 @@ A story is shown when all of these hold:
 4. It passes the same name gate as every other news story: `news_gate` in dbt, and again in the API when it is
    served. A headline with a first name, an initial or a withheld word is left out, never shortened. The story page
    (`GET /api/news/{news_story_id}`) runs the same API gates as the list (#5298): a story the list leaves out answers
-   404 there too, for `news_story` and `place_local_news` alike.
+   404 there too, for `news_story` and `place_local_news` alike. When `place_local_news` is not published, the story
+   page still serves existing `news_story` rows with `archive_url` and `author` set to `null` (#5309).
 
 Patch's newsletter copies ("🌱 Patch AM: …") lose that prefix, so they collapse into the story itself.
 
