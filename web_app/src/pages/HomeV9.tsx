@@ -345,9 +345,6 @@ export default function HomeV9() {
       <div id="national" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
         {!town && !local && <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />}
         <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
-          <div style={{ textAlign: 'center', margin: '6px 0 22px' }}>
-            <HomeDoor to={`/stories${doorQuery}`} label="All data stories" />
-          </div>
           <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)', paddingBottom: 44 }}>
             <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
               Meetings across the country
