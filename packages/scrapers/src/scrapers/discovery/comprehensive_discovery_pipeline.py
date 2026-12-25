@@ -41,7 +41,19 @@ from pathlib import Path
 from .url_discovery_agent import URLDiscoveryAgent
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
 from scrapers.discovery.social_media_discovery import SocialMediaDiscovery
+from urllib.parse import urlparse
+from urllib.robotparser import RobotFileParser
+
+from core_lib.http import USER_AGENT
+from scrapers.discovery.scrape_http import is_search_engine_url, looks_blocked_or_partial
+from scrapers.state_directories.crawl import is_government_host
+
 from .platform_detector import detect_platform
+from .site_link_extractor import (
+    DEFAULT_REQUEST_DELAY_S,
+    extract_site_links,
+    fetch_site_pages_and_extract,
+)
 from scrapers.wikidata.wikidata_integration import WikidataQuery
 import httpx
 
@@ -237,6 +249,33 @@ class ComprehensiveDiscoveryPipeline:
                     logger.debug(f"  Step 6/6: Finding agenda portals")
                     agendas = await self._find_agenda_portals(homepage_url, name)
                     results['agenda_portals'] = agendas
+
+                # One-hop internal meeting/agenda/video crawl (single homepage fetch + top internal links)
+                if homepage_url:
+                    deep = await self._crawl_site_links(homepage_url)
+                    if deep.get('meeting_platforms'):
+                        seen_mp = {p.get('url') or p.get('api_url') or p.get('detected_on') for p in results['meeting_platforms']}
+                        for mp in deep['meeting_platforms']:
+                            key = mp.get('url') or mp.get('detected_on')
+                            if key not in seen_mp:
+                                seen_mp.add(key)
+                                results['meeting_platforms'].append(mp)
+                    if deep.get('agenda_portals'):
+                        seen_ap = {a.get('url') for a in results['agenda_portals']}
+                        for ap in deep['agenda_portals']:
+                            if ap.get('url') not in seen_ap:
+                                seen_ap.add(ap.get('url'))
+                                results['agenda_portals'].append(ap)
+                    if deep.get('other_video'):
+                        seen_ov = {v.get('url') for v in results['other_video']}
+                        for ov in deep['other_video']:
+                            if ov.get('url') not in seen_ov:
+                                seen_ov.add(ov.get('url'))
+                                results['other_video'].append(ov)
+                    if deep.get('youtube_links'):
+                        results['youtube_links_found'] = deep['youtube_links']
+                    if deep.get('errors'):
+                        results['site_fetch_errors'] = deep['errors']
                 
                 # Step 7: Wikidata enrichment (fallback for missing data)
                 if self.enable_wikidata and (not homepage_url or results['status'] == 'partial'):
@@ -421,8 +460,8 @@ class ComprehensiveDiscoveryPipeline:
                         'detected_on': homepage_url,
                         'method': 'html_analysis'
                     })
-        except:
-            pass
+        except Exception as exc:
+            logger.debug("Meeting platform homepage check failed for {}: {}", homepage_url, exc)
         
         # Check for Legistar API
         name_clean = name.lower().replace(' ', '').replace("'", '')
@@ -506,42 +545,117 @@ class ComprehensiveDiscoveryPipeline:
             )
         return social
     
+    async def _crawl_site_links(self, homepage_url: str) -> Dict[str, Any]:
+        """Fetch homepage once and follow top internal meeting/agenda/video pages politely.
+
+        Identifies as ``open-navigator`` (``USER_AGENT``), checks ``robots.txt`` (honouring
+        ``Crawl-delay`` on all hosts and ``Disallow`` on non-government hosts per AGENTS.md),
+        guards against non-HTML/oversized/search-engine redirects, and stops immediately on
+        403/429 or bot-check/CAPTCHA responses.
+        """
+        raw_cap = os.getenv("DISCOVERY_MAX_INTERNAL_PAGES", "4")
+        try:
+            max_follow = max(0, int(raw_cap))
+        except ValueError:
+            logger.warning("Invalid DISCOVERY_MAX_INTERNAL_PAGES=%r; using 4", raw_cap)
+            max_follow = 4
+
+        max_bytes = 2_000_000
+        client = make_scrape_async_client(
+            timeout=15,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
+        )
+        robots_cache: Dict[str, Optional[RobotFileParser]] = {}
+        delay_s = DEFAULT_REQUEST_DELAY_S
+
+        async def _load_robots(url: str) -> Optional[RobotFileParser]:
+            nonlocal delay_s
+            parsed = urlparse(url)
+            host = (parsed.hostname or "").lower()
+            if not host:
+                return None
+            if host in robots_cache:
+                return robots_cache[host]
+            robots_url = f"{parsed.scheme or 'https'}://{parsed.netloc}/robots.txt"
+            parser: Optional[RobotFileParser] = None
+            try:
+                r = await async_get_with_vpn_bypass(client, robots_url, timeout=8)
+                if r.status_code == 200 and r.text:
+                    parser = RobotFileParser()
+                    parser.parse(r.text.splitlines())
+                    cd = parser.crawl_delay(USER_AGENT) or parser.crawl_delay("*")
+                    if cd is not None:
+                        delay_s = max(delay_s, float(cd))
+            except Exception as exc:
+                logger.debug("robots.txt unavailable for {}: {}", robots_url, exc)
+            robots_cache[host] = parser
+            return parser
+
+        async def _allow(url: str) -> bool:
+            host = (urlparse(url).hostname or "").lower()
+            parser = await _load_robots(url)
+            if parser is None or is_government_host(host):
+                return True
+            return parser.can_fetch(USER_AGENT, url)
+
+        async def _fetch(url: str) -> Tuple[Optional[int], str, Optional[str], str]:
+            try:
+                resp = await async_get_with_vpn_bypass(client, url, timeout=15)
+                final_url = str(resp.url)
+                if urlparse(final_url).scheme not in ("http", "https"):
+                    return resp.status_code, "", f"unsupported redirect scheme: {final_url}", final_url
+                if is_search_engine_url(final_url):
+                    return resp.status_code, "", f"redirected to search engine: {final_url}", final_url
+                if resp.status_code >= 400:
+                    return resp.status_code, "", f"HTTP {resp.status_code}", final_url
+                if looks_blocked_or_partial(resp):
+                    return resp.status_code, "", "blocked or bot-check response", final_url
+                ctype = (resp.headers.get("content-type") or "").lower()
+                if ctype and "html" not in ctype:
+                    return resp.status_code, "", f"non-HTML content-type: {ctype.split(';')[0]}", final_url
+                text = resp.text[:max_bytes] if len(resp.content) > max_bytes else resp.text
+                return resp.status_code, text, None, final_url
+            except Exception as exc:
+                logger.debug("Site crawl fetch failed for {}: {}", url, exc)
+                return None, "", f"{type(exc).__name__}: {exc}", url
+
+        try:
+            return await fetch_site_pages_and_extract(
+                homepage_url,
+                _fetch,
+                max_follow=max_follow,
+                delay_s=delay_s,
+                allow_fn=_allow,
+            )
+        finally:
+            await client.aclose()
+
     async def _find_agenda_portals(
         self,
         homepage_url: str,
         name: str
     ) -> List[Dict]:
-        """Find agenda/document portals."""
+        """Find agenda/document portals using the full allowed vendor list plus PDF agenda links."""
         portals = []
-        
-        client = make_scrape_async_client(timeout=15, follow_redirects=True)
-        
+
+        client = make_scrape_async_client(
+            timeout=15,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
+        )
+
         # Check main page for agenda links
         try:
             response = await async_get_with_vpn_bypass(client, homepage_url)
             if response.status_code == 200:
-                from bs4 import BeautifulSoup
-                soup = BeautifulSoup(response.content, 'html.parser')
-                
-                # Look for agenda-related links
-                for link in soup.find_all('a', href=True):
-                    text = link.get_text().lower()
-                    href = link.get('href', '')
-                    
-                    if any(word in text for word in ['agenda', 'minutes', 'meeting']):
-                        # Check if it's an external portal
-                        if any(domain in href for domain in ['suiteonemedia', 'granicus', 'civicclerk', 'municode']):
-                            from urllib.parse import urljoin
-                            full_url = urljoin(homepage_url, href)
-                            
-                            portals.append({
-                                'url': full_url,
-                                'link_text': text,
-                                'discovery_method': 'homepage_scrape'
-                            })
-        except:
-            pass
-        
+                ctype = (response.headers.get("content-type") or "").lower()
+                if (not ctype or "html" in ctype) and not looks_blocked_or_partial(response):
+                    extracted = extract_site_links(str(response.url), response.text, method="homepage_scrape")
+                    portals.extend(extracted["agenda_portals"])
+        except Exception as exc:
+            logger.debug("Agenda portal check failed for {}: {}", homepage_url, exc)
+
         await client.aclose()
         return portals
     

@@ -391,3 +391,30 @@ the page. It says stalled only when the numbers were counted just now and nothin
 API restart the page opens on the last saved numbers; until the new count is in, it says "Checking…" and shows no "ago"
 times (#4346). A run that ended without an exit status leaves the red box after 3 days.
 
+## One-hop internal link crawl and expanded vendor detection
+
+In `ComprehensiveDiscoveryPipeline`, steps 3–6 previously fetched only the bare `homepage_url`, checked only four
+vendor domains (`suiteonemedia`, `granicus`, `civicclerk`, `municode`), and swallowed fetch failures with
+`except: pass`. `_crawl_site_links` adds a separate polite one-hop pass (`scrapers.discovery.site_link_extractor`):
+
+- Identifies as `open-navigator` (`USER_AGENT`), checks `robots.txt` (honouring `Crawl-delay` on all hosts and
+  `Disallow` on non-government hosts per `AGENTS.md`), waits between same-host requests (default `0.5s`), enforces
+  HTML `Content-Type` and a 2 MB response cap, canonicalizes redirects while rejecting search-engine redirects, and
+  stops crawling a host immediately on HTTP `403`, `429`, or bot-check/CAPTCHA responses.
+- Fetches `homepage_url` once in `_crawl_site_links`, ranks same-host links with word-bounded meeting/agenda/video
+  keywords, and follows up to `DISCOVERY_MAX_INTERNAL_PAGES` (default `4`) internal pages.
+- Checks the full public-meeting vendor list allowed under `AGENTS.md` (with strict hostname checks, excluding bare
+  marketing roots and Municode code-of-ordinances libraries; PowerDMS only on meeting/agenda/public paths), segment-
+  bounded `/AgendaCenter` / `/DocumentCenter` / `/Legistar/` paths, on-site agenda/minutes `.pdf` links (capped at
+  40 PDFs without dropping vendor portals), non-YouTube video platforms, and YouTube links.
+- Records explicit fetch errors in `site_fetch_errors` (and internal-page YouTube links in `youtube_links_found`).
+  (Persisting these new keys in `scripts/discovery/jurisdiction_discovery_pipeline.py`'s Postgres `payload` is tracked
+  separately.)
+
+Measured on 2026-12-25 across 10 municipalities that returned `0` finds in the prior 24h: `4/10` sites produced
+finds (`75` agenda/minutes links and `2` YouTube links), and `2` fetch errors were surfaced (`SSL` hostname
+mismatch and DNS failure).
+
+Tests: `packages/scrapers/tests/test_site_link_extractor.py` and
+`packages/scrapers/tests/test_discovery_context_per_task.py`.
+
