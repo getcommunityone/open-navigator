@@ -58,6 +58,27 @@ describe('a topic site page (#5254)', () => {
   it('says "Your town" when we don’t know it', () => {
     expect(frame(null, {}, null, 'National')).toContain('>Your town<')
   })
+  it('links town-only menu sections to the saved town when the address has no city', () => {
+    const lpr = TOPIC_SITES['license-plate-readers']!
+    const out = html(
+      <TopicSiteFrame
+        active={{ site: lpr, section: null }}
+        place={{}}
+        town={TOWN}
+        scopeLabel="National"
+        headline="A finding"
+        share={{ title: 't' }}
+        placeOpen={false}
+        onPlaceOpenChange={() => {}}
+        onApply={() => {}}
+      >
+        <p>content</p>
+      </TopicSiteFrame>,
+    )
+    expect(out).toMatch(/href="\/stories\/license-plate-readers\/alabama\?city=Tuscaloosa&amp;section=town"[^>]*>Tuscaloosa</)
+    expect(out).toMatch(/href="\/stories\/license-plate-readers\/alabama\?city=Tuscaloosa&amp;section=ask"[^>]*>Ask your town</)
+    expect(out).toMatch(/href="\/stories\/license-plate-readers\/alabama\?city=Tuscaloosa&amp;section=file"[^>]*>One town’s file</)
+  })
 })
 
 describe('the town pages', () => {

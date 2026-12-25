@@ -91,7 +91,9 @@ import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionA
 import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import FollowTargetButton from '../components/FollowTargetButton'
 import TopicSitePage from '../components/topic-site/TopicSitePage'
-import { sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
+import { resolveSectionTown, sectionOfScreen, siteHref, type ActiveSite } from '../topicSites/topicSites'
+import { useSavedLocation } from '../contexts/LocationContext'
+import { placeToScope } from '../utils/placeScope'
 
 
 /** A site page has no story screens to page through (#5254). One array, so nothing sets itself up again on each render. */
@@ -111,11 +113,17 @@ export default function DataStory({ site = null }: { /** #5254: a page of the to
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
   const [sp] = useStorySearchParams()
+  const saved = placeToScope(useSavedLocation())
+  const savedTown = saved?.city ? { stateCode: saved.stateCode, city: saved.city } : null
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
   const askedCounty = askedState ? (sp.get('county') ?? '').trim() || null : null
-  const asked = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity, true, askedCounty)
+  const siteTown = site && !site.section?.national ? resolveSectionTown(site.section, { stateCode: askedState, city: askedCity }, savedTown) : null
+  const scopeState = site?.section?.national ? undefined : (siteTown?.stateCode ?? askedState)
+  const scopeCity = site?.section?.national ? null : (siteTown?.city ?? askedCity)
+  const scopeCounty = site?.section?.national ? null : askedCounty
+  const asked = useStoryScope(storyId, story?.topic ?? storyId, scopeState, scopeCity, true, scopeCounty)
   // #1564: the story's data is fetched for the level it speaks for, so it waits until that level is known. Starting at the
   // place asked and then stepping up fetched every screen twice (a town with few meetings, then its state), seconds of a
   // blank map. The home map warms this check while its drill zooms, so it is usually ready on arrival. Once the story is

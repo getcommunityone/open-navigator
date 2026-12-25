@@ -47,7 +47,8 @@ the story, which holds the screens no page shows, such as the vote and the nonpr
 | Who decides | `who-decides` | The town's bodies and members |
 
 - **The town in the menu** is the one in the address, or else the reader's saved town. With neither, it says "Your town" and
-  the page asks for one.
+  the page asks for one. Town sections (`town`, `who-decides`, and sections with `town` set) open on the saved town when
+  the address has no city, so the page and menu agree (#5303).
 - **When a place has too few records,** a page steps up to its county or state, says so, and changes its label. The town page
   and Who decides never step up: they show the town asked for, or say we hold nothing.
 - **Who decides** lists every body on file for the town. Our records don't say which one handles a topic, and the page says so.
@@ -81,7 +82,7 @@ At `/stories/short-term-rentals` ([#5259](https://github.com/getcommunityone/ope
 | The rules | `rules` | What each town law we have read in the state says, on the map and then in words, with its section and a link |
 | The reader's town | `town` | What the town's own meetings said, and what is coming up there |
 | Your state | `state` | One state's meetings, local votes and state bills, then a list of the other states |
-| Other states | `others` | The map of where it came up |
+| Other states | `others` | The national map of where it came up (always drops any state or city from the address, #5303) |
 | What happened | `outcomes` | What happened after the meetings, votes read from transcripts, then decisions |
 | State laws | `laws` | State bills, then statewide ballot measures |
 | Hosts and neighbors | `voices` | Who spoke for and against, their words, then the platforms named |

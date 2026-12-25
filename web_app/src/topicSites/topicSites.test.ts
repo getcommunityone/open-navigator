@@ -80,4 +80,7 @@ describe('the topic stories’ menus', () => {
   it('open the map on the topic’s own places', () => {
     expect(siteHref('license-plate-readers', 'map', { stateCode: 'AL' })).toBe('/stories/license-plate-readers/alabama?section=map&layer=cameras')
   })
+  it('drop state and city on national sections such as short-term rentals Other states', () => {
+    expect(siteHref('short-term-rentals', 'others', { stateCode: 'AL', city: 'Tuscaloosa' })).toBe('/stories/short-term-rentals?section=others')
+  })
 })

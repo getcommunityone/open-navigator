@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useSavedLocation } from '../../contexts/LocationContext'
-import { siteHref, type ActiveSite, type SiteSection } from '../../topicSites/topicSites'
+import { resolveSectionTown, siteHref, type ActiveSite, type SiteSection } from '../../topicSites/topicSites'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { placeToScope } from '../../utils/placeScope'
 import { MIN_SCOPE_MEETINGS } from '../../utils/resolveStoryScope'
@@ -70,23 +70,26 @@ function ownScope(s: SiteSection | null): 'town' | 'state' | null {
 export default function TopicSitePage({ active, asked, counted, stepped, pending = false, headline, lead, lineOf, share, placeOpen, onPlaceOpenChange, onApply, store, panels }: Props) {
   const { site, section } = active
   const saved = placeToScope(useSavedLocation())
-  const town = asked.stateCode && asked.city ? { stateCode: asked.stateCode, city: asked.city } : saved?.city ? { stateCode: saved.stateCode, city: saved.city } : null
-  const own = ownScope(section)
-  const stateName = asked.stateCode ? (STATE_CODE_TO_NAME[asked.stateCode] ?? asked.stateCode) : 'National'
-  const scopeLabel = own ? (own === 'town' && asked.city ? `${asked.city}, ${stateName}` : stateName) : counted.label
-  const ownName = section?.extra === 'town' ? asked.city : section?.extra === 'state' && asked.stateCode ? stateName : null
+  const savedTown = saved?.city ? { stateCode: saved.stateCode, city: saved.city } : null
+  const town = asked.stateCode && asked.city ? { stateCode: asked.stateCode, city: asked.city } : savedTown
+  const effectiveTown = section?.national ? null : resolveSectionTown(section, asked, savedTown)
+  const pagePlace = section?.national ? { stateCode: null, city: null } : (effectiveTown ?? asked)
+  const own = section?.national ? null : ownScope(section)
+  const stateName = pagePlace.stateCode ? (STATE_CODE_TO_NAME[pagePlace.stateCode] ?? pagePlace.stateCode) : 'National'
+  const scopeLabel = section?.national ? 'National' : own ? (own === 'town' && pagePlace.city ? `${pagePlace.city}, ${stateName}` : stateName) : counted.label
+  const ownName = section?.extra === 'town' ? pagePlace.city : section?.extra === 'state' && pagePlace.stateCode ? stateName : null
   const pick = () => onPlaceOpenChange(true)
-  const needsTown = section?.town && !asked.city
-  const tooFew = section?.town === 'counted' && asked.city && !counted.city
+  const needsTown = Boolean(section?.town && !pagePlace.city)
+  const tooFew = section?.town === 'counted' && Boolean(pagePlace.city) && !counted.city
 
   return (
     <TopicSiteFrame
       active={active}
-      place={asked}
+      place={section?.national ? {} : asked}
       town={town}
       title={ownName ? `${site.name} in ${ownName}` : undefined}
       scopeLabel={scopeLabel}
-      note={!own && !tooFew && stepped?.reason ? <ScopeNote short={stepped.short ?? stepped.reason} full={stepped.reason} level={stepped.level} /> : undefined}
+      note={!own && !section?.national && !tooFew && stepped?.reason ? <ScopeNote short={stepped.short ?? stepped.reason} full={stepped.reason} level={stepped.level} /> : undefined}
       headline={
         headline ?? (
           <>
@@ -104,29 +107,32 @@ export default function TopicSitePage({ active, asked, counted, stepped, pending
         <>
           {!pending && <div className={PANELS} data-mode="stacked" style={HOUSE_STYLE}>{lead}</div>}
           <TopicSiteTiles
-            tiles={site.sections.map((s) => ({
-              id: s.id,
-              label: sectionLabel(s, asked, town),
-              line: pending ? null : s.extra === 'town' ? (town ? `What ${town.city}’s own meetings said, and what is coming up there.` : 'See what your own town’s meetings said.') : (s.line ?? tileLine(s.screens, lineOf)),
-              href: siteHref(site.slug, s.id, s.names === 'town' && town ? town : asked),
-            }))}
+            tiles={site.sections.map((s) => {
+              const linkPlace = s.national ? {} : (resolveSectionTown(s, asked, savedTown) ?? asked)
+              return {
+                id: s.id,
+                label: sectionLabel(s, asked, town),
+                line: pending ? null : s.extra === 'town' ? (town ? `What ${town.city}’s own meetings said, and what is coming up there.` : 'See what your own town’s meetings said.') : (s.line ?? tileLine(s.screens, lineOf)),
+                href: siteHref(site.slug, s.id, linkPlace),
+              }
+            })}
           />
         </>
       )}
-      {section?.extra === 'town' && <TopicSiteTown site={site} stateCode={asked.stateCode} city={asked.city} onAskPlace={pick} />}
-      {section?.extra === 'who-decides' && <TopicSiteWhoDecides site={site} stateCode={asked.stateCode} city={asked.city} onAskPlace={pick} />}
-      {section?.extra === 'state' && <TopicSiteState site={site} stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'rental-rules' && <TopicSiteRules site={site} sectionId={section.id} stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'crashes' && <TopicSiteCrashes site={site} sectionId={section.id} stateCode={asked.stateCode} />}
-      {section?.extra === 'crash-streets' && asked.stateCode && asked.city && <TopicSiteStreets stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'help' && <TopicSiteHelp tag={section.help!} stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'events' && asked.stateCode && asked.city && <TopicSiteEvents stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'decision-search' && <TopicSiteDecisionSearch search={section.search!} stateCode={asked.stateCode} city={asked.city} />}
+      {section?.extra === 'town' && <TopicSiteTown site={site} stateCode={pagePlace.stateCode} city={pagePlace.city} onAskPlace={pick} />}
+      {section?.extra === 'who-decides' && <TopicSiteWhoDecides site={site} stateCode={pagePlace.stateCode} city={pagePlace.city} onAskPlace={pick} />}
+      {section?.extra === 'state' && <TopicSiteState site={site} stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'rental-rules' && <TopicSiteRules site={site} sectionId={section.id} stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'crashes' && <TopicSiteCrashes site={site} sectionId={section.id} stateCode={pagePlace.stateCode} />}
+      {section?.extra === 'crash-streets' && pagePlace.stateCode && pagePlace.city && <TopicSiteStreets stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'help' && <TopicSiteHelp tag={section.help!} stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'events' && pagePlace.stateCode && pagePlace.city && <TopicSiteEvents stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'decision-search' && <TopicSiteDecisionSearch search={section.search!} stateCode={pagePlace.stateCode} city={pagePlace.city} />}
       {section?.extra === 'care-near' && <TopicSiteCareNear />}
-      {section?.extra === 'care-paying' && <TopicSiteCarePaying site={site} sectionId={section.id} stateCode={asked.stateCode} />}
-      {section?.extra === 'care-before' && <TopicSiteCareBefore stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'job-centers' && asked.stateCode && asked.city && <TopicSiteJobCenters stateCode={asked.stateCode} city={asked.city} />}
-      {section?.extra === 'layoff' && <TopicSiteLayoff site={site} sectionId={section.id} stateCode={asked.stateCode} />}
+      {section?.extra === 'care-paying' && <TopicSiteCarePaying site={site} sectionId={section.id} stateCode={pagePlace.stateCode} />}
+      {section?.extra === 'care-before' && <TopicSiteCareBefore stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'job-centers' && pagePlace.stateCode && pagePlace.city && <TopicSiteJobCenters stateCode={pagePlace.stateCode} city={pagePlace.city} />}
+      {section?.extra === 'layoff' && <TopicSiteLayoff site={site} sectionId={section.id} stateCode={pagePlace.stateCode} />}
       {needsTown ? (
         <PickTown why="Choose a town for this page." onAskPlace={pick} />
       ) : tooFew ? (

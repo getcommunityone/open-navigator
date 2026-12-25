@@ -37,6 +37,8 @@ export interface SiteSection {
   search?: { q: string; what: string }
   /** The map layer the page opens on (`?layer=`); the reader can change it. */
   layer?: string
+  /** Always opens at national scope, dropping any state or city from the link and page view (#5303). */
+  national?: true
 }
 
 export interface TopicSite {
@@ -103,7 +105,7 @@ export const TOPIC_SITES: Record<string, TopicSite> = {
       { id: 'rules', label: 'The rules', title: 'Where short-term rentals are allowed', screens: [], extra: 'rental-rules', line: 'What a town’s own law says, area by area, where we have read it.' },
       { id: 'town', label: 'Your town', title: 'Short-term rentals in your town', screens: [], extra: 'town', names: 'town' },
       { id: 'state', label: 'Your state', title: 'Short-term rentals in your state', screens: [], extra: 'state', names: 'state', line: 'Meetings, local votes and state bills, for one state.' },
-      { id: 'others', label: 'Other states', title: 'Short-term rentals, state by state', screens: ['overview'], line: 'See on the map where it came up.' },
+      { id: 'others', label: 'Other states', title: 'Short-term rentals, state by state', screens: ['overview'], line: 'See on the map where it came up.', national: true },
       { id: 'outcomes', label: 'What happened', title: 'What happened after the meetings', screens: ['outcomes', 'actions', 'decided'] },
       { id: 'laws', label: 'State laws', title: 'State bills on short-term rentals', screens: ['bills', 'ballot'] },
       { id: 'voices', label: 'Hosts and neighbors', title: 'What people said at the meetings', screens: ['positions', 'said', 'companies'] },
@@ -217,14 +219,44 @@ export interface SitePlace {
   city?: string | null
 }
 
-/** A site page's address, keeping the place. No section is the front page. */
+/** Whether a page requires or centers on a town (menu names it or the page asks for one). */
+export function sectionNeedsTown(s: SiteSection | null | undefined): boolean {
+  return Boolean(
+    s &&
+      (s.names === 'town' ||
+        Boolean(s.town) ||
+        s.extra === 'town' ||
+        s.extra === 'who-decides' ||
+        s.extra === 'crash-streets' ||
+        s.extra === 'events' ||
+        s.extra === 'job-centers'),
+  )
+}
+
+/**
+ * The town a site page or menu link should use (#5303): the city in the address, else the reader's saved town when the
+ * section uses a town (and either names it directly or has no conflicting state in the address).
+ */
+export function resolveSectionTown(
+  section: SiteSection | null | undefined,
+  asked: SitePlace,
+  saved: { stateCode: string; city: string } | null,
+): { stateCode: string; city: string } | null {
+  if (asked.stateCode && asked.city) return { stateCode: asked.stateCode, city: asked.city }
+  if (!saved?.stateCode || !saved?.city) return null
+  if (section?.names === 'town' || section?.extra === 'town') return saved
+  if (sectionNeedsTown(section) && (!asked.stateCode || asked.stateCode === saved.stateCode)) return saved
+  return null
+}
+
+/** A site page's address, keeping the place (unless the section is always national). No section is the front page. */
 export function siteHref(slug: string, sectionId: string | null, place: SitePlace): string {
+  const sec = TOPIC_SITES[slug]?.sections.find((s) => s.id === sectionId)
   const q = new URLSearchParams()
-  if (place.city && stateSlug(place.stateCode)) q.set('city', place.city)
+  if (!sec?.national && place.city && stateSlug(place.stateCode)) q.set('city', place.city)
   if (sectionId) q.set('section', sectionId)
-  const layer = TOPIC_SITES[slug]?.sections.find((s) => s.id === sectionId)?.layer
-  if (layer) q.set('layer', layer)
-  return storyHref(slug, place.stateCode, q)
+  if (sec?.layer) q.set('layer', sec.layer)
+  return storyHref(slug, sec?.national ? null : place.stateCode, q)
 }
 
 /** The page that shows one of the story's screens, or null when none does (the story has it). */

@@ -7,7 +7,8 @@ import { NOTHING_YET, tileLine } from '../components/topic-site/TopicSitePage'
 import { TOPIC_SITES, activeSite } from '../topicSites/topicSites'
 import TopicStory from './TopicStory'
 
-vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), useSavedLocation: () => null }))
+let savedLocation: { state: string; city: string } | null = null
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: savedLocation }), useSavedLocation: () => savedLocation }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../hooks/useTopicStories', async () => {
   const { TOPIC_SITES: sites } = await import('../topicSites/topicSites')
@@ -15,16 +16,18 @@ vi.mock('../hooks/useTopicStories', async () => {
   return { useTopicStories: () => ({ stories, live: [] }) }
 })
 beforeEach(() => {
+  savedLocation = null
   vi.stubGlobal('window', { location: { pathname: '/', search: '', origin: 'https://x.test', href: 'https://x.test/' }, matchMedia: () => ({ matches: false }), innerWidth: 1440, innerHeight: 900, addEventListener: () => {}, removeEventListener: () => {} })
 })
 afterEach(() => vi.unstubAllGlobals())
 
-function render(slug: string, query: string, setting = 'all') {
+function render(slug: string, query: string, setting = 'all', pathSuffix = '', seed?: (client: QueryClient) => void) {
   const client = new QueryClient()
   client.setQueryData(['topic-status', slug], { topic_id: TOPIC_SITES[slug]!.topicId, name: slug, query_id: slug, source: 'curated', status: 'active', merged_into: null })
+  seed?.(client)
   const out = renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <StaticRouter location={`/stories/${slug}${query}`}>
+      <StaticRouter location={`/stories/${slug}${pathSuffix}${query}`}>
         <TopicStory slug={slug} site={activeSite(slug, new URLSearchParams(query), setting)} />
       </StaticRouter>
     </QueryClientProvider>,
@@ -71,4 +74,33 @@ it('gives a state’s share only with enough recorded meetings', () => {
   expect(stateShareLine(5, null)).toBeNull()
   expect(stateShareLine(24, 200)).toBe('12% of the 200 meetings we have recorded there.')
   expect(stateShareLine(3, 9000)).toBe('Under 1% of the 9,000 meetings we have recorded there.')
+})
+
+describe('round 2 topic site fixes (#5303)', () => {
+  it('shows National scope on short-term rentals Other states even when the address has a state', () => {
+    const out = render('short-term-rentals', '?section=others', 'all', '/alabama')
+    expect(out).toContain('National')
+    expect(out).not.toMatch(/data-testid="topic-site-scope"[^>]*>[^<]*Alabama/)
+  })
+  it('uses the saved town on town sections when the address has no city', () => {
+    savedLocation = { state: 'AL', city: 'Tuscaloosa' }
+    for (const [slug, section] of [
+      ['license-plate-readers', 'town'],
+      ['license-plate-readers', 'ask'],
+      ['homelessness-and-shelters', 'shelter'],
+    ] as const) {
+      const out = render(slug, `?section=${section}`, 'all', '', (client) => {
+        client.setQueryData(['caption-facts', slug, 'AL', 'Tuscaloosa'], {
+          scope: { state_code: 'AL', city: 'Tuscaloosa' },
+          meetings: 12,
+          states: [{ state_code: 'AL', meetings: 40 }],
+          wider: [],
+        })
+        client.setQueryData(['story-scope', 'place-coords', 'AL'], { counts: { by_place: [] } })
+        client.setQueryData(['topic-site', 'place', 'AL', 'Tuscaloosa'], { jurisdiction_id: 'j1', name: 'Tuscaloosa', state_code: 'AL' })
+      })
+      expect(out, `${slug}:${section}`).not.toContain('data-testid="topic-site-pick-town"')
+      expect(out, `${slug}:${section}`).toContain('Tuscaloosa')
+    }
+  })
 })
