@@ -267,3 +267,10 @@ A meeting whose compare step hasn't written a snapped copy is left out until it 
 transcript upserts onto the same rows. Row 4, "Speaker-labelled transcripts (Gemini)", counts these meetings, but
 nothing unread is served: `meeting_reading_turn` and the other marts join turns only to a meeting's latest passed
 read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.py`.
+
+## Transcripts reach the database as they finish
+
+The daily free-key run writes `transcribe-*.txt`, and the loader reads the copy lined up with the captions
+(`-snapped`). After 17 December 2026 nothing made that copy, so none of the new transcripts loaded. Now the loader
+lines up any finished transcript that has captions, and the daily run loads each meeting when it finishes. A meeting
+with no captions stays unloaded. The batch page row reads `data/cache/gemini_free_daily/free_daily.log`.
