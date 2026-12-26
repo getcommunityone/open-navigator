@@ -5,7 +5,7 @@ title: "feat(web_app): best graded page changes and one date badge for meeting l
 author: jcbowyer
 reviewed_at: 2026-12-26
 reviewer: github-actions
-head_sha: ae2098cf78eea1b400c408bfb26ae122fa12daaa
+head_sha: 55b1d319cd817d724148d29fd0ef6d969462bd34
 verdict: approve-with-nits
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5407 on `feat/5402-best-graded`. Heuristic rubri
 
 ## Scope of Change
 
+- `api/routes/openpublica_meetings.py`
 - `pull_requests/assets/new-layout/5402/date-badges-coming-up-1440.png`
 - `pull_requests/assets/new-layout/5402/date-badges-coming-up-390.png`
 - `pull_requests/assets/new-layout/5402/date-badges-latest-1440.png`
@@ -43,6 +44,8 @@ Automated review (#648) for PR #5407 on `feat/5402-best-graded`. Heuristic rubri
 - `pull_requests/assets/new-layout/5402/weekly-1440.jpg`
 - `pull_requests/assets/new-layout/5402/weekly-390.jpg`
 - `pull_requests/assets/new-layout/5402/weekly-768.jpg`
+- `pull_requests/pr-5407-review.md`
+- `tests/test_api_openpublica_meetings.py`
 - `web_app/src/api/meetings.ts`
 - `web_app/src/components/DateBadge.test.tsx`
 - `web_app/src/components/DateBadge.tsx`
@@ -55,14 +58,11 @@ Automated review (#648) for PR #5407 on `feat/5402-best-graded`. Heuristic rubri
 - `web_app/src/components/place/TownComingUp.test.tsx`
 - `web_app/src/components/place/TownComingUp.tsx`
 - `web_app/src/components/stories/LeadTopicChart.tsx`
-- `web_app/src/components/stories/TopicPreviewCard.tsx`
-- `web_app/src/components/thisWeek/WeekMeetingDecisions.tsx`
-- `web_app/src/pages/DataStories.tsx`
-- …and 13 more
+- …and 19 more
 
 ## CI Status
 
-See the PR checks on `ae2098cf78ee`.
+See the PR checks on `55b1d319cd81`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
