@@ -49,7 +49,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -57,6 +57,28 @@ from loguru import logger
 
 # Repo root: packages/scrapers/src/scrapers/irs/<this file> -> parents[5]
 _REPO_ROOT = Path(__file__).resolve().parents[5]
+
+# Upper bound for raw Form 990 XML payloads parsed in memory.
+_MAX_XML_BYTES = 20 * 1024 * 1024
+
+
+def _utc_now_iso() -> str:
+    """Return current UTC timestamp as an ISO-8601 string."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _validate_xml_payload(xml_content: bytes | str, max_bytes: int | None = None) -> bytes:
+    """Validate Form 990 XML size and reject DTD/entity declarations before parsing."""
+    limit = _MAX_XML_BYTES if max_bytes is None else max_bytes
+    raw = xml_content.encode("utf-8") if isinstance(xml_content, str) else xml_content
+    if not raw:
+        raise ValueError("Empty XML payload")
+    if len(raw) > limit:
+        raise ValueError(f"XML payload size ({len(raw)} bytes) exceeds max allowed ({limit} bytes)")
+    upper = raw.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+        raise ValueError("XML DTD and entity declarations are not permitted")
+    return raw
 
 
 def _configure_logging() -> None:
@@ -266,8 +288,8 @@ class GivingTuesday990Enricher:
                 try:
                     with open(cache_file) as f:
                         return json.load(f)
-                except:
-                    pass
+                except (OSError, json.JSONDecodeError) as e:
+                    logger.debug(f"Ignoring unreadable cache for EIN {ein}: {e}")
             
             # Find filing if not provided
             if filing_info is None:
@@ -276,7 +298,7 @@ class GivingTuesday990Enricher:
             if filing_info is None:
                 result = {
                     'form_990_status': 'not_found',
-                    'form_990_last_updated': datetime.now().isoformat(),
+                    'form_990_last_updated': _utc_now_iso(),
                 }
                 # Cache negative result
                 with open(cache_file, 'w') as f:
@@ -290,7 +312,7 @@ class GivingTuesday990Enricher:
                     xml_path = _REPO_ROOT / filing_info['file_path']
                     
                     with open(xml_path, 'rb') as f:
-                        xml_content = f.read()
+                        xml_content = f.read(_MAX_XML_BYTES + 1)
                     
                     # Parse XML
                     result = self.parse_990_xml(xml_content, filing_info)
@@ -303,7 +325,7 @@ class GivingTuesday990Enricher:
                     
                 except Exception as e:
                     logger.error(f"Error reading local XML for EIN {ein}: {e}")
-                    result = {'form_990_status': 'error', 'form_990_error': str(e), 'form_990_last_updated': datetime.now().isoformat()}
+                    result = {'form_990_status': 'error', 'form_990_error': str(e), 'form_990_last_updated': _utc_now_iso()}
                     return result
             
             # Otherwise download from S3
@@ -314,7 +336,7 @@ class GivingTuesday990Enricher:
             
             if not object_id:
                 logger.warning(f"No ObjectId found for EIN {ein}")
-                result = {'form_990_status': 'not_found', 'form_990_last_updated': datetime.now().isoformat()}
+                result = {'form_990_status': 'not_found', 'form_990_last_updated': _utc_now_iso()}
                 with open(cache_file, 'w') as f:
                     json.dump(result, f)
                 return result
@@ -322,13 +344,8 @@ class GivingTuesday990Enricher:
             xml_key = f"EfileData/XmlFiles/{object_id}_public.xml"
             
             try:
-                # Download XML from S3
-                loop = asyncio.get_event_loop()
-                xml_obj = await loop.run_in_executor(
-                    None,
-                    lambda: self.s3.get_object(Bucket=self.bucket, Key=xml_key)
-                )
-                xml_content = xml_obj['Body'].read()
+                # Download and read S3 XML off the event loop with a bounded read
+                xml_content = await asyncio.to_thread(self._read_s3_xml, xml_key)
                 
                 # Parse XML
                 result = self.parse_990_xml(xml_content, filing_info)
@@ -342,7 +359,7 @@ class GivingTuesday990Enricher:
             except self.s3.exceptions.NoSuchKey:
                 result = {
                     'form_990_status': 'not_found',
-                    'form_990_last_updated': datetime.now().isoformat(),
+                    'form_990_last_updated': _utc_now_iso(),
                 }
                 with open(cache_file, 'w') as f:
                     json.dump(result, f)
@@ -351,11 +368,22 @@ class GivingTuesday990Enricher:
                 logger.debug(f"Error fetching {ein}: {e}")
                 result = {
                     'form_990_status': 'error',
-                    'form_990_last_updated': datetime.now().isoformat(),
+                    'form_990_last_updated': _utc_now_iso(),
                 }
                 with open(cache_file, 'w') as f:
                     json.dump(result, f)
                 return result
+    
+    def _read_s3_xml(self, xml_key: str) -> bytes:
+        """Fetch an S3 XML object synchronously with bounded read and guaranteed close."""
+        xml_obj = self.s3.get_object(Bucket=self.bucket, Key=xml_key)
+        body = xml_obj['Body']
+        try:
+            return body.read(_MAX_XML_BYTES + 1)
+        finally:
+            close = getattr(body, 'close', None)
+            if callable(close):
+                close()
     
     def parse_990_xml(self, xml_content: bytes, filing_info: Dict) -> Dict:
         """
@@ -366,7 +394,8 @@ class GivingTuesday990Enricher:
         import xmltodict
 
         try:
-            doc = xmltodict.parse(xml_content)
+            safe_xml = _validate_xml_payload(xml_content)
+            doc = xmltodict.parse(safe_xml, disable_entities=True)
             
             # Navigate to Return -> ReturnData -> IRS990
             root = doc.get('Return', {})
@@ -380,7 +409,7 @@ class GivingTuesday990Enricher:
             )
             
             if not form_990:
-                return {'form_990_status': 'parse_error'}
+                return {'form_990_status': 'parse_error', 'form_990_last_updated': _utc_now_iso()}
             
             # Helper to safely get numeric value
             def get_num(obj, *keys):
@@ -393,7 +422,7 @@ class GivingTuesday990Enricher:
                     return None
                 try:
                     return float(obj)
-                except:
+                except (TypeError, ValueError):
                     return None
             
             # Helper to safely get text
@@ -509,7 +538,7 @@ class GivingTuesday990Enricher:
                 # Officers and Directors (Part VII)
                 'form_990_officers': officers_json,
                 
-                'form_990_last_updated': datetime.now().isoformat(),
+                'form_990_last_updated': _utc_now_iso(),
             }
             
             # Calculate net income if revenue and expenses available
@@ -522,7 +551,7 @@ class GivingTuesday990Enricher:
             logger.debug(f"Parse error: {e}")
             return {
                 'form_990_status': 'parse_error',
-                'form_990_last_updated': datetime.now().isoformat(),
+                'form_990_last_updated': _utc_now_iso(),
             }
     
     async def enrich_dataframe(
@@ -576,19 +605,18 @@ class GivingTuesday990Enricher:
         
         # Filter for incremental processing if requested
         if skip_enriched and 'form_990_last_updated' in df.columns:
-            from datetime import datetime, timedelta
-            cutoff_date = datetime.now() - timedelta(days=max_age_days)
+            cutoff_date = datetime.now(timezone.utc) - timedelta(days=max_age_days)
             
             # Find records that need enrichment
             needs_enrichment = df['form_990_last_updated'].isna()
             
-            # Also re-enrich if too old
+            # Also re-enrich if too old (utc=True handles both legacy naive and UTC-aware strings)
             if df['form_990_last_updated'].notna().any():
                 try:
-                    last_updated = pd.to_datetime(df['form_990_last_updated'], errors='coerce')
+                    last_updated = pd.to_datetime(df['form_990_last_updated'], errors='coerce', utc=True)
                     needs_enrichment |= (last_updated < cutoff_date)
-                except:
-                    pass
+                except (TypeError, ValueError) as e:
+                    logger.debug(f"Could not parse form_990_last_updated for incremental skip: {e}")
             
             # Filter to only records that need enrichment
             df_to_enrich = df[needs_enrichment].copy()
