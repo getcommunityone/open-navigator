@@ -685,7 +685,9 @@ export default function TownFrontPage() {
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />
-      <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
+      <div id="town-follow">
+        <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
+      </div>
     </div>
   )
 }

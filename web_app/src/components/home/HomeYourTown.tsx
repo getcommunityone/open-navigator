@@ -6,6 +6,7 @@ import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
 import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
@@ -83,7 +84,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
             data-testid="home-email-jump"
           >
-            Get {town.name}’s week by email
+            {FOLLOW_UPDATES_LABEL}
           </button>
         )}
       </div>

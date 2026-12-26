@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeftIcon, ChevronRightIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
-import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
+import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
 import type { StoryPictureName } from '../../utils/storyPictures'
 
 function sectionFallbackHero(pathname: string): StoryPictureName {
@@ -77,6 +77,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
   const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   // #4568: the tabs cut off at either side fade there, so the reader sees there are more.
   useScrollEdges(strip)
   // On narrow screens, page the tab strip with prev/next buttons instead of showing a scrollbar.
@@ -134,6 +135,19 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           <Name className="place-banner__name">{place.name}</Name>
           <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
+          {/* #5342: one consistent first-screen subscribe action on Home, National and town pages. */}
+          <button
+            type="button"
+            data-testid="town-masthead-follow"
+            onClick={() => {
+              const target = document.getElementById('town-follow')
+              if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              else navigate(`/this-week/${encodeURIComponent(id)}`)
+            }}
+            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
+          >
+            <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> {FOLLOW_UPDATES_LABEL}
+          </button>
         </div>
       </PlacePhotoHeader>
 
@@ -183,16 +197,8 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
-        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page; the edition itself
-            is the Our Town Weekly tab. */}
-        <Link
-          to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
-        >
-          <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
-        </Link>
-        {/* One subscribe action (release review 2026-12-18): Follow is offered in the box "Get Our Town Weekly" opens, and
-            topic alerts are linked under it. Save stays: it is a bookmark, not a subscription. */}
+        {/* One subscribe action (release review 2026-12-18, #5342): Follow is offered in the masthead button above and
+            topic alerts are linked inside the box it opens. Save stays: it is a bookmark, not a subscription. */}
         <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
           <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
         </div>
