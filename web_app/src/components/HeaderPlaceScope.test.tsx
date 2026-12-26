@@ -9,10 +9,12 @@ vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: 
 
 import HeaderPlaceScope from './HeaderPlaceScope'
 
+// Stands in for the header's section menu.
+const nav = { current: null, href: (s: string) => `/#${s}`, go: () => () => {} }
 const html = (path: string, pagePlace: { stateCode: string; city: string | null } | null) =>
   renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
-      <HeaderPlaceScope onPickPlace={() => {}} pagePlace={pagePlace} />
+      <HeaderPlaceScope onPickPlace={() => {}} pagePlace={pagePlace} nav={nav} />
     </MemoryRouter>,
   )
 
@@ -22,7 +24,7 @@ describe('HeaderPlaceScope on a town page (#4576)', () => {
     const h = html('/jurisdiction/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
     expect(h).not.toContain('Find your town')
-    expect(h).not.toContain('National')
+    expect(h).toContain('National')
   })
 
   it('with another town saved, names the page town, not the saved one', () => {

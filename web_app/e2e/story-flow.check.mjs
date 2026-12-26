@@ -219,13 +219,13 @@ for (const [dev, opts] of [['pixel7', devices['Pixel 7']], ['iphone13', devices[
   await page.locator('[data-testid="story-close"]').click()
   await settle(page, 2500)
   const url = await page.evaluate(() => location.pathname + location.search + location.hash)
-  check(/^\/\?state=TX#data-stories$/.test(url), `Close goes home with the place: ${url}`)
+  check(/^\/\?state=TX#national$/.test(url), `Close goes home with the place: ${url}`)
   await page.goto(`${base}/stories/data-centers?state=AL&city=Tuscaloosa&screen=overview`, { waitUntil: 'networkidle', timeout: 120_000 })
   await settle(page, 3000)
   await page.keyboard.press('Escape')
   await settle(page, 2500)
   const url2 = await page.evaluate(() => location.pathname + location.search + location.hash)
-  check(/^\/\?state=AL&city=Tuscaloosa#data-stories$/.test(url2), `Escape closes, place kept: ${url2}`)
+  check(/^\/\?state=AL&city=Tuscaloosa#national$/.test(url2), `Escape closes, place kept: ${url2}`)
   await ctx.close()
 }
 

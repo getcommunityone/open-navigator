@@ -112,22 +112,35 @@ describe('SiteHeader brand logo (#3287)', () => {
   })
 })
 
-describe('the phone bar (#4138)', () => {
-  it('has Home, Your Town, Data Stories and Search, carries the place, and marks the open one', async () => {
+describe('the menu (#5385)', () => {
+  it('has Your Town | National, How it works and Search, the same four on the phone bar', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
-    const html = render('/search?state=AL&city=Tuscaloosa')
-    const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
-    const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
+    const html = render('/how-it-works?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
-    expect(links).toEqual([
-      ['Home', `/${q}`],
-      ['Your Town', `/your-town${q}`],
-      ['Data Stories', `/stories${q}`],
-      ['Search', `/search${q}`],
+    const expected = [
+      ['Your Town', `/${q}#town`],
+      ['National', `/${q}#national`],
+      ['How it works', `/${q}#how-it-works`],
+      ['Search', `/${q}#search`],
+    ]
+    const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
+    expect(desktopLinks).toEqual(expected.slice(2))
+    const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const phoneLinks = [...phoneBar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [
+      m[2],
+      /href="([^"]+)"/.exec(m[1])![1],
     ])
-    expect(bar.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(phoneLinks).toEqual(expected)
+    expect(phoneBar.match(/aria-current="page"/g)).toHaveLength(1)
     expect(html).not.toContain('Open search filters')
+  })
+
+  it('home has no header topic row: there is no map for a chip to switch', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    expect(render('/')).not.toContain('class="sh-trend"')
   })
 })
 
