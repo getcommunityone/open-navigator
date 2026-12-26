@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import ThisWeek, { comingUpTitle, countsLine, EditionView, editionTitle, groupArchive, groupByGovernment, noDecisionsText, otherWeekLabel, rangeLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
@@ -405,6 +406,103 @@ describe('a week whose recordings are not read yet (#5243)', () => {
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
     expect(html).toContain('17 meetings recorded · decisions not read yet')
     expect(html).not.toContain('0 decisions found')
+  })
+})
+
+describe('small-town weekly newspaper layout and town desks (#5394)', () => {
+  it('shows the masthead, lead decision, neutrality line, and omits empty news/events/safety rails', () => {
+    const e = edition({
+      sections: {
+        decisions: [
+          line('decisions', 'decision', 1, { title: 'Library roof repair funded', summary: 'Council voted to replace the main roof.' }),
+          line('decisions', 'decision', 2, { title: 'Sidewalk ordinance updated' }),
+        ],
+        meetings: [],
+        topics: [],
+        next_week: [],
+        analysed_since: [],
+      },
+    })
+    const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
+    expect(html).toContain('otw-masthead')
+    expect(html).toContain('Lead Decision')
+    expect(html).toContain('Library roof repair funded')
+    expect(html).toContain('Council voted to replace the main roof.')
+    expect(html).toContain('Sidewalk ordinance updated')
+    expect(html).toContain(NEUTRAL_LINE)
+    expect(html).not.toContain('data-testid="otw-local-news"')
+    expect(html).not.toContain('data-testid="otw-events"')
+    expect(html).not.toContain('data-testid="otw-public-safety"')
+  })
+
+  it('renders local news, community calendar events, and public safety briefs when available', () => {
+    const e = edition()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(['editions', 'list', SHERBORN], list([e]))
+    qc.setQueryData(['editions', 'edition', SHERBORN, e.week_start], e)
+    qc.setQueryData(['town', 'news', SHERBORN], {
+      total: 1,
+      items: [
+        {
+          news_story_id: 'n1',
+          title: 'Main Street paving begins Monday',
+          url: 'https://example.org/story',
+          url_kind: 'article',
+          publisher: 'Sherborn Gazette',
+          story_at: '2026-12-01',
+          story_at_precision: 'day',
+        },
+      ],
+    })
+    qc.setQueryData(['town', 'events', SHERBORN], {
+      total: 1,
+      events: [
+        {
+          local_event_id: 'ev1',
+          title: 'Winter Library Book Sale',
+          event_date: '2026-12-12',
+          start_time: '10:00',
+          location: 'Sherborn Library',
+          host_name: 'Friends of the Library',
+          source_url: 'https://example.org/event',
+          host_kind: 'library',
+        },
+      ],
+    })
+    qc.setQueryData(['town', 'public-safety-news', SHERBORN], {
+      total: 1,
+      items: [
+        {
+          news_story_id: 'ps1',
+          title: 'Fire department winter safety reminder',
+          url: 'https://example.org/safety',
+          url_kind: 'article',
+          publisher: 'Local Dispatch',
+          story_at: '2026-12-02',
+          story_at_precision: 'day',
+        },
+      ],
+    })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[`/this-week/${SHERBORN}/${e.week_start}`]}>
+          <Routes>
+            <Route path="/this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('data-testid="otw-local-news"')
+    expect(html).toContain('Main Street paving begins Monday')
+    expect(html).toContain('Sherborn Gazette')
+    expect(html).toContain(`/jurisdiction/${SHERBORN}/news`)
+    expect(html).toContain('data-testid="otw-events"')
+    expect(html).toContain('Winter Library Book Sale')
+    expect(html).toContain('Sherborn Library')
+    expect(html).toContain(`/jurisdiction/${SHERBORN}/events`)
+    expect(html).toContain('data-testid="otw-public-safety"')
+    expect(html).toContain('Fire department winter safety reminder')
+    expect(html).toContain(`/jurisdiction/${SHERBORN}/public-safety`)
   })
 })
 

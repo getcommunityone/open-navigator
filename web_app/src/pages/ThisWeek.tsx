@@ -4,13 +4,20 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } from '../api/editions'
+import { usePlaceEvents } from '../hooks/usePlaceEvents'
+import { usePlaceNews, usePlacePublicSafetyNews } from '../hooks/usePlaceNews'
 import { highlightSnippet } from '../lib/highlight'
+import { clockLabel, isWebUrl } from '../utils/localEvents'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { PLAIN_NAMES } from '../utils/plainNames'
 import { townPath } from '../utils/townPaths'
 import { storyLink } from '../utils/townFront'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { newsDate } from '../components/stance/NewsBlock'
 import PageSkeleton from '../components/loading/PageSkeleton'
+import './ThisWeek.css'
 
 /**
  * Our Town Weekly, "Our Town Weekly · <place>" (#4213; #3514, design: web_docs/docs/development/weekly-edition-design.md).
@@ -110,28 +117,32 @@ export function groupByGovernment(lines: EditionLine[]): { id: string; name: str
 }
 
 /** A line's headline: our own page when we hold one, else plain words; never the source site (#4893). */
-function Headline({ line, fallback }: { line: EditionLine; fallback: string }) {
+function Headline({ line, fallback, className = 'font-semibold text-gray-900' }: { line: EditionLine; fallback: string; className?: string }) {
   const to = storyLink(line)
   const text = line.title ?? fallback
   return to ? (
-    <Link to={to} className="font-semibold text-gray-900 hover:underline">
+    <Link to={to} className={`${className} hover:underline`}>
       {text}
     </Link>
   ) : (
-    <span className="font-semibold text-gray-900">{text}</span>
+    <span className={className}>{text}</span>
   )
 }
 
-function DecisionLine({ line }: { line: EditionLine }) {
+function DecisionLine({ line, lead = false }: { line: EditionLine; lead?: boolean }) {
   const votes =
     line.votes_yes != null || line.votes_no != null ? `Yes ${line.votes_yes ?? '—'} · No ${line.votes_no ?? '—'}` : null
+  const meta = [line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')
   return (
-    <li className="py-3">
-      <Headline line={line} fallback="Decision" />
-      {line.summary && <p className="mt-1 text-sm text-gray-700">{line.summary}</p>}
-      <p className="mt-1 text-xs text-gray-500">
-        {[line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')}
-      </p>
+    <li className={lead ? 'otw-lead' : 'py-3'}>
+      {lead && <p className="otw-section__kicker mb-1">Lead Decision</p>}
+      <Headline line={line} fallback="Decision" className={lead ? 'otw-lead__title block' : 'otw-serif block text-[15px] font-bold leading-snug text-gray-900'} />
+      {line.summary && (
+        <p className={lead ? 'otw-lead__summary mt-2' : 'mt-1 text-sm leading-relaxed text-gray-700'}>
+          {line.summary}
+        </p>
+      )}
+      {meta && <p className="mt-1.5 text-xs font-medium text-stone-600">{meta}</p>}
     </li>
   )
 }
@@ -179,7 +190,7 @@ function MeetingLine({ line }: { line: EditionLine }) {
   return (
     <li className="py-3">
       <Headline line={line} fallback="Meeting recording" />
-      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), 'Recording', decisions].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-stone-600">{[dayLabel(line.occurred_on), 'Recording', decisions].filter(Boolean).join(' · ')}</p>
     </li>
   )
 }
@@ -187,21 +198,21 @@ function MeetingLine({ line }: { line: EditionLine }) {
 function TopicLine({ line }: { line: EditionLine }) {
   const to = storyLink(line)
   const title = to && !line.summary ? (
-    <Link to={to} className="font-semibold text-gray-900 hover:underline">
+    <Link to={to} className="otw-serif font-bold text-gray-900 hover:underline">
       {line.title}
     </Link>
   ) : (
-    <span className="font-semibold">{line.title}</span>
+    <span className="otw-serif font-bold">{line.title}</span>
   )
   return (
     <li className="py-3">
-      <p className="text-gray-900">
+      <p className="text-[15px] leading-snug text-gray-900">
         {title} came up in {plural(line.meeting_count ?? 1, 'meeting')}
       </p>
-      {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
+      {line.summary && <p className="mt-1 text-sm leading-relaxed text-gray-700">{highlightSnippet(line.summary)}</p>}
       {to && line.summary && (
-        <Link to={to} className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
-          Hear it in the meeting
+        <Link to={to} className="mt-1 inline-block text-xs font-semibold text-[#1d6b5f] hover:underline">
+          Hear it in the meeting →
         </Link>
       )}
     </li>
@@ -210,10 +221,10 @@ function TopicLine({ line }: { line: EditionLine }) {
 
 function UpcomingLine({ line }: { line: EditionLine }) {
   return (
-    <li className="py-3">
+    <li className="py-2.5">
       <p className="font-semibold text-gray-900">{line.title ?? 'Agenda item'}</p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-stone-600">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name].filter(Boolean).join(' · ')}</p>
       {/* We hold no page for an upcoming item, so its source is a link of its own, named as the source (#4893). It may be an
           agenda or a meeting notice, so it says only that it is the source. */}
       {line.source_url && (
@@ -225,8 +236,8 @@ function UpcomingLine({ line }: { line: EditionLine }) {
   )
 }
 
-function Line({ line }: { line: EditionLine }) {
-  if (line.source_kind === 'decision') return <DecisionLine line={line} />
+function Line({ line, lead = false }: { line: EditionLine; lead?: boolean }) {
+  if (line.source_kind === 'decision') return <DecisionLine line={line} lead={lead} />
   if (line.source_kind === 'meeting') return <MeetingLine line={line} />
   if (line.source_kind === 'topic') return <TopicLine line={line} />
   return <UpcomingLine line={line} />
@@ -234,37 +245,53 @@ function Line({ line }: { line: EditionLine }) {
 
 function Section({
   title,
+  kicker,
   lines,
   rollup,
   empty,
   testId,
   note = null,
+  twoCol = false,
+  leadFirst = false,
+  compact = false,
 }: {
   title: string
+  kicker?: string
   lines: EditionLine[]
   rollup: boolean
   empty: string | null
   testId: string
   note?: string | null
+  twoCol?: boolean
+  leadFirst?: boolean
+  compact?: boolean
 }) {
   if (lines.length === 0 && empty == null) return null
+  const sorted = [...lines].sort((x, y) => x.rank_in_section - y.rank_in_section)
+  const useLead = leadFirst && !rollup && sorted.length > 0 && sorted[0]!.source_kind === 'decision'
+  const leadLine = useLead ? sorted[0]! : null
+  const restLines = useLead ? sorted.slice(1) : sorted
+
   return (
-    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid={testId}>
-      <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
+    <section className={compact ? 'otw-rail-section' : 'otw-section'} data-testid={testId}>
+      <div className={compact ? 'mb-2 flex flex-wrap items-baseline justify-between gap-2' : 'otw-section__head'}>
+        <h2 className={compact ? 'otw-rail-section__title' : 'otw-section__title'}>{title}</h2>
+        {kicker && !compact && <span className="otw-section__kicker">{kicker}</span>}
+      </div>
       {note && lines.length > 0 && (
-        <p className="mb-1 text-sm text-gray-600" data-testid={`${testId}-note`}>
+        <p className="mb-2 text-sm text-stone-600" data-testid={`${testId}-note`}>
           {note}
         </p>
       )}
       {lines.length === 0 ? (
-        <p className="text-sm text-gray-600">{empty}</p>
+        <p className="text-sm italic text-stone-600">{empty}</p>
       ) : rollup ? (
         groupByGovernment(lines).map((g) => (
           <Fragment key={g.id}>
-            <h3 className="mt-3 text-sm font-semibold text-gray-700" data-testid="government">
+            <h3 className="mt-3 border-b border-stone-200 pb-1 text-xs font-bold tracking-wider text-stone-700" data-testid="government">
               {g.name}
             </h3>
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-stone-200/80">
               {g.lines.map((l) => (
                 <Line key={l.weekly_edition_item_id} line={l} />
               ))}
@@ -272,12 +299,181 @@ function Section({
           </Fragment>
         ))
       ) : (
-        <ul className="divide-y divide-gray-100">
-          {lines.map((l) => (
-            <Line key={l.weekly_edition_item_id} line={l} />
-          ))}
-        </ul>
+        <>
+          {leadLine && (
+            <ul className="list-none">
+              <Line line={leadLine} lead />
+            </ul>
+          )}
+          {restLines.length > 0 && (
+            <ul className={twoCol ? 'grid gap-x-6 divide-y divide-stone-200/80 sm:grid-cols-2 sm:divide-y-0' : 'divide-y divide-stone-200/80'}>
+              {restLines.map((l) => (
+                <Line key={l.weekly_edition_item_id} line={l} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
+    </section>
+  )
+}
+
+/** Local newsroom headlines about this town, pulled from the site's existing news feed (#4219). */
+function LocalNewsRail({ jurisdictionId, shortPlace }: { jurisdictionId: string; shortPlace: string }) {
+  const { data } = usePlaceNews(jurisdictionId)
+  if (!data || data.items.length === 0) return null
+  const items = data.items.slice(0, 5)
+  return (
+    <section className="otw-rail-section" aria-labelledby="otw-local-news" data-testid="otw-local-news">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="otw-local-news" className="otw-rail-section__title">
+          {shortPlace} in the News
+        </h2>
+        <Link to={townPath(jurisdictionId, 'news')} className="text-xs font-semibold text-[#1d6b5f] hover:underline">
+          {data.total > items.length ? `All ${data.total.toLocaleString()} →` : 'More →'}
+        </Link>
+      </div>
+      <ul className="divide-y divide-stone-200/80">
+        {items.map((n) => (
+          <li key={n.news_story_id} className="py-2.5">
+            <p className="text-[11px] font-semibold tracking-wide text-[#1d6b5f]">
+              {[n.publisher, newsDate(n.story_at, n.story_at_precision)].filter(Boolean).join(' · ')}
+            </p>
+            <h3 className="otw-serif mt-0.5 text-sm font-bold leading-snug text-gray-900">
+              {n.url_kind === 'search' ? (
+                n.title
+              ) : (
+                <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                  {n.title}
+                </a>
+              )}
+            </h3>
+            {n.url_kind === 'search' && (
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-block text-xs font-semibold text-[#1d6b5f] underline">
+                Search for this story
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Community calendar: upcoming local events from the site's existing events feed (#4223). */
+function EventsRail({ jurisdictionId, shortPlace }: { jurisdictionId: string; shortPlace: string }) {
+  const { data } = usePlaceEvents(jurisdictionId)
+  if (!data || data.events.length === 0) return null
+  const events = data.events.slice(0, 5)
+  return (
+    <section className="otw-rail-section" aria-labelledby="otw-events" data-testid="otw-events">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="otw-events" className="otw-rail-section__title">
+          Community Calendar
+        </h2>
+        <Link to={townPath(jurisdictionId, 'events')} className="text-xs font-semibold text-[#1d6b5f] hover:underline">
+          {data.total > events.length ? `All ${data.total.toLocaleString()} →` : 'All events →'}
+        </Link>
+      </div>
+      <ul className="divide-y divide-stone-200/80">
+        {events.map((e) => {
+          const d = parseIsoDate(e.event_date.slice(0, 10))
+          const month = MONTHS[d.getUTCMonth()]?.slice(0, 3) ?? ''
+          const day = String(d.getUTCDate()).padStart(2, '0')
+          const where = [e.location ?? e.host_name, e.start_time ? clockLabel(e.start_time) : null].filter(Boolean).join(' · ')
+          return (
+            <li key={e.local_event_id} className="flex gap-3 py-2.5">
+              <time className="otw-event-date" dateTime={e.event_date.slice(0, 10)}>
+                <span className="otw-event-date__month">{month}</span>
+                <span className="otw-event-date__day">{day}</span>
+              </time>
+              <div className="min-w-0 flex-1">
+                <h3 className="otw-serif text-sm font-bold leading-snug text-gray-900">
+                  {isWebUrl(e.source_url) ? (
+                    <a href={e.source_url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      {e.title}
+                    </a>
+                  ) : (
+                    e.title
+                  )}
+                </h3>
+                {where && <p className="mt-0.5 text-xs text-stone-600">{where}</p>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {events.some((e) => e.host_kind === 'ticketmaster') && (
+        <p className="mt-2 text-[11px] text-stone-500">Some shows at public venues in {shortPlace} are listed from Ticketmaster.</p>
+      )}
+    </section>
+  )
+}
+
+/** Public-safety news briefs when available for this town (#5009). */
+function PublicSafetyRail({ jurisdictionId }: { jurisdictionId: string }) {
+  const { data } = usePlacePublicSafetyNews(jurisdictionId)
+  if (!data || data.items.length === 0) return null
+  const items = data.items.slice(0, 3)
+  return (
+    <section className="otw-rail-section" aria-labelledby="otw-public-safety" data-testid="otw-public-safety">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="otw-public-safety" className="otw-rail-section__title">
+          Public Safety Briefs
+        </h2>
+        <Link to={townPath(jurisdictionId, 'public-safety')} className="text-xs font-semibold text-[#1d6b5f] hover:underline">
+          More →
+        </Link>
+      </div>
+      <ul className="divide-y divide-stone-200/80">
+        {items.map((n) => (
+          <li key={n.news_story_id} className="py-2">
+            <h3 className="otw-serif text-sm font-bold leading-snug text-gray-900">
+              {n.url_kind === 'search' ? (
+                n.title
+              ) : (
+                <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                  {n.title}
+                </a>
+              )}
+            </h3>
+            <p className="mt-0.5 text-[11px] text-stone-600">
+              {[n.publisher, newsDate(n.story_at, n.story_at_precision)].filter(Boolean).join(' · ')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Classic newspaper index pointing readers to every desk of the town's pages. */
+function SectionsDesk({ jurisdictionId, shortPlace }: { jurisdictionId: string; shortPlace: string }) {
+  const links = [
+    { label: 'Front Page', to: townPath(jurisdictionId) },
+    { label: 'Government', to: townPath(jurisdictionId, 'government') },
+    { label: 'Schools', to: townPath(jurisdictionId, 'schools') },
+    { label: 'Public Safety', to: townPath(jurisdictionId, 'public-safety') },
+    { label: 'Community', to: townPath(jurisdictionId, 'community') },
+    { label: 'Events', to: townPath(jurisdictionId, 'events') },
+    { label: 'Local News', to: townPath(jurisdictionId, 'news') },
+    { label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
+    { label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
+  ]
+  return (
+    <section className="otw-rail-section" aria-labelledby="otw-desk">
+      <h2 id="otw-desk" className="otw-rail-section__title mb-2">
+        Inside {shortPlace}
+      </h2>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+        {links.map((item) => (
+          <li key={item.label}>
+            <Link to={item.to} className="text-[#1d6b5f] hover:underline">
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -300,15 +496,18 @@ export function groupArchive(editions: EditionSummary[]): { year: string; months
 function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }: { jurisdictionId: string; editions: EditionSummary[]; current?: string | null; title?: string }) {
   if (editions.length === 0) return null
   return (
-    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid="archive">
-      <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
+    <section className="otw-section" data-testid="archive">
+      <div className="otw-section__head">
+        <h2 className="otw-section__title">{title}</h2>
+        <span className="otw-section__kicker">Back Issues</span>
+      </div>
       {groupArchive(editions).map(({ year, months }) => (
         <details key={year} open={year === (current ?? editions[0]!.week_start).slice(0, 4)} className="mb-2">
-          <summary className="cursor-pointer font-semibold text-gray-700">{year}</summary>
+          <summary className="otw-serif cursor-pointer font-bold text-stone-800">{year}</summary>
           {months.map(({ month, weeks }) => (
             <div key={month} className="mt-2">
-              <h3 className="text-sm font-semibold text-gray-600">{month}</h3>
-              <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+              <h3 className="text-xs font-bold tracking-wider text-stone-600">{month}</h3>
+              <ul className="mt-1 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                 {weeks.map((w) => (
                   <li key={w.week_start} className="text-sm">
                     {w.week_start === current ? (
@@ -318,7 +517,7 @@ function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }
                         {weekLabel(w.week_start)}
                       </Link>
                     )}{' '}
-                    <span className="text-gray-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
+                    <span className="text-stone-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
                   </li>
                 ))}
               </ul>
@@ -330,10 +529,10 @@ function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }
   )
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-screen page-bg">
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">{children}</div>
+      <div className={`mx-auto px-4 py-8 sm:px-6 ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>{children}</div>
     </div>
   )
 }
@@ -341,8 +540,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Message({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return (
     <Shell>
-      <div className="rounded-lg border border-gray-200 bg-white p-10 text-center text-gray-600" data-testid={testId}>
-        <h1 className="mb-2 text-2xl font-bold text-gray-900">{NEWSLETTER_NAME}</h1>
+      <div className="otw-paper rounded-sm p-10 text-center text-stone-600" data-testid={testId}>
+        <h1 className="otw-serif mb-2 text-2xl font-bold text-gray-900">{NEWSLETTER_NAME}</h1>
         {children}
       </div>
     </Shell>
@@ -352,8 +551,9 @@ function Message({ children, testId }: { children: React.ReactNode; testId?: str
 /** Get this town's weekly email, on the edition itself and on its archive (#4251). */
 function GetByEmail({ jurisdictionId, place }: { jurisdictionId: string; place: string }) {
   return (
-    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" aria-labelledby="get-by-email" data-testid="get-by-email">
-      <h2 id="get-by-email" className="mb-3 text-lg font-bold text-gray-900">Get {NEWSLETTER_NAME} · {place} every Monday</h2>
+    <section className="otw-subscribe" aria-labelledby="get-by-email" data-testid="get-by-email">
+      <p className="otw-section__kicker mb-1">Home Delivery · Free Weekly Email</p>
+      <h2 id="get-by-email" className="otw-serif mb-3 text-lg font-bold text-gray-900">Get {NEWSLETTER_NAME} · {place} every Monday</h2>
       <NewsletterSignup jurisdictionId={jurisdictionId} placeName={place} showEditionLink={false} />
     </section>
   )
@@ -383,12 +583,12 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
   const allPassed = nextWeekAll.length > 0 && nextWeekLines.length === 0
   const comingUp = allPassed ? (
     <p className="mb-6 text-sm" data-testid="next_week-later">
-      <Link to={townPath(id, 'meetings')} className="text-[#1d6b5f] hover:underline">
-        See the next meetings in {shortPlace}
+      <Link to={townPath(id, 'meetings')} className="font-semibold text-[#1d6b5f] hover:underline">
+        See the next meetings in {shortPlace} →
       </Link>
     </p>
   ) : (
-    <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+    <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty="No agenda posted yet." testId="next_week" compact />
   )
   const topicLines = section('topics').length
   const topicNote =
@@ -397,70 +597,133 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
       : null
 
   return (
-    <Shell>
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">{newsletterTitle(place)}</h1>
-        <p className="mt-1 text-lg text-gray-700" data-testid="edition-week">{label}</p>
-        {rollup && <p className="text-sm font-medium text-gray-500">County edition: the county and every place in it</p>}
-        {edition.is_quiet ? (
-          <p className="mt-2 text-gray-700" data-testid="quiet">
-            No meetings were recorded in {shortPlace} this week.
+    <Shell wide>
+      <article className="otw-paper px-5 py-6 sm:px-8 sm:py-8">
+        <header className="otw-masthead mb-8">
+          <p className="otw-masthead__kicker">
+            {rollup ? 'County edition · The county and every place in it' : 'Community Weekly Edition · Public Record'}
           </p>
-        ) : (
-          <p className="mt-2 text-gray-700" data-testid="counts">
-            {countsLine(edition, section('meetings'), section('decisions').length)}
-          </p>
-        )}
-        {edition.pending_analysis_count > 0 && edition.pending_analysis_count < edition.meeting_count && (
-          <p className="mt-1 text-sm text-gray-600">
-            {edition.pending_analysis_count === 1
-              ? '1 meeting is still being analysed'
-              : `${edition.pending_analysis_count.toLocaleString()} meetings are still being analysed`}
-          </p>
-        )}
-        <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Other weeks">
-          {edition.previous_week_start ? (
-            <Link to={`/this-week/${encodeURIComponent(id)}/${edition.previous_week_start}`} className="text-[#1d6b5f] hover:underline">
-              {otherWeekLabel(edition.week_start, edition.previous_week_start, 'previous')}
-            </Link>
-          ) : null}
-          {edition.next_week_start ? (
-            <Link to={`/this-week/${encodeURIComponent(id)}/${edition.next_week_start}`} className="text-[#1d6b5f] hover:underline">
-              {otherWeekLabel(edition.week_start, edition.next_week_start, 'next')}
-            </Link>
-          ) : null}
-          <Link to={`/jurisdiction/${encodeURIComponent(id)}/meetings`} className="text-gray-600 hover:underline">
-            {shortPlace} meetings and documents
-          </Link>
-        </nav>
-      </header>
-
-      {edition.is_quiet ? (
-        <>
-          {comingUp}
-          <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
-          {edition.last_meeting_week_start && (
-            <p className="mb-6 text-sm" data-testid="last-meeting-week">
-              <Link to={`/this-week/${encodeURIComponent(id)}/${edition.last_meeting_week_start}`} className="text-[#1d6b5f] hover:underline">
-                The last week with meetings: {weekLabel(edition.last_meeting_week_start)}
-              </Link>
+          <h1 className="otw-masthead__title">{newsletterTitle(place)}</h1>
+          <div className="otw-masthead__rule">
+            <span className="font-semibold text-stone-900" data-testid="edition-week">{label}</span>
+            {edition.is_quiet ? (
+              <span data-testid="quiet">No meetings were recorded in {shortPlace} this week.</span>
+            ) : (
+              <span data-testid="counts">{countsLine(edition, section('meetings'), section('decisions').length)}</span>
+            )}
+            <span>{edition.is_live ? 'This week so far' : 'Weekly edition'}</span>
+          </div>
+          {edition.pending_analysis_count > 0 && edition.pending_analysis_count < edition.meeting_count && (
+            <p className="mt-2 text-xs italic text-stone-600">
+              {edition.pending_analysis_count === 1
+                ? '1 meeting is still being analysed'
+                : `${edition.pending_analysis_count.toLocaleString()} meetings are still being analysed`}
             </p>
           )}
-        </>
-      ) : (
-        <>
-          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty={null} testId="decisions" />
-          <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
-          {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
-          <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />
-          {comingUp}
-          <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
-        </>
-      )}
+          <nav className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm" aria-label="Other weeks">
+            {edition.previous_week_start ? (
+              <Link to={`/this-week/${encodeURIComponent(id)}/${edition.previous_week_start}`} className="font-medium text-[#1d6b5f] hover:underline">
+                {otherWeekLabel(edition.week_start, edition.previous_week_start, 'previous')}
+              </Link>
+            ) : null}
+            {edition.next_week_start ? (
+              <Link to={`/this-week/${encodeURIComponent(id)}/${edition.next_week_start}`} className="font-medium text-[#1d6b5f] hover:underline">
+                {otherWeekLabel(edition.week_start, edition.next_week_start, 'next')}
+              </Link>
+            ) : null}
+            <Link to={`/jurisdiction/${encodeURIComponent(id)}/meetings`} className="text-stone-600 hover:underline">
+              {shortPlace} meetings and documents
+            </Link>
+          </nav>
+        </header>
 
-      {/* #4251: the reader has just read one, so this is where to ask. */}
-      <GetByEmail jurisdictionId={id} place={shortPlace} />
-      <Archive jurisdictionId={id} editions={archive} current={edition.week_start} />
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            {edition.is_quiet ? (
+              <>
+                <section className="otw-section">
+                  <div className="otw-section__head">
+                    <h2 className="otw-section__title">A Quiet Week at City Hall</h2>
+                    <span className="otw-section__kicker">This Edition</span>
+                  </div>
+                  <p className="otw-lead__summary">
+                    No meetings were recorded in {shortPlace} during {label}. Check the local news, community calendar, and upcoming meetings in the right column.
+                  </p>
+                  {edition.last_meeting_week_start && (
+                    <p className="mt-3 text-sm" data-testid="last-meeting-week">
+                      <Link to={`/this-week/${encodeURIComponent(id)}/${edition.last_meeting_week_start}`} className="font-semibold text-[#1d6b5f] hover:underline">
+                        The last week with meetings: {weekLabel(edition.last_meeting_week_start)} →
+                      </Link>
+                    </p>
+                  )}
+                </section>
+                <Section
+                  title="Analysed since last week"
+                  kicker="Late to Press"
+                  lines={section('analysed_since')}
+                  rollup={rollup}
+                  empty={null}
+                  testId="analysed_since"
+                />
+              </>
+            ) : (
+              <>
+                <Section
+                  title="Decisions made"
+                  kicker="Front Page"
+                  lines={section('decisions')}
+                  rollup={rollup}
+                  empty={null}
+                  testId="decisions"
+                  leadFirst
+                  twoCol
+                />
+                <Section
+                  title="Meetings held"
+                  kicker="Public Record"
+                  lines={section('meetings')}
+                  rollup={rollup}
+                  empty="No recording link for this week's meetings."
+                  testId="meetings"
+                  twoCol
+                />
+                {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
+                <Section
+                  title="What came up"
+                  kicker="Around the Chamber"
+                  lines={section('topics')}
+                  rollup={rollup}
+                  empty={null}
+                  testId="topics"
+                  note={topicNote}
+                  twoCol
+                />
+                <Section
+                  title="Analysed since last week"
+                  kicker="Late to Press"
+                  lines={section('analysed_since')}
+                  rollup={rollup}
+                  empty={null}
+                  testId="analysed_since"
+                />
+              </>
+            )}
+          </div>
+
+          <aside className="otw-rail min-w-0" aria-label="Around town">
+            {comingUp}
+            <LocalNewsRail jurisdictionId={id} shortPlace={shortPlace} />
+            <EventsRail jurisdictionId={id} shortPlace={shortPlace} />
+            <PublicSafetyRail jurisdictionId={id} />
+            <SectionsDesk jurisdictionId={id} shortPlace={shortPlace} />
+          </aside>
+        </div>
+
+        {/* #4251: the reader has just read one, so this is where to ask. */}
+        <GetByEmail jurisdictionId={id} place={shortPlace} />
+        <Archive jurisdictionId={id} editions={archive} current={edition.week_start} />
+        <p className="otw-neutral" data-testid="neutral-line">{NEUTRAL_LINE}</p>
+      </article>
     </Shell>
   )
 }
@@ -497,18 +760,22 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
     )
   }
   return (
-    <Shell>
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Past newsletters · {place ?? 'this place'}</h1>
-        <p className="mt-2 text-gray-700">Newest first.</p>
-        <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Newsletter">
-          <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
-            Read the latest
-          </Link>
-        </nav>
-      </header>
-      <GetByEmail jurisdictionId={jurisdictionId} place={(place ?? 'this place').split(',')[0] ?? 'this place'} />
-      <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
+    <Shell wide>
+      <article className="otw-paper px-5 py-6 sm:px-8 sm:py-8">
+        <header className="otw-masthead mb-8">
+          <p className="otw-masthead__kicker">Back Issues · Complete Archive</p>
+          <h1 className="otw-masthead__title">Past newsletters · {place ?? 'this place'}</h1>
+          <div className="otw-masthead__rule justify-center">
+            <span>Newest first</span>
+            <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="font-semibold text-[#1d6b5f] hover:underline">
+              Read the latest →
+            </Link>
+          </div>
+        </header>
+        <GetByEmail jurisdictionId={jurisdictionId} place={(place ?? 'this place').split(',')[0] ?? 'this place'} />
+        <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
+        <p className="otw-neutral" data-testid="neutral-line">{NEUTRAL_LINE}</p>
+      </article>
     </Shell>
   )
 }
