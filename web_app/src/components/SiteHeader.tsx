@@ -23,11 +23,12 @@ import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
+import HeaderSearch from './HeaderSearch'
 import AlertBell from './AlertBell'
 import { ALERTS_PATH } from '../lib/siteAlerts'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
-import { jumpToSection, sectionSearchHref } from '../utils/searchSection'
+import { jumpToSection, searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
 import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
 import { PLAIN_NAMES } from '../utils/plainNames'
 
@@ -153,6 +154,11 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 /* Phones (#1566): one row of brand · State/National · account. The links are in the bar at the bottom
    (PhoneNav, #4138) and the account menu. */
 .site-header .sh-dd-nav, .site-header .sh-dd-sep { display: none; }
+.site-header .sh-search { position: relative; flex: 1 1 260px; min-width: 200px; max-width: 420px; }
+.site-header .sh-search input { width: 100%; height: 40px; padding: 0 16px 0 42px; border: 1.5px solid #78716c; border-radius: 999px; background: #f5f5f4; color: #1c1917; font: inherit; font-size: 15px; text-overflow: ellipsis; }
+.site-header .sh-search input:focus { outline: 2px solid #0f766e; outline-offset: 1px; background: #fff; }
+.site-header .sh-search-icon { position: absolute; left: 14px; top: 10px; width: 20px; height: 20px; color: #292524; pointer-events: none; }
+.site-header .sh-search [role="listbox"] { min-width: min(520px, 90vw); }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { flex-wrap: nowrap; gap: 8px; }
   .site-header .sh-brand-text { display: none; }
@@ -385,6 +391,16 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     jumpToSection(el)
   })
   const nav = { current: currentSection, href: sectionHref, go: goSection }
+  // The box searches what is being read: the country from National, the reader's place from Your Town and elsewhere.
+  const headerPlaceNow = placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : null
+  const searchPlace =
+    currentSection === 'national' && !pageTown
+      ? {}
+      : pageTown
+        ? townSearchPlace({ stateCode: pageTown.stateCode, name: pageTown.city! }, pagePlaceQuery.data)
+        : headerPlaceNow
+          ? { stateCode: headerPlaceNow.stateCode, city: headerPlaceNow.city ?? '', label: searchScopeLabel(headerPlaceNow.stateCode, headerPlaceNow.city ?? '') }
+          : {}
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
   const onDataExplorer = isDataExplorerPath(location.pathname)
@@ -500,7 +516,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </div>
 
         <nav className="sh-nav" aria-label="Main">
-          {([['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+          {/* The search page has its own box. */}
+          {location.pathname !== '/search' && <HeaderSearch place={searchPlace} />}
+          {([['how-it-works', 'How it works']] as const).map(([section, label]) => (
             <a
               key={section}
               href={sectionHref(section)}

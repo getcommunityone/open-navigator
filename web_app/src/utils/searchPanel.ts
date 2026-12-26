@@ -61,6 +61,10 @@ export function searchPanel(input: {
   query: string
   recent: Recent[]
   questions: PanelQuestion[]
+  /** The most discussed in the scope, for an empty box. */
+  top?: PanelQuestion[]
+  /** The scope those are from: "National" or a state. */
+  where?: string
   results?: Record<string, PanelResult[] | undefined>
 }): PanelGroup[] {
   const typed = input.query.trim()
@@ -75,7 +79,10 @@ export function searchPanel(input: {
     groups = [
       { title: 'Recent', row: true, options: visits.map((r) => ({ label: r.label, icon: 'visit', url: r.url, kind: r.kind })) },
       { title: visits.length ? undefined : 'Recent', options: searched.slice(0, 3).map(again) },
-      { title: 'Try searching for', options: top.slice(0, 5).map(ask) },
+      {
+        title: input.where ? `Try searching for · ${input.where}` : 'Try searching for',
+        options: [...(input.top ?? input.questions)].sort((a, b) => b.discussion_meeting_count - a.discussion_meeting_count).slice(0, 5).map(ask),
+      },
     ]
   } else {
     const words = typed.toLowerCase().split(/\s+/)

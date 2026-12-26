@@ -1,6 +1,7 @@
 import AllResults from '../components/search/AllResults'
 import SearchPanel from '../components/search/SearchPanel'
-import { searchPanel, type PanelOption, type PanelQuestion } from '../utils/searchPanel'
+import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
+import type { PanelOption } from '../utils/searchPanel'
 import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
 import { asksForSearch, jumpToSection, SEARCH_HASH, SEARCH_OWN_STATE, SEARCH_SECTION_ID, searchScopeLabel, TOWN_LEFT_OUT, type SearchPlace } from '../utils/searchSection'
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
@@ -17,7 +18,7 @@ import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
+import { fetchTabCounts } from '../lib/searchTabCounts'
 import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
@@ -724,20 +725,8 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   const selectedBody = selectedState ? sanitizeBody(searchParams.get('body') || '', selectedCity, placeBodies) : ''
   const selectedBodyLabel = placeBodies?.find((b) => b.body_type === selectedBody)?.body_type_label || ''
 
-  // Debounced query for autocomplete
-  const [debouncedQuery, setDebouncedQuery] = useState(query)
-  
   const searchInputRef = useRef<HTMLInputElement>(null)
   const searchContainerRef = useRef<HTMLFormElement>(null)
-
-  // Debounce the query for autocomplete (300ms delay)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(query)
-    }, 300)
-    
-    return () => clearTimeout(timer)
-  }, [query])
 
   // Close suggestions dropdown when clicking outside
   useEffect(() => {
@@ -755,53 +744,14 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     }
   }, [showSuggestions]);
 
-  // Preview/autocomplete query for search suggestions (uses debounced query)
-  const { data: previewResults, isFetching: isFetchingPreview } = useQuery<SearchResponse>({
-    queryKey: ['search-preview', debouncedQuery, selectedState, selectedCity],
-    queryFn: async () => {
-      if (!debouncedQuery || debouncedQuery.length < 2) return null
-      
-      const params: any = {
-        q: debouncedQuery,
-        // #4139: at most four types per pause in typing (was nine), so a preview sends at most eight queries.
-        types: PREVIEW_TYPES.filter((t) => allowedTypes.includes(t)).join(','),
-        limit: 3,
-        // Keep preview balanced across types so one high-scoring category never crowds out others.
-        per_type: 'true',
-      }
-      
-      if (selectedState) {
-        params.state = selectedState
-      }
-      if (selectedCity) {
-        params.city = selectedCity
-      }
-      
-      // Include full text if enabled
-      if (includeFullText) {
-        params.full_text = 'true'
-      }
-      
-      const response = await api.get('/search/', { params })
-      return response.data
-    },
-    enabled: !section && debouncedQuery.length >= 2 && showSuggestions,
-    staleTime: 5000 // Cache for 5 seconds to avoid excessive requests
-  })
-
   const [recent, setRecent] = useState(readRecent)
-  const { data: askedQuestions } = useQuery<PanelQuestion[]>({
-    queryKey: ['search-start-questions'],
-    queryFn: async () => (await api.get('/policy-question/')).data,
-    staleTime: 60 * 60_000,
-    enabled: showSuggestions,
+  const { panel, loading: suggesting } = useSearchSuggestions({
+    query,
+    open: showSuggestions,
+    recent,
+    fullText: includeFullText,
+    scope: { stateCode: selectedState || undefined, city: selectedCity || undefined, countyFips: place?.countyFips },
   })
-  const matching = query.trim().length >= 2
-  const stale = query !== debouncedQuery || isFetchingPreview
-  const panel = useMemo(
-    () => searchPanel({ query, recent, questions: askedQuestions ?? [], results: stale ? undefined : previewResults?.results }),
-    [query, recent, askedQuestions, stale, previewResults],
-  )
   const panelOptions = panel.flatMap((group) => group.options)
   const panelOpen = showSuggestions && panelOptions.length > 0
 
@@ -2016,7 +1966,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
               <SearchPanel
                 groups={panel}
                 active={activeSuggestionIdx}
-                loading={matching && stale}
+                loading={suggesting}
                 onPick={pickOption}
                 onClear={() => {
                   clearRecent()
