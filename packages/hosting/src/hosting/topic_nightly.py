@@ -70,6 +70,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     # The counts every map and share reads (#5103). They used to refresh only by hand, so the maps fell behind.
     "topic_meeting",
     "meeting_video_jurisdiction",  # the government each meeting is counted for on the question maps (#5155)
+    "int_civic__decision_place",  # keep decision governments current with newly analysed decisions (#5337)
     "topic_meeting_year",
     "recorded_meeting_year",
     "recorded_meeting_county",
