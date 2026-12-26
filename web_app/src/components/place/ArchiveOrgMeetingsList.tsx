@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchArchiveOrgMeetings, fetchArchiveOrgTranscript } from '../../api/internetArchiveMeetings'
+import DateBadge from '../DateBadge'
+import { badgeDateParts } from '../../utils/badgeDate'
 
 const DEFAULT_SINCE = '2026-11-20'
 
@@ -150,11 +152,13 @@ export default function ArchiveOrgMeetingsList({
           return (
             <li key={m.identifier} className="py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
+                <DateBadge date={m.meeting_date} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-stone-600">
-                    {formatDate(m.meeting_date)}
-                    {m.creator ? ` · ${m.creator}` : ''}
-                  </p>
+                  {(!badgeDateParts(m.meeting_date) || m.creator) && (
+                    <p className="text-xs font-medium text-stone-600">
+                      {[badgeDateParts(m.meeting_date) ? null : formatDate(m.meeting_date), m.creator].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-base font-semibold text-stone-900">
                     {m.title ?? m.identifier}
                   </p>

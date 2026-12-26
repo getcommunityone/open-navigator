@@ -95,10 +95,11 @@ function MeetingsPage() {
             </div>
           )}
           <MeetingHighlights data={data} placeLabel={place.name} quietWhenEmpty />
-          <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          {/* #5402: the searchable list sits above the long list of decided items, so a reader can reach it. */}
           <div className="mt-10">
             <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           </div>
+          <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
         </div>

@@ -313,7 +313,7 @@ async def list_openpublica_meetings(
     jurisdiction_id: Optional[str] = Query(None, description="Our jurisdiction id."),
     state: Optional[str] = Query(None, description="2-letter code or full state name."),
     city: Optional[str] = Query(None, description="Place name (ILIKE on jurisdiction_name)."),
-    q: Optional[str] = Query(None, description="Free text (ILIKE) over title, body and summary."),
+    q: Optional[str] = Query(None, description="Free text (ILIKE) over title, body and topic names."),
     exclude_ours: bool = Query(False, description="Leave out recordings we also analysed ourselves."),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -336,7 +336,13 @@ async def list_openpublica_meetings(
     if city and city.strip():
         add("m.jurisdiction_name ILIKE $?", f"%{city.strip()}%")
     if q and q.strip():
-        add("(m.title ILIKE $? OR m.body_name ILIKE $? OR m.summary ILIKE $?)", f"%{q.strip()}%")
+        # Not the summary: it is matched before redaction, so a search for a private person's name would find them.
+        add(
+            "(m.title ILIKE $? OR m.body_name ILIKE $? OR EXISTS (SELECT 1 FROM jsonb_array_elements("
+            "CASE WHEN jsonb_typeof(m.topics::jsonb) = 'array' THEN m.topics::jsonb ELSE '[]'::jsonb END) t "
+            "WHERE t->>'topic' ILIKE $?))",
+            f"%{q.strip()}%",
+        )
     where = " AND ".join(clauses)
 
     with tracer.start_as_current_span("openpublica-meetings-list") as span:
