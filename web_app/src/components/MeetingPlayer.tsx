@@ -8,7 +8,7 @@ import {
   MapPinIcon,
 } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { extractKeywords, findBestMatch, findItemStart } from '../lib/transcriptMatch'
+import { extractKeywords, findBestMatch, findItemStart, isConfidentMatch } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
@@ -131,7 +131,10 @@ export default function MeetingPlayer({
   // by IDF-weighted keyword matching against the page's target text.
   const match = useMemo(() => {
     if (!targetText || cues.length === 0) return null
-    return targetIsItem ? findItemStart(cues, targetText) : findBestMatch(cues, extractKeywords(targetText))
+    if (targetIsItem) return findItemStart(cues, targetText)
+    const keywords = extractKeywords(targetText)
+    const m = findBestMatch(cues, keywords)
+    return isConfidentMatch(m, keywords.length) ? m : null
   }, [cues, targetText, targetIsItem])
 
   const highlightSet = useMemo(
