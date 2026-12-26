@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
 import { XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { buildCueIndex, extractKeywords, findBestMatchIndexed, type Cue } from '../lib/transcriptMatch'
+import { buildCueIndex, extractKeywords, findBestMatchIndexed, findItemStart, type Cue } from '../lib/transcriptMatch'
 
 /**
  * MeetingVideoContext — "evidence links" model for the decision page.
@@ -40,6 +40,10 @@ interface MeetingVideoCtx {
   hasVideoId: boolean
   resolve: (text: string) => Resolved | null
   playClip: (text: string) => void
+  /** Where the meeting takes up this page's item (`itemText`), or null when we can't be sure (#5367). */
+  item: Resolved | null
+  /** Play from that moment, or the full recording from the start when there is none. */
+  playItem: () => void
 }
 
 const Ctx = createContext<MeetingVideoCtx | null>(null)
@@ -60,10 +64,13 @@ function fmt(totalSeconds: number): string {
 export function MeetingVideoProvider({
   videoId,
   caption,
+  itemText,
   children,
 }: {
   videoId?: string | null
   caption?: string
+  /** The page's own agenda item (headline and decision), for the Watch button's start time. */
+  itemText?: string
   children: ReactNode
 }) {
   const playerRef = useRef<ReactPlayer>(null)
@@ -73,6 +80,8 @@ export function MeetingVideoProvider({
   const [ready, setReady] = useState(false)
   const pendingRef = useRef<number | null>(null) // seek queued until player ready
   const [active, setActive] = useState<Resolved | null>(null)
+  // The first moment asked for. The player is built with it, so a phone that waits for a second tap still starts there.
+  const [firstStart, setFirstStart] = useState(0)
 
   const { data } = useQuery({
     queryKey: ['meeting-transcript', videoId],
@@ -112,17 +121,27 @@ export function MeetingVideoProvider({
     }
   }, [ready])
 
-  const playClip = useCallback(
-    (text: string) => {
-      const resolved = matchText(text)
-      const seconds = resolved?.seconds ?? 0
-      setActive(resolved ?? { seconds: 0, label: fmt(0), cueText: '' })
+  const item = useMemo<Resolved | null>(() => {
+    const m = videoId && itemText ? findItemStart(cueIndex.cues, itemText) : null
+    if (!m) return null
+    const cueText = m.windowIndices.map((i) => cueIndex.cues[i].text).join(' ')
+    return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText }
+  }, [videoId, itemText, cueIndex])
+
+  const play = useCallback(
+    (moment: Resolved | null) => {
+      const seconds = moment?.seconds ?? 0
+      setActive(moment ?? { seconds: 0, label: fmt(0), cueText: '' })
+      if (!mounted) setFirstStart(Math.floor(seconds))
       setMounted(true)
       setOpen(true)
       seek(seconds)
     },
-    [matchText, seek],
+    [mounted, seek],
   )
+
+  const playClip = useCallback((text: string) => play(matchText(text)), [matchText, play])
+  const playItem = useCallback(() => play(item), [item, play])
 
   const onReady = () => {
     setReady(true)
@@ -134,8 +153,8 @@ export function MeetingVideoProvider({
   }
 
   const ctx = useMemo<MeetingVideoCtx>(
-    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip }),
-    [videoId, matchText, playClip],
+    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem }),
+    [videoId, matchText, playClip, item, playItem],
   )
 
   return (
@@ -174,7 +193,7 @@ export function MeetingVideoProvider({
                 onReady={onReady}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
-                config={{ playerVars: { modestbranding: 1, rel: 0 } }}
+                config={{ playerVars: { modestbranding: 1, rel: 0, start: firstStart } }}
               />
             </div>
             {active?.cueText && (
@@ -212,14 +231,14 @@ export function EvidenceLink({ text }: { text?: string | null }) {
   )
 }
 
-/** Opens the recording from inside a sentence. With no video the words stay, as plain text. */
+/** Opens the recording from inside a sentence, at the page's item. With no video the words stay, as plain text. */
 export function RecordingTextLink({ children }: { children: ReactNode }) {
   const ctx = useContext(Ctx)
   if (!ctx || !ctx.hasVideoId) return <>{children}</>
   return (
     <button
       type="button"
-      onClick={() => ctx.playClip('')}
+      onClick={ctx.playItem}
       className="min-h-[44px] font-medium text-[#1d6b5f] underline underline-offset-2 hover:text-[#155448] sm:min-h-[32px]"
     >
       {children}
@@ -227,17 +246,20 @@ export function RecordingTextLink({ children }: { children: ReactNode }) {
   )
 }
 
-/** Plain "Watch recording" trigger for the hero (opens at the start). */
+/**
+ * The hero's Watch button (#5367). It names the time when we know where the meeting takes the item up, and plays from
+ * there. Otherwise it says it plays the full recording: a wrong moment is worse than none.
+ */
 export function WatchRecordingLink({ className = '' }: { className?: string }) {
   const ctx = useContext(Ctx)
   if (!ctx || !ctx.hasVideoId) return null
   return (
     <button
-      onClick={() => ctx.playClip('')}
+      onClick={ctx.playItem}
       className={`flex items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] ${className}`}
     >
       <FilmIcon className="h-4 w-4" />
-      Watch recording
+      {ctx.item ? `Watch from ${ctx.item.label}` : 'Watch the full recording'}
     </button>
   )
 }

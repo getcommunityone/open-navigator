@@ -8,7 +8,7 @@ import {
   MapPinIcon,
 } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { extractKeywords, findBestMatch } from '../lib/transcriptMatch'
+import { extractKeywords, findBestMatch, findItemStart } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
@@ -52,6 +52,11 @@ interface MeetingPlayerProps {
    */
   targetText?: string
   /**
+   * `targetText` is one agenda item: use the stricter search for where it is taken up, the same one as the page's
+   * Watch button (#5367), so both give the same time, or neither does.
+   */
+  targetIsItem?: boolean
+  /**
    * Seconds to start the recording at, from a citation's deep link (`/meetings/:id?t=…`, CORE-2.1 #240).
    * The player seeks there once it's ready.
    */
@@ -75,6 +80,7 @@ export default function MeetingPlayer({
   videoId,
   caption,
   targetText,
+  targetIsItem = false,
   startAt,
   belowVideo,
   transcriptKind = 'captions',
@@ -125,8 +131,8 @@ export default function MeetingPlayer({
   // by IDF-weighted keyword matching against the page's target text.
   const match = useMemo(() => {
     if (!targetText || cues.length === 0) return null
-    return findBestMatch(cues, extractKeywords(targetText))
-  }, [cues, targetText])
+    return targetIsItem ? findItemStart(cues, targetText) : findBestMatch(cues, extractKeywords(targetText))
+  }, [cues, targetText, targetIsItem])
 
   const highlightSet = useMemo(
     () => new Set(match?.windowIndices ?? []),

@@ -1205,7 +1205,7 @@ function WatchAndVerify({
       </summary>
       {open && (
         <div className="px-2 pb-2 sm:px-4 sm:pb-4">
-          <MeetingPlayer videoId={videoId} caption={caption} targetText={targetText} />
+          <MeetingPlayer videoId={videoId} caption={caption} targetText={targetText} targetIsItem />
         </div>
       )}
     </details>
@@ -1523,8 +1523,11 @@ export default function DecisionDetail() {
     .filter(Boolean)
     .join(' · ')
 
+  // What the recording is searched for: the Watch button and the full player below both start at this item.
+  const itemText = [decision.headline, decision.decision_statement].filter(Boolean).join('. ') || undefined
+
   return (
-    <MeetingVideoProvider videoId={decision.meeting_video_id} caption={videoCaption || undefined}>
+    <MeetingVideoProvider videoId={decision.meeting_video_id} caption={videoCaption || undefined} itemText={itemText}>
     <DocumentViewerProvider>
     <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8" style={CV_FONT}>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1662,9 +1665,7 @@ export default function DecisionDetail() {
           <WatchAndVerify
             videoId={decision.meeting_video_id}
             caption={videoCaption || undefined}
-            targetText={[decision.headline, decision.decision_statement]
-              .filter(Boolean)
-              .join('. ') || undefined}
+            targetText={itemText}
           />
         )}
 
