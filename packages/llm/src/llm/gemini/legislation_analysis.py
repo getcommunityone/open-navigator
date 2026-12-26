@@ -12,6 +12,11 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 # Agenda / case identifiers spoken in council video captions
+_RUN_TOGETHER_ORD_RE = re.compile(
+    r"(?:agenda\s+)?item\s+(?:number\s+)?(\d{1,2})(\d{2})-([0OoRr])-(\d{3,5})\b",
+    re.IGNORECASE,
+)
+_ORD_CODE_RE = re.compile(r"\b(\d{2})-([0OoRr])-(\d{3,5})\b")
 _AGENDA_ITEM_RE = re.compile(
     r"(?:agenda\s+)?item\s+(?:number\s+)?(\d+[A-Za-z]?(?:\s*[A-Za-z]\d+)?)",
     re.I,
@@ -157,11 +162,26 @@ def validate_and_fix_legislation_refs(
 
 
 def extract_agenda_labels_from_text(text: str) -> List[str]:
-    """Pull agenda labels (e.g. ``10``, ``10 C1``, ``Z0726``) from a caption line."""
+    """Pull agenda labels (e.g. ``10``, ``10 C1``, ``Z0726``, ``26-O-1688``) from a caption line."""
     labels: List[str] = []
     t = text or ""
+    consumed_spans: List[Tuple[int, int]] = []
+    for m in _RUN_TOGETHER_ORD_RE.finditer(t):
+        item_num, yy, kind, num = m.groups()
+        norm_kind = "O" if kind == "0" else kind.upper()
+        labels.append(item_num)
+        labels.append(f"{yy}-{norm_kind}-{num}")
+        consumed_spans.append(m.span())
     for m in _AGENDA_ITEM_RE.finditer(t):
+        if any(s <= m.start() < e for s, e in consumed_spans):
+            continue
         labels.append(m.group(1).replace(" ", "").strip())
+    for m in _ORD_CODE_RE.finditer(t):
+        if any(s <= m.start() < e for s, e in consumed_spans):
+            continue
+        yy, kind, num = m.groups()
+        norm_kind = "O" if kind == "0" else kind.upper()
+        labels.append(f"{yy}-{norm_kind}-{num}")
     for m in _ORDINANCE_RE.finditer(t):
         labels.append(m.group(1).strip())
     for m in _CASE_ID_RE.finditer(t):
