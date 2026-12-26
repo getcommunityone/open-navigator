@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import MeetingPlayer from '../components/MeetingPlayer'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
-import { MeetingVideoProvider, EvidenceLink, WatchRecordingLink } from '../components/MeetingVideoContext'
+import { MeetingVideoProvider, EvidenceLink, RecordingTextLink, WatchRecordingLink } from '../components/MeetingVideoContext'
 import {
   ArrowLeftIcon,
   MapPinIcon,
@@ -19,7 +19,7 @@ import {
   BuildingOffice2Icon,
 } from '@heroicons/react/24/outline'
 import DecisionPublicComment from '../components/DecisionPublicComment'
-import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
+import { ProvenancePanel, type Provenance } from '../components/AnalysisProvenance'
 import RecordActions from '../components/actions/RecordActions'
 import ReportMistake from '../components/ReportMistake'
 import { withSpan } from '../instrumentation'
@@ -926,16 +926,74 @@ function byTheNumbersText(s: string | null): string {
     .trim()
 }
 
-// The committee/council decision itself, styled to sit inline within Key
-// Takeaways directly under "Why it matters" (neutral slate accent so it reads
-// as the factual outcome, distinct from the green "why it matters" callout).
-function DecisionBlock({ statement, label = 'The decision' }: { statement: string; label?: string }) {
+// The committee/council decision itself, first on the page (#5365). The neutral
+// slate accent marks it as the factual outcome, distinct from the green "why it
+// matters" callout in Key Takeaways.
+function DecisionBlock({ statement, label }: { statement: string; label: string }) {
   return (
-    <div className="mt-4 rounded-xl border-l-4 border-[#94a3a0] bg-[#f3f6f5] px-4 py-3.5">
-      <div className="mb-1 text-[11px] font-semibold text-[#56635e]">
-        {label}
-      </div>
+    <div
+      className="mb-4 rounded-xl border-l-4 border-[#94a3a0] bg-white px-4 py-3 shadow-sm"
+      data-testid="decision-statement"
+    >
+      <h2 className="mb-1 text-[13px] font-semibold text-[#56635e]" style={CV_FONT}>{label}</h2>
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#16201d]">{statement}</p>
+    </div>
+  )
+}
+
+/** The takeaways without any that repeat the decision word for word: the page already shows it (#5365). */
+function withoutDecisionText(sb: unknown, statement?: string | null): Record<string, unknown> {
+  if (!sb || typeof sb !== 'object') return {}
+  const said = (statement || '').trim()
+  return Object.fromEntries(
+    Object.entries(sb).filter(([, v]) => !(said && typeof v === 'string' && v.trim() === said)),
+  )
+}
+
+// A long headline is set smaller on a phone, so the start of the decision stays
+// on the first screen (#5365). 114 of 12,840 headlines were this long on 2026-12-25.
+function headlinePhoneSize(headline?: string | null): string {
+  return (headline || '').length > 110 ? 'text-[1.5rem]' : 'text-[2rem]'
+}
+
+// One short line: an AI wrote this, check the recording. The model, the date and
+// the record number open on a tap (#5365).
+function AiNote({ decision }: { decision: DecisionDetail }) {
+  const [open, setOpen] = useState(false)
+  const p = decision.provenance
+  const provenance: Provenance = {
+    ...p,
+    model: p?.model || decision.source_ai_model,
+    generated_at: p?.generated_at || decision.extracted_at,
+  }
+  return (
+    <div className="text-[13px] text-[#56635e]" data-testid="ai-notice">
+      <div className="flex flex-wrap items-center gap-x-4">
+        <p className="flex items-center gap-1">
+          <SparklesIcon className="h-4 w-4 shrink-0 text-[#1d6b5f]" aria-hidden />
+          <span>
+            Written by an AI. <RecordingTextLink>Check the recording</RecordingTextLink>.
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="min-h-[44px] underline decoration-dotted underline-offset-2 hover:text-[#16201d] sm:min-h-[32px]"
+        >
+          {open ? 'Hide details' : 'Details'}
+          <span className="sr-only"> about how this was written</span>
+        </button>
+        <ReportMistake
+          about={{
+            recordType: 'decision',
+            recordId: decision.event_decision_id,
+            stateCode: decision.state_code,
+            place: decision.jurisdiction_name,
+          }}
+        />
+      </div>
+      {open && <ProvenancePanel provenance={provenance} recordNumber={decision.c1_event_id} />}
     </div>
   )
 }
@@ -953,11 +1011,9 @@ function SBSection({ label, body }: { label: string; body: string }) {
 
 function SmartBrevityBody({
   sb,
-  afterWhyItMatters,
   asOf,
 }: {
   sb: Record<string, unknown>
-  afterWhyItMatters?: React.ReactNode
   /** The meeting date: "what's next" was written then, so it is labelled as of that day. */
   asOf?: string | null
 }) {
@@ -997,7 +1053,6 @@ function SmartBrevityBody({
           </p>
         </div>
       )}
-      {afterWhyItMatters}
       {byNumbers && <SBSection label="By the numbers" body={byNumbers} />}
       {big[1] && <SBSection label={big[0]} body={big[1]} />}
       {restSections.map(([label, body]) => (body ? <SBSection key={label} label={label} body={body} /> : null))}
@@ -1457,6 +1512,7 @@ export default function DecisionDetail() {
   // Discussion-only items say "What was discussed", not "The decision".
   const noAction = isNoActionOutcome(decision.outcome)
   const decisionLabel = noAction ? 'What was discussed' : 'The decision'
+  const takeaways = withoutDecisionText(decision.smart_brevity, decision.decision_statement)
   const whatsNextAsOf = decision.meeting_date
     ? formatDateOnly(decision.meeting_date, { month: 'long', day: 'numeric', year: 'numeric' })
     : null
@@ -1470,10 +1526,10 @@ export default function DecisionDetail() {
   return (
     <MeetingVideoProvider videoId={decision.meeting_video_id} caption={videoCaption || undefined}>
     <DocumentViewerProvider>
-    <div className="min-h-screen page-bg py-8" style={CV_FONT}>
+    <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8" style={CV_FONT}>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Back Button — returns to wherever the user came from */}
-        <div className="mb-6">
+        <div className="mb-3 sm:mb-6">
           <button
             type="button"
             onClick={goBack}
@@ -1486,8 +1542,8 @@ export default function DecisionDetail() {
 
         {/* Header — editorial hero on the page background (status chips → serif
             headline → location · body · date · watch), matching the spec. */}
-        <header className="mb-6">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+        <header className="mb-4 sm:mb-6">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             {decision.primary_theme && (
               <span className="rounded-full bg-[#1d6b5f] px-3 py-1 font-mono text-[11px] font-semibold text-white">
                 {decision.primary_theme}
@@ -1503,13 +1559,12 @@ export default function DecisionDetail() {
             </span>
           </div>
           <h1
-            className="text-[2rem] font-semibold leading-tight tracking-tight text-[#0f2b2b] sm:text-[2.2rem]"
+            className={`${headlinePhoneSize(decision.headline)} font-semibold leading-tight tracking-tight text-[#0f2b2b] sm:text-[2.2rem]`}
             style={CV_SERIF}
           >
             {decision.headline || 'Untitled Decision'}
           </h1>
-          <NeutralLineNote className="mt-3 text-sm text-[#56635e]" />
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
             {location && (
               <span className="flex items-center gap-1.5">
                 <MapPinIcon className="h-4 w-4 text-[#4f6f6f]" />
@@ -1534,36 +1589,21 @@ export default function DecisionDetail() {
               </span>
             )}
             <WatchRecordingLink />
-            <MeetingDocuments decision={decision} />
           </div>
         </header>
 
-        {/* Provenance / attribution — first, so every AI section below reads as
-            an AI summary of the transcript (release review rc.1). */}
-        <div className="mb-6 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4" data-testid="ai-notice">
-          <div className="flex items-start gap-2.5">
-            <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1d6b5f]" />
-            <div className="text-[12px] leading-relaxed text-gray-500">
-              <span className="text-gray-500">Written by an AI from the meeting transcript</span>
-              {decision.source_ai_model && <> — {decision.source_ai_model}</>}
-              {decision.extracted_at && (
-                <>, {new Date(decision.extracted_at).toLocaleDateString()}</>
-              )}
-              . Verify against the recording.
-              {decision.c1_event_id && (
-                <div className="mt-1">Event: {decision.c1_event_id}</div>
-              )}
-              <ReportMistake
-                about={{
-                  recordType: 'decision',
-                  recordId: decision.event_decision_id,
-                  stateCode: decision.state_code,
-                  place: decision.jurisdiction_name,
-                }}
-              />
-            </div>
+        {/* The decision comes first (#5365), once, before our own notes and the AI's longer summary. */}
+        {decision.decision_statement && (
+          <DecisionBlock statement={decision.decision_statement} label={decisionLabel} />
+        )}
+
+        {/* The notes about the page. They stay above Key Takeaways, so the AI note is still read before the AI sections. */}
+        <div className="mb-6" data-testid="decision-notes">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
+            <MeetingDocuments decision={decision} />
           </div>
-          <AnalysisProvenance provenance={decision.provenance} />
+          <AiNote decision={decision} />
+          <NeutralLineNote className="mt-2 text-sm text-[#56635e]" />
         </div>
 
         {/* Deferral accountability: a delay is a decision — call it out up front. */}
@@ -1573,29 +1613,11 @@ export default function DecisionDetail() {
             renders when it appears in 2+). */}
         {id && <DecisionThread id={id} />}
 
-        {/* Key Takeaways (smart_brevity) — leads, with "Why it matters", then
-            the decision tucked directly under it. If there's no smart_brevity,
-            the decision still shows in its own card. */}
-        {!isEmpty(decision.smart_brevity) ? (
+        {/* Key Takeaways (smart_brevity), without the decision text the reader has just read. */}
+        {!isEmpty(takeaways) && (
           <Section title="Key Takeaways" icon={<SparklesIcon className="h-5 w-5 text-[#1d6b5f]" />}>
-            <SmartBrevityBody
-              sb={decision.smart_brevity as Record<string, unknown>}
-              asOf={whatsNextAsOf}
-              afterWhyItMatters={
-                decision.decision_statement ? (
-                  <DecisionBlock statement={decision.decision_statement} label={decisionLabel} />
-                ) : null
-              }
-            />
+            <SmartBrevityBody sb={takeaways} asOf={whatsNextAsOf} />
           </Section>
-        ) : (
-          decision.decision_statement && (
-            <Section title={noAction ? 'What was discussed' : 'Decision'}>
-              <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-line">
-                {decision.decision_statement}
-              </p>
-            </Section>
-          )
         )}
 
         {/* Vote result (visual) */}

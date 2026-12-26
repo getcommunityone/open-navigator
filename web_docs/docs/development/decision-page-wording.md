@@ -1,6 +1,6 @@
 ---
 title: Decision page wording
-description: How a decision page labels its outcome, says when an item was only discussed, flags the AI summary and the machine transcript, and keeps goals and judgements out of our voice (#4569).
+description: How a decision page puts the decision first (#5365), labels its outcome, says when an item was only discussed, flags the AI summary and the machine transcript, and keeps goals and judgements out of our voice (#4569).
 sidebar_label: Decision page wording
 ---
 
@@ -10,12 +10,31 @@ A decision page (`/decisions/:id`, `web_app/src/pages/DecisionDetail.tsx`) shows
 from the meeting transcript. The release review of v1.0.0-rc.1 (2026-12-18) found four ways the page read as more
 certain, or more ours, than the record is. These rules fix them (#4569).
 
-## The AI notice comes first
+## The decision comes first
 
-The notice "Written by an AI from the meeting transcript", with the model and the date, then "Verify against the
-recording.", is the first block under the page header. It sits above Key Takeaways (or the Decision card), so every AI
-section below it reads as an AI summary. The "Report a mistake" button and the analysis details stay in it (see
-[Reader reports](reader-reports.md)).
+The order, on every screen size (#5365):
+
+1. Outcome, headline, place, date and "Watch recording".
+2. The decision, or "What was discussed", in one block. It is the only place the decision text shows: a takeaway that
+   repeats it word for word is left out (`withoutDecisionText`; 42 of 12,840 records on 2026-12-25).
+3. The notes: the agenda and minutes, the AI note, and the "For information and research only" line, always as visible
+   text.
+4. The deferral notice and the item's other meetings, when there are any, then Key Takeaways and the rest.
+
+On a phone (390x844) the outcome, the headline, "Watch recording" and the start of the decision show without scrolling,
+above the phone menu and the action bar. A headline over 110 characters is set smaller on a phone to keep that true
+(`headlinePhoneSize`).
+
+**Why this changed.** Until 2026-12-25 the AI notice was the first block under the header (#4569), so every AI section
+below it read as an AI summary. On a phone that left the decision itself below the first screen, under three notes and
+"Why it matters". The owner's plan of 2026-12-25 puts what was decided first. The reason for #4569 still holds, so the
+note sits directly under the decision and above Key Takeaways.
+
+## The AI note is one line
+
+"Written by an AI. Check the recording." The second sentence opens the recording; with no recording it is plain text.
+"Details" opens the model, the date, the prompt and the record number, and says the summary was made from the meeting
+transcript and can contain mistakes. "Report a mistake" stays beside it (see [Reader reports](reader-reports.md)).
 
 ## The outcome chip says what it is
 
@@ -27,7 +46,7 @@ recorded it reads "Outcome: not recorded" in the grey style. It is never left ou
 When the outcome says the body only discussed or heard the item (discussion, information, a presentation, a review,
 public comment, no action, an update, a briefing, "received") and does not say it acted (approved, adopted, passed,
 denied, tabled, deferred, continued, authorized, awarded and the like), the statement is labelled "What was discussed",
-not "The decision", and the fallback card is titled "What was discussed", not "Decision" (`isNoActionOutcome`).
+not "The decision" (`isNoActionOutcome`).
 
 ## "What's next" is dated
 
@@ -64,5 +83,5 @@ New reads follow the same rule: `prompts/policy_analysis_part_1.md` and `policy_
 affects and how, as the record shows it, and say "Never state a goal or judgement in our own voice". The prompt version
 (`prompt_sha256`) changes with that text.
 
-Tests: `web_app/src/pages/DecisionDetail.test.tsx`, `web_app/src/components/MeetingPlayer.test.tsx`,
+Tests: `web_app/src/pages/DecisionDetail.test.tsx`, `web_app/src/components/AnalysisProvenance.test.ts`, `web_app/src/components/MeetingPlayer.test.tsx`,
 `tests/test_api_decision_site_voice.py`, `packages/llm/tests/test_policy_prompt_neutral_voice.py`.

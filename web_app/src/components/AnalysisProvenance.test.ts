@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { chosenAmongNote, provenanceFacts } from './AnalysisProvenance'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ProvenancePanel, chosenAmongNote, provenanceFacts } from './AnalysisProvenance'
 
 describe('provenanceFacts (#798)', () => {
   it('lists every recorded fact', () => {
@@ -31,5 +33,16 @@ describe('provenanceFacts (#798)', () => {
     expect(chosenAmongNote({ analyses_for_meeting: 1 })).toBeNull()
     expect(chosenAmongNote({})).toBeNull()
     expect(chosenAmongNote({ analyses_for_meeting: 2 })).toContain('2 analyses')
+  })
+})
+
+describe('ProvenancePanel (#5365)', () => {
+  it('lists the model and the record number, and leaves the number out when there is none', () => {
+    const panel = (recordNumber: string | null) =>
+      renderToStaticMarkup(createElement(ProvenancePanel, { provenance: { model: 'gemini-test' }, recordNumber }))
+    expect(panel('ocd-event/1')).toContain('gemini-test')
+    expect(panel('ocd-event/1')).toContain('Record number')
+    expect(panel('ocd-event/1')).toContain('ocd-event/1')
+    expect(panel(null)).not.toContain('Record number')
   })
 })
