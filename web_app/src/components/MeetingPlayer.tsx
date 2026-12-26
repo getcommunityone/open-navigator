@@ -195,7 +195,6 @@ export default function MeetingPlayer({
           width="100%"
           height="100%"
           controls
-          playsinline
           playing={playing}
           onReady={() => {
             // A deep link starts the recording at the cited moment, once.

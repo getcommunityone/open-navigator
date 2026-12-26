@@ -189,7 +189,6 @@ export function MeetingVideoProvider({
                 width="100%"
                 height="100%"
                 controls
-                playsinline
                 playing={playing}
                 onReady={onReady}
                 onPlay={() => setPlaying(true)}

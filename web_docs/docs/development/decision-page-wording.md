@@ -14,14 +14,14 @@ certain, or more ours, than the record is. These rules fix them (#4569).
 
 The order, on every screen size (#5365):
 
-1. Outcome, headline, place, date and "Watch recording".
+1. Outcome, headline, place, date and the Watch button.
 2. The decision, or "What was discussed", in one block. It is the only place the decision text shows: a takeaway that
    repeats it word for word is left out (`withoutDecisionText`; 42 of 12,840 records on 2026-12-25).
 3. The notes: the agenda and minutes, the AI note, and the "For information and research only" line, always as visible
    text.
 4. The deferral notice and the item's other meetings, when there are any, then Key Takeaways and the rest.
 
-On a phone (390x844) the outcome, the headline, "Watch recording" and the start of the decision show without scrolling,
+On a phone (390x844) the outcome, the headline, the Watch button and the start of the decision show without scrolling,
 above the phone menu and the action bar. A headline over 110 characters is set smaller on a phone to keep that true
 (`headlinePhoneSize`).
 
@@ -29,6 +29,35 @@ above the phone menu and the action bar. A headline over 110 characters is set s
 below it read as an AI summary. On a phone that left the decision itself below the first screen, under three notes and
 "Why it matters". The owner's plan of 2026-12-25 puts what was decided first. The reason for #4569 still holds, so the
 note sits directly under the decision and above Key Takeaways.
+
+## Watch starts where the item is taken up
+
+The Watch button names a time, "Watch from 40:20", only when we are sure where the meeting takes the item up, and the
+video starts there. Otherwise it says "Watch the full recording" and starts at the beginning (#5367). The owner's rule is
+never to play irrelevant things, so a wrong time is worse than none. "Check the recording" and the full player under
+"Watch & verify" use the same moment. The video plays inside the page, on a phone too.
+
+`findItemStart` (`web_app/src/lib/transcriptMatch.ts`) reads the timed transcript the page already loads. It gives a time
+only when the item's words are heard close together, no other part of the meeting fits nearly as well, an item opens or the
+one before it closes there, the words were not already in use, and no near-identical item follows that fits better.
+
+**How it was checked (2026-12-25).** By hand, against the captions; a pass starts within 30 seconds of where the item is
+taken up.
+
+| Check | Result |
+|---|---|
+| First version, 20 matched decisions from meetings not used to build it | 16 of 20, below the bar of 18, so it was tightened |
+| Tightened version, the first 20 matched from 190 new meetings | 19 of 20 |
+| All 38 it matched in those 190 meetings | 35 of 38 |
+
+One more rule was then added that only withholds a time: the item's words must start within the first half minute. It
+dropped 2 of the 3 wrong ones and none of the right ones. The one left is a run of near-identical items (three utility
+agreements in a row), where it starts at the first.
+
+It finds a time for about 1 in 5 decisions that have a timed transcript (144 of 759 checked). About 4 in 10 decisions with
+a video have one in the local database (5,251 of 12,869). The rest say "Watch the full recording". Anyone who loosens the
+rules repeats the hand check on new meetings. The small time pills use an older, looser search that has not been checked
+this way (#5377).
 
 ## The AI note is one line
 
@@ -83,5 +112,5 @@ New reads follow the same rule: `prompts/policy_analysis_part_1.md` and `policy_
 affects and how, as the record shows it, and say "Never state a goal or judgement in our own voice". The prompt version
 (`prompt_sha256`) changes with that text.
 
-Tests: `web_app/src/pages/DecisionDetail.test.tsx`, `web_app/src/components/AnalysisProvenance.test.ts`, `web_app/src/components/MeetingPlayer.test.tsx`,
+Tests: `web_app/src/pages/DecisionDetail.test.tsx`, `web_app/src/lib/transcriptMatch.test.ts`, `web_app/src/components/AnalysisProvenance.test.ts`, `web_app/src/components/MeetingPlayer.test.tsx`,
 `tests/test_api_decision_site_voice.py`, `packages/llm/tests/test_policy_prompt_neutral_voice.py`.
