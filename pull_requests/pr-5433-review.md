@@ -4,89 +4,28 @@ branch: feat/5431-reels
 title: "feat(web_app): Reels, short clips of meeting moments with swipe to follow or skip"
 author: jcbowyer
 reviewed_at: 2026-12-26
-reviewer: github-actions
+reviewer: authoring agent (frontend specialist), self-review; no separate reviewer
 head_sha: d6653e95beb48906b85f0b348ed2db06c583a215
 verdict: approve-with-nits
 ---
 
-# PR Review: feat(web_app): Reels, short clips of meeting moments with swipe to follow or skip
+# PR Review: Reels
+
+**Held for owner review: do not merge until the owner says so.** Stacked on #5430; merge that first.
 
 ## Summary
-
-Automated review (#648) for PR #5433 on `feat/5431-reels`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `pull_requests/pr-5430-review.md`
-- `web_app/src/App.tsx`
-- `web_app/src/api/meetings.ts`
-- `web_app/src/components/HeaderPlaceScope.test.tsx`
-- `web_app/src/components/PhoneNav.css`
-- `web_app/src/components/PhoneNav.tsx`
-- `web_app/src/components/PlaceScopeToggle.test.tsx`
-- `web_app/src/components/PlaceScopeToggle.tsx`
-- `web_app/src/components/SiteHeader.profileMenu.test.ts`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/feed/Feed.test.tsx`
-- `web_app/src/components/feed/Feed.tsx`
-- `web_app/src/components/feed/FeedPostCard.tsx`
-- `web_app/src/components/feed/FeedRails.tsx`
-- `web_app/src/components/feed/TaxBillCard.tsx`
-- `web_app/src/components/feed/posts.test.ts`
-- `web_app/src/components/feed/posts.ts`
-- `web_app/src/components/feed/useReaderFollows.ts`
-- `web_app/src/components/home/FindMyTown.tsx`
-- `web_app/src/components/home/HomeHero.tsx`
-- `web_app/src/components/home/NationalDataStories.tsx`
-- `web_app/src/components/place/MeetingHighlights.tsx`
-- `web_app/src/components/reels/ReelStage.tsx`
-- `web_app/src/components/reels/ReelsStrip.tsx`
-- `web_app/src/components/reels/reelTopics.ts`
-- `web_app/src/components/reels/useReels.ts`
-- `web_app/src/data/seo/routes.json`
-- `web_app/src/hooks/useSectionReached.ts`
-- `web_app/src/lib/youtubeEmbed.ts`
-- `web_app/src/pages/HomeV9.sectionOrder.test.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/pages/MapsPage.test.tsx`
-- `web_app/src/pages/MapsPage.tsx`
-- `web_app/src/pages/ReelsPage.test.tsx`
-- `web_app/src/pages/ReelsPage.tsx`
-- `web_app/src/utils/feed.test.ts`
-- `web_app/src/utils/feed.ts`
-- `web_app/src/utils/homeSections.ts`
-- `web_app/src/utils/navActive.test.ts`
-- …and 6 more
-
-## CI Status
-
-See the PR checks on `d6653e95beb4`.
+`/reels` plays 15 to 60 second stretches of public meeting video through YouTube's player. Frontend and one doc page.
+Unit tests, typecheck, both builds and the axe walk passed locally; CI is green on the PR.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All clean. Clips need a recorded start and end. School meetings are excluded and held-back turns end or remove a clip.
+Not seen against real data.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve-with-nits**
+### 🟡 Should fix (Important, non-blocking)
+- School meetings are excluded by matching words in the meeting's title and place. A meeting where a student speaks
+  under another body's name would not be caught. The server-side clip list (#5432) should apply the rule on the data.
+### 🔵 Nits / suggestions (Minor)
+- `components/reels/useReels.ts`: one whole transcript is fetched per clip (#5432).
