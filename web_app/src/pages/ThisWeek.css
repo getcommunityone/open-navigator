@@ -19,10 +19,9 @@
 }
 
 .otw-masthead__kicker {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: #57534e;
 }
 
@@ -76,10 +75,9 @@
 }
 
 .otw-section__kicker {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: #1d6b5f;
 }
 
@@ -153,10 +151,9 @@
 }
 
 .otw-event-date__month {
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: #1d6b5f;
 }
 

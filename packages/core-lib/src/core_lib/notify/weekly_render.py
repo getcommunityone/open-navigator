@@ -220,7 +220,7 @@ def _html_place(place: PlaceWeek, site: str, week: date) -> str:
     counts_line = " · ".join(counts)
     parts = [
         '<div style="background:#fffefb;border:1px solid #d6d1c4;border-top:4px double #1c1917;padding:20px;margin:0 0 20px">',
-        f'<p style="margin:0 0 4px;font-size:11px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:{MUTED};text-align:center">{html.escape(place.name)}</p>',
+        f'<p style="margin:0 0 4px;font-size:11px;font-weight:bold;letter-spacing:0.06em;color:{MUTED};text-align:center">{html.escape(place.name)}</p>',
     ]
     if place.nickname:
         parts.append(
@@ -242,7 +242,7 @@ def _html_place(place: PlaceWeek, site: str, week: date) -> str:
         if lines:
             parts.append(
                 f'<div style="border-top:2px solid #1c1917;margin:14px 0 0;padding:8px 0 0">'
-                f'<p style="margin:0;font-size:10px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:{LINK}">{kicker}</p>'
+                f'<p style="margin:0;font-size:10px;font-weight:bold;letter-spacing:0.06em;color:{LINK}">{kicker}</p>'
                 f'<h3 style="margin:2px 0 6px;font-size:15px;color:{INK};font-family:Georgia,serif">{title}</h3>'
             )
             parts.append(
@@ -266,7 +266,7 @@ def html_body(
         f'<body style="margin:0;padding:16px;background:#f5f2e9;font-family:Georgia,serif;color:{INK}">',
         '<div style="max-width:640px;margin:0 auto">',
         '<div style="border-top:4px double #1c1917;border-bottom:2px solid #1c1917;padding:12px 0;margin:0 0 18px;text-align:center;background:#fffefb">',
-        f'<p style="margin:0 0 4px;font-size:10px;font-weight:bold;letter-spacing:0.14em;text-transform:uppercase;color:{MUTED}">Community Weekly Edition · Public Record</p>',
+        f'<p style="margin:0 0 4px;font-size:10px;font-weight:bold;letter-spacing:0.08em;color:{MUTED}">Community Weekly Edition · Public Record</p>',
         f'<h1 style="font-size:20px;line-height:1.2;margin:0;color:{INK};font-family:Georgia,serif">{html.escape(_heading(lay, week))}</h1>',
         "</div>",
     ]
@@ -274,7 +274,7 @@ def html_body(
     if lay.quiet:
         parts.append(
             f'<div style="background:#fffefb;border:1px solid #d6d1c4;border-top:2px solid #1c1917;padding:12px 16px;margin:0 0 16px">'
-            f'<p style="margin:0 0 6px;font-size:10px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:{MUTED}">Quiet This Week</p>'
+            f'<p style="margin:0 0 6px;font-size:10px;font-weight:bold;letter-spacing:0.06em;color:{MUTED}">Quiet This Week</p>'
             f'<ul style="margin:0;padding-left:18px;font-size:14px;color:{MUTED}">'
         )
         parts += [

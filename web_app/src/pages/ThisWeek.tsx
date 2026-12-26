@@ -149,17 +149,35 @@ function DecisionLine({ line, lead = false }: { line: EditionLine; lead?: boolea
 
 /**
  * The line under the week (#5243). The decision count covers only the meetings we have read, so a week with every recording
- * still unread says so: "17 meetings recorded · decisions not read yet", never "0 decisions found".
+ * still unread says so: "17 meetings recorded · decisions not read yet", never "0 decisions found". A decision not yet
+ * matched to a town is missing from `decision_count` while its meeting line still counts it, so the line shows the
+ * meetings' own total then: one page, one number (#5103).
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function countsLine(e: { meeting_count: number; decision_count: number; pending_analysis_count: number }): string {
+export function countsLine(
+  e: { meeting_count: number; decision_count: number; pending_analysis_count: number },
+  meetingLines: { decision_count?: number | null }[] = [],
+  listedDecisions?: number,
+): string {
   const recorded = `${plural(e.meeting_count, 'meeting')} recorded`
-  if (e.decision_count === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
-  return `${recorded} · ${plural(e.decision_count, 'decision')} found`
+  const known = listedDecisions ?? (e.decision_count || decisionsInMeetings(meetingLines))
+  if (listedDecisions === 0 && (e.decision_count > 0 || decisionsInMeetings(meetingLines) > 0)) {
+    return recorded
+  }
+  if (known === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
+  return `${recorded} · ${plural(known, 'decision')} found`
+}
+
+function decisionsInMeetings(lines: { decision_count?: number | null }[]): number {
+  return lines.reduce((sum, l) => sum + (l.decision_count ?? 0), 0)
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function noDecisionsText(e: { meeting_count: number; pending_analysis_count: number }): string {
+export function noDecisionsText(
+  e: { meeting_count: number; pending_analysis_count: number },
+  meetingLines: { decision_count?: number | null }[] = [],
+): string {
+  if (decisionsInMeetings(meetingLines) > 0) return 'These decisions aren’t listed here yet. Open a meeting to read them.'
   if (e.pending_analysis_count >= e.meeting_count) return 'We haven’t read these recordings for decisions yet.'
   return e.pending_analysis_count > 0
     ? 'No decisions found in the meetings we have read so far.'
@@ -179,13 +197,20 @@ function MeetingLine({ line }: { line: EditionLine }) {
 
 function TopicLine({ line }: { line: EditionLine }) {
   const to = storyLink(line)
+  const title = to && !line.summary ? (
+    <Link to={to} className="otw-serif font-bold text-gray-900 hover:underline">
+      {line.title}
+    </Link>
+  ) : (
+    <span className="otw-serif font-bold">{line.title}</span>
+  )
   return (
     <li className="py-3">
       <p className="text-[15px] leading-snug text-gray-900">
-        <span className="otw-serif font-bold">{line.title}</span> came up in {plural(line.meeting_count ?? 1, 'meeting')}
+        {title} came up in {plural(line.meeting_count ?? 1, 'meeting')}
       </p>
       {line.summary && <p className="mt-1 text-sm leading-relaxed text-gray-700">{highlightSnippet(line.summary)}</p>}
-      {to && (
+      {to && line.summary && (
         <Link to={to} className="mt-1 inline-block text-xs font-semibold text-[#1d6b5f] hover:underline">
           Hear it in the meeting →
         </Link>
@@ -263,7 +288,7 @@ function Section({
       ) : rollup ? (
         groupByGovernment(lines).map((g) => (
           <Fragment key={g.id}>
-            <h3 className="mt-3 border-b border-stone-200 pb-1 text-xs font-bold uppercase tracking-wider text-stone-700" data-testid="government">
+            <h3 className="mt-3 border-b border-stone-200 pb-1 text-xs font-bold tracking-wider text-stone-700" data-testid="government">
               {g.name}
             </h3>
             <ul className="divide-y divide-stone-200/80">
@@ -311,7 +336,7 @@ function LocalNewsRail({ jurisdictionId, shortPlace }: { jurisdictionId: string;
       <ul className="divide-y divide-stone-200/80">
         {items.map((n) => (
           <li key={n.news_story_id} className="py-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1d6b5f]">
+            <p className="text-[11px] font-semibold tracking-wide text-[#1d6b5f]">
               {[n.publisher, newsDate(n.story_at, n.story_at_precision)].filter(Boolean).join(' · ')}
             </p>
             <h3 className="otw-serif mt-0.5 text-sm font-bold leading-snug text-gray-900">
@@ -481,7 +506,7 @@ function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }
           <summary className="otw-serif cursor-pointer font-bold text-stone-800">{year}</summary>
           {months.map(({ month, weeks }) => (
             <div key={month} className="mt-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600">{month}</h3>
+              <h3 className="text-xs font-bold tracking-wider text-stone-600">{month}</h3>
               <ul className="mt-1 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                 {weeks.map((w) => (
                   <li key={w.week_start} className="text-sm">
@@ -584,7 +609,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
             {edition.is_quiet ? (
               <span data-testid="quiet">No meetings were recorded in {shortPlace} this week.</span>
             ) : (
-              <span data-testid="counts">{countsLine(edition)}</span>
+              <span data-testid="counts">{countsLine(edition, section('meetings'), section('decisions').length)}</span>
             )}
             <span>{edition.is_live ? 'This week so far' : 'Weekly edition'}</span>
           </div>
@@ -648,7 +673,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
                   kicker="Front Page"
                   lines={section('decisions')}
                   rollup={rollup}
-                  empty={noDecisionsText(edition)}
+                  empty={null}
                   testId="decisions"
                   leadFirst
                   twoCol

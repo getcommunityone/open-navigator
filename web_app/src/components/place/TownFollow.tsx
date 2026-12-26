@@ -71,7 +71,7 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
           </p>
           {recentWeeks.length > 0 && (
             <div className="mt-3">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-600">
+              <p className="mb-2 text-xs font-bold tracking-wider text-gray-600">
                 Recent &amp; prior weekly issues
               </p>
               <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="town-prior-issues">
