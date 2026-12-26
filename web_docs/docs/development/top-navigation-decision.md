@@ -210,3 +210,10 @@ At 1200px and wider the header has a search box with an "I'm looking for" choice
 or Nonprofits. It opens `/search` with that filter and the header's place (Towns searches everywhere). Narrower screens keep
 the Search link.
 Officials searches government officials only (`types=leaders`), never private people. It doesn't show their votes yet.
+
+### One bottom bar (owner, 2026-12-26)
+
+On desktop and phone, navigation is a bar fixed to the bottom: **Feed**, **Reels**, **Your Town**, **Maps**. The top header
+holds the logo, the "I'm looking for" search and the account button. How it works, Search and Change town are in the
+account menu. This replaces the header links and the Search item of the phone bar described above. A story still hides
+the bar behind its own controls. The topic chip row on story pages is unchanged.

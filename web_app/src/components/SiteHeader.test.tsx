@@ -48,9 +48,6 @@ vi.mock('./LocationPickerDialog', () => ({
   default: () => null,
 }))
 
-vi.mock('./HeaderPlaceScope', () => ({
-  default: () => null,
-}))
 
 /* --------------------------------------------------------------- helpers */
 
@@ -113,30 +110,22 @@ describe('SiteHeader brand logo (#3287)', () => {
 })
 
 describe('the menu (#5385)', () => {
-  it('has Feed | Reels | Your Town | Maps, How it works and Search; the phone bar leaves How it works to the account menu', async () => {
+  it('is one bottom bar of Feed, Reels, Your Town and Maps; the header has the search and no links', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/how-it-works?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
-    const expected = [
+    const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
+    expect(links).toEqual([
       ['Feed', `/${q}`],
       ['Reels', '/reels'],
       ['Your Town', `/your-town${q}`],
       ['Maps', '/maps'],
-      ['How it works', `/${q}#how-it-works`],
-      ['Search', `/${q}#search`],
-    ]
-    const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
-    const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
-    expect(desktopLinks).toEqual(expected.slice(4))
-    const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
-    const phoneLinks = [...phoneBar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [
-      m[2],
-      /href="([^"]+)"/.exec(m[1])![1],
     ])
-    expect(phoneLinks).toEqual(expected.filter(([label]) => label !== 'How it works'))
-    expect(phoneBar.match(/aria-current="page"/g)).toBeNull()
-    expect(html).not.toContain('Open search filters')
+    const header = /<header[\s\S]*?<\/header>/.exec(html)![0]
+    expect(header).toContain('class="sh-search"')
+    expect(header).not.toContain('<nav')
   })
 
   it('home has no header topic row: there is no map for a chip to switch', async () => {

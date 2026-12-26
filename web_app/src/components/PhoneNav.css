@@ -1,61 +1,54 @@
-/* The phone's bar of five destinations (#4138). Its height is published on :root, so anything else pinned to the bottom of
-   the screen sits on top of it and the page's last lines stay clear of it. */
+/* The bar of four destinations (#4138; desktop too since 2026-12-26). Its height is published on :root, so anything else
+   pinned to the bottom of the screen sits on top of it and the page's last lines stay clear of it. */
 :root {
+  --phone-nav-height: calc(57px + env(safe-area-inset-bottom, 0px));
+}
+/* A story has its own bar at the bottom (Back, progress, Next); two would cover the screen. The same links are in the
+   account menu there, and the story's Close goes home. */
+:root:has(.story-bottombar) {
   --phone-nav-height: 0px;
 }
+body {
+  padding-bottom: var(--phone-nav-height);
+}
 .phone-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 45;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-inline: max(0px, calc(50% - 320px));
+  box-sizing: border-box;
+  height: var(--phone-nav-height);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid #d6d3d1;
+  background: #fff;
+}
+body:has(.story-bottombar) .phone-nav {
   display: none;
 }
-@media (max-width: 639px) {
-  :root {
-    --phone-nav-height: calc(57px + env(safe-area-inset-bottom, 0px));
-  }
-  /* A story has its own bar at the bottom (Back, progress, Next); two would cover the screen. The same links are in the
-     account menu there, and the story's Close goes home. */
-  :root:has(.story-bottombar) {
-    --phone-nav-height: 0px;
-  }
-  body {
-    padding-bottom: var(--phone-nav-height);
-  }
-  .phone-nav {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 45;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    box-sizing: border-box;
-    height: var(--phone-nav-height);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    border-top: 1px solid #d6d3d1;
-    background: #fff;
-  }
-  body:has(.story-bottombar) .phone-nav {
-    display: none;
-  }
-  .phone-nav a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-width: 0;
-    border-top: 3px solid transparent;
-    color: #44403c;
-    font-size: 11px;
-    white-space: nowrap;
-    font-weight: 600;
-    line-height: 1.1;
-    text-align: center;
-    text-decoration: none;
-  }
-  .phone-nav a[aria-current='page'] {
-    border-top-color: #0f766e;
-    color: #115e59;
-    font-weight: 700;
-  }
-  .phone-nav a:focus-visible {
-    outline: 2px solid #115e59;
-    outline-offset: -3px;
-  }
+.phone-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  border-top: 3px solid transparent;
+  color: #44403c;
+  font-size: 11px;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+}
+.phone-nav a[aria-current='page'] {
+  border-top-color: #0f766e;
+  color: #115e59;
+  font-weight: 700;
+}
+.phone-nav a:focus-visible {
+  outline: 2px solid #115e59;
+  outline-offset: -3px;
 }
