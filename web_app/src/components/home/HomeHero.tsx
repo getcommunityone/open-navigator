@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
+import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
 import { townPath } from '../../utils/townPaths'
 import FindMyTown from './FindMyTown'
 import HomeYourTown from './HomeYourTown'
@@ -66,6 +67,21 @@ export default function HomeHero({ town, query }: { town: HomeTown | null; query
                 Discover local decisions, upcoming meetings, community issues and ways to make your voice heard. Free, from
                 CommunityOne, a nonprofit.
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <button
+                  type="button"
+                  data-testid="first-screen-follow"
+                  onClick={() => {
+                    const input = document.querySelector<HTMLInputElement>('[data-testid="home-hero"] input')
+                    input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    input?.focus()
+                  }}
+                  className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0f766e] px-5 text-base font-semibold text-white hover:bg-[#115e59]"
+                >
+                  {FOLLOW_UPDATES_LABEL}
+                </button>
+                <span className="text-xs text-gray-600">Pick your ZIP or city to subscribe to your town’s weekly email.</span>
+              </div>
             </div>
             <FindMyTown />
           </div>

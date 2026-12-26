@@ -261,8 +261,8 @@ describe('the masthead', () => {
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
-    expect(html.match(/Get Our Town Weekly/g)).toHaveLength(1)
-    // Follow and topic alerts are in the box Get Our Town Weekly opens (TownFollow), not beside it.
+    expect(html.match(/Get weekly updates/g)).toHaveLength(1)
+    // Follow and topic alerts are in the box Get weekly updates opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
   })
@@ -279,7 +279,7 @@ describe('the masthead', () => {
   it('links to no weekly edition when the town has none', () => {
     const html = draw(<TownMasthead place={town} photo={null} front weekly={false} today={at} />, '/jurisdiction/testville_0100001')
     expect(html).not.toContain('/this-week/')
-    expect(html).toContain('Get Our Town Weekly')
+    expect(html).toContain('Get weekly updates')
   })
 
   it('draws no photo when there is none, and leaves the heading to a section page', () => {

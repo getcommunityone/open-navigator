@@ -4,6 +4,9 @@
  */
 export const NEWSLETTER_NAME = 'Our Town Weekly'
 
+/** Shared first-screen button label across Home, National and town pages (#5342). */
+export const FOLLOW_UPDATES_LABEL = 'Get weekly updates'
+
 /** As a title: "Our Town Weekly · Tuscaloosa, Alabama"; the name alone while the place isn't known. */
 export function newsletterTitle(place?: string | null): string {
   return place ? `${NEWSLETTER_NAME} · ${place}` : NEWSLETTER_NAME
