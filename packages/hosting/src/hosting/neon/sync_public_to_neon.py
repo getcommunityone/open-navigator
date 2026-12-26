@@ -417,6 +417,9 @@ CIVIC_SERVING = frozenset(
         "topic_company_mention",
         # grants from the foundations tied to tracked companies, 990 amounts as filed (#1073); ~0.2 MB
         "company_grant",
+        # identity of the organizations company_grant links, so a grantee page loads without
+        # mdm_organization (#1076). No dollar figures; those stay on company_grant.
+        "organization_profile",
         # businesses the meetings and decisions name, and where (#1089); small: only named businesses
         "business",
         "business_mention",
