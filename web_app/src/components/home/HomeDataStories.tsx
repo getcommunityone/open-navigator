@@ -434,7 +434,7 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
-            {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
+            {/* The place in the title is the place control (#1206): "[America ▾] has meetings whose records mention data centers." */}
             <HomeStoryTitle
               id="home-story-dc"
               className="font-display home-story-headline"

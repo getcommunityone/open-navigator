@@ -3,9 +3,8 @@ pr: 5364
 branch: feat/5360-restore-5206-screens
 title: "feat(web_app): put the saved 5206 menus, header, footer and pages back"
 author: jcbowyer
-reviewed_at: 2026-12-26
-reviewer: github-actions
-head_sha: 8253a22b50d79a29c0ddd12a690672b883823ce7
+reviewed_at: 2026-12-25
+reviewer: coordinator (the agent that wrote the change; no separate reviewer)
 verdict: approve-with-nits
 ---
 
@@ -13,65 +12,26 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #5364 on `feat/5360-restore-5206-screens`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Restores the owner's chosen version of the header, phone bar, footer, Home, town pages, `/stories`, story bar and
+`/search`, with newer fixes on top. Compared with the saved version page by page; what differs is the list of kept
+fixes in the pull request. The owner merges it: hold.
 
 ## Scope of Change
 
-- `api/routes/money_flow.py`
-- `pull_requests/assets/new-layout/5360/atlanta.png`
-- `pull_requests/assets/new-layout/5360/decision.png`
-- `pull_requests/assets/new-layout/5360/home-town.png`
-- `pull_requests/assets/new-layout/5360/home.png`
-- `pull_requests/assets/new-layout/5360/meeting.png`
-- `pull_requests/assets/new-layout/5360/search.png`
-- `pull_requests/assets/new-layout/5360/stories.png`
-- `pull_requests/assets/new-layout/5360/town.png`
-- `pull_requests/assets/new-layout/5360/week.png`
-- `web_app/e2e/home-link.check.mjs`
-- `web_app/e2e/phone-place-header.check.mjs`
-- `web_app/public/images/us-income-map.webp`
-- `web_app/src/App.tsx`
-- `web_app/src/api/meetings.ts`
-- `web_app/src/api/shelters.ts`
-- `web_app/src/components/DataExplorerLayout.tsx`
-- `web_app/src/components/HeaderPlaceScope.test.tsx`
-- `web_app/src/components/HeaderPlaceScope.tsx`
-- `web_app/src/components/LocationPickerDialog.test.tsx`
-- `web_app/src/components/LocationPickerDialog.tsx`
-- `web_app/src/components/PhoneNav.css`
-- `web_app/src/components/PhoneNav.tsx`
-- `web_app/src/components/PlaceScopeToggle.test.tsx`
-- `web_app/src/components/PlaceScopeToggle.tsx`
-- `web_app/src/components/ScrollToTop.tsx`
-- `web_app/src/components/SiteFooter.test.tsx`
-- `web_app/src/components/SiteFooter.tsx`
-- `web_app/src/components/SiteHeader.profileMenu.test.ts`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/StoryLenses.tsx`
-- `web_app/src/components/TopicThingCount.tsx`
-- `web_app/src/components/footerLinks.test.ts`
-- `web_app/src/components/footerLinks.ts`
-- `web_app/src/components/home/HomeAbout.tsx`
-- `web_app/src/components/home/HomeDataStories.test.tsx`
-- `web_app/src/components/home/HomeDataStories.tsx`
-- `web_app/src/components/home/HomeHero.test.tsx`
-- `web_app/src/components/home/HomeHero.tsx`
-- …and 96 more
+- Areas touched: web_app, web_docs, two link strings in `api/routes/money_flow.py`, pictures.
+- Range reviewed: `origin/main...HEAD`
 
 ## CI Status
 
-See the PR checks on `8253a22b50d7`.
+See the pull request's Checks tab for the latest commit.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Secrets: clean. Fabricated data: clean. Destructive data changes: none.
+- Personal data: no served field added. The pictures leave out search results, which name speakers as "First L.", and cover
+  a reporter's byline.
+- Nonprofit and neutral: the "information and research only" line stays on town, meeting, `/stories` and policy map pages,
+  where the saved version had none.
 
 ## Findings
 
@@ -79,14 +39,20 @@ See the PR checks on `8253a22b50d7`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+- `web_app/src/components/place/DiscussionBreakdown.tsx`: the town and home breakdown is back with its "By person" tab,
+  which has no data (#5280). It is the saved version's screen, so it stays unless the owner says otherwise.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- `api/routes/meeting_browse.py` still returns `meeting_summary` and `lead_decision`, which no screen reads now.
+
+## Test Coverage
+
+803 tests from `vitest --changed`, 408 that read source files, 670 related tests after merging `main`, 24 API tests and both
+header browser checks pass. Not viewed by eye: signed-in and admin menus.
 
 ## Verdict
 
-**approve-with-nits**
+approve-with-nits. Merging waits for the owner.
