@@ -5,7 +5,7 @@ title: "feat(web_app): home is a feed with followed topics, and the map moves to
 author: jcbowyer
 reviewed_at: 2026-12-26
 reviewer: authoring agent (frontend specialist), self-review; no separate reviewer
-head_sha: 6f884a763162dc84c278f1a6ad02574d73751cee
+head_sha: 620b07ac1330b302b4113946bb9f6320131d8fbd
 verdict: approve-with-nits
 ---
 
@@ -14,7 +14,7 @@ verdict: approve-with-nits
 **Held for owner review: do not merge until the owner says so** (AGENTS.md, "the owner has said to hold").
 
 ## Update, header search
-Reviewed the added HeaderSearch component and header CSS: URL parameters only, no new data. Seen at 900, 1200 and 1440px.
+Reviewed the added HeaderSearch component and header CSS: URL parameters only, no new data. Officials searches government officials only (types=leaders), never private people. Seen at 900, 1200 and 1440px.
 
 ## Summary
 Home becomes a feed filtered by the reader's follows; the data map and Data Stories move to `/maps`. Frontend and one doc
