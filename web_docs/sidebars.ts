@@ -457,6 +457,7 @@ const sidebars: SidebarsConfig = {
         'development/transcript-analysis-cost',
         'development/gpu-compute-decisions',
         'development/neon-serving-scope',
+        'development/organization-profile',
       ],
     },
   ],

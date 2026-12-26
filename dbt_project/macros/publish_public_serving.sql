@@ -418,6 +418,7 @@
     'organization_meeting_mention',
     'conference', 'conference_topic_link', 'alpr_local_group', 'place_photo',
     'company_grant', 'patient_assistance_grant',
+    'organization_profile',
     'business', 'business_mention',
     'person_government_term',
     'data_center_meeting_lean',
@@ -756,6 +757,9 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
     'event_decision': [
         'create index if not exists event_decision_state_code_idx on public.event_decision (state_code)',
         'create index if not exists event_decision_search_tsv_idx on public.event_decision using gin (search_tsv)'
+    ],
+    'organization_profile': [
+        'create unique index if not exists organization_profile_pkey on public.organization_profile (master_org_id)'
     ],
     'mdm_organization': [
         'create unique index if not exists mdm_organization_pkey on public.mdm_organization (master_org_id)',

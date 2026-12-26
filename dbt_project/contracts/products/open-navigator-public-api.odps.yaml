@@ -850,6 +850,11 @@ outputPorts:
   contractId: open-navigator-public-patient_assistance_grant
   type: table
   description: 'Public.patient_assistance_grant: free medicine paid by patient assistance programs (990 and 990-PF grant lines classified by the patient_assistance_pattern seed), kept out of `grant` (#1074, owner decision 2026-12-09).'
+- name: organization_profile
+  version: 1.0.0
+  contractId: open-navigator-public-organization_profile
+  type: table
+  description: Identity rows for organizations the site links to from company_grant (#1076).
 - name: business
   version: 1.0.0
   contractId: open-navigator-public-business
