@@ -1,6 +1,7 @@
 // Restored from the home page before #4260 (owner, 2026-12-25): the How it works section, with Our Impact and Our Mission. No card grid (owner, 2026-12-25).
 import { useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
 
 const TEAL = '#0f766e'
 const INK = '#1c1917'
@@ -46,7 +47,7 @@ export default function HomeAbout({ neutralLine }: { neutralLine: ReactNode }) {
               happening on the ground — so every community can be seen.
             </p>
             <button
-              onClick={() => navigate('/explore')}
+              onClick={() => navigate(DATA_EXPLORER_ENTRY)}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: INK, color: '#fff', border: 'none', borderRadius: 10, padding: '11px 20px', fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
             >
               Start Exploring →
