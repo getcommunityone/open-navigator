@@ -1,0 +1,92 @@
+version: 2
+
+# #2549: county health care access index. Built into gold, published to public (publish_public_serving).
+models:
+  - name: county_health_care_access
+    description: >
+      One row per U.S. county (county_fips): counts and rates per 100,000 residents (ACS population) of
+      hospitals (HIFLD), health centers (HRSA FQHC and look-alike sites), dentists (CMS NPPES, taxonomy 1223*),
+      mental health facilities and addiction treatment facilities (SAMHSA FindTreatment.gov), and
+      health_care_access_index, the mean of the available measures' percentile ranks (0-100) among counties.
+      A source with no rows makes its measure NULL (unavailable), never 0. Method: web_docs/docs/data-sources/health-care-access-index.md.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: county_fips
+        description: "Primary key: 5-digit county FIPS."
+        data_type: character(5)
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: county_jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id (the county)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: state
+        data_type: text
+      - name: county_name
+        data_type: text
+      - name: population
+        description: "ACS total population (from the jurisdictions mart); null when ACS has none, then the rates are null."
+        data_type: integer
+      - name: hospitals
+        description: "HIFLD open hospitals in the county. NULL when the source has no rows (unavailable), not 0."
+        data_type: integer
+      - name: hospitals_per_100k
+        description: "hospitals per 100,000 residents; NULL when the count or population is unavailable."
+        data_type: numeric
+      - name: health_centers
+        description: "HRSA health center sites (FQHC and look-alikes). NULL when the source has no rows (unavailable), not 0."
+        data_type: integer
+      - name: health_centers_per_100k
+        description: "health_centers per 100,000 residents; NULL when the count or population is unavailable."
+        data_type: numeric
+      - name: dentists
+        description: "Active NPPES dental providers by practice ZIP county. NULL when the source has no rows (unavailable), not 0."
+        data_type: integer
+      - name: dentists_per_100k
+        description: "dentists per 100,000 residents; NULL when the count or population is unavailable."
+        data_type: numeric
+      - name: mental_health_facilities
+        description: "SAMHSA mental health treatment listings. NULL when the source has no rows (unavailable), not 0."
+        data_type: integer
+      - name: mental_health_facilities_per_100k
+        description: "mental_health_facilities per 100,000 residents; NULL when the count or population is unavailable."
+        data_type: numeric
+      - name: addiction_facilities
+        description: "SAMHSA substance use and opioid treatment listings. NULL when the source has no rows (unavailable), not 0."
+        data_type: integer
+      - name: addiction_facilities_per_100k
+        description: "addiction_facilities per 100,000 residents; NULL when the count or population is unavailable."
+        data_type: numeric
+      - name: measures_available
+        description: "How many of the five rates went into the index."
+        data_type: integer
+      - name: health_care_access_index
+        description: "Mean of the available measures' percentile ranks among counties, 0-100; NULL when none is available."
+        data_type: numeric
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: sources_as_of
+        description: "The oldest of the sources' newest fetch dates."
+        data_type: date

@@ -93,6 +93,28 @@ def _raw_source_id(row_dict: dict[str, Any]) -> str | None:
     return None
 
 
+def _disambiguate_source_id(
+    source_id: str | None, row_dict: dict[str, Any], seen: set[str]
+) -> str | None:
+    """Keep the source id unique within one file.
+
+    Some HIFLD layers reuse ``ID`` across rows (the hospitals layer has 7,496 rows but
+    5,000 distinct ``ID`` values), and the (source_dataset, source_id) unique key then
+    silently dropped the repeats. The first row keeps its plain id (so rows already
+    loaded keep their key); a repeat gets ``<id>~<OBJECTID>`` (or ``~<n>``).
+    """
+    if not source_id:
+        return source_id
+    if source_id not in seen:
+        seen.add(source_id)
+        return source_id
+    upper = {str(k).upper(): v for k, v in row_dict.items()}
+    suffix = _truncate(upper.get("OBJECTID"), 20) or str(len(seen))
+    candidate = f"{source_id}~{suffix}"[:100]
+    seen.add(candidate)
+    return candidate
+
+
 class LocationRow(RawRow):
     """One RAW HIFLD infrastructure location, validated before insert.
 
@@ -162,6 +184,7 @@ class HifldLocationsPipeline(DataSourcePipeline[LocationRow]):
             if "geometry" in df.columns:
                 df = df.drop(columns=["geometry"])
             dataset_name = parquet_file.stem
+            seen_ids: set[str] = set()
             for _, row in df.iterrows():
                 row_dict = row.to_dict()
                 # Preserve every source field verbatim; coercion to canonical
@@ -174,6 +197,7 @@ class HifldLocationsPipeline(DataSourcePipeline[LocationRow]):
                 if not raw_record:
                     continue
                 source_id = _raw_source_id(row_dict)
+                source_id = _disambiguate_source_id(source_id, row_dict, seen_ids)
                 yield {
                     "source": self.source,
                     "source_version": dataset_name,
