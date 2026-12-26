@@ -1110,6 +1110,26 @@ outputPorts:
   contractId: open-navigator-public-survey_zcta_estimate
   type: table
   description: 'One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map''s county drill-in.'
+- name: research_work
+  version: 1.0.0
+  contractId: open-navigator-public-research_work
+  type: table
+  description: 'One row per paper, dataset, codebook or research group CommunityOne uses or cites (#4762): title, kind, year, venue, DOI, link and license, each checked against Crossref, DataCite, OpenAlex or the publisher''s page.'
+- name: research_author
+  version: 1.0.0
+  contractId: open-navigator-public-research_author
+  type: table
+  description: One row per author or founder of a served research work (#4762), by published name only.
+- name: research_work_author
+  version: 1.0.0
+  contractId: open-navigator-public-research_work_author
+  type: table
+  description: One row per author on a served research work (#4762), in the order the work lists them.
+- name: research_work_use
+  version: 1.0.0
+  contractId: open-navigator-public-research_work_use
+  type: table
+  description: 'One row per way CommunityOne uses a research work (#4762): data we load, a method we follow, or a work we cite, in one plain sentence, with the site route where it shows.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year

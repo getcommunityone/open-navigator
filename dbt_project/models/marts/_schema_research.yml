@@ -1,0 +1,152 @@
+version: 2
+
+# #4762: the research catalogue behind /research. Decision record: web_docs/docs/development/research-and-partners.md.
+models:
+- name: research_work
+  description: "One row per paper, dataset, codebook or research group CommunityOne uses or cites (#4762): title, kind, year, venue, DOI, link and license, each checked against Crossref, DataCite, OpenAlex or the publisher's page. Only works with at least one use are served."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns: [research_work_id]
+  columns:
+  - name: research_work_id
+    data_type: text
+    description: "Slug of the work, e.g. localview-dataset. Primary key."
+    constraints:
+    - type: not_null
+  - name: title
+    data_type: text
+    description: "The work's title as its publisher gives it."
+    constraints:
+    - type: not_null
+  - name: work_type
+    data_type: text
+    description: "paper, dataset, codebook or research_group."
+    constraints:
+    - type: not_null
+    tests:
+    - accepted_values:
+        values: ['paper', 'dataset', 'codebook', 'research_group']
+  - name: year
+    data_type: integer
+    description: "Calendar year published; null for an ongoing project."
+  - name: venue
+    data_type: text
+    description: "Journal, conference, repository or working-paper series; null for a project."
+  - name: doi
+    data_type: text
+    description: "DOI without the https://doi.org/ prefix; null when the work has none."
+  - name: url
+    data_type: text
+    description: "Link to the work: its DOI link, or its own page when it has no DOI."
+    constraints:
+    - type: not_null
+  - name: license
+    data_type: text
+    description: "The data's license when we load it and the publisher names one, e.g. CC0 1.0; else null."
+
+- name: research_author
+  description: "One row per author or founder of a served research work (#4762), by published name only. orcid is null until the author verifies their profile."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns: [research_author_id]
+  columns:
+  - name: research_author_id
+    data_type: text
+    description: "Slug of the author's name, e.g. tyler-simko. Primary key."
+    constraints:
+    - type: not_null
+  - name: display_name
+    data_type: text
+    description: "The author's name as their work publishes it."
+    constraints:
+    - type: not_null
+  - name: orcid
+    data_type: text
+    description: "ORCID iD (0000-0000-0000-0000), set only once the author has verified with ORCID; else null."
+
+- name: research_work_author
+  description: "One row per author on a served research work (#4762), in the order the work lists them."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns: [research_work_id, research_author_id]
+  - type: foreign_key
+    columns: [research_work_id]
+    to: ref('research_work')
+    to_columns: [research_work_id]
+  - type: foreign_key
+    columns: [research_author_id]
+    to: ref('research_author')
+    to_columns: [research_author_id]
+  columns:
+  - name: research_work_id
+    data_type: text
+    description: "The work (FK to research_work). Part of the primary key."
+    constraints:
+    - type: not_null
+  - name: research_author_id
+    data_type: text
+    description: "The author (FK to research_author). Part of the primary key."
+    constraints:
+    - type: not_null
+  - name: author_order
+    data_type: integer
+    description: "Position in the work's own author list, from 1."
+    constraints:
+    - type: not_null
+  - name: author_role
+    data_type: text
+    description: "author, or founder for a research group."
+    constraints:
+    - type: not_null
+    tests:
+    - accepted_values:
+        values: ['author', 'founder']
+
+- name: research_work_use
+  description: "One row per way CommunityOne uses a research work (#4762): data we load, a method we follow, or a work we cite, in one plain sentence, with the site route where it shows."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns: [research_work_use_id]
+  - type: foreign_key
+    columns: [research_work_id]
+    to: ref('research_work')
+    to_columns: [research_work_id]
+  columns:
+  - name: research_work_use_id
+    data_type: text
+    description: "Slug of the use. Primary key."
+    constraints:
+    - type: not_null
+  - name: research_work_id
+    data_type: text
+    description: "The work (FK to research_work)."
+    constraints:
+    - type: not_null
+  - name: use_kind
+    data_type: text
+    description: "data, method or cited."
+    constraints:
+    - type: not_null
+    tests:
+    - accepted_values:
+        values: ['data', 'method', 'cited']
+  - name: how_we_use
+    data_type: text
+    description: "One plain sentence on how we use the work."
+    constraints:
+    - type: not_null
+  - name: used_on_path
+    data_type: text
+    description: "A public site route where the use shows (a route in web_app/src/data/seo/routes.json); null when no page shows it."

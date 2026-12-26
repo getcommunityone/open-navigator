@@ -24,3 +24,7 @@ it('names the place list All places and folds Topics into Data stories (#4588)',
   expect(html).toContain('Data stories')
   expect(html).not.toContain('href="/browse-topics"')
 })
+
+it('links For researchers to /research, a sitemap route (#4762)', () => {
+  expect(html).toMatch(/<a[^>]*href="\/research"[^>]*>For researchers<\/a>/)
+})

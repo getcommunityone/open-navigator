@@ -1,0 +1,8 @@
+research_work_id,title,work_type,year,venue,doi,url,license
+localview-paper-2023,"LocalView, a database of public meetings for the study of local politics and policy-making in the United States",paper,2023,Scientific Data,10.1038/s41597-023-02044-y,https://doi.org/10.1038/s41597-023-02044-y,
+localview-dataset,LocalView Public Meetings Database,dataset,2023,Harvard Dataverse,10.7910/DVN/NJTBEM,https://doi.org/10.7910/DVN/NJTBEM,CC0 1.0
+opportunity-atlas-2018,The Opportunity Atlas: Mapping the Childhood Roots of Social Mobility,paper,2018,NBER Working Paper 25147,10.3386/w25147,https://doi.org/10.3386/w25147,
+media-frames-corpus-2015,The Media Frames Corpus: Annotations of Frames Across Issues,paper,2015,ACL 2015,10.3115/v1/P15-2072,https://doi.org/10.3115/v1/P15-2072,
+comparative-agendas-project,Comparative Agendas Project,research_group,,,,https://www.comparativeagendas.net/,
+meetingbank-2023,MeetingBank: A Benchmark Dataset for Meeting Summarization,paper,2023,ACL 2023,10.18653/v1/2023.acl-long.906,https://aclanthology.org/2023.acl-long.906/,
+measuring-conflict-2025,Measuring Conflict in Local Politics,paper,2025,EdWorkingPaper 24-1102 (Annenberg Institute at Brown University),10.26300/04na-g720,https://edworkingpapers.com/ai24-1102,

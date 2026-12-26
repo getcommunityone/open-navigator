@@ -99,6 +99,10 @@ This page documents all data sources, standards, and research contributions used
 
 ## Academic Research
 
+The academic works the site uses or cites, checked against their publishers and with what we use each one for, are
+listed for researchers at [communityone.com/research](https://www.communityone.com/research)
+([Research and partners](../development/research-and-partners.md), #4762).
+
 **In this section:**
 - [MeetingBank Dataset](#meetingbank-dataset)
 - [LocalView Dataset (Harvard Dataverse)](#localview-dataset-harvard-dataverse)

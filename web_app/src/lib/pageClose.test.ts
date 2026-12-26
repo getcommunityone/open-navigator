@@ -68,6 +68,7 @@ describe('showsPageClose', () => {
       '/chat',
       '/about',
       '/corrections',
+      '/research',
       '/partners',
       '/profile',
       '/this-week',

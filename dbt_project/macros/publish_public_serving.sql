@@ -447,6 +447,7 @@
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
     'topic_place_ranking', 'topic_place_comment',
     'survey_measure', 'survey_area_estimate', 'survey_zcta_estimate',
+    'research_work', 'research_author', 'research_work_author', 'research_work_use',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker', 'body_member_speaking',
     'trending_term', 'trending_term_evidence',

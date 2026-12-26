@@ -589,6 +589,11 @@ LAKEBASE_SERVING = frozenset(
         "survey_zcta_estimate",
         "survey_measure",
         "patient_assistance_grant",
+        # the research we use or cite, for /research (#4762), a few KB
+        "research_work",
+        "research_author",
+        "research_work_author",
+        "research_work_use",
     }
 )
 
