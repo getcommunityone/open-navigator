@@ -52,6 +52,13 @@ Each bronze row keeps its source URL and fetched date.
 The index measures how many facilities there are for the population, not their quality, price or whether they take
 a given insurance. A county's patients often cross county lines; ZIP assignment is a single county per ZIP.
 
+## API
+
+`GET /api/health-care-access?state=<ST>` (`api/routes/health_care_access.py`) returns
+`{available, state_code, counties: [...]}` reading `public.county_health_care_access`. Omitting `state` returns all
+counties. Any measure whose source is unloaded stays `null` (never `0`), and `sources_as_of` is serialized as an ISO
+date string. Before the mart is published, the route returns `{available: false, state_code, counties: []}`.
+
 ## Citations
 
 - U.S. Department of Homeland Security, HIFLD Open Data, Hospitals.
