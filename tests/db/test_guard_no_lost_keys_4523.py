@@ -15,9 +15,24 @@ MACRO_SQL = REPO_ROOT / "dbt_project/macros/guard_no_lost_keys.sql"
 # and the documents table it reads (docs).
 SETUP = """
 CREATE SCHEMA IF NOT EXISTS g4523;
-DROP TABLE IF EXISTS g4523.ets, g4523.bronze_t, g4523.gated, g4523.mb, g4523.mb__dbt_backup, g4523.docs;
-CREATE TABLE g4523.bronze_t (video_id text);
-INSERT INTO g4523.bronze_t VALUES ('a'), ('b'), ('c');
+DROP TABLE IF EXISTS g4523.ets, g4523.bronze_t, g4523.bronze_op_meeting, g4523.gated, g4523.mb, g4523.mb__dbt_backup, g4523.docs;
+CREATE TABLE g4523.bronze_t (video_id text, transcript_source text, raw_text text);
+INSERT INTO g4523.bronze_t VALUES
+  ('a', 'youtube_transcript_api', repeat('x', 120)),
+  ('b', 'youtube_transcript_api', repeat('x', 120)),
+  ('c', 'youtube_transcript_api', repeat('x', 120));
+CREATE TABLE g4523.bronze_op_meeting (meeting_id text, video_id text);
+INSERT INTO g4523.bronze_op_meeting VALUES
+  ('op_promoted', 'a'),
+  ('op_padded', ' a '),
+  ('op_unpromoted', 'missing_yt'),
+  ('op_blank', '   '),
+  ('op_null', NULL),
+  ('op_tombstone', 'yt_tomb'),
+  ('op_excluded', 'yt_excl'),
+  ('op_short', 'yt_short'),
+  ('op_null_text', 'yt_null_text'),
+  ('op_gated', 'z');
 CREATE TABLE g4523.gated (video_id text);
 INSERT INTO g4523.gated VALUES ('z');
 CREATE TABLE g4523.ets (video_id text);
@@ -49,7 +64,10 @@ def _macros(identifier: str, allow: object = False):
     env.globals.update(
         this=_Rel("g4523", identifier),
         var=lambda name, default=None: allow if name == "allow_lost_rows" else default,
-        source=lambda _s, _t: "g4523.bronze_t",
+        source=lambda _s, t: {
+            "bronze_event_youtube_transcript": "g4523.bronze_t",
+            "bronze_openpublica_meeting": "g4523.bronze_op_meeting",
+        }[t],
         ref=lambda name: {"int_youtube_gated_video": "g4523.gated", "event_documents": "g4523.docs"}[name],
         exceptions=_Exceptions,
     )
@@ -137,6 +155,53 @@ def test_the_meeting_list_lets_a_meeting_go_with_its_transcript(cur) -> None:
     cur.execute("ALTER TABLE g4523.mb RENAME TO mb__dbt_backup")
     cur.execute("CREATE TABLE g4523.mb AS SELECT * FROM g4523.mb__dbt_backup WHERE event_meeting_id <> 3")
     cur.execute(_table_check())
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("video_id", ["openpublica:op_promoted", "openpublica:op_padded"])
+def test_openpublica_promoted_to_youtube_is_excused(cur, video_id: str) -> None:
+    cur.execute("INSERT INTO g4523.ets VALUES (%s)", (video_id,))
+    cur.connection.commit()
+    snap, check = _incremental()
+    cur.execute(snap)
+    cur.execute("DELETE FROM g4523.ets WHERE video_id = %s", (video_id,))
+    cur.execute(check)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
+    "video_id",
+    [
+        "openpublica:op_unpromoted",
+        "openpublica:op_blank",
+        "openpublica:op_null",
+        "openpublica:op_tombstone",
+        "openpublica:op_excluded",
+        "openpublica:op_short",
+        "openpublica:op_null_text",
+        "openpublica:op_gated",
+    ],
+)
+def test_unpromoted_openpublica_loss_rolls_the_run_back(cur, video_id: str) -> None:
+    cur.execute(
+        "INSERT INTO g4523.bronze_t VALUES"
+        " ('', 'youtube_transcript_api', repeat('x', 120)),"
+        " (NULL, 'youtube_transcript_api', repeat('x', 120)),"
+        " ('yt_tomb', 'tombstone:no_captions', repeat('x', 120)),"
+        " ('yt_excl', 'excluded:non_meeting', repeat('x', 120)),"
+        " ('yt_short', 'youtube_transcript_api', 'too short'),"
+        " ('yt_null_text', 'youtube_transcript_api', NULL),"
+        " ('z', 'youtube_transcript_api', repeat('x', 120))"
+    )
+    cur.execute("INSERT INTO g4523.ets VALUES (%s)", (video_id,))
+    cur.connection.commit()
+    snap, check = _incremental()
+    cur.execute(snap)
+    cur.execute("DELETE FROM g4523.ets WHERE video_id = %s", (video_id,))
+    with pytest.raises(psycopg2.errors.RaiseException) as err:
+        cur.execute(check)
+    assert video_id in str(err.value)
+    assert video_id in _rows(cur, "ets")
 
 
 @pytest.mark.parametrize(("allow", "off"), [(True, True), (["ets"], True), (["meeting_browse"], False)])
