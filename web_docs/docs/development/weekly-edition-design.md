@@ -75,6 +75,23 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
 - When every line has passed, the section is replaced by one link, "See the next meetings in [town]", to the town's
   Meetings tab, which lists the meetings ahead. An edition that never had lines still says "No agenda posted yet."
 
+**Broadsheet newspaper layout (2026-12-24):** `/this-week/:jurisdictionId` (`web_app/src/pages/ThisWeek.tsx` +
+`ThisWeek.css`) renders as a two-column small-town weekly newspaper (double-rule serif masthead, warm newsprint paper
+container, single column on phone):
+
+- **Main column (2/3):** Decisions made (first decision featured as Lead Decision, rest in a 2-column grid; when
+  `decision_count` is 0 while meetings carry recorded decision counts, the empty message notes that no scored decisions
+  are listed separately yet), Meetings held (2-column Public Record docket), What came up (plain-count digest, hidden
+  when empty), and Analysed since last week (Late to Press).
+- **Right rail (1/3):** Coming up (same `#4441` date filtering and empty state), plus live town desks pulled from
+  existing site APIs when available and omitted when empty — `[Town] in the News` (`usePlaceNews`), Community Calendar
+  (`usePlaceEvents`), Public Safety Briefs (`usePlacePublicSafetyNews`), and an `Inside [Town]` section index linking
+  to the town's tabs.
+- **Footer:** Home-delivery subscription box, 3-column Back Issues archive, and `NEUTRAL_LINE` in plain view.
+- The HTML weekly email (`packages/core-lib/src/core_lib/notify/weekly_render.py`) uses the matching double-rule serif
+  masthead, newsprint card styling, and section kickers (`Front Page`, `Public Record`, `Ahead`) while keeping its
+  served-fields-only and CAN-SPAM rules unchanged.
+
 **County roll-up:** the same sections. Every line names the government it came from ("Northport City Council"), and
 lines are grouped by government within each section.
 
@@ -83,14 +100,7 @@ that had meetings. Quiet editions exist from the launch week (7 December 2026) o
 meeting have no edition, so previous and next links skip them and name the week they go to (#3518, 2026-12-14).
 
 **Late analysis:** a published edition never changes. A meeting analysed after its week's edition was published
-appears in the next edition under "Analysed since last week", so links and emails stay stable. In the archive and
-edition summaries (`api/routes/editions.py`, #5338), `meeting_count`, `pending_analysis_count`, `is_quiet` and
-`last_meeting_week_start` reconcile with any late-arriving meeting rows in `weekly_edition_item`
-(`section IN ('meetings', 'analysed_since')`, `source_kind = 'meeting'`, grouped by `date_trunc('week', occurred_on)`),
-and `GET /api/editions/{jurisdiction_id}/{week_start}` also includes those late-arriving meeting lines under
-`meetings` so the edition page matches the archive count. For the weekly email (`core_lib.notify.editions`, #5337),
-when an append-only edition row has `decision_count = 0`, `PlaceWeek.decision_count` falls back to summing
-`decision_count` across that edition's `meetings` lines, matching the web page's `countsLine`.
+appears in the next edition under "Analysed since last week", so links and emails stay stable.
 
 ## Rules
 

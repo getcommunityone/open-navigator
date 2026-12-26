@@ -208,33 +208,51 @@ def _html_line(line: Line) -> str:
 
 
 def _html_place(place: PlaceWeek, site: str, week: date) -> str:
+    counts = []
+    if place.meeting_count > 0:
+        counts.append(
+            f"{place.meeting_count:,} {'meeting' if place.meeting_count == 1 else 'meetings'} recorded"
+        )
+    if place.decision_count > 0:
+        counts.append(
+            f"{place.decision_count:,} {'decision' if place.decision_count == 1 else 'decisions'} found"
+        )
+    counts_line = " · ".join(counts)
     parts = [
-        '<div style="border:2px solid #1f2937;padding:16px;margin:0 0 16px">',
-        f'<p style="margin:0 0 8px;font-size:13px;font-weight:bold;color:{MUTED}">{html.escape(place.name)}</p>',
+        '<div style="background:#fffefb;border:1px solid #d6d1c4;border-top:4px double #1c1917;padding:20px;margin:0 0 20px">',
+        f'<p style="margin:0 0 4px;font-size:11px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:{MUTED};text-align:center">{html.escape(place.name)}</p>',
     ]
     if place.nickname:
         parts.append(
-            f'<p style="margin:0 0 8px;font-size:13px;color:{MUTED}">'
+            f'<p style="margin:0 0 6px;font-size:12px;font-style:italic;color:{MUTED};text-align:center">'
             f"Around {html.escape(place.nickname)}</p>"
         )
     parts.append(
-        f'<h2 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:{INK}">{html.escape(place.headline)}</h2>',
+        f'<h2 style="margin:6px 0 8px;font-size:21px;line-height:1.25;color:{INK};text-align:center;font-family:Georgia,serif">{html.escape(place.headline)}</h2>',
     )
-    for title, lines in (
-        ("Decisions made", place.decisions),
-        ("Meetings held", place.meetings),
-        ("Coming up", place.coming_up),
+    if counts_line:
+        parts.append(
+            f'<p style="margin:0 0 14px;padding:6px 0;border-top:1px solid #1c1917;border-bottom:1px solid #d6d1c4;font-size:12px;color:{MUTED};text-align:center">{html.escape(counts_line)}</p>'
+        )
+    for kicker, title, lines in (
+        ("Front Page", "Decisions made", place.decisions),
+        ("Public Record", "Meetings held", place.meetings),
+        ("Ahead", "Coming up", place.coming_up),
     ):
         if lines:
             parts.append(
-                f'<h3 style="margin:12px 0 4px;font-size:14px;color:{INK}">{title}</h3>'
+                f'<div style="border-top:2px solid #1c1917;margin:14px 0 0;padding:8px 0 0">'
+                f'<p style="margin:0;font-size:10px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:{LINK}">{kicker}</p>'
+                f'<h3 style="margin:2px 0 6px;font-size:15px;color:{INK};font-family:Georgia,serif">{title}</h3>'
             )
-            parts.append('<ul style="margin:0;padding-left:18px;font-size:14px">')
+            parts.append(
+                '<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.45">'
+            )
             parts += [_html_line(line) for line in lines]
-            parts.append("</ul>")
+            parts.append("</ul></div>")
     parts.append(
-        f'<p style="margin:12px 0 0;font-size:14px;font-weight:bold">'
-        f"{_a(edition_url(site, place, week), 'Read the full edition')}</p>"
+        f'<p style="margin:16px 0 0;padding-top:10px;border-top:1px solid #d6d1c4;font-size:14px;font-weight:bold;text-align:center">'
+        f"{_a(edition_url(site, place, week), 'Read the full edition →')}</p>"
     )
     parts.append("</div>")
     return "".join(parts)
@@ -245,13 +263,19 @@ def html_body(
 ) -> str:
     parts = [
         '<!DOCTYPE html><html><head><meta charset="utf-8"></head>',
-        f'<body style="margin:0;padding:16px;font-family:Georgia,serif;color:{INK};max-width:640px">',
-        f'<h1 style="font-size:16px;margin:0 0 16px">{html.escape(_heading(lay, week))}</h1>',
+        f'<body style="margin:0;padding:16px;background:#f5f2e9;font-family:Georgia,serif;color:{INK}">',
+        '<div style="max-width:640px;margin:0 auto">',
+        '<div style="border-top:4px double #1c1917;border-bottom:2px solid #1c1917;padding:12px 0;margin:0 0 18px;text-align:center;background:#fffefb">',
+        f'<p style="margin:0 0 4px;font-size:10px;font-weight:bold;letter-spacing:0.14em;text-transform:uppercase;color:{MUTED}">Community Weekly Edition · Public Record</p>',
+        f'<h1 style="font-size:20px;line-height:1.2;margin:0;color:{INK};font-family:Georgia,serif">{html.escape(_heading(lay, week))}</h1>',
+        "</div>",
     ]
     parts += [_html_place(p, site, week) for p in lay.with_news]
     if lay.quiet:
         parts.append(
-            f'<ul style="margin:0 0 16px;padding-left:18px;font-size:14px;color:{MUTED}">'
+            f'<div style="background:#fffefb;border:1px solid #d6d1c4;border-top:2px solid #1c1917;padding:12px 16px;margin:0 0 16px">'
+            f'<p style="margin:0 0 6px;font-size:10px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:{MUTED}">Quiet This Week</p>'
+            f'<ul style="margin:0;padding-left:18px;font-size:14px;color:{MUTED}">'
         )
         parts += [
             (
@@ -263,14 +287,14 @@ def html_body(
             )
             for p in lay.quiet
         ]
-        parts.append("</ul>")
+        parts.append("</ul></div>")
     if lay.more:
         noun = "place" if lay.more == 1 else "places"
         parts.append(
             f'<p style="font-size:14px">{_a(site + SETTINGS_PATH, f"And {lay.more} more {noun} you follow")}</p>'
         )
     parts.append(topics_html(topics or [], site))
-    parts.append("</body></html>")
+    parts.append("</div></body></html>")
     return "".join(parts)
 
 

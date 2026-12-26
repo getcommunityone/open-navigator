@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchEditionList } from '../../api/editions'
 import NewsletterSignup from '../NewsletterSignup'
 import { GET_WEEKLY_HASH } from './townWeekly'
 import type { PlaceIdentity } from '../../api/places'
 import { SUBSCRIPTIONS_PATH } from '../../utils/headerPlace'
+import { weekLabel } from '../../pages/ThisWeek'
 
 /**
  * What a town page ends in when its action is to get the town's weekly email (#4204, #4251): one field and one press for a
@@ -14,6 +17,13 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
   const weekly = `/this-week/${encodeURIComponent(place.jurisdiction_id)}`
   const { hash, key } = useLocation()
   const ref = useRef<HTMLElement | null>(null)
+  const editions = useQuery({
+    queryKey: ['editions', 'list', place.jurisdiction_id],
+    queryFn: () => fetchEditionList({ jurisdictionId: place.jurisdiction_id }),
+    enabled: kind === 'weekly',
+    staleTime: 10 * 60_000,
+  })
+  const recentWeeks = kind === 'weekly' ? (editions.data?.editions ?? []).slice(0, 6) : []
   // Arriving from "Get Our Town Weekly" (on any town page) brings the box into view, each time it is pressed.
   useEffect(() => {
     const el = ref.current
@@ -50,14 +60,42 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
         </Link>
       </p>
       {kind === 'weekly' && (
-        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
-          <Link to={weekly} className="text-teal-800 underline">
-            View this week&apos;s edition
-          </Link>
-          <Link to={`${weekly}/archive`} className="text-teal-800 underline">
-            View previous editions
-          </Link>
-        </p>
+        <div className="mt-5 border-t border-gray-300 pt-4" data-testid="town-weekly-issues">
+          <p className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm font-semibold">
+            <Link to={weekly} className="text-teal-800 underline">
+              View this week&apos;s edition
+            </Link>
+            <Link to={`${weekly}/archive`} className="text-teal-800 underline">
+              View previous editions
+            </Link>
+          </p>
+          {recentWeeks.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-600">
+                Recent &amp; prior weekly issues
+              </p>
+              <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="town-prior-issues">
+                {recentWeeks.map((w, idx) => (
+                  <li key={w.week_start} className="text-sm">
+                    <Link
+                      to={`${weekly}/${w.week_start}`}
+                      className="font-semibold text-teal-800 hover:underline"
+                    >
+                      {weekLabel(w.week_start)}
+                    </Link>
+                    <span className="ml-1.5 text-xs text-gray-600">
+                      {idx === 0
+                        ? 'Latest'
+                        : w.is_quiet
+                          ? 'no meetings'
+                          : `${w.meeting_count.toLocaleString()} ${w.meeting_count === 1 ? 'meeting' : 'meetings'}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
     </section>
   )

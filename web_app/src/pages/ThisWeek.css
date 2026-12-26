@@ -1,0 +1,192 @@
+/* Broadsheet newspaper styling for Our Town Weekly (/this-week/:jurisdictionId). */
+
+.otw-paper {
+  background: #fffefb;
+  border: 1px solid #d6d1c4;
+  box-shadow: 0 1px 3px rgba(24, 24, 20, 0.06);
+  color: #1c1917;
+}
+
+.otw-serif {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+}
+
+.otw-masthead {
+  border-top: 4px double #1c1917;
+  border-bottom: 2px solid #1c1917;
+  padding: 1.25rem 0 0.9rem;
+  text-align: center;
+}
+
+.otw-masthead__kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #57534e;
+}
+
+.otw-masthead__title {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #111827;
+  margin-top: 0.25rem;
+}
+
+.otw-masthead__rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  border-top: 1px solid #1c1917;
+  border-bottom: 1px solid #d6d1c4;
+  padding: 0.45rem 0;
+  margin-top: 0.85rem;
+  font-size: 0.8rem;
+  color: #44403c;
+}
+
+.otw-section {
+  border-top: 2px solid #1c1917;
+  padding-top: 0.85rem;
+  margin-bottom: 1.75rem;
+}
+
+.otw-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid #d6d1c4;
+}
+
+.otw-section__title {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #111827;
+}
+
+.otw-section__kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #1d6b5f;
+}
+
+.otw-lead {
+  padding-bottom: 1rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid #d6d1c4;
+}
+
+.otw-lead__title {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  font-weight: 800;
+  line-height: 1.25;
+  color: #111827;
+}
+
+.otw-lead__summary {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: #292524;
+}
+
+.otw-rail {
+  border-top: 1px solid #d6d1c4;
+  padding-top: 1.5rem;
+}
+
+@media (min-width: 1024px) {
+  .otw-rail {
+    border-top: 0;
+    border-left: 1px solid #d6d1c4;
+    padding-top: 0;
+    padding-left: 1.5rem;
+  }
+}
+
+.otw-rail-section {
+  border-top: 2px solid #1c1917;
+  padding-top: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.otw-rail-section__title {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.otw-subscribe {
+  border-top: 2px solid #1c1917;
+  border-bottom: 2px solid #1c1917;
+  background: #f5f2e9;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.otw-event-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 2.8rem;
+  flex-shrink: 0;
+  border: 1px solid #1c1917;
+  background: #fffefb;
+  padding: 0.2rem 0;
+  line-height: 1.05;
+}
+
+.otw-event-date__month {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #1d6b5f;
+}
+
+.otw-event-date__day {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.otw-neutral {
+  border-top: 1px solid #d6d1c4;
+  padding-top: 0.9rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #57534e;
+}
+
+.otw-section li > a,
+.otw-section li > span,
+.otw-rail-section li > p.font-semibold {
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+@media print {
+  .otw-paper {
+    border: 0;
+    box-shadow: none;
+    background: #fff;
+  }
+}

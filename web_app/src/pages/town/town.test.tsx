@@ -539,6 +539,56 @@ describe('what each tab ends in', () => {
     expect(html).toContain('href="/this-week/testville_0100001/archive"')
   })
 
+  it('Front Page: lists recent and prior weekly issues when editions are cached (#5394)', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(['editions', 'list', town.jurisdiction_id], {
+      jurisdiction_id: town.jurisdiction_id,
+      display_name: 'Testville, Alabama',
+      edition_kind: 'place',
+      editions: [
+        {
+          week_start: '2026-12-14',
+          week_end: '2026-12-20',
+          meeting_count: 2,
+          decision_count: 1,
+          pending_analysis_count: 0,
+          upcoming_count: 0,
+          topic_count: 3,
+          is_quiet: false,
+          is_live: false,
+          published_at: '2026-12-21T12:00:00Z',
+        },
+        {
+          week_start: '2026-12-07',
+          week_end: '2026-12-13',
+          meeting_count: 0,
+          decision_count: 0,
+          pending_analysis_count: 0,
+          upcoming_count: 0,
+          topic_count: 0,
+          is_quiet: true,
+          is_live: false,
+          published_at: '2026-12-14T12:00:00Z',
+        },
+      ],
+      reason: null,
+    })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <TownFollow place={town} kind="weekly" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('data-testid="town-prior-issues"')
+    expect(html).toContain('href="/this-week/testville_0100001/2026-12-14"')
+    expect(html).toContain('14–20 December 2026')
+    expect(html).toContain('Latest')
+    expect(html).toContain('href="/this-week/testville_0100001/2026-12-07"')
+    expect(html).toContain('7–13 December 2026')
+    expect(html).toContain('no meetings')
+  })
+
   it('Meetings and Show me my money: the weekly email, with no edition links', () => {
     const html = draw(<TownFollow place={town} kind="follow" />)
     expect(html).toContain('What&#x27;s happening in Testville?')
