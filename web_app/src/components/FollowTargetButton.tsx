@@ -88,7 +88,7 @@ export function SignInToFollow({
   login: (provider: string, returnTo?: string) => void
   returnTo: string
   /** What signing in lets the reader do: follow (the default), save a favorite place (#2895) or see alerts (#4295). */
-  verb?: 'follow' | 'save' | 'see'
+  verb?: 'follow' | 'save' | 'see' | 'subscribe'
   /** #4086: the sign-in methods set up on this site, from the caller's `useOfferedProviders` (a plain function stays
    *  hook-free so it can be rendered on its own). */
   providers?: readonly { id: string; name: string }[]

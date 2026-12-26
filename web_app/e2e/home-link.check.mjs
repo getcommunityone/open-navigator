@@ -65,7 +65,7 @@ for (const [w, h] of sizes) {
   const bar = page.locator('.phone-nav')
   if (!phone) {
     const names = await header.locator('.sh-nav a').allInnerTexts()
-    ok(names.map((n) => n.trim()).join('|') === 'Your Town|Data Stories|Search', `the header links are Your Town, Data Stories and Search (${names.join(', ')})`)
+    ok(names.map((n) => n.trim()).join('|') === 'How it works|Search', `the header links after the Your Town and National items are How it works and Search (${names.join(', ')})`)
   }
   ok(await soon(async () => !(await bar.isVisible())), 'a story has its own bottom bar, so the phone bar is hidden there')
   await account.click()
@@ -74,18 +74,18 @@ for (const [w, h] of sizes) {
   ok(await google.isVisible(), 'the guest dropdown shows sign-in providers')
   ok(await header.getByRole('switch', { name: /^Story sound: (On|Off)$/ }).isVisible(), 'on a story the account dropdown has the story sound switch')
   const menuLinks = header.locator('a.sh-dd-nav:visible')
-  ok((await menuLinks.count()) === (phone ? 3 : 0), phone ? 'on phones the account menu has Your Town, Data Stories and Search' : 'wider screens keep the links out of the account menu')
+  ok((await menuLinks.count()) === (phone ? 4 : 0), phone ? 'on phones the account menu has the four sections' : 'wider screens keep the links out of the account menu')
   await account.click()
   ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
   if (phone) await account.click()
   await header.getByRole('link', { name: 'Search', exact: true }).filter({ visible: true }).click()
-  await page.waitForURL((url) => url.pathname === '/search')
+  await page.waitForURL((url) => url.pathname === '/' && url.hash === '#search')
   const kept = new URL(page.url()).searchParams
-  ok(kept.get('state') === 'AL' && kept.get('city') === 'Tuscaloosa', 'Search opens its page and keeps the place')
+  ok(kept.get('state') === 'AL' && kept.get('city') === 'Tuscaloosa', 'Search opens its section on home and keeps the place')
   ok(await soon(async () => phone === await bar.isVisible()), 'phones, and only phones, have the bottom bar')
   if (phone) {
     const items = (await bar.locator('a').allInnerTexts()).map((n) => n.trim()).join('|')
-    ok(items === 'Home|Your Town|Data Stories|Search', `the bar has Home, Your Town, Data Stories and Search (${items})`)
+    ok(items === 'Your Town|National|How it works|Search', `the bar has the four sections (${items})`)
     ok((await bar.locator('a[aria-current=page]').innerText()).trim() === 'Search', 'and marks Search as the current page')
   }
   // The box suggests as you type, so its role is combobox (#4921).

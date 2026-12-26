@@ -1,9 +1,8 @@
-import { Link } from 'react-router-dom'
+import { useState, type FormEvent, type MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
-import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
-import { townPath } from '../../utils/townPaths'
-import FindMyTown from './FindMyTown'
 import HomeYourTown from './HomeYourTown'
 
 export interface HomeTown {
@@ -39,65 +38,129 @@ export function homeTown(
   return stateCode.length === 2 && name ? withId({ stateCode, name }, saved) : null
 }
 
-const DOORS = [
-  { key: 'town', title: 'Your Town', line: 'Local news, meetings, decisions and community information.', path: '/your-town' },
-  { key: 'stories', title: 'Data Stories', line: 'Understand the issues shaping communities.', path: '/stories' },
-  { key: 'search', title: 'Search Public Records', line: 'Find meetings, officials, organizations and decisions.', path: '/search' },
-] as const
+export interface HomeHeroTopic {
+  slug: string
+  title: string
+}
+
+const EXAMPLE_QUERIES: HomeHeroTopic[] = [
+  { slug: 'data-centers', title: 'Data centers' },
+  { slug: 'homelessness-and-shelters', title: 'Homelessness and shelters' },
+  { slug: 'traffic-safety', title: 'Traffic safety' },
+  { slug: 'short-term-rentals', title: 'Short-term rentals' },
+]
+
+/** The search for `term`, keeping the place home carries (`query`, e.g. `?state=AL&city=Mobile`). The results open in home's own search section (#5277). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function searchPath(query: string, term: string): string {
+  const params = new URLSearchParams(query)
+  const q = term.trim()
+  if (q) params.set('q', q)
+  const search = params.toString()
+  return `/${search ? `?${search}` : ''}#search`
+}
 
 /**
- * The top of home (#4138): what the site is for, one box to find your town, and the three main sections. A phone has those
- * sections in its bottom bar (PhoneNav), so they aren't repeated here, and the map below stays close (#5101).
+ * The top of home (`/`). A reader with a town sees its stories and what's coming up first (#5274). With no town, home
+ * opens on the search-first front door (#5138): a universal question and a search bar, with the map below.
  */
-export default function HomeHero({ town, query }: { town: HomeTown | null; query: string }) {
-  // A county reader's town is the county, which the page's own query leaves out.
-  const townQuery = town ? `?${new URLSearchParams({ state: town.stateCode, city: town.name })}` : query
-  return (
-    <section className="border-b border-gray-200 bg-white" aria-labelledby="home-hero-h" data-testid="home-hero">
-      <div className="mx-auto max-w-6xl px-4 pb-4 pt-4 sm:px-6 sm:pb-2 sm:pt-6">
-        {town ? (
+export default function HomeHero({
+  town,
+  query = '',
+  topics,
+}: {
+  town: HomeTown | null
+  query?: string
+  topics?: readonly HomeHeroTopic[]
+}) {
+  const [term, setTerm] = useState('')
+  const navigate = useNavigate()
+
+  if (town) {
+    return (
+      <section className="border-b border-gray-200 bg-white" data-testid="home-hero">
+        <div className="mx-auto max-w-6xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
           <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
-        ) : (
-          <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
-            <div>
-              <h1 id="home-hero-h" className="font-display text-balance text-3xl font-bold leading-tight text-gray-900 sm:text-4xl">
-                Know what’s happening where you live.
-              </h1>
-              <p className="mt-2 text-pretty text-lg leading-snug text-gray-800">
-                Discover local decisions, upcoming meetings, community issues and ways to make your voice heard. Free, from
-                CommunityOne, a nonprofit.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <button
-                  type="button"
-                  data-testid="first-screen-follow"
-                  onClick={() => {
-                    const input = document.querySelector<HTMLInputElement>('[data-testid="home-hero"] input')
-                    input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    input?.focus()
-                  }}
-                  className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0f766e] px-5 text-base font-semibold text-white hover:bg-[#115e59]"
-                >
-                  {FOLLOW_UPDATES_LABEL}
-                </button>
-                <span className="text-xs text-gray-600">Pick your ZIP or city to subscribe to your town’s weekly email.</span>
-              </div>
-            </div>
-            <FindMyTown />
-          </div>
-        )}
-        <ul className="mt-3 hidden gap-x-8 border-t border-gray-300 sm:grid sm:grid-cols-3" aria-label="Main sections" data-testid="home-doors">
-          {DOORS.map((d) => (
-            <li key={d.key}>
-              <Link to={d.key === 'town' && town?.id ? townPath(town.id) : `${d.path}${d.key === 'town' ? townQuery : query}`} className="group block py-3 text-gray-900 no-underline">
-                <span className="text-xl font-bold text-teal-800 group-hover:underline">
-                  {d.title} <span aria-hidden="true">→</span>
-                </span>
-                <span className="mt-1 block text-base text-gray-700">{d.line}</span>
-              </Link>
-            </li>
+        </div>
+      </section>
+    )
+  }
+
+  const chips = (topics && topics.length > 0 ? topics : EXAMPLE_QUERIES).slice(0, 6)
+
+  /** The mark makes a search section already named in the address move into view again (#5385). */
+  const search = (value: string) => navigate(searchPath(query, value), { state: { searchJump: Date.now() } })
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    search(term)
+  }
+  const onChip = (value: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    // A modified click opens the link as the browser would.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    search(value)
+  }
+
+  return (
+    <section
+      className="border-b border-stone-200 bg-[#fafaf9]"
+      aria-labelledby="home-search-hero-h"
+      data-testid="home-hero"
+    >
+      <div className="mx-auto max-w-3xl px-4 py-8 text-center sm:px-6 sm:py-10">
+        <h1
+          id="home-search-hero-h"
+          className="font-display text-balance text-3xl font-bold leading-tight text-stone-900 sm:text-5xl"
+        >
+          What is your local government deciding?
+        </h1>
+        <p className="mx-auto mt-2.5 max-w-2xl text-pretty text-base leading-snug text-stone-600 sm:text-lg">
+          Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.
+        </p>
+
+        <form
+          onSubmit={onSubmit}
+          role="search"
+          aria-label="Search local government records"
+          className="mx-auto mt-6 flex max-w-2xl items-center gap-2 rounded-xl border border-stone-300 bg-white p-1.5 shadow-sm focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20"
+        >
+          <Search className="ml-2.5 h-5 w-5 shrink-0 text-stone-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Search a town, official, meeting, or issue…"
+            aria-label="Search a town, official, meeting, or issue"
+            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-1"
+          >
+            Search
+          </button>
+        </form>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-600" data-testid="home-search-examples">
+          <span className="font-medium text-stone-500">Try:</span>
+          {chips.map((topic) => (
+            <Link
+              key={topic.slug}
+              to={searchPath(query, topic.title)}
+              onClick={onChip(topic.title)}
+              className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 no-underline transition-colors hover:border-teal-700 hover:text-teal-800"
+            >
+              {topic.title}
+            </Link>
           ))}
-        </ul>
+        </div>
+
+        <Link
+          to={`/stories${query}`}
+          className="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-teal-800 underline underline-offset-4 hover:text-teal-900"
+        >
+          Explore data stories&nbsp;<span aria-hidden="true">→</span>
+        </Link>
       </div>
     </section>
   )

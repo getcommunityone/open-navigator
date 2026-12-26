@@ -42,7 +42,8 @@
     min-width: 0;
     border-top: 3px solid transparent;
     color: #44403c;
-    font-size: 12px;
+    font-size: 11px;
+    white-space: nowrap;
     font-weight: 600;
     line-height: 1.1;
     text-align: center;

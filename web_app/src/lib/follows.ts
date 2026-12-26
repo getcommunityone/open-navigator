@@ -266,3 +266,30 @@ export function useFollowNotify(
     },
   }
 }
+
+/**
+ * A signed-in reader subscribes to a town's weekly email (#5385): follow the place, and turn its email on when it was
+ * followed with the email off. It succeeds only when the server says the email is on. No confirmation email is needed:
+ * the account's address is already known.
+ */
+export function useSubscribeWeekly(jurisdictionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const follow = await followTarget('place', jurisdictionId)
+      if (follow.weekly_email) return { follow, notify: null }
+      const notify = await setFollowNotify('place', jurisdictionId, true)
+      if (!notify.on) throw new Error('weekly email not turned on')
+      return { follow, notify }
+    },
+    onSuccess: ({ follow, notify }) => {
+      qc.setQueryData(followKeys.mine('place', jurisdictionId), true)
+      qc.setQueryData(followKeys.notify('place', jurisdictionId), true)
+      qc.invalidateQueries({ queryKey: ['follows', 'list'] })
+      qc.invalidateQueries({ queryKey: followKeys.count('place', jurisdictionId) })
+      qc.invalidateQueries({ queryKey: siteAlertsKey })
+      reportSubscribe(follow)
+      if (notify) reportNotify(notify)
+    },
+  })
+}

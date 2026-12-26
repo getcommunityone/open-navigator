@@ -23,10 +23,8 @@ describe('a place change resets the map drill (#2337)', () => {
     expect(searchForScope('/stories/guns', sp('map_state=GA'), 'place', saved).has('map_state')).toBe(false)
   })
 
-  it("the home level and /stories place setters drop map_state", () => {
-    const home = readFileSync(new URL('../pages/HomeV9.tsx', import.meta.url), 'utf8')
-    const setNational = home.match(/const setUrlNational = useCallback\([\s\S]*?\n {2}\)\n/)
-    expect(setNational?.[0]).toMatch(/\.delete\(MAP_STATE_PARAM\)/)
+  // #5385: home has no map and no level switch of its own, so it has no place setter left to check.
+  it('the /stories place setter drops map_state', () => {
     const stories = readFileSync(new URL('../pages/DataStories.tsx', import.meta.url), 'utf8')
     const apply = stories.match(/const applyPlace = useCallback\([\s\S]*?\n {2}\)\n/)
     expect(apply?.[0]).toMatch(/\.delete\(MAP_STATE_PARAM\)/)
