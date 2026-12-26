@@ -15,21 +15,45 @@ from api.routes import data_center_site_points as sp
 
 
 class _Conn:
-    def __init__(self, rows=None, missing=False, cols=()):
+    def __init__(
+        self,
+        rows=None,
+        missing=False,
+        cols=(),
+        *,
+        footprint_rows=None,
+        structure_missing=False,
+        footprint_missing=False,
+        has_footprint=True,
+    ):
         self.cols = cols
         self.rows = rows or []
+        self.footprint_rows = footprint_rows or []
         self.missing = missing
+        self.structure_missing = structure_missing or missing
+        self.footprint_missing = footprint_missing or missing
+        self.has_footprint = has_footprint
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
         if "pg_attribute" in sql:
             return [{"attname": c} for c in self.cols]
         self.calls.append((sql, params))
+        if "FROM data_center_site_footprint" in sql and "EXISTS" not in sql:
+            if self.footprint_missing:
+                raise asyncpg.exceptions.UndefinedTableError("missing footprint")
+            return self.footprint_rows
+        if "FROM data_center_site_structure" in sql and "EXISTS" not in sql:
+            if self.structure_missing:
+                raise asyncpg.exceptions.UndefinedTableError("missing structure")
+            return self.rows
         if self.missing:
             raise asyncpg.exceptions.UndefinedTableError("missing")
         return self.rows
 
     async def fetchval(self, sql: str, *params: Any):
+        if "data_center_site_footprint" in sql:
+            return self.has_footprint
         return True
 
 
@@ -54,7 +78,7 @@ class _Pool:
 
 @pytest.fixture(autouse=True)
 def _fresh_schema_cache():
-    sp._schema_cache.update(at=0.0, cols=frozenset(), structure=False)
+    sp._schema_cache.update(at=0.0, cols=frozenset(), structure=False, footprint=False)
 
 
 def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response:
@@ -177,3 +201,69 @@ def test_a_looked_up_address_is_marked_approximate_with_its_source(monkeypatch) 
     item = _get(monkeypatch, _Conn(cols=sp._NEW_COLUMNS, rows=[row])).json()["items"][0]
     assert item["address"] == "Industrial Avenue, Janesville"
     assert item["address_approximate"] is True and item["address_source"] == "nominatim_reverse"
+
+
+def test_points_sql_checks_footprint_fallback() -> None:
+    both = sp._points_sql(frozenset(), True, True)
+    assert "data_center_site_structure" in both and "data_center_site_footprint" in both and " OR " in both
+    osm_only = sp._points_sql(frozenset(), False, True)
+    assert "data_center_site_structure" not in osm_only and "data_center_site_footprint" in osm_only
+    assert "FALSE AS has_structure" in sp._points_sql(frozenset(), False, False)
+
+
+def test_structure_falls_back_to_osm_footprint(monkeypatch) -> None:
+    """#2642: serve OSM data_center_site_footprint when USA Structures has no match or isn't published."""
+    osm_row = {
+        "data_center_site_id": "s1",
+        "match_method": "nearest",
+        "distance_m": 42.5,
+        "square_feet": None,
+        "height_m": None,
+        "image_date": None,
+        "footprint_geojson": json.dumps(_SQUARE),
+        "source_url": "https://www.openstreetmap.org/way/123",
+        "license": "ODbL",
+        "attribution": "© OpenStreetMap contributors",
+    }
+    for conn in (
+        _Conn(rows=[], footprint_rows=[osm_row]),
+        _Conn(structure_missing=True, footprint_missing=False, footprint_rows=[osm_row]),
+    ):
+        r = _structure(monkeypatch, conn)
+        assert r.status_code == 200
+        body = r.json()
+        assert body["footprint"] == _SQUARE
+        assert body["match_method"] == "nearest"
+        assert body["distance_m"] == 42.5
+        assert body["square_feet"] is None and body["height_m"] is None and body["image_date"] is None
+        assert body["license"] == "ODbL"
+        assert body["attribution"] == "© OpenStreetMap contributors"
+        assert body["source_url"] == "https://www.openstreetmap.org/way/123"
+
+
+def test_structure_prefers_usa_structures_over_osm(monkeypatch) -> None:
+    usa_row = {
+        "data_center_site_id": "s1",
+        "match_method": "contains_point",
+        "distance_m": 0.0,
+        "square_feet": 74557.0,
+        "height_m": 12.5,
+        "image_date": date(2023, 5, 1),
+        "footprint_geojson": json.dumps(_SQUARE),
+        "source_url": "https://example.org/usa-structures",
+        "license": "CC BY 4.0",
+        "attribution": "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response Office",
+    }
+    osm_row = {
+        **usa_row,
+        "match_method": "nearest",
+        "distance_m": 55.0,
+        "license": "ODbL",
+        "attribution": "© OpenStreetMap contributors",
+    }
+    conn = _Conn(rows=[usa_row], footprint_rows=[osm_row])
+    r = _structure(monkeypatch, conn)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["license"] == "CC BY 4.0" and body["match_method"] == "contains_point"
+    assert len(conn.calls) == 1

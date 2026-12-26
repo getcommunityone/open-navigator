@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressCreditLine, capacityLines, countyLine, formatSiteDate, isApproximate, outlineLine, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
+import { OSM_OUTLINE_CREDIT, OUTLINE_CREDIT, addressCreditLine, capacityLines, countyLine, formatSiteDate, isApproximate, outlineCreditLine, outlineLine, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
 import { sitePopupHtml } from './clusterMapMath'
 
 describe('site details', () => {
@@ -31,7 +31,17 @@ describe('site details', () => {
     for (const st of ['planned', 'under_construction', 'cancelled']) {
       expect(outlineLine(st, 'contains_point', 0)).toBe('The building on this spot today')
       expect(outlineLine(st, 'nearest_large', 39.6)).toBe('Nearest large building today, 40 m away')
+      expect(outlineLine(st, 'nearest', 42.4)).toBe('Nearest mapped building today, 42 m away')
+      expect(outlineLine(st, 'nearest', null)).toBe('Nearest mapped building today')
     }
+    expect(outlineLine('operating', 'nearest', 42.4)).toBe('Nearest mapped building, 42 m from the reported point')
+    expect(outlineLine('operating', 'nearest', null)).toBe('Nearest mapped building to the reported point')
+  })
+  it('credits OpenStreetMap for ODbL outlines and USA Structures otherwise (#2642)', () => {
+    expect(outlineCreditLine('© OpenStreetMap contributors', 'ODbL')).toBe(OSM_OUTLINE_CREDIT)
+    expect(outlineCreditLine(null, 'ODbL')).toBe(OSM_OUTLINE_CREDIT)
+    expect(outlineCreditLine('USA Structures: ORNL and FEMA', 'CC BY 4.0')).toBe(OUTLINE_CREDIT)
+    expect(outlineCreditLine(null, null)).toBe(OUTLINE_CREDIT)
   })
 })
 

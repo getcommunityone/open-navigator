@@ -2427,7 +2427,7 @@ export interface paths {
         };
         /**
          * Data Center Site Structure
-         * @description The building outline matched to one site; 404 when there is no match (or the table isn't published yet).
+         * @description The building outline matched to one site (USA Structures, else OpenStreetMap); 404 when none.
          */
         get: operations["data_center_site_structure_api_data_centers_sites__data_center_site_id__structure_get"];
         put?: never;
@@ -20856,7 +20856,7 @@ export interface components {
         };
         /**
          * SiteStructure
-         * @description One site's matched building outline (#2557, #2663): USA Structures, CC BY 4.0.
+         * @description One site's matched building outline (#2557, #2663, #2642): USA Structures (CC BY 4.0), else OpenStreetMap (ODbL).
          */
         SiteStructure: {
             /** Attribution */
