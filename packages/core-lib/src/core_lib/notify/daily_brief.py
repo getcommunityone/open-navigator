@@ -353,7 +353,7 @@ def render_pipeline_card(
         font_foot = _load_font(ImageFont, _FONT_BOLD_PATH, 13)
 
         # Header
-        draw.text((28, 22), "Open Navigator · Pipeline Status", fill=ink, font=font_title)
+        draw.text((28, 22), "CommunityOne Navigator · Pipeline Status", fill=ink, font=font_title)
         draw.text((28, 52), f"Updated {ntfy.central_time(now)}", fill=subtle, font=font_sub)
         draw.line((28, 80, width - 28, 80), fill=border, width=1)
 
