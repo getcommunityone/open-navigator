@@ -5,7 +5,7 @@ title: "feat(web_app): one-page Home without the map, National as Data Stories, 
 author: jcbowyer
 reviewed_at: 2026-12-26
 reviewer: github-actions
-head_sha: e6204473290c6a13da24c5ff18b3445605df0e67
+head_sha: 0e33d707c7b620d7b7feb95f4b018b104ea5a2aa
 verdict: approve-with-nits
 ---
 
@@ -22,14 +22,19 @@ Automated review (#648) for PR #5390 on `feat/5385-one-page-home`. Heuristic rub
 - `pull_requests/assets/new-layout/5385/home-1440.png`
 - `pull_requests/assets/new-layout/5385/home-390.png`
 - `pull_requests/assets/new-layout/5385/home-768.png`
+- `pull_requests/pr-5390-review.md`
 - `tests/test_api_topic_question_counts_5385.py`
 - `web_app/e2e/home-link.check.mjs`
 - `web_app/e2e/home-topic-landing.check.mjs`
 - `web_app/e2e/story-flow.check.mjs`
 - `web_app/public/images/us-income-map.webp`
+- `web_app/src/api/newsletter.ts`
 - `web_app/src/api/shelters.ts`
+- `web_app/src/components/FollowTargetButton.tsx`
 - `web_app/src/components/HeaderPlaceScope.test.tsx`
 - `web_app/src/components/HeaderPlaceScope.tsx`
+- `web_app/src/components/NewsletterSignup.test.tsx`
+- `web_app/src/components/NewsletterSignup.tsx`
 - `web_app/src/components/PhoneNav.css`
 - `web_app/src/components/PhoneNav.tsx`
 - `web_app/src/components/PlaceScopeToggle.test.tsx`
@@ -40,7 +45,12 @@ Automated review (#648) for PR #5390 on `feat/5385-one-page-home`. Heuristic rub
 - `web_app/src/components/TopicThingCount.tsx`
 - `web_app/src/components/explorer/MeetingTopicView.tsx`
 - `web_app/src/components/home/HomeAbout.tsx`
+- `web_app/src/components/home/HomeHero.test.tsx`
+- `web_app/src/components/home/HomeHero.tsx`
+- `web_app/src/components/home/HomeYourTown.test.tsx`
+- `web_app/src/components/home/HomeYourTown.tsx`
 - `web_app/src/components/home/NationalDataStories.tsx`
+- `web_app/src/components/home/firstScreenFollow.test.tsx`
 - `web_app/src/components/search/AllResults.tsx`
 - `web_app/src/components/search/SearchQuestions.tsx`
 - `web_app/src/components/search/SearchSection.test.tsx`
@@ -48,21 +58,11 @@ Automated review (#648) for PR #5390 on `feat/5385-one-page-home`. Heuristic rub
 - `web_app/src/hooks/useSectionReached.test.ts`
 - `web_app/src/hooks/useSectionReached.ts`
 - `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/HomeV9.sectionOrder.test.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/styles/nationalTiles.css`
-- `web_app/src/utils/dataExplorerPaths.ts`
-- `web_app/src/utils/homeSections.ts`
-- `web_app/src/utils/liveSearch.test.ts`
-- `web_app/src/utils/liveSearch.ts`
-- `web_app/src/utils/searchSection.ts`
-- `web_app/src/utils/storyNav.ts`
-- …and 5 more
+- …and 17 more
 
 ## CI Status
 
-See the PR checks on `e6204473290c`.
+See the PR checks on `0e33d707c7b6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
