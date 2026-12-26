@@ -17,6 +17,7 @@ import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
+import TownLead from '../../components/place/TownLead'
 import LatestMeetingsList from '../../components/place/LatestMeetingsList'
 import DateBadge from '../../components/DateBadge'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
@@ -29,6 +30,7 @@ import { storyHref } from '../../utils/storyPath'
 import { distinctStoryPictures, pickDistinctPicture, storyPicture, type StoryPictureName } from '../../utils/storyPictures'
 import { excludeNewsStories, frontWeeks, localIsoDate, normalizeStoryTitle, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
+import { leadStories } from '../../utils/townLead'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
@@ -364,10 +366,11 @@ export function LatestNews({
   )
 }
 
-function MoneyBanner({ place }: { place: PlaceIdentity }) {
+/** `column`: stacked, for the lead's side column. */
+function MoneyBanner({ place, column = false }: { place: PlaceIdentity; column?: boolean }) {
   return (
-    <section className={rule} aria-labelledby="town-money">
-      <div className="flex flex-col gap-4 rounded-2xl border border-teal-300 bg-emerald-50 p-5 sm:flex-row sm:items-center">
+    <section className={column ? undefined : rule} aria-labelledby="town-money">
+      <div className={`flex flex-col gap-4 rounded-2xl border border-teal-300 bg-emerald-50 p-5 ${column ? '' : 'sm:flex-row sm:items-center'}`}>
         <div className="flex-1">
           <h2 id="town-money" className="text-xl font-bold text-gray-900">
             How much of your money is on the line?
@@ -601,8 +604,12 @@ export default function TownFrontPage() {
   const shownNewsTitles = new Set((news.data?.items ?? []).map((i) => normalizeStoryTitle(i.title)).filter(Boolean))
   const nothing = !loading && !storiesFailed && !comingUp.isPending && !comingUpFailed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 
+  // With a lead story, the tax card stands beside it; without one it keeps its place lower down.
+  const hasLead = leadStories(meetings.data ?? []).lead !== null
+
   return (
     <div data-testid="town-front">
+      {meetings.data && <TownLead meetings={meetings.data} place={place} taxCard={<MoneyBanner place={place} column />} />}
       {loading && !storiesFailed && <PanelSkeleton what="the top stories" minHeight={320} />}
       {storiesFailed && (
         <LoadError
@@ -694,7 +701,7 @@ export default function TownFrontPage() {
         </div>
       )}
       <TownTopicsOverview place={place} excludeIds={shownNewsIds} excludeTitles={shownNewsTitles} />
-      <MoneyBanner place={place} />
+      {!hasLead && <MoneyBanner place={place} />}
       <SectionTeasers place={place} />
       <DataStories place={place} />
       <div id="town-follow">

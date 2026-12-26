@@ -8,6 +8,7 @@ export type MeetingSort = 'recent' | 'interesting' | 'decisions'
 
 /** The lead decision GET /api/meetings returns for an analyzed meeting (only the fields a card shows). */
 export interface LeadDecision {
+  event_decision_id?: string | null
   decision_headline: string
   outcome?: string | null
   yes?: number | null
@@ -15,6 +16,10 @@ export interface LeadDecision {
 }
 
 export interface MeetingCard extends HeadlineFields {
+  /** The governing body's name ('City Council'); null when unknown. */
+  body_type_label?: string | null
+  /** The analysis summary of an analyzed meeting; null when absent. */
+  meeting_summary?: string | null
   /** Lead decision of an analyzed meeting; null when absent. */
   lead_decision?: LeadDecision | null
   /** event_meeting_id; null for a meeting that isn't analyzed yet (no meeting page). */
