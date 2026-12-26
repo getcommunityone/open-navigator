@@ -217,8 +217,8 @@ export default function TownComingUp({ place }: { place: PlaceIdentity }) {
       )}
       {q.isSuccess && (
         <>
-          {q.data.participation && <MeetingParticipationCard participation={q.data.participation} />}
           <TownComingUpList items={q.data.items ?? []} total={q.data.total ?? 0} place={place} />
+          {q.data.participation && <MeetingParticipationCard participation={q.data.participation} />}
         </>
       )}
     </section>
