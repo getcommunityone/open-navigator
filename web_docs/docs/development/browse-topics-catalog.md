@@ -31,9 +31,9 @@ data centers, short-term rentals, Flock cameras and license plate readers.
 Guns uses only phrases, never the bare word "gun", so "nail gun", "radar gun" and "begun" don't tag a meeting. One
 phrase is enough to tag a meeting, as for every curated topic. Some tags are incidental: a "firearms instructor" named
 while a new officer is introduced, for example. The quoted passage on each result shows which kind it is. The first
-local build tagged 7,684 transcripts in 50 states. On the home page, Guns is a **Coming soon** card, like Flock, and so is Pickleball.
+local build tagged 7,684 transcripts in 50 states. A topic with no meetings has no card on `/stories` (#5375).
 
-Two guide topics are also on the strip as **Coming soon**: **Starting a nonprofit** ([#1078](https://github.com/getcommunityone/open-navigator/issues/1078)) and **Insurance shopping** ([#1079](https://github.com/getcommunityone/open-navigator/issues/1079)). They aren't meeting topics, so they have no keywords, counts or companies until their guide or data lands.
+Two guide topics are not meeting stories, so `/stories` doesn't list them: **Starting a nonprofit** ([#1078](https://github.com/getcommunityone/open-navigator/issues/1078)) and **Insurance shopping** ([#1079](https://github.com/getcommunityone/open-navigator/issues/1079)). They aren't meeting topics, so they have no keywords, counts or companies until their guide or data lands.
 
 The home **Browse topics** row snaps card by card, with round previous and next arrows at its edges (hidden below 640px, where you swipe) and one progress dot per page of visible cards; a dot scrolls to its page, and reduced motion turns the smooth scroll off ([#1101](https://github.com/getcommunityone/open-navigator/issues/1101)).
 

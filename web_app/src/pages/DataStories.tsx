@@ -42,7 +42,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 /**
  * `/stories` (#1203): every data story, one card each, in the home Browse topics strip's order (Data centers first). A live
  * card shows the story's title from the shared caption picker for the page's place, its meetings on record there and Start;
- * a topic with no meetings yet reads "Coming soon". The place is the URL's `?state=&city=`, named in the header and carried
+ * a topic with no meetings yet has no card (#5375). The place is the URL's `?state=&city=`, named in the header and carried
  * by every link.
  */
 export default function DataStories() {
@@ -77,10 +77,8 @@ export default function DataStories() {
   )
 
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()
-  // Until the catalog answers (or when it fails) whether a topic is live is unknown: list only the stories known to be live
-  // (data centers) rather than calling every other topic "coming soon".
-  const cards = storyIndexCards(topics).filter((c) => topics || c.status === 'live')
-  const live = cards.filter((c) => c.status === 'live')
+  // Only stories that open (#5375). Until the catalog answers (or when it fails) that is data centers alone.
+  const live = storyIndexCards(topics).filter((c) => c.status === 'live' && c.story)
   // One caption-facts query per live card's slug, keyed like the home strip's so the two share the cache.
   const slugs = [...new Set(live.map(storyFactsSlug).filter((s): s is string => Boolean(s)))]
   const factsQ = useQueries({
@@ -137,21 +135,8 @@ export default function DataStories() {
       </header>
 
       <ul className="stories-list" data-testid="stories-index">
-        {cards.map((card) => {
+        {live.map((card) => {
           const headingId = `story-card-${card.key}`
-          if (card.status !== 'live' || !card.story) {
-            return (
-              <li key={card.key} data-story-card={card.key} data-status="soon">
-                <article className="stories-card is-soon" aria-labelledby={headingId}>
-                  <h2 className="stories-card-title" id={headingId}>
-                    {card.title}
-                  </h2>
-                  <p className="stance-lede">{card.blurb}</p>
-                  <p className="stance-note">Coming soon</p>
-                </article>
-              </li>
-            )
-          }
           const fq = factsFor(storyFactsSlug(card))
           const pending = fq?.isPending ?? false
           const title = storyCardTitle(card, fq?.data, scope)
@@ -175,7 +160,7 @@ export default function DataStories() {
                   <p className="stance-note">{card.blurb}</p>
                 ) : null}
                 <div className="stories-actions">
-                  <Link className="folio-btn stance-next stories-start" to={storyStartHref(card.story, q)}>
+                  <Link className="folio-btn stance-next stories-start" to={storyStartHref(card.story!, q)}>
                     {storyStartLabel(card.captionKey, label, card.title)} <span aria-hidden="true">→</span>
                   </Link>
                 </div>
