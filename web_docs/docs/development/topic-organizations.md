@@ -46,18 +46,21 @@ of Alabama: "People Place", "All Hours of the Day", "Health Services" and "Team 
 and named organizations (a food bank, a museum) were only in the same three-hour meeting as the topic. So:
 
 1. Only the passages near the topic's words count. `gold.topic_passage` ([#1364](https://github.com/getcommunityone/open-navigator/issues/1364))
-   holds the transcript's own words, about 125 characters either side, around every hit of the topic's phrases: one row
-   per (topic, video, passage number), the first 100 hits of a topic meeting, with a stored `tsvector` and a GIN index.
-   It is incremental: a nightly run cuts only the topic meetings that have no passage yet (after `topic_transcript_link`),
-   and removes passages of links that left. A re-fetched transcript or a changed keyword list needs `--full-refresh`.
-   The model also keeps each meeting's stored evidence passage (`topic_transcript_link.evidence_passage`) as passage 0,
-   because its fragments can reach words outside the fixed windows. Before this, only that single ~311-character passage
-   was read, because splitting every full transcript inside this model took over 20 minutes.
+   holds the transcript's own words, about 125 characters either side, around every hit of the topic's phrases in
+   meetings of the last 12 months: one row per (topic, video, passage number), the first 100 hits of a topic meeting,
+   with a stored `tsvector`. It is incremental: a run cuts only the topic meetings that have no passage yet (after
+   `topic_transcript_link`), and drops out passages of links that left or are over 12 months old. After a topic's
+   keyword list changes, the owner has to rebuild the whole table (about 50 minutes) for older meetings to follow.
+   The model also reads each meeting's stored evidence passage (`topic_transcript_link.evidence_passage`), of any year,
+   as passage 0: its fragments can reach words outside the fixed windows, and it covers the older meetings.
 2. A candidate's cleaned name (Inc, Corp, The dropped) is at least 12 characters and two words, is held by no other
    nonprofit in the state, and has a word that occurs in 2% of topic passages or fewer (0.1% for a two-word name, after
    "Moving Forward", "Working Together" and "Young People" matched ordinary speech).
 3. It is based in the meeting's city, or already tied to the topic by a rule (a statewide advocacy group).
 4. The passage holds the whole name: a full-text phrase match, then a regex on the passage's own words.
+5. Privacy: home addresses and private names are masked in the stored quote. On the sensitive topics (drugs, domestic
+   violence, homelessness, immigration, encampments) a passage in the first person ("I", "my", "me") is left out, so a
+   resident's own story is never shown beside a shelter's or a clinic's name.
 
 ## Rules dropped after the spot-check
 
