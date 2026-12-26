@@ -28,9 +28,10 @@ export function useSectionReached(id: string, pathname: string): boolean {
   return reached
 }
 
-/** The home page's sections, in page order: the header's menu scrolls to these and lights the one being read. */
-export const HOME_SECTIONS = ['town', 'national', 'how-it-works', 'search'] as const
-export type HomeSection = (typeof HOME_SECTIONS)[number]
+/** The home page's sections under the feed, in page order: the header's menu scrolls to these and lights the one being read. */
+export const HOME_SECTIONS = ['how-it-works', 'search'] as const
+/** A header menu item: the feed, the two pages beside it, and home's sections. */
+export type HomeSection = 'feed' | 'town' | 'maps' | (typeof HOME_SECTIONS)[number]
 
 /** The last home section reached, or null above the first one. */
 export function useCurrentSection(pathname: string): HomeSection | null {

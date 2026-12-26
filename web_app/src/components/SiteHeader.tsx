@@ -125,7 +125,7 @@ const HEADER_CSS = `
 .site-header .sh-ptoggle-town .sh-ptoggle-btn::after { display: none; }
 .site-header .sh-place-slot { display: flex; min-width: 0; max-width: 100%; flex: none; }
 .site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 20em; }
-.site-header .sh-ptoggle-btn[data-side="national"] { flex: none; }
+.site-header .sh-ptoggle-btn[data-side="feed"], .site-header .sh-ptoggle-btn[data-side="maps"] { flex: none; }
 .site-header .sh-ptoggle-btn.sh-ptoggle-change { flex: none; padding: 6px 0 6px 4px; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn::after, .site-header .sh-ptoggle-town::after { transition: none; } }
@@ -356,20 +356,25 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     run()
   }
 
-  // Home is one page (#5385): the menu scrolls it, and from anywhere else opens it at that section.
+  // Feed, Your Town and Maps are pages; How it works and Search are sections under the feed (#5385).
   const onHome = location.pathname === '/'
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
-    : active === 'search' ? 'search' : active === 'places' ? 'town' : active === 'stories' ? 'national' : null
-  const currentSection = onHome ? (reached ?? (typeof document !== 'undefined' && document.querySelector('#town:not([data-asks])') ? 'town' : 'national')) : elsewhere
+    : active === 'search' ? 'search' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
+  const currentSection: HomeSection | null = onHome ? (reached ?? 'feed') : elsewhere
   // A town page names its town, so Your Town goes to that town, not the saved one (#5385).
   const pageTown = pagePlace?.city ? pagePlace : null
+  const townQuery = pageTown ? `?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}` : carried
   const sectionHref = (section: HomeSection) =>
-    section === 'search'
-      ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
-      : section === 'town' && pageTown
-        ? `/?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}#town`
-        : `/${carried}#${section}`
+    section === 'feed'
+      ? homeHref
+      : section === 'town'
+        ? `/your-town${townQuery}`
+        : section === 'maps'
+          ? '/maps'
+          : section === 'search'
+            ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
+            : `/${carried}#${section}`
   /** Glide to the search section: the mark tells a section already on screen to move there again. */
   const openSearch = () => {
     const href = sectionHref('search')
@@ -377,10 +382,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
   const goSection = (section: HomeSection) => onNavClick(() => {
     setShowLoginMenu(false)
+    if (section === 'feed') return goHome()
+    if (section === 'town' || section === 'maps') return navigate(sectionHref(section))
     if (section === 'search') return openSearch()
     const el = onHome ? document.getElementById(section) : null
-    // No town yet: Your Town asks for one.
-    if (onHome && !el && section === 'town') return openPicker()
     navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })
     jumpToSection(el)
   })
@@ -444,7 +449,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   /** On phones the account menu leads with the site links (#1566); hidden from 640px up by CSS. */
   const phoneNav = (
     <>
-      {([['town', 'Your Town'], ['national', 'National'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+      {([['feed', 'Feed'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
         <a
           key={section}
           href={sectionHref(section)}

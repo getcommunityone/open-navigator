@@ -34,12 +34,12 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
 describe('SiteHeader section links (#5385)', () => {
   const menu = src.match(/const phoneNav = \([\s\S]*?\n {2}\)\n/)
 
-  it('are Your Town, National, How it works and Search, in that order, and nothing else', () => {
+  it('are Feed, Your Town, Maps, How it works and Search, in that order, and nothing else', () => {
     expect(menu).not.toBeNull()
-    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Your Town', 'National', 'How it works', 'Search'])
+    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Feed', 'Your Town', 'Maps', 'How it works', 'Search'])
   })
 
-  it('each goes to its home section', () => {
+  it('each goes where the header does', () => {
     expect(menu![0]).toContain('href={sectionHref(section)}')
     expect(menu![0]).toContain('onClick={goSection(section)}')
   })

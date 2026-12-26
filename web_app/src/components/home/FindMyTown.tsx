@@ -34,7 +34,7 @@ type Phase = { step: 'idle' } | { step: 'looking' } | { step: 'failed' } | { ste
  * One box for a ZIP, or a city or county for a reader who doesn't know it (#4138). Never a street address: the town is all
  * we need (owner, #4306). It asks only when the button is pressed, and asks again only when a ZIP is split between places.
  */
-export default function FindMyTown() {
+export default function FindMyTown({ stacked = false }: { stacked?: boolean }) {
   const navigate = useNavigate()
   const pickPlace = usePlacePick()
   const id = useId()
@@ -99,7 +99,7 @@ export default function FindMyTown() {
         <label htmlFor={`${id}-place`} className="block text-base font-semibold text-gray-900">
           {by === 'zip' ? 'Enter your ZIP code' : 'Enter your city or county'}
         </label>
-        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+        <div className={stacked ? 'mt-2 flex flex-col gap-3' : 'mt-2 flex flex-col gap-3 sm:flex-row'}>
           <input
             ref={input}
             id={`${id}-place`}

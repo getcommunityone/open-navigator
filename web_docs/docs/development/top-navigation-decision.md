@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: Home is one page with no map; the header and the phone bar have Your Town, National, How it works and Search, each scrolling to its section.
+description: Home is a feed and the map and Data Stories are on Maps (held for owner review); the header has Feed, Your Town, Maps, How it works and Search.
 ---
 
 # Top navigation decision
@@ -8,6 +8,28 @@ description: Home is one page with no map; the header and the phone bar have You
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
+
+The owner asked for home to work "more like Facebook or LinkedIn, where you have a feed and subscribe to topics", with the
+map data explorer kept and called **Maps**. This replaces the one-page Home of #5385 below. It is **held for the owner's
+review** and isn't merged until he says so.
+
+- **Header and phone bar:** **Feed**, **Your Town**, **Maps**, **How it works**, **Search**. The first three open pages
+  (`/`, `/your-town`, `/maps`); the last two are still sections under the feed.
+- **Feed pills** (`?feed=`): **For you** (no parameter), **Latest meetings** (`latest`), **Disputed decisions**
+  (`contested`), **Minutes compared with our video summary** (`flags`).
+- **What "For you" lists.** A place or National in the address (`?state=&city=`, `?scope=national`) wins. Else the topics and
+  places the reader follows, newest first. A reader who follows nothing, or is signed out, sees the country's meetings with
+  decisions (#5343). A town that is saved but not followed doesn't filter the feed; **Show its meetings here** does.
+- **A followed topic's card** quotes the passage that matched and opens the recording at that moment. A record with no
+  passage isn't listed.
+- **Columns.** Left: your place and the topics you follow. Right: topics to follow, Where your taxes go, Government
+  spending and Maps. A phone shows headline and search, left column, feed, then right column.
+- **`/maps`** holds the data map, the Data Stories tiles, the decisions and state-bill maps, moved from home unchanged.
+  `/#national`, `/#data-stories`, `/?map_state=` and `/?story=` open `/maps` with the same parameters. A story's Close goes
+  to `/maps`.
+- **No longer on home:** the town's story block (`HomeYourTown`); it is on the town's page.
 
 ## One page with no map: owner's decision of 25 December 2026 (#5385)
 

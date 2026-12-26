@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { HomeSection } from '../hooks/useSectionReached'
 import { headerPlaceLabel, type HeaderPlace } from '../utils/headerPlace'
 
-/** Home is one page: every menu item scrolls to its section, and the underline follows the reader. */
+/** The header's menu: where each item goes, and which one is lit. */
 export interface SectionNav {
   current: HomeSection | null
   href: (section: HomeSection) => string
@@ -11,14 +11,20 @@ export interface SectionNav {
 }
 
 /**
- * The header's `Your Town | National` menu items (#1331, #5385), the same on desktop and phones. Each scrolls home to its
- * section. With a town known, the first is named after it and ▾ changes it.
+ * The header's `Feed | Your Town | Maps` menu items (#1331, #5385), the same on desktop and phones. With a town known,
+ * the middle one is named after it and ▾ changes it.
  */
 export function PlaceScopeToggle({ town, onPickPlace, nav }: { town: HeaderPlace | null; onPickPlace: () => void; nav: SectionNav }) {
   const lit = (section: HomeSection) => (nav.current === section ? 'true' : undefined)
   const name = headerPlaceLabel(town)
+  const item = (section: 'feed' | 'maps', label: string) => (
+    <Link to={nav.href(section)} onClick={nav.go(section)} className="sh-ptoggle-btn" data-side={section} aria-current={lit(section)}>
+      {label}
+    </Link>
+  )
   return (
-    <div className="sh-ptoggle" role="group" aria-label="Your Town or National" data-testid="header-place-toggle">
+    <div className="sh-ptoggle" role="group" aria-label="Feed, Your Town or Maps" data-testid="header-place-toggle">
+      {item('feed', 'Feed')}
       {/* One item: the underline covers the name and its ▾. */}
       <span className="sh-ptoggle-town" data-active={nav.current === 'town' ? '' : undefined}>
         <Link
@@ -48,9 +54,7 @@ export function PlaceScopeToggle({ town, onPickPlace, nav }: { town: HeaderPlace
           </button>
         )}
       </span>
-      <Link to={nav.href('national')} onClick={nav.go('national')} className="sh-ptoggle-btn" data-side="national" aria-current={lit('national')}>
-        National
-      </Link>
+      {item('maps', 'Maps')}
     </div>
   )
 }
