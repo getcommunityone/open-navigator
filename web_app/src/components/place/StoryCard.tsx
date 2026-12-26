@@ -7,7 +7,7 @@ import { themeLabel } from '../../lib/themeLabel'
 import { formatDecisionTooltip, useMeetingHeadline } from '../../hooks/useMeetingHeadline'
 import { outcomeLabel, outcomeTone } from '../../utils/decisionOutcome'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
-import { storyPicture } from '../../utils/storyPictures'
+import { pickDistinctPicture, storyPicture, type StoryPictureName } from '../../utils/storyPictures'
 import { formatRelativeDate } from '../../utils/relativeDate'
 import { cardTitle, storyLink } from '../../utils/townFront'
 import StoryPicture, { PictureCredit } from '../StoryPicture'
@@ -34,13 +34,15 @@ export function KindTag({ kind, subject }: { kind: 'meeting' | 'news'; subject?:
 }
 
 /** One story: its picture, with its subject, headline and who, what and when over it (#4369). Every word is the record's. */
-export default function StoryCard({ line, rollup, index, sizes }: {
+export default function StoryCard({ line, rollup, index, sizes, avoidPictures }: {
   line: EditionLine
   /** A county's edition: name the place each story comes from. */
   rollup: boolean
   /** Its turn to fade in. */
   index: number
   sizes: string
+  /** Pictures already used by earlier cards in the same row (#5346). */
+  avoidPictures?: ReadonlySet<StoryPictureName>
 }) {
   const link = storyLink(line)
   const isMeeting = line.source_kind !== 'decision'
@@ -72,8 +74,9 @@ export default function StoryCard({ line, rollup, index, sizes }: {
   ].filter((c) => c.n > 0)
   const total = counts.reduce((sum, c) => sum + c.n, 0)
   const theme = d?.primary_theme ?? (line.source_kind === 'decision' ? themeLabel(line.subject) : null)
-  // The decision's own words choose the picture, so two meetings don't share one courtroom (#5093).
-  const picture = storyPicture(d?.headline ? { title: d.headline, source_kind: line.source_kind, subject: d.primary_theme } : line)
+  // The decision's own words choose the picture, so two meetings don't share one courtroom (#5093, #5346).
+  const basePicture = storyPicture(d?.headline ? { title: d.headline, source_kind: line.source_kind, subject: d.primary_theme } : line)
+  const picture = avoidPictures ? pickDistinctPicture(basePicture, avoidPictures) : basePicture
   return (
     <article className={link ? 'story-card story-card--linked' : 'story-card'} style={{ '--i': index } as CSSProperties}>
       <StoryPicture name={picture} className="story-card__picture" sizes={sizes} />
@@ -112,16 +115,18 @@ export default function StoryCard({ line, rollup, index, sizes }: {
 }
 
 /** One news story in the TopStories hero grid, styled like StoryCard with a distinct amber NEWS kicker (#5053). */
-export function NewsStoryCard({ item, kicker = 'News', index, sizes }: {
+export function NewsStoryCard({ item, kicker = 'News', index, sizes, picture }: {
   item: NewsItem
   kicker?: string
   index: number
   sizes: string
+  /** Pre-selected picture so sibling cards don't repeat the same image (#5346). */
+  picture?: StoryPictureName
 }) {
   const pub = (item.publisher || '').trim() || null
   const date = item.story_at ? shortDate(item.story_at.slice(0, 10)) : null
   const meta = [pub, item.author ? `By ${item.author}` : null, date].filter(Boolean).join(' • ')
-  const pic = storyPicture({ title: item.title, source_kind: 'meeting', subject: null })
+  const pic = picture ?? storyPicture({ title: item.title, source_kind: 'meeting', subject: null })
   return (
     <article className="story-card story-card--linked" style={{ '--i': index } as CSSProperties} data-testid="top-story-news-card">
       <StoryPicture name={pic} className="story-card__picture" sizes={sizes} />
