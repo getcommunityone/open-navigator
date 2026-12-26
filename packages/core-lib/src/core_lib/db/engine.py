@@ -11,9 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 def _resolve_database_url() -> str:
     url = (
-        os.getenv("NEON_DATABASE_URL_DEV")
-        or os.getenv("NEON_DATABASE_URL")
-        or os.getenv("DATABASE_URL")
+        (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
+        or (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
+        or (os.getenv("NEON_DATABASE_URL") or "").strip()
+        or (os.getenv("DATABASE_URL") or "").strip()
         or "sqlite:///./data/users.db"
     )
     if url.startswith("postgres://"):

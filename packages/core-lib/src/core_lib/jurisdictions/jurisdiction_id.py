@@ -7,9 +7,10 @@ States remain 2-letter USPS (``AL``). Legacy typed ids (``municipality_0101852``
 
 from __future__ import annotations
 
-import functools
+from collections import OrderedDict
 import os
 import re
+import threading
 from typing import Optional, Tuple
 
 from core_lib.text import slug_snake_case
@@ -155,15 +156,42 @@ _BRONZE_GEOID_TABLE: dict[str, tuple[str, str]] = {
 }
 
 
-def _lookup_canonical_jurisdiction_id_from_bronze_uncached(
+_BRONZE_CACHE_MAX_ENTRIES = 8192
+_bronze_cache_lock = threading.Lock()
+_bronze_cache: OrderedDict[tuple[str, str], str] = OrderedDict()
+
+
+def _normalize_pg_url(url: str) -> str:
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql://" + cleaned[len("postgres://") :]
+    return cleaned
+
+
+def _resolve_bronze_database_url(database_url: Optional[str]) -> str:
+    if database_url and database_url.strip():
+        return _normalize_pg_url(database_url)
+    for var in (
+        "OPEN_NAVIGATOR_DATABASE_URL",
+        "NEON_DATABASE_URL_DEV",
+        "NEON_DATABASE_URL",
+        "DATABASE_URL",
+    ):
+        val = (os.getenv(var) or "").strip()
+        if val:
+            return _normalize_pg_url(val)
+    return ""
+
+
+def _lookup_canonical_jurisdiction_id_from_bronze_with_status(
     geoid: str,
     jurisdiction_type: str,
     database_url: Optional[str],
-) -> str:
-    """Resolve ``{slug}_{geoid}`` from bronze when only GEOID + type are known."""
+) -> tuple[str, bool]:
+    """Return ``(jurisdiction_id, cacheable)`` so transient failures do not poison cache."""
     raw = str(geoid or "").strip().replace("-", "")
     if not raw or not raw.isdigit():
-        return ""
+        return "", True
     jt = (jurisdiction_type or "").lower()
     if jt in ("city", "town", "village", "borough", "place"):
         jt = "municipality"
@@ -171,40 +199,74 @@ def _lookup_canonical_jurisdiction_id_from_bronze_uncached(
         jt = "school_district"
     spec = _BRONZE_GEOID_TABLE.get(jt)
     if not spec:
-        return ""
+        return "", True
     table, width = spec
     padded = raw.zfill(int(width))
-    url = (
-        (database_url or "").strip()
-        or os.getenv("NEON_DATABASE_URL_DEV", "").strip()
-        or os.getenv("NEON_DATABASE_URL", "").strip()
-    )
+    url = _resolve_bronze_database_url(database_url)
     if not url:
-        return ""
+        return "", False
     try:
         import psycopg2
     except ImportError:
-        return ""
+        return "", False
+    conn = None
     try:
-        with psycopg2.connect(url) as conn, conn.cursor() as cur:
+        conn = psycopg2.connect(url)
+        with conn.cursor() as cur:
             cur.execute(
                 f"SELECT jurisdiction_id FROM {table} WHERE geoid IN (%s, %s) LIMIT 1",
                 (padded, raw),
             )
             row = cur.fetchone()
-            return str(row[0]).strip() if row and row[0] else ""
+            return (str(row[0]).strip() if row and row[0] else ""), True
     except Exception:
-        return ""
+        return "", False
+    finally:
+        if conn is not None:
+            conn.close()
 
 
-@functools.lru_cache(maxsize=8192)
+def _lookup_canonical_jurisdiction_id_from_bronze_uncached(
+    geoid: str,
+    jurisdiction_type: str,
+    database_url: Optional[str],
+) -> str:
+    """Resolve ``{slug}_{geoid}`` from bronze when only GEOID + type are known."""
+    value, _cacheable = _lookup_canonical_jurisdiction_id_from_bronze_with_status(
+        geoid, jurisdiction_type, database_url
+    )
+    return value
+
+
+def clear_bronze_jurisdiction_cache() -> None:
+    """Clear the bounded in-memory bronze jurisdiction ID lookup cache."""
+    with _bronze_cache_lock:
+        _bronze_cache.clear()
+
+
 def _lookup_canonical_jurisdiction_id_from_bronze_cached(
     geoid: str,
     jurisdiction_type: str,
 ) -> str:
-    return _lookup_canonical_jurisdiction_id_from_bronze_uncached(
+    key = (geoid, jurisdiction_type)
+    with _bronze_cache_lock:
+        if key in _bronze_cache:
+            _bronze_cache.move_to_end(key)
+            return _bronze_cache[key]
+
+    value, cacheable = _lookup_canonical_jurisdiction_id_from_bronze_with_status(
         geoid, jurisdiction_type, None
     )
+    if cacheable:
+        with _bronze_cache_lock:
+            _bronze_cache[key] = value
+            _bronze_cache.move_to_end(key)
+            while len(_bronze_cache) > _BRONZE_CACHE_MAX_ENTRIES:
+                _bronze_cache.popitem(last=False)
+    return value
+
+
+_lookup_canonical_jurisdiction_id_from_bronze_cached.cache_clear = clear_bronze_jurisdiction_cache  # type: ignore[attr-defined]
 
 
 def lookup_canonical_jurisdiction_id_from_bronze(
