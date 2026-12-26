@@ -295,7 +295,8 @@ table that reads the lists. Gated channels stay out too.
 - Measured on 2026-12-21, this adds 1,645 LocalView meetings.
 - Some LocalView meetings carry only a county, so a town's meeting can show under its county (Mount Airy, Maryland under
   Carroll County). Recorded meetings already count them that way.
-- The test `assert_data_center_mentions_include_localview_2931` fails when one is missing, and
+- The test `assert_data_center_mentions_include_localview_2931` fails when one is missing (a duplicate recording already
+  listed under its twin in `int_meeting_copy__youtube_direct` counts as covered, #3010, #5369), and
   `assert_data_center_mentions_no_school_board_title_2931` fails when a school board's meeting is on the list.
 
 ## Recaps, highlights and news are not meetings (#3009)
