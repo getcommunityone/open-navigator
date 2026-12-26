@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: The header has three links (Your Town, Data Stories, Search), each opening its own page, with the place switch and the account button; a phone has the same links plus Home in its bottom bar.
+description: Home is one page with no map; the header and the phone bar have Your Town, National, How it works and Search, each scrolling to its section.
 ---
 
 # Top navigation decision
@@ -8,6 +8,21 @@ description: The header has three links (Your Town, Data Stories, Search), each 
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## One page with no map: owner's decision of 25 December 2026 (#5385)
+
+Later the same day the owner reviewed a local copy and asked for this. It changes the home page and the header described
+in the section below; the other screens of the saved version stay.
+
+- **Home** has no map and scrolls through four sections: the reader's town or the town finder (`#town`), **National**, the
+  Data Stories picture tiles (`#national`), **How it works** with Our Impact and Our Mission (`#how-it-works`), and Search
+  (`#search`). The place's meetings, Where your taxes go and Government spending stay: under the town, or under National
+  when no town is known. The "How we know" block and its links are gone from home; the nonprofit line is small print.
+- **Header:** the C1 mark, **Your Town** (named after the town once known, with ▾ to change it), **National**, **How it
+  works**, **Search** and the account button, the same four on the phone's bottom bar. Each scrolls home to its section,
+  from any page. The underline, nearly the width of the word, follows the section being read. Home has no header topic row.
+- **Pages kept:** `/stories`, `/search`, `/your-town`, `/how-it-works` and the footer are as in the saved version.
+- **A story's Close** goes to `/#national`.
 
 ## The saved version is back: owner's decision of 25 December 2026 (#5360)
 
