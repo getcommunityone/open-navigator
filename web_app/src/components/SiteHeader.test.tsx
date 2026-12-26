@@ -153,3 +153,22 @@ describe('story topic chip row (#4774)', () => {
     expect(html).not.toMatch(/@media\s*\(max-width:\s*767px\)\s*\{\s*body:has\(\[data-story-bar\]\)/)
   })
 })
+
+describe('Your Town on another town’s page (#5385)', () => {
+  it('goes to the town it names, not the saved one', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const qc = new QueryClient()
+    qc.setQueryData(['place', 't_9'], { jurisdiction_id: 't_9', name: 'Otherville', state_code: 'GA', jurisdiction_type: 'city' })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/jurisdiction/t_9']}>
+          <SiteHeaderLazy />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    expect(phoneBar).toContain('href="/?state=GA&amp;city=Otherville#town"')
+    expect(phoneBar).toContain('href="/#national"')
+  })
+})

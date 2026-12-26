@@ -14,6 +14,20 @@ export interface SearchPlace {
   stateCode: string
   city: string
   label: string
+  /** A county reader: the search is held by county (its own government and its towns), not by a city of that name. */
+  countyFips?: string
+}
+
+/**
+ * The reader's town as search's place. `record` is the town's place record: for a county it carries the county's FIPS.
+ * Until it answers, the search is held to the county government by name, which is never wider than the label.
+ */
+export function townSearchPlace(
+  town: { stateCode: string; name: string },
+  record: { jurisdiction_type?: string | null; county_geoid?: string | null } | null | undefined,
+): SearchPlace {
+  const place = { stateCode: town.stateCode, city: town.name, label: searchScopeLabel(town.stateCode, town.name) }
+  return record?.jurisdiction_type === 'county' && record.county_geoid ? { ...place, countyFips: record.county_geoid } : place
 }
 
 /**

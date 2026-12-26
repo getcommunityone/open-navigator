@@ -7,6 +7,9 @@
 // Every figure is a real record or an honest empty state (CLAUDE.md, No Fabricated Data).
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchPlace } from '../api/places'
+import { townSearchPlace } from '../utils/searchSection'
 import MoneyGameModal from '../components/MoneyGameModal'
 import MoneyMovesTeaser from '../components/MoneyMovesTeaser'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
@@ -195,6 +198,14 @@ export default function HomeV9() {
   const doorQuery = doorParams.toString() ? `?${doorParams}` : ''
   const town = homeTown(urlParams, location)
   const { live: homeTopics } = useTopicStories()
+  // The town's record, under the same key as HomeYourTown's, so it is one request. A county's search needs its FIPS.
+  const townRecord = useQuery({
+    queryKey: town?.id ? ['place', 'by-id', town.id] : ['place', 'by-name', town?.stateCode, town?.name],
+    queryFn: () => fetchPlace(town!.id ? { jurisdictionId: town!.id } : { state: town!.stateCode, city: town!.name }),
+    enabled: Boolean(town),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
   const hero = <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />
 
   /** The place's meetings, where its taxes go and government spending: under the town, or under National with no town. */
@@ -274,7 +285,7 @@ export default function HomeV9() {
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px 40px' }}>
         <SearchSection
           boxOnly
-          place={town ? { stateCode: town.stateCode, city: town.name, label: `${town.name}, ${stateName(town.stateCode) ?? town.stateCode}` } : undefined}
+          place={town ? townSearchPlace(town, townRecord.data) : undefined}
         />
       </div>
       </main>

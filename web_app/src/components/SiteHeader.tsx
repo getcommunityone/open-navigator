@@ -362,10 +362,14 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     ? 'how-it-works'
     : active === 'search' ? 'search' : active === 'places' ? 'town' : active === 'stories' ? 'national' : null
   const currentSection = onHome ? (reached ?? (typeof document !== 'undefined' && document.querySelector('#town:not([data-asks])') ? 'town' : 'national')) : elsewhere
+  // A town page names its town, so Your Town goes to that town, not the saved one (#5385).
+  const pageTown = pagePlace?.city ? pagePlace : null
   const sectionHref = (section: HomeSection) =>
     section === 'search'
       ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
-      : `/${carried}#${section}`
+      : section === 'town' && pageTown
+        ? `/?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}#town`
+        : `/${carried}#${section}`
   /** Glide to the search section: the mark tells a section already on screen to move there again. */
   const openSearch = () => {
     const href = sectionHref('search')
@@ -377,7 +381,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     const el = onHome ? document.getElementById(section) : null
     // No town yet: Your Town asks for one.
     if (onHome && !el && section === 'town') return openPicker()
-    navigate(`${onHome ? `/${location.search}` : `/${carried}`}#${section}`, { replace: onHome })
+    navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })
     jumpToSection(el)
   })
   const nav = { current: currentSection, href: sectionHref, go: goSection }

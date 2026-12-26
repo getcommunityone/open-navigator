@@ -478,8 +478,14 @@ async def resolve_county_crosswalk(
 
 
 async def resolve_county_city_names(county_fips: Optional[str]) -> list[str]:
-    """Return just the city/town names for a county_fips (see resolve_county_crosswalk)."""
-    names, _ = await resolve_county_crosswalk(county_fips)
+    """The government names a county scope holds: its city/town names and the county's own (see resolve_county_crosswalk).
+
+    The county's own name is what keeps its commission's meetings and decisions in "all of <County>" (#5385). Empty for
+    an unresolvable county.
+    """
+    names, county_name = await resolve_county_crosswalk(county_fips)
+    if names and county_name and county_name not in names:
+        return [*names, county_name]
     return names
 
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import type { LocationData } from '../../contexts/LocationContext'
@@ -88,9 +88,17 @@ export default function HomeHero({
 
   const chips = (topics && topics.length > 0 ? topics : EXAMPLE_QUERIES).slice(0, 6)
 
+  /** The mark makes a search section already named in the address move into view again (#5385). */
+  const search = (value: string) => navigate(searchPath(query, value), { state: { searchJump: Date.now() } })
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    navigate(searchPath(query, term))
+    search(term)
+  }
+  const onChip = (value: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    // A modified click opens the link as the browser would.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    search(value)
   }
 
   return (
@@ -139,6 +147,7 @@ export default function HomeHero({
             <Link
               key={topic.slug}
               to={searchPath(query, topic.title)}
+              onClick={onChip(topic.title)}
               className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 no-underline transition-colors hover:border-teal-700 hover:text-teal-800"
             >
               {topic.title}

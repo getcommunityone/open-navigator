@@ -14,6 +14,7 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import { countyStatus } from '../../utils/countyStatus'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
 import type { MeetingTopic } from '../../utils/meetingTopics'
@@ -208,7 +209,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
     <ExplorerMapLayout
       map={map}
       level={level}
-      status={mapState ? `${place} · ${areas} counties with meetings read` : `${areas} states · click any to drill in`}
+      status={mapState ? countyStatus(place, areas, measure) : `${areas} states · click any to drill in`}
       onReset={() => {
         setHover(null)
         drill.open(null)

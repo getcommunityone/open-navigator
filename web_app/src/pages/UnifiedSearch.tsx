@@ -902,6 +902,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     if (selectedState) params.state = selectedState
     if (selectedCity) params.city = selectedCity
     if (countyOn && countyTarget) params.county_fips = countyTarget.fips
+    if (place?.countyFips) params.county_fips = place.countyFips
     if (sortBy && sortBy !== 'relevance') params.sort = sortBy
     if (nteeCategory) params.ntee_code = nteeCategory
     if (orgTypesKey) params.org_type = orgTypesKey
@@ -922,7 +923,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   // cached counts; only a changed query/filter set refetches. limit=1 keeps the
   // per-type fetch minimal — we only consume `type_totals`, not the rows.
   const { data: tabCountsData, isLoading: isCountsLoading } = useQuery<SearchResponse>({
-    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, countyOn, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, place?.countyFips, countyOn, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!searchEnabled) return null
       // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
@@ -1025,7 +1026,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
   const { data: wordResults, isLoading: isSearching, error, refetch: refetchResults, isFetching: isRefetchingResults } = useQuery<SearchResponse>({
-    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, countyOn, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, place?.countyFips, countyOn, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!effectiveTab) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: effectiveTab, limit: 20, page: currentPage }

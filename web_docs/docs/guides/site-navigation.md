@@ -68,6 +68,8 @@ says a person should check them.
 
 The header's **Your Town** item names the town the address carries, the town a town page is about, or the saved town
 (`HeaderPlaceScope.tsx` and `PlaceScopeToggle.tsx`, #5385). The name scrolls to the town on home; **▾** opens the picker.
+On another town's page the name is that page's town, and the link opens home for it (`/?state=…&city=…#town`), not the
+saved one. A county reader's home search is held by county (`county_fips`): the county government and its towns.
 With no town known it reads **Your Town**. **National** sits beside it and scrolls to the Data Stories tiles; it doesn't
 change the page's place.
 

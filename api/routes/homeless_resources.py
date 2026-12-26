@@ -21,6 +21,7 @@ Help near a place: shelters, food pantries, health centers and benefit offices (
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Annotated
 
 import asyncpg
@@ -483,14 +484,6 @@ class ShelterStates(BaseModel):
 _MAPPED_SHELTER = """is_shelter IS TRUE AND location_withheld IS NOT TRUE
       AND latitude IS NOT NULL AND longitude IS NOT NULL"""
 
-_SHELTER_STATES_SQL = f"""
-    SELECT state_code, count(*) AS shelters
-    FROM homeless_resource
-    WHERE {_MAPPED_SHELTER}
-    GROUP BY state_code
-    ORDER BY shelters DESC, state_code
-"""
-
 # $1 state (or null). Domestic violence shelters (location_withheld) are never selected: their locations stay private.
 _SHELTER_POINTS_SQL = f"""
     SELECT resource_id, name, latitude, longitude, state_code, city, address, phone, website_url, source, attribution,
@@ -500,6 +493,29 @@ _SHELTER_POINTS_SQL = f"""
       AND ($1::text IS NULL OR state_code = $1::text)
     ORDER BY state_code, name, resource_id
 """
+
+
+def _mapped_rows(rows) -> list:
+    """The shelter rows the site may show, for the points and their counts alike, so the two always agree (#5103).
+
+    The SQL already leaves withheld rows out; this also drops private shelters by name, and any row sharing a
+    normalized (name, city, state_code) with one before a warehouse rebuild (#5272).
+    """
+
+    def private(r) -> bool:
+        return bool(r["location_withheld"]) or is_private_shelter_text(r["name"])
+
+    withheld_keys = {
+        k
+        for r in rows
+        if private(r)
+        if (k := normalize_shelter_key(r["name"], r["city"], r["state_code"])) is not None
+    }
+    return [
+        r
+        for r in rows
+        if not private(r) and normalize_shelter_key(r["name"], r["city"], r["state_code"]) not in withheld_keys
+    ]
 
 
 @router.get("/shelter-points", response_model=ShelterPoints)
@@ -525,13 +541,6 @@ async def shelter_points(
             logger.exception("shelter points failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Shelter locations are unavailable right now.") from exc
-        raw_rows = list(rows)
-        withheld_keys = {
-            k
-            for r in raw_rows
-            if bool(r["location_withheld"]) or is_private_shelter_text(r["name"])
-            if (k := normalize_shelter_key(r["name"], r["city"], r["state_code"])) is not None
-        }
         items = [
             ShelterPoint(
                 id=str(r["resource_id"]),
@@ -547,12 +556,7 @@ async def shelter_points(
                 attribution=r["attribution"],
                 source_url=r["source_url"],
             )
-            # The SQL already leaves withheld rows out; this guards the response if a row ever slips through
-            # or shares a normalized (name, city, state_code) with a private shelter before a rebuild (#5272).
-            for r in raw_rows
-            if not r["location_withheld"]
-            and not is_private_shelter_text(r["name"])
-            and normalize_shelter_key(r["name"], r["city"], r["state_code"]) not in withheld_keys
+            for r in _mapped_rows(rows)
         ]
         span.set_attribute("shelters.points", len(items))
         return ShelterPoints(state_code=state_code, available=True, total=len(items), items=items)
@@ -568,7 +572,7 @@ async def shelter_states() -> ShelterStates:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(_SHELTER_STATES_SQL)
+                rows = await conn.fetch(_SHELTER_POINTS_SQL, None)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("shelter states: relation not published yet ({})", e)
             return ShelterStates()
@@ -576,8 +580,13 @@ async def shelter_states() -> ShelterStates:
             logger.exception("shelter states failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Shelter counts are unavailable right now.") from exc
+        mapped = _mapped_rows(rows)
+        by_state = Counter(r["state_code"] for r in mapped if r["state_code"])
         return ShelterStates(
             available=True,
-            total=sum(int(r["shelters"]) for r in rows),
-            states=[ShelterStateCount(state_code=r["state_code"], shelters=int(r["shelters"])) for r in rows if r["state_code"]],
+            total=len(mapped),
+            states=[
+                ShelterStateCount(state_code=code, shelters=n)
+                for code, n in sorted(by_state.items(), key=lambda kv: (-kv[1], kv[0]))
+            ],
         )
