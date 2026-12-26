@@ -1823,6 +1823,25 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
                 last_place_at=_log_ts_to_utc_iso(str(pace.get("last_place_at") or "")),
             )
         )
+    # Read-only running status for the free nightly Gemini audio pass (#5392).
+    # Intentionally kept out of _LAUNCH_STEPS so /launch and /stop never expose it.
+    gemini_log = _repo_root() / "data" / "cache" / "gemini_free_daily" / "free_daily.log"
+    if gemini_log.is_file() and gemini_log in _logs_with_live_writer([gemini_log]):
+        try:
+            last_at = datetime.fromtimestamp(gemini_log.stat().st_mtime, tz=timezone.utc).isoformat()
+            last_lines = _tail_lines(gemini_log, 1)
+            last_line = last_lines[-1] if last_lines else ""
+        except OSError:
+            last_at, last_line = "", ""
+        rows.append(
+            LaunchStepStatus(
+                step="gemini-free-daily",
+                state="running",
+                ended_reason=_OUTSIDE_NOTE,
+                last_line=last_line,
+                last_at=last_at,
+            )
+        )
     return rows
 
 
