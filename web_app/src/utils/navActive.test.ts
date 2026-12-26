@@ -22,6 +22,8 @@ describe('activeNavKey', () => {
   it('lights Search on /search only, and nothing on a page outside the three sections', () => {
     expect(activeNavKey('/search')).toBe('search')
     expect(activeNavKey('/how-it-works')).toBeNull()
+    expect(activeNavKey('/maps')).toBe('maps')
+    expect(activeNavKey('/data-explorer/map/us/2024/median_household_income')).toBe('maps')
     expect(activeNavKey('/chat')).toBeNull()
   })
 })
