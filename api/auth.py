@@ -14,7 +14,7 @@ from fastapi import HTTPException, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from api.database import get_db
+from api.database import get_db, set_rls_user_id
 from api.models import User
 
 # Load environment variables
@@ -122,13 +122,23 @@ def get_current_user(
     token = credentials.credentials
     payload = decode_access_token(token)
     
-    user_id: int = payload.get("sub")
-    if user_id is None:
+    raw_sub = payload.get("sub")
+    if raw_sub is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials"
         )
-    
+    try:
+        user_id = int(raw_sub)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials"
+        ) from exc
+
+    # Set transaction-local app.user_id before reading `user`, so RLS fails closed cleanly (#4172).
+    set_rls_user_id(db, user_id)
+
     user = db.query(User).filter(User.user_id == user_id).first()
     if user is None:
         raise HTTPException(
