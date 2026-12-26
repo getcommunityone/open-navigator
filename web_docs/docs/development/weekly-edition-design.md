@@ -83,7 +83,12 @@ that had meetings. Quiet editions exist from the launch week (7 December 2026) o
 meeting have no edition, so previous and next links skip them and name the week they go to (#3518, 2026-12-14).
 
 **Late analysis:** a published edition never changes. A meeting analysed after its week's edition was published
-appears in the next edition under "Analysed since last week", so links and emails stay stable.
+appears in the next edition under "Analysed since last week", so links and emails stay stable. In the archive and
+edition summaries (`api/routes/editions.py`, #5338), `meeting_count`, `pending_analysis_count`, `is_quiet` and
+`last_meeting_week_start` reconcile with any late-arriving meeting rows in `weekly_edition_item`
+(`section IN ('meetings', 'analysed_since')`, `source_kind = 'meeting'`, grouped by `date_trunc('week', occurred_on)`),
+and `GET /api/editions/{jurisdiction_id}/{week_start}` also includes those late-arriving meeting lines under
+`meetings` so the edition page matches the archive count.
 
 ## Rules
 

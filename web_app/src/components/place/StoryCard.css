@@ -4,7 +4,7 @@
   position: relative;
   container-type: inline-size; /* the words and the shade follow the card's own width, not the window's */
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   aspect-ratio: 16 / 9;
   min-height: min-content; /* a long meeting name makes the card taller, never cut off */
   overflow: hidden;
@@ -33,26 +33,28 @@
   transition: opacity 0.6s ease;
   background: linear-gradient(25deg, rgba(10, 20, 30, 0.5) 0%, rgba(10, 20, 30, 0.22) 42%, rgba(10, 20, 30, 0.05) 68%, rgba(10, 20, 30, 0) 100%);
 }
-/* The words carry their own shade, as tall as they are, so the rest of the picture stays clear (#4384). Checked on all 35
-   pictures: at least 4.5 to 1 for the white words (web_docs/docs/development/story-pictures.md). */
+/* The words carry a strong dark shade across the full card height so white text stays readable over busy video frames and
+   slides (#4384, #5347). */
 .story-card__text {
   z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box. The z-index keeps that
                  ::after in this layer, so the picture's credit (z-index 2) sits above it and its links work. */
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 100%;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   padding: 1.05rem 1.1rem 1.95rem; /* top-aligned so green bars and headlines line up across cards; room below for credit */
-  background: linear-gradient(to bottom, rgba(10, 20, 30, 0.72) 0%, rgba(10, 20, 30, 0.56) 55%, rgba(10, 20, 30, 0.36) 80%, rgba(10, 20, 30, 0.68) 100%);
+  background: linear-gradient(to bottom, rgba(10, 20, 30, 0.84) 0%, rgba(10, 20, 30, 0.78) 55%, rgba(10, 20, 30, 0.82) 100%);
   color: #fff;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
 }
 .story-card__kicker {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 4px 9px;
   margin: 0 0 6px;
   font-family: Inter, 'Source Sans 3', sans-serif;
   font-size: 0.7rem;
@@ -74,7 +76,7 @@
 }
 .story-card__tag--meeting { background: #0f766e; color: #fff; }
 .story-card__tag--news { background: #fbbf24; color: #1c1917; }
-.story-card__subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-card__subject { min-width: 0; overflow-wrap: break-word; }
 .story-card__title {
   display: -webkit-box;
   flex: none;

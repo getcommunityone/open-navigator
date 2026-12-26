@@ -154,32 +154,96 @@ RESOLVE_ID_SQL = (
 list links with. A place's geoid can also be a school district's NCES id (0404720 is Avondale and Maricopa Unified),
 so the government with editions wins, then a city, a town, a county, a school district; the most populous on a tie."""
 
+HELD_MEETINGS_CTE = (
+    "WITH held AS ("
+    "SELECT date_trunc('week', i.occurred_on)::date AS week_start, "
+    "COUNT(DISTINCT i.source_id)::int AS held_meetings, "
+    "COUNT(DISTINCT i.source_id) FILTER (WHERE i.decision_count IS NULL)::int AS held_pending "
+    "FROM weekly_edition_item i "
+    "WHERE i.jurisdiction_id = $1 AND i.section IN ('meetings', 'analysed_since') "
+    "AND i.source_kind = 'meeting' AND i.occurred_on IS NOT NULL "
+    "GROUP BY 1"
+    ") "
+)
+"""Meetings held in each ISO week from published lines, including late arrivals under ``analysed_since`` (#5338).
+Published ``weekly_edition`` rows stay append-only; the API reconciles counts and ``is_quiet`` at read time so the
+archive never says "no meetings" for a week whose meetings appear on a later edition."""
+
 LIST_SQL = (
-    "SELECT week_start, edition_kind, display_name, meeting_count, decision_count, pending_analysis_count, "
-    "upcoming_count, topic_count, is_quiet, published_at FROM weekly_edition WHERE jurisdiction_id = $1 "
+    HELD_MEETINGS_CTE
+    + "SELECT e.week_start, e.edition_kind, e.display_name, "
+    "GREATEST(e.meeting_count, COALESCE(h.held_meetings, 0)) AS meeting_count, "
+    "e.decision_count, "
+    "GREATEST(e.pending_analysis_count, COALESCE(h.held_pending, 0)) AS pending_analysis_count, "
+    "e.upcoming_count, e.topic_count, "
+    "(e.is_quiet AND COALESCE(h.held_meetings, 0) = 0) AS is_quiet, e.published_at "
+    "FROM weekly_edition e "
+    "LEFT JOIN held h ON h.week_start = e.week_start "
+    "WHERE e.jurisdiction_id = $1 "
     "ORDER BY week_start DESC"
 )
 
 EDITION_SQL = (
-    "SELECT e.week_start, e.edition_kind, e.display_name, e.meeting_count, e.decision_count, e.pending_analysis_count, "
-    "e.upcoming_count, e.topic_count, e.is_quiet, e.published_at, "
+    HELD_MEETINGS_CTE
+    + "SELECT e.week_start, e.edition_kind, e.display_name, "
+    "GREATEST(e.meeting_count, COALESCE(h.held_meetings, 0)) AS meeting_count, "
+    "e.decision_count, "
+    "GREATEST(e.pending_analysis_count, COALESCE(h.held_pending, 0)) AS pending_analysis_count, "
+    "e.upcoming_count, e.topic_count, "
+    "(e.is_quiet AND COALESCE(h.held_meetings, 0) = 0) AS is_quiet, e.published_at, "
     "(SELECT max(p.week_start) FROM weekly_edition p WHERE p.jurisdiction_id = e.jurisdiction_id "
     " AND p.week_start < e.week_start) AS previous_week_start, "
     "(SELECT min(n.week_start) FROM weekly_edition n WHERE n.jurisdiction_id = e.jurisdiction_id "
     " AND n.week_start > e.week_start) AS next_week_start, "
-    "(SELECT max(m.week_start) FROM weekly_edition m WHERE m.jurisdiction_id = e.jurisdiction_id "
-    " AND m.week_start < e.week_start AND NOT m.is_quiet) AS last_meeting_week_start "
-    "FROM weekly_edition e WHERE e.jurisdiction_id = $1 AND e.week_start = $2"
+    "(SELECT max(m.week_start) FROM weekly_edition m "
+    " LEFT JOIN held hm ON hm.week_start = m.week_start "
+    " WHERE m.jurisdiction_id = e.jurisdiction_id "
+    " AND m.week_start < e.week_start "
+    " AND (NOT m.is_quiet OR COALESCE(hm.held_meetings, 0) > 0)) AS last_meeting_week_start "
+    "FROM weekly_edition e "
+    "LEFT JOIN held h ON h.week_start = e.week_start "
+    "WHERE e.jurisdiction_id = $1 AND e.week_start = $2"
 )
 
-LINES_SQL = (
+_BASE_LINES_SQL = (
     "SELECT i.weekly_edition_item_id, i.section, i.rank_in_section, i.from_jurisdiction_id, "
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, i.title, i.summary, i.source_kind, "
     "i.source_id, i.source_url, i.start_seconds, i.occurred_on, i.body_name, i.outcome, i.votes_yes, i.votes_no, "
     "i.decision_count, i.meeting_count, i.start_time, i.location, d.primary_theme AS subject "
     "FROM weekly_edition_item i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
     "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
-    "WHERE i.jurisdiction_id = $1 AND i.week_start = $2 ORDER BY i.section, i.rank_in_section"
+    "WHERE i.jurisdiction_id = $1 AND i.week_start = $2"
+)
+
+LINES_SQL = (
+    "WITH late AS ("
+    "SELECT DISTINCT ON (i.source_id) "
+    "i.weekly_edition_item_id, i.week_start, i.rank_in_section, i.from_jurisdiction_id, "
+    "i.title, i.summary, i.source_kind, i.source_id, i.source_url, i.start_seconds, i.occurred_on, "
+    "i.body_name, i.outcome, i.votes_yes, i.votes_no, i.decision_count, i.meeting_count "
+    "FROM weekly_edition_item i "
+    "WHERE i.jurisdiction_id = $1 AND i.week_start > $2 "
+    "AND i.section = 'analysed_since' AND i.source_kind = 'meeting' "
+    "AND i.occurred_on IS NOT NULL AND date_trunc('week', i.occurred_on)::date = $2 "
+    "AND NOT EXISTS ("
+    "SELECT 1 FROM weekly_edition_item m "
+    "WHERE m.jurisdiction_id = $1 AND m.week_start = $2 "
+    "AND m.section = 'meetings' AND m.source_kind = 'meeting' AND m.source_id = i.source_id"
+    ") "
+    "ORDER BY i.source_id, i.week_start DESC, i.rank_in_section"
+    ") "
+    + _BASE_LINES_SQL
+    + " UNION ALL "
+    "SELECT i.weekly_edition_item_id, 'meetings'::text AS section, "
+    "(10000 + row_number() OVER (ORDER BY i.occurred_on, i.week_start, i.rank_in_section, i.source_id))::int "
+    "AS rank_in_section, "
+    "i.from_jurisdiction_id, "
+    "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, "
+    "i.title, i.summary, i.source_kind, i.source_id, i.source_url, i.start_seconds, i.occurred_on, "
+    "i.body_name, i.outcome, i.votes_yes, i.votes_no, i.decision_count, i.meeting_count, "
+    "NULL::text AS start_time, NULL::text AS location, NULL::text AS subject "
+    "FROM late i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
+    "ORDER BY section, rank_in_section"
 )
 
 LIVE_SUMMARY_SQL = (
@@ -201,8 +265,11 @@ LIVE_SUMMARY_SQL = (
 """The week in progress (#4584), counted from its lines so far: only weeks after the place's last published edition.
 Its counts are of the lines listed (decisions at most 10 per government, topics at most 10), not of every record."""
 
-LIVE_LINES_SQL = LINES_SQL.replace("i.weekly_edition_item_id,", "i.weekly_edition_live_item_id AS weekly_edition_item_id,").replace(
-    "FROM weekly_edition_item i", "FROM weekly_edition_live_item i"
+LIVE_LINES_SQL = (
+    _BASE_LINES_SQL
+    .replace("i.weekly_edition_item_id,", "i.weekly_edition_live_item_id AS weekly_edition_item_id,")
+    .replace("FROM weekly_edition_item i", "FROM weekly_edition_live_item i")
+    + " ORDER BY i.section, i.rank_in_section"
 )
 
 # Fallback when weekly_edition_item / weekly_edition_live_item lacks start_time/location columns (#4765).
@@ -210,6 +277,42 @@ LINES_LEGACY_SQL = LINES_SQL.replace("i.start_time, i.location,", "NULL::text AS
 LIVE_LINES_LEGACY_SQL = LIVE_LINES_SQL.replace(
     "i.start_time, i.location,", "NULL::text AS start_time, NULL::text AS location,"
 )
+
+
+LIST_NO_ITEMS_SQL = (
+    "SELECT week_start, edition_kind, display_name, meeting_count, decision_count, pending_analysis_count, "
+    "upcoming_count, topic_count, is_quiet, published_at FROM weekly_edition WHERE jurisdiction_id = $1 "
+    "ORDER BY week_start DESC"
+)
+
+EDITION_NO_ITEMS_SQL = (
+    "SELECT e.week_start, e.edition_kind, e.display_name, e.meeting_count, e.decision_count, e.pending_analysis_count, "
+    "e.upcoming_count, e.topic_count, e.is_quiet, e.published_at, "
+    "(SELECT max(p.week_start) FROM weekly_edition p WHERE p.jurisdiction_id = e.jurisdiction_id "
+    " AND p.week_start < e.week_start) AS previous_week_start, "
+    "(SELECT min(n.week_start) FROM weekly_edition n WHERE n.jurisdiction_id = e.jurisdiction_id "
+    " AND n.week_start > e.week_start) AS next_week_start, "
+    "(SELECT max(m.week_start) FROM weekly_edition m WHERE m.jurisdiction_id = e.jurisdiction_id "
+    " AND m.week_start < e.week_start AND NOT m.is_quiet) AS last_meeting_week_start "
+    "FROM weekly_edition e WHERE e.jurisdiction_id = $1 AND e.week_start = $2"
+)
+
+async def fetch_edition_list(conn: Any, jurisdiction_id: str) -> list[Any]:
+    """Read a place's edition summaries, falling back if ``weekly_edition_item`` isn't built yet (#5338)."""
+    try:
+        return list(await conn.fetch(LIST_SQL, jurisdiction_id))
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("editions: retrying list without late-meeting reconciliation ({})", e)
+        return list(await conn.fetch(LIST_NO_ITEMS_SQL, jurisdiction_id))
+
+
+async def fetch_edition_row(conn: Any, jurisdiction_id: str, week_start: date) -> Any:
+    """Read one edition summary, falling back if ``weekly_edition_item`` isn't built yet (#5338)."""
+    try:
+        return await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("editions: retrying edition without late-meeting reconciliation ({})", e)
+        return await conn.fetchrow(EDITION_NO_ITEMS_SQL, jurisdiction_id, week_start)
 
 
 async def fetch_edition_lines(
@@ -291,7 +394,7 @@ async def list_editions(
                     if not jid:
                         return EditionListResponse(editions=[], reason=NO_PLACE_REASON)
                 span.set_attribute("editions.jurisdiction_id", jid)
-                rows = await conn.fetch(LIST_SQL, jid)
+                rows = await fetch_edition_list(conn, jid)
                 live = await live_summaries(conn, jid) if include_live and rows else []
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("editions: weekly_edition isn't here yet ({})", e)
@@ -333,7 +436,7 @@ async def get_edition(
             async with pool.acquire() as conn:
                 jurisdiction_id, _ = await resolve_place(conn, jurisdiction_id)
                 span.set_attribute("editions.jurisdiction_id", jurisdiction_id)
-                row = await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
+                row = await fetch_edition_row(conn, jurisdiction_id, week_start)
                 lines = await fetch_edition_lines(conn, jurisdiction_id, week_start) if row else []
                 if row is None:
                     # #4584: the week in progress, from its lines so far.

@@ -27,6 +27,9 @@ async def _run(dsn: str) -> tuple[list, dict]:
                 jurisdiction_id text, week_start date, edition_kind text, display_name text, meeting_count integer,
                 decision_count integer, pending_analysis_count integer, upcoming_count integer, topic_count integer,
                 is_quiet boolean, published_at timestamptz);
+            CREATE TEMP TABLE weekly_edition_item (
+                jurisdiction_id text, week_start date, section text, source_kind text, source_id text,
+                occurred_on date, decision_count integer);
             """
         )
         # Meeting weeks before the launch week (7 December 2026), then every week from it.
