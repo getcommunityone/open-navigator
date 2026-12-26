@@ -3,7 +3,7 @@ Classifier Agent for identifying oral health policy topics in meeting minutes.
 """
 import asyncio
 from typing import List, Dict, Any, Optional, Set
-from datetime import datetime
+from datetime import UTC, datetime
 from loguru import logger
 
 from agents.base import BaseAgent, AgentRole, AgentMessage, MessageType, AgentStatus
@@ -210,7 +210,7 @@ class ClassifierAgent(BaseAgent):
             "topic_scores": topic_scores,
             "confidence": confidence,
             "relevant_excerpts": excerpts,
-            "classified_at": datetime.utcnow().isoformat()
+            "classified_at": datetime.now(UTC).isoformat()
         }
         
         return classification

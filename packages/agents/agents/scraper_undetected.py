@@ -48,7 +48,6 @@ class UndetectedEboardScraper:
             from selenium.webdriver.common.by import By
             from selenium.webdriver.support.ui import WebDriverWait
             from selenium.webdriver.support import expected_conditions as EC
-            import time
             import random
         except ImportError:
             logger.error("Missing undetected-chromedriver. Install: pip install undetected-chromedriver")
@@ -70,6 +69,7 @@ class UndetectedEboardScraper:
         logger.info(f"Target: {meetings_url}")
         
         documents = []
+        driver = None
         
         try:
             # Create undetected Chrome instance
@@ -92,7 +92,7 @@ class UndetectedEboardScraper:
             # The challenge usually takes 3-5 seconds
             wait_time = random.uniform(5.0, 8.0)
             logger.info(f"Waiting {wait_time:.1f}s for Incapsula challenge...")
-            time.sleep(wait_time)
+            await asyncio.sleep(wait_time)
             
             # Check if we bypassed Incapsula
             page_source = driver.page_source
@@ -100,7 +100,6 @@ class UndetectedEboardScraper:
             if 'Incapsula' in page_source and len(page_source) < 10000:
                 logger.error("Still blocked by Incapsula")
                 logger.warning("Try running with headless=False or use Option 2 (Residential Proxies)")
-                driver.quit()
                 return []
             
             logger.success(f"✓ Bypassed Incapsula! Page size: {len(page_source)} bytes")
@@ -142,7 +141,7 @@ class UndetectedEboardScraper:
                     WebDriverWait(driver, 10).until(
                         EC.presence_of_element_located((By.TAG_NAME, "a"))
                     )
-                    time.sleep(3)  # Additional wait for JS
+                    await asyncio.sleep(3)  # Additional wait for JS
                     
                     # Re-parse
                     page_source = driver.page_source
@@ -170,7 +169,7 @@ class UndetectedEboardScraper:
                     logger.info(f"Progress: {idx}/{min(50, len(meeting_links))}")
                 
                 # Human-like delay
-                time.sleep(random.uniform(2.0, 5.0))
+                await asyncio.sleep(random.uniform(2.0, 5.0))
                 
                 try:
                     meeting_url = meeting_info['url']
@@ -201,7 +200,7 @@ class UndetectedEboardScraper:
                         # Navigate to meeting detail page
                         logger.debug(f"  Loading meeting: {meeting_title[:50]}")
                         driver.get(meeting_url)
-                        time.sleep(random.uniform(2.0, 4.0))
+                        await asyncio.sleep(random.uniform(2.0, 4.0))
                         
                         meeting_soup = BeautifulSoup(driver.page_source, 'html.parser')
                         
@@ -235,7 +234,6 @@ class UndetectedEboardScraper:
                     logger.error(f"Error processing {meeting_info.get('text', 'unknown')}: {e}")
                     continue
             
-            driver.quit()
             logger.success(f"Scraping complete: {len(documents)} documents")
             return documents
             
@@ -244,6 +242,12 @@ class UndetectedEboardScraper:
             import traceback
             logger.error(traceback.format_exc())
             return []
+        finally:
+            if driver is not None:
+                try:
+                    driver.quit()
+                except Exception as quit_err:
+                    logger.warning(f"Failed to quit Chrome driver cleanly: {quit_err}")
 
 
 # Example usage
