@@ -1,6 +1,7 @@
 import AllResults from '../components/search/AllResults'
-import SearchQuestions from '../components/search/SearchQuestions'
-import { LIVE_SEARCH_WAIT_MS, liveQuery } from '../utils/liveSearch'
+import SearchPanel from '../components/search/SearchPanel'
+import { searchPanel, type PanelOption, type PanelQuestion } from '../utils/searchPanel'
+import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
 import { asksForSearch, jumpToSection, SEARCH_HASH, SEARCH_OWN_STATE, SEARCH_SECTION_ID, searchScopeLabel, TOWN_LEFT_OUT, type SearchPlace } from '../utils/searchSection'
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import DateFilter from '../components/search/DateFilter'
@@ -9,7 +10,6 @@ import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
 import SearchBrowse from '../components/search/SearchBrowse'
 import SearchResultTabsMobile from '../components/search/SearchResultTabsMobile'
-import SearchStart from '../components/search/SearchStart'
 import TickBox from '../components/search/TickBox'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
 import { SpellingCorrection } from '../components/search/SpellingCorrection'
@@ -739,16 +739,6 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     return () => clearTimeout(timer)
   }, [query])
 
-  // As a section, a pause in typing runs the search, with no need to press the button (#5277).
-  useEffect(() => {
-    if (!section) return
-    const next = liveQuery(query, new URLSearchParams(window.location.search).get('q') || '')
-    if (next === undefined) return
-    const timer = setTimeout(() => change({ q: next, tab: null }, { replace: true }), LIVE_SEARCH_WAIT_MS)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only typing starts it; Back and links set the box above
-  }, [query])
-
   // Close suggestions dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -799,35 +789,35 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     staleTime: 5000 // Cache for 5 seconds to avoid excessive requests
   })
 
-  // Flat navigable list for keyboard navigation inside the typeahead dropdown
-  const previewNavItems = useMemo(() => {
-    const qTrim = query.trim()
-    if (!qTrim || qTrim.length < 2) return [] as Array<{ kind: 'all' } | { kind: 'result'; url?: string | null }>
-    const items: Array<{ kind: 'all' } | { kind: 'result'; url?: string | null }> = [{ kind: 'all' }]
-    if (!isFetchingPreview && query === debouncedQuery && previewResults) {
-      const sections = ['meetings', 'decisions', 'causes', 'leaders', 'persons', 'organizations', 'bills', 'topics', 'questions'] as const
-      for (const sec of sections) {
-        const rows = previewResults.results[sec] ?? []
-        for (const r of rows.slice(0, 3)) {
-          items.push({ kind: 'result', url: r.url })
-        }
-      }
-    }
-    return items
-  }, [query, debouncedQuery, isFetchingPreview, previewResults])
+  const [recent, setRecent] = useState(readRecent)
+  const { data: askedQuestions } = useQuery<PanelQuestion[]>({
+    queryKey: ['search-start-questions'],
+    queryFn: async () => (await api.get('/policy-question/')).data,
+    staleTime: 60 * 60_000,
+    enabled: showSuggestions,
+  })
+  const matching = query.trim().length >= 2
+  const stale = query !== debouncedQuery || isFetchingPreview
+  const panel = useMemo(
+    () => searchPanel({ query, recent, questions: askedQuestions ?? [], results: stale ? undefined : previewResults?.results }),
+    [query, recent, askedQuestions, stale, previewResults],
+  )
+  const panelOptions = panel.flatMap((group) => group.options)
+  const panelOpen = showSuggestions && panelOptions.length > 0
 
-  // Index offsets for each preview section so active keyboard row highlights accurately
-  const previewSectionOffsets = useMemo(() => {
-    const offsets: Record<string, number> = {}
-    let cursor = 1 // 0 is the "Search all results for ..." row
-    if (!previewResults) return offsets
-    const sections = ['meetings', 'decisions', 'causes', 'leaders', 'persons', 'organizations', 'bills', 'topics', 'questions'] as const
-    for (const sec of sections) {
-      offsets[sec] = cursor
-      cursor += Math.min((previewResults.results[sec] ?? []).length, 3)
+  const pickOption = (option: PanelOption) => {
+    setShowSuggestions(false)
+    setActiveSuggestionIdx(-1)
+    searchInputRef.current?.blur()
+    if (option.url) {
+      setRecent(addRecent({ label: option.label, url: option.url, kind: option.kind }))
+      openResult(option.url)
+    } else if (option.words) {
+      setRecent(addRecent({ label: option.words }))
+      setQuery(option.words)
+      change({ q: option.words, tab: null })
     }
-    return offsets
-  }, [previewResults])
+  }
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
@@ -835,20 +825,16 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
       setActiveSuggestionIdx(-1)
       return
     }
-    if (!showSuggestions || previewNavItems.length === 0) return
+    if (!panelOpen) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActiveSuggestionIdx((prev) => (prev + 1) % previewNavItems.length)
+      setActiveSuggestionIdx((prev) => (prev + 1) % panelOptions.length)
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActiveSuggestionIdx((prev) => (prev <= 0 ? previewNavItems.length - 1 : prev - 1))
-    } else if (e.key === 'Enter' && activeSuggestionIdx > 0) {
-      const target = previewNavItems[activeSuggestionIdx]
-      if (target && target.kind === 'result' && target.url) {
-        e.preventDefault()
-        setActiveSuggestionIdx(-1)
-        openResult(target.url)
-      }
+      setActiveSuggestionIdx((prev) => (prev <= 0 ? panelOptions.length - 1 : prev - 1))
+    } else if (e.key === 'Enter' && panelOptions[activeSuggestionIdx]) {
+      e.preventDefault()
+      pickOption(panelOptions[activeSuggestionIdx])
     }
   }
 
@@ -1133,6 +1119,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault()
     setShowSuggestions(false)
+    setRecent(addRecent({ label: query }))
     change({ q: query.trim(), tab: null }) // new words start on the tab with the most results
   }
 
@@ -1145,11 +1132,6 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   const selectTab = (key: string | null) => {
     change({ tab: key })
     toTop()
-  }
-
-  const handleViewAllCategory = (category: string) => {
-    setShowSuggestions(false)
-    change({ q: query.trim(), types: category, tab: null })
   }
 
   const toggleType = (type: string) => {
@@ -1994,12 +1976,15 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
                   setActiveSuggestionIdx(-1)
                 }}
                 onFocus={() => setShowSuggestions(true)}
+                onClick={() => setShowSuggestions(true)}
+                onBlur={() => setShowSuggestions(false)}
                 onKeyDown={handleSearchKeyDown}
                 role="combobox"
-                aria-expanded={showSuggestions && query.length >= 2}
+                aria-expanded={panelOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeSuggestionIdx >= 0 ? `search-preview-opt-${activeSuggestionIdx}` : undefined}
-                placeholder="A topic, name or place"
+                placeholder="Start typing to see recommended questions"
+                autoComplete="off"
                 className="w-full pl-4 pr-12 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg text-gray-900"
               />
 
@@ -2027,457 +2012,17 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
             </button>
             </div>
 
-            {/* Rich Preview Dropdown with Grouped Results */}
-            {showSuggestions && query.length >= 2 && (
-              <div
-                role="listbox"
-                aria-label="Search suggestions"
-                className="absolute z-10 w-full mt-2 bg-white border border-gray-200 rounded-lg shadow-xl max-h-96 overflow-y-auto"
-              >
-                {/* Clickable top row: Search all results for the typed query */}
-                <button
-                  id="search-preview-opt-0"
-                  role="option"
-                  aria-selected={activeSuggestionIdx === 0}
-                  type="button"
-                  onClick={() => {
-                    setActiveSuggestionIdx(-1)
-                    handleSearch()
-                  }}
-                  className={`w-full text-left px-4 py-2.5 border-b border-gray-200 flex items-center gap-2.5 text-sm font-medium transition-colors ${
-                    activeSuggestionIdx === 0
-                      ? 'bg-primary-50 text-primary-800'
-                      : 'text-gray-900 hover:bg-gray-50'
-                  }`}
-                >
-                  <MagnifyingGlassIcon className="h-4 w-4 text-primary-600 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    Search all results for &ldquo;{query.trim()}&rdquo;
-                  </span>
-                  <span className="ml-auto text-xs text-gray-500 shrink-0">Enter</span>
-                </button>
-                
-                {/* Loading State */}
-                {(isFetchingPreview || query !== debouncedQuery) && (
-                  <div className="p-3">
-                    <PanelSkeleton what="the search results" minHeight={120} />
-                  </div>
-                )}
-                
-                {/* Results */}
-                {!isFetchingPreview && query === debouncedQuery && previewResults && previewResults.total_results > 0 && (
-                  <>
-                {/* Meetings Section */}
-                {previewResults.results.meetings && previewResults.results.meetings.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <CalendarIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Meetings</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('meetings')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {previewResults.results.meetings.slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.meetings ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <CalendarIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                          {result.description && (
-                            <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">
-                              {highlightSnippet(result.description)}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Decisions Section */}
-                {previewResults.results.decisions && previewResults.results.decisions.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <ScaleIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Decisions</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('decisions')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {previewResults.results.decisions.slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.decisions ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <ScaleIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Causes Section */}
-                {previewResults.results.causes.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <HeartIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Causes</span>
-                      </div>
-                      {previewResults.results.causes.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('causes')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.causes.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        <HeartIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Leaders Section (government officials) */}
-                {(previewResults.results.leaders ?? []).length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Officials</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleViewAllCategory('leaders')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {(previewResults.results.leaders ?? []).slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.leaders ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        {result.metadata?.photo_url ? (
-                          <img
-                            src={result.metadata.photo_url}
-                            alt={result.title}
-                            className="h-8 w-8 rounded-full object-cover flex-shrink-0 bg-gray-100 border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-                              if (fallback) fallback.style.display = 'flex'
-                            }}
-                          />
-                        ) : null}
-                        <span
-                          className="h-8 w-8 rounded-full flex-shrink-0 items-center justify-center bg-gray-100 text-gray-600"
-                          style={{ display: result.metadata?.photo_url ? 'none' : 'flex' }}
-                          aria-hidden="true"
-                        >
-                          <UserIcon className="h-4 w-4" />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">
-                            {[result.metadata?.title, result.metadata?.jurisdiction]
-                              .filter(Boolean)
-                              .join(' – ') || result.subtitle}
-                          </div>
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* People Section (real people incl. residents/homeowners) */}
-                {(previewResults.results.persons ?? []).length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">People</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('persons')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {(previewResults.results.persons ?? []).slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        {result.metadata?.photo_url ? (
-                          <img
-                            src={result.metadata.photo_url}
-                            alt={result.title}
-                            className="h-8 w-8 rounded-full object-cover flex-shrink-0 bg-gray-100 border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-                              if (fallback) fallback.style.display = 'flex'
-                            }}
-                          />
-                        ) : null}
-                        <span
-                          className="h-8 w-8 rounded-full flex-shrink-0 items-center justify-center bg-gray-100 text-gray-600"
-                          style={{ display: result.metadata?.photo_url ? 'none' : 'flex' }}
-                          aria-hidden="true"
-                        >
-                          <UserIcon className="h-4 w-4" />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Organizations Section */}
-                {previewResults.results.organizations.length > 0 && (
-                  <div>
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <BuildingOfficeIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Organizations</span>
-                      </div>
-                      {previewResults.results.organizations.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('organizations')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.organizations.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors last:rounded-b-lg"
-                      >
-                        {/* Logo with fallback */}
-                        {result.metadata?.logo_url ? (
-                          <img 
-                            src={result.metadata.logo_url} 
-                            alt={result.title}
-                            className="h-10 w-10 rounded object-contain flex-shrink-0 bg-gray-100 border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-                              if (fallback) fallback.style.display = 'flex'
-                            }}
-                          />
-                        ) : null}
-                        <div 
-                          className="h-10 w-10 rounded flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
-                          style={{ 
-                            backgroundColor: '#52796F',
-                            display: result.metadata?.logo_url ? 'none' : 'flex'
-                          }}
-                        >
-                          {result.title.charAt(0)}
-                        </div>
-                        
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Bills Section */}
-                {previewResults.results.bills && previewResults.results.bills.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <DocumentTextIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Bills</span>
-                      </div>
-                      {previewResults.results.bills.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('bills')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.bills.slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.bills ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <DocumentTextIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Topics Section */}
-                {previewResults.results.topics && previewResults.results.topics.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <ChatBubbleBottomCenterTextIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Topics</span>
-                      </div>
-                      {previewResults.results.topics.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('topics')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.topics.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        <ChatBubbleBottomCenterTextIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Questions Section (cross-jurisdiction policy questions) */}
-                {previewResults.results.questions && previewResults.results.questions.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <QuestionMarkCircleIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Questions</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('questions')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {previewResults.results.questions.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        <QuestionMarkCircleIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Footer with total results */}
-                <div className="px-4 py-2 bg-gray-50 text-center border-t border-gray-200">
-                  <button
-                    onClick={() => handleSearch()}
-                    className="text-sm text-primary-600 hover:text-primary-700 font-medium"
-                  >
-                    See all results →
-                  </button>
-                </div>
-                  </>
-                )}
-                
-                {/* No Results State */}
-                {!isFetchingPreview && query === debouncedQuery && previewResults && previewResults.total_results === 0 && (
-                  <div className="px-4 py-8 text-center">
-                    <p className="text-gray-600">No results found for "{query}"</p>
-                    <p className="text-sm text-gray-500 mt-1">Try a different search term</p>
-                  </div>
-                )}
-              </div>
+            {panelOpen && (
+              <SearchPanel
+                groups={panel}
+                active={activeSuggestionIdx}
+                loading={matching && stale}
+                onPick={pickOption}
+                onClear={() => {
+                  clearRecent()
+                  setRecent([])
+                }}
+              />
             )}
           </form>
 
@@ -2846,18 +2391,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
             place's own records, so a reader who arrives with only their town set isn't met by a long list. */}
         {!activeQuery && (otherChips.length === 0 || !searchEnabled) && !isLegTab && (
           <>
-            {section ? (
-              <SearchQuestions onPick={(words) => change({ q: words, tab: null })} />
-            ) : (
-              <>
-              <SearchStart
-                stateCode={selectedState || undefined}
-                city={selectedCity || undefined}
-                onTry={(words) => change({ q: words, tab: null })}
-              />
-              <SearchBrowse stateCode={selectedState || undefined} city={selectedCity || undefined} />
-              </>
-            )}
+            {!section && <SearchBrowse stateCode={selectedState || undefined} city={selectedCity || undefined} />}
           </>
         )}
 
