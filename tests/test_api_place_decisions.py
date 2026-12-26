@@ -148,3 +148,71 @@ def test_place_decisions_mounted_on_main_app() -> None:
 
     paths = {getattr(r, "path", "") for r in main_app.routes}
     assert "/api/places/{jurisdiction_id}/decisions" in paths
+
+
+def test_place_decisions_redacts_private_applicant_and_home_address() -> None:
+    from core_lib.privacy import official_name_key, place_key
+
+    pk = place_key("AL", "Northport")
+    snapshot = ({pk: frozenset({official_name_key("Robert Chen")})}, {})
+    row = _sample_row(
+        jurisdiction_name="Northport",
+        title="Variance request by Jane Doe at 412 Elm Street",
+        location_text=["412 Elm Street"],
+        location_lat=33.23,
+        location_lon=-87.58,
+        businesses=[],
+    )
+    conn = _FakeConn(rows=[row])
+    with (
+        patch("api.routes.place_decisions.get_db_pool", new=AsyncMock(return_value=_FakePool(conn))),
+        patch("api.routes.place_decisions.ensure_officials", new=AsyncMock()),
+        patch("api.routes.place_decisions.current_officials_snapshot", return_value=snapshot),
+    ):
+        resp = _make_client().get("/api/places/northport_0155200/decisions?filter=all")
+    assert resp.status_code == 200
+    item = resp.json()["items"][0]
+    assert item["title"] == "Variance request by Jane D. at (address removed)"
+    assert "Jane Doe" not in item["title"]
+    assert "412 Elm" not in item["title"]
+    assert item["location_text"] == []
+    assert item["location_lat"] is None
+    assert item["location_lon"] is None
+    assert "jurisdiction_name" not in item
+
+
+def test_place_decisions_keeps_public_officials_and_business_addresses() -> None:
+    from core_lib.privacy import official_name_key, place_key
+
+    pk = place_key("AL", "Northport")
+    snapshot = ({pk: frozenset({official_name_key("Robert Chen")})}, {})
+    official_row = _sample_row(
+        meeting_decision_item_id="off1",
+        jurisdiction_name="Northport",
+        title="Appointment of Robert Chen to Planning Commission",
+        location_text=[],
+        businesses=[],
+    )
+    business_row = _sample_row(
+        meeting_decision_item_id="biz1",
+        jurisdiction_name="Northport",
+        title="Liquor license for Acme Grill LLC at 120 Main Street",
+        location_text=["120 Main Street"],
+        location_lat=33.21,
+        location_lon=-87.57,
+        businesses=["Acme Grill LLC"],
+    )
+    conn = _FakeConn(rows=[official_row, business_row])
+    with (
+        patch("api.routes.place_decisions.get_db_pool", new=AsyncMock(return_value=_FakePool(conn))),
+        patch("api.routes.place_decisions.ensure_officials", new=AsyncMock()),
+        patch("api.routes.place_decisions.current_officials_snapshot", return_value=snapshot),
+    ):
+        resp = _make_client().get("/api/places/northport_0155200/decisions?filter=all")
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    assert items[0]["title"] == "Appointment of Robert Chen to Planning Commission"
+    assert items[1]["title"] == "Liquor license for Acme Grill LLC at 120 Main Street"
+    assert items[1]["location_text"] == ["120 Main Street"]
+    assert items[1]["location_lat"] == 33.21
+    assert items[1]["location_lon"] == -87.57

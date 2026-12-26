@@ -7,6 +7,7 @@ Deterministic, read-only, information and research only.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -18,6 +19,12 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.place_scope import clean_place_id
+from api.privacy_redaction import (
+    OfficialsSnapshot,
+    current_officials_snapshot,
+    ensure_officials,
+    redact_text,
+)
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(tags=["meetings"])
@@ -90,6 +97,7 @@ DECISIONS_SQL = """
             d.start_seconds,
             d.meeting_date,
             d.jurisdiction_id,
+            j.name AS jurisdiction_name,
             d.state_code,
             d.state,
             v.video_url,
@@ -98,6 +106,8 @@ DECISIONS_SQL = """
                 OR lower(coalesce(d.result, '')) = ANY($4::text[])
             ) AS is_close
         FROM meeting_decision_item AS d
+        LEFT JOIN jurisdictions AS j
+          ON j.jurisdiction_id = d.jurisdiction_id
         LEFT JOIN meeting_reading_vote AS v
           ON v.video_id = d.video_id AND v.item_id = d.item_id
         LEFT JOIN civicsearch_topic AS t
@@ -161,6 +171,41 @@ def _row_to_item(r: dict[str, Any]) -> PlaceDecisionItem:
     )
 
 
+def _redact_decision_items(
+    items: list[PlaceDecisionItem],
+    jurisdictions: list[str | None],
+    snapshot: OfficialsSnapshot,
+) -> list[PlaceDecisionItem]:
+    """Redact private applicant names and home addresses in decided items (#5419); keep officials and businesses."""
+    for item, juris_name in zip(items, jurisdictions, strict=True):
+        orig_title = item.title
+        redacted_title = redact_text(orig_title, item.state_code, juris_name, _officials=snapshot) or orig_title
+        item.title = redacted_title
+        item.businesses = [
+            redact_text(b, item.state_code, juris_name, _officials=snapshot) or b
+            for b in item.businesses
+        ]
+        dropped_home_address = False
+        kept_locs: list[str] = []
+        for loc in item.location_text:
+            redacted_loc = redact_text(loc, item.state_code, juris_name, _officials=snapshot) or loc
+            if "(address removed)" in redacted_loc:
+                combined = (
+                    redact_text(f"{orig_title} — {loc}", item.state_code, juris_name, _officials=snapshot) or ""
+                )
+                if redacted_title == orig_title and "(address removed)" not in combined:
+                    kept_locs.append(loc)
+                else:
+                    dropped_home_address = True
+            else:
+                kept_locs.append(redacted_loc)
+        item.location_text = kept_locs
+        if dropped_home_address:
+            item.location_lat = None
+            item.location_lon = None
+    return items
+
+
 @router.get("/places/{jurisdiction_id}/decisions", response_model=PlaceDecisionsResponse)
 async def get_place_decisions(
     jurisdiction_id: str = Path(..., min_length=1, max_length=128),
@@ -194,11 +239,16 @@ async def get_place_decisions(
     if not rows:
         return PlaceDecisionsResponse(jurisdiction_id=pid, filter=filter)
 
-    first = dict(rows[0])
+    row_dicts = [dict(r) for r in rows]
+    first = row_dicts[0]
+    items = [_row_to_item(r) for r in row_dicts]
+    jurisdictions = [r.get("jurisdiction_name") for r in row_dicts]
+    await ensure_officials()
+    items = await asyncio.to_thread(_redact_decision_items, items, jurisdictions, current_officials_snapshot())
     return PlaceDecisionsResponse(
         jurisdiction_id=pid,
         filter=filter,
-        items=[_row_to_item(dict(r)) for r in rows],
+        items=items,
         total=int(first["total"]),
         close_count=int(first["close_count"]),
     )

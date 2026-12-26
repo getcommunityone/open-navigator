@@ -35,6 +35,9 @@ Every place's Meetings page (`/jurisdiction/{jurisdiction_id}/meetings`) shows a
 - School-board recordings (`int_school_board_recording`) are excluded.
 - `PlaceDecisionsList` displays the `NEUTRAL_LINE` from `web_app/src/utils/neutralLine.ts` word for word and uses plain,
   measured labels (`Passed 4–0`, `Failed 1–2`, `Close and failed`).
+- `GET /api/places/{jurisdiction_id}/decisions` passes titles, locations and organizations through serve-time privacy
+  redaction (`api/privacy_redaction.py`, #5419): private applicants appear as `"First L."` and home addresses (plus their
+  coordinates) are omitted, while public officials and business or public-place addresses stay unchanged.
 
 ## API
 
