@@ -212,6 +212,21 @@ export function EvidenceLink({ text }: { text?: string | null }) {
   )
 }
 
+/** Opens the recording from inside a sentence. With no video the words stay, as plain text. */
+export function RecordingTextLink({ children }: { children: ReactNode }) {
+  const ctx = useContext(Ctx)
+  if (!ctx || !ctx.hasVideoId) return <>{children}</>
+  return (
+    <button
+      type="button"
+      onClick={() => ctx.playClip('')}
+      className="min-h-[44px] font-medium text-[#1d6b5f] underline underline-offset-2 hover:text-[#155448] sm:min-h-[32px]"
+    >
+      {children}
+    </button>
+  )
+}
+
 /** Plain "Watch recording" trigger for the hero (opens at the start). */
 export function WatchRecordingLink({ className = '' }: { className?: string }) {
   const ctx = useContext(Ctx)

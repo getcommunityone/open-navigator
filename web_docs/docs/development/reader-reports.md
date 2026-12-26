@@ -18,7 +18,7 @@ mistake" lets them say so where they see it, without an account.
 |---|---|---|
 | Under a meeting's summary | `meeting_summary` | our meeting id, `openpublica:<id>` for Open Publica's summary, or `video:<id>` for a recording we only have a headline for |
 | Under a transcript, on every page that plays one | `transcript` | `video:<id>`, or `openpublica:<id>` for their transcript |
-| In a decision's "Written by an AI from the meeting transcript" note, at the top of the page | `decision` | `event_decision_id` |
+| In a decision's "Written by an AI" note, under the decision | `decision` | `event_decision_id` |
 | Under each chat answer | `chat_answer` | none; the report keeps the answer itself |
 | In the footer of every page | `page` | none |
 

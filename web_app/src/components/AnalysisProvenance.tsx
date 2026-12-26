@@ -52,10 +52,7 @@ export function chosenAmongNote(p: Provenance | null | undefined): string | null
 
 export default function AnalysisProvenance({ provenance }: { provenance?: Provenance | null }) {
   const [open, setOpen] = useState(false)
-  const facts = provenanceFacts(provenance)
-  const note = chosenAmongNote(provenance)
-  const video = provenance?.video_url || null
-  if (!facts.length && !video) return null
+  if (!provenanceFacts(provenance).length && !provenance?.video_url) return null
 
   return (
     <div className="mt-2 text-[12px] text-gray-500" data-testid="analysis-provenance">
@@ -67,31 +64,40 @@ export default function AnalysisProvenance({ provenance }: { provenance?: Proven
       >
         AI-assisted summary · {open ? 'hide details' : 'details'}
       </button>
-      {open ? (
-        <div className="mt-2 rounded-lg border border-gray-200 bg-white/70 p-3 leading-relaxed text-gray-500">
-          <p>
-            This summary is machine-generated from the meeting transcript. It can contain mistakes: check it
-            against the recording.
-          </p>
-          {facts.length ? (
-            <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-              {facts.map((f) => (
-                <div key={f.label} className="contents">
-                  <dt className="text-gray-500">{f.label}</dt>
-                  <dd className="break-words text-gray-600">{f.value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-          {note ? <p className="mt-2">{note}</p> : null}
-          {video ? (
-            <p className="mt-2">
-              <a href={video} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
-                Watch the source recording
-              </a>
-            </p>
-          ) : null}
-        </div>
+      {open ? <ProvenancePanel provenance={provenance} /> : null}
+    </div>
+  )
+}
+
+/** The opened details. `recordNumber` adds the record's own number (the decision page shows it here, #5365). */
+export function ProvenancePanel({ provenance, recordNumber }: { provenance?: Provenance | null; recordNumber?: string | null }) {
+  const facts = provenanceFacts(provenance)
+  if (recordNumber) facts.push({ label: 'Record number', value: recordNumber })
+  const note = chosenAmongNote(provenance)
+  const video = provenance?.video_url || null
+  return (
+    <div className="mt-2 rounded-lg border border-gray-200 bg-white/70 p-3 text-[12px] leading-relaxed text-gray-500">
+      <p>
+        This summary is machine-generated from the meeting transcript. It can contain mistakes: check it
+        against the recording.
+      </p>
+      {facts.length ? (
+        <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          {facts.map((f) => (
+            <div key={f.label} className="contents">
+              <dt className="text-gray-500">{f.label}</dt>
+              <dd className="min-w-0 break-words text-gray-600">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {note ? <p className="mt-2">{note}</p> : null}
+      {video ? (
+        <p className="mt-2">
+          <a href={video} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
+            Watch the source recording
+          </a>
+        </p>
       ) : null}
     </div>
   )

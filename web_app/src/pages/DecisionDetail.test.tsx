@@ -87,18 +87,52 @@ describe('DecisionDetail page (release review rc.1)', () => {
     whats_next: 'The committee will continue to research best practices.',
   }
 
-  it('puts the AI notice before Key Takeaways', () => {
-    const html = render({ ...BASE, outcome: 'Approved', smart_brevity: SB })
-    expect(html).toContain('Written by an AI from the meeting transcript')
-    expect(html).not.toContain('AI-extracted summary')
-    expect(html.indexOf('Written by an AI')).toBeLessThan(html.indexOf('Key Takeaways'))
+  // #5365 (owner, 2026-12-25) replaces the notice-first order of #4569: the decision leads, our notes follow it.
+  it('puts the outcome, headline and Watch button before the decision, and the notes after it', () => {
+    const html = render({ ...BASE, outcome: 'Approved', smart_brevity: SB, meeting_video_id: 'vid1' })
+    const order = [
+      'Outcome: Approved',
+      '<h1',
+      'Watch recording',
+      'data-testid="decision-statement"',
+      'No agenda',
+      'Written by an AI',
+      'data-neutral-line',
+      'Key Takeaways',
+    ].map((s) => html.indexOf(s))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
-  it('puts the AI notice before the Decision card when there are no takeaways', () => {
+  it('puts the decision before the AI notice when there are no takeaways', () => {
     const html = render({ ...BASE, outcome: 'Approved', smart_brevity: null })
-    const notice = html.indexOf('Written by an AI')
-    expect(notice).toBeGreaterThan(-1)
-    expect(notice).toBeLessThan(html.indexOf('>Decision<'))
+    expect(html).toContain('The decision')
+    expect(html.indexOf(BASE.decision_statement)).toBeLessThan(html.indexOf('Written by an AI'))
+    expect(html).not.toContain('Key Takeaways')
+  })
+
+  it('shows the decision text once, even when a takeaway repeats it', () => {
+    const count = (html: string) => html.split(BASE.decision_statement).length - 1
+    expect(count(render({ ...BASE, outcome: 'Approved', smart_brevity: SB }))).toBe(1)
+    const repeated = render({ ...BASE, outcome: 'Approved', smart_brevity: { ...SB, one_big_thing: BASE.decision_statement } })
+    expect(count(repeated)).toBe(1)
+    expect(repeated).toContain('Why it matters')
+    const only = render({ ...BASE, outcome: 'Approved', smart_brevity: { one_big_thing: BASE.decision_statement } })
+    expect(count(only)).toBe(1)
+    expect(only).not.toContain('Key Takeaways')
+  })
+
+  it('keeps the AI notice to one line, with the model and record number behind a tap', () => {
+    const d = { ...BASE, outcome: 'Approved', smart_brevity: SB, c1_event_id: 'ocd-event/1' }
+    const html = render({ ...d, meeting_video_id: 'vid1' })
+    expect(html).toMatch(/<button[^>]*>Check the recording<\/button>/)
+    expect(html).toContain('Details')
+    expect(html).not.toContain('gemini-test')
+    expect(html).not.toContain('ocd-event/1')
+    // No recording: the words stay, without a link that goes nowhere.
+    const noVideo = render(d)
+    expect(noVideo).toContain('Check the recording')
+    expect(noVideo).not.toMatch(/<button[^>]*>Check the recording<\/button>/)
   })
 
   it('says "What was discussed" and dates "what was expected next" for a discussion-only item', () => {
@@ -115,9 +149,9 @@ describe('DecisionDetail page (release review rc.1)', () => {
     expect(html).not.toContain('What was discussed')
   })
 
-  it('titles the fallback card "What was discussed" for a discussion-only item', () => {
+  it('says "What was discussed" for a discussion-only item with no takeaways', () => {
     const html = render({ ...BASE, outcome: 'Information Received', smart_brevity: null })
     expect(html).toContain('What was discussed')
-    expect(html).not.toContain('>Decision<')
+    expect(html).not.toContain('The decision')
   })
 })
