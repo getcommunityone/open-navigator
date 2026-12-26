@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest'
 const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
 
 describe('SiteHeader profile menu Data explorer section (#672)', () => {
-  it('keeps Data explorer out of the main header navItems', () => {
-    const navMatch = src.match(/const navItems:[\s\S]*?\n {2}\]/)
-    expect(navMatch).not.toBeNull()
-    expect(navMatch![0]).not.toMatch(/data[\s-]?explorer|PLAIN_NAMES\.explore/i)
+  it('keeps Data explorer out of the main header links', () => {
+    const nav = src.match(/<nav className="sh-nav"[\s\S]*?<\/nav>/)
+    expect(nav).not.toBeNull()
+    expect(nav![0]).not.toMatch(/data[\s-]?explorer|PLAIN_NAMES\.explore/i)
   })
 
   it('renders Data explorer under a separated section with active highlight and DATA_EXPLORER_ENTRY', () => {
@@ -30,23 +30,18 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
   })
 })
 
-describe('SiteHeader navItems task labels (#2651)', () => {
-  // Pull out just the navItems array block so assertions are precise.
-  const navMatch = src.match(/const navItems:[\s\S]*?\n {2}\]/)
+// #5385 (owner, 2026-12-25): home is one page, and the menu is its four sections. The drawn links are in SiteHeader.test.tsx.
+describe('SiteHeader section links (#5385)', () => {
+  const menu = src.match(/const phoneNav = \([\s\S]*?\n {2}\)\n/)
 
-  it('extracts the navItems block', () => {
-    expect(navMatch).not.toBeNull()
+  it('are Your Town, National, How it works and Search, in that order, and nothing else', () => {
+    expect(menu).not.toBeNull()
+    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Your Town', 'National', 'How it works', 'Search'])
   })
 
-  it('has Your Town, Data Stories and Search, in that order, and nothing else (#4138)', () => {
-    expect([...navMatch![0].matchAll(/label: '([^']+)'/g)].map((m) => m[1])).toEqual(['Your Town', 'Data Stories', 'Search'])
-  })
-
-  it('opens a page of its own from each link, never a home section (#4138)', () => {
-    expect(navMatch![0]).toContain('href: `/your-town${carried}`')
-    expect(navMatch![0]).toContain('href: `/stories${carried}`')
-    expect(navMatch![0]).toContain("href: searchHref('')")
-    expect(navMatch![0]).not.toMatch(/[`']\/[^`']*#/)
+  it('each goes to its home section', () => {
+    expect(menu![0]).toContain('href={sectionHref(section)}')
+    expect(menu![0]).toContain('onClick={goSection(section)}')
   })
 })
 

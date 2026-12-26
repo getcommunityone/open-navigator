@@ -1,11 +1,11 @@
 // Restored from the home page before #4260 (owner, 2026-12-25): the How it works section, with Our Impact and Our Mission. No card grid (owner, 2026-12-25).
 import { useNavigate } from 'react-router-dom'
-import { NEUTRAL_LINE } from '../../utils/neutralLine'
+import type { ReactNode } from 'react'
 
 const TEAL = '#0f766e'
 const INK = '#1c1917'
 
-export default function HomeAbout() {
+export default function HomeAbout({ neutralLine }: { neutralLine: ReactNode }) {
   const navigate = useNavigate()
   return (
     <>
@@ -52,10 +52,7 @@ export default function HomeAbout() {
               Start Exploring →
             </button>
           </div>
-          {/* Small print only (owner, 2026-12-25). Home must still carry the line (#4881). */}
-          <p data-neutral-line="" style={{ fontSize: 12, color: '#57534e', textAlign: 'center', maxWidth: '60em', margin: '20px auto 0' }}>
-            {NEUTRAL_LINE}
-          </p>
+          {neutralLine}
         </div>
       </section>
     </>

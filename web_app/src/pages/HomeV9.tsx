@@ -19,6 +19,7 @@ import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
 import { useTopicStories } from '../hooks/useTopicStories'
 import FindMyTown from '../components/home/FindMyTown'
 import HomeAbout from '../components/home/HomeAbout'
+import NeutralLineNote from '../components/NeutralLineNote'
 import NationalDataStories from '../components/home/NationalDataStories'
 import SearchSection from '../components/search/SearchSection'
 import HomeDoor from '../components/home/HomeDoor'
@@ -266,7 +267,8 @@ export default function HomeV9() {
         {!local && <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>{placeAndMoney}</div>}
       </div>
 
-      <HomeAbout />
+      {/* Small print only (owner, 2026-12-25). Home must still carry the line (#4881). */}
+      <HomeAbout neutralLine={<NeutralLineNote className="mx-auto mt-5 max-w-[60em] text-center text-xs text-[#57534e]" />} />
 
       {/* Search on home itself (#5277): held to the reader's town when home leads with it. */}
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px 40px' }}>
