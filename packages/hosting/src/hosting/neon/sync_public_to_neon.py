@@ -578,6 +578,7 @@ LAKEBASE_SERVING = frozenset(
         "special_districts",
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
+        "county_health_care_access",  # county supply index (#2549)
         "facility_care_link",
         "job_resource",
         "entertainment_location",
