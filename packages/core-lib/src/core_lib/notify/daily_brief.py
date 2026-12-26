@@ -1,12 +1,14 @@
-"""Morning update sent to the owner through ntfy, with a local frontend screenshot (#4904).
+"""Morning/hourly update sent to the owner through ntfy, with a status card image (#4904, #5381).
 
 Modeled on Research Forge (``healthtransformationlab/gemma-developer-agent``, ``analysis/daily_brief.py``).
-Summarizes the last 24 hours of small-batch city loads, nightly topic runs, and stalled/low-disk alerts from
-local state files (no database write, no LLM call, never starts a job).
+Summarizes the last 24 hours of small-batch city loads, nightly topic runs, stalled/low-disk alerts, and the
+5-stage pipeline snapshot (read-only API summary + active systemd units) with a mobile-readable PNG status card
+(no database write, no LLM call, never starts a job, never captures ``/admin`` routes).
 
     python -m core_lib.notify.daily_brief
     python -m core_lib.notify.daily_brief --dry-run
     python -m core_lib.notify.daily_brief --no-screenshot
+    python -m core_lib.notify.daily_brief --no-pipeline
 """
 
 from __future__ import annotations
@@ -14,6 +16,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -24,9 +29,34 @@ from core_lib.notify import ntfy
 from core_lib.notify.screenshot import (
     DEFAULT_BASE_URL,
     capture_frontend_screenshot,
+    prune_old_screenshots,
     upload_screenshot_to_drive,
 )
 from core_lib.paths import repo_root
+
+DEFAULT_API_URL = "http://127.0.0.1:8001"
+PIPELINE_STAGES: tuple[tuple[str, str, str | None], ...] = (
+    ("discover", "1 · Discover", "discover-watch.service"),
+    ("videos", "2 · Videos", None),
+    ("transcripts", "3 · Transcripts", "openpublica-nightly.service"),
+    ("transcripts_diarized", "4 · Speakers (Gemini)", "gemini-free-daily.service"),
+    ("analyses_light", "5 · Analysis light", None),
+)
+_SHORT_STAGE_LABELS: dict[str, str] = {
+    "discover": "Discover",
+    "videos": "Videos",
+    "transcripts": "Transcripts",
+    "transcripts_diarized": "Speakers",
+    "analyses_light": "Analysis",
+}
+_DEFAULT_UNITS: tuple[str, ...] = (
+    "discover-watch.service",
+    "openpublica-nightly.service",
+    "gemini-free-daily.service",
+    "topic-nightly.service",
+)
+_FONT_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+_FONT_REGULAR_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 
 def _read_recent_jsonl(path: Path, *, since: datetime) -> list[dict]:
@@ -55,6 +85,157 @@ def _read_recent_jsonl(path: Path, *, since: datetime) -> list[dict]:
     return rows
 
 
+def fetch_pipeline_snapshot(
+    api_url: str = DEFAULT_API_URL, *, timeout: float = 15.0
+) -> dict | None:
+    """Fetch the read-only ALL-scope 5-stage summary from the local API. Returns ``None`` if unreachable."""
+    url = f"{api_url.rstrip('/')}/api/batch-jobs?cohort=all&detail=summary"
+    try:
+        req = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        rows = (payload.get("stage_report") or {}).get("rows") or []
+        stages: dict[str, dict] = {}
+        for row in rows:
+            if isinstance(row, dict) and row.get("scope") == "ALL" and row.get("stage"):
+                stages[str(row["stage"])] = row
+        if not stages:
+            return None
+        return {"generated_at": payload.get("generated_at"), "stages": stages}
+    except (OSError, urllib.error.URLError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Pipeline snapshot fetch failed for {}: {}", url, type(exc).__name__)
+        return None
+
+
+def active_pipeline_units(units: tuple[str, ...] = _DEFAULT_UNITS) -> set[str]:
+    """Return the subset of ``units`` currently ``active`` or ``activating`` under systemd --user."""
+    if not units:
+        return set()
+    try:
+        proc = subprocess.run(
+            ["systemctl", "--user", "is-active", *units],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        lines = (proc.stdout or "").splitlines()
+        return {
+            unit
+            for unit, state in zip(units, lines, strict=False)
+            if state.strip() in {"active", "activating"}
+        }
+    except (OSError, subprocess.SubprocessError):
+        return set()
+
+
+def _fmt_count(value: float | None) -> str:
+    if value is None:
+        return "—"
+    n = round(float(value))
+    if abs(n) >= 100_000:
+        return f"{n / 1000:.0f}k"
+    if abs(n) >= 10_000:
+        return f"{n / 1000:.1f}k"
+    return f"{n:,}"
+
+
+def _parse_iso(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt
+
+
+def _age_hours(raw: str | None, now: datetime) -> float | None:
+    dt = _parse_iso(raw)
+    if dt is None:
+        return None
+    return max(0.0, (now - dt).total_seconds() / 3600.0)
+
+
+def _fmt_age(raw: str | None, now: datetime) -> str:
+    hours = _age_hours(raw, now)
+    if hours is None:
+        return "no output"
+    minutes = hours * 60.0
+    if minutes < 2:
+        return "just now"
+    if minutes < 60:
+        return f"{round(minutes)}m ago"
+    if hours < 48:
+        return f"{round(hours)}h ago"
+    return f"{round(hours / 24.0)}d ago"
+
+
+def _stage_delta(stage_key: str, row: dict) -> int | None:
+    raw = row.get("discover_found_24h") if stage_key == "discover" else row.get("added_24h")
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _pipeline_line(
+    pipeline: dict | None,
+    *,
+    now: datetime,
+    active_units: set[str] | None = None,
+) -> str:
+    stages = (pipeline or {}).get("stages") or {}
+    if not stages:
+        return ""
+    active = active_units or set()
+    parts: list[str] = []
+    for key, _label, unit in PIPELINE_STAGES:
+        row = stages.get(key)
+        if not row:
+            continue
+        name = _SHORT_STAGE_LABELS[key]
+        done = row.get("done")
+        total = row.get("total")
+        if key == "videos" or not total:
+            count_text = _fmt_count(done)
+        else:
+            count_text = f"{_fmt_count(done)}/{_fmt_count(total)}"
+        delta = _stage_delta(key, row)
+        age = _fmt_age(row.get("last_at"), now)
+        notes: list[str] = []
+        if delta is not None and delta > 0:
+            notes.append(f"+{_fmt_count(delta)}")
+        if unit and unit in active:
+            notes.append("running")
+        if age != "no output" and not (unit and unit in active and age == "just now"):
+            notes.append(age)
+        note_text = f" ({', '.join(notes)})" if notes else ""
+        parts.append(f"{name} {count_text}{note_text}")
+    if not parts:
+        return ""
+    return "Pipeline: " + " · ".join(parts) + "."
+
+
+def _pipeline_meaning(pipeline: dict) -> str:
+    stages = pipeline.get("stages") or {}
+    deltas: list[str] = []
+    for key, _label, _unit in PIPELINE_STAGES:
+        row = stages.get(key)
+        if not row:
+            continue
+        delta = _stage_delta(key, row)
+        if delta is not None and delta > 0:
+            deltas.append(f"{_SHORT_STAGE_LABELS[key]} +{_fmt_count(delta)}")
+    if deltas:
+        return "Pipeline 24h: " + ", ".join(deltas) + "."
+    return "Pipeline snapshot updated."
+
+
 def _city_batch_line(cache_root: Path, since: datetime) -> str:
     rows = _read_recent_jsonl(cache_root / "city_batch_load" / "runs.jsonl", since=since)
     if not rows:
@@ -74,13 +255,21 @@ def _city_batch_line(cache_root: Path, since: datetime) -> str:
     return f"City batches (24h): {len(rows)} run{'s' if len(rows) != 1 else ''}, {status_part}{city_part}."
 
 
-def _topic_nightly_line(cache_root: Path, since: datetime) -> str:
+def _topic_nightly_line(
+    cache_root: Path,
+    since: datetime,
+    *,
+    active_units: set[str] | None = None,
+) -> str:
     rows = _read_recent_jsonl(cache_root / "topic_nightly" / "runs.jsonl", since=since)
+    last_status = str(rows[-1].get("status") or "unknown") if rows else ""
+    if active_units and "topic-nightly.service" in active_units:
+        if last_status == "failed":
+            return "Topic nightly (24h): running now (prev: failed)."
+        return "Topic nightly (24h): running now."
     if not rows:
         return "Topic nightly (24h): no run recorded."
-    last = rows[-1]
-    status = last.get("status") or "unknown"
-    return f"Topic nightly (24h): last run {status}."
+    return f"Topic nightly (24h): last run {last_status}."
 
 
 def _jobs_line(cache_root: Path) -> str:
@@ -97,43 +286,258 @@ def _jobs_line(cache_root: Path) -> str:
     return "Jobs and disks: " + "; ".join(parts) + "."
 
 
-def build_message(cache_root: Path, *, now: datetime | None = None) -> str:
-    """Build the plain-language morning brief body."""
+def _load_font(image_font, path: str, size: int):
+    if Path(path).is_file():
+        try:
+            return image_font.truetype(path, size=size)
+        except OSError:
+            pass
+    try:
+        return image_font.load_default(size=size)
+    except TypeError:
+        return image_font.load_default()
+
+
+def _truncate(text: str, max_chars: int) -> str:
+    if len(text) <= max_chars:
+        return text
+    return text[: max_chars - 1].rstrip() + "…"
+
+
+def render_pipeline_card(
+    snapshot: dict,
+    *,
+    out_dir: Path,
+    topic_line: str,
+    jobs_line: str,
+    now: datetime,
+    active_units: set[str] | None = None,
+) -> Path | None:
+    """Render a clean mobile-readable PNG status card for the 5 pipeline stages (#5381).
+
+    Contains only aggregate counts, progress bars, 24h deltas, age/running badges, and the
+    topic-nightly / jobs-and-disks footer. Zero admin URLs, credentials, or personal data.
+    Returns ``None`` if Pillow is unavailable or rendering fails.
+    """
+    stages = (snapshot or {}).get("stages") or {}
+    if not stages:
+        return None
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        logger.debug("Pillow not installed; skipping pipeline status card")
+        return None
+
+    active = active_units or set()
+    width, height = 760, 560
+    bg = "#FFFFFF"
+    card_bg = "#F8FAFC"
+    border = "#E2E8F0"
+    ink = "#0F172A"
+    muted = "#475569"
+    subtle = "#64748B"
+    teal = "#0D9488"
+    track = "#E2E8F0"
+    footer_bg = "#F1F5F9"
+
+    try:
+        img = Image.new("RGB", (width, height), bg)
+        draw = ImageDraw.Draw(img)
+
+        font_title = _load_font(ImageFont, _FONT_BOLD_PATH, 22)
+        font_sub = _load_font(ImageFont, _FONT_REGULAR_PATH, 13)
+        font_label = _load_font(ImageFont, _FONT_BOLD_PATH, 15)
+        font_count = _load_font(ImageFont, _FONT_BOLD_PATH, 14)
+        font_badge = _load_font(ImageFont, _FONT_BOLD_PATH, 12)
+        font_meta = _load_font(ImageFont, _FONT_REGULAR_PATH, 12)
+        font_foot = _load_font(ImageFont, _FONT_BOLD_PATH, 13)
+
+        # Header
+        draw.text((28, 22), "Open Navigator · Pipeline Status", fill=ink, font=font_title)
+        draw.text((28, 52), f"Updated {ntfy.central_time(now)}", fill=subtle, font=font_sub)
+        draw.line((28, 80, width - 28, 80), fill=border, width=1)
+
+        y = 96
+        row_h = 66
+        gap = 10
+        for key, label, unit in PIPELINE_STAGES:
+            row = stages.get(key) or {}
+            is_running = bool(unit and unit in active)
+            hours = _age_hours(row.get("last_at"), now)
+            age_text = _fmt_age(row.get("last_at"), now)
+            delta = _stage_delta(key, row)
+            done = int(row["done"]) if row.get("done") is not None else 0
+            total = int(row["total"]) if row.get("total") is not None else 0
+
+            draw.rounded_rectangle(
+                (28, y, width - 28, y + row_h),
+                radius=10,
+                fill=card_bg,
+                outline=border,
+                width=1,
+            )
+
+            # Badge styling
+            if is_running:
+                badge_text, badge_bg, badge_fg = "Running", "#DCFCE7", "#166534"
+            elif hours is not None and hours < 24:
+                badge_text, badge_bg, badge_fg = "Ran <24h", "#DBEAFE", "#1E40AF"
+            elif hours is not None:
+                badge_text, badge_bg, badge_fg = f"{age_text}", "#FEF3C7", "#92400E"
+            else:
+                badge_text, badge_bg, badge_fg = "Idle", "#E2E8F0", "#475569"
+
+            badge_w = max(78, int(draw.textlength(badge_text, font=font_badge)) + 20)
+            bx2 = width - 44
+            bx1 = bx2 - badge_w
+            draw.rounded_rectangle(
+                (bx1, y + 10, bx2, y + 31),
+                radius=10,
+                fill=badge_bg,
+            )
+            tw = draw.textlength(badge_text, font=font_badge)
+            draw.text((bx1 + (badge_w - tw) / 2, y + 13), badge_text, fill=badge_fg, font=font_badge)
+
+            # Label
+            draw.text((44, y + 11), label, fill=ink, font=font_label)
+
+            # Primary count right-aligned left of badge
+            if key == "videos" or total <= 0:
+                pct = 1.0 if done > 0 else 0.0
+                count_text = f"{_fmt_count(done)} videos" if key == "videos" else _fmt_count(done)
+            else:
+                pct = max(0.0, min(1.0, done / total))
+                count_text = f"{_fmt_count(done)} / {_fmt_count(total)} ({pct * 100:.1f}%)"
+            cw = draw.textlength(count_text, font=font_count)
+            draw.text((bx1 - 14 - cw, y + 12), count_text, fill=ink, font=font_count)
+
+            # Progress bar
+            bar_x1, bar_y1, bar_x2, bar_y2 = 44, y + 44, 464, y + 52
+            draw.rounded_rectangle((bar_x1, bar_y1, bar_x2, bar_y2), radius=4, fill=track)
+            if pct > 0:
+                fill_w = max(6, int((bar_x2 - bar_x1) * pct))
+                draw.rounded_rectangle(
+                    (bar_x1, bar_y1, bar_x1 + fill_w, bar_y2),
+                    radius=4,
+                    fill=teal,
+                )
+
+            # Meta line right of bar
+            meta_parts: list[str] = []
+            if delta is not None:
+                prefix = "+" if delta >= 0 else ""
+                meta_parts.append(f"{prefix}{_fmt_count(delta)} in 24h")
+            meta_parts.append(age_text)
+            meta_text = " · ".join(meta_parts)
+            mw = draw.textlength(meta_text, font=font_meta)
+            draw.text((bx2 - mw, y + 40), meta_text, fill=muted, font=font_meta)
+
+            y += row_h + gap
+
+        # Footer
+        fy1 = 480
+        draw.rounded_rectangle(
+            (28, fy1, width - 28, height - 20),
+            radius=10,
+            fill=footer_bg,
+            outline=border,
+            width=1,
+        )
+        draw.text((44, fy1 + 12), _truncate(topic_line, 86), fill=ink, font=font_foot)
+        draw.text((44, fy1 + 34), _truncate(jobs_line, 92), fill=muted, font=font_meta)
+
+        target_dir = Path(out_dir)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        stamp = now.strftime("%Y%m%d_%H%M%S")
+        out_path = target_dir / f"pipeline-status_{stamp}.png"
+        img.save(out_path, format="PNG")
+        prune_old_screenshots(target_dir)
+        return out_path
+    except Exception as exc:  # noqa: BLE001 - image failure must never block ntfy alerts
+        logger.warning("Pipeline status card render failed: {}", type(exc).__name__)
+        return None
+
+
+def build_message(
+    cache_root: Path,
+    *,
+    now: datetime | None = None,
+    pipeline: dict | None = None,
+    active_units: set[str] | None = None,
+) -> str:
+    """Build the plain-language morning/hourly brief body."""
     now = now or datetime.now(UTC)
     since = now - timedelta(hours=24)
     city_line = _city_batch_line(cache_root, since)
-    topic_line = _topic_nightly_line(cache_root, since)
+    topic_line = _topic_nightly_line(cache_root, since, active_units=active_units)
     jobs_line = _jobs_line(cache_root)
+    pipeline_line = _pipeline_line(pipeline, now=now, active_units=active_units)
 
     batch_rows = _read_recent_jsonl(cache_root / "city_batch_load" / "runs.jsonl", since=since)
     ok_batches = sum(1 for r in batch_rows if r.get("status") == "ok")
     if ok_batches:
-        meaning = f"{ok_batches} small-batch city load{'s' if ok_batches != 1 else ''} updated the local site in the last 24 hours."
+        meaning = (
+            f"{ok_batches} small-batch city load{'s' if ok_batches != 1 else ''} "
+            "updated the local site in the last 24 hours."
+        )
+    elif pipeline_line and pipeline is not None:
+        meaning = _pipeline_meaning(pipeline)
     else:
         meaning = "No small-batch city loads ran in the last 24 hours."
 
-    detail = " ".join([city_line, topic_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
-    return ntfy.plain_body(meaning, detail=detail, need="nothing")
+    detail_parts: list[str] = []
+    if pipeline_line:
+        detail_parts.append(pipeline_line)
+    if batch_rows or not pipeline_line:
+        detail_parts.append(city_line)
+    detail_parts.extend([topic_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
+    return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need="nothing")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print the brief without sending")
-    parser.add_argument("--no-screenshot", action="store_true", help="skip capturing the local frontend")
+    parser.add_argument("--no-screenshot", action="store_true", help="skip attaching/uploading an image")
+    parser.add_argument("--no-pipeline", action="store_true", help="skip local API pipeline summary")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
+    parser.add_argument(
+        "--api-url",
+        default=os.environ.get("OPEN_NAVIGATOR_API_URL") or DEFAULT_API_URL,
+    )
     parser.add_argument("--root", type=Path, default=repo_root(__file__) / "data" / "cache")
     args = parser.parse_args(argv)
 
-    message = build_message(args.root)
+    now = datetime.now(UTC)
+    since = now - timedelta(hours=24)
+    pipeline = None if args.no_pipeline else fetch_pipeline_snapshot(args.api_url)
+    active_units = set() if args.no_pipeline else active_pipeline_units()
+
+    message = build_message(args.root, now=now, pipeline=pipeline, active_units=active_units)
     screenshot = None
+    image_label = "Screenshot (private Drive)"
     drive_url = None
     if not args.no_screenshot:
-        screenshot = capture_frontend_screenshot(
-            "/",
-            base_url=args.base_url,
-            out_dir=args.root / "ntfy_screenshots",
-            name="daily-brief",
-        )
+        out_dir = args.root / "ntfy_screenshots"
+        if pipeline is not None:
+            topic_line = _topic_nightly_line(args.root, since, active_units=active_units)
+            jobs_line = _jobs_line(args.root)
+            screenshot = render_pipeline_card(
+                pipeline,
+                out_dir=out_dir,
+                topic_line=topic_line,
+                jobs_line=jobs_line,
+                now=now,
+                active_units=active_units,
+            )
+            if screenshot is not None:
+                image_label = "Pipeline status card (private Drive)"
+        if screenshot is None:
+            screenshot = capture_frontend_screenshot(
+                "/",
+                base_url=args.base_url,
+                out_dir=out_dir,
+                name="daily-brief",
+            )
         if screenshot is not None and not args.dry_run:
             drive_url = upload_screenshot_to_drive(screenshot, env=os.environ)
 
@@ -146,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
                     for line in message.splitlines()[1:]
                     if not line.startswith("You need to:")
                 ]
-                + [f"Screenshot (private Drive): {drive_url}"]
+                + [f"{image_label}: {drive_url}"]
             ),
             need=ntfy.need_from_body(message),
         )

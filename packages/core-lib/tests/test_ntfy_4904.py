@@ -229,3 +229,107 @@ def test_daily_brief_build_message(tmp_path):
     assert "tuscaloosa-al, atlanta-ga" in msg
     assert "You need to: nothing" in msg
     assert "Central." in msg
+
+
+def _sample_pipeline(now: datetime) -> dict:
+    return {
+        "generated_at": now.isoformat(),
+        "stages": {
+            "discover": {
+                "scope": "ALL",
+                "stage": "discover",
+                "done": 11058,
+                "total": 91761,
+                "discover_found_24h": 1471,
+                "added_24h": None,
+                "last_at": (now - timedelta(minutes=1)).isoformat(),
+            },
+            "videos": {
+                "scope": "ALL",
+                "stage": "videos",
+                "done": 599399,
+                "total": 599399,
+                "added_24h": 16983,
+                "last_at": (now - timedelta(minutes=5)).isoformat(),
+            },
+            "transcripts": {
+                "scope": "ALL",
+                "stage": "transcripts",
+                "done": 375981,
+                "total": 381266,
+                "added_24h": 14,
+                "last_at": (now - timedelta(hours=16)).isoformat(),
+            },
+            "transcripts_diarized": {
+                "scope": "ALL",
+                "stage": "transcripts_diarized",
+                "done": 1974,
+                "total": 375981,
+                "added_24h": None,
+                "last_at": (now - timedelta(hours=10)).isoformat(),
+            },
+            "analyses_light": {
+                "scope": "ALL",
+                "stage": "analyses_light",
+                "done": 54001,
+                "total": 375981,
+                "added_24h": None,
+                "last_at": (now - timedelta(days=4)).isoformat(),
+            },
+        },
+    }
+
+
+def test_daily_brief_build_message_with_pipeline_and_running_units(tmp_path):
+    now = datetime(2026, 12, 26, 2, 0, tzinfo=UTC)
+    topic_dir = tmp_path / "topic_nightly"
+    topic_dir.mkdir(parents=True)
+    (topic_dir / "runs.jsonl").write_text(
+        json.dumps(
+            {
+                "started_at": (now - timedelta(hours=5)).isoformat(),
+                "finished_at": (now - timedelta(hours=4)).isoformat(),
+                "status": "failed",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    msg = daily_brief.build_message(
+        tmp_path,
+        now=now,
+        pipeline=_sample_pipeline(now),
+        active_units={"gemini-free-daily.service", "topic-nightly.service"},
+    )
+    assert "Pipeline 24h: Discover +1,471, Videos +17.0k, Transcripts +14." in msg
+    assert "Pipeline: Discover 11.1k/91.8k (+1,471" in msg
+    assert "Speakers 1,974/376k (running, 10h ago)" in msg
+    assert "Analysis 54.0k/376k (4d ago)" in msg
+    assert "Topic nightly (24h): running now (prev: failed)." in msg
+    assert "City batches (24h): none ran yet." not in msg
+
+
+def test_daily_brief_fetch_pipeline_snapshot_handles_unreachable():
+    import urllib.error
+
+    with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("down")):
+        assert daily_brief.fetch_pipeline_snapshot("http://127.0.0.1:1") is None
+
+
+def test_render_pipeline_card_creates_png(tmp_path):
+    pil_image = pytest.importorskip("PIL.Image")
+    now = datetime(2026, 12, 26, 2, 0, tzinfo=UTC)
+    path = daily_brief.render_pipeline_card(
+        _sample_pipeline(now),
+        out_dir=tmp_path,
+        topic_line="Topic nightly (24h): running now (prev: failed).",
+        jobs_line="Jobs and disks: no stalled jobs or low disks.",
+        now=now,
+        active_units={"discover-watch.service", "gemini-free-daily.service"},
+    )
+    assert path is not None
+    assert path.is_file()
+    assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    with pil_image.open(path) as img:
+        assert img.size == (760, 560)
