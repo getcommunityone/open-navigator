@@ -58,11 +58,10 @@ export const STAGE_REPORTING: Record<string, StageReportingMeta> = {
     priorStageLabel: 'Transcripts',
   },
   analyses_light: {
-    triggerLabel: 'topic-nightly (5:30 AM CT) · or Run',
+    triggerLabel: 'Manual Run · LLM readings',
     triggerDetail:
-      'Topic tagging runs nightly at 5:30 AM CT via topic-nightly.timer. Full lite Part 1 runs when triggered manually via Run.',
-    triggerKind: 'scheduled',
-    expectedEveryHours: 26,
+      'Runs when triggered manually via Run (Jev reading or Lite Part 1). Nightly topic-nightly only runs SQL/dbt keyword topics and weekly editions.',
+    triggerKind: 'manual',
     expectedNote: 'Expected: 1 Jev reading or lite Part 1 stamp per transcript held.',
     priorStageLabel: 'Transcripts',
   },
@@ -105,7 +104,7 @@ export const DAILY_TRIGGER_SUMMARY = [
   { name: 'youtube-new-videos', cadence: '2:15 AM CT', feeds: '2 · Videos' },
   { name: 'gemini-free-daily', cadence: '2:30 AM CT', feeds: '4 · Speaker-labelled' },
   { name: 'openpublica-nightly', cadence: '3:00 AM CT', feeds: '2 · Videos & 3 · Transcripts' },
-  { name: 'topic-nightly', cadence: '5:30 AM CT', feeds: '5 · Analysis light' },
+  { name: 'topic-nightly', cadence: '5:30 AM CT', feeds: 'Topics & weekly editions (dbt)' },
   { name: 'coverage-report', cadence: '7:30 AM CT', feeds: 'Daily email snapshot' },
 ] as const
 
@@ -178,6 +177,8 @@ export function stage24hSummary(params: {
     deltaLabel = format24hDelta(row.added_24h, done, 'videos')
   } else if (stage === 'transcripts' && row?.added_24h != null) {
     deltaLabel = format24hDelta(row.added_24h, done, 'transcripts')
+  } else if (stage === 'transcripts_diarized' && row?.added_24h != null) {
+    deltaLabel = format24hDelta(row.added_24h, done, 'meetings')
   } else if (stage === 'analyses_light' && totals?.files_analysis_recent != null) {
     deltaLabel = format24hDelta(totals.files_analysis_recent, done, 'analyses')
     errors24h = Number(totals.files_analysis_errors_recent ?? 0)

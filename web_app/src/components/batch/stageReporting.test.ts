@@ -278,4 +278,41 @@ describe('stageReporting', () => {
     })
     expect(tx.deltaLabel).toContain('+236 transcripts')
   })
+
+  it('formats 24h speaker-labelled counts and marks running live (#5392)', () => {
+    const now = Date.parse('2026-12-26T04:00:00Z')
+    const runningDiarized = stage24hSummary({
+      stage: 'transcripts_diarized',
+      done: 1974,
+      total: 375981,
+      running: true,
+      lastAtIso: '2026-12-26T03:59:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'transcripts_diarized',
+        done: 1974,
+        total: 375981,
+        failed: 0,
+        last_at: '2026-12-25T14:54:00Z',
+        added_24h: 114,
+      },
+    })
+    expect(runningDiarized.deltaLabel).toBe('+114 meetings (+6.1%) in 24h')
+    expect(runningDiarized.statusLabel).toBe('Running now')
+  })
+
+  it('marks analysis light as manual LLM readings instead of topic-nightly (#5392)', () => {
+    expect(STAGE_REPORTING.analyses_light.triggerKind).toBe('manual')
+    expect(STAGE_REPORTING.analyses_light.triggerLabel).toContain('Manual Run')
+    const idle = stage24hSummary({
+      stage: 'analyses_light',
+      done: 54001,
+      total: 375981,
+      running: false,
+      lastAtIso: '2026-12-21T04:28:00Z',
+      nowMs: Date.parse('2026-12-26T04:00:00Z'),
+    })
+    expect(idle.statusLabel).toBe('Manual · no daily timer')
+  })
 })
