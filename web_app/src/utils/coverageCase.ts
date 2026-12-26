@@ -52,7 +52,7 @@ export function recordedAllPlaceable(
 
 /** The county map's fill for a county we have no recordings from (#1918): near-white, drawn with a grey outline. */
 export const COUNTY_NO_RECORDINGS_FILL = '#fafaf9'
-/** Its outline, the state map's no-recordings stroke (#1693). */
-export const COUNTY_NO_RECORDINGS_STROKE = '#78716c'
+/** Its outline: a mid grey, so a run of such counties doesn't outweigh the shaded ones (#5408). */
+export const COUNTY_NO_RECORDINGS_STROKE = '#a8a29e'
 /** Its key row's words. */
 export const COUNTY_NO_RECORDINGS_LABEL = 'No recordings from here yet (outlined)'

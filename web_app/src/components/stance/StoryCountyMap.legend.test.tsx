@@ -145,3 +145,12 @@ describe('the story county map key lists only the colours its counties draw (#30
     expect(html).not.toContain('data-no-recordings')
   })
 })
+
+describe('the story county map key names only the side drawn, with swatches that show (#5408)', () => {
+  it('lists no side no county took, and gives the near-white rows an edge', () => {
+    const { legend } = render({ byPlace: [county('01001', 12, { speakers_against: 2 }), county('01003', 9)] })
+    expect(legend.map((r) => r.key)).toContain('against')
+    expect(legend.map((r) => r.key)).not.toContain('for')
+    for (const row of legend.filter((r) => r.shape === 'box')) expect(row.outline, row.key).toBeTruthy()
+  })
+})

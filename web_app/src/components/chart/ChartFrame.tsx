@@ -9,6 +9,8 @@ export interface LegendItem {
   /** Plain words for what this colour or shape means, in the topic's own position words where there are any. */
   label: ReactNode
   color?: string
+  /** A visible edge for a filled swatch whose colour is near the page's own (a plain or near-white area). */
+  outline?: string
   /** `square` (default), `dot`, `ring` (a town on record), `box` (an outlined square, for a mark drawn as one),
    *  `hatch` (proposed), `ramp` (darker = more), `line`, `diamond` / `diamond-outline` (a data center site, #2212). */
   shape?: 'square' | 'dot' | 'ring' | 'box' | 'hatch' | 'ramp' | 'line' | 'diamond' | 'diamond-outline' | 'triangle'
@@ -52,6 +54,7 @@ const SW = 9
 export function Swatch({ item }: { item: LegendItem }) {
   const color = item.color ?? 'currentColor'
   const base: CSSProperties = { display: 'inline-block', flex: 'none', width: SW, height: SW }
+  if (item.outline) return <span aria-hidden="true" style={{ ...base, borderRadius: 2, boxSizing: 'border-box', border: `1px solid ${item.outline}`, background: color }} />
   if (item.className) return <span aria-hidden="true" className={item.className} style={{ ...base, background: item.color }} />
   switch (item.shape) {
     case 'dot':

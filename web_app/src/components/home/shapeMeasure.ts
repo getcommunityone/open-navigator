@@ -487,10 +487,10 @@ export function meetingsShade(n: number | null | undefined, max: number): string
  * #2952: on a map that draws sides, a county whose public took no side shades by its real meetings (the same ramp as the
  * no-sides view), so a few sided counties never hide the rest; a county with no meetings stays the plain base.
  */
-export function noSideCountyFill(n: number | null | undefined, max: number): string {
+export function noSideCountyFill(n: number | null | undefined, max: number, ramp: readonly string[] = NO_SIDE_RAMP): string {
   if (!n || n <= 0 || max <= 0) return MEETINGS_NONE
-  const steps = NO_SIDE_RAMP.length
-  return NO_SIDE_RAMP[Math.min(steps - 1, Math.floor(Math.sqrt(Math.min(1, n / max)) * steps))]!
+  const steps = ramp.length
+  return ramp[Math.min(steps - 1, Math.floor(Math.sqrt(Math.min(1, n / max)) * steps))]!
 }
 
 /**
@@ -500,13 +500,17 @@ export function noSideCountyFill(n: number | null | undefined, max: number): str
  */
 export const NO_SIDE_RAMP: readonly string[] = ['#EEF3FA', '#DFE8F4', '#CCDBEE', '#B5CAE5', '#9AB6DA']
 
+/** #5408: the same ramp a few steps stronger, for the story's state county map, whose pale steps were barely visible on the
+ *  page. Its darkest step stays lighter than the side colours, so a county that took a side still leads (#3519). */
+export const COUNTY_NO_SIDE_RAMP: readonly string[] = ['#CCDBEE', '#B0C7E6', '#94B2DD', '#789DD2', '#5F88C5']
+
 /** #2952: a county fill that is neither for nor against (no reading, or a reading where no side leads). */
 export const isSideless = (fill: { own: boolean; colour: string } | undefined): boolean => !fill || !fill.own || fill.colour === NEITHER_COLOR
 
 /** #2952: the key row for those counties, named with the real range; nothing when no such county has meetings. */
-export function meetingsNoSideKey(subject: string, max: number): LegendItem[] {
+export function meetingsNoSideKey(subject: string, max: number, ramp: readonly string[] = NO_SIDE_RAMP): LegendItem[] {
   if (max <= 0) return []
-  return [{ key: 'meetings-ramp', label: `Meetings on ${subject}, no clear side: 1 to ${fmt(max)}`, color: NO_SIDE_RAMP[NO_SIDE_RAMP.length - 1]!, shape: 'ramp', ramp: NO_SIDE_RAMP }]
+  return [{ key: 'meetings-ramp', label: `Meetings on ${subject}, no clear side: 1 to ${fmt(max)}`, color: ramp[ramp.length - 1]!, shape: 'ramp', ramp }]
 }
 
 /** The key for the meetings shading: the ramp itself, named with the real range, and the plain base for none. */
