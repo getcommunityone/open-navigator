@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from llm.mentions.referenced import check, lines, officials, prompt, run, sweep
 from llm.mentions.referenced.check import Reference
 
