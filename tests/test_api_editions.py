@@ -71,6 +71,8 @@ class FakeConn:
         self.calls.append((sql, a))
         if sql == ed.LIVE_SUMMARY_SQL:
             return [r for r in self.live if a[1] is None or r["week_start"] == a[1]]
+        if sql == ed.LIST_SQL:
+            return self.editions
         if "weekly_edition_live_item" in sql:
             return self.live_lines
         return self.lines if "weekly_edition_item" in sql else self.editions
@@ -214,7 +216,7 @@ def test_unknown_week_is_404(monkeypatch) -> None:
     conn = FakeConn(edition=None)
     r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-12-01")
     assert r.status_code == 404
-    assert all("weekly_edition_item" not in sql for sql, _ in conn.calls)
+    assert all(sql not in (ed.LINES_SQL, ed.LINES_LEGACY_SQL) for sql, _ in conn.calls)
 
 
 def test_week_must_be_a_date(monkeypatch) -> None:
