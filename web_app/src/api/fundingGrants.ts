@@ -18,3 +18,14 @@ export async function fetchWorkforceFunders(stateCode: string): Promise<Funders>
   const res = await api.get<Funders>('/funding/funders', { params: { topic: 'jobs-and-workforce', state: stateCode } })
   return res.data
 }
+
+export type BusinessPrograms = components['schemas']['BusinessPrograms']
+export type BusinessProgram = components['schemas']['BusinessProgram']
+
+/** Government programs that help people start or grow a business (#2836). */
+export async function fetchBusinessPrograms(stateCode?: string | null): Promise<BusinessPrograms> {
+  const res = await api.get<BusinessPrograms>('/funding/business-programs', {
+    params: stateCode ? { state: stateCode } : undefined,
+  })
+  return res.data
+}

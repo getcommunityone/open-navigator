@@ -46,3 +46,4 @@ whose page has not been confirmed for 180 days leaves the table.
 
 `GET /api/funding/business-programs?state=AL` gives the state's programs, then the federal ones by agency and name. The order
 is not a ranking. Without `state` it gives the federal ones. `as_of` is the date the pages were last confirmed.
+The Jobs and workforce story renders this response in the "Help for businesses" list, passing the selected state when one is picked or showing federal programs nationally.
