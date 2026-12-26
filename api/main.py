@@ -547,6 +547,7 @@ from api.routes import conversion_events as conversion_events_routes  # #2297 st
 from api.routes import city_questions as city_questions_routes  # #4059
 from api.routes import reports as reports_routes  # #4284
 from api.routes import research as research_routes  # #4762
+from api.routes import health_care_access as health_care_access_routes  # #2549
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import topic_reading_meetings as topic_reading_meetings_routes
 from api.routes import topic_counted_meetings as topic_counted_meetings_routes
@@ -671,6 +672,7 @@ app.include_router(conversion_events_routes.router)
 app.include_router(city_questions_routes.router)
 app.include_router(reports_routes.router)
 app.include_router(research_routes.router)
+app.include_router(health_care_access_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 app.include_router(topic_reading_meetings_routes.router)

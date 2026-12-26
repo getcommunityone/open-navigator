@@ -756,8 +756,10 @@ from api.routes import near_home as near_home_routes
 app.include_router(near_home_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
+from api.routes import health_care_access as health_care_access_routes  # #2549
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+app.include_router(health_care_access_routes.router)
 # The county a city is in (#1181): Search's "Include all of <County>".
 from api.routes import county_of_city as county_of_city_routes
 

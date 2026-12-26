@@ -3554,6 +3554,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health-care-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Health Care Access */
+        get: operations["get_health_care_access_api_health_care_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health-centers/nearby": {
         parameters: {
             query?: never;
@@ -10344,6 +10361,50 @@ export interface components {
              */
             total: number;
         };
+        /** CountyHealthCareAccess */
+        CountyHealthCareAccess: {
+            /** Addiction Facilities */
+            addiction_facilities?: number | null;
+            /** Addiction Facilities Per 100K */
+            addiction_facilities_per_100k?: number | null;
+            /** County Fips */
+            county_fips: string;
+            /** County Jurisdiction Id */
+            county_jurisdiction_id?: string | null;
+            /** County Name */
+            county_name: string;
+            /** Dentists */
+            dentists?: number | null;
+            /** Dentists Per 100K */
+            dentists_per_100k?: number | null;
+            /** Health Care Access Index */
+            health_care_access_index?: number | null;
+            /** Health Centers */
+            health_centers?: number | null;
+            /** Health Centers Per 100K */
+            health_centers_per_100k?: number | null;
+            /** Hospitals */
+            hospitals?: number | null;
+            /** Hospitals Per 100K */
+            hospitals_per_100k?: number | null;
+            /**
+             * Measures Available
+             * @default 0
+             */
+            measures_available: number;
+            /** Mental Health Facilities */
+            mental_health_facilities?: number | null;
+            /** Mental Health Facilities Per 100K */
+            mental_health_facilities_per_100k?: number | null;
+            /** Population */
+            population?: number | null;
+            /** Sources As Of */
+            sources_as_of?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /** CountyOfCity */
         CountyOfCity: {
             /** City */
@@ -13661,6 +13722,18 @@ export interface components {
             headline?: string | null;
             /** Outcome */
             outcome?: string | null;
+        };
+        /** HealthCareAccessResponse */
+        HealthCareAccessResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Counties */
+            counties?: components["schemas"]["CountyHealthCareAccess"][];
+            /** State Code */
+            state_code?: string | null;
         };
         /** HealthCenterClusters */
         HealthCenterClusters: {
@@ -31434,6 +31507,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_health_care_access_api_health_care_access_get: {
+        parameters: {
+            query?: {
+                /** @description Two-letter state code (e.g. AL). Omit for all counties. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareAccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
