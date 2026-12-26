@@ -5,7 +5,7 @@ title: "fix(scrapers): harden gt990 enricher async I/O, XML parsing, and UTC tim
 author: BlueHopper6
 reviewed_at: 2026-12-26
 reviewer: github-actions
-head_sha: 758248ef554f4093ef6073c1f39bc81d20120adb
+head_sha: 81266a49bdfc49390af7102b459471b42ee71351
 verdict: approve
 ---
 
@@ -19,11 +19,12 @@ Automated review (#648) for PR #5411 on `fix/5410-enrich-gt990-hardening`. Heuri
 ## Scope of Change
 
 - `packages/scrapers/src/scrapers/irs/enrich_nonprofits_gt990.py`
+- `pull_requests/pr-5411-review.md`
 - `tests/test_enrich_nonprofits_gt990.py`
 
 ## CI Status
 
-See the PR checks on `758248ef554f`.
+See the PR checks on `81266a49bdfc`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
