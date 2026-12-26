@@ -39,7 +39,7 @@ const tileRank = (story?: string) => (story && TILE_ORDER.includes(story) ? TILE
 /** Location layers the explorer's panel lists besides its measures and questions (camera locations). */
 const MAP_LAYERS = 1
 
-/** What the Data Maps Explorer's panel offers, counted from the panel's own sources; null until both have answered. */
+/** What the data map's panel offers, counted from the panel's own sources; null until both have answered. */
 function useExplorerMapCount() {
   const manifest = useQuery({
     queryKey: ['census-map-manifest'],
@@ -69,7 +69,7 @@ const MORE_WAYS = [
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 /**
- * The National section of home (#5385, owner's design 2026-12-25): the Data Maps Explorer first, then one picture tile per
+ * The body of the Maps page (#5385, owner's design 2026-12-25): the data map first, then one picture tile per
  * topic with one real count of the thing itself (`TOPIC_THINGS`), who counted it and its meetings on record. Always
  * nationwide, whatever place the address carries. `/stories` keeps its own page.
  */
@@ -120,7 +120,7 @@ export default function NationalDataStories() {
       <article className="ntiles-pic is-map" aria-labelledby="ntiles-map-h">
         <img className="ntiles-pic-map" src="/images/us-income-map.webp" alt="" width={1000} height={622} loading="lazy" decoding="async" />
         <h2 className="ntiles-pic-title" id="ntiles-map-h">
-          Data Maps Explorer
+          Data map
         </h2>
         {mapCount ? (
           <p className="ntiles-count">

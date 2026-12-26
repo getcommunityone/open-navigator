@@ -7,10 +7,9 @@ import { describe, expect, it } from 'vitest'
 const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
 
 describe('SiteHeader profile menu Data explorer section (#672)', () => {
-  it('keeps Data explorer out of the main header links', () => {
-    const nav = src.match(/<nav className="sh-nav"[\s\S]*?<\/nav>/)
-    expect(nav).not.toBeNull()
-    expect(nav![0]).not.toMatch(/data[\s-]?explorer|PLAIN_NAMES\.explore/i)
+  it('keeps the header to the logo, the search and the account: no navigation links', () => {
+    expect(src).not.toContain('<nav className="sh-nav"')
+    expect(src).toContain('<HeaderSearch ')
   })
 
   it('renders Data explorer under a separated section with active highlight and DATA_EXPLORER_ENTRY', () => {
@@ -34,13 +33,14 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
 describe('SiteHeader section links (#5385)', () => {
   const menu = src.match(/const phoneNav = \([\s\S]*?\n {2}\)\n/)
 
-  it('are Your Town, National, How it works and Search, in that order, and nothing else', () => {
+  it('are Feed, Reels, Your Town, Maps, How it works and Search, in that order, and nothing else', () => {
     expect(menu).not.toBeNull()
-    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Your Town', 'National', 'How it works', 'Search'])
+    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Feed', 'Reels', 'Your Town', 'Maps', 'How it works', 'Search'])
   })
 
-  it('each goes to its home section', () => {
+  it('each goes where the bottom bar does, and a town can be changed here', () => {
     expect(menu![0]).toContain('href={sectionHref(section)}')
+    expect(menu![0]).toContain('Change town')
     expect(menu![0]).toContain('onClick={goSection(section)}')
   })
 })

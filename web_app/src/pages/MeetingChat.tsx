@@ -114,9 +114,9 @@ export default function MeetingChat() {
 
   return (
     <MeetingChatRuntimeProvider scope={scope}>
-      <div className="flex min-h-[calc(100dvh-5rem)] flex-1 justify-end page-bg p-0 sm:p-4">
+      <div className="flex min-h-[calc(100dvh-5rem-var(--phone-nav-height,0px))] flex-1 justify-end page-bg p-0 sm:p-4">
         <div
-          className="flex h-[calc(100dvh-5rem)] w-full flex-col overflow-hidden border-slate-200 bg-white sm:h-[min(38rem,calc(100dvh-6.5rem))] sm:max-w-xl sm:rounded-xl sm:border sm:shadow-lg"
+          className="flex h-[calc(100dvh-5rem-var(--phone-nav-height,0px))] w-full flex-col overflow-hidden border-slate-200 bg-white sm:h-[min(38rem,calc(100dvh-6.5rem-var(--phone-nav-height,0px)))] sm:max-w-xl sm:rounded-xl sm:border sm:shadow-lg"
           role="region"
           aria-label="Chat and contact"
         >
