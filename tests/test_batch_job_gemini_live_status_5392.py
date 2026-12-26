@@ -78,7 +78,10 @@ def test_launch_step_statuses_reports_live_gemini_free_daily(
     log_dir = tmp_path / "data" / "cache" / "gemini_free_daily"
     log_dir.mkdir(parents=True)
     log_path = log_dir / "free_daily.log"
-    log_path.write_text("2026-12-25 21:26:10 | INFO | slice 19800-21600s: 233 turns\n", encoding="utf-8")
+    log_path.write_text(
+        "2026-12-25 21:26:10 | INFO | slice 19800-21600s: 233 turns AQ.secretToken123\n\n",
+        encoding="utf-8",
+    )
 
     # Without a live writer, gemini-free-daily is omitted.
     assert not any(r.step == "gemini-free-daily" for r in bj._launch_step_statuses())
@@ -91,6 +94,8 @@ def test_launch_step_statuses_reports_live_gemini_free_daily(
         assert row.state == "running"
         assert row.ended_reason == bj._OUTSIDE_NOTE
         assert "233 turns" in row.last_line
+        assert "AQ.secretToken123" not in row.last_line
+        assert "<key>" in row.last_line
         assert row.last_at != ""
         assert "gemini-free-daily" not in bj._LAUNCH_STEPS
     finally:

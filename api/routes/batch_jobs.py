@@ -1829,8 +1829,9 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
     if gemini_log.is_file() and gemini_log in _logs_with_live_writer([gemini_log]):
         try:
             last_at = datetime.fromtimestamp(gemini_log.stat().st_mtime, tz=timezone.utc).isoformat()
-            last_lines = _tail_lines(gemini_log, 1)
-            last_line = last_lines[-1] if last_lines else ""
+            last_lines = [ln.strip() for ln in _tail_lines(gemini_log, 20) if ln.strip()]
+            raw_line = last_lines[-1] if last_lines else ""
+            last_line = _API_KEY_RE.sub("<key>", raw_line)[:300]
         except OSError:
             last_at, last_line = "", ""
         rows.append(
