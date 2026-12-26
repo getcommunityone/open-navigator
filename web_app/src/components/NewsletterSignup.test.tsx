@@ -12,7 +12,7 @@ vi.mock('../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} }))
 
 import { confirmNewsletter, subscribeByEmail } from '../api/newsletter'
 import { confirmToken, NewsletterConfirmView } from '../pages/NewsletterConfirm'
-import NewsletterSignup, { SignupFormView, signupError, type SignupFormViewProps } from './NewsletterSignup'
+import NewsletterSignup, { ConfirmSubscribeView, SignupFormView, signupError, SubscribedView, type SignupFormViewProps } from './NewsletterSignup'
 
 const noop = () => {}
 const view = (o: Partial<SignupFormViewProps> = {}): SignupFormViewProps => ({
@@ -28,32 +28,36 @@ const signup = <NewsletterSignup jurisdictionId="t_1" placeName="Testville" />
 
 afterEach(() => { auth.isAuthenticated = false; post.mockReset() })
 
-describe('who sees the form', () => {
-  it('a signed-out reader gets one address field and one button', () => {
-    const html = draw(signup, true)
-    expect(html.match(/type="email"/g)).toHaveLength(1)
-    expect(html.match(/type="submit"/g)).toHaveLength(1)
-    expect(html).toContain('Get Our Town Weekly — Free')
-    expect(html).toContain('No account required. Unsubscribe anytime.')
-    expect(html).not.toContain('Sign in')
+describe('before the reader taps Subscribe', () => {
+  it('asks nobody for an email address: one button, whoever they are and whatever the server can do', () => {
+    for (const [signedIn, available] of [[false, true], [false, false], [true, true]] as const) {
+      auth.isAuthenticated = signedIn
+      const html = draw(signup, available)
+      expect(html).not.toContain('type="email"')
+      expect(html).toContain('aria-label="Subscribe to Our Town Weekly for Testville"')
+      expect(html).not.toContain('Continue with')
+    }
   })
-  it('without real email on the server, the follow button stays and no form shows', () => {
-    const html = draw(signup, false)
-    expect(html).not.toContain('type="email"')
-    expect(html).toContain('aria-label="Follow Testville"')
-    expect(draw(<NewsletterSignup jurisdictionId="t_1" placeName="Testville" formOnly />, false)).toBe('')
+})
+
+describe('a signed-in reader', () => {
+  it('confirms with no address field, told how often and how to stop', () => {
+    const html = draw(<ConfirmSubscribeView placeName="Testville" email="a@example.org" busy={false} error={false} onConfirm={noop} onCancel={noop} />)
+    expect(html).not.toContain('<input')
+    expect(html).toContain('to a@example.org?')
+    expect(html).toContain('One email a week, on Mondays')
+    expect(html).toContain('turn it off')
+    expect(html).not.toContain('subscribed')
   })
-  it('a signed-in reader gets the one-press follow, not the form, named for the email it brings (release review 2026-12-18)', () => {
-    auth.isAuthenticated = true
-    const html = draw(signup, true)
-    expect(html).not.toContain('type="email"')
-    expect(html).toContain('<span>Get Our Town Weekly</span>')
-    expect(html).toContain('aria-label="Get Our Town Weekly · Testville"')
+  it('a failed save says they are not subscribed', () => {
+    const html = draw(<ConfirmSubscribeView placeName="Testville" busy={false} error onConfirm={noop} onCancel={noop} />)
+    expect(html).toContain('you are not subscribed')
   })
-  it('signed out while the server cannot send email, the button stays "Follow": no email is promised', () => {
-    const html = draw(signup, false)
-    expect(html).toContain('<span>Follow</span>')
-    expect(html).not.toContain('<span>Get Our Town Weekly</span>')
+  it('is told nothing will come when they have stopped all email', () => {
+    expect(draw(<SubscribedView placeName="Testville" allOff={false} />)).toContain('You&#x27;re subscribed')
+    const off = draw(<SubscribedView placeName="Testville" allOff />)
+    expect(off).not.toContain('You&#x27;re subscribed')
+    expect(off).toContain('nothing will be sent')
   })
 })
 

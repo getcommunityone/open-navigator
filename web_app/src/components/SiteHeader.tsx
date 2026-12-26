@@ -361,7 +361,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
     : active === 'search' ? 'search' : active === 'places' ? 'town' : active === 'stories' ? 'national' : null
-  const currentSection = onHome ? (reached ?? (typeof document !== 'undefined' && document.getElementById('town') ? 'town' : 'national')) : elsewhere
+  const currentSection = onHome ? (reached ?? (typeof document !== 'undefined' && document.querySelector('#town:not([data-asks])') ? 'town' : 'national')) : elsewhere
   const sectionHref = (section: HomeSection) =>
     section === 'search'
       ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))

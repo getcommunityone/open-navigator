@@ -14,20 +14,22 @@ describe('first-screen follow action (#5342)', () => {
     expect((newsletter as Record<string, unknown>).FOLLOW_UPDATES_LABEL).toBe('Get weekly updates')
   })
 
-  it('HomeHero (national / no saved town) renders the first-screen follow button', () => {
+  it('the top of home offers no subscribe and no email field: that is in Your Town (#5385)', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
         <HomeHero town={null} query="" />
       </MemoryRouter>,
     )
-    expect(html).toContain('data-testid="first-screen-follow"')
-    expect(html).toContain('Get weekly updates')
+    expect(html).toContain('What is your local government deciding?')
+    expect(html).not.toContain('Subscribe')
+    expect(html).not.toContain(newsletter.FOLLOW_UPDATES_LABEL)
+    expect(html).not.toContain('type="email"')
   })
 
-  it('HomeYourTown uses the same label on its jump button', () => {
+  it('Your Town has one subscribe block, with no second jump button', () => {
     const src = readFileSync(resolve(__dirname, './HomeYourTown.tsx'), 'utf8')
-    expect(src).toContain('data-testid="home-email-jump"')
-    expect(src).toContain('FOLLOW_UPDATES_LABEL')
+    expect(src).not.toContain('home-email-jump')
+    expect(src.match(/<HomeWeekly /g)).toHaveLength(1)
   })
 
   it('TownMasthead links to #get-weekly on every town route and TownFrontPage anchors #town-follow', () => {

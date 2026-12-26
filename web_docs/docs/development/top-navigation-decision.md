@@ -14,6 +14,11 @@ The whole proposed site is on the [site map](./site-map.md).
 Later the same day the owner reviewed a local copy and asked for this. It changes the home page and the header described
 in the section below; the other screens of the saved version stay.
 
+- **The top of home** is the search-first front door, "What is your local government deciding?", with topic chips and
+  Explore data stories. The owner compared it with the ZIP-box top on 25 December and chose it. A reader with a town sees
+  that town's stories there instead.
+- **Weekly email** is offered in Your Town and on the town page, never in the top or under National. It is one Subscribe
+  button: no email field until the reader taps it, and a signed-in reader only confirms (owner, 25 December).
 - **Home** has no map and scrolls through four sections: the reader's town or the town finder (`#town`), **National**, the
   Data Stories picture tiles (`#national`), **How it works** with Our Impact and Our Mission (`#how-it-works`), and Search
   (`#search`). The place's meetings, Where your taxes go and Government spending stay: under the town, or under National

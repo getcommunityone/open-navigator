@@ -6,7 +6,6 @@ import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
 import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
 import { excludeNewsStories, frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
-import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
@@ -77,17 +76,8 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
             Open {town.name}’s page
           </Link>
         )}
-        {place.data !== null && (
-          <button
-            type="button"
-            onClick={() => document.getElementById('home-email-signup')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-[#0f766e] bg-white px-5 text-base font-semibold text-[#0f766e] hover:bg-teal-50"
-            data-testid="home-email-jump"
-          >
-            {FOLLOW_UPDATES_LABEL}
-          </button>
-        )}
       </div>
+      {place.data && !list.isPending && <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} className="mb-6 border-b border-gray-300 pb-5" />}
       {loading && <PanelSkeleton what={`the latest from ${town.name}`} minHeight={260} />}
       {failed && (
         <LoadError
@@ -150,11 +140,6 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           subtitle={`No stories matched ${place.data.name} directly yet. Recent stories from across ${place.data.state_code}:`}
         />
       )}
-      {place.data && (
-        <div id="home-email-signup">
-          <HomeWeekly place={place.data} hasEditions={(list.data?.editions.length ?? 0) > 0} />
-        </div>
-      )}
     </div>
   )
 }
@@ -163,14 +148,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
 export function HomeWeekly({
   place,
   hasEditions = true,
+  className = 'mt-8 border-t border-gray-300 pt-5',
 }: {
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
   hasEditions?: boolean
+  className?: string
 }) {
   const testId = hasEditions ? 'home-weekly' : 'home-follow'
   const headingId = hasEditions ? 'home-weekly-h' : 'home-follow-h'
   return (
-    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby={headingId} data-testid={testId}>
+    <section className={className} aria-labelledby={headingId} data-testid={testId}>
       <h2 id={headingId} className="text-xl font-bold text-gray-900">
         {hasEditions ? `Get ${place.name}’s week by email` : `Follow ${place.name} updates by email`}
       </h2>
@@ -179,7 +166,14 @@ export function HomeWeekly({
           ? 'The week’s main local decisions and upcoming meetings, every Monday.'
           : 'Get notified when new local meetings and decisions are published.'}
       </p>
-      <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} quiet />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} showEditionLink={false} quiet />
+        {hasEditions && (
+          <Link to={`/this-week/${encodeURIComponent(place.jurisdiction_id)}`} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
+            View this week&apos;s edition
+          </Link>
+        )}
+      </div>
     </section>
   )
 }

@@ -1,4 +1,5 @@
 // CommunityOne Navigator home page: one page the header menu scrolls (#5385, owner 2026-12-25).
+//   the top        "What is your local government deciding?" and search; a reader with a town sees its stories instead;
 //   #town          the reader's town (or the box to find it), its meetings, taxes and government spending;
 //   #national      the Data Stories tiles;
 //   #how-it-works  Our Impact and Our Mission;
@@ -15,6 +16,8 @@ import AuthErrorBanner from '../components/AuthErrorBanner'
 import SiteFooter from '../components/SiteFooter'
 import { MeetingHighlightsTabs } from '../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
+import { useTopicStories } from '../hooks/useTopicStories'
+import FindMyTown from '../components/home/FindMyTown'
 import HomeAbout from '../components/home/HomeAbout'
 import NationalDataStories from '../components/home/NationalDataStories'
 import SearchSection from '../components/search/SearchSection'
@@ -190,6 +193,8 @@ export default function HomeV9() {
   }
   const doorQuery = doorParams.toString() ? `?${doorParams}` : ''
   const town = homeTown(urlParams, location)
+  const { live: homeTopics } = useTopicStories()
+  const hero = <HomeHero town={town} query={doorQuery} topics={homeTopics.map((t) => ({ slug: t.id, title: t.title }))} />
 
   /** The place's meetings, where its taxes go and government spending: under the town, or under National with no town. */
   const placeAndMoney = (
@@ -232,15 +237,30 @@ export default function HomeV9() {
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
-      {(town || local) && (
+      {town ? (
         <div id="town" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
-          <HomeHero town={town} query={doorQuery} />
+          {hero}
           {local && <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>{placeAndMoney}</div>}
         </div>
+      ) : (
+        <>
+          {hero}
+          {/* With no town, Your Town asks for it first; its weekly email is offered there, never at the top (#5385).
+              `data-asks`: the header doesn't mark Your Town as the section being read before the reader reaches it. */}
+          <div id="town" data-asks style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
+            <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
+              <section aria-labelledby="home-find-town-h" data-testid="home-find-town" style={{ padding: '24px 0 28px', maxWidth: 640 }}>
+                <h2 id="home-find-town-h" className="font-display text-2xl font-bold text-gray-900">Your town</h2>
+                <p className="mb-3 mt-1 text-gray-700">Find your town to see its meetings and subscribe to its weekly email.</p>
+                <FindMyTown />
+              </section>
+              {local && placeAndMoney}
+            </div>
+          </div>
+        </>
       )}
 
       {/* With no town the hero sits above #national, so the National menu item lands on Data Stories. */}
-      {!town && !local && <HomeHero town={town} query={doorQuery} />}
       <div id="national" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
         <NationalDataStories />
         {!local && <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>{placeAndMoney}</div>}

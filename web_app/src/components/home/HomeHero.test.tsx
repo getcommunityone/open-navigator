@@ -16,10 +16,14 @@ const html = (town: Parameters<typeof HomeHero>[0]['town']) =>
   ).replace(/\s+/g, ' ')
 
 describe('HomeHero', () => {
-  it('says the site is free and from a nonprofit, in the existing subtitle', () => {
+  it('leads with the question, the search box, topic chips and data stories, and says who runs the site (#5385)', () => {
     const out = html(null)
-    expect(out).toContain('ways to make your voice heard. Free, from CommunityOne, a nonprofit.')
-    expect(out.match(/<p/g)).toHaveLength(1)
+    expect(out).toContain('What is your local government deciding?')
+    expect(out).toContain('role="search"')
+    expect(out).toContain('Try:')
+    expect(out).toContain('Explore data stories')
+    expect(out).toContain('free, from CommunityOne, a nonprofit.')
+    expect(out).not.toContain('find-my-town')
   })
 
   it("shows the reader's town when one is saved", () => {

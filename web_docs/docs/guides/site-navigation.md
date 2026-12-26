@@ -20,8 +20,8 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 | Search | `/#search` | home's section, `/search` |
 
 - Home is one page ([#5385](https://github.com/getcommunityone/open-navigator/issues/5385)). Why:
-  [Top navigation decision](../development/top-navigation-decision.md). With no town known, **Your Town** on home opens
-  the town picker; **▾** beside a town's name changes it.
+  [Top navigation decision](../development/top-navigation-decision.md). Home opens on "What is your local
+  government deciding?" and search. With no town known, **Your Town** scrolls to home's town finder; **▾** beside a town's name changes it.
 - The pages `/your-town`, `/stories`, `/search` and `/how-it-works` still exist and are linked from the footer.
 - **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the anchor keeps its old
   id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
