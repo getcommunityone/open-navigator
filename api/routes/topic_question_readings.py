@@ -1191,6 +1191,21 @@ async def _reason_rows(
     return rows
 
 
+# The same table the panel lists its questions from, so the explorer tile's count matches it (#5103).
+_QUESTION_COUNTS_SQL = """
+    SELECT c.query_id AS topic_slug, count(*) AS questions
+    FROM topic_question q JOIN civicsearch_topic c ON c.topic_id = q.topic_id
+    GROUP BY c.query_id
+"""
+
+
+@router.get("/question-counts", response_model=dict[str, int])
+async def topic_question_counts() -> dict[str, int]:
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        return {r["topic_slug"]: r["questions"] for r in await conn.fetch(_QUESTION_COUNTS_SQL)}
+
+
 @router.get("/{topic}/question-readings", response_model=TopicQuestionReadings)
 async def topic_question_readings(
     topic: str = Path(..., description="Topic slug or numeric id."),
