@@ -5,13 +5,16 @@ title: "feat(web_app): home is a feed with followed topics, and the map moves to
 author: jcbowyer
 reviewed_at: 2026-12-26
 reviewer: authoring agent (frontend specialist), self-review; no separate reviewer
-head_sha: 3871df99ea889c1695333256f58b24d31670567b
+head_sha: 6f884a763162dc84c278f1a6ad02574d73751cee
 verdict: approve-with-nits
 ---
 
 # PR Review: home is a feed, and the map moves to Maps
 
 **Held for owner review: do not merge until the owner says so** (AGENTS.md, "the owner has said to hold").
+
+## Update, header search
+Reviewed the added HeaderSearch component and header CSS: URL parameters only, no new data. Seen at 900, 1200 and 1440px.
 
 ## Summary
 Home becomes a feed filtered by the reader's follows; the data map and Data Stories move to `/maps`. Frontend and one doc
