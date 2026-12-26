@@ -1,16 +1,20 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import '../styles/folio.css'
 import '../styles/stance.css'
+import '../styles/stories-option-b.css'
 import { fetchTopicCaptionFacts } from '../api/topics'
+import { fetchTopicTimeline } from '../api/topicTimeline'
+import { fetchTopicsYoy } from '../api/topicsYoy'
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
 import NeutralLineNote from '../components/NeutralLineNote'
 import PlaceControl from '../components/stance/PlaceControl'
 import PositionsBlock from '../components/stance/PositionsBlock'
 import StatRow from '../components/stance/StatRow'
 import { useStoryData } from '../components/stance/useStoryData'
-import { storyStartHref } from '../utils/storyNav'
+import LeadTopicChart from '../components/stories/LeadTopicChart'
+import TopicPreviewCard from '../components/stories/TopicPreviewCard'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { STATE_CODES } from '../lib/usStates'
 import {
@@ -25,8 +29,8 @@ import {
 } from '../utils/dataStory'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { PLAIN_NAMES } from '../utils/plainNames'
-import { storyStartLabel } from '../utils/storyCaption'
-import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
+import { pickDefaultLeadSlug, yoyMatchesScope } from '../utils/storiesChart'
+import { storyFactsSlug, storyIndexCards } from '../utils/storyIndex'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import type { ChartKey } from '../utils/stanceGame'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -37,13 +41,11 @@ const COUNT_CHARTS: ChartKey[] = ['meeting-mentions', 'agenda-items', 'sites', '
 /** Everything the data-center detail reads: who spoke up leads, the volume counts follow. */
 const DC_CHARTS: ChartKey[] = ['positions', ...COUNT_CHARTS]
 
-const fmt = (n: number) => n.toLocaleString('en-US')
-
 /**
- * `/stories` (#1203): every data story, one card each, in the home Browse topics strip's order (Data centers first). A live
- * card shows the story's title from the shared caption picker for the page's place, its meetings on record there and Start;
- * a topic with no meetings yet reads "Coming soon". The place is the URL's `?state=&city=`, named in the header and carried
- * by every link.
+ * `/stories` (#1203): every data story, in the home Browse topics strip's order (Data centers first). A lead chart shows the
+ * yearly share of recorded meetings for the chosen topic (the most discussed one by default, `?topic=<slug>`), and each live
+ * card previews its own share and opens its story; a topic with no meetings yet reads "Coming soon". Shares follow the floor
+ * of 20 recorded and 3 topic meetings (CLAUDE.md, "Trends Are Shares"). The place is the URL's `?state=&city=`.
  */
 export default function DataStories() {
   const [sp, setSp] = useSearchParams()
@@ -51,7 +53,8 @@ export default function DataStories() {
   const stateCode = STATE_CODES.includes(rawState) ? rawState : undefined
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
   const city = stateCode ? (sp.get('city') ?? '').trim() || null : null
-  const scope: StoryScope = { stateCode, stateName, city }
+  const scope: StoryScope = useMemo(() => ({ stateCode, stateName, city }), [stateCode, stateName, city])
+  const leadRef = useRef<HTMLDivElement>(null)
   const label = storyScopeLabel(scope)
   const q = scopeQuery(scope)
   useDocumentTitle(stateCode ? `All data stories · ${city ? `${city}, ${stateCode}` : stateName}` : 'All data stories')
@@ -91,7 +94,47 @@ export default function DataStories() {
       retry: 1,
     })),
   })
-  const factsFor = (slug: string | null) => (slug ? factsQ[slugs.indexOf(slug)] : undefined)
+  const factsFor = (slug: string | null) => (slug ? factsQ[slugs.indexOf(slug)]?.data : undefined)
+
+  // Freshness date and scope counts for the charts.
+  const yoyQ = useQuery({
+    queryKey: ['topics-yoy', 'curated', stateCode ?? '', city ?? ''],
+    queryFn: () => fetchTopicsYoy(stateCode, city, 'curated'),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
+  const yoy = yoyMatchesScope(yoyQ.data, scope) ? yoyQ.data : undefined
+
+  // Yearly share timelines, keyed like TimelineChart so a story page opens with its chart already loaded.
+  const storySlugs = [...new Set(live.map((c) => c.story).filter((s): s is string => Boolean(s)))]
+  const timelinesQ = useQueries({
+    queries: storySlugs.map((slug) => ({
+      queryKey: ['topic-timeline', slug, stateCode ?? 'national', city ?? ''],
+      queryFn: () => fetchTopicTimeline(slug, stateCode, city ?? undefined),
+      staleTime: 5 * 60_000,
+      retry: 1,
+    })),
+  })
+  const timelineFor = (slug: string) => timelinesQ[storySlugs.indexOf(slug)]
+
+  const factsBySlug = new Map(slugs.map((slug, i) => [slug, factsQ[i]?.data]))
+  const defaultLeadSlug = pickDefaultLeadSlug({ liveCards: live, topics, factsBySlug, yoy, scope })
+  const requested = (sp.get('topic') ?? '').trim().toLowerCase()
+  const lead =
+    live.find((c) => c.story === requested) ?? live.find((c) => c.story === defaultLeadSlug) ?? live.find((c) => c.story)
+  const leadTimeline = lead?.story ? timelineFor(lead.story) : undefined
+
+  const showInChart = (slug: string) => {
+    setSp(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('topic', slug)
+        return next
+      },
+      { replace: true },
+    )
+    leadRef.current?.scrollIntoView?.({ block: 'start' })
+  }
 
   return (
     <div className="folio stories-hub" style={HOUSE_STYLE}>
@@ -136,52 +179,55 @@ export default function DataStories() {
         )}
       </header>
 
-      <ul className="stories-list" data-testid="stories-index">
+      {lead && (
+        <div ref={leadRef} className="sb-wrap sb-lead-anchor">
+          <LeadTopicChart
+            card={lead}
+            scope={scope}
+            scopeQuery={q}
+            timeline={leadTimeline?.data}
+            timelinePending={leadTimeline?.isPending ?? true}
+            timelineError={leadTimeline?.isError ?? false}
+            onRetryTimeline={() => void leadTimeline?.refetch()}
+            facts={factsFor(storyFactsSlug(lead))}
+            yoy={yoy}
+            isMostDiscussed={lead.story === defaultLeadSlug}
+          />
+        </div>
+      )}
+
+      <ul className="sb-wrap sb-grid" data-testid="stories-index">
         {cards.map((card) => {
           const headingId = `story-card-${card.key}`
           if (card.status !== 'live' || !card.story) {
             return (
-              <li key={card.key} data-story-card={card.key} data-status="soon">
-                <article className="stories-card is-soon" aria-labelledby={headingId}>
-                  <h2 className="stories-card-title" id={headingId}>
+              <li key={card.key} data-story-card={card.key} data-status="soon" className="sb-card-item">
+                <article className="sb-card is-soon" aria-labelledby={headingId}>
+                  <h2 className="sb-card-headline" id={headingId}>
                     {card.title}
                   </h2>
-                  <p className="stance-lede">{card.blurb}</p>
-                  <p className="stance-note">Coming soon</p>
+                  <p className="sb-card-fact">{card.blurb}</p>
+                  <p className="sb-card-source">Coming soon</p>
                 </article>
               </li>
             )
           }
-          const fq = factsFor(storyFactsSlug(card))
-          const pending = fq?.isPending ?? false
-          const title = storyCardTitle(card, fq?.data, scope)
-          const meetings = storyCardMeetings(fq?.data, scope)
+          const timeline = timelineFor(card.story)
           return (
-            <li key={card.key} data-story-card={card.key} data-status="live">
-              {/* Named by the topic too, so the card has a name while its title's place is held during loading. */}
-              <article className="stories-card" aria-labelledby={pending ? undefined : headingId} aria-label={pending ? card.title : undefined}>
-                <p className="folio-eyebrow">{card.title}</p>
-                {/* While the record loads the title's place is held (invisible), so the question doesn't flash first. */}
-                <h2 className="stories-card-title" id={headingId} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
-                  {title}
-                </h2>
-                {meetings != null ? (
-                  <p className="stance-note" data-testid="story-card-meetings">
-                    {fmt(meetings)} {meetings === 1 ? 'meeting' : 'meetings'} on record{label === 'National' ? ' nationally' : ` in ${label}`}
-                  </p>
-                ) : fq?.isSuccess && label !== 'National' ? (
-                  <p className="stance-note">No meetings on record in {label}.</p>
-                ) : !pending ? (
-                  <p className="stance-note">{card.blurb}</p>
-                ) : null}
-                <div className="stories-actions">
-                  <Link className="folio-btn stance-next stories-start" to={storyStartHref(card.story, q)}>
-                    {storyStartLabel(card.captionKey, label, card.title)} <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-                {card.story === 'data-centers' && <DataCenterDetail scope={scope} label={label} />}
-              </article>
-            </li>
+            <TopicPreviewCard
+              key={card.key}
+              card={card}
+              scope={scope}
+              scopeQuery={q}
+              timeline={timeline?.data}
+              timelinePending={timeline?.isPending ?? true}
+              facts={factsFor(storyFactsSlug(card))}
+              yoy={yoy}
+              isLead={card.key === lead?.key}
+              onSelectLead={showInChart}
+            >
+              {card.story === 'data-centers' && <DataCenterDetail scope={scope} label={label} />}
+            </TopicPreviewCard>
           )
         })}
       </ul>
