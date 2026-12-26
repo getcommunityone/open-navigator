@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchMeetings, type MeetingCard } from '../api/meetings'
+import { fetchMeetings, type MeetingCard, type MeetingListParams } from '../api/meetings'
 import { HOME_CARD_QUERY, fetchWidening } from '../utils/homeWindow'
 
 export interface HighlightsScope {
@@ -64,6 +64,18 @@ export function highlightsParams(scope: HighlightsScope): Record<string, string>
   return params
 }
 
+/** Query params for the highlights meeting strip (#5343). National scope uses `interesting` so Home shows analysed meetings with decisions instead of unread recordings. */
+export function recentMeetingsParams(scope: HighlightsScope): MeetingListParams {
+  const national = scope.national ?? false
+  return {
+    state: scope.jurisdictionId || national ? undefined : scope.stateCode || undefined,
+    city: scope.jurisdictionId || national ? undefined : scope.city || undefined,
+    jurisdictionId: scope.jurisdictionId,
+    sort: national ? 'interesting' : 'recent',
+    limit: 6,
+  }
+}
+
 export function useMeetingHighlights(scope: HighlightsScope) {
   const { jurisdictionId } = scope
   const national = scope.national ?? false
@@ -114,14 +126,7 @@ export function useMeetingHighlights(scope: HighlightsScope) {
   // actually rendered when both lenses come back empty.
   const { data: recentMeetingsData, isPending: recentPending, isError: recentError } = useQuery<MeetingCard[]>({
     queryKey: ['home-v9-recent-meetings', national, stateCode, city, jurisdictionId ?? null],
-    queryFn: () =>
-      fetchMeetings({
-        state: jurisdictionId || national ? undefined : stateCode || undefined,
-        city: jurisdictionId || national ? undefined : city || undefined,
-        jurisdictionId,
-        sort: 'recent',
-        limit: 6,
-      }).then((r) => r.items),
+    queryFn: () => fetchMeetings(recentMeetingsParams(scope)).then((r) => r.items),
     staleTime: 5 * 60 * 1000,
     ...HOME_CARD_QUERY,
   })
