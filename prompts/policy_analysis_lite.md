@@ -63,7 +63,8 @@ Capture opposition as a `counter_view` even when the vote was unanimous: anyone 
 - Never invent. Use only what the transcript states. Leave fields `null` rather than guessing.
 - `place_raw`: the single most relevant verbatim location cue for the item (street/site/neighborhood), or `null`. Do not geocode or normalize.
 - `vote_tally`: fill `yes`/`no` only when an explicit count or "unanimous" is stated; otherwise `null`.
-- `media_anchor` (on every `decisions[]` row): the span of the discussion, from real timestamps in the transcript only. Both bounds `null` when the transcript is untimed. Never estimate or invent a time.
+- `media_anchor` (on every `decisions[]` row): the span of the discussion, from real timestamps in the transcript only, written as **total seconds** from the start of the video (e.g. `30:20` = `1820`, never `3020`). Both bounds `null` when the transcript is untimed. Never estimate or invent a time.
+- Each decision's `headline` and `outcome` must describe **that specific item** — when two items on the same subject have different outcomes (e.g. one ordinance held and a separate task-force resolution approved), never borrow a headline or outcome from the neighboring item.
 - Output the JSON object matching the schema below and NOTHING ELSE.
 
 ## JSON Schema
