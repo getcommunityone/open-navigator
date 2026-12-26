@@ -162,3 +162,166 @@ export function findBestMatchIndexed(index: CueIndex, keywords: string[]): CueMa
 
   return best
 }
+
+// ---------------------------------------------------------------------------
+// Where a meeting takes an item up (#5367)
+// ---------------------------------------------------------------------------
+
+export interface ItemStart {
+  /** Seconds where the meeting opens the item. */
+  startSeconds: number
+  /** Cues from that moment on, for the quote under the player and the transcript highlight. */
+  windowIndices: number[]
+}
+
+/** Words nearly every agenda item uses, so they say nothing about which item this is. */
+const ITEM_STOPWORDS = new Set([
+  ...STOPWORDS,
+  ...(
+    'under until upon within committee town township village items votes voting approves approving requests ' +
+    'discussion discussed discuss decision decided following including include includes included against favor ' +
+    'unanimously unanimous passed pass passes failed fails tabled table denied deny adopted adopt adopting accept ' +
+    'accepted accepting authorize authorized authorizing authorizes consider considered initiated regarding allow ' +
+    'allowing directed held moved move continue continued propose proposed proposal recommend recommended ' +
+    'recommendation action take taken make made required require requires requirements provide provided provides ' +
+    'support various specific time date next year years'
+  ).split(' '),
+])
+
+/** "The next item", "item number 5", "moving on", "ordinance 2742": the words that open an item. */
+const ITEM_OPENS =
+  /\b(next (item|one|up|order|case|application|petition|resolution|ordinance|agenda|matter|request|on|we|is)|item (number|no|[a-z]?\d+|[a-z])\b|items? (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)|agenda item|(all right|okay|clerk|go to|on to)[,.]? number (\d+|one|two|three|four|five|six|seven|eight|nine|ten)|number (\d+|[a-z]+) on the agenda|on to (resolution|ordinance|item|the next)|clerk[,.]? this|mov(e|ing) (on|along|right|ahead)|moving to|(new|old|unfinished|other) business|(brings|takes|gets|moves) us|last (item|one|thing|case)|first (item|one|up|order)|second item|(resolution|ordinance|bill|case|petition|appeal|application|file) (number\b|no\b|\d+)|recommendation to|consideration (of|for|to))\b/i
+
+/** The end of the item before it. */
+const ITEM_ENDS =
+  /\b(motion (carries|carried|passes|passed)|(it|that) (carries|passes)|opposed|unanimous(ly)?|ayes have it|(item|resolution|ordinance)('s| is|s)? (adopted|approved))\b/i
+
+/** Seconds of talk that must hold the item's words. */
+const ITEM_WINDOW = 45
+const ITEM_OPENING_WINDOW = 75
+/** Share of the item's words, weighted by how rare each is in the meeting, that must be heard together. */
+const MIN_ITEM_COVER = 0.35
+/** And at least this many different ones: three common words can meet by chance. */
+const MIN_ITEM_WORDS = 4
+/** Talk this far apart (seconds) or less is one discussion. */
+const SAME_DISCUSSION = 300
+
+function itemTokens(text: string): string[] {
+  return text.toLowerCase().replace(/(\d),(?=\d{3})/g, '$1').match(TOKEN_RE) || []
+}
+
+function stem(t: string): string {
+  if (/\d/.test(t)) return t
+  return t.replace(/ies$/, 'y').replace(/(ments?|ings?|ed|es|s)$/, '').replace(/e$/, '')
+}
+
+/**
+ * The moment a meeting takes up an item, or null when we can't be sure of it. A wrong moment is worse than none, so
+ * this gives up unless all of these hold:
+ *
+ * 1. the item's words (headline and decision) are heard close together, weighted to the words rare in this meeting;
+ * 2. no other part of the meeting fits nearly as well;
+ * 3. the talk there opens an item ("next item is…") or closes the one before ("motion carries");
+ * 4. the item's words were not already being used in the ten minutes before;
+ * 5. no item opening in the next seven minutes fits better, as when two near-identical items follow each other.
+ *
+ * Checked by hand against captions: `web_docs/docs/development/decision-page-wording.md`.
+ */
+export function findItemStart(cues: Cue[], itemText: string): ItemStart | null {
+  const keywords = new Set(
+    itemTokens(itemText)
+      .filter((t) => !ITEM_STOPWORDS.has(t) && (t.length >= 4 || /\d{2,}/.test(t)))
+      .map(stem)
+      .filter((t) => t.length >= 3 || /\d/.test(t)),
+  )
+  if (keywords.size < MIN_ITEM_WORDS || cues.length < 5) return null
+
+  // Each time a word of the item is heard, and in how many half minutes of the meeting it is.
+  const hits: { at: number; cue: number; word: string }[] = []
+  const heardIn = new Map<string, Set<number>>()
+  cues.forEach((c, cue) => {
+    for (const word of new Set(itemTokens(c.text).map(stem))) {
+      if (!keywords.has(word)) continue
+      hits.push({ at: c.start, cue, word })
+      if (!heardIn.has(word)) heardIn.set(word, new Set())
+      heardIn.get(word)?.add(Math.floor(c.start / 30))
+    }
+  })
+  if (hits.length === 0) return null
+
+  const halfMinutes = Math.max(1, Math.ceil(cues[cues.length - 1].start / 30))
+  const weight = (word: string) => Math.log((halfMinutes + 1) / ((heardIn.get(word)?.size ?? 0) + 1))
+  let totalWeight = 0
+  keywords.forEach((word) => (totalWeight += weight(word)))
+  if (totalWeight <= 0) return null
+  /** The item's words heard in [from, to]. */
+  const heard = (from: number, to: number) => {
+    const words = new Set<string>()
+    for (const h of hits) {
+      if (h.at > to) break
+      if (h.at >= from) words.add(h.word)
+    }
+    return words
+  }
+  /** Their weighted share of all the item's words. */
+  const cover = (from: number, to: number) => {
+    let sum = 0
+    heard(from, to).forEach((word) => (sum += weight(word)))
+    return sum / totalWeight
+  }
+
+  // 1. Where the item's words are heard together.
+  const windows = [...new Set(hits.map((h) => h.at))].map((at) => ({ at, cover: cover(at, at + ITEM_WINDOW) }))
+  const max = Math.max(...windows.map((w) => w.cover))
+  if (max < MIN_ITEM_COVER) return null
+  const discussions: { from: number; to: number; cover: number }[] = []
+  for (const w of windows) {
+    if (w.cover < 0.6 * max) continue
+    const last = discussions[discussions.length - 1]
+    if (last && w.at - last.to <= SAME_DISCUSSION) {
+      last.to = w.at
+      last.cover = Math.max(last.cover, w.cover)
+    } else discussions.push({ from: w.at, to: w.at, cover: w.cover })
+  }
+  const best = discussions.reduce((a, b) => (b.cover > a.cover ? b : a))
+
+  // 2. Another part of the meeting fits nearly as well: we can't tell which one it is.
+  if (discussions.some((d) => d !== best && d.cover >= 0.75 * max)) return null
+
+  // 3. Where that item opens.
+  const opens = (i: number) => ITEM_ENDS.test(cues[i].text) || ITEM_OPENS.test(`${cues[i].text} ${cues[i + 1]?.text ?? ''}`)
+  const openings = cues
+    .map((c, i) => ({ at: c.start, cue: i }))
+    .filter((c) => c.at >= best.from - 25 && c.at <= best.from + ITEM_WINDOW && opens(c.cue))
+    .map((c) => ({ ...c, ends: ITEM_ENDS.test(cues[c.cue].text), cover: cover(c.at, c.at + ITEM_OPENING_WINDOW) }))
+  if (openings.length === 0) return null
+  const topCover = Math.max(...openings.map((o) => o.cover))
+  if (topCover < MIN_ITEM_COVER) return null
+  // The first of them, unless the item before ends between it and a later one: then the first belongs to that item.
+  const good = openings.filter((o) => o.cover >= 0.9 * topCover)
+  let start = good[0]
+  for (const o of good) if (o.ends && o.cover >= 0.97 * start.cover) start = o
+  if (heard(start.at, start.at + ITEM_OPENING_WINDOW).size < MIN_ITEM_WORDS) return null
+
+  const opening = cover(start.at, start.at + ITEM_WINDOW)
+  if (opening < 0.3) return null
+  // They start within the first half minute. If not, this is still the item before.
+  if (cover(start.at, start.at + 30) < 0.3 * opening) return null
+
+  // 4. The item's words were already in use before this: it is the middle of the discussion, or a later part of it.
+  if (cover(start.at - 600, start.at - 20.001) > 0.35 * opening) return null
+
+  // 5. A later item fits better: two near-identical items in a row ("2806 Short 18th Street", then 2808).
+  const betterLater = cues.some(
+    (c, i) =>
+      c.start > start.at + 20 &&
+      c.start <= start.at + 420 &&
+      opens(i) &&
+      cover(c.start, c.start + ITEM_WINDOW) > 1.1 * opening,
+  )
+  if (betterLater) return null
+
+  const windowIndices: number[] = []
+  for (let i = start.cue; i < cues.length && cues[i].start - start.at <= 15; i++) windowIndices.push(i)
+  return { startSeconds: start.at, windowIndices }
+}

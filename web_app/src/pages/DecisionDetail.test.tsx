@@ -29,9 +29,10 @@ const BASE = {
   vote_tally: null,
 }
 
-function render(decision: Record<string, unknown>) {
+function render(decision: Record<string, unknown>, transcript?: { start: number; text: string }[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['decision', ID], decision)
+  if (transcript) qc.setQueryData(['meeting-transcript', decision.meeting_video_id], { segments: transcript })
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[`/decisions/${ID}`]}>
@@ -93,7 +94,7 @@ describe('DecisionDetail page (release review rc.1)', () => {
     const order = [
       'Outcome: Approved',
       '<h1',
-      'Watch recording',
+      'Watch the full recording',
       'data-testid="decision-statement"',
       'No agenda',
       'Written by an AI',
@@ -102,6 +103,24 @@ describe('DecisionDetail page (release review rc.1)', () => {
     ].map((s) => html.indexOf(s))
     expect(order).not.toContain(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  // #5367 (owner, 2026-12-25): never start the video at a moment we aren't sure of.
+  it('names the time on the Watch button when the item is found, and says "full recording" when it is not', () => {
+    const talk = (lines: Record<number, string>) =>
+      Array.from({ length: 200 }, (_, i) => ({ start: i * 10, text: lines[i * 10] ?? 'thank you for coming' }))
+    const decision = {
+      ...BASE,
+      headline: 'Street sweeper purchase',
+      decision_statement: 'The council bought an Elgin street sweeper, replacing a 2018 model.',
+      outcome: 'Approved',
+      meeting_video_id: 'vid1',
+    }
+    const found = render(decision, talk({ 1200: 'next item is the street sweeper purchase, an Elgin replacing the 2018 model' }))
+    expect(found).toMatch(/Watch from (19:50|20:00)/)
+    expect(found).not.toContain('Watch the full recording')
+    expect(render(decision, talk({}))).toContain('Watch the full recording')
+    expect(render({ ...decision, meeting_video_id: null })).not.toContain('Watch')
   })
 
   it('puts the decision before the AI notice when there are no takeaways', () => {
