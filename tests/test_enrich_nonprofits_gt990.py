@@ -98,6 +98,7 @@ def test_validate_xml_payload_rejects_empty_oversized_and_dtd():
 
 
 def test_parse_990_xml_valid_and_utc_timestamp(tmp_path: Path):
+    pytest.importorskip("xmltodict")
     enricher = _make_enricher(tmp_path)
     result = enricher.parse_990_xml(_VALID_990_XML, {"TaxPeriod": "2024", "FormType": "990"})
     assert result["form_990_status"] == "found"
@@ -110,6 +111,7 @@ def test_parse_990_xml_valid_and_utc_timestamp(tmp_path: Path):
 
 
 def test_parse_990_xml_blocks_dtd_and_oversized(tmp_path: Path, monkeypatch):
+    pytest.importorskip("xmltodict")
     enricher = _make_enricher(tmp_path)
     dtd = b'<!DOCTYPE Return [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><Return>&xxe;</Return>'
     res_dtd = enricher.parse_990_xml(dtd, {})
@@ -122,6 +124,7 @@ def test_parse_990_xml_blocks_dtd_and_oversized(tmp_path: Path, monkeypatch):
 
 
 def test_parse_990_xml_non_numeric_field_becomes_none(tmp_path: Path):
+    pytest.importorskip("xmltodict")
     xml = b"""<Return><ReturnData><IRS990>
       <TotalRevenueAmt>not-a-number</TotalRevenueAmt>
     </IRS990></ReturnData></Return>"""
@@ -136,6 +139,10 @@ async def test_fetch_and_parse_990_reads_s3_bounded_and_closes_body(tmp_path: Pa
     body = _FakeBody(_VALID_990_XML)
     s3 = _FakeS3(body=body)
     enricher = _make_enricher(tmp_path, s3_client=s3)
+    enricher.parse_990_xml = lambda xml, _info: {
+        "form_990_status": "found" if xml == _VALID_990_XML else "parse_error",
+        "form_990_last_updated": mod._utc_now_iso(),
+    }
 
     # Seed corrupt cache file to verify narrow JSONDecodeError recovery
     (enricher.cache_dir / "123456789.json").write_text("{corrupt", encoding="utf-8")
