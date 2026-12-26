@@ -6,6 +6,8 @@ import { Search } from 'lucide-react'
 export const LOOKING_FOR = [
   { id: 'meetings', label: 'Meetings', params: { types: 'meetings' } },
   { id: 'decisions', label: 'Decisions', params: { types: 'decisions' } },
+  // Government officials only ('leaders', contact_official); never 'persons'.
+  { id: 'officials', label: 'Officials', params: { types: 'leaders' } },
   { id: 'towns', label: 'Towns', params: { types: 'jurisdictions' } },
   { id: 'topics', label: 'Topics', params: { types: 'topics' } },
   { id: 'nonprofits', label: 'Nonprofits', params: { types: 'organizations', org_type: 'nonprofit' } },

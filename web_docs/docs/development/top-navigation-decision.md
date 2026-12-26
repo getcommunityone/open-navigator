@@ -206,6 +206,7 @@ The rename is [#2651](https://github.com/getcommunityone/open-navigator/issues/2
 
 ### Header search (owner, 2026-12-26, #5429)
 
-At 1200px and wider the header has a search box with an "I'm looking for" choice: Meetings, Decisions, Towns, Topics or
-Nonprofits. It opens `/search` with that filter and the header's place (Towns searches everywhere). Narrower screens keep
+At 1200px and wider the header has a search box with an "I'm looking for" choice: Meetings, Decisions, Officials, Towns, Topics
+or Nonprofits. It opens `/search` with that filter and the header's place (Towns searches everywhere). Narrower screens keep
 the Search link.
+Officials searches government officials only (`types=leaders`), never private people. It doesn't show their votes yet.
