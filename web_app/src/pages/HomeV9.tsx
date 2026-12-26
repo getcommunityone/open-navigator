@@ -25,6 +25,8 @@ import HomeHero, { homeTown } from '../components/home/HomeHero'
 import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
 import { MapsCard, PlaceAndFollows, SuggestedTopics } from '../components/feed/FeedRails'
+import ReelsStrip from '../components/reels/ReelsStrip'
+import { reelTopics } from '../components/reels/reelTopics'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
 import { addressPlace, feedScope, feedSources } from '../utils/feed'
@@ -154,6 +156,7 @@ export default function HomeV9() {
           {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} />}
         </div>
         <aside className="v9-right" aria-label="Suggestions">
+          <ReelsStrip topics={reelTopics(topics, live)} />
           <SuggestedTopics live={live} reader={reader} />
           <TaxBillCard />
           <MoneyMovesTeaser

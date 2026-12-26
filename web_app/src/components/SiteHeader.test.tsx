@@ -113,13 +113,14 @@ describe('SiteHeader brand logo (#3287)', () => {
 })
 
 describe('the menu (#5385)', () => {
-  it('has Feed | Your Town | Maps, How it works and Search, the same five on the phone bar', async () => {
+  it('has Feed | Reels | Your Town | Maps, How it works and Search; the phone bar leaves How it works to the account menu', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/how-it-works?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
     const expected = [
       ['Feed', `/${q}`],
+      ['Reels', '/reels'],
       ['Your Town', `/your-town${q}`],
       ['Maps', '/maps'],
       ['How it works', `/${q}#how-it-works`],
@@ -127,14 +128,14 @@ describe('the menu (#5385)', () => {
     ]
     const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
-    expect(desktopLinks).toEqual(expected.slice(3))
+    expect(desktopLinks).toEqual(expected.slice(4))
     const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const phoneLinks = [...phoneBar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [
       m[2],
       /href="([^"]+)"/.exec(m[1])![1],
     ])
-    expect(phoneLinks).toEqual(expected)
-    expect(phoneBar.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(phoneLinks).toEqual(expected.filter(([label]) => label !== 'How it works'))
+    expect(phoneBar.match(/aria-current="page"/g)).toBeNull()
     expect(html).not.toContain('Open search filters')
   })
 

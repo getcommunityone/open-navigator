@@ -19,6 +19,14 @@
       "priority": "1.0"
     },
     {
+      "path": "/reels",
+      "title": "Reels",
+      "description": "Short clips from recorded local government meetings, each linked to the full meeting.",
+      "sitemap": true,
+      "changefreq": "daily",
+      "priority": "0.6"
+    },
+    {
       "path": "/maps",
       "title": "Maps",
       "description": "Map census measures and what local governments discuss, and open the data stories on data centers, license plate readers and more.",

@@ -125,7 +125,8 @@ const HEADER_CSS = `
 .site-header .sh-ptoggle-town .sh-ptoggle-btn::after { display: none; }
 .site-header .sh-place-slot { display: flex; min-width: 0; max-width: 100%; flex: none; }
 .site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 20em; }
-.site-header .sh-ptoggle-btn[data-side="feed"], .site-header .sh-ptoggle-btn[data-side="maps"] { flex: none; }
+.site-header .sh-ptoggle-btn[data-side="feed"], .site-header .sh-ptoggle-btn[data-side="maps"], .site-header .sh-ptoggle-btn[data-side="reels"] { flex: none; }
+@media (max-width: 479px) { .site-header .sh-ptoggle { gap: 12px; } .site-header .sh-ptoggle-text { max-width: 6em; } }
 .site-header .sh-ptoggle-btn.sh-ptoggle-change { flex: none; padding: 6px 0 6px 4px; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn::after, .site-header .sh-ptoggle-town::after { transition: none; } }
@@ -360,7 +361,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const onHome = location.pathname === '/'
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
-    : active === 'search' ? 'search' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
+    : active === 'search' ? 'search' : active === 'reels' ? 'reels' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
   const currentSection: HomeSection | null = onHome ? (reached ?? 'feed') : elsewhere
   // A town page names its town, so Your Town goes to that town, not the saved one (#5385).
   const pageTown = pagePlace?.city ? pagePlace : null
@@ -368,6 +369,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const sectionHref = (section: HomeSection) =>
     section === 'feed'
       ? homeHref
+      : section === 'reels'
+        ? '/reels'
       : section === 'town'
         ? `/your-town${townQuery}`
         : section === 'maps'
@@ -383,7 +386,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const goSection = (section: HomeSection) => onNavClick(() => {
     setShowLoginMenu(false)
     if (section === 'feed') return goHome()
-    if (section === 'town' || section === 'maps') return navigate(sectionHref(section))
+    if (section === 'reels' || section === 'town' || section === 'maps') return navigate(sectionHref(section))
     if (section === 'search') return openSearch()
     const el = onHome ? document.getElementById(section) : null
     navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })
@@ -449,7 +452,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   /** On phones the account menu leads with the site links (#1566); hidden from 640px up by CSS. */
   const phoneNav = (
     <>
-      {([['feed', 'Feed'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+      {([['feed', 'Feed'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
         <a
           key={section}
           href={sectionHref(section)}
