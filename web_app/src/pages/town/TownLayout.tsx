@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeftIcon, ChevronRightIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
+import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
@@ -77,7 +78,6 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
   const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
-  const navigate = useNavigate()
   // #4568: the tabs cut off at either side fade there, so the reader sees there are more.
   useScrollEdges(strip)
   // On narrow screens, page the tab strip with prev/next buttons instead of showing a scrollbar.
@@ -136,18 +136,13 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
           {/* #5342: one consistent first-screen subscribe action on Home, National and town pages. */}
-          <button
-            type="button"
+          <Link
+            to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
             data-testid="town-masthead-follow"
-            onClick={() => {
-              const target = document.getElementById('town-follow')
-              if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-              else navigate(`/this-week/${encodeURIComponent(id)}`)
-            }}
             className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
           >
             <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> {FOLLOW_UPDATES_LABEL}
-          </button>
+          </Link>
         </div>
       </PlacePhotoHeader>
 

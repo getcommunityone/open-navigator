@@ -79,6 +79,7 @@ export default function HomeHero({ town, query }: { town: HomeTown | null; query
               >
                 {FOLLOW_UPDATES_LABEL}
               </button>
+              <p className="mt-1 text-xs text-gray-600">Pick your ZIP or city to subscribe to your town’s weekly email.</p>
             </div>
             <FindMyTown />
           </div>

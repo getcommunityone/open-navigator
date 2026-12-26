@@ -30,11 +30,13 @@ describe('first-screen follow action (#5342)', () => {
     expect(src).toContain('FOLLOW_UPDATES_LABEL')
   })
 
-  it('TownMasthead renders the same first-screen button and TownFrontPage anchors #town-follow', () => {
+  it('TownMasthead links to #get-weekly on every town route and TownFrontPage anchors #town-follow', () => {
     const layout = readFileSync(resolve(__dirname, '../../pages/town/TownLayout.tsx'), 'utf8')
     const front = readFileSync(resolve(__dirname, '../../pages/town/TownFrontPage.tsx'), 'utf8')
     expect(layout).toContain('data-testid="town-masthead-follow"')
     expect(layout).toContain('FOLLOW_UPDATES_LABEL')
+    expect(layout).toContain('GET_WEEKLY_HASH')
+    expect(layout).not.toContain("/this-week/${encodeURIComponent(id)}")
     expect(front).toContain('id="town-follow"')
   })
 })
