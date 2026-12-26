@@ -176,10 +176,6 @@
   background: #fff;
   color: #44403c;
 }
-.ntiles-plain.is-soon {
-  border-style: dashed;
-  background: transparent;
-}
 .ntiles-plain h3 {
   margin: 0;
   font-family: var(--font-display, inherit);
