@@ -71,6 +71,8 @@ _DATE_PREFIX = re.compile(r"^(\d{4}_\d{2}_\d{2})_")
 # Stream chunk size and progress-log cadence.
 _CHUNK = 1024 * 1024  # 1 MiB
 _LOG_EVERY = 256 * 1024 * 1024  # log progress every 256 MiB
+_MAX_LIST_XML_BYTES = 10 * 1024 * 1024  # 10 MiB safety cap for S3 XML listings
+_MAX_LIST_PAGES = 100  # safety cap against runaway S3 pagination
 
 
 @dataclass(frozen=True)
@@ -103,22 +105,37 @@ def _snapshot_date(key: str) -> str:
     return m.group(1) if m else "0000_00_00"
 
 
+def _parse_s3_list_xml(content: bytes) -> ET.Element:
+    """Parse an S3 ListObjectsV2 XML payload after size and DTD/entity checks."""
+    if not content:
+        raise ValueError("Empty S3 listing XML payload")
+    if len(content) > _MAX_LIST_XML_BYTES:
+        raise ValueError(
+            f"S3 listing XML payload ({len(content)} bytes) exceeds max allowed ({_MAX_LIST_XML_BYTES} bytes)"
+        )
+    upper = content.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+        raise ValueError("XML DTD and entity declarations are not permitted")
+    return ET.fromstring(content)
+
+
 async def list_datamarts(client: httpx.AsyncClient) -> list[Datamart]:
     """List EfileDataMarts objects, deduped to the latest snapshot per datamart.
 
     Handles S3 ListObjectsV2 continuation tokens, though the prefix currently
-    fits in a single page.
+    fits in a single page. Guards against repeated tokens and runaway paging.
     """
     latest: dict[str, Datamart] = {}
     token: str | None = None
+    seen_tokens: set[str] = set()
 
-    while True:
+    for _page in range(_MAX_LIST_PAGES):
         params = {"list-type": "2", "prefix": PREFIX, "max-keys": "1000"}
         if token:
             params["continuation-token"] = token
         resp = await client.get(f"{BUCKET_HOST}/", params=params)
         resp.raise_for_status()
-        root = ET.fromstring(resp.content)
+        root = _parse_s3_list_xml(resp.content)
 
         for c in root.findall(f"{_S3_NS}Contents"):
             key = c.findtext(f"{_S3_NS}Key") or ""
@@ -132,11 +149,17 @@ async def list_datamarts(client: httpx.AsyncClient) -> list[Datamart]:
                 latest[logical] = Datamart(logical=logical, key=key, date=date, size=size)
 
         if (root.findtext(f"{_S3_NS}IsTruncated") or "false").lower() == "true":
-            token = root.findtext(f"{_S3_NS}NextContinuationToken")
-            if not token:
+            next_token = root.findtext(f"{_S3_NS}NextContinuationToken")
+            if not next_token:
                 break
+            if next_token in seen_tokens:
+                raise RuntimeError("S3 pagination returned a repeated continuation token")
+            seen_tokens.add(next_token)
+            token = next_token
         else:
             break
+    else:
+        raise RuntimeError(f"S3 pagination exceeded {_MAX_LIST_PAGES} pages")
 
     return sorted(latest.values(), key=lambda d: d.logical)
 
@@ -158,16 +181,20 @@ async def _stream_to_file(client: httpx.AsyncClient, url: str, dest: Path) -> in
     tmp = dest.with_suffix(dest.suffix + ".part")
     written = 0
     next_log = _LOG_EVERY
-    async with client.stream("GET", url, follow_redirects=True) as resp:
-        resp.raise_for_status()
-        with tmp.open("wb") as fh:
-            async for chunk in resp.aiter_bytes(_CHUNK):
-                fh.write(chunk)
-                written += len(chunk)
-                if written >= next_log:
-                    logger.info(f"  {dest.name}: {written / 1e9:.2f} GB...")
-                    next_log += _LOG_EVERY
-    tmp.replace(dest)
+    try:
+        async with client.stream("GET", url, follow_redirects=True) as resp:
+            resp.raise_for_status()
+            with tmp.open("wb") as fh:
+                async for chunk in resp.aiter_bytes(_CHUNK):
+                    fh.write(chunk)
+                    written += len(chunk)
+                    if written >= next_log:
+                        logger.info(f"  {dest.name}: {written / 1e9:.2f} GB...")
+                        next_log += _LOG_EVERY
+        tmp.replace(dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return written
 
 
