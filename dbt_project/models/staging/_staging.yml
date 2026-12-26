@@ -1716,6 +1716,11 @@ sources:
             description: "Open Publica meeting id (primary key)."
           - name: government_id
             description: "FK to bronze_openpublica_government."
+      - name: bronze_openpublica_speaker_name
+        description: >
+          #2968: one row per named voice in an Open Publica transcript (meeting_id, speaker_number), written by
+          llm.openpublica.speaker_names.run. Full names, so private. A name a later run no longer stands behind stays
+          with is_current = false.
       - name: bronze_openpublica_transcript
         description: |
           Open Publica transcripts (#2190): one row per meeting_id with plain text, segment count and status,
