@@ -4,8 +4,8 @@ branch: feat/5402-best-graded
 title: "feat(web_app): best graded page changes and one date badge for meeting lists"
 author: jcbowyer
 reviewed_at: 2026-12-26
-reviewer: read-only frontend-specialist subagent and coordinator
-head_sha: 6527b1a9ace1d5533c3eb26da8d108f4365f1579
+reviewer: Gemini (Antigravity independent review) and prior read-only frontend-specialist subagent
+head_sha: ffc50b5cf4d93c8140a61b313c825968e726ce25
 verdict: approve-with-nits
 ---
 
@@ -14,25 +14,30 @@ verdict: approve-with-nits
 ## Summary
 Redoes on current main the changes from the grading loop that helped, and adds one date badge for meeting lists. The
 first read found one blocking fault (a failed load shown as "no meetings") and five should-fix items. They are fixed in
-55b1d319c. What remains is listed below and does not block.
+55b1d319c. An independent Gemini review through head `ffc50b5cf` verified the key changed code and doc files (including
+post-review commits `b010776ab` removing `uppercase` on `DateBadge.tsx` and `stories-option-b.css`, and `ffc50b5cf`
+updating Search before/after screenshots). No blocking issues remain; what remains is listed below as non-blocking nits.
 
 ## Scope of Change
--  59 files changed, 2509 insertions(+), 144 deletions(-)
+- 59 files total (34 code, doc, and test files: +2483 / -144, plus 25 screenshot assets under `pull_requests/assets/new-layout/5402/`)
 - Areas: web_app, api (past-meetings search fields), web_docs, tests
-- Range reviewed: `origin/main...HEAD`
+- Range reviewed: `origin/main...ffc50b5cf4d93c8140a61b313c825968e726ce25`
 
 ## CI Status
 The required checks must be green on the head commit before merge; see the PR's Checks tab.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-- Secrets: clean.
-- Fabricated data: clean after the fix (a missing count was read as zero).
-- Personal data: clean after the fix (the new search box no longer matches the unredacted summary).
+- Secrets: clean across the reviewed diffs and source files.
+- Fabricated data: clean (real API data only; failed/missing loads show explicit error or unavailable states; `SHARE_MIN_RECORDED = 20` and `SHARE_MIN_TOPIC = 3` are enforced with broken lines across gap years).
+- Personal data: clean (`list_openpublica_meetings` no longer queries unredacted `m.summary`, and responses pass through `redact_response(payload, OP_TEXT_FIELDS)`).
+- Nonprofit & neutrality: clean (neutral wording throughout; `NeutralLineNote` preserved on `DataStories`).
 - Destructive data changes: clean.
+- Post-first-review commits `b010776ab` (sentence-case badges/labels) and `ffc50b5cf` (updated Search screenshots) verified clean.
 
 ## Strengths
 - Dates are read as calendar days in UTC and impossible dates draw nothing.
 - The chart plots the share of recorded meetings with the 20 recorded and 3 topic floor.
+- `b010776ab` removes remaining all-caps styling in `DateBadge.tsx` and `stories-option-b.css`.
 
 ## Findings
 ### 🔴 Blocking (Critical)
