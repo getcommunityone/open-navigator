@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findItemStart, type Cue } from './transcriptMatch'
+import { extractKeywords, findBestMatch, findItemStart, isConfidentMatch, type Cue } from './transcriptMatch'
 
 // A made-up meeting: small talk every 5 seconds, with the lines under test put in at their times.
 function meeting(lines: Record<number, string>, seconds = 3600): Cue[] {
@@ -57,5 +57,56 @@ describe('findItemStart (#5367)', () => {
     expect(findItemStart(meeting({ 1210: 'next item, the street' }), ITEM)).toBeNull()
     expect(findItemStart([], ITEM)).toBeNull()
     expect(findItemStart(meeting({}), '')).toBeNull()
+  })
+})
+
+describe('isConfidentMatch (#5377)', () => {
+  it('rejects weak 2-word and generic low-overlap collisions', () => {
+    const cues = meeting({
+      600: 'juvenile justice incentive grant contract revisions and discussion brought back',
+      1200: 'we are looking at a potential lawsuit if issues are not resolved quickly',
+      1800: 'department economic development vehicle budget',
+      2400: 'property owner legal tax status paid in full',
+    })
+
+    const generic1 = 'The ordinance revisions will be brought back for a first reading at a future meeting after further review and discussion.'
+    const kw1 = extractKeywords(generic1)
+    expect(isConfidentMatch(findBestMatch(cues, kw1), kw1.length)).toBe(false)
+
+    const generic2 = 'The committee is concerned about the lack of progress and the potential consequences if these issues are not resolved quickly.'
+    const kw2 = extractKeywords(generic2)
+    expect(isConfidentMatch(findBestMatch(cues, kw2), kw2.length)).toBe(false)
+
+    const generic3 = 'The economic development department will continue its work in attracting businesses.'
+    const kw3 = extractKeywords(generic3)
+    expect(isConfidentMatch(findBestMatch(cues, kw3), kw3.length)).toBe(false)
+
+    const generic4 = 'The county attorney will pursue all legal paths to clean up the property and recover costs from the owner.'
+    const kw4 = extractKeywords(generic4)
+    expect(isConfidentMatch(findBestMatch(cues, kw4), kw4.length)).toBe(false)
+  })
+
+  it('keeps genuine multi-keyword clusters and high-coverage short financial items', () => {
+    const cues = meeting({
+      900: 'awarding bid for reconstruction of the flagpole park lift station rehab project',
+      1500: 'putting a fishing station on Walden Park for anglers',
+    })
+
+    const decision = 'The City Council awarded the bid for the reconstruction of the Flagpole Park Lift Station to Winona Mechanical Incorporated.'
+    const kwDec = extractKeywords(decision)
+    const mDec = findBestMatch(cues, kwDec)
+    expect(mDec?.startSeconds).toBe(900)
+    expect(isConfidentMatch(mDec, kwDec.length)).toBe(true)
+
+    const fin = 'Walden Park fishing station'
+    const kwFin = extractKeywords(fin)
+    const mFin = findBestMatch(cues, kwFin)
+    expect(mFin?.startSeconds).toBe(1500)
+    expect(isConfidentMatch(mFin, kwFin.length)).toBe(true)
+  })
+
+  it('returns false for null or empty keyword count', () => {
+    expect(isConfidentMatch(null, 5)).toBe(false)
+    expect(isConfidentMatch({ startSeconds: 10, cueIndex: 0, keywords: ['a', 'b', 'c', 'd'], windowIndices: [0], score: 30 }, 0)).toBe(false)
   })
 })

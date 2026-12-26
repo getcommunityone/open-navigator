@@ -40,6 +40,11 @@ const STOPWORDS = new Set([
   'approval', 'item', 'agenda', 'request', 'requested', 'requesting', 'city',
   'county', 'member', 'members', 'mayor', 'chair', 'clerk', 'staff', 'public',
   'hearing', 'order', 'roll', 'call', 'present', 'aye', 'nay', 'yes',
+  // generic narrative words that collide across unrelated items (#5377)
+  'brought', 'back', 'potential', 'quickly', 'continue', 'continued',
+  'discussion', 'discussed', 'process', 'processed', 'further', 'future',
+  'more', 'like', 'come', 'very', 'just', 'first', 'second', 'third',
+  'work', 'lack', 'progress',
 ])
 
 const TOKEN_RE = /[a-z0-9]+/g
@@ -161,6 +166,21 @@ export function findBestMatchIndexed(index: CueIndex, keywords: string[]): CueMa
   }
 
   return best
+}
+
+/**
+ * Shared confidence gate for EvidenceLink pills and MeetingPlayer's "Jump to
+ * where this was discussed" button (#5377). Rejects weak 2-word / low-ratio
+ * overlaps on unrelated items (e.g. "economic development department" or
+ * "property owner legal") while keeping strong multi-keyword clusters on long
+ * summaries and high-coverage matches on short financial items.
+ */
+export function isConfidentMatch(match: CueMatch | null, keywordCount: number): boolean {
+  if (!match || keywordCount <= 0) return false
+  const count = match.keywords.length
+  if (count >= 4 && match.score >= 24) return true
+  if (count >= 3 && count / keywordCount >= 0.7 && match.score >= 18) return true
+  return false
 }
 
 // ---------------------------------------------------------------------------
