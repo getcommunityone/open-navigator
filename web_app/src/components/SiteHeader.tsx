@@ -23,6 +23,7 @@ import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
+import HeaderSearch from './HeaderSearch'
 import AlertBell from './AlertBell'
 import { ALERTS_PATH } from '../lib/siteAlerts'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
@@ -83,6 +84,18 @@ const HEADER_CSS = `
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: calc(100% - 8px); }
+.site-header .sh-search { display: none; }
+/* The search box needs a wide screen; narrower ones keep the Search link. */
+@media (min-width: 1200px) {
+  .site-header .sh-search { display: flex; align-items: center; flex: 1 1 0; min-width: 0; height: 36px; margin-left: auto; border: 1px solid #d6d3d1; border-radius: 999px; overflow: hidden; background: #fff; }
+  .site-header .sh-search:focus-within { border-color: ${TEAL_DARK}; }
+  .site-header .sh-search-kind { display: flex; align-items: center; gap: 4px; flex: none; padding-left: 12px; font-size: 12px; color: #57534e; white-space: nowrap; }
+  .site-header .sh-search select { border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: ${INK}; cursor: pointer; }
+  .site-header .sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; border-left: 1px solid #e7e5e4; padding: 0 10px; font: inherit; font-size: 14px; }
+  .site-header .sh-search button { display: grid; place-items: center; flex: none; width: 40px; height: 100%; border: 0; background: ${TEAL_DARK}; color: #fff; cursor: pointer; }
+  .site-header .sh-search ~ .sh-nav { margin-left: 0; }
+  .site-header .sh-nav .sh-navlink[href*="#search"] { display: none; }
+}
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
@@ -111,7 +124,7 @@ const HEADER_CSS = `
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
-.site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
+.site-header button:focus-visible, .site-header a:focus-visible, .site-header select:focus-visible, .site-header input:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
 /* Your Town and National are menu links like the others: the teal underline marks the section being read. */
 .site-header .sh-ptoggle { display: inline-flex; align-items: center; gap: 20px; max-width: 100%; }
 .site-header .sh-ptoggle-btn { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 6px 0; line-height: 20px; border: none; background: none; color: #3f3f3a; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
@@ -125,7 +138,8 @@ const HEADER_CSS = `
 .site-header .sh-ptoggle-town .sh-ptoggle-btn::after { display: none; }
 .site-header .sh-place-slot { display: flex; min-width: 0; max-width: 100%; flex: none; }
 .site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 20em; }
-.site-header .sh-ptoggle-btn[data-side="national"] { flex: none; }
+.site-header .sh-ptoggle-btn[data-side="feed"], .site-header .sh-ptoggle-btn[data-side="maps"], .site-header .sh-ptoggle-btn[data-side="reels"] { flex: none; }
+@media (max-width: 479px) { .site-header .sh-ptoggle { gap: 12px; } .site-header .sh-ptoggle-text { max-width: 6em; } }
 .site-header .sh-ptoggle-btn.sh-ptoggle-change { flex: none; padding: 6px 0 6px 4px; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn::after, .site-header .sh-ptoggle-town::after { transition: none; } }
@@ -356,20 +370,27 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     run()
   }
 
-  // Home is one page (#5385): the menu scrolls it, and from anywhere else opens it at that section.
+  // Feed, Your Town and Maps are pages; How it works and Search are sections under the feed (#5385).
   const onHome = location.pathname === '/'
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
-    : active === 'search' ? 'search' : active === 'places' ? 'town' : active === 'stories' ? 'national' : null
-  const currentSection = onHome ? (reached ?? (typeof document !== 'undefined' && document.querySelector('#town:not([data-asks])') ? 'town' : 'national')) : elsewhere
+    : active === 'search' ? 'search' : active === 'reels' ? 'reels' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
+  const currentSection: HomeSection | null = onHome ? (reached ?? 'feed') : elsewhere
   // A town page names its town, so Your Town goes to that town, not the saved one (#5385).
   const pageTown = pagePlace?.city ? pagePlace : null
+  const townQuery = pageTown ? `?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}` : carried
   const sectionHref = (section: HomeSection) =>
-    section === 'search'
-      ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
-      : section === 'town' && pageTown
-        ? `/?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}#town`
-        : `/${carried}#${section}`
+    section === 'feed'
+      ? homeHref
+      : section === 'reels'
+        ? '/reels'
+      : section === 'town'
+        ? `/your-town${townQuery}`
+        : section === 'maps'
+          ? '/maps'
+          : section === 'search'
+            ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
+            : `/${carried}#${section}`
   /** Glide to the search section: the mark tells a section already on screen to move there again. */
   const openSearch = () => {
     const href = sectionHref('search')
@@ -377,10 +398,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
   const goSection = (section: HomeSection) => onNavClick(() => {
     setShowLoginMenu(false)
+    if (section === 'feed') return goHome()
+    if (section === 'reels' || section === 'town' || section === 'maps') return navigate(sectionHref(section))
     if (section === 'search') return openSearch()
     const el = onHome ? document.getElementById(section) : null
-    // No town yet: Your Town asks for one.
-    if (onHome && !el && section === 'town') return openPicker()
     navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })
     jumpToSection(el)
   })
@@ -444,7 +465,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   /** On phones the account menu leads with the site links (#1566); hidden from 640px up by CSS. */
   const phoneNav = (
     <>
-      {([['town', 'Your Town'], ['national', 'National'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+      {([['feed', 'Feed'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
         <a
           key={section}
           href={sectionHref(section)}
@@ -498,6 +519,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         <div className="sh-place-slot">
           <HeaderPlaceScope onPickPlace={openPicker} pagePlace={pagePlace} nav={nav} />
         </div>
+
+        <HeaderSearch placeQuery={searchStartQuery(placeState)} />
 
         <nav className="sh-nav" aria-label="Main">
           {([['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (

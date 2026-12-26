@@ -9,6 +9,8 @@ import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
 import ScrollToTop from './components/ScrollToTop'
 import HomeV9 from './pages/HomeV9'
+import MapsPage from './pages/MapsPage'
+const ReelsPage = lazy(() => import('./pages/ReelsPage'))
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
@@ -268,8 +270,10 @@ function App() {
       <RouteMetaSync />
       <BoxFlightProvider>
       <Routes>
-      {/* v9 prototype homepage (single-column; has its own header) */}
+      {/* Home is the feed; Maps holds the data explorer and Data Stories. Both have their own header. */}
       <Route path="/" element={<HomeV9 />} />
+      <Route path="/maps" element={<MapsPage />} />
+      <Route path="/reels" element={<LazyRouteBoundary name="Reels"><ReelsPage /></LazyRouteBoundary>} />
 
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>

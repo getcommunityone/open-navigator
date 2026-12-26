@@ -1,10 +1,12 @@
 // Which header link is lit (#1191, #1513, #4138). Pure, so the rule is tested without rendering the header.
 // Each link opens its own page, so the route alone decides.
 
-export type NavKey = 'home' | 'stories' | 'places' | 'search'
+export type NavKey = 'home' | 'reels' | 'maps' | 'stories' | 'places' | 'search'
 
 /** The pages behind each header link: the path itself, and everything under it. */
 const SECTIONS: [NavKey, string[]][] = [
+  ['reels', ['/reels']],
+  ['maps', ['/maps', '/data-explorer']],
   ['stories', ['/stories', '/challenge']],
   ['places', ['/your-town', '/jurisdiction', '/this-week']],
   ['search', ['/search']],

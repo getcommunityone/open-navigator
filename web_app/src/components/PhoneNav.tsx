@@ -1,19 +1,20 @@
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Globe, Info, MapPin, Search } from 'lucide-react'
+import { Clapperboard, Map, MapPin, Newspaper, Search } from 'lucide-react'
 import type { HomeSection } from '../hooks/useSectionReached'
 import './PhoneNav.css'
 
-/** The header's four sections, on every phone page (#4138, #5205): each scrolls home to its section. */
+/** The header's menu, on every phone page (#4138, #5205). How it works is in the account menu: five fit. */
 export default function PhoneNav({ current, href, go }: {
   current: HomeSection | null
   href: (section: HomeSection) => string
   go: (section: HomeSection) => (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const items = [
+    { section: 'feed', label: 'Feed', Icon: Newspaper },
+    { section: 'reels', label: 'Reels', Icon: Clapperboard },
     { section: 'town', label: 'Your Town', Icon: MapPin },
-    { section: 'national', label: 'National', Icon: Globe },
-    { section: 'how-it-works', label: 'How it works', Icon: Info },
+    { section: 'maps', label: 'Maps', Icon: Map },
     { section: 'search', label: 'Search', Icon: Search },
   ] as const
   return (
