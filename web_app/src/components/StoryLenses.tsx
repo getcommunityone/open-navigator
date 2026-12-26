@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRightIcon, ChevronLeftIcon, BookmarkIcon } from '@heroicons/react/24/outline'
 import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid'
+import { type HeadlineDecision } from './HeadlineSummary'
+import { outcomeLabel } from '../utils/decisionOutcome'
 import MeetingThumbnail from './MeetingThumbnail'
 import { inferThumbnailKind, type ThumbnailKind } from '../lib/youtubeThumbnail'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
@@ -117,6 +119,8 @@ export interface ApiStat {
   tone?: Tone
 }
 export interface ApiCard {
+  /** The meeting's own recorded key decision; absent ⇒ no preview. */
+  decisions?: HeadlineDecision[]
   headline: string
   stats: ApiStat[]
   jurisdiction: string
@@ -149,6 +153,7 @@ export interface ApiCard {
 
 // Normalized card the grid renders, from either live API or demo fallback.
 export interface RenderCard {
+  decisions?: HeadlineDecision[]
   h: string
   stats: Stat[]
   juris: string
@@ -301,6 +306,19 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
           </p>
         )}
         {c.headline && <div className="mb-3">{c.headline}</div>}
+
+        {c.decisions?.map((d) => (
+          <div key={d.headline} className="mb-3 rounded-xl border border-[#e1ebe7] bg-[#f8faf9] p-2.5" data-testid="card-decision">
+            <p className="m-0 text-[11px] font-semibold text-[#1a6b6b]">Key decision</p>
+            <p className="m-0 mt-0.5 line-clamp-3 text-[13.5px] font-medium leading-snug text-[#1c1917]">{d.headline}</p>
+            {/* The record's own words for the outcome, as the town page shows them; none recorded ⇒ no chip. */}
+            {outcomeLabel(d.outcome) && (
+              <span className="mt-1.5 inline-flex rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                {outcomeLabel(d.outcome)}
+              </span>
+            )}
+          </div>
+        ))}
 
         <div className="mb-3 flex flex-wrap gap-2">
           {c.stats.map((s) => {
@@ -546,6 +564,7 @@ export function toRenderCards(apiCards: ApiCard[], unscoped: boolean): RenderCar
     excerptLabel: c.description && c.description_label ? c.description_label : undefined,
     badge: c.status || undefined,
     meetingType: c.meeting_type || undefined,
+    decisions: c.decisions,
   }))
   const distinctStates = new Set(base.map((c) => c.stateCode).filter(Boolean))
   const showState = unscoped || distinctStates.size > 1

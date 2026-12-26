@@ -72,8 +72,14 @@ export function meetingToCard(m: MeetingCard): ApiCard {
       status: AI_SUMMARY_LABEL,
     }
   }
+  // What an analyzed meeting decided, from its own record (never written here), with the vote when one was counted.
+  const lead = analyzed ? m.lead_decision : null
+  const leadHeadline = lead?.decision_headline?.trim()
+  if (leadHeadline && lead?.yes != null && lead.no != null && lead.yes + lead.no > 0)
+    stats.unshift({ value: `${lead.yes}–${lead.no}`, label: 'Vote', tone: 'plain' })
   return {
     headline: m.title || 'Untitled meeting',
+    decisions: leadHeadline ? [{ headline: leadHeadline, outcome: lead?.outcome ?? null }] : undefined,
     stats,
     jurisdiction: m.city || m.jurisdiction || '',
     date: m.date || undefined,

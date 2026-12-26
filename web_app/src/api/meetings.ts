@@ -6,7 +6,17 @@ import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export type MeetingSort = 'recent' | 'interesting' | 'decisions'
 
+/** The lead decision GET /api/meetings returns for an analyzed meeting (only the fields a card shows). */
+export interface LeadDecision {
+  decision_headline: string
+  outcome?: string | null
+  yes?: number | null
+  no?: number | null
+}
+
 export interface MeetingCard extends HeadlineFields {
+  /** Lead decision of an analyzed meeting; null when absent. */
+  lead_decision?: LeadDecision | null
   /** event_meeting_id; null for a meeting that isn't analyzed yet (no meeting page). */
   meeting_id: number | null
   title: string | null
