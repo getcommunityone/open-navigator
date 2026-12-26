@@ -23,9 +23,9 @@ export default function DateBadge({ date, muted = false, className = '' }: Props
       } ${className}`}
     >
       <span className="sr-only">{parts.full}</span>
-      <span aria-hidden="true" className="text-[11px] font-bold uppercase tracking-wider">{parts.month}</span>
+      <span aria-hidden="true" className="text-[11px] font-bold tracking-wide">{parts.month}</span>
       <span aria-hidden="true" className="my-0.5 text-2xl font-bold">{parts.day}</span>
-      <span aria-hidden="true" className="text-[11px] font-semibold uppercase tracking-wider">{parts.weekday}</span>
+      <span aria-hidden="true" className="text-[11px] font-semibold tracking-wide">{parts.weekday}</span>
     </time>
   )
 }
