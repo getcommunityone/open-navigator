@@ -19,7 +19,7 @@ import '../../components/place/StoryCard.css'
 import type { StreetFocus } from '../../components/stance/pointLayers'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlacePublicSafety, usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
-import { topicPicture } from '../../utils/storyPictures'
+import { distinctStoryPictures, topicPicture, type StoryPictureName } from '../../utils/storyPictures'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { townLabel, useTown } from './TownLayout'
@@ -221,9 +221,9 @@ export function PublicSafetyBody({
   )
 }
 
-function PublicSafetyHeroCard({ item }: { item: PublicSafetyNewsItem }) {
+function PublicSafetyHeroCard({ item, picture: chosen }: { item: PublicSafetyNewsItem; picture?: StoryPictureName }) {
   const label = newsTopicLabel(item.topic_slug)
-  const picture = topicPicture({ query_id: item.topic_slug, name: label })
+  const picture = chosen ?? topicPicture({ query_id: item.topic_slug, name: label })
   const meta = [item.publisher, item.story_at ? shortDate(item.story_at) : null].filter(Boolean).join(' • ')
   return (
     <article className="story-card" style={{ '--i': 0 } as CSSProperties} data-testid="public-safety-hero">
@@ -245,10 +245,10 @@ function PublicSafetyHeroCard({ item }: { item: PublicSafetyNewsItem }) {
   )
 }
 
-function PublicSafetyTile({ item }: { item: PublicSafetyNewsItem }) {
+function PublicSafetyTile({ item, picture: chosen }: { item: PublicSafetyNewsItem; picture?: StoryPictureName }) {
   const label = newsTopicLabel(item.topic_slug)
   const Icon = TOPIC_ICONS[item.topic_slug] ?? Shield
-  const picture = topicPicture({ query_id: item.topic_slug, name: label })
+  const picture = chosen ?? topicPicture({ query_id: item.topic_slug, name: label })
   const meta = [item.publisher, item.story_at ? shortDate(item.story_at) : null].filter(Boolean).join(' • ')
   return (
     <article
@@ -283,6 +283,9 @@ export function PublicSafetyNewsSection({
 }) {
   if (items.length === 0) return null
   const [lead, ...rest] = items
+  const pics = distinctStoryPictures(
+    items.map((item) => topicPicture({ query_id: item.topic_slug, name: newsTopicLabel(item.topic_slug) })),
+  )
   return (
     <section aria-labelledby="public-safety-news" data-testid="public-safety-news">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2">
@@ -297,13 +300,13 @@ export function PublicSafetyNewsSection({
         Crime, fire, EMS and police-policy coverage for this place. Headlines naming private people are withheld.
       </p>
       <div className="mt-4">
-        <PublicSafetyHeroCard item={lead} />
+        <PublicSafetyHeroCard item={lead} picture={pics[0]} />
       </div>
       {rest.length > 0 && (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="public-safety-tiles">
-          {rest.map((item) => (
+          {rest.map((item, idx) => (
             <li key={`${item.news_item_id}-${item.topic_slug}`}>
-              <PublicSafetyTile item={item} />
+              <PublicSafetyTile item={item} picture={pics[idx + 1]} />
             </li>
           ))}
         </ul>

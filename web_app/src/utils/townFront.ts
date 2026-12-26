@@ -1,5 +1,6 @@
 // What a town's front page leads with (#4204): the records of its newest week with meetings, in the edition's own order.
 import type { EditionDetail, EditionLine } from '../api/editions'
+import type { NewsResponse } from '../api/news'
 import type { UpcomingMeeting } from '../api/townUpcomingMeetings'
 import { meetingPageHref, readMeetingHref } from '../lib/meetingHref'
 
@@ -7,12 +8,32 @@ function byRank(lines: EditionLine[] | undefined): EditionLine[] {
   return [...(lines ?? [])].filter((l) => l.title && l.title.trim()).sort((a, b) => a.rank_in_section - b.rank_in_section)
 }
 
-/** Up to three stories: the week's decisions first, then its meetings. A meeting a decision already came from isn't repeated. */
+export const normalizeStoryTitle = (title: string | null | undefined): string =>
+  (title ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+
+/** Drop news stories already shown in another section of the same page (#5346). */
+export function excludeNewsStories(data: NewsResponse | undefined, ids: Iterable<string>): NewsResponse | undefined {
+  if (!data) return data
+  const drop = new Set(ids)
+  if (drop.size === 0) return data
+  const items = data.items.filter((item) => !drop.has(item.news_story_id))
+  return items.length === data.items.length ? data : { ...data, items }
+}
+
+/** Up to three stories: the week's decisions first, then its meetings. Never repeats a meeting or title (#5346). */
 export function topStories(edition: EditionDetail | null | undefined, max = 3): EditionLine[] {
   if (!edition) return []
-  const decisions = byRank(edition.sections.decisions)
-  const used = new Set(decisions.slice(0, max).map((l) => videoIdOf(l)).filter(Boolean))
-  const meetings = byRank(edition.sections.meetings).filter((l) => !used.has(videoIdOf(l)))
+  const seenTitles = new Set<string>()
+  const keepUnique = (lines: EditionLine[]) =>
+    lines.filter((l) => {
+      const norm = normalizeStoryTitle(l.title)
+      if (norm && seenTitles.has(norm)) return false
+      if (norm) seenTitles.add(norm)
+      return true
+    })
+  const decisions = keepUnique(byRank(edition.sections.decisions)).slice(0, max)
+  const used = new Set(decisions.map((l) => videoIdOf(l)).filter(Boolean))
+  const meetings = keepUnique(byRank(edition.sections.meetings).filter((l) => !used.has(videoIdOf(l))))
   return [...decisions, ...meetings].slice(0, max)
 }
 

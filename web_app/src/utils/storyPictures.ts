@@ -173,6 +173,43 @@ export const topicPicture = (t: { query_id?: string | null; name: string }): Sto
 export const questionPicture = (q: { canonical_text?: string | null; primary_theme?: string | null }): StoryPictureName =>
   storyPicture({ title: q.canonical_text ?? '', source_kind: 'decision', subject: (q.primary_theme ?? '').replace(/_/g, ' ') })
 
+const PICTURE_NEIGHBORS: Partial<Record<StoryPictureName, readonly StoryPictureName[]>> = {
+  'public-meeting': ['city-hall', 'laws', 'budget-and-taxes', 'zoning-and-land-use', 'community-center' as StoryPictureName].filter(
+    (n): n is StoryPictureName => (STORY_PICTURES as readonly string[]).includes(n),
+  ),
+  'public-safety': ['fire-and-ambulance', 'street-cameras', 'city-hall', 'laws', 'streets-and-traffic'],
+  'city-hall': ['laws', 'budget-and-taxes', 'public-meeting', 'zoning-and-land-use', 'shops-and-business'],
+  housing: ['construction', 'zoning-and-land-use', 'streets-and-traffic', 'city-hall', 'parks'],
+  'streets-and-traffic': ['bike-lanes', 'roundabouts', 'buses', 'parking', 'construction'],
+  'budget-and-taxes': ['city-hall', 'shops-and-business', 'construction', 'laws', 'schools'],
+  'zoning-and-land-use': ['construction', 'housing', 'city-hall', 'parks', 'streets-and-traffic'],
+  'shops-and-business': ['construction', 'bars-and-restaurants', 'events', 'city-hall', 'budget-and-taxes'],
+  schools: ['libraries', 'sports-fields', 'buses', 'parks', 'city-hall'],
+  events: ['arts', 'parks', 'shops-and-business', 'city-hall', 'sports-fields'],
+}
+
+/** Pick `primary` if unused, else the first unused related picture, else the first unused picture overall (#5346). */
+export function pickDistinctPicture(primary: StoryPictureName, used: ReadonlySet<StoryPictureName>): StoryPictureName {
+  if (!used.has(primary)) return primary
+  for (const alt of PICTURE_NEIGHBORS[primary] ?? []) {
+    if (!used.has(alt)) return alt
+  }
+  for (const candidate of STORY_PICTURES) {
+    if (!used.has(candidate)) return candidate
+  }
+  return primary
+}
+
+/** Keep the first card's primary picture and choose distinct neighbors for any duplicates in the same row (#5346). */
+export function distinctStoryPictures(primaries: readonly StoryPictureName[]): StoryPictureName[] {
+  const used = new Set<StoryPictureName>()
+  return primaries.map((primary) => {
+    const picked = pickDistinctPicture(primary, used)
+    used.add(picked)
+    return picked
+  })
+}
+
 /** A story's picture: its title's own words first, then its broad subject, then city hall (decision) or public meeting. */
 export function storyPicture(line: Pick<EditionLine, 'title' | 'source_kind' | 'subject'>): StoryPictureName {
   const title = NAMES.reduce((t, name) => t.replace(name, ' '), line.title ?? '')
