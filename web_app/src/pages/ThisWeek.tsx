@@ -146,11 +146,15 @@ function DecisionLine({ line }: { line: EditionLine }) {
 export function countsLine(
   e: { meeting_count: number; decision_count: number; pending_analysis_count: number },
   meetingLines: { decision_count?: number | null }[] = [],
+  listedDecisions?: number,
 ): string {
   const recorded = `${plural(e.meeting_count, 'meeting')} recorded`
-  const found = e.decision_count || decisionsInMeetings(meetingLines)
-  if (found === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
-  return `${recorded} · ${plural(found, 'decision')} found`
+  const known = listedDecisions ?? (e.decision_count || decisionsInMeetings(meetingLines))
+  if (listedDecisions === 0 && (e.decision_count > 0 || decisionsInMeetings(meetingLines) > 0)) {
+    return recorded
+  }
+  if (known === 0 && e.pending_analysis_count >= e.meeting_count) return `${recorded} · decisions not read yet`
+  return `${recorded} · ${plural(known, 'decision')} found`
 }
 
 function decisionsInMeetings(lines: { decision_count?: number | null }[]): number {
@@ -182,13 +186,20 @@ function MeetingLine({ line }: { line: EditionLine }) {
 
 function TopicLine({ line }: { line: EditionLine }) {
   const to = storyLink(line)
+  const title = to && !line.summary ? (
+    <Link to={to} className="font-semibold text-gray-900 hover:underline">
+      {line.title}
+    </Link>
+  ) : (
+    <span className="font-semibold">{line.title}</span>
+  )
   return (
     <li className="py-3">
       <p className="text-gray-900">
-        <span className="font-semibold">{line.title}</span> came up in {plural(line.meeting_count ?? 1, 'meeting')}
+        {title} came up in {plural(line.meeting_count ?? 1, 'meeting')}
       </p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      {to && (
+      {to && line.summary && (
         <Link to={to} className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
           Hear it in the meeting
         </Link>
@@ -397,7 +408,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
           </p>
         ) : (
           <p className="mt-2 text-gray-700" data-testid="counts">
-            {countsLine(edition, section('meetings'))}
+            {countsLine(edition, section('meetings'), section('decisions').length)}
           </p>
         )}
         {edition.pending_analysis_count > 0 && edition.pending_analysis_count < edition.meeting_count && (
@@ -438,7 +449,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
         </>
       ) : (
         <>
-          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty={noDecisionsText(edition, section('meetings'))} testId="decisions" />
+          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty={null} testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
           {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
           <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />

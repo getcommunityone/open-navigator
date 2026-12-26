@@ -407,3 +407,53 @@ describe('a week whose recordings are not read yet (#5243)', () => {
     expect(html).not.toContain('0 decisions found')
   })
 })
+
+describe('decision count matches listed decisions and hides empty card (#5386)', () => {
+  it('omits the decision count and hides Decisions made when meetings sum decisions but the list is empty', () => {
+    const e = edition({
+      meeting_count: 6,
+      decision_count: 0,
+      pending_analysis_count: 0,
+      sections: {
+        decisions: [],
+        meetings: [
+          line('meetings', 'meeting', 1, { title: 'Council A', decision_count: 20 }),
+          line('meetings', 'meeting', 2, { title: 'Council B', decision_count: 13 }),
+        ],
+        topics: [line('topics', 'topic', 1, { title: 'Housing', meeting_count: 2, summary: null, start_seconds: 95 })],
+        next_week: [],
+        analysed_since: [],
+      },
+    })
+    const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
+    expect(html).toContain('6 meetings recorded')
+    expect(html).not.toContain('33 decisions found')
+    expect(html).not.toContain('data-testid="decisions"')
+    expect(html).not.toContain('Decisions made')
+    // Without a summary, the topic title itself links to the meeting moment instead of repeating "Hear it in the meeting".
+    expect(html).toContain('href="/meetings/video/abcdefghijk?t=95"')
+    expect(html).not.toContain('Hear it in the meeting')
+  })
+
+  it('uses the count of listed decision records when decisions are present', () => {
+    const e = edition({
+      meeting_count: 2,
+      decision_count: 5,
+      pending_analysis_count: 0,
+      sections: {
+        decisions: [
+          line('decisions', 'decision', 1, { title: 'One' }),
+          line('decisions', 'decision', 2, { title: 'Two' }),
+        ],
+        meetings: [],
+        topics: [],
+        next_week: [],
+        analysed_since: [],
+      },
+    })
+    const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
+    expect(html).toContain('2 meetings recorded · 2 decisions found')
+    expect(html).not.toContain('5 decisions found')
+    expect(html).toContain('data-testid="decisions"')
+  })
+})
