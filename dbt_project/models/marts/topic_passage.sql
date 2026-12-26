@@ -4,7 +4,6 @@
         incremental_strategy='merge',
         unique_key='topic_passage_id',
         indexes=[
-          {'columns': ["passage_tsv"], 'type': 'gin'},
           {'columns': ["topic_id", "video_id"], 'type': 'btree'},
           {'columns': ["state_code"], 'type': 'btree'}
         ],
@@ -34,6 +33,10 @@
     overlap and are kept, so no hit loses its context. A topic meeting with more than 100 hits is rare and loses only
     the names said beyond its 100th hit.
 
+    PERIOD: meetings of the last 12 months (var topic_passage_months). The nonprofit match keeps each organization's most
+    recent mention, and every topic meeting since the start would be about 8.4 million rows and 8 GB, against about 2
+    million rows and 2 GB. topic_passage_sync() keeps only passages whose topic link is still in the period.
+
     INCREMENTAL: the links are topic_transcript_link's (topic_id, video_id) rows. An incremental run cuts only links with
     no passage row yet (anti-join on this table: a link whose transcript has no hit leaves no row and is cut again, cheap
     because it is one regex miss). topic_passage_sync() deletes passages of links that left topic_transcript_link. Run it
@@ -44,6 +47,7 @@
 */
 
 {%- set max_passages = 100 -%}
+{%- set window_months = var('topic_passage_months', 12) | int -%}
 {%- set half_window = 125 -%}
 
 with
@@ -71,8 +75,9 @@ topic_rx as (
 link as (
     select l.topic_id::integer as topic_id, l.video_id, l.state_code, l.state
     from {{ ref('topic_transcript_link') }} as l
+    where l.event_date >= current_date - interval '{{ window_months }} months'
     {% if is_incremental() %}
-    where not exists (
+      and not exists (
         select 1 from {{ this }} as x where x.topic_id = l.topic_id and x.video_id = l.video_id
     )
     {% endif %}
@@ -106,6 +111,7 @@ cut as (
         select
             regexp_split_to_array(d.content, r.rx, 'i') as pieces,
             array(select m[1] from regexp_matches(d.content, r.rx, 'gi') as m) as hits
+        offset 0  -- keeps this a step of its own: folded into `windowed`, both regexes ran again for every passage
     ) as h
 ),
 

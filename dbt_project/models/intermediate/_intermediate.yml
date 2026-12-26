@@ -2646,6 +2646,32 @@ models:
       - name: dbt_loaded_at
         description: "Timestamp when dbt built this row."
 
+  - name: int_topic_organization__name_candidate
+    description: >
+      The nonprofits whose name can be looked for in meetings (#1364): one row per master_org_id. The cleaned name is long
+      enough, is held by no other nonprofit in its state and has a word that is rare in topic passages, and the nonprofit
+      is in a city with a topic meeting or tied to a topic by a rule. Read by int_topic_organization__named_in_meeting.
+      Rebuilt when the organizations are, not each night.
+    columns:
+      - name: master_org_id
+        description: "The nonprofit's master id (mdm_organization). The key."
+        data_tests:
+          - not_null
+          - unique
+      - name: state_code
+        description: "The nonprofit's 2-letter state code."
+        data_tests:
+          - not_null
+      - name: city_norm
+        description: "The nonprofit's city, lower case (mdm_organization.city_norm)."
+      - name: org_name
+        description: "The nonprofit's name as filed."
+      - name: clean
+        description: "The name in lower case without punctuation, Inc, Corp, LLC or The: what the passage must hold."
+      - name: rare_lexeme
+        description: "The name's rarest indexed word across topic passages: the word its passages are looked up by."
+        data_tests:
+          - not_null
   - name: int_topic_organization__named_in_meeting
     description: >
       Nonprofits named in a recorded meeting on a curated topic, close to the topic's words, in their own state

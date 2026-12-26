@@ -7,7 +7,7 @@ models:
   - name: topic_passage
     description: >
       One row per (topic_id, video_id, passage_no): the transcript's own words, about 125 characters either side of a
-      hit of the curated topic's phrases (first 100 hits per topic meeting). Built incrementally, only for topic
+      hit of the curated topic's phrases (first 100 hits per topic meeting), for meetings of the last 12 months. Built incrementally, only for topic
       meetings not yet cut. Read by int_topic_organization__named_in_meeting to find nonprofits named near the topic.
     config:
       materialized: incremental
@@ -75,5 +75,5 @@ models:
         constraints:
           - type: not_null
       - name: passage_tsv
-        description: "to_tsvector('english', passage_text); GIN indexed."
+        description: "to_tsvector('english', passage_text). Read whole by the nonprofit match, so it has no index of its own."
         data_type: tsvector
