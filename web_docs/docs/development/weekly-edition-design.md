@@ -88,7 +88,9 @@ edition summaries (`api/routes/editions.py`, #5338), `meeting_count`, `pending_a
 `last_meeting_week_start` reconcile with any late-arriving meeting rows in `weekly_edition_item`
 (`section IN ('meetings', 'analysed_since')`, `source_kind = 'meeting'`, grouped by `date_trunc('week', occurred_on)`),
 and `GET /api/editions/{jurisdiction_id}/{week_start}` also includes those late-arriving meeting lines under
-`meetings` so the edition page matches the archive count.
+`meetings` so the edition page matches the archive count. For the weekly email (`core_lib.notify.editions`, #5337),
+when an append-only edition row has `decision_count = 0`, `PlaceWeek.decision_count` falls back to summing
+`decision_count` across that edition's `meetings` lines, matching the web page's `countsLine`.
 
 ## Rules
 
