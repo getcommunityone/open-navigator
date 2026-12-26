@@ -33954,7 +33954,7 @@ export interface operations {
                 state?: string | null;
                 /** @description Place name (ILIKE on jurisdiction_name). */
                 city?: string | null;
-                /** @description Free text (ILIKE) over title, body and summary. */
+                /** @description Free text (ILIKE) over title, body and topic names. */
                 q?: string | null;
                 /** @description Leave out recordings we also analysed ourselves. */
                 exclude_ours?: boolean;

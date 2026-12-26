@@ -17,9 +17,11 @@ export function meetingNameKey(title: string, placeName = ''): string {
   if (placeName) s = s.split(placeName.toLowerCase()).join(' ')
   return s
     .replace(/\d{1,4}([/.-]\d{1,4}){1,2}/g, ' ')
-    .replace(/\d+(st|nd|rd|th)?\b/g, ' ')
+    // A district, ward, precinct or part number tells two meetings apart, so it stays; other numbers are dates.
+    .replace(/\b(district|ward|precinct|part|zone|area)\s+(\d+)/g, '$1 n$2n')
+    .replace(/\b\d+(st|nd|rd|th)?\b/g, ' ')
     .replace(MONTH_WORDS, ' ')
-    .replace(/[^a-z\s]/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
     .replace(FILLER_WORDS, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -48,14 +50,14 @@ export function latestMeetingRows(meetings: MeetingCard[], max = 5, placeName = 
     const title = (m.title || m.record_label || '').trim()
     const generic = !title || GENERIC_RECORD_TITLE.test(title)
     const day = m.date ?? ''
-    // A bare "Agenda" on a day with a named meeting is that meeting's paperwork.
-    if (generic && isPlatformMeeting(m) && meetings.some((o) => o !== m && o.date === m.date && !GENERIC_RECORD_TITLE.test((o.title || '').trim()))) continue
     const key = generic ? title.toLowerCase() : meetingNameKey(title, placeName)
     // One name inside the other counts only between a recording and the government's records for it, so "City Council"
     // and "City Council Finance Committee" on one day stay two meetings.
     const same = out.find(
       (r) =>
         r.day === day &&
+        // Two different recordings are two meetings, whatever they are called.
+        !(r.meeting.video_id && m.video_id && r.meeting.video_id !== m.video_id) &&
         (r.key === key ||
           (isPlatformMeeting(r.meeting) !== isPlatformMeeting(m) &&
             key.length >= 6 &&
@@ -72,8 +74,21 @@ export function latestMeetingRows(meetings: MeetingCard[], max = 5, placeName = 
       }
       continue
     }
-    if (out.length >= max) continue
     out.push({ meeting: m, records: null, key, day })
   }
-  return out.map(({ meeting, records }) => ({ meeting, records }))
+  // A bare "Agenda" is a named meeting's paperwork only when that day has exactly one; it then carries the link.
+  const bare = (r: LatestMeetingRow) =>
+    isPlatformMeeting(r.meeting) && GENERIC_RECORD_TITLE.test((r.meeting.title || r.meeting.record_label || '').trim())
+  const dropped = new Set<(typeof out)[number]>()
+  for (const r of out.filter(bare)) {
+    const named = out.filter((o) => o !== r && o.day === r.day && !bare(o))
+    if (named.length === 1 && !named[0]!.records) {
+      named[0]!.records = r.meeting
+      dropped.add(r)
+    }
+  }
+  return out
+    .filter((r) => !dropped.has(r))
+    .slice(0, max)
+    .map(({ meeting, records }) => ({ meeting, records }))
 }

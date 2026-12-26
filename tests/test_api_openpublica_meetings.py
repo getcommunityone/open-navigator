@@ -247,3 +247,12 @@ def test_recent_card_for_openpublica_links_its_page() -> None:
     card = mb._build_card(_Row(row))
     assert card.source == "openpublica" and card.openpublica_meeting_id == MID
     assert card.meeting_id is None and card.decision_count == 0
+
+
+def test_search_never_matches_the_unredacted_summary(client) -> None:
+    """The summary is redacted on the way out, so matching it would let a search for a private name find a meeting."""
+    conn = _Conn()
+    client(conn, "/api/openpublica/meetings", {"q": "John Smith"})
+    sql = str(conn.__dict__)
+    assert "m.title ILIKE" in sql
+    assert "m.summary ILIKE" not in sql

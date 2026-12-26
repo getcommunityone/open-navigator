@@ -221,6 +221,7 @@ export default function DataStories() {
               scopeQuery={q}
               timeline={timeline?.data}
               timelinePending={timeline?.isPending ?? true}
+              timelineError={timeline?.isError ?? false}
               facts={factsFor(storyFactsSlug(card))}
               yoy={yoy}
               isLead={card.key === lead?.key}

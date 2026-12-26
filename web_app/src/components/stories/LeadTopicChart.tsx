@@ -76,9 +76,8 @@ export default function LeadTopicChart({
         scope,
         trend,
         totalMeetings,
-        pending: timelinePending,
       }),
-    [slug, card.title, scope, trend, totalMeetings, timelinePending],
+    [slug, card.title, scope, trend, totalMeetings],
   )
 
   const placeLabel = storyScopeLabel(scope)
@@ -111,16 +110,20 @@ export default function LeadTopicChart({
     )
   }
 
+  // A gap is a break in the line, not a colour, so it is said in words.
+  if (trend.hasComparableTrend && trend.excludedInteriorYears.length > 0) {
+    dekParts.push(`The line breaks at ${trend.excludedInteriorYears.join(', ')}: too few meetings to compare.`)
+  }
+
   const legend: LegendItem[] = trend.hasComparableTrend
     ? [
         { key: 'share', label: `Share of recorded meetings on ${card.title.toLowerCase()} (%)`, color: SERIES_COLOR, shape: 'line' },
         { key: 'point', label: 'Comparable year (≥ 20 recorded & ≥ 3 topic meetings)', color: SERIES_COLOR, shape: 'dot' },
         ...(trend.hasThin ? [{ key: 'thin', label: 'Thin recording coverage that year', color: SERIES_COLOR, shape: 'ring' as const }] : []),
-        ...(trend.excludedInteriorYears.length > 0
-          ? [{ key: 'gap', label: `Gap (${trend.excludedInteriorYears.join(', ')}): below comparison threshold`, color: '#94a3b8', shape: 'box' as const }]
-          : []),
       ]
-    : [{ key: 'count', label: `Plain count of recorded meetings mentioning ${card.title.toLowerCase()}`, color: SERIES_COLOR, shape: 'square' }]
+    : totalMeetings != null
+      ? [{ key: 'count', label: `Plain count of recorded meetings mentioning ${card.title.toLowerCase()}`, color: SERIES_COLOR, shape: 'square' }]
+      : []
 
   const sourceLine = (
     <>

@@ -29,7 +29,7 @@ export default function OpenPublicaMeetingsSection({
   const [page, setPage] = useState(0)
   const [draft, setDraft] = useState('')
   const [q, setQ] = useState('')
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData } = useQuery({
     queryKey: ['openpublica-meetings', jurisdictionId, page, q],
     queryFn: () =>
       fetchOpenPublicaMeetings({ jurisdictionId, q: q || undefined, limit: PAGE, offset: page * PAGE }),
@@ -74,7 +74,7 @@ export default function OpenPublicaMeetingsSection({
             if (e.target.value === '') search('')
           }}
           aria-label="Search past meetings"
-          placeholder="Search by topic, board or word"
+          placeholder="Search by topic or board"
           className="min-h-[44px] w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900"
         />
         <button
@@ -85,11 +85,11 @@ export default function OpenPublicaMeetingsSection({
         </button>
       </form>
       <p role="status" className="mb-2 text-sm text-gray-600" data-testid="past-meetings-count">
-        {isLoading
+        {isLoading || isPlaceholderData
           ? 'Searching…'
           : isError
             ? 'The search didn’t load. Please try again.'
-            : `${total.toLocaleString('en-US')} ${total === 1 ? 'meeting' : 'meetings'}${q ? ` matching “${q}” in the title, board or summary` : ''}`}
+            : `${total.toLocaleString('en-US')} ${total === 1 ? 'meeting' : 'meetings'}${q ? ` matching “${q}” in the title, board or topics` : ''}`}
       </p>
       <div className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white empty:hidden">
         {(data?.items ?? []).map((m) => (

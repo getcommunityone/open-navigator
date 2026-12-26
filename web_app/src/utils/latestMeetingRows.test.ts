@@ -28,3 +28,20 @@ describe('latestMeetingRows (#5402)', () => {
     expect(latestMeetingRows([m('A board', '2026-12-03'), m('B board', '2026-12-02'), m('C board', '2026-12-01')], 2)).toHaveLength(2)
   })
 })
+
+describe('latestMeetingRows keeps real meetings apart', () => {
+  const rec = (title: string, video_id: string) => ({ title, date: '2026-12-15', video_id }) as MeetingCard
+  const agenda = { title: 'Agenda', date: '2026-12-15', source: 'platform' } as MeetingCard
+
+  it('never merges two recordings, or two districts', () => {
+    expect(latestMeetingRows([rec('City Council', 'a'), rec('City Council', 'b')])).toHaveLength(2)
+    expect(meetingNameKey('District 1 Town Hall')).not.toBe(meetingNameKey('District 2 Town Hall'))
+  })
+
+  it('folds a bare agenda into the one named meeting of its day, and keeps it when there are two', () => {
+    const one = latestMeetingRows([agenda, rec('City Council', 'a')])
+    expect(one).toHaveLength(1)
+    expect(one[0]!.records).toBe(agenda)
+    expect(latestMeetingRows([agenda, rec('City Council', 'a'), rec('Planning Board', 'b')])).toHaveLength(3)
+  })
+})

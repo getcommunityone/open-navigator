@@ -259,9 +259,8 @@ export function buildTopicFinding(params: {
   scope: StoryScope
   trend: TopicTrendSummary
   totalMeetings: number | null
-  pending: boolean
 }): FindingCopy {
-  const { slug, title, scope, trend, totalMeetings, pending } = params
+  const { slug, title, scope, trend, totalMeetings } = params
   const lower = title.toLowerCase()
   const placeAdj = scopeAdjective(scope)
   const inPlace = inScopePhrase(scope)
@@ -318,7 +317,8 @@ export function buildTopicFinding(params: {
   }
 
   // Under threshold (or loading): never invent a trend or share.
-  if (pending && totalMeetings == null) {
+  // No count means loading or a failed read: a neutral title, never "no meetings".
+  if (totalMeetings == null) {
     return {
       headline: `${title} · ${storyScopeLabel(scope)}`,
       deltaCue: null,
@@ -326,7 +326,7 @@ export function buildTopicFinding(params: {
     }
   }
 
-  const n = totalMeetings ?? 0
+  const n = totalMeetings
   const headline =
     n > 0
       ? `${title} came up in ${fmt(n)} recorded ${n === 1 ? 'meeting' : 'meetings'} ${inPlace}`

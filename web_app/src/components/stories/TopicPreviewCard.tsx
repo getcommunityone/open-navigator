@@ -30,6 +30,7 @@ interface Props {
   scopeQuery: string
   timeline: TopicTimelineResponse | undefined
   timelinePending: boolean
+  timelineError: boolean
   facts: TopicCaptionFacts | undefined
   yoy: YoyResponse | undefined
   isLead: boolean
@@ -165,6 +166,7 @@ export default function TopicPreviewCard({
   scopeQuery,
   timeline,
   timelinePending,
+  timelineError,
   facts,
   yoy,
   isLead,
@@ -187,9 +189,8 @@ export default function TopicPreviewCard({
         scope,
         trend,
         totalMeetings,
-        pending: timelinePending,
       }),
-    [slug, card.title, scope, trend, totalMeetings, timelinePending],
+    [slug, card.title, scope, trend, totalMeetings],
   )
 
   const freshness = formatFreshnessDate(yoy, scopedTimeline)
@@ -255,7 +256,11 @@ export default function TopicPreviewCard({
               <span className="sb-under-count">
                 {totalMeetings != null ? `${fmt(totalMeetings)} ${totalMeetings === 1 ? 'meeting' : 'meetings'}` : '—'}
               </span>
-              <span className="sb-under-label">not enough meetings to compare yet</span>
+              <span className="sb-under-label">
+                {(timelineError && !scopedTimeline) || totalMeetings == null
+                  ? 'the yearly figures could not be loaded'
+                  : 'not enough meetings to compare yet'}
+              </span>
             </div>
           )}
         </div>

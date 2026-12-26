@@ -1,6 +1,6 @@
 // "Decisions made" for a week whose edition lists none itself (#5386, #5402): the decisions on each of the week's meeting
-// records. The number in the heading is the number of rows listed, from the same records; while any meeting is loading or
-// could not be read there is no number and no card.
+// records. The number in the heading is the number of rows listed. The card shows only when each meeting's rows also
+// equal the count on its line below (#5103); while any meeting is loading, fails or disagrees there is no card.
 import { useQueries } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import type { EditionLine } from '../../api/editions'
@@ -33,7 +33,9 @@ export default function WeekMeetingDecisions({ meetings }: { meetings: EditionLi
       retry: 1,
     })),
   })
-  if (read.length === 0 || queries.some((q) => !q.data)) return null
+  const agrees = (m: EditionLine, i: number) =>
+    queries[i]!.data?.filter((d) => d.headline?.trim()).length === m.decision_count
+  if (read.length === 0 || !read.every(agrees)) return null
 
   const rows = read.flatMap((m, i) =>
     queries[i]!.data!.filter((d) => d.headline?.trim()).map((d) => ({ ...d, meeting: m.title ?? m.body_name ?? 'Meeting' })),
