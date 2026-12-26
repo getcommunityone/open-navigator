@@ -15,6 +15,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
 import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
+import ListingResults from '../components/search/ListingResults'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
@@ -51,6 +52,8 @@ import {
   MegaphoneIcon,
   NewspaperIcon,
   EnvelopeIcon,
+  LifebuoyIcon,
+  CalendarDaysIcon,
   DocumentMagnifyingGlassIcon,
   QuestionMarkCircleIcon
 } from '@heroicons/react/24/outline'
@@ -89,6 +92,8 @@ type SearchResultType =
   | 'grant_opportunity'
   | 'news'
   | 'newsletter'
+  | 'public_help'
+  | 'event'
   | 'question'
 
 interface SearchResult {
@@ -141,6 +146,8 @@ interface SearchResponse {
     grant_opportunities?: number
     news?: number
     newsletters?: number
+    public_help?: number
+    events?: number
     questions?: number
   }
   /** Real per-sub-type organization counts (requested with facets=org_type, #1221). */
@@ -167,6 +174,8 @@ interface SearchResponse {
     grant_opportunities?: SearchResult[]
     news?: SearchResult[]
     newsletters?: SearchResult[]
+    public_help?: SearchResult[]
+    events?: SearchResult[]
     questions?: SearchResult[]
   }
   pagination: {
@@ -220,6 +229,9 @@ const RESULT_TYPES = [
   { type: 'news', label: 'News' },
   // Past Our Town Weekly editions, found by their words (#4415).
   { type: 'newsletters', label: 'Newsletters' },
+  // Shelters, food, health care and benefit offices, and upcoming events (#5252).
+  { type: 'public_help', label: 'Public help' },
+  { type: 'events', label: 'Events' },
   // Cross-jurisdiction policy questions (the "big questions" registry).
   { type: 'questions', label: 'Questions' },
   // Cities, counties, states, school districts (public.jurisdictions) — the API
@@ -259,6 +271,8 @@ const RESULT_TABS = [
   { key: 'grant_opportunities', label: 'Grant opportunities' },
   { key: 'news', label: 'News' },
   { key: 'newsletters', label: 'Newsletters' },
+  { key: 'public_help', label: 'Public help' },
+  { key: 'events', label: 'Events' },
   { key: 'jurisdictions', label: 'Places' },
 ] as const
 
@@ -1210,6 +1224,10 @@ function UnifiedSearchInner() {
         return <NewspaperIcon className="h-5 w-5" />
       case 'newsletter':
         return <EnvelopeIcon className="h-5 w-5" />
+      case 'public_help':
+        return <LifebuoyIcon className="h-5 w-5" />
+      case 'event':
+        return <CalendarDaysIcon className="h-5 w-5" />
       case 'jurisdiction':
         return <MapPinIcon className="h-5 w-5" />
       default:
@@ -3671,6 +3689,10 @@ function UnifiedSearchInner() {
                       ))}
                     </div>
                   </div>
+                )}
+
+                {(effectiveTab === 'public_help' || effectiveTab === 'events') && (searchResults.results?.[effectiveTab]?.length ?? 0) > 0 && (
+                  <ListingResults kind={effectiveTab} results={searchResults.results[effectiveTab]!} />
                 )}
 
                 {/* #4330: this type isn't available on this site yet. Say so; never show 0 results. */}

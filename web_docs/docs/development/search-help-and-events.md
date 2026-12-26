@@ -6,12 +6,8 @@ description: How search finds shelters, food, health care and upcoming events, s
 
 # Public help and events in search
 
-Issue: [#5252](https://github.com/getcommunityone/open-navigator/issues/5252), step 4 of the new layout.
-
-:::note
-Since 25 December 2026 (#5360) the `/search` page doesn't show these two kinds of result or start on a page's topic. The API below still
-serves them (`types=public_help,events`).
-:::
+Issue: [#5252](https://github.com/getcommunityone/open-navigator/issues/5252), step 4 of the new layout. Taken off
+`/search` on 25 December 2026 (#5360) and put back on the saved 5206 page by [#5376](https://github.com/getcommunityone/open-navigator/issues/5376).
 
 ## In short
 
