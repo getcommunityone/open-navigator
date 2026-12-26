@@ -251,6 +251,14 @@
       "priority": "0.3"
     },
     {
+      "path": "/research",
+      "title": "The research behind CommunityOne",
+      "description": "The academic papers, datasets and methods CommunityOne uses or cites, what we use each one for, and how to cite it.",
+      "sitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.3"
+    },
+    {
       "path": "/partners",
       "title": "Partners",
       "description": "How researchers, local officials and legislatures can work with CommunityOne on public records review and data access.",

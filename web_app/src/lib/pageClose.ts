@@ -104,6 +104,7 @@ export const HUBS: ReadonlySet<string> = new Set([
   '/chat',
   '/about',
   '/corrections',
+  '/research',
   '/partners',
   '/profile',
   '/this-week',

@@ -1,0 +1,8 @@
+research_work_use_id,research_work_id,use_kind,how_we_use,used_on_path
+localview-dataset-meetings,localview-dataset,data,"We load its meetings and their YouTube captions. Many of the meetings our data stories read come from it.",/stories
+localview-paper-2023-cited,localview-paper-2023,cited,We cite it as the paper that describes the LocalView database.,
+opportunity-atlas-2018-grandkids,opportunity-atlas-2018,data,"We load its commuting-zone figures for how children's incomes compare with their parents', shown as the Grandkids forecast in the money game on the home page.",/
+media-frames-corpus-2015-frames,media-frames-corpus-2015,method,"We tag each argument for or against a policy question with one of the policy frames this corpus annotates, such as economic, fairness or health.",/policy-questions
+comparative-agendas-project-codes,comparative-agendas-project,method,We label each recurring policy question with the Comparative Agendas Project US subtopic code that fits it best.,
+meetingbank-2023-cited,meetingbank-2023,cited,We cite it as a public benchmark for summarizing city council meetings. We don't load its data yet.,
+measuring-conflict-2025-cited,measuring-conflict-2025,cited,We cite it for how to measure conflict in local government meetings. No feature uses its measure yet.,

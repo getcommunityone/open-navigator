@@ -5957,6 +5957,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Catalogue */
+        get: operations["research_catalogue_api_research_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -19894,6 +19911,91 @@ export interface components {
         ReportOut: {
             /** Stored */
             stored: boolean;
+        };
+        /** ResearchAuthor */
+        ResearchAuthor: {
+            /**
+             * Author Role
+             * @enum {string}
+             */
+            author_role: "author" | "founder";
+            /** Display Name */
+            display_name: string;
+            /**
+             * Orcid
+             * @description ORCID iD, set only once the author has verified; else null.
+             */
+            orcid?: string | null;
+            /** Research Author Id */
+            research_author_id: string;
+        };
+        /** ResearchCatalogue */
+        ResearchCatalogue: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Works
+             * @default []
+             */
+            works: components["schemas"]["ResearchWork"][];
+        };
+        /** ResearchUse */
+        ResearchUse: {
+            /** How We Use */
+            how_we_use: string;
+            /**
+             * Use Kind
+             * @enum {string}
+             */
+            use_kind: "data" | "method" | "cited";
+            /**
+             * Used On Path
+             * @description A public site route where the use shows; null when none.
+             */
+            used_on_path?: string | null;
+        };
+        /** ResearchWork */
+        ResearchWork: {
+            /**
+             * Authors
+             * @default []
+             */
+            authors: components["schemas"]["ResearchAuthor"][];
+            /**
+             * Bibtex
+             * @description A BibTeX entry built from the fields above.
+             */
+            bibtex: string;
+            /** Doi */
+            doi?: string | null;
+            /** License */
+            license?: string | null;
+            /** Research Work Id */
+            research_work_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["ResearchUse"][];
+            /** Venue */
+            venue?: string | null;
+            /**
+             * Work Type
+             * @enum {string}
+             */
+            work_type: "paper" | "dataset" | "codebook" | "research_group";
+            /**
+             * Year
+             * @description Calendar year as a string; null for an ongoing project.
+             */
+            year?: string | null;
         };
         /** ResolvedPlace */
         ResolvedPlace: {
@@ -35335,6 +35437,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_catalogue_api_research_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchCatalogue"];
                 };
             };
         };

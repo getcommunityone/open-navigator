@@ -200,6 +200,19 @@ export default function SiteFooter() {
             >
               Corrections
             </Link>
+            {/* #4762: the research we use, for academics. Footer only, so it never crowds the main site. */}
+            <Link
+              to="/research"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              For researchers
+            </Link>
             {/* #4768: footer-only page for researchers, local officials and legislatures. */}
             <Link
               to="/partners"
